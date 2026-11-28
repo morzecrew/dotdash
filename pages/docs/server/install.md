@@ -35,7 +35,7 @@ stands for your domain throughout.
 5. **Deploy:**
 
     ```sh
-    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash-server:stable \
+    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/server:stable \
       --domain example.com --recovery-recipient age1…
     sudo morzer secret set upstreams    # socks5://user:pass@host:port, one per line
     sudo morzer apply

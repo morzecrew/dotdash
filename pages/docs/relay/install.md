@@ -74,7 +74,7 @@ through it carry the name, `r1 · reality`, so it too should say nothing
 about where the relay is hosted. Here with a site of its own:
 
 ```sh
-sudo morzer init --release oci://ghcr.io/morzecrew/dotdash-relay:stable \
+sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/relay:stable \
   --recovery-recipient age1… \
   --domain relay.example.net --profile own-site --set name=r1
 sudo morzer apply

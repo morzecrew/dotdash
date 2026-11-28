@@ -77,6 +77,8 @@ jobs:
       artifact: ${{ inputs.bundle }}
       bundle-dir: bundles/${{ inputs.bundle }}
       version-paths: bundles/${{ inputs.bundle }}
+      # The old name, which holds the releases before 0.20: smoke-update
+      # installs the last of them. dotdash/<bundle> from 0.21.
       package: dotdash-${{ inputs.bundle }}
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
       components: ""
