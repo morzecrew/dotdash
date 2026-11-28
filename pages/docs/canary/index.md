@@ -1,6 +1,6 @@
 # Canary
 
-The `dotdash-canary` bundle (`ghcr.io/morzecrew/dotdash-canary`) runs on a
+The `dotdash-canary` bundle (`ghcr.io/morzecrew/dotdash/canary`) runs on a
 machine inside the network you worry about. It connects to a dotdash server,
 or a [relay](../relay/index.md), as a device would, and fails `doctor` when it
 can't get through: you hear about a block before your users do. It needs

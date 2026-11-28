@@ -1,8 +1,8 @@
 # The client's stable channel, released with dotdash: the same tag vX.Y.Z on
 # main builds, signs and smoke-tests that commit's bundles/client/, publishes
-# dotdash-client:X.Y.Z, moves :stable and attaches the archive to the tag's
-# GitHub release, whichever of this and release.yml creates it. The jobs are
-# bundle-ci's.
+# dotdash/client:X.Y.Z (and dotdash-client:X.Y.Z for 0.20), moves :stable and
+# attaches the archive to the tag's GitHub release, whichever of this and
+# release.yml creates it. The jobs are bundle-ci's.
 name: client-release
 
 on:
@@ -57,6 +57,11 @@ jobs:
   publish:
     needs: bundle
     if: needs.bundle.outputs.proceed == 'true'
+    # dotdash/client, and for 0.20 the old name too, so machines not yet
+    # switched to the new one keep updating.
+    strategy:
+      matrix:
+        package: [dotdash/client, dotdash-client]
     permissions:
       contents: read
       packages: write
@@ -68,7 +73,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
       channel: stable
-      package: dotdash-client
+      package: ${{ matrix.package }}
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
 
   github-release:

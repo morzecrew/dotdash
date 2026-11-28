@@ -57,6 +57,11 @@ jobs:
   publish:
     needs: bundle
     if: needs.bundle.outputs.proceed == 'true'
+    # dotdash/server, and for 0.20 the old name too, so machines not yet
+    # switched to the new one keep updating.
+    strategy:
+      matrix:
+        package: [dotdash/server, dotdash-server]
     permissions:
       contents: read
       packages: write
@@ -68,7 +73,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
       channel: stable
-      package: dotdash-server
+      package: ${{ matrix.package }}
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
 
   github-release:

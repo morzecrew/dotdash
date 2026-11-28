@@ -13,7 +13,7 @@ from . import Refused
 
 KINDS = ("server", "relay", "canary", "client")
 PRODUCTS = {"server": "dotdash", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client"}
-IMAGES = {"server": "dotdash-server", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client"}
+IMAGES = {"server": "dotdash/server", "relay": "dotdash/relay", "canary": "dotdash/canary", "client": "dotdash/client"}
 
 
 def _matching(pattern: str, says: str):

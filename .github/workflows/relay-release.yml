@@ -1,8 +1,8 @@
 # The relay's stable channel, released with dotdash: the same tag vX.Y.Z on
 # main builds, signs and smoke-tests that commit's bundles/relay/, publishes
-# dotdash-relay:X.Y.Z, moves :stable and attaches the archive to the tag's
-# GitHub release, whichever of this and release.yml creates it. The jobs are
-# bundle-ci's.
+# dotdash/relay:X.Y.Z (and dotdash-relay:X.Y.Z for 0.20), moves :stable and
+# attaches the archive to the tag's GitHub release, whichever of this and
+# release.yml creates it. The jobs are bundle-ci's.
 name: relay-release
 
 on:
@@ -62,6 +62,11 @@ jobs:
   publish:
     needs: bundle
     if: needs.bundle.outputs.proceed == 'true'
+    # dotdash/relay, and for 0.20 the old name too, so machines not yet
+    # switched to the new one keep updating.
+    strategy:
+      matrix:
+        package: [dotdash/relay, dotdash-relay]
     permissions:
       contents: read
       packages: write
@@ -73,7 +78,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
       channel: stable
-      package: dotdash-relay
+      package: ${{ matrix.package }}
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
 
   github-release:

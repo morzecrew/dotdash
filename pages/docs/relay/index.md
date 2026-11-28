@@ -2,7 +2,7 @@
 
 Some networks let only a set list of addresses through, for a region or for
 mobile data. A device there can't reach a dotdash server outside at all. The
-`dotdash-relay` bundle (`ghcr.io/morzecrew/dotdash-relay`) runs on a machine
+`dotdash-relay` bundle (`ghcr.io/morzecrew/dotdash/relay`) runs on a machine
 inside that network, whose address does get through, and carries each device
 on to its own server group: one server, or several sharing keys. One relay
 can serve several groups ([gateway](gateway.md)).

@@ -1,6 +1,6 @@
 # Client
 
-The `dotdash-client` bundle (`ghcr.io/morzecrew/dotdash-client`) runs on a
+The `dotdash-client` bundle (`ghcr.io/morzecrew/dotdash/client`) runs on a
 Linux machine on the client side: a home server, a Raspberry Pi, an office
 VM. It runs Xray from one device's subscription URL and sends traffic
 through dotdash, over whichever of that device's links answers fastest.
@@ -39,7 +39,7 @@ The machine needs Docker, sops, age and morzer
 
     ```sh
     morzer secret recipients generate-recovery-key ~/client-recovery.key   # keep it off the machine
-    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash-client:stable \
+    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/client:stable \
       --recovery-recipient age1…
     sudo morzer secret set subscription_url    # the URL from step 1
     sudo morzer apply

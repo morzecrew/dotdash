@@ -159,7 +159,7 @@ Then, on the new machine, after `bootstrap.sh`:
 sudo morzer --product dotdash-relay installation import --from-backup \
   --target s3://bucket/dotdash-relay --credentials-file ./bucket.yaml \
   --identity ~/relay-recovery.key
-sudo morzer update oci://ghcr.io/morzecrew/dotdash-relay:stable
+sudo morzer update oci://ghcr.io/morzecrew/dotdash/relay:stable
 ```
 
 Point the relay's domain at the new address, and open 443, and 80 under
@@ -303,5 +303,5 @@ morzer, then `sudo morzer update --stage && sudo morzer update --to <version>`.
 A relay of 0.18 moves to the gateway after its servers, by hand:
 [Moving from 0.18](gateway.md#moving-from-018).
 Unattended updates follow
-`update.channel=oci://ghcr.io/morzecrew/dotdash-relay:stable`; see
+`update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable`; see
 [Operations](../server/operations.md#unattended-updates).
