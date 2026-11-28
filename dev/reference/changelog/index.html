@@ -4248,6 +4248,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>The bundles are published as <code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;</code>: <code>server</code>, <code>relay</code>, <code>client</code>, <code>canary</code>. This release is the last under the old <code>dotdash-&lt;bundle&gt;</code> names, so move each machine with <code>sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/&lt;bundle&gt;:stable</code>.</p>
+</li>
+<li>
 <p>A relay reaches each group's servers over XHTTP with REALITY by default (<code>server_link=xhttp-reality</code>) where the group's line has <code>xr=</code>: about 100 ms sooner to each new connection's first byte, for about twice the CPU on server and relay. <code>server_link=reality</code> keeps the old way.</p>
 </li>
 <li>
