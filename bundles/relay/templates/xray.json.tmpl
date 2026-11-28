@@ -158,7 +158,10 @@ for internal, and with acme-dns the wildcard over the domain's parent
     path, the session, sequence and padding in cookies (the padding a random
     token rather than a run of X), no event-stream type on the download, and
     the upload in headers under a plain name. Devices' CDN links carry the
-    same settings (the server's client-config); a mismatch is a 400. */}}
+    same settings (the server's client-config); a mismatch is a 400. Request headers up to
+    32 KiB: an upload's GET carries 8 KiB, some 11 KB once base64-encoded, past
+    Xray's default 8192 bytes, which behind Caddy's h2c hop reset every upload
+    over about 5.5 KiB (dotdash-lab #70). */}}
     {
       "tag": "devices-cdn",
       "listen": "0.0.0.0",
@@ -170,7 +173,7 @@ for internal, and with acme-dns the wildcard over the domain's parent
       },
       "streamSettings": {
         "network": "xhttp",
-        "xhttpSettings": {"path": {"$file": "/run/secrets/cdn_xhttp_path"}, "mode": "packet-up",
+        "xhttpSettings": {"path": {"$file": "/run/secrets/cdn_xhttp_path"}, "mode": "packet-up", "serverMaxHeaderBytes": 32768,
           "xPaddingBytes": "64-256", "xPaddingObfsMode": true, "xPaddingMethod": "tokenish",
           "xPaddingPlacement": "cookie", "xPaddingKey": "csrftoken",
           "sessionIDPlacement": "cookie", "sessionIDKey": "sessionid",

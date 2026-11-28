@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A client's gateway check could pass a host whose FORWARD drops the LAN's traffic, and a health check could call a running `xray`, `vpn` or `warm` missing, now and then. A `grep -q` at a pipe's end, quitting early, killed the command before it and failed the pipe.
 
+- Uploads over a CDN link got through only up to about 5.5 KiB a request, so a larger upload hung and reset the link: its 8 KiB requests carry some 11 KB of headers, past the 8192 bytes Xray takes by default. The server's and relay's CDN inbounds now take up to 32 KiB.
+
 ## [0.19.0] - 2026-11-28
 
 ### Added

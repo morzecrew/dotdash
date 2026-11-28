@@ -179,7 +179,7 @@ echo "${0##*/}: a CDN sending its own name as SNI and Host gets through the rela
 cp=$(entry | grep -o 'cdnpath=[0-9a-f]*' | cut -d= -f2)
 [ "${#cp}" = 24 ] || die "relay-entry gives no cdnpath= of 24 hex characters with cdn_hosts set: $(entry | grep -o 'cdnpath=[^ ]*' || true)"
 disguise=$(sudo jq -c '.inbounds[] | select(.tag == "devices-cdn").streamSettings.xhttpSettings
-  | del(.path, .mode, .noSSEHeader)' /etc/dotdash-relay/xray.json)
+  | del(.path, .mode, .noSSEHeader, .serverMaxHeaderBytes)' /etc/dotdash-relay/xray.json)
 [ "$(jq length <<<"${disguise}")" -gt 0 ] || die "the relay's config has no disguised CDN inbound"
 jq --arg p "/${cp}" --argjson d "${disguise}" '.outbounds[0].streamSettings.xhttpSettings += $d + {path: $p}' \
   /rig/relay/xhttp/config.json >/rig/relay/xhttp/cdn.json
