@@ -4257,6 +4257,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>A client's gateway check could pass a host whose FORWARD drops the LAN's traffic, and a health check could call a running <code>xray</code>, <code>vpn</code> or <code>warm</code> missing, now and then. A <code>grep -q</code> at a pipe's end, quitting early, killed the command before it and failed the pipe.</p>
 </li>
+<li>
+<p>Uploads over a CDN link got through only up to about 5.5 KiB a request, so a larger upload hung and reset the link: its 8 KiB requests carry some 11 KB of headers, past the 8192 bytes Xray takes by default. The server's and relay's CDN inbounds now take up to 32 KiB.</p>
+</li>
 </ul>
 <h2 id="0190-2026-11-28">[0.19.0] - 2026-11-28<a class="headerlink" href="#0190-2026-11-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
