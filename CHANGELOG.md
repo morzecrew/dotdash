@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.
+
 ## [0.20.0] - 2026-11-28
 
 ### Added

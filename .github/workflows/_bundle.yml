@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       bundle:
-        description: "The bundle: server, relay, client, canary or acme-dns"
+        description: "The bundle: server, relay, client or canary"
         type: string
         required: true
       version:
@@ -55,8 +55,7 @@ jobs:
   # leaves out a --set the installed release doesn't declare); its pre-apply
   # hook sets its servers line, or that release's secrets. The client's and
   # canary's: placeholders their pre-apply hooks replace with the stand-in
-  # server's. acme-dns's: the rig's zone and loopback address, the API on
-  # plain HTTP, since no CA reaches a rig.
+  # server's.
   bundle:
     permissions:
       contents: read
@@ -89,16 +88,14 @@ jobs:
         "server": "upstreams",
         "relay": "",
         "client": "subscription_url",
-        "canary": "dotdash_id dotdash_encryption dotdash_short_id dotdash_xhttp_path",
-        "acme-dns": ""
+        "canary": "dotdash_id dotdash_encryption dotdash_short_id dotdash_xhttp_path"
         }')[inputs.bundle] }}
       init-args: >-
         ${{ fromJSON('{
         "server": "--domain dotdash.test --set probe_url=http://11.99.0.10:8000/ --set cert_issuer=internal --profile xdns",
         "relay": "--set site=www.gstatic.com --set name=r1 --set dotdash_servers=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
         "client": "",
-        "canary": "--set dotdash_server=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
-        "acme-dns": "--domain auth.rig.invalid --set address=127.0.0.1 --set nameserver=ns.rig.invalid --set api_tls=none"
+        "canary": "--set dotdash_server=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig"
         }')[inputs.bundle] }}
       # smoke-update installs the published :main first, trusting this key.
       dev-pubkey: ${{ vars.MINISIGN_DEV_PUBKEY }}
