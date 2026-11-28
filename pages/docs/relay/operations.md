@@ -69,12 +69,13 @@ into that group's line, which its `relay-config` prints with every server of
 the group. The relay uses whichever of a group's servers answers fastest,
 and the group stays live while one serves its list.
 
-`server_link=xhttp-reality` reaches each group's servers over XHTTP with
-REALITY, on the port and path the line's `xr=` gives, which a server under
-its [`xhttp-reality`](../server/xhttp-reality.md) profile prints: a few
+The relay reaches each group's servers over XHTTP with REALITY
+(`server_link=xhttp-reality`, the default), on the port and path the line's
+`xr=` gives, which a server under its
+[`xhttp-reality`](../server/xhttp-reality.md) profile prints: a few
 connections reused across devices, about 100 ms sooner to a page's first
 byte for about twice the CPU on both machines. A line without `xr=` keeps
-REALITY.
+REALITY, as does every line under `server_link=reality`.
 
 ## Through another relay
 

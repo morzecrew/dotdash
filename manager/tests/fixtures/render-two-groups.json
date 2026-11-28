@@ -106,7 +106,7 @@
   "r1": {
    "parameters": {
     "ipv6": "allow",
-    "server_link": "reality",
+    "server_link": "xhttp-reality",
     "via_fingerprint": "chrome",
     "via_link": "reality"
    },
@@ -125,7 +125,7 @@
   "r2": {
    "parameters": {
     "ipv6": "allow",
-    "server_link": "reality",
+    "server_link": "xhttp-reality",
     "tunnel_group": "b",
     "via_fingerprint": "chrome",
     "via_link": "reality"

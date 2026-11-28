@@ -152,7 +152,7 @@ def test_a_relay_gets_a_server_line_per_group_it_serves_with_its_id_there(net, s
     # Narrowed to b: its line alone, through r1 (via, a secret of relay/1 lines).
     assert r2["secrets"]["servers"].startswith("server/1 b ") and len(r2["secrets"]["servers"].splitlines()) == 1
     assert r2["secrets"]["via"] == relay_line(RELAY)
-    assert r2["parameters"] == {"ipv6": "allow", "server_link": "reality", "via_link": "reality", "via_fingerprint": "chrome",
+    assert r2["parameters"] == {"ipv6": "allow", "server_link": "xhttp-reality", "via_link": "reality", "via_fingerprint": "chrome",
                                 "tunnel_group": "b"}
     assert r1["unset"] == {"secrets": ["via"], "parameters": ["tunnel_group"]}
     assert not any(n.startswith("dotdash_") or n == "vless_clients" for doc in (r1, r2) for n in [*doc["parameters"], *doc["secrets"]])

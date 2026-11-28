@@ -206,7 +206,7 @@ parameters:
   server_link:
     type: enum
     values: [reality, xhttp-reality]
-    default: reality
+    default: xhttp-reality
     description: "How this relay reaches each group's servers. reality: REALITY with Vision, a connection for each device's. xhttp-reality: XHTTP with REALITY on the port and path a servers line's xr= gives, connections reused across devices, about 100 ms sooner to a page's first byte for about twice the CPU here and on the server; a line without xr= (a server without the xhttp-reality profile) keeps REALITY"
     services: [xray]
   via_link:

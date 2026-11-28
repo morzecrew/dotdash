@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# server_link=xhttp-reality: the relay reaches each group's servers over
-# XHTTP with REALITY, on the port and path a servers line's xr= gives (the
-# stand-in's 9444, pre-apply/10-server.sh), connections reused across
-# devices. The proof that it takes that way: the group's line names a
+# server_link=xhttp-reality, the default: the relay reaches each group's
+# servers over XHTTP with REALITY, on the port and path a servers line's xr=
+# gives (the stand-in's 9444, pre-apply/10-server.sh), connections reused
+# across devices. The proof that it takes that way: the group's line names a
 # REALITY port nothing listens on, beside the right xr=, and the device still
-# gets out; back on reality, that line gets the group nowhere.
+# gets out; under server_link=reality, that line gets the group nowhere.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -26,19 +26,18 @@ fetch() { # <retries>: the status of probe_url through the device, or 000
     --proxy http://127.0.0.1:18083 https://www.gstatic.com/generate_204 || true
 }
 
-sudo morzer config set server_link=xhttp-reality >/dev/null || die "could not set server_link=xhttp-reality"
-grep -qF '"serverLink": "xhttp-reality"' /etc/dotdash-relay/gateway.json || die "server_link did not reach the gateway's config"
+grep -qF '"serverLink": "xhttp-reality"' /etc/dotdash-relay/gateway.json || die "the gateway's config is not on xhttp-reality by default"
 # shellcheck disable=SC2086 # one field per word
 set -- ${line}
 printf '%s\n' "$1 $2 $3 9449 $5 $6 $7 $8 $9 ${10}" | sudo morzer secret set servers >/dev/null ||
   die "could not set a line whose REALITY port nothing listens on"
 code=$(fetch 15)
 [ "${code}" = 204 ] || die "over XHTTP with REALITY on xr='s port, the device got ${code}, not 204"
-echo "${0##*/}: over XHTTP with REALITY on the line's xr=, the device gets out"
+echo "${0##*/}: by default, over XHTTP with REALITY on the line's xr=, the device gets out"
 
-sudo morzer config unset server_link >/dev/null || die "could not unset server_link"
+sudo morzer config set server_link=reality >/dev/null || die "could not set server_link=reality"
 code=$(fetch 2)
-[ "${code}" != 204 ] || die "back on reality, the device got out by a REALITY port nothing listens on"
+[ "${code}" != 204 ] || die "under server_link=reality, the device got out by a REALITY port nothing listens on"
 restore
 trap - EXIT
-echo "${0##*/}: back on reality, that line's REALITY port, which nothing listens on, gets the device nowhere"
+echo "${0##*/}: under server_link=reality, that line's REALITY port, which nothing listens on, gets the device nowhere"
