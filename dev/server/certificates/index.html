@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Five morzer bundles that get devices in a restricted network out through a server of yours: the server, a relay, a client, a canary and an acme-dns server">
+        <meta name="description" content="Four morzer bundles that get devices in a restricted network out through a server of yours: the server, a relay, a client and a canary">
       
       
         <meta name="author" content="Lev Litvinov">
@@ -374,22 +374,6 @@
         </a>
       </li>
     
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../acme-dns/" class="md-tabs__link">
-        
-  
-  acme-dns
-
-      </a>
-    </li>
   
 
       
@@ -1917,32 +1901,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../acme-dns/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  acme-dns
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../manager/" class="md-nav__link">
         
   
@@ -1988,10 +1946,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
@@ -2009,8 +1967,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2322,7 +2280,7 @@ about where the servers are.</p>
 <p><strong>Registration,</strong> once per parent, on the
    <a href="#an-acme-dns-server">acme-dns server</a>, with its <code>registration</code> parameter
    on for the while, and off again after, so nobody else registers meanwhile
-   (<a href="../../acme-dns/">acme-dns</a>):</p>
+   (<a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/#registering-a-parent">acme-dns</a>):</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">true</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>register<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>s.example.net
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">false</span>
@@ -2362,44 +2320,16 @@ machine's name in the logs.</p>
 </ol>
 <h2 id="an-acme-dns-server">An acme-dns server<a class="headerlink" href="#an-acme-dns-server" title="Permanent link">&para;</a></h2>
 <p>Run your own: whoever runs an acme-dns server can answer your domains'
-checks, and the public one is meant only for testing. The
-<code>dotdash-acme-dns</code> bundle is one, installed with morzer like the others.</p>
+checks, and the public one is meant only for testing.
+<a href="https://morzecrew.github.io/dotdash-utils/">dotdash-utils</a> publishes one as a
+morzer bundle, <code>ghcr.io/morzecrew/dotdash-utils/acme-dns</code>, and
+<a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/">its page</a> covers its machine, its DNS records, the install and
+registering a parent.</p>
 <p>Give it a machine of its own: the NS record that delegates its zone makes its
 address public, so not a dotdash server or relay, nor the manager's machine.
 Its zone goes under a domain apart from the servers' and the relays', such as
 <code>auth.example.org</code>: every domain it serves points a public CNAME into that
 zone, and one under the servers' domain would name it from the relays'.</p>
-<ol>
-<li><strong>Firewall:</strong> open 53/udp, 53/tcp and 443/tcp in the provider's firewall.
-   Install Docker and morzer as on <a href="../../#what-every-machine-needs">every machine</a>.</li>
-<li>
-<p><strong>DNS,</strong> at <code>example.org</code>'s DNS host, before the first <code>apply</code>:</p>
-<div class="highlight"><pre><span></span><code>acme-ns.example.org.  A   &lt;its IP&gt;
-auth.example.org.     NS  acme-ns.example.org.
-</code></pre></div>
-<p>The nameserver is outside the zone it serves, so the delegation needs no
-glue record, which some DNS hosts can't make.</p>
-</li>
-<li>
-<p><strong>Install:</strong></p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash-acme-dns:stable<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--domain<span class="w"> </span>auth.example.org<span class="w"> </span>--recovery-recipient<span class="w"> </span>age1…<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span><span class="nv">address</span><span class="o">=</span>&lt;its<span class="w"> </span>IP&gt;<span class="w"> </span>--set<span class="w"> </span><span class="nv">nameserver</span><span class="o">=</span>acme-ns.example.org
-sudo<span class="w"> </span>morzer<span class="w"> </span>apply
-</code></pre></div>
-<p><code>address</code> must be on the machine's own interface (<code>ip -4 addr</code>): ports 53
-and 443 are published on it alone, apart from a local resolver on
-<code>127.0.0.53</code>. <code>apply</code> waits for the API's certificate, which acme-dns takes
-for <code>auth.example.org</code> through its own DNS, so it succeeds only once the
-NS record above resolves.</p>
-</li>
-<li>
-<p><strong>Register</strong> each parent, as in step 2 <a href="#setting-it-up">above</a>.</p>
-</li>
-</ol>
-<p>Its registrations are in its data volume, which morzer's backups hold. Lose
-them and every parent registers again, with a new CNAME and a new secret on
-each machine.</p>
 
 
 
