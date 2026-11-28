@@ -17,7 +17,8 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 dir=/rig/clients/relay-lists
 restore() {
   sudo docker rm -f dotdash-rig-relay-lists dotdash-rig-relay-lists-device >/dev/null 2>&1 || true
-  sudo morzer secret remove relays >/dev/null 2>&1 || true
+  # A comment: no relays. secret remove would leave the rendered file and Xray as they are.
+  sudo morzer secret set relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
   sudo morzer config unset name >/dev/null 2>&1 || true
 }
@@ -105,7 +106,7 @@ done
 echo "${0##*/}: the public site gives its 404 for a list's path"
 
 # A relay whose line goes loses its list.
-sudo morzer secret remove relays >/dev/null || die "could not drop the relay/1 line"
+sudo morzer secret set relays <<<"# none" >/dev/null || die "could not drop the relay/1 line"
 ready
 sudo docker exec "$(service_container subscription)" test ! -e "/sub/.lists/${token}" ||
   die "a relay's list stayed once its line was gone"

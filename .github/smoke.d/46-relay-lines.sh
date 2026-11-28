@@ -21,7 +21,8 @@ restore() {
   sudo docker rm -f dotdash-rig-relay-line >/dev/null 2>&1 || true
   sudo morzer config unset relay_flags >/dev/null 2>&1 || true
   sudo morzer config unset relays >/dev/null 2>&1 || true
-  sudo morzer secret remove relays >/dev/null 2>&1 || true
+  # A comment: no relays. secret remove would leave the rendered file and Xray as they are.
+  sudo morzer secret set relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config unset name >/dev/null 2>&1 || true
 }
 trap restore EXIT
@@ -106,7 +107,7 @@ gets_through 11100 || die "with the relays parameter unset, r1 in the relays sec
 echo "${0##*/}: the relays secret is read once the deprecated parameter holds no line, and the parameter while it does"
 
 # Deleting the relay/1 line revokes the relay.
-sudo morzer secret remove relays >/dev/null || die "could not drop the relay/1 line"
+sudo morzer secret set relays <<<"# none" >/dev/null || die "could not drop the relay/1 line"
 sleep 3
 ! curl -fsS -o /dev/null --max-time 10 --socks5-hostname 127.0.0.1:11100 "${target}" 2>/dev/null ||
   die "the relay's id still gets through once its line is gone"
