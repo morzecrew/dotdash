@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A relay reaches each group's servers over XHTTP with REALITY by default (`server_link=xhttp-reality`) where the group's line has `xr=`: about 100 ms sooner to each new connection's first byte, for about twice the CPU on server and relay. `server_link=reality` keeps the old way.
+
 - With `direct=false`, subscriptions are named after the exit too, as any site that shows a visitor's IP names it to the device anyway. They carried no name, so Happ showed the subscription's host.
 
 ### Fixed

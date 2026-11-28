@@ -88,7 +88,7 @@ class Relay(Target):
     groups: list[GroupName] | None = None
     # How it reaches the servers: REALITY, or XHTTP with REALITY where a
     # group's servers serve it (their xhttp-reality profile).
-    server_link: Literal["reality", "xhttp-reality"] = "reality"
+    server_link: Literal["reality", "xhttp-reality"] = "xhttp-reality"
     # The group a cover app's tunnel_host goes through; unset, its first.
     tunnel_group: GroupName | None = None
     # A spare: installed, given its document and watched by its canaries like

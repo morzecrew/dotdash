@@ -76,7 +76,7 @@ group = "b"
 [[relay]]
 name = "r1"                                 # its own name parameter too, at join
 groups = ["a"]                              # optional: the groups it carries; every group by default
-server_link = "xhttp-reality"               # optional: reality (the default), or XHTTP with REALITY where servers have it
+server_link = "reality"                     # optional: xhttp-reality (the default), XHTTP with REALITY where servers have it, or reality
 tunnel_group = "a"                          # optional: the group a cover app's tunnel_host goes through; its first by default
 provider = "hoster-a"                       # optional: your own name for who hosts it
 address_since = 2026-11-01                  # optional: since when it has this address
