@@ -48,9 +48,10 @@ got=$(curl -fsS --max-time 30 --retry 5 --retry-delay 2 --retry-all-errors \
   --socks5-hostname 127.0.0.1:11098 http://11.99.0.10:8000/ || true)
 [ "${got}" = ok ] || { sudo docker logs dotdash-rig-cdn 2>&1 | tail -5 >&2; die "the CDN outbound did not get through the server"; }
 echo "${0##*/}: the CDN outbound gets through, the server reading its GET uploads"
-# 30 KB up, so several full posts: each GET carries 8 KiB, some 11 KB of
-# headers, which Xray's default limit of 8192 bytes refused behind Caddy.
-pad=$(head -c 30000 /dev/zero | tr '\0' a)
+# 20 KB up, so two full posts: each GET carries 8 KiB, some 11 KB of
+# headers, which Xray's default limit of 8192 bytes refused behind Caddy. Not
+# more: the target, Caddy on its defaults, answers 431 past about 24 KB.
+pad=$(head -c 20000 /dev/zero | tr '\0' a)
 got=$(curl -fsS --max-time 30 --socks5-hostname 127.0.0.1:11098 -H "X-Pad: ${pad}" http://11.99.0.10:8000/ || true)
 [ "${got}" = ok ] || { sudo docker logs dotdash-rig-cdn 2>&1 | tail -5 >&2; die "an upload of full 8 KiB posts did not get through the CDN inbound"; }
 echo "${0##*/}: uploads of full 8 KiB posts get through, headers of 11 KB and more"
