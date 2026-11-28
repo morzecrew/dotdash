@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-28
+
 ### Added
 
 - A relay's `device-addresses` profile puts in its facts how many addresses each device is connected from right now, an IPv6 /64 counted once, never an address. The manager names a device at three or more at once on one relay, or on two relays at once: a link that may have leaked.
