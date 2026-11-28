@@ -1,48 +1,27 @@
-# dotdash 0.19.0
+# dotdash 0.20.0
 
-Nothing needs doing before updating from 0.18.0: the server still reads the relay lines of 0.18, so every link keeps working. The update generates a new secret, `relay_seed`. `morzer rollback` back to 0.18.0 works once no `relay/1` line is left in `relays`. It needs morzer 0.18.0, as 0.18.0 did.
+Nothing needs doing before updating from 0.19.0, and `morzer rollback` back to it works. It needs morzer 0.18.0, as 0.19.0 did.
 
-- **With relays:** update every server first, then each relay, one at a time, as [Moving from 0.18](https://morzecrew.github.io/dotdash/relay/gateway/#moving-from-018) says. A relay of 0.19 needs servers of 0.19, and its update can't be rolled back.
-- **Several servers in a group:** each generates a `relay_seed` of its own. Copy the first one's to the others before any `relay/1` line goes in, as the other shared secrets.
-- **`name`** names the group: `--set name=<group>` with the update. Set, it renames the servers' own links (`s1 · reality`); unset, links read as before.
-- **The next release reads no relay line of 0.18:** `sudo morzer task run client-config --output -- --check` warns of each one left.
-- **With the manager:** update the servers with the manager of 0.18 first, then this release's manager and the relays together.
+- **The package has a new name,** `ghcr.io/morzecrew/dotdash/server`, and this release is the last under `dotdash-server`: the first line below moves the machine to it. Move each relay, client and canary to its own (`dotdash/relay` and the rest) with its update.
+- **Relays switch to XHTTP with REALITY** as they update, wherever this server runs the `xhttp-reality` profile, for about twice the CPU here for their traffic. Short of it, give the relays `server_link=reality` (or the manager's roster `server_link = "reality"`) before they update.
+- **With `direct=false`,** subscriptions now carry the exit as their name, as with `direct=true`.
 
 ```sh
+sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable
 sudo morzer update --stage
-sudo morzer update --to 0.19.0 --set name=<group>
+sudo morzer update --to 0.20.0
 ```
-
-### Added
-
-- The server reads a relay's `relay/1` line in `relays` and lets the relay in by an id derived from a new generated secret, `relay_seed`, and the relay's name and nonce. Nobody adds a relay to `vless_clients` again, and deleting its line revokes it. Copy `relay_seed` to every server of the group, as the keys.
-
-- A server `name` parameter, the server group's: relays know the group by it, and the servers' own links are named by it in place of `server` (`s1 · reality`, `s1 2 · xhttp` with several servers). Unset, links read as before.
-
-- `relay-config -- <relay>` prints the one `server/1` line that relay keeps for this server group: the servers, their port and keys, and the relay's id here. It needs `name` and the relay's `relay/1` line; for a relay of 0.18, named as its client in `vless_clients`, it prints what it did.
-
-- A `relay_flags` parameter, one `<name> [standby] [off=<path>[,<path>]] [split]` line per relay: what the server or the manager decides about a relay, kept off its line, so a change restarts no Xray.
-
-- `client-config -- --relay <relay> [<device>]` prints only that relay's subscription URL and, with `--full`, its links. The subscription still carries every relay the device gets.
-
-- The server's facts carry its `name`.
-
-- The server publishes each `relay/1` relay's device list, with subscriptions on or off, at an internal name only that relay's tunnel reaches. Xray hands those names to a new Caddy listener on port 8085, never published, and blocks every other user asking for one. The public site never serves a list.
-
-- `client-config --check` warns of each relay line of 0.18 left in `relays`, which the next release won't read, and of a client in `vless_clients` named as a `relay/1` line's relay: likely that relay's client of 0.18, which nothing needs once the relay runs this release.
 
 ### Changed
 
-- **Breaking for anything that reads link names:** with `name` set, the servers' own links are named by it, not `server`.
+- The bundles are published as `ghcr.io/morzecrew/dotdash/<bundle>`: `server`, `relay`, `client`, `canary`. This release is the last under the old `dotdash-<bundle>` names, so move each machine with `sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/<bundle>:stable`.
 
-- An edit to `relays` restarts the server's Xray, which now lets the `relay/1` lines' relays in. Lines of 0.18 still work, their relays coming in by their clients in `vless_clients`. `standby`, `off=`, `split` and `name=` on a `relay/1` line are warned of and ignored: they go in `relay_flags`.
-
-- Two `relay/1` lines with one name, ignoring case, or one whose client name, `relay-<name>`, a device in `vless_clients` has, fail the change that brings them, as Xray refuses them too. A relay's old line in `vless_clients` named exactly `relay-<name>` has to be renamed or dropped before its `relay/1` line goes in.
+- With `direct=false`, subscriptions are named after the exit too, as any site that shows a visitor's IP names it to the device anyway. They carried no name, so Happ showed the subscription's host.
 
 ### Fixed
 
-- `client-config` prints no subscription URL through a relay whose every path is off in `relay_flags`, a burnt relay or a spare the manager holds back, as it already printed no link through it: the URL gave devices the address of a relay they were not to use.
+- The subscription's name, the server's exit, goes in `Profile-Title` as plain UTF-8, at most 24 bytes. Its `base64:` form ran to 31 to 39 characters, past the 25 Happ takes, so newer Happ showed the subscription's host instead.
 
-- `relay-config`, for a relay of 0.18, prints that release's `init` (`dotdash-relay:0.18.0`): `stable` is now a gateway relay, which refuses the `dotdash_*` values it sets.
+- A client's gateway check could pass a host whose FORWARD drops the LAN's traffic, and a health check could call a running `xray`, `vpn` or `warm` missing, now and then. A `grep -q` at a pipe's end, quitting early, killed the command before it and failed the pipe.
 
-- A cover app's own headers reach visitors, on the server and on own-site relays: Caddy sets `Referrer-Policy`, HSTS and `X-Content-Type-Options` only where the app sends none, and removes only its own `Server` and `Via`. Every site had answered with the same headers whatever the app, which no stock install does.
+- Uploads over a CDN link got through only up to about 5.5 KiB a request, so a larger upload hung and reset the link: its 8 KiB requests carry some 11 KB of headers, past the 8192 bytes Xray takes by default. The server's and relay's CDN inbounds now take up to 32 KiB.
