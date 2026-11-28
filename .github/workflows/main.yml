@@ -15,7 +15,7 @@ on:
       bundle:
         description: The bundle to build and publish, or all of them
         type: choice
-        options: [all, server, relay, client, canary, acme-dns]
+        options: [all, server, relay, client, canary]
         default: all
 
 permissions: {}
@@ -41,7 +41,7 @@ jobs:
           WANT: ${{ inputs.bundle }}
         run: |
           set -euo pipefail
-          all="server relay client canary acme-dns"
+          all="server relay client canary"
           if [ -n "${WANT}" ]; then
             # A run by hand: what it names. A bundle nothing moved in is
             # already published, and bundle-ci skips it.

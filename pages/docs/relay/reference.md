@@ -138,7 +138,7 @@ give it.
 | `kcp_seed` | yes | the key the relay's mKCP packets are encrypted under, with `mkcp` |
 | `xhttp_path` | yes | with `own-site`, the secret path the site routes to Xray's XHTTP inbound |
 | `cdn_xhttp_path` | yes | with `own-site`, the secret path CDNs in front fetch XHTTP by, apart from `xhttp_path` |
-| `acme_dns` | no | with `cert_issuer=acme-dns`, the [acme-dns](../acme-dns.md) registration as JSON |
+| `acme_dns` | no | with `cert_issuer=acme-dns`, the [acme-dns](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) registration as JSON |
 
 A `servers` line:
 

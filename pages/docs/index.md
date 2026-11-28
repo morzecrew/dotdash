@@ -5,8 +5,8 @@ a server of yours outside it. It comes as five
 [morzer](https://github.com/morzecrew/morzer) bundles, released together from
 one tag:
 
-![Four of the five bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.light.svg#only-light)
-![Four of the five bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.dark.svg#only-dark)
+![The four bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.light.svg#only-light)
+![The four bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.dark.svg#only-dark)
 
 | Bundle | Runs on | What it does |
 | --- | --- | --- |
@@ -14,7 +14,10 @@ one tag:
 | **[dotdash-relay](relay/index.md)** | a machine inside the restricted network | carries phones, clients and canaries on to their own server group while only some addresses get through |
 | **[dotdash-client](client/index.md)** | a Linux machine on the client side | a proxy port, the whole machine, or a whole LAN through dotdash |
 | **[dotdash-canary](canary/index.md)** | a machine inside the restricted network | connects as a device would, and alerts when it can't get through |
-| **[dotdash-acme-dns](server/certificates.md#an-acme-dns-server)** | a small machine of its own | answers the DNS-01 checks of the servers' and relays' [wildcard certificates](server/certificates.md) |
+
+An [acme-dns server](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) for the [wildcard certificates](server/certificates.md),
+and stock cover apps for the sites, come from
+[dotdash-utils](https://morzecrew.github.io/dotdash-utils/).
 
 Start with the server: its tasks print the relay's, the client's and the
 canary's setup. The client and the canary reach it as phones do, directly or
@@ -41,12 +44,11 @@ trusts it, and requires every later release to be signed by it.
 
 | Tag | |
 | --- | --- |
-| `ghcr.io/morzecrew/<bundle>:stable` | the newest release (`vX.Y.Z` tags), release key |
-| `ghcr.io/morzecrew/<bundle>:X.Y.Z` | one release |
-| `ghcr.io/morzecrew/<bundle>:main` | every push to `main`, dev key; may be broken |
+| `ghcr.io/morzecrew/dotdash/<bundle>:stable` | the newest release (`vX.Y.Z` tags), release key |
+| `ghcr.io/morzecrew/dotdash/<bundle>:X.Y.Z` | one release |
+| `ghcr.io/morzecrew/dotdash/<bundle>:main` | every push to `main`, dev key; may be broken |
 
-`<bundle>` is `dotdash-server`, `dotdash-relay`, `dotdash-client`,
-`dotdash-canary` or `dotdash-acme-dns`. These docs are versioned with the
+`<bundle>` is `server`, `relay`, `client` or `canary`. These docs are versioned with the
 releases: the version menu shows each released minor, and `dev` follows
 `main`.
 

@@ -34,7 +34,7 @@ about where the servers are.
 2. **Registration,** once per parent, on the
    [acme-dns server](#an-acme-dns-server), with its `registration` parameter
    on for the while, and off again after, so nobody else registers meanwhile
-   ([acme-dns](../acme-dns.md)):
+   ([acme-dns](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/#registering-a-parent)):
 
     ```sh
     sudo morzer config set registration=true
@@ -79,44 +79,14 @@ about where the servers are.
 ## An acme-dns server
 
 Run your own: whoever runs an acme-dns server can answer your domains'
-checks, and the public one is meant only for testing. The
-`dotdash-acme-dns` bundle is one, installed with morzer like the others.
+checks, and the public one is meant only for testing.
+[dotdash-utils](https://morzecrew.github.io/dotdash-utils/) publishes one as a
+morzer bundle, `ghcr.io/morzecrew/dotdash-utils/acme-dns`, and
+[its page](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) covers its machine, its DNS records, the install and
+registering a parent.
 
 Give it a machine of its own: the NS record that delegates its zone makes its
 address public, so not a dotdash server or relay, nor the manager's machine.
 Its zone goes under a domain apart from the servers' and the relays', such as
 `auth.example.org`: every domain it serves points a public CNAME into that
 zone, and one under the servers' domain would name it from the relays'.
-
-1. **Firewall:** open 53/udp, 53/tcp and 443/tcp in the provider's firewall.
-   Install Docker and morzer as on [every machine](../index.md#what-every-machine-needs).
-2. **DNS,** at `example.org`'s DNS host, before the first `apply`:
-
-    ```text
-    acme-ns.example.org.  A   <its IP>
-    auth.example.org.     NS  acme-ns.example.org.
-    ```
-
-    The nameserver is outside the zone it serves, so the delegation needs no
-    glue record, which some DNS hosts can't make.
-
-3. **Install:**
-
-    ```sh
-    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash-acme-dns:stable \
-      --domain auth.example.org --recovery-recipient age1… \
-      --set address=<its IP> --set nameserver=acme-ns.example.org
-    sudo morzer apply
-    ```
-
-    `address` must be on the machine's own interface (`ip -4 addr`): ports 53
-    and 443 are published on it alone, apart from a local resolver on
-    `127.0.0.53`. `apply` waits for the API's certificate, which acme-dns takes
-    for `auth.example.org` through its own DNS, so it succeeds only once the
-    NS record above resolves.
-
-4. **Register** each parent, as in step 2 [above](#setting-it-up).
-
-Its registrations are in its data volume, which morzer's backups hold. Lose
-them and every parent registers again, with a new CNAME and a new secret on
-each machine.

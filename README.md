@@ -33,7 +33,9 @@ report when a way in stops working.
 | [`dotdash-relay`](https://morzecrew.github.io/dotdash/latest/relay/) | a machine inside it | carries devices on to their own server group while only some addresses get through |
 | [`dotdash-client`](https://morzecrew.github.io/dotdash/latest/client/) | a Linux machine | a proxy port, the whole machine, or a whole LAN through dotdash, with a kill switch |
 | [`dotdash-canary`](https://morzecrew.github.io/dotdash/latest/canary/) | a machine inside it | connects as a device would, and alerts when it can't get through |
-| [`dotdash-acme-dns`](https://morzecrew.github.io/dotdash/latest/acme-dns/) | a small machine of its own | answers the DNS checks of the servers' and relays' wildcard certificates |
+
+An acme-dns server for the wildcard certificates, and stock cover apps for the
+sites, are bundles of [dotdash-utils](https://github.com/morzecrew/dotdash-utils).
 
 [`dotdash-manager`](https://morzecrew.github.io/dotdash/latest/manager/) runs
 them all from one roster: it makes each group's keys, hands each machine what

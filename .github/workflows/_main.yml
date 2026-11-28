@@ -1,7 +1,7 @@
 # One bundle's dev channel, for main.yml: _bundle.yml builds, signs and
 # smoke-tests it, then bundle-ci publishes dotdash/<bundle>:<version> and
 # moves :main, and for 0.20 under the old name dotdash-<bundle> too, so
-# machines not yet switched keep updating (acme-dns keeps its one name). dotdash pins third-party images in its manifests, so nothing
+# machines not yet switched keep updating. dotdash pins third-party images in its manifests, so nothing
 # here pins components.
 name: dev channel
 
@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       bundle:
-        description: "The bundle: server, relay, client, canary or acme-dns"
+        description: "The bundle: server, relay, client or canary"
         type: string
         required: true
     secrets:
@@ -38,7 +38,7 @@ jobs:
     if: needs.bundle.outputs.proceed == 'true'
     strategy:
       matrix:
-        package: ${{ fromJSON(inputs.bundle == 'acme-dns' && '["dotdash-acme-dns"]' || format('["dotdash/{0}","dotdash-{0}"]', inputs.bundle)) }}
+        package: ["dotdash/${{ inputs.bundle }}", "dotdash-${{ inputs.bundle }}"]
     permissions:
       contents: read
       packages: write
