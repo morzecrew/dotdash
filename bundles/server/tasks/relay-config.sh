@@ -17,6 +17,8 @@
 set -eu
 # shellcheck source=common.sh
 . /task/common.sh
+# shellcheck source=relays.sh
+. /task/relays.sh
 want=${1:?name the relay, as its relay/1 line in relays names it: relay-config -- <relay>}
 
 line=$(printf '%s\n' "${RELAYS:-}" | awk -v r="$want" '$1 == "relay/1" && $2 == r { print; exit }')

@@ -17,6 +17,7 @@ replace a generated one with `sudo morzer secret rotate <name>`.
 | `subscription_key` | yes | key the subscription URLs derive from |
 | `kcp_seed` | yes | key [mKCP](mkcp.md)'s packets are encrypted under |
 | `relay_seed` | yes | what each [relay](../relay/install.md)'s id on these servers derives from, with its name and nonce; shared within a group, as the keys, and rotating it revokes every relay of the group ([A relay's server/1 line](parameters.md#a-relays-server1-line)) |
+| `relays` | no | one line per [relay](../relay/install.md), as its `relay-entry` prints it: `relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>`, then `xhttp=<path>`, `kcp=<port>,<header>,<seed>`, `hy2=<port>`, `cdn=<name>[,<name>]`, `cdnpath=<path>`, `origin=…` and `cdn-only` where the relay has them. The relay comes in by an id these servers derive from `relay_seed` and its name and nonce, which [`relay-config -- <name>`](#a-relays-server1-line) prints it; deleting its line revokes it. ([Moving relays into the secret](#moving-relays-into-the-secret)) |
 | `reality_key_second` | no | with `reality_second_key`, a second REALITY private key ([Rotating the REALITY key](#rotating-the-reality-key)) |
 | `reality_short_id_second` | no | with `reality_second_key`, the short id that goes with it |
 | `call_token` | no | with the `openflux` profile and `call_provider=tm`, the provider's API token ([Calls made for you](openflux.md#calls-made-for-you)) |
@@ -24,6 +25,23 @@ replace a generated one with `sudo morzer secret rotate <name>`.
 Rotating `vless_seed`, `reality_key`, `reality_short_id` or `xhttp_path`
 changes every link, `kcp_seed` the mKCP links and `cdn_xhttp_path` the CDN links: resend them, or let
 subscriptions pick it up.
+
+## Moving relays into the secret
+
+Until 0.21 the relays' lines were the `relays` parameter. This release reads
+the parameter in place of the secret while it holds a line, one neither blank
+nor a `#` comment, and `client-config` warns of it; the next release ignores
+it. Once every line in it is a `relay/1` line (`client-config --check` warns
+of each line of 0.18 left), move them, on every server:
+
+```sh
+sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
+```
+
+Xray restarts on each step, and relays and devices keep their ids and links:
+the lines are the same. The secret takes `relay/1` lines alone, as Xray
+refuses a line of 0.18 there. Under the [manager](../manager.md), its `sync`
+moves them.
 
 ## Rotating the REALITY key
 

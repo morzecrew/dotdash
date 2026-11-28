@@ -140,7 +140,8 @@ a spare first. For a server group S, one server or
     sudo morzer update --stage
     sudo morzer update --to 0.19.0 --set name=ri
     sudo morzer task run relay-entry --output -- <its domain, or its IP>
-    # on each server of S: replace Ri's old line with that relay/1 line. The
+    # on each server of S: replace Ri's old line with that relay/1 line, in
+    # the relays parameter until step 4, as the lines of 0.18 are there. The
     # same host, keys and transports, so devices' links don't change, but
     # for their name, now Ri's
     sudo EDITOR=nano morzer config edit relays
@@ -169,7 +170,11 @@ a spare first. For a server group S, one server or
    `sudo EDITOR=nano morzer secret edit vless_clients`.
    `client-config --check` warns while a line of 0.18 is left in `relays`,
    and of a client named as a `relay/1` line's relay, which is likely its
-   old line.
+   old line. Then move the lines into the `relays` secret, which takes
+   `relay/1` lines alone, as
+   [Moving relays into the secret](../server/secrets.md#moving-relays-into-the-secret)
+   says:
+   `sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays`.
 
 **The way back**, relays first: a server back at 0.18 can't read `relay/1`
 lines. A relay's `morzer rollback` is refused, as 0.19 drops values 0.18

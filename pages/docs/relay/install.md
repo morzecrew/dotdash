@@ -112,10 +112,13 @@ the relay carry, so it is as private as a device's link.
 On every server of each group the relay is to serve:
 
 ```sh
-sudo EDITOR=nano morzer config edit relays
+sudo EDITOR=nano morzer secret edit relays
 ```
 
-Paste the line. The server's Xray restarts, letting the relay in by an id it
+Paste the line. While a server's `relays` parameter, from before 0.21, still
+holds a line, the server reads it in place of the secret:
+[move it into the secret](../server/secrets.md#moving-relays-into-the-secret)
+first. The server's Xray restarts, letting the relay in by an id it
 derives from its own `relay_seed` and the relay's name and nonce, and the
 server starts serving the relay its devices. One line per relay; a second
 line with a name already there is refused.

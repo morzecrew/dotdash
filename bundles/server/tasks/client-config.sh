@@ -15,6 +15,8 @@
 set -eu
 # shellcheck source=common.sh
 . /task/common.sh
+# shellcheck source=relays.sh
+. /task/relays.sh
 full=false
 local_auth=false
 check=false
@@ -177,6 +179,7 @@ flags_of() {
   printf '%s\n' "$relay_flags" | awk -v r="$1" '$1 == r { for (i = 2; i <= NF; i++)
     if ($i == "standby" || $i == "split" || $i ~ /^off=[A-Za-z0-9.:,-]+$/) printf "%s ", $i }'
 }
+$relays_param && warn "relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays"
 # The relay/1 lines' names, lower-cased, which a line of before's name= may
 # not take; and the devices' names, lower-cased, as the image refuses a relay
 # whose client name, relay-<name>, is a device's.

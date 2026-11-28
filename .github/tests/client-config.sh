@@ -39,9 +39,13 @@ enc=mlkem768x25519plus.native.0rtt.c2VlZA
 
 failed=0
 fail() { echo "FAIL: $*" >&2; failed=1; }
-cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err
+cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter
   local envs=()
-  while [ "$1" != -- ]; do envs+=(-e "$1"); shift; done
+  rm -f "$work/secrets/relays"
+  while [ "$1" != -- ]; do
+    case $1 in SECRET_RELAYS=*) printf '%s\n' "${1#SECRET_RELAYS=}" >"$work/secrets/relays" ;; *) envs+=(-e "$1") ;; esac
+    shift
+  done
   shift
   docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" \
     -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 \
@@ -210,7 +214,7 @@ grep -qF 'relays: line 1: no field is named cdn_path=; ignored' "$work/err" || f
 [ "$out" = "$(cc SUBSCRIPTION=false "RELAYS=$relay" -- --full phone)" ] || fail "an unknown key= changed the output"
 
 echo "== --check: nothing on a clean list, each bad line by its number, nothing printed but that"
-out=$(cc "RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org" \
+out=$(cc "SECRET_RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org" \
   "POOLS=p1 phone 203.0.113.7" CDN_HOSTS=cdn1.example.net -- --check)
 [ -z "$out" ] && [ ! -s "$work/err" ] || fail "--check: output for clean lists: $(cat "$work/err")"
 out=$(cc "RELAYS=$relay
@@ -229,12 +233,13 @@ out=$(cc "RELAYS=$relay future=1
 203.0.113.8 b.example.com ${pbk} ab12 ${enc} name=edge" "POOLS=p1 phone ghost.example.net" -- --check)
 [ -s "$work/err" ] && ! grep -qv '^warning: ' "$work/err" || fail "--check: an unknown field, a taken name or a stray pool member is not a warning alone"
 
-echo "== --check, migrating from 0.18: a line of 0.18 left in relays, and a client named as a relay/1 line's relay, warned of alone"
+echo "== --check, migrating from 0.18: a line of 0.18 left in relays, a client named as a relay/1 line's relay and the parameter in use, warned of alone"
 out=$(cc "RELAYS=$relay
 relay/1 Phone 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc}" -- --check)
 grep -q "^warning: relays: line 1: 203.0.113.7's line is of 0.18" "$work/err" || fail "--check: a line of 0.18 not warned of"
 grep -q "^warning: vless_clients: phone is named as a relay/1 line's relay" "$work/err" || fail "--check: a relay's client of 0.18 not warned of"
-[ "$(grep -c . "$work/err")" = 2 ] || fail "--check, migrating: more than the two warnings: $(cat "$work/err")"
+grep -q "^warning: relays: the parameter is read for this release only" "$work/err" || fail "--check: the relays parameter in use, not warned of"
+[ "$(grep -c . "$work/err")" = 3 ] || fail "--check, migrating: more than the three warnings: $(cat "$work/err")"
 cc "RELAYS=$relay" -- --full phone >/dev/null
 grep -q 'of 0\.18' "$work/err" && fail "a line of 0.18 warned of without --check"
 
@@ -248,14 +253,14 @@ echo "== subscriptions on: the URL alone without --full, one per device"
 echo "== a relay/1 line: the links its relay's line of before gives, named by its name"
 v1="relay/1 r1 0123456789abcdef 203.0.113.30 r1.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,aa hy2=8443 cdn=cdn-r.example.net cdnpath=cccc3333"
 old="203.0.113.30 r1.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 kcp=9447,dtls,aa hy2=8443 cdn=cdn-r.example.net cdnpath=cccc3333 name=r1"
-a=$(cc SUBSCRIPTION=true "RELAYS=$v1" -- --full phone)
+a=$(cc SUBSCRIPTION=true "SECRET_RELAYS=$v1" -- --full phone)
 [ ! -s "$work/err" ] || fail "relay/1: said something: $(cat "$work/err")"
 [ "$a" = "$(cc SUBSCRIPTION=true "RELAYS=$old" -- --full phone)" ] || fail "relay/1: not the links of the same relay's line of before"
 printf '%s\n' "$a" | links | grep -q '@203\.0\.113\.30:443?.*#r1%20%C2%B7%20reality$' || fail "relay/1: no REALITY link named r1 · reality"
 
 echo "== relay_flags: what a line of before carried itself, by the relay's name"
 v2="relay/1 r2 fedcba9876543210 203.0.113.31 r2.example.com ${pbk} ab12 ${enc}"
-a=$(cc SUBSCRIPTION=false "RELAYS=$v1
+a=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
 $v2" "RELAY_FLAGS=# flags
 r1 off=reality,mkcp split
 r2 standby" -- --full phone)
@@ -362,6 +367,15 @@ docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" 
   -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e "RELAYS=$v2" "$caddy" sh /task/relay-config.sh r2 >/dev/null 2>"$work/err" &&
   fail "relay-config: no name, and not refused"
 grep -qF 'this server group has no name' "$work/err" || fail "relay-config: no name, refused unsaid"
+
+echo "== relays: the secret while the parameter holds no line; the parameter, warned of, while it does"
+rs="relay/1 rs 0123456789abcdef 203.0.113.50 rs.example.com ${pbk} ab12 ${enc}"
+out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=# a comment" -- --full phone)
+grep -q '#rs%20%C2%B7%20reality$' <<<"$out" || fail "relays: the secret's relay gives no link while the parameter holds no line"
+! grep -qF 'the parameter is read' "$work/err" || fail "relays: the parameter warned of while it holds no line"
+out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=$relay" -- --full phone)
+! grep -q '#rs%20' <<<"$out" || fail "relays: the secret read while the parameter holds a line"
+grep -qF 'the parameter is read for this release only' "$work/err" || fail "relays: the parameter in use, and not warned of"
 
 echo "== the golden: every transport, profile and relays field, pools, cdn_extra, kinds, direct=false, several servers"
 gold() { # <case> <env assignments...> -- <client-config arguments...>: the case's exit code, stdout and stderr, appended to $work/golden

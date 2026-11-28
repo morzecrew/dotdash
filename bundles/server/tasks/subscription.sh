@@ -21,6 +21,8 @@
 # never answers 404 meanwhile, and a run stopped short, by a full volume or
 # otherwise, leaves the last files served.
 set -eu
+# shellcheck source=relays.sh
+. /task/relays.sh
 out=/sub
 # What a run stopped short left behind.
 rm -f "$out/.ready" "$out/.full" "$out/.tokens" "$out/.keep" "$out/.routing.new" "$out"/*.new

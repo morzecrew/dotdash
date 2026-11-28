@@ -130,7 +130,7 @@ cheap to replace, rather than this server and its upstream.
     ```
 
 3. **Here**, replace the relay's line in `relays`
-   (`sudo morzer config edit relays`). Devices get a
+   (`sudo morzer secret edit relays`). Devices get a
    `r1 · cdn` link and an outbound, shaped as
    above, and [pools](devices.md#pools) take the relay's CDN names as members.
 

@@ -6,7 +6,6 @@
     "name": "a",
     "pools": "p laptop",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp",
-    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "servers": "self,a2.example.net",
     "subscription": "true"
    },
@@ -15,10 +14,16 @@
     "reality_key": "AEs3LLVHSU2y9i1LKGAjKXgfKzWOXbsUpirX5XZ7O0o",
     "reality_short_id": "3230eedee1463994",
     "relay_seed": "687bd6a917d4d11e317ee3d447c0b897d3169f06caa59d13658c98fda5bd9657",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "subscription_key": "2f2fc7f2e9ce13b09b84f63d54d0b4a59f4dbd46aea41da67023817e2d0c5e59",
     "vless_clients": "00000001-0000-4000-8000-000000000001 phone\n00000002-0000-4000-8000-000000000002 laptop desktop\n00000004-0000-4000-8000-000000000004 canary-c1",
     "vless_seed": "774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8",
     "xhttp_path": "71a3894cb6036aa2db255dea8758ab61"
+   },
+   "unset": {
+    "parameters": [
+     "relays"
+    ]
    }
   },
   "a2": {
@@ -27,7 +32,6 @@
     "name": "a",
     "pools": "p laptop",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp",
-    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "servers": "self,a1.example.net",
     "subscription": "true"
    },
@@ -36,10 +40,16 @@
     "reality_key": "AEs3LLVHSU2y9i1LKGAjKXgfKzWOXbsUpirX5XZ7O0o",
     "reality_short_id": "3230eedee1463994",
     "relay_seed": "687bd6a917d4d11e317ee3d447c0b897d3169f06caa59d13658c98fda5bd9657",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "subscription_key": "2f2fc7f2e9ce13b09b84f63d54d0b4a59f4dbd46aea41da67023817e2d0c5e59",
     "vless_clients": "00000001-0000-4000-8000-000000000001 phone\n00000002-0000-4000-8000-000000000002 laptop desktop\n00000004-0000-4000-8000-000000000004 canary-c1",
     "vless_seed": "774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8",
     "xhttp_path": "71a3894cb6036aa2db255dea8758ab61"
+   },
+   "unset": {
+    "parameters": [
+     "relays"
+    ]
    }
   },
   "b1": {
@@ -48,7 +58,6 @@
     "name": "b",
     "pools": "p tablet",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp\nr2 off=mkcp split",
-    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443",
     "servers": "self",
     "subscription": "true"
    },
@@ -57,10 +66,16 @@
     "reality_key": "yWA3YBK4jPTMVAyTmYkHUq-HbpOVEn9D6jpwJwo_I1Q",
     "reality_short_id": "ae6a39253a4cdd6d",
     "relay_seed": "a47df1df19657c2da51c5b0aaddc7dfb696fdbbb73b918a5800d48720efaade2",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443",
     "subscription_key": "4bf41f93d01e40445b52bdc384aa09ede1ce6ff7efcf86c4b4d2c4ebb1efbf63",
     "vless_clients": "00000003-0000-4000-8000-000000000003 tablet\n00000005-0000-4000-8000-000000000005 canary-c2",
     "vless_seed": "9f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a69f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a6",
     "xhttp_path": "ffffb871122e5f0861989b4e580fa278"
+   },
+   "unset": {
+    "parameters": [
+     "relays"
+    ]
    }
   },
   "c1": {

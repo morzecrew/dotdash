@@ -110,14 +110,19 @@ with acme-dns the wildcard over the domain's parent (caddy.env.tmpl). */ -}}
 {{- if and (eq .Parameters.cert_issuer "acme-dns") (gt (len $labels) 2) }}{{ $cert = printf "wildcard_.%s" (join (slice $labels 1) ".") }}{{ end -}}
 {{- if and $hy2 $kcp (eq .Parameters.hysteria2_port .Parameters.kcp_port) }}{{ required "hysteria2_port must differ from kcp_port" "" }}{{ end -}}
 {{- $kcpOpen := and $kcp (eq .Parameters.kcp_open "quic") -}}
-{{- /* The relay/1 lines, as JSON strings, each line's fields joined by one
-space: the image checks every field and refuses a malformed line by its
-number, so Xray does not start on one. A line of the release before, which
-has no tag, is client-config's alone: that relay comes in on its client in
-vless_clients, as it did. A backslash would end a string early; no field holds
-one. */ -}}
+{{- /* The relay/1 lines: the relays secret's file, which the image reads,
+checking every field and refusing a malformed line by its number, so Xray does
+not start on one. While the relays parameter, deprecated, holds a line (one
+neither blank nor a comment), its relay/1 lines instead, for this one release,
+as JSON strings, each line's fields joined by one space. A line of the
+release before, which has no tag, is client-config's alone: that relay comes
+in on its client in vless_clients, as it did. A backslash would end a string
+early; no field holds one. */ -}}
 {{- $relayLines := "" -}}
+{{- $relayParam := false -}}
 {{- range lines .Parameters.relays -}}
+{{- $l := trim . -}}
+{{- if and $l (ne (slice $l 0 1) "#") }}{{ $relayParam = true }}{{ end -}}
 {{- $f := split " " (replace . "\t" " ") -}}
 {{- if $f }}{{ if eq (index $f 0) "relay/1" -}}
 {{- if contains . "\\" }}{{ required "relays: a relay/1 line holds a backslash" "" }}{{ end -}}
@@ -125,7 +130,9 @@ one. */ -}}
 {{- $relayLines = printf "%s%s" $relayLines (quote (join $f " ")) -}}
 {{- end }}{{ end -}}
 {{- end -}}
-{{- $clients := printf `{"$vlessClients": {"devices": "/run/secrets/vless_clients", "relays": [%s], "seed": "/run/secrets/relay_seed"}}` $relayLines -}}
+{{- $relays := `"/run/secrets/relays"` -}}
+{{- if $relayParam }}{{ $relays = printf "[%s]" $relayLines }}{{ end -}}
+{{- $clients := printf `{"$vlessClients": {"devices": "/run/secrets/vless_clients", "relays": %s, "seed": "/run/secrets/relay_seed"}}` $relays -}}
 {{- $xdns := .Parameters.xdns_domain -}}
 {{- if not (contains $xdns ".") }}{{ $xdns = printf "%s.%s" $xdns $domain }}{{ end -}}
 {

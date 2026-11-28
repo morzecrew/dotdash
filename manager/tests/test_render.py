@@ -129,13 +129,13 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
     # No relay in vless_clients: each comes in by the id its servers derive.
     names = lambda doc: [line.split()[1] for line in doc["secrets"]["vless_clients"].splitlines()]
     assert names(a1) == ["phone", "laptop", "canary-c1"] and names(b1) == ["tablet", "canary-c2"]
-    assert a1["parameters"]["relays"] == relay_line(RELAY)
-    assert b1["parameters"]["relays"] == f"{relay_line(RELAY)}\n{relay_line(R2)}"
+    assert a1["secrets"]["relays"] == relay_line(RELAY)
+    assert b1["secrets"]["relays"] == f"{relay_line(RELAY)}\n{relay_line(R2)}"
     assert relay_line(RELAY) == ("relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic "
                                  "hy2=443 cdn=c.example.net")
     # Another group's devices are no pool members here.
     assert a1["parameters"]["pools"] == "p laptop 203.0.113.5" and b1["parameters"]["pools"] == "p tablet 203.0.113.5"
-    assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relay_flags"]}
+    assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relays", "relay_flags"]}
     assert waiting == []
 
 
@@ -162,7 +162,7 @@ def test_a_relay_narrowed_to_some_groups_is_in_their_relays_alone(st, facts):
     net = loads(ROSTER.replace('[[relay]]\nname = "r1"\n', '[[relay]]\nname = "r1"\ngroups = ["a"]\n')
                 .replace('groups = ["b"]\nvia = ["r1"]\n', 'groups = ["b"]\n'))
     docs, _ = render(net, st, facts)
-    assert docs["a1"]["parameters"]["relays"] == relay_line(RELAY) and docs["b1"]["parameters"]["relays"] == relay_line(R2)
+    assert docs["a1"]["secrets"]["relays"] == relay_line(RELAY) and docs["b1"]["secrets"]["relays"] == relay_line(R2)
     assert [line.split()[1] for line in docs["r1"]["secrets"]["servers"].splitlines()] == ["a"]
     # The canary watching r1 is a device of r1's first group, a.
     assert "canary-c1" in docs["a1"]["secrets"]["vless_clients"] and "canary-c1" not in docs["b1"]["secrets"]["vless_clients"]
@@ -172,7 +172,7 @@ def test_a_burnt_relay_stays_in_relays_with_every_path_off(net, st, facts):
     """Out of relays, a relay is out of its id there: its canaries could never
     get through again. So devices lose its links by relay_flags alone."""
     docs, _ = render(net, st, facts, burnt={"r1"}, off={"r2": {"cdn:x.example.net"}}, split={"r2"})
-    assert docs["a1"]["parameters"]["relays"] == relay_line(RELAY)
+    assert docs["a1"]["secrets"]["relays"] == relay_line(RELAY)
     assert docs["a1"]["parameters"]["relay_flags"] == "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp"
     assert docs["b1"]["parameters"]["relay_flags"].splitlines()[1] == "r2 off=cdn:x.example.net split"
     assert docs["a1"]["parameters"]["pools"] == "p laptop" and "r1" in docs
@@ -182,14 +182,14 @@ def test_a_burnt_relay_stays_in_relays_with_every_path_off(net, st, facts):
 def test_a_relay_from_before_relay_lines_waits_out_of_relays(net, st, facts):
     old = {k: v for k, v in RELAY.items() if k != "nonce"}
     docs, waiting = render(net, st, {**facts, "r1": old})
-    assert "r1" not in docs and docs["a1"]["unset"]["parameters"][0] == "relays"
+    assert "r1" not in docs and docs["a1"]["unset"]["secrets"] == ["relays"]
     assert "r1: its release predates relay/1 lines (no nonce in its facts): update it; it is in no group's relays until then" in waiting
     assert "r2" not in docs and "r2: goes via r1, which has no relay/1 line in its facts yet" in waiting
 
 
 def test_two_relays_with_one_name_keep_the_first(net, st, facts):
     docs, waiting = render(net, st, {**facts, "r2": {**R2, "name": "R1"}})
-    assert docs["b1"]["parameters"]["relays"] == relay_line(RELAY) and "r2" not in docs
+    assert docs["b1"]["secrets"]["relays"] == relay_line(RELAY) and "r2" not in docs
     assert any(w.startswith("r2: its name, R1, is r1's too") for w in waiting)
 
 
@@ -237,7 +237,7 @@ def test_a_groups_servers_whose_ports_or_profiles_differ_are_said(net, st, facts
 
 def test_nothing_applied_yet(net, st):
     docs, waiting = render(net, st, {})
-    assert set(docs) == {"a1", "a2", "b1"} and docs["a1"]["unset"] == {"parameters": ["relays", "relay_flags"]}
+    assert set(docs) == {"a1", "a2", "b1"} and docs["a1"]["unset"] == {"parameters": ["relays", "relay_flags"], "secrets": ["relays"]}
     assert docs["a1"]["parameters"]["servers"] == "self"
     assert "r1: no facts yet" in waiting and any(w.startswith("home: waits") for w in waiting)
 
@@ -313,7 +313,7 @@ def test_a_burnt_relays_origin_names_leave_the_pools_without_their_paths(st, fac
                                'pools = { p = ["laptop", "o.example.org", "alt.example.org"] }'))
     r1 = {**RELAY, "cdn_path": "y", "origin_host": "o.example.org,alt.example.org/e/t/s/"}
     docs, _ = render(net, st, {**facts, "r1": r1})
-    assert "origin=o.example.org,alt.example.org/e/t/s/" in docs["a1"]["parameters"]["relays"]
+    assert "origin=o.example.org,alt.example.org/e/t/s/" in docs["a1"]["secrets"]["relays"]
     docs, _ = render(net, st, {**facts, "r1": r1}, burnt={"r1"})
     assert docs["a1"]["parameters"]["pools"] == "p laptop"
     assert "cdn:alt.example.org,cdn:c.example.net,cdn:o.example.org," in docs["a1"]["parameters"]["relay_flags"]

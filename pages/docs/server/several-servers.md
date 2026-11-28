@@ -6,12 +6,11 @@ fails over between them. Add and revoke devices on each.
 
 ```sh
 # on the first server; sudo on b.example.com must not prompt
-for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key relay_seed; do
+for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key relay_seed relays; do
+  sudo test -s /run/dotdash/secrets/$s || continue   # relays, while it holds no line
   sudo cat /run/dotdash/secrets/$s | ssh b.example.com sudo morzer secret set $s
 done
-for p in relays relay_flags; do
-  sudo morzer config get $p | ssh b.example.com sudo morzer config set --set-file $p=-
-done
+sudo morzer config get relay_flags | ssh b.example.com sudo morzer config set --set-file relay_flags=-
 # on every server: the same servers, and the same name
 sudo morzer config set servers=example.com,b.example.com name=s1
 ```

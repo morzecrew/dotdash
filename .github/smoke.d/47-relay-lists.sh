@@ -17,7 +17,7 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 dir=/rig/clients/relay-lists
 restore() {
   sudo docker rm -f dotdash-rig-relay-lists dotdash-rig-relay-lists-device >/dev/null 2>&1 || true
-  sudo morzer config unset relays >/dev/null 2>&1 || true
+  sudo morzer secret remove relays >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
   sudo morzer config unset name >/dev/null 2>&1 || true
 }
@@ -34,7 +34,7 @@ ready() { for _ in $(seq 60); do [ "$(health)" = healthy ] && return 0; sleep 1;
 
 sudo morzer config set name=s1 >/dev/null || die "could not set name"
 printf '%s\n' "relay/1 r1 0123456789abcdef relay-1.test relay-1.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r1" |
-  sudo morzer config set --set-file relays=- >/dev/null || die "could not set a relay/1 line"
+  sudo morzer secret set relays >/dev/null || die "could not set a relay/1 line in the relays secret"
 read -r -a line < <(sudo morzer task run relay-config --output -- r1 2>/dev/null | grep -m1 '^server/1 ') ||
   die "relay-config printed no server/1 line for r1"
 mkdir -p "${dir}"
@@ -105,7 +105,7 @@ done
 echo "${0##*/}: the public site gives its 404 for a list's path"
 
 # A relay whose line goes loses its list.
-sudo morzer config set --set-file relays=- <<<"# none" >/dev/null || die "could not drop the relay/1 line"
+sudo morzer secret remove relays >/dev/null || die "could not drop the relay/1 line"
 ready
 sudo docker exec "$(service_container subscription)" test ! -e "/sub/.lists/${token}" ||
   die "a relay's list stayed once its line was gone"

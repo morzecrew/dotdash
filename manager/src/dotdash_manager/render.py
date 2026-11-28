@@ -207,10 +207,16 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["direct"] = str(net.direct).lower()
         if net.cdn_extra is not None:
             doc["parameters"]["cdn_extra"] = "\n".join(f"{h} {json.dumps(x)}" for h, x in net.cdn_extra.items()) or "none"
-        texts = (("relays", relays), ("relay_flags", flags), ("pools", pools))
+        # The relays in the relays secret, and never in the parameter that held
+        # them before 0.21, which the server would read in its place while it
+        # holds a line.
+        if relays:
+            doc["secrets"]["relays"] = relays
+        texts = (("relay_flags", flags), ("pools", pools))
         doc["parameters"].update({name: value for name, value in texts if value})
-        if unset := [name for name, value in texts if not value]:
-            doc["unset"] = {"parameters": unset}
+        doc["unset"] = {"parameters": ["relays", *(name for name, value in texts if not value)]}
+        if not relays:
+            doc["unset"]["secrets"] = ["relays"]
         # A REALITY key rotation (rotate): the second key beside reality_key,
         # and off again once it is done.
         if (two := rotate.second(state, g)) is not None:
@@ -220,7 +226,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["reality_second_key"] = "false"
             # The retired key out of the server's secret store, and so out of
             # its backups from then on, not only unused.
-            doc.setdefault("unset", {})["secrets"] = [f"{k}_second" for k in rotate.KEYS]
+            doc["unset"].setdefault("secrets", []).extend(f"{k}_second" for k in rotate.KEYS)
         if s.name in split:
             doc["parameters"]["hello_split"] = "true"
         elif s.name in state.get("split", []):

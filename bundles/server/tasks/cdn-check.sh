@@ -21,6 +21,8 @@
 # is stale or a door (origin=) refused the CDN's address; a 5xx or no answer,
 # that the CDN does not reach its origin.
 set -u
+# shellcheck source=relays.sh
+. /task/relays.sh
 probe() { # <expect> <url>: its answer in why, the probe's own line past the proxy, never the URL (it holds a secret path or the decoy's name); 0 on a 2xx that matches
   out=$(XRAY_HEALTHCHECK_EXPECT="$1" XRAY_HEALTHCHECK_URL="$2" /opt/xray/xray-entrypoint healthcheck 2>&1)
   rc=$?

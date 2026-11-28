@@ -118,8 +118,9 @@ def test_a_burnt_relay_loses_every_path_and_the_pools_but_stays_in_relays():
     st = state.load(Path("/nonexistent"), net)
     facts = {"s": {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
                    "encryption": "E"}, "r1": R1, "r2": R2}
-    params = render(net, st, facts, {"r1"})[0]["s"]["parameters"]
-    assert params["relays"] == f"{relay_line(R1)}\n{relay_line(R2)}"
+    doc = render(net, st, facts, {"r1"})[0]["s"]
+    params = doc["parameters"]
+    assert doc["secrets"]["relays"] == f"{relay_line(R1)}\n{relay_line(R2)}"
     assert params["relay_flags"] == f"r1 off={EVERY}"
     assert params["pools"] == "a phone"
     docs = render(net, st, facts)[0]
