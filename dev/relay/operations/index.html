@@ -2537,12 +2537,13 @@ can't read keeps it from starting: <code>doctor</code> says so at once, and Xray
 into that group's line, which its <code>relay-config</code> prints with every server of
 the group. The relay uses whichever of a group's servers answers fastest,
 and the group stays live while one serves its list.</p>
-<p><code>server_link=xhttp-reality</code> reaches each group's servers over XHTTP with
-REALITY, on the port and path the line's <code>xr=</code> gives, which a server under
-its <a href="../../server/xhttp-reality/"><code>xhttp-reality</code></a> profile prints: a few
+<p>The relay reaches each group's servers over XHTTP with REALITY
+(<code>server_link=xhttp-reality</code>, the default), on the port and path the line's
+<code>xr=</code> gives, which a server under its
+<a href="../../server/xhttp-reality/"><code>xhttp-reality</code></a> profile prints: a few
 connections reused across devices, about 100 ms sooner to a page's first
 byte for about twice the CPU on both machines. A line without <code>xr=</code> keeps
-REALITY.</p>
+REALITY, as does every line under <code>server_link=reality</code>.</p>
 <h2 id="through-another-relay">Through another relay<a class="headerlink" href="#through-another-relay" title="Permanent link">&para;</a></h2>
 <p>A relay on an address you can't afford to lose can go through another relay
 instead of to the servers. Its one connection out is then to that relay,

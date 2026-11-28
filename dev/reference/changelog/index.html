@@ -4247,7 +4247,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With <code>direct=false</code>, subscriptions are named after the exit too, as any site that shows a visitor's IP names it to the device anyway. They carried no name, so Happ showed the subscription's host.</li>
+<li>
+<p>A relay reaches each group's servers over XHTTP with REALITY by default (<code>server_link=xhttp-reality</code>) where the group's line has <code>xr=</code>: about 100 ms sooner to each new connection's first byte, for about twice the CPU on server and relay. <code>server_link=reality</code> keeps the old way.</p>
+</li>
+<li>
+<p>With <code>direct=false</code>, subscriptions are named after the exit too, as any site that shows a visitor's IP names it to the device anyway. They carried no name, so Happ showed the subscription's host.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
