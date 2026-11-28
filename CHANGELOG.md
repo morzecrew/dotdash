@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.
 
+### Fixed
+
+- Apps other than Happ, such as those on Apple's network stack that read headers as Latin-1, showed the subscription's flag as `ð±ð»`. They now get the exit as ASCII, the country's code in place of the flag (`LV 203.0.113.7`); Happ still gets the flag.
+
 ## [0.20.0] - 2026-11-28
 
 ### Added
