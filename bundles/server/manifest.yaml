@@ -242,8 +242,8 @@ parameters:
     services: [xray, subscription]
   relay_flags:
     type: text
-    default: "# One relay per line: <name> [standby] [off=<path>[,<path>]] [split]"
-    description: "What this server decides about each relay, by its name, one \"<name> <flag>...\" line per relay: standby, a relay devices use only when every other link fails, and don't check meanwhile; off=<path>[,<path>], the paths its canaries find blocked (reality, xhttp, mkcp, hysteria2, or cdn:<host> for one CDN in front of it), which devices then don't get through it; split, REALITY through it with its hello split, which its canaries got through only so (dotdash-manager sets off= and split). A change restarts no Xray, as an edit to relays does"
+    default: "# One relay per line: <name> [standby] [off=<path>[,<path>]] [split] [via=<relay>[,<relay>]]"
+    description: "What this server decides about each relay, by its name, one \"<name> <flag>...\" line per relay: standby, a relay devices use only when every other link fails, and don't check meanwhile; off=<path>[,<path>], the paths its canaries find blocked (reality, xhttp, mkcp, hysteria2, or cdn:<host> for one CDN in front of it), which devices then don't get through it; split, REALITY through it with its hello split, which its canaries got through only so (dotdash-manager sets off= and split); via=<relay>[,<relay>], the relays it goes through (its via secret), whose lists then carry its id, so they let it in: no relay's list carries another's otherwise (dotdash-manager sets it from the roster's via). A change restarts no Xray, as an edit to relays does"
     services: [subscription]
   cdn_hosts:
     type: string

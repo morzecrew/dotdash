@@ -84,7 +84,7 @@ standby = true                              # optional: devices use it only once
 off = ["mkcp", "cdn:edge.example.net"]      # optional: paths devices don't get through it, beside those its canaries find (relay_flags' off=)
 split = true                                # optional: REALITY through it with its hello split, as its canaries set it (relay_flags' split)
 ipv6 = "block"                              # optional: its own ipv6, in place of the roster's
-via = ["r0"]                                # optional: relays it goes through instead of the servers
+via = ["r0"]                                # optional: relays it goes through instead of the servers (relay_flags' via=)
 via_link = "xhttp"                          # optional, with via: reality (the default) or xhttp through their own sites
 credentials = "./r1-credential.yaml"        # optional, on any machine: its own credential document (Bucket credentials)
 
@@ -107,7 +107,9 @@ setting.
 A relay with `via` goes through those relays instead of the servers
 ([Through another relay](relay/operations.md#through-another-relay)): they
 let it in by its id on each group, so each of them serves every group it
-does. Its document waits for their facts.
+does. `sync` puts `via=` with their names on its line in each of its groups'
+`relay_flags`, which puts its id in their lists there, and in no other
+relay's. Its document waits for their facts.
 
 Names are lowercase letters, digits and dashes; a relay's at most 24, as its
 own `name` takes them, and a group's 1 to 16 letters and digits, starting
@@ -257,7 +259,7 @@ there. And it names each of the server's `subscription`, `cdn_hosts`,
 roster would change at the first `sync`: with `subscription` left out of the
 roster, for one, every device's subscription URL stops. `sync` writes
 `relay_flags` whole, so a flag set there by hand stays only where the relay's
-`[[relay]]` pins it (`off`, `split`, `standby`). `servers` is compared by
+`[[relay]]` pins it (`off`, `split`, `standby`, `via`). `servers` is compared by
 count, as only the other servers' facts give their domains. Finish a
 [key rotation](#rotating-the-reality-key) first: only the current key is
 taken. Once the manager has published, `adopt` refuses, since it would change

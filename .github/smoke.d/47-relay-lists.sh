@@ -7,7 +7,8 @@
 # its name, with the first 12 hex characters of its subscription token once
 # subscriptions are on, and a device's subscription at
 # <prefix>.sub.dotdash.internal/<token>; a device's own user gets neither;
-# the public site gives its 404 for a list's path.
+# the public site gives its 404 for a list's path. No other relay's id is in
+# a list, but one relay_flags says goes through it (via=).
 # No list, id or token is printed: a failure names the step, not the credentials.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -23,6 +24,7 @@ restore() {
   # A comment: no relays. secret remove would leave the rendered file and Xray as they are.
   sudo morzer secret set relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
+  sudo morzer config unset relay_flags >/dev/null 2>&1 || true
   sudo morzer config unset name >/dev/null 2>&1 || true
 }
 trap restore EXIT
@@ -41,10 +43,15 @@ sudo morzer config set name=s1 >/dev/null || die "could not set name"
 # UUID); the manager names every one, so the first gets one here.
 awk 'NF && $1 !~ /^#/ && !n { print $1, "alice-phone"; n = 1; next } { print }' <<<"${before}" |
   sudo morzer secret set vless_clients >/dev/null || die "could not name a device"
-printf '%s\n' "relay/1 r1 0123456789abcdef relay-1.test relay-1.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r1" |
-  sudo morzer secret set relays >/dev/null || die "could not set a relay/1 line in the relays secret"
+# r2 beside it, which r1's list leaves out until relay_flags says it goes through r1.
+printf '%s\n' "relay/1 r1 0123456789abcdef relay-1.test relay-1.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r1" \
+  "relay/1 r2 fedcba9876543210 relay-2.test relay-2.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r2" |
+  sudo morzer secret set relays >/dev/null || die "could not set relay/1 lines in the relays secret"
 read -r -a line < <(sudo morzer task run relay-config --output -- r1 2>/dev/null | grep -m1 '^server/1 ') ||
   die "relay-config printed no server/1 line for r1"
+read -r -a line2 < <(sudo morzer task run relay-config --output -- r2 2>/dev/null | grep -m1 '^server/1 ') ||
+  die "relay-config printed no server/1 line for r2"
+token2=$(printf '%s:list' "${line2[7]}" | sha256sum | cut -c1-32)
 mkdir -p "${dir}"
 jq -n --arg id "${line[7]}" --arg enc "${line[6]}" --arg sni "${domain}" --arg pbk "${line[4]}" --arg sid "${line[5]}" '
   {inbounds: [{listen: "127.0.0.1", port: 11101, protocol: "socks"}],
@@ -64,14 +71,29 @@ nameless() { # <list>: alice-phone in it by its pseudonym, and its name nowhere
 pseudonym=$(sudo morzer task run device-pseudonyms --output -- alice-phone 2>/dev/null | awk '$2 == "alice-phone" { print $1 }')
 [[ "${pseudonym}" =~ ^[0-9a-f]{12}$ ]] || die "device-pseudonyms printed no pseudonym for alice-phone"
 
-# Subscriptions off: every device, no prefix.
+# Subscriptions off: every device, no prefix, and no other relay.
 ready
 list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
 [ "$(head -n 1 <<<"${list}")" = "# dotdash relay list v1" ] || die "the relay's user got no list through the tunnel"
-[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "the list does not hold every device of vless_clients"
+[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "the list does not hold every device of vless_clients, and nothing else"
 ! entries "${list}" | awk 'NF > 2 { f = 1 } END { exit !f }' || die "a device in the list has a prefix with subscriptions off"
 nameless "${list}" || die "the list does not name alice-phone by its pseudonym alone"
-echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it, by pseudonym, not name"
+echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it, by pseudonym, not name, and no other relay"
+
+# r2 via=r1: r1's list holds r2's id as relay-r2, and r2's still no relay's.
+sudo morzer config set relay_flags="r2 via=r1" >/dev/null || die "could not set relay_flags"
+ready
+list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
+[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "$(printf '%s\n%s\n' "${ids}" "${line2[7],,}" | sort)" ] &&
+  entries "${list}" | awk -v id="${line2[7],,}" 'tolower($1) == id && $2 == "relay-r2" { f = 1 } END { exit !f }' ||
+  die "with r2 via=r1, r1's list does not hold every device and r2, as relay-r2"
+list2=$(sudo docker exec "$(service_container subscription)" cat "/sub/.lists/${token2}" 2>/dev/null || true)
+[ "$(entries "${list2}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "with r2 via=r1, r2's list holds more than every device"
+sudo morzer config unset relay_flags >/dev/null || die "could not unset relay_flags"
+ready
+list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
+[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "with via= gone, r1's list still holds r2"
+echo "${0##*/}: r1's list holds r2 only while relay_flags says r2 goes through r1"
 
 # Subscriptions on: each device's prefix, its URL token's first 12 hex
 # characters, by which the relay's own site routes its subscription here.

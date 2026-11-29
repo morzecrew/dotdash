@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # A relay through another relay (the via secret, relay/1 lines): the relay's
 # way to group s1 is then that relay alone. A stand-in for it, which lets
-# this relay in by its id on s1, as s1's list for a real one would, and
-# carries it on to s1's stand-in server, sits on the relay's own network,
-# where its name resolves: 443 on the rig is the relay's. Through it the
-# device gets out, and s1's list comes in; with it stopped, s1 is down, so
-# the way goes through it alone. Two lines make a way each. A malformed
-# line keeps Xray from starting, and health fails. Then via is empty, and
-# the relay is back on the server.
+# this relay in by its id on s1, as s1's list for a real one would with
+# "<this relay> via=mid" in s1's relay_flags, and carries it on to s1's
+# stand-in server, sits on the relay's own network, where its name
+# resolves: 443 on the rig is the relay's. Through it the device gets out,
+# and s1's list comes in; with it stopped, s1 is down, so the way goes
+# through it alone. Two lines make a way each. A malformed line keeps Xray
+# from starting, and health fails. Then via is empty, and the relay is back
+# on the server.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail

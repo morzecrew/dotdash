@@ -96,20 +96,25 @@ Every connection through it then drops, as on an update.
 
 `via` works per group with no special case. Relay X lists relay Y's line in
 its `via` secret; for each group, X reaches Y with its own id there, and Y
-lets it in because that group's list for Y holds X's id. A group Y doesn't
-serve is refused at Y, and X shows it `down`.
+lets it in because that group's list for Y holds X's id, which it does only
+while that group's servers have `X via=Y` in `relay_flags`. No list holds
+another relay's id otherwise. A group Y doesn't serve, or whose servers lack
+the flag, is refused at Y, and X shows it `down`.
 
 ## What a seized relay gives away
 
 Every group's `server/1` line, each a way into that group's servers and exit;
 the relay's keys; and, while it runs, every group's device ids and
 [pseudonyms](#pseudonyms), which it holds in memory alone, but not their
-names. The `servers` secret is on disk, encrypted to the
+names, and the ids of the relays that go through it (`via=`), but no other
+relay's. The `servers` secret is on disk, encrypted to the
 machine's own identity on the same disk. Its logs hold every SSH login's
 source address, unless you come in through a jump host
 ([What every machine needs](../index.md#what-every-machine-needs)). Delete the relay's line from each
-server's `relays` to cut it off; a new `relay_seed` on a group cuts off every
-relay of that group.
+server's `relays` to cut it off. The ids of relays that went through it
+would still let its taker in: delete their lines too, or give each a new
+`nonce` and line ([Keys](operations.md#keys)). A new `relay_seed` on a group
+cuts off every relay of that group.
 
 ## Moving from 0.18
 

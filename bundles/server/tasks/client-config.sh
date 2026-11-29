@@ -146,7 +146,9 @@ pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
 # carries nothing while the rest get through: its share links come last, and
 # in the Xray config its outbounds come first, outside the dotdash- tags the
 # balancer and the checks take, where Xray sends what the balancer can't
-# place.
+# place. via=<relay>[,<relay>]: the relays it goes through (its via secret),
+# whose lists (subscription.sh) then carry its id, so they let it in; no list
+# carries another relay's otherwise. It changes no link.
 # Each becomes a row of the columns in cols, "-" for a field it lacks: kp, kh,
 # ks and ko kcp='s port, header, seed and opener; d its CDN hosts, the
 # origin's among them, but those off= takes, comma-separated, which pick then
@@ -195,7 +197,7 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
   for f in "$@"; do
     case $f in kcp=*) c=${f#kcp=} ;; hy2=*) hy=${f#hy2=} ;; cdn=*) d=${f#cdn=} ;; cdnpath=*) cp=${f#cdnpath=} ;; origin=*) or=${f#origin=} ;; cdn-only) only=cdn-only ;;
       xhttp=*) p=${f#xhttp=} ;;
-      off=* | split | standby) warn "relays: line $n: ${f%%=*} goes in relay_flags for a relay/1 line; ignored" ;;
+      off=* | split | standby | via=*) warn "relays: line $n: ${f%%=*} goes in relay_flags for a relay/1 line; ignored" ;;
       # No other field holds "=": a typo, such as cdn_path=, would drop a transport unsaid.
       *=*) case ${f%%=*} in *[!A-Za-z0-9_-]*) k='?' ;; *) k=${f%%=*} ;; esac
         warn "relays: line $n: no field is named $k=; ignored" ;;
@@ -381,18 +383,34 @@ printf '%s\n' "${POOLS:-}" | sed 's/#.*//' | awk 'NF > 1 { for (i = 2; i <= NF; 
 done
 # A relay_flags line that names no relay/1 line, or a word that is no flag,
 # costs devices nothing: said. A malformed off= leaves the paths it names
-# open. A cdn-only relay whose CDNs off= all takes is named, though left out.
+# open, and a malformed via= keeps the relay out of those it names. A
+# cdn-only relay whose CDNs off= all takes is named, though left out.
+named() { printf '%s\n' "${RELAYS:-}" | awk -v r="$1" '$1 == "relay/1" && $2 == r { f = 1 } END { exit !f }'; }
 printf '%s\n' "${RELAY_FLAGS:-}" | sed 's/#.*//' | awk 'NF { print NR, $0 }' | { set -f; while read -r n r rest; do
-  printf '%s\n' "${RELAYS:-}" | awk -v r="$r" '$1 == "relay/1" && $2 == r { f = 1 } END { exit !f }' ||
-    warn "relay_flags: line $n: no relay in relays is named $r"
+  named "$r" || warn "relay_flags: line $n: no relay in relays is named $r"
   for w in $rest; do
     case $w in
       standby | split) ;;
       off=*) case ${w#off=} in '' | *[!A-Za-z0-9.:,-]*) echo "relay_flags: line $n: the off= of $r is not <path>[,<path>]; ignored" >&2 ;; esac ;;
-      *) warn "relay_flags: line $n: $w is not standby, split or off=<path>[,<path>]; ignored" ;;
+      via=*) case ${w#via=} in
+        '' | *[!A-Za-z0-9._,-]*) echo "relay_flags: line $n: the via= of $r is not <relay>[,<relay>]; ignored" >&2 ;;
+        *) for v in $(printf '%s' "${w#via=}" | tr ',' ' '); do
+             if [ "$v" = "$r" ]; then warn "relay_flags: line $n: $r goes via itself; ignored"
+             elif ! named "$v"; then warn "relay_flags: line $n: $r goes via $v, but no relay in relays is named $v"; fi
+           done ;;
+        esac ;;
+      *) warn "relay_flags: line $n: $w is not standby, split, off=<path>[,<path>] or via=<relay>[,<relay>]; ignored" ;;
     esac
   done
 done; }
+# Before this release every relay's list carried every other relay's id;
+# now only those via= names (subscription.sh), so a chain set up by hand
+# needs via= before its servers update, or the relay behind loses its way
+# in. --check says so while two or more relays are in and no via= is.
+# ponytail: this release only; drop it in the next.
+if $check && [ "$(printf '%s\n' "$all_relays" | grep -c .)" -ge 2 ] && ! printf '%s\n' "$relay_flags" | grep -q '[[:space:]]via='; then
+  warn "relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs \"<relay> via=<other>\" here, or that one no longer lets it in"
+fi
 # A relay comes in by the id derived for its relay/1 line, so a client named
 # as it is is likely the client it came in on before it had one, left in
 # vless_clients: a credential no one needs, and in every relay's device list.

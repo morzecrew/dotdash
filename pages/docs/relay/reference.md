@@ -133,7 +133,7 @@ give it.
 | Name | Generated | |
 | --- | --- | --- |
 | `servers` | no | one `server/1` line per server group, as one of its servers prints it with `relay-config -- <relay>`; empty: no group, and the relay lets nobody in ([Server groups](operations.md#server-groups)) |
-| `via` | no | other relays to go through instead of the servers, one `relay/1` line each as its `relay-entry` prints it; with several, whichever answers fastest ([Through another relay](operations.md#through-another-relay)) |
+| `via` | no | other relays to go through instead of the servers, one `relay/1` line each as its `relay-entry` prints it; with several, whichever answers fastest. Each group's servers need `<this relay> via=<that relay>` in `relay_flags` ([Through another relay](operations.md#through-another-relay)) |
 | `nonce` | yes | 16 hex characters in the relay's line, from which, with its name, each server derives the relay's id there |
 | `vless_seed` | yes | the seed the relay's VLESS Encryption key pair derives from |
 | `reality_key` | yes | the relay's REALITY private key |

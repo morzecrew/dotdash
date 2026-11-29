@@ -86,12 +86,14 @@ fi
 # relay from relay_seed (relay-id). A list holds every device, by its
 # pseudonym (relays.sh), never its name, with the first 12 hex characters of
 # its subscription token while subscriptions are on, by which the relay routes
-# the device's subscription here, and the other relays, for one that goes
-# through this relay:
+# the device's subscription here, and the relays that go through this one,
+# which relay_flags names ("<relay> via=<this relay>"), so it lets them in.
+# No other relay's id: a seized relay holds none that would let it in here
+# once its own line goes.
 #
 #   # dotdash relay list v1
 #   <id> [<pseudonym> [<first 12 hex of its subscription token>]]
-#   <id> relay-<another relay's name>
+#   <id> relay-<a relay that goes through this one>
 #
 # A device with no name is named by the first 8 hex of its id's sha256 where
 # a prefix follows, which needs a name before it. Kinds stay off: the relay
@@ -114,11 +116,16 @@ devices=$(while read -r id name _ || [ -n "${id:-}" ]; do
   [ -n "${name:-}" ] || name=$(printf '%s' "$id" | sha256sum | cut -c1-8)
   echo "$id $name $(printf '%s:%s' "$key" "$id" | sha256sum | cut -c1-12)"
 done </run/secrets/vless_clients)
-printf '%s\n' "$relays" | while read -r rid _ token; do
+# via=, as "<relay> <a relay that goes through it>" pairs: a malformed word,
+# which client-config's check names, and a relay naming itself, go.
+via=$(printf '%s\n' "${RELAY_FLAGS:-}" | sed 's/#.*//' | awk '{ for (i = 2; i <= NF; i++) if ($i ~ /^via=[A-Za-z0-9._,-]+$/) {
+  n = split(substr($i, 5), v, ","); for (j = 1; j <= n; j++) if (v[j] != "" && v[j] != $1) print v[j], $1 } }')
+printf '%s\n' "$relays" | while read -r rid name token; do
   [ -n "$rid" ] || continue
+  behind=" $(printf '%s\n' "$via" | awk -v me="$name" '$1 == me { printf "%s ", $2 }')"
   { echo '# dotdash relay list v1'
     printf '%s\n' "$devices" | sed '/^$/d'
-    printf '%s\n' "$relays" | awk -v me="$rid" 'NF && $1 != me { print $1, "relay-" $2 }'
+    printf '%s\n' "$relays" | awk -v b="$behind" 'NF && index(b, " " $2 " ") { print $1, "relay-" $2 }'
   } >"$lists/$token.new"
   mv "$lists/$token.new" "$lists/$token"
 done

@@ -142,7 +142,8 @@ def extras(text: str) -> dict:
 
 def flag_words(text: str) -> dict[str, set[str]]:
     """relay_flags' well-formed flags by relay name, as client-config's
-    flags_of takes them: standby, split and each off= path as off=<path>."""
+    flags_of and subscription.sh take them: standby, split, each off= path as
+    off=<path> and each via= relay as via=<relay>."""
     out: dict[str, set[str]] = {}
     for f in (line.split() for line in re.sub("#.*", "", text).splitlines()):
         for w in f[1:]:
@@ -150,6 +151,8 @@ def flag_words(text: str) -> dict[str, set[str]]:
                 out.setdefault(f[0], set()).add(w)
             elif re.fullmatch(r"off=[A-Za-z0-9.:,-]+", w):
                 out.setdefault(f[0], set()).update(f"off={p}" for p in w[4:].split(",") if p)
+            elif re.fullmatch(r"via=[A-Za-z0-9._,-]+", w):
+                out.setdefault(f[0], set()).update(f"via={v}" for v in w[4:].split(",") if v and v != f[0])
     return out
 
 
@@ -192,15 +195,15 @@ def changes(net: Network, server, have: dict[str, str]) -> list[str]:
         # A spare gets every path off at the next sync, its CDNs' too, and no
         # split. Only its facts name its CDNs: the server's stand in for them.
         want = {r.name: {*(["standby"] if r.standby else []), *(["split"] if r.split and not r.spare else []),
-                         *(f"off={p}" for p in r.off),
+                         *(f"off={p}" for p in r.off), *(f"via={v}" for v in r.via),
                          *({f"off={p}" for p in PATHS} | cdns(r.name) if r.spare else ())}
                 for r in net.relay if g in net.groups_of(r)}
         line = lambda n, ws: flags_line({"name": n}, {w[4:] for w in ws if w.startswith("off=")}, "split" in ws,
-                                        "standby" in ws)
+                                        "standby" in ws, sorted(w[4:] for w in ws if w.startswith("via=")))
         if differ := sorted(n for n in {*got, *want} if got.get(n, set()) != want.get(n, set())):
             show = lambda ws: "; ".join(filter(None, (line(n, ws.get(n, ())) for n in differ))) or "none"
             said.append(f"relay_flags: the server has {show(got)}, the roster {show(want)}, which the next sync sets: "
-                        "pin a relay's own off=, split and standby in its [[relay]] to keep them")
+                        "pin a relay's own off=, split, standby and via in its [[relay]] to keep them")
     if net.relay:
         said.append("join the relays before this server: until a relay's facts are in, the server's document leaves "
                     "its line out of relays, and devices lose its links")

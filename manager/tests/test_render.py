@@ -170,6 +170,25 @@ def test_a_relay_gets_a_server_line_per_group_it_serves_with_its_id_there(net, s
     assert not any(n.startswith("dotdash_") or n == "vless_clients" for doc in (r1, r2) for n in [*doc["parameters"], *doc["secrets"]])
 
 
+def test_a_relay_that_goes_via_another_gets_via_in_its_groups_relay_flags(net, st, facts):
+    """Only a relay the roster says goes through another has its id in that
+    one's list, which via= in relay_flags gives, by the name its facts carry:
+    no list carries another relay's otherwise."""
+    docs, _ = render(net, st, facts)
+    assert docs["b1"]["parameters"]["relay_flags"] == "r2 via=r1" and "relay_flags" not in docs["a1"]["parameters"]
+    docs, _ = render(net, st, {**facts, "r1": {**RELAY, "name": "edge"}})
+    assert docs["b1"]["parameters"]["relay_flags"] == "r2 via=edge"
+    # Its own flags beside it.
+    docs, _ = render(net, st, facts, burnt={"r2"})
+    assert docs["b1"]["parameters"]["relay_flags"] == "r2 off=hysteria2,mkcp,reality,xhttp via=r1"
+    # One with no relay/1 line yet is in no group's relays, so no via= names it.
+    docs, _ = render(net, st, {**facts, "r1": {k: v for k, v in RELAY.items() if k != "nonce"}})
+    assert "relay_flags" not in docs["b1"]["parameters"]
+    # None without via.
+    docs, _ = render(loads(ROSTER.replace('via = ["r1"]\n', '')), st, facts)
+    assert "relay_flags" not in docs["b1"]["parameters"]
+
+
 def test_a_relay_narrowed_to_some_groups_is_in_their_relays_alone(st, facts):
     net = loads(ROSTER.replace('[[relay]]\nname = "r1"\n', '[[relay]]\nname = "r1"\ngroups = ["a"]\n')
                 .replace('groups = ["b"]\nvia = ["r1"]\n', 'groups = ["b"]\n'))
@@ -186,7 +205,7 @@ def test_a_burnt_relay_stays_in_relays_with_every_path_off(net, st, facts):
     docs, _ = render(net, st, facts, burnt={"r1"}, off={"r2": {"cdn:x.example.net"}}, split={"r2"})
     assert docs["a1"]["secrets"]["relays"] == relay_line(RELAY)
     assert docs["a1"]["parameters"]["relay_flags"] == "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp"
-    assert docs["b1"]["parameters"]["relay_flags"].splitlines()[1] == "r2 off=cdn:x.example.net split"
+    assert docs["b1"]["parameters"]["relay_flags"].splitlines()[1] == "r2 off=cdn:x.example.net split via=r1"
     assert docs["a1"]["parameters"]["pools"] == "p laptop" and "r1" in docs
     assert flags_line(RELAY, set(), False, True) == "r1 standby" and flags_line(RELAY, set(), False, False) is None
 

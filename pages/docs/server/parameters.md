@@ -43,7 +43,7 @@
 | `cdn_extra` | `none` | `<name> <JSON object>` for each CDN name that asks for [XHTTP settings of its own](cdn.md#a-cdn-that-fetches-in-plain-http), the object as the CDN gives it; links and outbounds through that name carry it in place of dotdash's |
 | `name` | `none` | this server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in `servers`: what relays know these servers by, and what their own links are named by in place of `server`; devices' apps show it, so pick an opaque one. `relay-config` needs it |
 | `relays` | a comment | deprecated: the [`relays` secret](secrets.md#moving-relays-into-the-secret) takes the relays' lines now. This release reads the parameter in its place only while it holds a line, and the next ignores it |
-| `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, and `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked. A change restarts no Xray, as an edit to `relays` does |
+| `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked, and `via=<relay>[,<relay>]` names the relays it [goes through](../relay/operations.md#through-another-relay), whose lists then hold its id so they let it in: no relay's list holds another's without it. A change restarts no Xray, as an edit to `relays` does |
 | `pools` | a comment | one `<pool> <member>...` line per [pool](devices.md#pools), the members device names, relay hosts and CDN hosts |
 | `direct` | `true` | `false`: no server's address in devices' links, configs or subscriptions, only [relays and CDN hosts](devices.md#keeping-the-servers-out-of-devices-links) |
 | `openflux_channels` | a comment | with the `openflux` profile, one `<device> <kind>[=<link>] ...` line per device that gets an [OpenFlux](openflux.md) channel |
@@ -56,8 +56,8 @@ devices would lose, or lose a field of (a malformed field, an extra Xray
 refuses), fails the change that brings it, naming its line and field, and
 morzer puts the old value back: the `lists` health check, which `doctor` runs
 too. A field this release doesn't know, as a newer relay's line may carry, a
-`relay_flags` line naming no relay, or a pool member that names nothing is
-only a warning. Two `relay/1` lines with one name, ignoring case, or one
+`relay_flags` line or `via=` naming no relay, or a pool member that names
+nothing is only a warning. Two `relay/1` lines with one name, ignoring case, or one
 whose relay's client name, `relay-<name>`, a device in `vless_clients` has,
 fail it: Xray would refuse them too. So does a line that isn't `relay/1`,
 such as one of 0.18 ([Moving from 0.18](../relay/gateway.md#moving-from-018)).

@@ -2147,6 +2147,7 @@ entry_port is not a port: x
 warning: relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 warning: pools: line 4: nobody.example.net is no device name, relay host or CDN host
+warning: relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs "<relay> via=<other>" here, or that one no longer lets it in
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
 cdn_extra: line 7: it does not start with a host name; left out
 cdn_extra: line 8: the extra for cdn-p.example.net is not a JSON object; dotdash's own through it
@@ -2170,6 +2171,7 @@ relays: line 15: its site is malformed; left out
 relays: line 16: a relay/1 line starts with 8 fields, relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>; left out
 relays: line 17: not a relay/1 line, and lines of 0.18 aren't read any more: replace it with the relay/1 line its relay-entry prints once the relay runs 0.19 or later; left out
 relay_flags: line 1: the off= of n is not <path>[,<path>]; ignored
+warning: relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs "<relay> via=<other>" here, or that one no longer lets it in
 === off= names CDNs
 --- exit 0
 == phone ==
