@@ -371,6 +371,24 @@ docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" 
   fail "relay-config: no name, and not refused"
 grep -qF 'this server group has no name' "$work/err" || fail "relay-config: no name, refused unsaid"
 
+echo "== device-pseudonyms: each device's the vectors' (relay-id.json), one by name or pseudonym, a nameless one none"
+mkdir -p "$work/ps"
+dp() { # <args...>: device-pseudonyms with the secrets in $work/ps
+  docker run --rm -v "$work/ps:/run/secrets:ro" -v "$root/bundles/server/tasks:/task:ro" "$caddy" sh /task/device-pseudonyms.sh "$@" 2>"$work/err"
+}
+n=0
+while read -r seed name want; do
+  n=$((n + 1))
+  printf '%s' "$seed" >"$work/ps/relay_seed"
+  printf '0593b52c-b345-41cb-96b8-134724f6ca65 %s mobile\n# a comment\n1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b\n' "$name" >"$work/ps/vless_clients"
+  chmod 644 "$work"/ps/*
+  [ "$(dp)" = "$want $name" ] || fail "device-pseudonyms, vector $n: not '$want $name': $(dp)"
+  [ "$(dp "$want")" = "$want $name" ] && [ "$(dp "$name")" = "$want $name" ] || fail "device-pseudonyms, vector $n: not found by pseudonym and name"
+done < <(jq -r '.pseudonyms[] | "\(.seed) \(.name) \(.pseudonym)"' .github/tests/relay-id.json)
+[ "$n" -ge 5 ] || fail "device-pseudonyms: fewer than 5 vectors read"
+dp ghost >"$work/out" && fail "device-pseudonyms: a name no device has, and not refused"
+[ ! -s "$work/out" ] && grep -qF "no device in vless_clients is named 'ghost'" "$work/err" || fail "device-pseudonyms: a name no device has, refused unsaid or with output"
+
 echo "== relays: the secret while the parameter holds no line; the parameter, warned of, while it does"
 rs="relay/1 rs 0123456789abcdef 203.0.113.50 rs.example.com ${pbk} ab12 ${enc}"
 out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=# a comment" -- --full phone)

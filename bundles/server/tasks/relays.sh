@@ -13,3 +13,9 @@ if [ -n "$(printf '%s\n' "${RELAYS:-}" | awk '!/^[ \t]*(#|$)/')" ]; then
 else
   RELAYS=$(cat /run/secrets/relays 2>/dev/null || true)
 fi
+
+# pseudonym <name>: what relays' lists (subscription.sh) name a device by, the
+# first 12 hex characters of sha256("<relay_seed>:device:<name>"): a relay,
+# which has no relay_seed, can't turn it back into the name; the group's
+# servers (device-pseudonyms.sh) and its manager can.
+pseudonym() { printf '%s:device:%s' "$(cat /run/secrets/relay_seed)" "$1" | sha256sum | cut -c1-12; }

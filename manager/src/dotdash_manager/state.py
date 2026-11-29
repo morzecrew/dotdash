@@ -5,6 +5,7 @@ and what went out. Every credential in the network is in it, so it is written
 
 import base64
 import fcntl
+import hashlib
 import json
 import os
 import secrets
@@ -65,6 +66,21 @@ def check_ids(ids: dict[str, str]) -> None:
         if (first := seen.setdefault(xray_id(i), name)) != name:
             raise Refused(f"{first} and {name} have ids that differ only in bytes 6 and 7, which Xray ignores, so it "
                           f"would take both for one device and the xray image refuses them: renew one of them")
+
+
+def pseudonym(seed: str, name: str) -> str:
+    """What a group's lists for its relays name a device by, as its servers
+    derive it (tasks/relays.sh): the first 12 hex characters of
+    sha256("<relay_seed>:device:<name>"). A relay, without relay_seed, can't
+    turn it back into the name."""
+    return hashlib.sha256(f"{seed}:device:{name}".encode()).hexdigest()[:12]
+
+
+def pseudonyms(net: Network, state: dict) -> dict[str, str]:
+    """Each group's devices and canaries by what a relay counts them as in its
+    facts, <pseudonym>@<group>."""
+    return {f"{pseudonym(state['keys'][g.name]['relay_seed'], n)}@{g.name}": n
+            for g in net.group for n in net.clients_of(g.name)}
 
 
 def load(path: Path, net: Network) -> dict:

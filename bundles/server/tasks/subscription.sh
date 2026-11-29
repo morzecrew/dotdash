@@ -83,13 +83,14 @@ fi
 # Xray hands to Caddy's internal listener for relays' users alone
 # (xray.json.tmpl, caddy/Caddyfile). The list token is the first 32 hex
 # characters of sha256("<relay id>:list"), the id the image derives for the
-# relay from relay_seed (relay-id). A list holds every device, with the first
-# 12 hex characters of its subscription token while subscriptions are on, by
-# which the relay routes the device's subscription here, and the other relays,
-# for one that goes through this relay:
+# relay from relay_seed (relay-id). A list holds every device, by its
+# pseudonym (relays.sh), never its name, with the first 12 hex characters of
+# its subscription token while subscriptions are on, by which the relay routes
+# the device's subscription here, and the other relays, for one that goes
+# through this relay:
 #
 #   # dotdash relay list v1
-#   <id> [<name> [<first 12 hex of its subscription token>]]
+#   <id> [<pseudonym> [<first 12 hex of its subscription token>]]
 #   <id> relay-<another relay's name>
 #
 # A device with no name is named by the first 8 hex of its id's sha256 where
@@ -108,6 +109,7 @@ key=
 [ "${SUBSCRIPTION:-false}" != true ] || key=$(cat /run/secrets/subscription_key)
 devices=$(while read -r id name _ || [ -n "${id:-}" ]; do
   case $id in '' | '#'*) continue ;; esac
+  [ -z "${name:-}" ] || name=$(pseudonym "$name")
   if [ -z "$key" ]; then echo "$id${name:+ $name}"; continue; fi
   [ -n "${name:-}" ] || name=$(printf '%s' "$id" | sha256sum | cut -c1-8)
   echo "$id $name $(printf '%s:%s' "$key" "$id" | sha256sum | cut -c1-12)"

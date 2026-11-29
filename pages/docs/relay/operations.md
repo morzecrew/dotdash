@@ -286,6 +286,8 @@ sudo morzer config set installation.profile=device-addresses    # beside the pro
   once its last connection closes. The facts task reads them from Xray's API
   and keeps only the count. Nothing writes an address to disk, and the facts
   never carry one.
+- **By pseudonym.** The counts name each device `<pseudonym>@<group>`,
+  never by its name ([Pseudonyms](gateway.md#pseudonyms)).
 - **An IPv6 /64 counts once.** A phone's IPv6 addresses change, but stay
   inside its line's /64.
 - **When it counts.** The facts refresh hourly, so a device counts only if

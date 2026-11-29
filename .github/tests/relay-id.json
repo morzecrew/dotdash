@@ -1,5 +1,5 @@
 {
-  "about": "A relay's id on a server and its list token. relay id = the version 4 UUID made of the first 16 bytes of sha256(\"<seed>:relay:<name>:<nonce>\"): byte 6 = (byte 6 & 0x0f) | 0x40, byte 8 = (byte 8 & 0x3f) | 0x80, written lowercase 8-4-4-4-12. list token = the first 32 hex characters of sha256(\"<relay id>:list\"). seed: 64 lowercase hex characters, hashed as text; name: 1 to 24 of A-Z a-z 0-9 . _ -; nonce: 16 lowercase hex characters. Every implementation (xray-entrypoint relay-id, dotdash's server and manager) is tested against these.",
+  "about": "A relay's id on a server and its list token. relay id = the version 4 UUID made of the first 16 bytes of sha256(\"<seed>:relay:<name>:<nonce>\"): byte 6 = (byte 6 & 0x0f) | 0x40, byte 8 = (byte 8 & 0x3f) | 0x80, written lowercase 8-4-4-4-12. list token = the first 32 hex characters of sha256(\"<relay id>:list\"). seed: 64 lowercase hex characters, hashed as text; name: 1 to 24 of A-Z a-z 0-9 . _ -; nonce: 16 lowercase hex characters. Every implementation (xray-entrypoint relay-id, dotdash's server and manager) is tested against these. pseudonyms: a device's name in a server's lists for its relays = the first 12 hex characters of sha256(\"<seed>:device:<name>\"), the name as vless_clients holds it; dotdash's server and manager are tested against them.",
   "vectors": [
     {
       "seed": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -42,6 +42,33 @@
       "nonce": "a1b2c3d4e5f60718",
       "id": "4ba55395-bfb2-48d4-953b-ed99cfc375ef",
       "list_token": "3826ea841b3a047a766b7f5a28b5a270"
+    }
+  ],
+  "pseudonyms": [
+    {
+      "seed": "0000000000000000000000000000000000000000000000000000000000000000",
+      "name": "phone",
+      "pseudonym": "a07aeeaf1831"
+    },
+    {
+      "seed": "0000000000000000000000000000000000000000000000000000000000000000",
+      "name": "laptop",
+      "pseudonym": "9525bbd2a9cc"
+    },
+    {
+      "seed": "cfd1e43a16cc1f396e255bd80b0f79d33367ea0dda58e15236b1c5c183264a1a",
+      "name": "phone",
+      "pseudonym": "af17cf21ad6b"
+    },
+    {
+      "seed": "cfd1e43a16cc1f396e255bd80b0f79d33367ea0dda58e15236b1c5c183264a1a",
+      "name": "canary-c1",
+      "pseudonym": "2904f697b471"
+    },
+    {
+      "seed": "45d970499027a062c939533ab9e97f374fbbcf1f879add829a1483a121ea2ad5",
+      "name": "Alice.Phone_2+x",
+      "pseudonym": "e7ece3e89639"
     }
   ]
 }

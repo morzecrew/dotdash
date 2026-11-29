@@ -120,6 +120,17 @@ def test_the_relay_id_is_the_images(net):
         assert relay_id(v["seed"], v["name"], v["nonce"]) == v["id"], v
 
 
+def test_each_client_is_mapped_from_its_groups_pseudonym_as_the_servers_derive_it(net, st):
+    """The shared vectors, as the server's device-pseudonyms derives them; and
+    each group's devices and canaries by what its relays count them as."""
+    for v in json.loads(VECTORS.read_text())["pseudonyms"]:
+        assert state.pseudonym(v["seed"], v["name"]) == v["pseudonym"], v
+    names = state.pseudonyms(net, st)
+    p = lambda g, n: f"{state.pseudonym(st['keys'][g]['relay_seed'], n)}@{g}"
+    assert names == {p("a", "phone"): "phone", p("a", "laptop"): "laptop", p("a", "canary-c1"): "canary-c1",
+                     p("b", "tablet"): "tablet", p("b", "canary-c2"): "canary-c2"}
+
+
 def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it(net, st, facts):
     docs, waiting = render(net, st, facts)
     a1, b1 = docs["a1"], docs["b1"]
