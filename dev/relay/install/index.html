@@ -2304,8 +2304,8 @@ server, or <a href="../../server/several-servers/">several sharing keys</a>, wit
 <code>name</code>. Two lines pass between them: the relay's line goes into each
 server's <code>relays</code>, and each server's line for the relay goes into the
 relay's <code>servers</code>. Nobody copies devices or ids by hand. The relay fetches
-each group's devices from its servers every minute. A relay of 0.18 is
-updated in place instead: <a href="../gateway/#moving-from-018">Moving from 0.18</a>.</p>
+each group's devices from its servers every minute. A relay still at 0.18
+moves while its servers run 0.20: <a href="../gateway/#moving-from-018">Moving from 0.18</a>.</p>
 <p><img alt="Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links" src="../../assets/diagrams/relay-setup.light.svg#only-light" />
 <img alt="Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links" src="../../assets/diagrams/relay-setup.dark.svg#only-dark" /></p>
 <p>Each server needs a <code>name</code> first, the same on every server of a group: 1 to

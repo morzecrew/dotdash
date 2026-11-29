@@ -2364,11 +2364,10 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
   its subscription is its own, and the app shows the protocol beside it.
   The route is the server group's <a href="../parameters/"><code>name</code></a> (<code>s1</code>), or <code>server</code>
   while it has none, and a relay's name (<code>r1</code>), which every <code>relay/1</code> line
-  carries; a relay's line of 0.18 without <code>name=</code> goes by <code>relay</code>. Where
-  there are several, each is numbered, <code>s1 2 · xhttp</code>, <code>r1 · cdn 2</code>: a
-  server by its place in <code>servers</code>, a CDN by its place in <code>cdn_hosts</code> (or in
-  its relay's <code>cdn=</code>), the same on every device, so an app shows no host
-  name;</li>
+  carries. Where there are several, each is numbered, <code>s1 2 · xhttp</code>,
+  <code>r1 · cdn 2</code>: a server by its place in <code>servers</code>, a CDN by its place in
+  <code>cdn_hosts</code> (or in its relay's <code>cdn=</code>), the same on every device, so an
+  app shows no host name;</li>
 <li>an Xray config for v2rayN or v2rayNG (as a custom config) that uses
   whichever link answers fastest, drops a dead one within about 30 s, and
   falls back to the <a href="../dns-tunnel/">DNS tunnel</a> when it is on, or to a

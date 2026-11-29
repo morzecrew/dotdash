@@ -2786,7 +2786,7 @@ run its <code>join</code> again: the script replaces the credential it holds.</p
 <p>A network set up by hand moves to the manager without devices noticing: the
 manager takes a running server's keys and its devices' ids instead of making
 its own, so devices keep their links and subscription URLs. Move the servers
-and relays to 0.19 first, by hand (<a href="../relay/gateway/#moving-from-018">Moving from 0.18</a>).
+and relays off 0.18 first, by hand (<a href="../relay/gateway/#moving-from-018">Moving from 0.18</a>).
 Name each group, its servers, the relays and the devices in the roster under
 the names the servers already use (<code>client-config</code> prints them; a group is
 named by its servers' <code>name</code>), then, before the first <code>sync</code>, adopt one
@@ -3284,29 +3284,10 @@ that fetch their subscription through a relay get links to it at their next
 refresh.</p>
 <h2 id="moving-to-server-groups">Moving to server groups<a class="headerlink" href="#moving-to-server-groups" title="Permanent link">&para;</a></h2>
 <p>A manager from before server groups ran one set of servers, and its relays
-by copies of every device. One with groups runs servers and relays of 0.19
-or later: a relay of 0.19 refuses the documents of the manager before, and
-one of 0.18 those of this one. To move a network the manager already runs:</p>
-<ol>
-<li><strong>The servers first</strong>, to 0.19, with the manager of before still running:
-   they take its documents, and read the relays' lines of 0.18 for one
-   release.</li>
-<li><strong>Then this manager, its roster and the relays.</strong> Install the manager of
-   the servers' release, and move the roster's <code>devices</code> into a <code>[[group]]</code>,
-   named as the servers should be (it becomes their <code>name</code>): the manager
-   refuses <code>devices</code> at the top, and says so, and the manager of before
-   refuses <code>[[group]]</code>. The state's keys become the first <code>[[group]]</code>'s, so
-   its servers keep theirs. Then <code>sync</code>, and update the relays to 0.19 right
-   after. From that <code>sync</code> a relay of 0.18 is in no group's <code>relays</code>, and its
-   client leaves <code>vless_clients</code> (<code>sync</code> says it waits for its update), so
-   devices have only the servers' own links until it is updated: none with
-   <code>direct = false</code>. An updated relay comes up idle, and the next <code>sync</code>
-   gives the servers its <code>relay/1</code> line and it its <code>servers</code>; <code>status</code> then
-   shows its groups <code>live</code>.</li>
-</ol>
-<p>Its first <code>sync</code> gives the servers <code>name</code>, <code>relay_seed</code> and <code>relay_flags</code>:
-the servers derive relays' ids now. A network set up by hand moves to 0.19
-by hand, one relay at a time and with no gap
+by copies of every device. Its network moves with its servers at 0.20, as
+<a href="https://morzecrew.github.io/dotdash/0.20/manager/#moving-to-server-groups">0.20's Moving to server groups</a>
+says, and only then goes on to 0.21, whose servers no longer read the relay
+lines of 0.18. A network set up by hand moves its relays by hand
 (<a href="../relay/gateway/#moving-from-018">Moving from 0.18</a>), and then to the
 manager as in <a href="#moving-a-running-network">Moving a running network</a>.</p>
 
