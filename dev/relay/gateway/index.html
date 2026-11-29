@@ -2399,7 +2399,8 @@ from <code>relay-config -- &lt;its client's name&gt;</code>, as before.</p>
 sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--stage
 sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--to<span class="w"> </span><span class="m">0</span>.19.0<span class="w"> </span>--set<span class="w"> </span><span class="nv">name</span><span class="o">=</span>ri
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>&lt;its<span class="w"> </span>domain,<span class="w"> </span>or<span class="w"> </span>its<span class="w"> </span>IP&gt;
-<span class="c1"># on each server of S: replace Ri's old line with that relay/1 line. The</span>
+<span class="c1"># on each server of S: replace Ri's old line with that relay/1 line, in</span>
+<span class="c1"># the relays parameter until step 4, as the lines of 0.18 are there. The</span>
 <span class="c1"># same host, keys and transports, so devices' links don't change, but</span>
 <span class="c1"># for their name, now Ri's</span>
 sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>relays
@@ -2430,7 +2431,11 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
    <code>sudo EDITOR=nano morzer secret edit vless_clients</code>.
    <code>client-config --check</code> warns while a line of 0.18 is left in <code>relays</code>,
    and of a client named as a <code>relay/1</code> line's relay, which is likely its
-   old line.</p>
+   old line. Then move the lines into the <code>relays</code> secret, which takes
+   <code>relay/1</code> lines alone, as
+   <a href="../../server/secrets/#moving-relays-into-the-secret">Moving relays into the secret</a>
+   says:
+   <code>sudo morzer config get relays | sudo morzer secret set relays &amp;&amp; sudo morzer config unset relays</code>.</p>
 </li>
 </ol>
 <p><strong>The way back</strong>, relays first: a server back at 0.18 can't read <code>relay/1</code>

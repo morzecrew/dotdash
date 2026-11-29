@@ -2825,6 +2825,10 @@ and each relay a minute after. The manager forgets its id at that sync, so a
 device added back later gets a new one: new links and a new subscription URL,
 and its old ones let no one in. The same goes for a canary's own id and a
 client machine's proxy password.</p>
+<p>From 0.21 a server's relays are its <code>relays</code> secret, which a manager of
+0.21 sends, unsetting the parameter that held them. Update the servers first,
+with the manager of 0.20 still running, then this release's manager: a server
+of 0.20 refuses a document with a <code>relays</code> secret, which it doesn't know.</p>
 <h2 id="a-devices-link">A device's link<a class="headerlink" href="#a-devices-link" title="Permanent link">&para;</a></h2>
 <p>Add the device's name to <code>devices</code>, then:</p>
 <div class="highlight"><pre><span></span><code>dotdash-manager<span class="w"> </span>sync

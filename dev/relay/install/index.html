@@ -2384,9 +2384,12 @@ needs only a DNS change. Without one, give the relay's public IP:</p>
 the relay carry, so it is as private as a device's link.</p>
 <h2 id="4-on-each-server-the-relays-line-in-relays">4. On each server: the relay's line in <code>relays</code><a class="headerlink" href="#4-on-each-server-the-relays-line-in-relays" title="Permanent link">&para;</a></h2>
 <p>On every server of each group the relay is to serve:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>relays
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>relays
 </code></pre></div>
-<p>Paste the line. The server's Xray restarts, letting the relay in by an id it
+<p>Paste the line. While a server's <code>relays</code> parameter, from before 0.21, still
+holds a line, the server reads it in place of the secret:
+<a href="../../server/secrets/#moving-relays-into-the-secret">move it into the secret</a>
+first. The server's Xray restarts, letting the relay in by an id it
 derives from its own <code>relay_seed</code> and the relay's name and nonce, and the
 server starts serving the relay its devices. One line per relay; a second
 line with a name already there is refused.</p>

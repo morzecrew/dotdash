@@ -2395,7 +2395,7 @@
 <tr>
 <td><code>relays</code></td>
 <td>a comment</td>
-<td>one line per <a href="../../relay/install/">relay</a>, as its <code>relay-entry</code> prints it: <code>relay/1 &lt;name&gt; &lt;nonce&gt; &lt;host&gt; &lt;site&gt; &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt;</code>, then <code>xhttp=&lt;path&gt;</code>, <code>kcp=&lt;port&gt;,&lt;header&gt;,&lt;seed&gt;</code>, <code>hy2=&lt;port&gt;</code>, <code>cdn=&lt;name&gt;[,&lt;name&gt;]</code>, <code>cdnpath=&lt;path&gt;</code>, <code>origin=…</code> and <code>cdn-only</code> where the relay has them. The relay comes in by an id these servers derive from <code>relay_seed</code> and its name and nonce, which <a href="#a-relays-server1-line"><code>relay-config -- &lt;name&gt;</code></a> prints it; deleting its line revokes it. For this release the lines of the one before, <code>&lt;host&gt; &lt;site&gt; &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; …</code> with <code>own-site &lt;path&gt;</code>, <code>name=</code>, <code>off=</code> and <code>standby</code>, still work, their relays coming in by their clients in <code>vless_clients</code>, until each relay <a href="../../relay/gateway/#moving-from-018">moves</a></td>
+<td>deprecated: the <a href="../secrets/#moving-relays-into-the-secret"><code>relays</code> secret</a> takes the relays' lines now. This release reads the parameter in its place only while it holds a line, and the next ignores it. It alone also takes the lines of 0.18, <code>&lt;host&gt; &lt;site&gt; &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; …</code> with <code>own-site &lt;path&gt;</code>, <code>name=</code>, <code>off=</code> and <code>standby</code>, their relays coming in by their clients in <code>vless_clients</code>, until each relay <a href="../../relay/gateway/#moving-from-018">moves</a></td>
 </tr>
 <tr>
 <td><code>relay_flags</code></td>
@@ -2425,8 +2425,8 @@
 </tbody>
 </table>
 <p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>, unset it with
-<code>sudo morzer config unset &lt;name&gt;</code>, edit <code>relays</code>, <code>relay_flags</code>, <code>pools</code>, <code>cdn_extra</code>, <code>happ_routing</code> or <code>openflux_channels</code>
-with <code>sudo morzer config edit &lt;name&gt;</code>. A <code>relays</code> or <code>cdn_extra</code> line
+<code>sudo morzer config unset &lt;name&gt;</code>, edit <code>relay_flags</code>, <code>pools</code>, <code>cdn_extra</code>, <code>happ_routing</code> or <code>openflux_channels</code>
+with <code>sudo morzer config edit &lt;name&gt;</code>. A line of the <code>relays</code> secret or of <code>cdn_extra</code>
 devices would lose, or lose a field of (a malformed field, an extra Xray
 refuses), fails the change that brings it, naming its line and field, and
 morzer puts the old value back: the <code>lists</code> health check, which <code>doctor</code> runs
