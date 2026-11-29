@@ -187,6 +187,18 @@ def test_a_relay_from_before_relay_lines_waits_out_of_relays(net, st, facts):
     assert "r2" not in docs and "r2: goes via r1, which has no relay/1 line in its facts yet" in waiting
 
 
+def test_a_relays_own_line_reaches_the_servers_as_it_prints_it(net, st, facts):
+    # A field this manager doesn't know, which building the line would drop.
+    line = [*relay_line(R2).split(), "zz=1"]
+    docs, waiting = render(net, st, {**facts, "r2": {**R2, "line": line}})
+    assert docs["b1"]["secrets"]["relays"].splitlines()[1] == " ".join(line) and waiting == []
+    # A line whose head isn't the facts' fields keeps the relay out.
+    bad = ["relay/1", "r2", R2["nonce"], "192.0.2.1", *line[4:]]
+    docs, waiting = render(net, st, {**facts, "r2": {**R2, "line": bad}})
+    assert docs["b1"]["secrets"]["relays"] == relay_line(RELAY) and "r2" not in docs
+    assert any(w.startswith("r2: its facts' relay/1 line does not start as its facts' fields say") for w in waiting)
+
+
 def test_two_relays_with_one_name_keep_the_first(net, st, facts):
     docs, waiting = render(net, st, {**facts, "r2": {**R2, "name": "R1"}})
     assert docs["b1"]["secrets"]["relays"] == relay_line(RELAY) and "r2" not in docs

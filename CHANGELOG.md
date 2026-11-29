@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manager built each relay's `relay/1` line from its facts' fields, so it dropped any field it didn't know, such as one a newer relay adds. A relay's facts now carry the line its `relay-entry` prints, word by word, and the manager hands the servers that line, checking its head against the facts' fields.
+
 - Apps other than Happ, such as those on Apple's network stack, showed the subscription's flag as `ð±ð»`: they read a header's plain bytes as Latin-1. They now get the name base64-encoded after `base64:`, as they read it; Happ still gets plain UTF-8.
 
 ## [0.20.0] - 2026-11-28
