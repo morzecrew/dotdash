@@ -2519,14 +2519,20 @@ address.</p>
 </code></pre></div>
 </li>
 <li>
-<p>On each server of each group, both relays' lines in <code>relays</code>. The other
-   relay lets this one in because its group's list holds this relay's id; a
-   group the other relay doesn't serve shows <code>down</code> here.</p>
+<p>On each server of each group, both relays' lines in <code>relays</code>, and in
+   <code>relay_flags</code> a line saying this relay goes through the other, by their
+   names, <code>x via=y</code> for this relay x and the other relay y:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>relay_flags
+</code></pre></div>
 </li>
 </ol>
+<p>The other relay lets this one in because its group's list holds this
+   relay's id, which no list holds without that line; a group the other
+   relay doesn't serve, or whose servers lack the line, shows <code>down</code> here.
+   The manager writes the line from the roster's <code>via</code>.</p>
 <p>With two lines in <code>via</code>, it uses whichever relay answers fastest, so one
-going down doesn't cut it off. <code>servers</code> then names the relays on the way
-for each group.</p>
+going down doesn't cut it off: <code>x via=y,z</code> in <code>relay_flags</code> names both.
+<code>servers</code> then names the relays on the way for each group.</p>
 <p>How it reaches the other relay, <code>via_link</code>:</p>
 <ul>
 <li><code>reality</code> (the default): REALITY with Vision, one connection for each of

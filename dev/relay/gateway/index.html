@@ -2382,18 +2382,23 @@ Every connection through it then drops, as on an update.</p>
 <h2 id="through-another-relay">Through another relay<a class="headerlink" href="#through-another-relay" title="Permanent link">&para;</a></h2>
 <p><code>via</code> works per group with no special case. Relay X lists relay Y's line in
 its <code>via</code> secret; for each group, X reaches Y with its own id there, and Y
-lets it in because that group's list for Y holds X's id. A group Y doesn't
-serve is refused at Y, and X shows it <code>down</code>.</p>
+lets it in because that group's list for Y holds X's id, which it does only
+while that group's servers have <code>X via=Y</code> in <code>relay_flags</code>. No list holds
+another relay's id otherwise. A group Y doesn't serve, or whose servers lack
+the flag, is refused at Y, and X shows it <code>down</code>.</p>
 <h2 id="what-a-seized-relay-gives-away">What a seized relay gives away<a class="headerlink" href="#what-a-seized-relay-gives-away" title="Permanent link">&para;</a></h2>
 <p>Every group's <code>server/1</code> line, each a way into that group's servers and exit;
 the relay's keys; and, while it runs, every group's device ids and
 <a href="#pseudonyms">pseudonyms</a>, which it holds in memory alone, but not their
-names. The <code>servers</code> secret is on disk, encrypted to the
+names, and the ids of the relays that go through it (<code>via=</code>), but no other
+relay's. The <code>servers</code> secret is on disk, encrypted to the
 machine's own identity on the same disk. Its logs hold every SSH login's
 source address, unless you come in through a jump host
 (<a href="../../#what-every-machine-needs">What every machine needs</a>). Delete the relay's line from each
-server's <code>relays</code> to cut it off; a new <code>relay_seed</code> on a group cuts off every
-relay of that group.</p>
+server's <code>relays</code> to cut it off. The ids of relays that went through it
+would still let its taker in: delete their lines too, or give each a new
+<code>nonce</code> and line (<a href="../operations/#keys">Keys</a>). A new <code>relay_seed</code> on a group
+cuts off every relay of that group.</p>
 <h2 id="moving-from-018">Moving from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>
 <p>From 0.21 a server no longer reads the relay lines of 0.18, so it can't
 serve a relay of 0.18: <code>client-config</code> refuses such a line, and the <code>lists</code>

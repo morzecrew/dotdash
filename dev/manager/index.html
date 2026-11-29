@@ -2635,7 +2635,7 @@ bundles let it, devices and keys included.</p>
 <span class="n">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"mkcp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"cdn:edge.example.net"</span><span class="p">]</span><span class="w">      </span><span class="c1"># optional: paths devices don't get through it, beside those its canaries find (relay_flags' off=)</span>
 <span class="n">split</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                                </span><span class="c1"># optional: REALITY through it with its hello split, as its canaries set it (relay_flags' split)</span>
 <span class="n">ipv6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"block"</span><span class="w">                              </span><span class="c1"># optional: its own ipv6, in place of the roster's</span>
-<span class="n">via</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"r0"</span><span class="p">]</span><span class="w">                                </span><span class="c1"># optional: relays it goes through instead of the servers</span>
+<span class="n">via</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"r0"</span><span class="p">]</span><span class="w">                                </span><span class="c1"># optional: relays it goes through instead of the servers (relay_flags' via=)</span>
 <span class="n">via_link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"xhttp"</span><span class="w">                          </span><span class="c1"># optional, with via: reality (the default) or xhttp through their own sites</span>
 <span class="n">credentials</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"./r1-credential.yaml"</span><span class="w">        </span><span class="c1"># optional, on any machine: its own credential document (Bucket credentials)</span>
 
@@ -2656,7 +2656,9 @@ setting.</p>
 <p>A relay with <code>via</code> goes through those relays instead of the servers
 (<a href="../relay/operations/#through-another-relay">Through another relay</a>): they
 let it in by its id on each group, so each of them serves every group it
-does. Its document waits for their facts.</p>
+does. <code>sync</code> puts <code>via=</code> with their names on its line in each of its groups'
+<code>relay_flags</code>, which puts its id in their lists there, and in no other
+relay's. Its document waits for their facts.</p>
 <p>Names are lowercase letters, digits and dashes; a relay's at most 24, as its
 own <code>name</code> takes them, and a group's 1 to 16 letters and digits, starting
 with a letter. <code>relay-</code> and <code>canary-</code> start the names the manager gives
@@ -2809,7 +2811,7 @@ there. And it names each of the server's <code>subscription</code>, <code>cdn_ho
 roster would change at the first <code>sync</code>: with <code>subscription</code> left out of the
 roster, for one, every device's subscription URL stops. <code>sync</code> writes
 <code>relay_flags</code> whole, so a flag set there by hand stays only where the relay's
-<code>[[relay]]</code> pins it (<code>off</code>, <code>split</code>, <code>standby</code>). <code>servers</code> is compared by
+<code>[[relay]]</code> pins it (<code>off</code>, <code>split</code>, <code>standby</code>, <code>via</code>). <code>servers</code> is compared by
 count, as only the other servers' facts give their domains. Finish a
 <a href="#rotating-the-reality-key">key rotation</a> first: only the current key is
 taken. Once the manager has published, <code>adopt</code> refuses, since it would change

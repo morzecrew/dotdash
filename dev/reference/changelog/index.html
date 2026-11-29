@@ -4434,6 +4434,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>Servers and own-site relays completed TLS under their wildcard for any name under its parent, so one scan with a made-up name found every machine there. Caddy now does so for the domain and <code>cdn_hosts</code> alone; Hysteria2 refuses names its certificate doesn't cover, though a wildcard covers the whole parent.</p>
 </li>
+<li>
+<p>A seized relay held every other relay's id, with which it could still get in after its line was deleted. A relay's list now holds only the relays that <code>via=</code> in <code>relay_flags</code> says go through it, which the manager sets from the roster. Add <code>&lt;relay&gt; via=&lt;other&gt;</code> for a chain run by hand before its servers update.</p>
+</li>
 </ul>
 <h2 id="0210-2026-11-29">[0.21.0] - 2026-11-29<a class="headerlink" href="#0210-2026-11-29" title="Permanent link">&para;</a></h2>
 <h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
