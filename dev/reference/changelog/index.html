@@ -4402,6 +4402,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><code>bootstrap.sh</code> keeps the machine's clock in sync: it leaves a running chrony, ntpsec or timesyncd alone, and installs systemd-timesyncd where none runs.</p>
+</li>
+<li>
 <p><code>bootstrap.sh --volatile-logs</code> keeps the system journal in memory alone, so a machine powered off keeps none of it, SSH logins' addresses included. The docs also say to come in through a jump host, which keeps your address out of the login records.</p>
 </li>
 <li>
