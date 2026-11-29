@@ -159,9 +159,12 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   with Safari's TLS hello (`fp=safari`), as its own platform sends; every other
   app, Chrome's. A Chrome hello from an iPhone fits neither its network stack
   nor its browser.
-- The apps that show a subscription's name (Happ, Hiddify) show the
-  server's exit, its country's flag and IPv4 address, as the sites the device
-  visits see it, in place of the server's domain. The server asks for it
+- The apps that show a subscription's name show the server's exit, as the
+  sites the device visits see it, its country's flag and IPv4 address, in
+  place of the server's domain. Happ gets it as plain UTF-8; every other app
+  base64-encoded after `base64:`, as those apps read it, since the ones on
+  Apple's network stack read a plain name as Latin-1 and show the flag as
+  `ð±ð»`. The server asks for it
   through the upstreams every ten minutes (`exit_ipv4_url`, `exit_info_url`),
   so after a line fails over, the next refresh shows the new exit. With
   `upstream_mode=balance` the exit changes between connections, and the name

@@ -19,9 +19,9 @@ fetch() { # <url> [curl options...]: the body, or nothing for anything but 200
   curl -fsS --max-time 10 --retry 5 --retry-delay 1 --retry-all-errors --cacert /rig/clients/root.pem \
     --resolve "${domain}:443:127.0.0.1" "${@:2}" "$1" 2>/dev/null || true
 }
-headers() { # <url>: the status line and headers, Date aside, sorted
+headers() { # <url> [curl options...]: the status line and headers, Date aside, sorted
   curl -s -o /dev/null -D - --max-time 10 --cacert /rig/clients/root.pem \
-    --resolve "${domain}:443:127.0.0.1" "$1" | tr -d '\r' | grep -vi '^date:' | sort || true
+    --resolve "${domain}:443:127.0.0.1" "${@:2}" "$1" | tr -d '\r' | grep -vi '^date:' | sort || true
 }
 status() { # <url>: the status code alone
   curl -s -o /dev/null -w '%{http_code}' --max-time 10 --cacert /rig/clients/root.pem \
@@ -84,14 +84,20 @@ sudo morzer config set exit_ipv4_url=http://11.99.0.10:8000/ip4 exit_info_url=ht
   die "could not point the title at the rig's stand-ins"
 # The stand-in's exit, 203.0.113.7 in ZZ, whose flag is Z's regional indicator twice.
 want="$(printf '\360\237\207\277\360\237\207\277') 203.0.113.7"
+happ=(-A 'Happ/3.2.1')
 title=
 for _ in $(seq 30); do
-  title=$(headers "${url}" | sed -n 's/^profile-title: //Ip')
+  title=$(headers "${url}" "${happ[@]}" | sed -n 's/^profile-title: //Ip')
   [ "${title}" = "${want}" ] && break
   sleep 2
 done
-[ "${title}" = "${want}" ] || die "the subscription is not named after its exit: $(headers "${url}" | grep -i '^profile-title' || echo none)"
-echo "${0##*/}: the subscription is named after the exit, its country's flag and IPv4"
+[ "${title}" = "${want}" ] || die "Happ does not get the subscription named after its exit: $(headers "${url}" "${happ[@]}" | grep -i '^profile-title' || echo none)"
+echo "${0##*/}: Happ gets the subscription named after the exit, its country's flag and IPv4"
+# Any other app gets it base64-encoded after "base64:": apps on Apple's
+# network stack read a header's plain bytes as Latin-1.
+title=$(headers "${url}" -A 'Anywhere/1.0 CFNetwork/3826 Darwin/25.0.0' | sed -n 's/^profile-title: //Ip')
+[ "${title}" = "base64:$(printf '%s' "${want}" | base64 -w0)" ] || die "another app does not get the exit base64-encoded: ${title:-none}"
+echo "${0##*/}: any other app gets the exit base64-encoded, its flag intact"
 
 config=$(sudo morzer task run client-config --output -- --full | sed -n '/^{$/,/^}$/p')
 [ -n "${config}" ] || die "client-config --full prints no Xray config"
