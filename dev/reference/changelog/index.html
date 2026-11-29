@@ -4410,6 +4410,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>The manager's roster takes a relay's own <code>off</code> paths, <code>split</code> and <code>ipv6</code> in its <code>[[relay]]</code>. The servers' <code>relay_flags</code> get the first two beside what canaries find, so a flag set by hand outlasts <code>sync</code>, and the relay's <code>ipv6</code> wins over the roster's.</p>
 </li>
+<li>
+<p>Servers and relays take a <code>network_mtu</code> parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>

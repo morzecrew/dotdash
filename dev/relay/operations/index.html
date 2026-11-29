@@ -1672,6 +1672,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#an-uplink-below-1500" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An uplink below 1500
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2323,6 +2334,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#an-uplink-below-1500" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An uplink below 1500
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2740,6 +2762,18 @@ can name a device at three or more at once, or on two relays at once:</p>
   around on XHTTP alone looks like one device. Devices behind one mobile
   carrier's NAT can share an address too.</li>
 </ul>
+<h2 id="an-uplink-below-1500">An uplink below 1500<a class="headerlink" href="#an-uplink-below-1500" title="Permanent link">&para;</a></h2>
+<p>As on a server (<a href="../../server/operations/#an-uplink-below-1500">An uplink below 1500</a>):
+where the relay's uplink carries less than 1500 and something drops
+"fragmentation needed" on the way, devices' first full-size segment never
+arrives and their links hang. Check it as that page does, and set the MTU:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>
+</code></pre></div>
+<p><code>dotdash-relay_default</code>, Xray's, and under <code>own-site</code> <code>dotdash-relay_edge</code>,
+Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down,
+and fails while a container of another project is on one, such as a cover
+app: disconnect it first, as that page shows. Host MSS clamping is the
+alternative there too, and Hysteria2 and mKCP keep their floors.</p>
 <h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
 <p>As for the server: <code>sudo morzer self-update</code> when a release needs a newer
 morzer, then <code>sudo morzer update --stage &amp;&amp; sudo morzer update --to &lt;version&gt;</code>.

@@ -2308,6 +2308,11 @@
 <td>TCP congestion control toward devices, in the gate's own namespace: <code>bbr</code> keeps its pace through a lossy last mile; <code>cubic</code> for a kernel without <code>tcp_bbr</code>. The gate also probes each connection's path MTU, so a link that drops large packets slows a download rather than stalling it, and holds at most 128 KiB unsent per connection</td>
 </tr>
 <tr>
+<td><code>network_mtu</code></td>
+<td>unset</td>
+<td>for an <a href="../operations/#an-uplink-below-1500">uplink below 1500</a>, its MTU, 1280 to 1500, such as <code>1450</code>: <code>dotdash_egress</code> and <code>dotdash_edge</code>, the networks that cross it, take it, so devices' and sites' TCP fits it; unset leaves Docker's default, 1500 (<code>0</code> is refused). A change re-creates the gate and Caddy, seconds down</td>
+</tr>
+<tr>
 <td><code>log_level</code></td>
 <td><code>error</code></td>
 <td>Xray error log; <code>warning</code> and below name failed destinations</td>

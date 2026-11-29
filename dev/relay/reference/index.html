@@ -2347,6 +2347,11 @@
 <td>TCP congestion control toward devices, in Xray's own namespace: <code>bbr</code> keeps its pace through a lossy last mile; <code>cubic</code> for a kernel without <code>tcp_bbr</code>. Xray also probes each connection's path MTU and holds at most 128 KiB unsent per connection, and gives its link to a server up after 15 s of unacknowledged data</td>
 </tr>
 <tr>
+<td><code>network_mtu</code></td>
+<td>unset</td>
+<td>for an <a href="../operations/#an-uplink-below-1500">uplink below 1500</a>, its MTU, 1280 to 1500, such as <code>1450</code>: <code>dotdash-relay_default</code>, Xray's, and under <code>own-site</code> <code>dotdash-relay_edge</code> take it, so devices' TCP fits it; unset leaves Docker's default, 1500 (<code>0</code> is refused). A change re-creates Xray and Caddy, seconds down</td>
+</tr>
+<tr>
 <td><code>log_level</code></td>
 <td><code>error</code></td>
 <td>Xray's error-log verbosity, as on the server: <code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code> or <code>none</code>; the access log is always off. <code>info</code> and <code>debug</code> name destinations and sniffed domains, so keep them for debugging</td>

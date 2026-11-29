@@ -1251,6 +1251,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#an-uplink-below-1500" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An uplink below 1500
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-checks-say" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2168,6 +2179,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#an-uplink-below-1500" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An uplink below 1500
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-checks-say" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2475,6 +2497,60 @@ is down. Devices behind a relay reach this server under the relay's id, so
 turn the profile on at the relays too. They count each device by its
 pseudonym, which <code>device-pseudonyms</code> maps back
 (<a href="../../relay/gateway/#pseudonyms">Pseudonyms</a>).</p>
+<h2 id="an-uplink-below-1500">An uplink below 1500<a class="headerlink" href="#an-uplink-below-1500" title="Permanent link">&para;</a></h2>
+<p>The gate and Caddy end TCP on Docker networks at 1500, so they tell devices
+and sites to send them segments of up to 1460 bytes. On a host whose uplink
+carries less, such as 1450 on some clouds, a full-size segment from outside
+is too large for it. The cloud's edge should send the sender
+"fragmentation needed"; where something on the way drops that, the segment
+never arrives, and every TCP link hangs at its first exchange: REALITY,
+XHTTP, relays, and this server's own fetches through the upstreams. The
+gate's path-MTU probing doesn't help, as it sizes only what this server
+sends.</p>
+<p>Check the uplink's MTU, and then the path's, with a sweep of pings that may
+not be fragmented (the size plus 28 bytes of headers):</p>
+<div class="highlight"><pre><span></span><code>ip<span class="w"> </span>-o<span class="w"> </span>link<span class="w"> </span>show<span class="w"> </span>dev<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>ip<span class="w"> </span>route<span class="w"> </span>get<span class="w"> </span><span class="m">1</span>.1.1.1<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/.* dev \([^ ]*\).*/\1/p'</span><span class="k">)</span><span class="s2">"</span><span class="w">   </span><span class="c1"># mtu 1450</span>
+<span class="k">for</span><span class="w"> </span>s<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">1472</span><span class="w"> </span><span class="m">1422</span><span class="w"> </span><span class="m">1372</span><span class="w"> </span><span class="m">1252</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>ping<span class="w"> </span>-M<span class="w"> </span><span class="k">do</span><span class="w"> </span>-c<span class="w"> </span><span class="m">2</span><span class="w"> </span>-W<span class="w"> </span><span class="m">2</span><span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">s</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="m">1</span>.1.1.1<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"path MTU </span><span class="k">$((</span><span class="nv">s</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">28</span><span class="k">))</span><span class="s2"> or more"</span><span class="p">;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w"> </span><span class="o">}</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+</code></pre></div>
+<p>Below 1500, set <code>network_mtu</code> to the smaller of the two. <code>dotdash_egress</code>,
+the gate's way out and where its port is published, and <code>dotdash_edge</code>,
+Caddy's, take it, and with them what the gate and Caddy tell the other end,
+both ways. The internal networks never leave the machine and stay at 1500.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>
+</code></pre></div>
+<p><code>sudo morzer config unset network_mtu</code> goes back to Docker's default.
+A change re-creates both networks and every container on them: seconds
+down, and devices reconnect. It fails while a container of another project
+is on one of them, such as a <a href="../cover-site/">cover app</a> on <code>dotdash_edge</code>,
+and morzer puts the old value back. Disconnect such a container first, and
+connect it again after, by the name <code>cover</code> gives it:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>network<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">'{{range .Containers}}{{.Name}} {{end}}'</span><span class="w"> </span>dotdash_edge
+docker<span class="w"> </span>network<span class="w"> </span>disconnect<span class="w"> </span>dotdash_edge<span class="w"> </span>cover-app
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>
+docker<span class="w"> </span>network<span class="w"> </span>connect<span class="w"> </span>--alias<span class="w"> </span>cover-app<span class="w"> </span>dotdash_edge<span class="w"> </span>cover-app
+</code></pre></div>
+<p>An app in a Compose project of its own comes back with
+<code>docker compose up -d --force-recreate</code> there; one installed with morzer
+with <code>sudo morzer --product &lt;app&gt; restart &lt;service&gt;</code>.</p>
+<p><strong>The alternative:</strong> clamp the MSS on the host's firewall. This covers every
+container on the machine, both ways, but the firewall is yours to keep
+across reboots, as dotdash doesn't own it:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>iptables<span class="w"> </span>-t<span class="w"> </span>mangle<span class="w"> </span>-A<span class="w"> </span>FORWARD<span class="w"> </span>-p<span class="w"> </span>tcp<span class="w"> </span>--tcp-flags<span class="w"> </span>SYN,RST<span class="w"> </span>SYN<span class="w"> </span>-j<span class="w"> </span>TCPMSS<span class="w"> </span>--clamp-mss-to-pmtu
+</code></pre></div>
+<p>It clamps to the uplink's own MTU. Where the uplink says 1500 and the path
+is smaller, use <code>--set-mss</code> with the path's MTU less 40 instead. The
+nftables rule is <code>tcp flags syn tcp option maxseg size set rt mtu</code> in a
+forward chain.</p>
+<p><strong>UDP transports have floors of their own,</strong> which neither changes:</p>
+<ul>
+<li><strong><a href="../hysteria2/">Hysteria2</a></strong> finds the path's size itself, but its server
+  sends its handshake in 1308-byte packets. On an uplink below about 1308,
+  it can't connect at all.</li>
+<li><strong><a href="../mkcp/">mKCP</a></strong>'s full packets are 1419 bytes. Below about 1420 they're
+  fragmented, which is slower, and where "fragmentation needed" is dropped,
+  mKCP hangs. A smaller mKCP packet size on both ends, a <code>kcp_mtu</code>, would
+  fix it; dotdash has none yet.</li>
+</ul>
 <h2 id="what-the-checks-say">What the checks say<a class="headerlink" href="#what-the-checks-say" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Alerts</strong> cover failed applies, updates and backups, and each morning's
