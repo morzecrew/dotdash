@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-29
+
 ### Changed
 
 - A server's relays go in a new `relays` secret, as each line names a relay's address and keys. This release alone reads the parameter instead while it holds a line: `sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays` moves it. The manager sends both alike.
