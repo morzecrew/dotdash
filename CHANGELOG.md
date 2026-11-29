@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Bundles are published only as `ghcr.io/morzecrew/dotdash/<bundle>`, no longer as `dotdash-<bundle>`. A machine on an old name sees no release after 0.20 until `update.channel` moves: `sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable` (`relay`, `client`, `canary` alike).
+
 - dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.
 
 ### Fixed

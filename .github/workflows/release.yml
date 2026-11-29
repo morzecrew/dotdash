@@ -36,7 +36,7 @@ jobs:
       morzer-version: "0.19.1"
       bundle-dir: bundles/server
       version-paths: bundles/server
-      package: dotdash-server
+      package: dotdash/server
       ref: ${{ github.sha }}
       version: ${{ needs.guard.outputs.version }}
       channel: stable
@@ -57,11 +57,6 @@ jobs:
   publish:
     needs: bundle
     if: needs.bundle.outputs.proceed == 'true'
-    # dotdash/server, and for 0.20 the old name too, so machines not yet
-    # switched to the new one keep updating.
-    strategy:
-      matrix:
-        package: [dotdash/server, dotdash-server]
     permissions:
       contents: read
       packages: write
@@ -73,7 +68,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
       channel: stable
-      package: ${{ matrix.package }}
+      package: dotdash/server
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
 
   github-release:

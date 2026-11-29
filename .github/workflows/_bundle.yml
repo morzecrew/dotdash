@@ -1,5 +1,5 @@
 # One bundle, bundles/<bundle>, built, signed and smoke-tested by bundle-ci as
-# ghcr.io/morzecrew/dotdash-<bundle>: what pr.yml's and _main.yml's runs share.
+# ghcr.io/morzecrew/dotdash/<bundle>: what pr.yml's and _main.yml's runs share.
 # It publishes nothing and asks for no write, so a pull request may call it:
 # a called workflow's jobs are checked against the caller's grant when it
 # loads, and _main.yml publishes after it.
@@ -76,9 +76,7 @@ jobs:
       artifact: ${{ inputs.bundle }}
       bundle-dir: bundles/${{ inputs.bundle }}
       version-paths: bundles/${{ inputs.bundle }}
-      # The old name, which holds the releases before 0.20: smoke-update
-      # installs the last of them. dotdash/<bundle> from 0.21.
-      package: dotdash-${{ inputs.bundle }}
+      package: dotdash/${{ inputs.bundle }}
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
       components: ""
       probe-paths: ""
