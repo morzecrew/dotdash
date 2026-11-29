@@ -6,8 +6,11 @@
 #    server, named by the site's own name, and prints the other links as
 #    before; the gate publishes 443/udp; a client from the link, trusting the
 #    site's certificate (Caddy's own CA here, cert_issuer=internal), gets
-#    through, and so do 10-clients.sh's; one with another login does not, and
-#    with the upstream stopped nothing does; hysteria2_port=53 is refused.
+#    through, and so do 10-clients.sh's; one with another login does not, nor
+#    one sending a made-up name under the site's parent as SNI, which the
+#    inbound refuses (rejectUnknownSni); the masquerade's way to the site
+#    works, the domain naming Caddy on Xray's network; with the upstream
+#    stopped nothing gets through; hysteria2_port=53 is refused.
 # 2. hysteria2_up: the inbound turns to Brutal at that rate, and a client
 #    asking for it still gets through; 0 again is BBR.
 # 3. xdns again: the port is shut, client-config prints exactly what it did
@@ -38,16 +41,19 @@ set_config() { sudo morzer config set "$@" >/dev/null || die "config set $* fail
 ca_dir=/rig/clients/hy2-ca
 sudo mkdir -p "${ca_dir}"
 
-client() { # <name> <socks port> <link> [auth] [brutal Mbit/s]: a Hysteria2 client from the link, started
+client() { # <name> <socks port> <link> [auth] [brutal Mbit/s] [SNI]: a Hysteria2 client from the link, started
+  # With an SNI, it sends that one, still taking a certificate for the link's.
   local dir=/rig/clients/$1 link=$3
   mkdir -p "${dir}"
   jq -n --argjson socks "$2" --argjson port "$(port "${link}")" --arg auth "${4:-$(auth "${link}")}" \
-    --arg sni "$(param "${link}" sni)" --arg brutal "${5:-}" '
-    {inbounds: [{listen: "127.0.0.1", port: $socks, protocol: "socks"}],
+    --arg sni "$(param "${link}" sni)" --arg brutal "${5:-}" --arg send "${6:-}" '
+    {log: {loglevel: (if $send == "" then "warning" else "info" end)},
+     inbounds: [{listen: "127.0.0.1", port: $socks, protocol: "socks"}],
      outbounds: [{protocol: "hysteria", settings: {version: 2, address: "127.0.0.1", port: $port},
        streamSettings: {network: "hysteria", security: "tls",
-         tlsSettings: {serverName: $sni, alpn: ["h3"],
-           certificates: [{usage: "verify", certificateFile: "/ca/root.crt"}]},
+         tlsSettings: ({serverName: (if $send == "" then $sni else $send end), alpn: ["h3"],
+           certificates: [{usage: "verify", certificateFile: "/ca/root.crt"}]}
+           + (if $send == "" then {} else {verifyPeerCertByName: $sni} end)),
          hysteriaSettings: {version: 2, auth: $auth},
          finalmask: {quicParams: (if $brutal == "" then {congestion: "bbr"}
            else {congestion: "brutal", brutalUp: "\($brutal) mbps", brutalDown: "\($brutal) mbps"} end)}}}]}' \
@@ -64,7 +70,7 @@ locked_out() { # <socks port>
   sleep 2
   ! curl -fsS -o /dev/null --max-time 10 --socks5-hostname "127.0.0.1:$1" "${target}" 2>/dev/null
 }
-cleanup() { for c in hy2 hy2-auth hy2-brutal; do sudo docker rm -f "dotdash-rig-$c" >/dev/null 2>&1 || true; done; }
+cleanup() { for c in hy2 hy2-auth hy2-brutal hy2-sni; do sudo docker rm -f "dotdash-rig-$c" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT
 
 before=$(links)
@@ -110,6 +116,23 @@ echo "19-hysteria2.sh: hysteria2_port=53 is refused beside the DNS tunnel"
 client hy2-auth 11097 "${hl}" "$(cat /proc/sys/kernel/random/uuid)"
 locked_out 11097 || die "a client with another login gets through Hysteria2"
 echo "19-hysteria2.sh: another login gets nothing"
+
+# Exact SNI: a made-up name under the site's parent, with the device's own
+# login, is refused before any certificate. No SNI at all isn't tried:
+# Caddy's own CA leaves the certificate's common name empty, which Xray takes
+# as matching a hello without one; Let's Encrypt's carries one.
+sni=$(param "${hl}" sni)
+client hy2-sni 11099 "${hl}" "" "" "$(random | cut -c1-10).${sni#*.}"
+locked_out 11099 || die "a client sending a made-up name under the site's parent got through Hysteria2"
+[[ $(sudo docker logs dotdash-rig-hy2-sni 2>&1) == *'tls: unrecognized name'* ]] ||
+  die "Hysteria2 did not refuse a made-up name with unrecognized_name: $(sudo docker logs --tail 3 dotdash-rig-hy2-sni 2>&1)"
+# The masquerade, what Hysteria2 serves whoever brings no login, asks for the
+# site by the domain, which names Caddy on Xray's network, as Xray asks.
+caddy_image=$(sudo docker inspect -f '{{.Config.Image}}' "$(service_container caddy)")
+code=$(sudo docker run --rm --network "container:$(service_container xray)" --entrypoint curl "${caddy_image}" \
+  -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${sni}/" || true)
+[ "${code}" = 200 ] || die "from Xray's network, the site under its domain answered ${code}, not 200: the masquerade can't reach it"
+echo "19-hysteria2.sh: a made-up name under the parent is refused, and the masquerade reaches the site by the domain"
 
 sudo docker stop dotdash-rig-upstream >/dev/null
 if ! locked_out 11096; then

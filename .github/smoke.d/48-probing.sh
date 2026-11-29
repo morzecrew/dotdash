@@ -5,10 +5,13 @@
 # inside its own network namespace as the reference; the answers must match,
 # Date aside. The probes: HTTPS with ordinary and odd methods, on / and on a
 # random path, over HTTP/2 and HTTP/1.1; plain HTTP on 443; TLS naming the
-# site, another name or none; and bytes that are no ClientHello. Every HTTPS
-# answer must also carry the site's headers and name no server, version or
-# stack, and port 80's redirect no server either. Before 50-quiet-logs.sh,
-# which then reads the logs the probes left.
+# site, a made-up name under its parent, another site or none; and bytes that
+# are no ClientHello. Every HTTPS answer must also carry the site's headers and
+# name no server, version or stack, and port 80's redirect no server either.
+# TLS completes for the site's name alone: any other, or none, gets an alert
+# and no certificate (caddy/start.sh), so a sweep with a made-up name under
+# the parent, as Certificate Transparency shows a wildcard's, finds nothing.
+# Before 50-quiet-logs.sh, which then reads the logs the probes left.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -86,8 +89,15 @@ fi
 
 same "plain HTTP on 443" https --http1.1 "http://${domain}:443/"
 same "TLS naming the site" tls -servername "${domain}"
+madeup="$(random | cut -c1-10).${domain#*.}"
+same "TLS naming a made-up name under the site's parent" tls -servername "${madeup}"
 same "TLS naming another site" tls -servername www.example.org
 same "TLS naming none" tls -noservername
+for sni in "-servername ${madeup}" "-servername www.example.org" -noservername; do
+  # shellcheck disable=SC2086 # the option and its value
+  got=$(tls public ${sni})
+  [[ ${got} == alert* ]] || die "TLS with ${sni} completed, not refused: ${got}"
+done
 same "a malformed ClientHello" raw '\x16\x03\x01\x00\x0c\x01\x00\x00\x08\x03\x03garbag'
 same "a cut-off ClientHello" raw '\x16\x03\x01\x02\x00\x01\x00\x01\xfc\x03\x03'
 same "bytes that are no TLS" raw 'SSH-2.0-OpenSSH_9.9\r\n'

@@ -38,6 +38,9 @@ revokes it here too.
   it hourly. Under this profile Caddy starts first, and on a fresh install
   Xray retries until Caddy has taken the certificate, which takes seconds
   with Let's Encrypt.
+- **A name it doesn't serve** gets the handshake refused, as on TCP, unless
+  the certificate covers it: under a [wildcard](certificates.md), every name
+  under the parent gets it, since Xray can't tell the domain from the rest.
 
 Off: set the previous profile (`xdns`) or
 `sudo morzer config unset installation.profile`, before any rollback to a

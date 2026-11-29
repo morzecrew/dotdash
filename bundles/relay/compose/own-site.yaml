@@ -14,6 +14,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     pids_limit: 128
     mem_limit: 128m
+    # Caddy, told first which names it completes TLS for (caddy/start.sh).
+    entrypoint: ["sh", "/etc/caddy/start.sh"]
     environment:
       DOMAIN: ${DOTDASH_RELAY_DOMAIN:?the own-site profile needs a domain, set with installation.domains}
       CERT_ISSUER: ${DOTDASH_RELAY_PARAM_CERT_ISSUER:-acme}
@@ -25,7 +27,8 @@ services:
     # host.docker.internal: the host, for an app published on one of its
     # ports (cover).
     extra_hosts: ["host.docker.internal:host-gateway"]
-    # CERT_WILDCARD and HTTP_ORIGIN_FROM (templates/caddy.env.tmpl).
+    # CERT_WILDCARD, SERVER_NAMES, CERT_NAME and HTTP_ORIGIN_FROM
+    # (templates/caddy.env.tmpl).
     env_file: /etc/dotdash-relay/caddy.env
     # The path it routes to Xray's XHTTP inbound, and under cert_issuer=acme-dns
     # its acme-dns registration.
@@ -33,9 +36,10 @@ services:
     # 80 and 443 inside, as uid 65532 with no capabilities.
     sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
     volumes:
+      # The Caddyfile and start.sh.
       - type: bind
-        source: ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/caddy/Caddyfile
-        target: /etc/caddy/Caddyfile
+        source: ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/caddy
+        target: /etc/caddy
         read_only: true
         bind: {create_host_path: false}
       - ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/site:/srv/default:ro
@@ -48,6 +52,10 @@ services:
       - caddy_data:/data
       # The http-origin door's address-and-status log (caddy/Caddyfile).
       - door_log:/door-log
+      # jq, for start.sh's TLS policies: the jq image whole, at /jq.
+      - type: image
+        source: ${DOTDASH_RELAY_IMAGE_JQ:?set by morzer}
+        target: /jq
     tmpfs:
       - /config:uid=65532,gid=65532,mode=0700,size=8m
     ports:
