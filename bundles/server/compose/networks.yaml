@@ -1,0 +1,9 @@
+# The networks that cross the host's uplink, which compose.yaml includes:
+# egress, the gate's, which ends devices' TCP and carries the way out to the
+# upstreams, and where the public port is published (and the warm, openvpn
+# and openflux profiles' ways out); and edge, Caddy's, for ACME and a cover
+# app. This file with network_mtu unset: Docker's default MTU, as before;
+# networks-mtu.yaml with it set.
+networks:
+  edge: {}
+  egress: {}

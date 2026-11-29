@@ -2,11 +2,11 @@
 # network_mtu, for a host whose uplink is below 1500: the networks that cross
 # it, dotdash_egress (the gate's) and dotdash_edge (Caddy's), at that MTU, and
 # the gate's and Caddy's way out with them, so what they announce fits the
-# uplink; the 10-clients.sh REALITY client gets through on it. Out of range,
-# it is refused and nothing moves; with another project's container on
-# dotdash_edge, it fails and the old value is back. Unset, neither network
-# has the option, as before, both ways out are at Docker's 1500, and the
-# client still gets through.
+# uplink; the 10-clients.sh REALITY client gets through on it. 0 is refused
+# and nothing moves; with another project's container on dotdash_edge, a
+# change fails and the old value is back. Unset, neither network has the
+# option, as before, both ways out are at Docker's 1500, and the client
+# still gets through.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -39,10 +39,11 @@ done
 gets_through || die "the REALITY client does not get through with network_mtu=1400"
 echo "${0##*/}: network_mtu=1400 puts dotdash_egress and dotdash_edge, and the gate's and Caddy's ways out, at 1400, and the client gets through"
 
-if sudo morzer config set network_mtu=1000 >/dev/null 2>&1; then die "network_mtu=1000 was taken"; fi
-[ "$(option egress)" = 1400 ] || die "a refused network_mtu=1000 moved dotdash_egress to '$(option egress)'"
+# 0, which Compose can't tell from an MTU, is refused: unset is the default.
+if sudo morzer config set network_mtu=0 >/dev/null 2>&1; then die "network_mtu=0 was taken"; fi
+[ "$(option egress)" = 1400 ] || die "a refused network_mtu=0 moved dotdash_egress to '$(option egress)'"
 gets_through || die "the REALITY client does not get through after a refused network_mtu"
-echo "${0##*/}: network_mtu=1000 is refused, and nothing moves"
+echo "${0##*/}: network_mtu=0 is refused, and nothing moves"
 
 # A container of another project on dotdash_edge, as a cover app is: Docker
 # won't remove the network under it, so the change fails, and morzer puts

@@ -63,12 +63,6 @@ configuration:
     target: /etc/dotdash-relay/caddy.env
     mode: "0644"
 
-  # The networks that cross the host's uplink, at network_mtu, which
-  # compose.yaml includes: Compose interpolates no key.
-  - template: templates/networks.yaml.tmpl
-    target: /etc/dotdash-relay/networks.yaml
-    mode: "0644"
-
 secrets:
   source: /etc/dotdash-relay/secrets.sops.yaml
   render_to: /run/dotdash-relay/secrets
@@ -120,8 +114,7 @@ parameters:
     services: [xray]
   network_mtu:
     type: int
-    default: 0
-    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (the own-site profile's Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. 1280 to 1500, the uplink's own (ip link); 0 leaves Docker's default, 1500. A change re-creates both networks and every container on them, seconds down, and fails while a container of another project, such as a cover app, is on one: disconnect it first"
+    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (the own-site profile's Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), such as 1450; unset leaves Docker's default, 1500, and 0 is refused. A change re-creates both networks and every container on them, seconds down, and fails while a container of another project, such as a cover app, is on one: disconnect it first"
     services: [xray, caddy]
   log_level:
     type: enum

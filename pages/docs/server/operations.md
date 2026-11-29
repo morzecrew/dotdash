@@ -139,6 +139,7 @@ both ways. The internal networks never leave the machine and stay at 1500.
 sudo morzer config set network_mtu=1450
 ```
 
+`sudo morzer config unset network_mtu` goes back to Docker's default.
 A change re-creates both networks and every container on them: seconds
 down, and devices reconnect. It fails while a container of another project
 is on one of them, such as a [cover app](cover-site.md) on `dotdash_edge`,
@@ -176,8 +177,8 @@ forward chain.
   it can't connect at all.
 - **[mKCP](mkcp.md)**'s full packets are 1419 bytes. Below about 1420 they're
   fragmented, which is slower, and where "fragmentation needed" is dropped,
-  mKCP hangs. A smaller mKCP packet size on both ends would fix it, which
-  dotdash doesn't set yet.
+  mKCP hangs. A smaller mKCP packet size on both ends, a `kcp_mtu`, would
+  fix it; dotdash has none yet.
 
 ## What the checks say
 

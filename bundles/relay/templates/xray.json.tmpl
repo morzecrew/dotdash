@@ -12,6 +12,9 @@ only the quote. */ -}}
 {{- if and $hy2 (not $own) }}{{ required "the hysteria2 profile serves the relay's own site's certificate: installation.profile=own-site,hysteria2" "" }}{{ end -}}
 {{- if and (has "http-origin" .Profiles) (not $own) }}{{ required "the http-origin profile's door is the relay's own site's Caddy: installation.profile=own-site,http-origin" "" }}{{ end -}}
 {{- if and $hy2 $kcp (eq .Parameters.hysteria2_port .Parameters.kcp_port) }}{{ required "hysteria2_port must differ from kcp_port" "" }}{{ end -}}
+{{- /* Compose can't tell 0 from any other network_mtu (compose/networks-mtu.yaml),
+and Docker would take it as an MTU option of 0: unset is Docker's default. */ -}}
+{{- if eq .Parameters.network_mtu "0" }}{{ required "network_mtu: unset it for Docker's default MTU, rather than 0" "" }}{{ end -}}
 {{- $site := .Parameters.site -}}
 {{- if $own }}{{ $site = required "the own-site profile needs a domain: sudo morzer config set installation.domains=relay.example.net" .Installation.Domain }}
 {{- else if eq $site "none" }}{{ $site = required "set site, a site next to the relay, or use the own-site profile with a domain of the relay's own" "" }}{{ end -}}
