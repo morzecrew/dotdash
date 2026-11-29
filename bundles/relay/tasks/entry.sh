@@ -1,6 +1,6 @@
 # shellcheck shell=sh disable=SC2034 # the scripts that source this use them
 # Sourced by relay-entry.sh and facts.sh: what devices need to reach this relay,
-# derived once. $1, when given, is the address devices reach it at; else
+# and its relay/1 line, derived once. $1, when given, is the address devices reach it at; else
 # entry_host, else, under own-site, the relay's domain.
 # The keys are public halves and a short id, as in any link.
 : "${SITE:?set site}"
@@ -101,3 +101,14 @@ if [ "${CDN_ONLY:-false}" = true ]; then
   [ -n "$cdn$origin" ] || { echo "cdn_only needs cdn_hosts or http_origin_host, with the own-site profile: devices would get no link through this relay" >&2; exit 1; }
   only=" cdn-only"
 fi
+
+# The relay/1 line, the one every server group this relay serves keeps in
+# its relays: relay-entry prints it, and the facts carry it word by word, so
+# an authority hands the servers this line as it is, fields it doesn't know
+# included, instead of building its own.
+kcp=
+if [ -n "$kcp_seed" ]; then
+  kcp=" kcp=${KCP_PORT},${KCP_HEADER:-dtls},${kcp_seed}"
+  [ "${KCP_OPEN:-none}" != quic ] || kcp="${kcp},quic"
+fi
+line="relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}"

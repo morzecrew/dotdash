@@ -120,6 +120,11 @@ class RelayFacts(TargetFacts):
     # line's head, which each server derives its id from. One before it, neither.
     name: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,24}$")] | None = None
     nonce: Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")] | None = None
+    # Its relay/1 line as relay-entry prints it, word by word (a word holding
+    # whitespace is refused, as any string): render joins the words, so a
+    # field this manager doesn't know reaches the servers too. One before it,
+    # none: render builds the line from the fields above.
+    line: list[Word] | None = None
     groups: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,15}$")], GroupState] | None = None
     addresses: Addresses | None = None
 

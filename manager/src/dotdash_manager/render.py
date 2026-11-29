@@ -25,9 +25,17 @@ def relay_id(seed: str, name: str, nonce: str) -> str:
     return str(uuid.UUID(bytes=hashlib.sha256(f"{seed}:relay:{name}:{nonce}".encode()).digest()[:16], version=4))
 
 
+# A relay/1 line's head after the tag: the facts' fields it is made of.
+HEAD = ("name", "nonce", "entry_host", "site", "public_key", "short_id", "encryption")
+
+
 def relay_line(f: dict) -> str:
     """The relay's relay/1 line for a group's relays, as its relay-entry task
-    prints it."""
+    prints it: the words its facts carry, or for a relay from before them,
+    the line built from its fields, which leaves out any field this manager
+    doesn't know."""
+    if words := f.get("line"):
+        return " ".join(words)
     line = (f"relay/1 {f['name']} {f['nonce']} {f['entry_host']} {f['site']} {f['public_key']} {f['short_id']} "
             f"{f['encryption']}")
     if "own_site" in f:
@@ -88,6 +96,9 @@ def relay_lines(net: Network, facts: dict) -> tuple[dict[str, str], list[str]]:
         if "nonce" not in f or "name" not in f:
             say.append(f"{r.name}: its release predates relay/1 lines (no nonce in its facts): update it; it is in no "
                        "group's relays until then")
+        elif "line" in f and f["line"][:8] != ["relay/1", *(f[k] for k in HEAD)]:
+            say.append(f"{r.name}: its facts' relay/1 line does not start as its facts' fields say (relay/1, name, "
+                       "nonce, host, site, keys, encryption): it is in no group's relays until it does")
         elif (first := names.setdefault(f["name"].lower(), r.name)) != r.name:
             say.append(f"{r.name}: its name, {f['name']}, is {first}'s too, which the servers refuse: rename one on the "
                        "relay (sudo morzer config set name=...); it is in no group's relays until then")

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints this relay's relay/1 line, the one line every dotdash server group
-# it serves keeps in its relays parameter, and how a dotdash-canary inside
+# it serves keeps in its relays secret, and how a dotdash-canary inside
 # the restricted network checks the relay: the one kind of check that sees
 # what devices see. The address devices reach this machine at comes after
 # --, or from entry_host (entry.sh).
@@ -15,16 +15,11 @@ set -eu
 # shellcheck source=entry.sh
 . /task/entry.sh
 
-kcp=
-if [ -n "$kcp_seed" ]; then
-  kcp=" kcp=${KCP_PORT},${KCP_HEADER:-dtls},${kcp_seed}"
-  [ "${KCP_OPEN:-none}" != quic ] || kcp="${kcp},quic"
-fi
-
 cat <<EOF
 On each dotdash server group this relay is to carry devices to, add this
-line to the relays parameter (sudo morzer config edit relays):
-relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}
+line to the relays secret (sudo EDITOR=nano morzer secret edit relays; on a
+server before 0.21, sudo morzer config edit relays):
+${line}
 
 Then the server/1 line that server prints for this relay goes here, one line
 per server group, in place of any line of that group's:

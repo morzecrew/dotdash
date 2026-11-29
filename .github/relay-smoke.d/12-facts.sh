@@ -25,7 +25,9 @@ want=$(jq -nc --arg n "${name}" --arg o "${nonce}" --arg h "${host}" --arg s "${
 got=$(jq -c '{name, nonce, entry_host, site, public_key, short_id, encryption}' <<<"${facts}") || die "the facts are not JSON: ${facts}"
 [ "${got}" = "${want}" ] || die "the facts are not relay-entry's line: ${got} against ${want}"
 jq -e 'has("clients") or has("via") | not' <<<"${facts}" >/dev/null || die "the facts still carry clients or via"
-echo "${0##*/}: facts are relay-entry's line at entry_host, with its name and nonce, and relay-entry takes entry_host too"
+# The whole line too, word by word, which the manager hands the servers as it is.
+[ "$(jq -r '.line | join(" ")' <<<"${facts}")" = "${entry}" ] || die "the facts' line is not relay-entry's: $(jq -c .line <<<"${facts}")"
+echo "${0##*/}: facts are relay-entry's line at entry_host, by its fields and whole, with its name and nonce, and relay-entry takes entry_host too"
 
 # Each group by name: live, its server answering, one device, the digest of
 # its list as the server serves it (the stand-in's one file that is no

@@ -127,7 +127,11 @@ group, as before, is one `[[group]]`, and its servers need no `group`.
 - **Every relay serves every group**, unless `groups` narrows it: one relay
   carries each device to its own group's servers and exit alone
   ([One relay, several server groups](relay/gateway.md)). The servers of
-  each group it serves get its `relay/1` line in `relays`, from its facts.
+  each group it serves get its `relay/1` line in `relays`, from its facts:
+  the line its `relay-entry` prints, which they carry word by word, so a
+  field this manager doesn't know reaches the servers too. A line that
+  doesn't start as the facts' own fields say keeps the relay out, and `sync`
+  says so; a relay from before 0.21 has its line built from its fields.
   The relay gets a `server/1` line in its `servers` per group, made of that
   group's servers that applied its keys and the relay's id there, which the
   manager derives from the group's `relay_seed` and the relay's name and
