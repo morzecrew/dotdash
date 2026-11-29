@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.
+
 - The manager's `adopt` also reads a server's `servers`, `cdn_extra` and `relay_flags`, and names any that the first `sync` would change, such as an `off=` or `split` set by hand that the roster doesn't pin.
 
 ## [0.21.0] - 2026-11-29

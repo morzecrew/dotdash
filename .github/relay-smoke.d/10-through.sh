@@ -8,6 +8,12 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The restart counts here and in 50-gateway.sh read Xray's "started" line,
+# which it logs at warning: below the relay's default log_level, error.
+[ "$(sudo jq -r .log.loglevel /etc/dotdash-relay/xray.json)" = error ] || die "the relay's Xray does not log at error by default"
+sudo morzer config set log_level=warning >/dev/null || die "could not set log_level=warning"
+[ "$(sudo jq -r .log.loglevel /etc/dotdash-relay/xray.json)" = warning ] || die "log_level=warning did not reach the relay's Xray"
+
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 entry=$(sudo morzer task run relay-entry --output -- 127.0.0.1 | grep -m1 '^relay/1 ' || true)
 [ -n "${entry}" ] || die "relay-entry printed no relay/1 line"
