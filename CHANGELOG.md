@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's roster takes a relay's own `off` paths, `split` and `ipv6` in its `[[relay]]`. The servers' `relay_flags` get the first two beside what canaries find, so a flag set by hand outlasts `sync`, and the relay's `ipv6` wins over the roster's.
 
+- Servers and relays take a `network_mtu` parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.
+
 ### Changed
 
 - A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.

@@ -10,6 +10,12 @@
 # Compose sees only what morzer gives it: DOTDASH_RELAY_IMAGE_*,
 # DOTDASH_RELAY_PARAM_*, DOTDASH_RELAY_RELEASE_DIR, DOTDASH_RELAY_SECRETS_DIR.
 
+# default, Xray's, and edge, the own-site profile's, the networks that cross
+# the host's uplink, at network_mtu: a file morzer renders
+# (templates/networks.yaml.tmpl), as Compose interpolates no key.
+include:
+  - /etc/dotdash-relay/networks.yaml
+
 x-hardened: &hardened
   user: "65532:65532"
   read_only: true

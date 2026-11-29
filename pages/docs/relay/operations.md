@@ -307,6 +307,23 @@ sudo morzer config set installation.profile=device-addresses    # beside the pro
   around on XHTTP alone looks like one device. Devices behind one mobile
   carrier's NAT can share an address too.
 
+## An uplink below 1500
+
+As on a server ([An uplink below 1500](../server/operations.md#an-uplink-below-1500)):
+where the relay's uplink carries less than 1500 and something drops
+"fragmentation needed" on the way, devices' first full-size segment never
+arrives and their links hang. Check it as that page does, and set the MTU:
+
+```sh
+sudo morzer config set network_mtu=1450
+```
+
+`dotdash-relay_default`, Xray's, and under `own-site` `dotdash-relay_edge`,
+Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down,
+and fails while a container of another project is on one, such as a cover
+app: disconnect it first, as that page shows. Host MSS clamping is the
+alternative there too, and Hysteria2 and mKCP keep their floors.
+
 ## Updates
 
 As for the server: `sudo morzer self-update` when a release needs a newer
