@@ -26,7 +26,7 @@ for internal, and with acme-dns the wildcard over the domain's parent
 {{- $cert := $site -}}
 {{- if and (eq .Parameters.cert_issuer "acme-dns") (gt (len $labels) 2) }}{{ $cert = printf "wildcard_.%s" (join (slice $labels 1) ".") }}{{ end -}}
 {
-  "log": {"loglevel": "warning", "access": "none"},
+  "log": {"loglevel": "{{ .Parameters.log_level }}", "access": "none"},
 {{- $metrics := has "metrics" .Profiles -}}
 {{- $counted := has "device-traffic" .Profiles -}}
 {{- if $metrics }}
