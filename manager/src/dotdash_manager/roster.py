@@ -34,6 +34,9 @@ RelayName = Annotated[str, _matching(r"[a-z0-9][a-z0-9-]{0,23}", "not 1 to 24 lo
 InstallationId = Annotated[str, _matching(r"(inst|op)_[0-9A-Za-z]+", "not an installation id (inst_…)")]
 SigningKey = Annotated[str, _matching(r"[A-Za-z0-9+/]+=*", "not a minisign public key (its single base64 line)")]
 Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a device name or a host")]
+# A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
+OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
+                                   "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
 Required = Annotated[str, Field(min_length=1)]
 
 
@@ -98,6 +101,13 @@ class Relay(Target):
     # Standby: in what devices get, but last, unchecked, and used only once
     # every other link fails (standby in the servers' relay_flags).
     standby: bool = False
+    # The operator's own off= and split in the servers' relay_flags, beside
+    # what its canaries find (health.blocked, health.splits): a relay no
+    # canary watches keeps them, as the manager writes relay_flags whole.
+    off: list[OffPath] = []
+    split: bool = False
+    # Its own ipv6, in place of the roster's.
+    ipv6: Literal["allow", "block"] | None = None
     # Other relays this one goes through instead of the servers (its via):
     # they let it in by its id on each group, and the servers never see its
     # address. Each serves every group this one does.

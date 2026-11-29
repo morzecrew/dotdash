@@ -61,6 +61,9 @@ def test_devices_at_the_top_say_where_they_went():
         G + '[[relay]]\nname = "r"\ntunnel_group = "h"',
         G + '[[relay]]\nname = "r"\nserver_link = "xhttp"',
         G + '[[relay]]\nname = "abcdefghijklmnopqrstuvwxy"',  # past the relay's 24
+        G + '[[relay]]\nname = "r"\noff = ["quic"]',  # no path relay_flags' off= takes
+        G + '[[relay]]\nname = "r"\noff = ["cdn:"]',
+        G + '[[relay]]\nname = "r"\nipv6 = "maybe"',
         G + '[[relay]]\nname = "x"\nvia = ["nobody"]',
         G + '[[relay]]\nname = "x"\nvia = ["x"]',
         G + '[[relay]]\nname = "x"\nvia = ["y"]\n[[relay]]\nname = "y"\nvia = ["z"]\n[[relay]]\nname = "z"\nvia = ["x"]',

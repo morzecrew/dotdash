@@ -170,10 +170,11 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     never get through again. They and their canaries keep their documents. A
     spare standing in for a burnt relay (stands: spare, its burnt relay) takes
     that relay's place in the pools. A relay's blocked paths (health.blocked)
-    go in relay_flags as off=. The servers in split (health.splits) get
-    hello_split, and those split at the last sync (state's split) and no
-    longer, hello_split off; others none, as a server released before it
-    refuses it. A relay in split gets split in relay_flags."""
+    go in relay_flags as off=, beside the roster's own. The servers in split
+    (health.splits) get hello_split, and those split at the last sync
+    (state's split) and no longer, hello_split off; others none, as a server
+    released before it refuses it. A relay in split, or whose roster says so,
+    gets split in relay_flags."""
     ids = state["ids"]
     check_ids(ids)
     off = off or {}
@@ -189,6 +190,14 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     def vless(group: str) -> str:
         return "\n".join(f"{ids[n]} {n}" + (" desktop" if n in net.desktops else "") for n in net.clients_of(group))
 
+    def flags_of(r) -> str | None:
+        # What its canaries find, and the roster's own off= and split beside
+        # it. A relay kept from devices gets every path off and no split, with
+        # which their Xray configs would keep REALITY through it.
+        if r.name in burnt:
+            return flags_line(facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name])), *r.off}, False, r.standby)
+        return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split, r.standby)
+
     docs = {}
     for s in net.server:
         g = net.group_of(s)
@@ -196,9 +205,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         others = [facts[o.name]["domain"] for o in net.servers_of(g) if o.name in facts and o is not s]
         listed = [r for r in net.relay if r.name in lines and g in net.groups_of(r)]
         relays = "\n".join(lines[r.name] for r in listed)
-        flags = "\n".join(line for r in listed if (line := flags_line(
-            facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name]))} if r.name in burnt
-            else off.get(r.name, set()), r.name in split, r.standby)))
+        flags = "\n".join(line for r in listed if (line := flags_of(r)))
         # Another group's devices are no members here, and the server would
         # warn of each; a pool left with hosts alone keeps them from this
         # group's devices, as the roster says.
@@ -288,7 +295,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         if hold or missing or siteless or not servers:
             continue
         doc = docs[r.name] = {
-            "parameters": {"ipv6": net.ipv6, "server_link": r.server_link, "via_link": r.via_link,
+            "parameters": {"ipv6": r.ipv6 or net.ipv6, "server_link": r.server_link, "via_link": r.via_link,
                            "via_fingerprint": r.via_fingerprint},
             "secrets": {"servers": "\n".join(servers)},
         }

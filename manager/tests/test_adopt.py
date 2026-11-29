@@ -135,13 +135,14 @@ def test_command_prints_the_settings_morzer_gives(tmp_path):
     fake.mkdir()
     # A morzer that knows every setting but direct, as a release before it.
     (fake / "morzer").write_text('#!/bin/sh\ncase $5 in\n subscription) echo true;;\n cdn_hosts) echo cdn.example.net;;\n'
-                                ' pools) printf "# a comment\\nhome phone 203.0.113.5\\n";;\n *) exit 1;;\nesac\n')
+                                ' pools) printf "# a comment\\nhome phone 203.0.113.5\\n";;\n'
+                                ' relay_flags) printf "# a comment\\nr1 off=mkcp split\\n";;\n *) exit 1;;\nesac\n')
     (fake / "morzer").chmod(0o755)
     out = subprocess.run(["sh", "-c", adopt.COMMAND.replace("/run/dotdash/secrets", str(tmp_path))], capture_output=True,
                          text=True, check=True, env={"PATH": f"{fake}:/usr/bin:/bin"}).stdout
     assert adopt.parse(out)[1] == {"phone": PHONE}
     assert adopt.settings(out) == {"subscription": "true", "cdn_hosts": "cdn.example.net",
-                                   "pools": "# a comment\nhome phone 203.0.113.5"}
+                                   "pools": "# a comment\nhome phone 203.0.113.5", "relay_flags": "# a comment\nr1 off=mkcp split"}
 
 
 def test_changes_names_what_the_first_sync_would_change():
@@ -159,3 +160,42 @@ def test_changes_names_what_the_first_sync_would_change():
             "name": "g"}
     assert adopt.changes(net, a, same) == adopt.changes(net, a, {"name": "none"}) == adopt.changes(net, a, {}) == said[5:]
     assert adopt.changes(loads(ROSTER.split("[[relay]]")[0]), a, {}) == []
+
+
+def test_changes_names_hand_made_relay_flags_and_a_differing_cdn_extra_or_servers():
+    """The manager writes relay_flags whole, from the roster and its canaries:
+    a hand-made off= or split the roster doesn't pin would go at the first
+    sync, for good on a relay no canary watches."""
+    net = loads(ROSTER.replace("subscription = true\n", 'subscription = true\ncdn_extra = { "e.example.net" = { a = 1 } }\n')
+                .replace('name = "r1"\n', 'name = "r1"\nsplit = true\n[[relay]]\nname = "r2"\nstandby = true\n'
+                         '[[relay]]\nname = "r3"\ngroups = ["h"]\n'))
+    a = net.find("a")
+    said = adopt.changes(net, a, {"relay_flags": "# hand-made\nr1 off=mkcp,cdn:c.example.net\nr2 standby\nr3 off=reality\nr9 split",
+                                  "cdn_extra": 'e.example.net {"a": 2}\nf.example.net {"b": 1}', "servers": "self,a2.example.net"})
+    assert said[0] == ("servers: the server has self,a2.example.net, the roster self and 0 other server(s) of g, which the "
+                       "next sync sets, by their facts' domains: devices lose links to the rest")
+    assert said[1] == ("cdn_extra: the server's differs from the roster's for e.example.net, f.example.net, which the next "
+                       "sync sets: links through those hosts change")
+    # r3 serves h alone, so a's relay_flags line for it goes too.
+    assert said[2] == ("relay_flags: the server has r1 off=cdn:c.example.net,mkcp; r3 off=reality; r9 split, the roster "
+                       "r1 split, which the next sync sets: pin a relay's own off=, split and standby in its [[relay]] to keep them")
+    assert said[3].startswith("join the relays before this server")
+    # A spare gets every path off at the next sync.
+    spare = loads(ROSTER.replace('name = "r1"\n', 'name = "r1"\nspare = true\nsplit = true\n'))
+    assert adopt.changes(spare, a, {"relay_flags": "r1 standby"})[0] == (
+        "relay_flags: the server has r1 standby, the roster r1 off=hysteria2,mkcp,reality,xhttp, which the next sync sets: "
+        "pin a relay's own off=, split and standby in its [[relay]] to keep them")
+
+
+def test_changes_says_nothing_of_flags_extras_and_servers_the_roster_has():
+    net = loads(ROSTER.replace("subscription = true\n", 'subscription = true\ncdn_extra = { "e.example.net" = { a = [1, 2] } }\n')
+                .replace('[[server]]\nname = "a"\ngroup = "g"\n', '[[server]]\nname = "a"\ngroup = "g"\n[[server]]\nname = "b"\ngroup = "g"\n')
+                .replace('name = "r1"\n', 'name = "r1"\noff = ["cdn:c.example.net", "mkcp"]\nsplit = true\n'
+                         '[[relay]]\nname = "r2"\nspare = true\n'))
+    join = adopt.changes(net, net.find("a"), {})
+    assert adopt.changes(net, net.find("a"), {
+        "relay_flags": "# One relay per line\nr1 split off=mkcp\nr1 off=cdn:c.example.net\nr2 off=reality,xhttp,mkcp,hysteria2,cdn:d.example.net",
+        "cdn_extra": '# a comment\ne.example.net {\n  "a": [1,\n 2]\n}', "servers": "self, b.example.net"}) == join
+    # A server leaving cdn_extra and relay_flags at none and empty, and a roster with none.
+    bare = loads(ROSTER.split("[[relay]]")[0])
+    assert adopt.changes(bare, bare.find("a"), {"relay_flags": "# One relay per line", "cdn_extra": "none", "servers": "self"}) == []

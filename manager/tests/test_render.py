@@ -103,9 +103,10 @@ def facts(st):
             "b1": server(st, "b", "b1.example.net"), "r1": RELAY, "r2": R2}
 
 
-def test_two_groups_render_as_the_golden(net, st, facts):
+def test_two_groups_render_as_the_golden(st, facts):
     """Every document of a two-group network, and what waits: regenerate with
     DOTDASH_GOLDEN=1 after a change meant to alter them, and read the diff."""
+    net = loads(ROSTER.replace('tunnel_group = "b"\n', 'tunnel_group = "b"\noff = ["hysteria2"]\nipv6 = "block"\n'))
     got = json.dumps(render(net, st, facts, burnt={"r1"}, off={"r2": {"mkcp"}}, split={"r2"}), indent=1, sort_keys=True) + "\n"
     if os.environ.get("DOTDASH_GOLDEN"):
         GOLDEN.write_text(got)
@@ -177,6 +178,26 @@ def test_a_burnt_relay_stays_in_relays_with_every_path_off(net, st, facts):
     assert docs["b1"]["parameters"]["relay_flags"].splitlines()[1] == "r2 off=cdn:x.example.net split"
     assert docs["a1"]["parameters"]["pools"] == "p laptop" and "r1" in docs
     assert flags_line(RELAY, set(), False, True) == "r1 standby" and flags_line(RELAY, set(), False, False) is None
+
+
+def test_the_rosters_own_off_and_split_join_what_the_canaries_find(st, facts):
+    """A relay no canary watches keeps the operator's own flags: sync writes
+    relay_flags whole."""
+    net = loads(ROSTER.replace('key = "RWr"\n', 'key = "RWr"\noff = ["cdn:x.example.net", "mkcp"]\nsplit = true\n'))
+    flags = lambda **found: render(net, st, facts, **found)[0]["a1"]["parameters"]["relay_flags"]
+    assert flags() == "r1 off=cdn:x.example.net,mkcp split"
+    assert flags(off={"r1": {"reality", "mkcp"}}) == "r1 off=cdn:x.example.net,mkcp,reality split"
+    # Kept from devices, split too, or their Xray configs would keep REALITY through it.
+    assert flags(burnt={"r1"}) == "r1 off=cdn:c.example.net,cdn:x.example.net,hysteria2,mkcp,reality,xhttp"
+    # The canaries' split alone, as before.
+    assert render(loads(ROSTER), st, facts, split={"r1"})[0]["a1"]["parameters"]["relay_flags"] == "r1 split"
+
+
+def test_a_relays_own_ipv6_wins_over_the_rosters(st, facts):
+    net = loads(ROSTER.replace('subscription = true\n', 'subscription = true\nipv6 = "block"\n')
+                .replace('key = "RWr"\n', 'key = "RWr"\nipv6 = "allow"\n'))
+    docs, _ = render(net, st, facts)
+    assert docs["r1"]["parameters"]["ipv6"] == "allow" and docs["r2"]["parameters"]["ipv6"] == "block"
 
 
 def test_a_relay_from_before_relay_lines_waits_out_of_relays(net, st, facts):
