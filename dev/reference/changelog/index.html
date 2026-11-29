@@ -4305,7 +4305,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>dotdash no longer releases the <code>dotdash-acme-dns</code> bundle: it is <code>ghcr.io/morzecrew/dotdash-utils/acme-dns</code> now, the same bundle signed with that repository's key. Trust that key, set <code>update.channel</code> to it and <code>update --allow-older</code> once, as its page says.</li>
+<li>
+<p>Bundles are published only as <code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;</code>, no longer as <code>dotdash-&lt;bundle&gt;</code>. A machine on an old name sees no release after 0.20 until <code>update.channel</code> moves: <code>sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable</code> (<code>relay</code>, <code>client</code>, <code>canary</code> alike).</p>
+</li>
+<li>
+<p>dotdash no longer releases the <code>dotdash-acme-dns</code> bundle: it is <code>ghcr.io/morzecrew/dotdash-utils/acme-dns</code> now, the same bundle signed with that repository's key. Trust that key, set <code>update.channel</code> to it and <code>update --allow-older</code> once, as its page says.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
