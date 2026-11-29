@@ -4310,6 +4310,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><code>bootstrap.sh</code> stopped on a machine without morzer, before installing it, so a fresh server needed morzer installed by hand first. It installs morzer itself again.</p>
+</li>
+<li>
 <p>The manager built each relay's <code>relay/1</code> line from its facts' fields, so it dropped any field it didn't know, such as one a newer relay adds. A relay's facts now carry the line its <code>relay-entry</code> prints, word by word, and the manager hands the servers that line, checking its head against the facts' fields.</p>
 </li>
 <li>
