@@ -2816,7 +2816,7 @@ Join the relays before the servers: a server's document writes <code>relays</cod
 the relays' facts, so a relay that hasn't joined yet is left out of it, and
 devices lose its links until it joins.</p>
 <h2 id="keep-it-current">Keep it current<a class="headerlink" href="#keep-it-current" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>dotdash-manager<span class="w"> </span>sync<span class="w"> </span>--dry-run<span class="w">   </span><span class="c1"># what would change</span>
+<div class="highlight"><pre><span></span><code>dotdash-manager<span class="w"> </span>sync<span class="w"> </span>--dry-run<span class="w">   </span><span class="c1"># which machines would get a new document</span>
 dotdash-manager<span class="w"> </span>sync
 dotdash-manager<span class="w"> </span>status<span class="w"> </span>--wait<span class="w">    </span><span class="c1"># until every machine applied it</span>
 </code></pre></div>
@@ -2829,10 +2829,14 @@ and each relay a minute after. The manager forgets its id at that sync, so a
 device added back later gets a new one: new links and a new subscription URL,
 and its old ones let no one in. The same goes for a canary's own id and a
 client machine's proxy password.</p>
-<p>From 0.21 a server's relays are its <code>relays</code> secret, which a manager of
-0.21 sends, unsetting the parameter that held them. Update the servers first,
-with the manager of 0.20 still running, then this release's manager: a server
-of 0.20 refuses a document with a <code>relays</code> secret, which it doesn't know.</p>
+<p>From 0.21 a server's relays are its <code>relays</code> secret. A manager of 0.21 sends
+them there and, the same lines, in the parameter that held them before, which
+a server of 0.21 reads in the secret's place while it holds a line, so a
+server whose 0.21 is staged but not yet installed keeps its relays. Update the
+servers first, with the manager of 0.20 still running, then this release's
+manager: a server of 0.20 with no 0.21 staged refuses a document with a
+<code>relays</code> secret, which it doesn't know, and morzer doesn't take a refused
+document again.</p>
 <h2 id="a-devices-link">A device's link<a class="headerlink" href="#a-devices-link" title="Permanent link">&para;</a></h2>
 <p>Add the device's name to <code>devices</code>, then:</p>
 <div class="highlight"><pre><span></span><code>dotdash-manager<span class="w"> </span>sync

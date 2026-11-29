@@ -4301,7 +4301,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A server's relays go in a new <code>relays</code> secret, as each line names a relay's address and keys. This release alone reads the parameter in its place while it holds a line: <code>sudo morzer config get relays | sudo morzer secret set relays &amp;&amp; sudo morzer config unset relays</code> moves it. Update managed servers first.</li>
+<li>A server's relays go in a new <code>relays</code> secret, as each line names a relay's address and keys. This release alone reads the parameter instead while it holds a line: <code>sudo morzer config get relays | sudo morzer secret set relays &amp;&amp; sudo morzer config unset relays</code> moves it. The manager sends both alike.</li>
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
 <ul>
