@@ -2581,7 +2581,7 @@ manager runs where you keep the authority key, never on a managed machine.</p>
 </code></pre></div>
 <p>It needs morzer and age-keygen beside it, and installs with
 <a href="https://docs.astral.sh/uv/">uv</a> at the tag of the release your machines run,
-such as <code>v0.7.0</code>. A manager with server groups runs servers and relays of
+such as <code>v0.21.0</code>. A manager with server groups runs servers and relays of
 0.19 or later (<a href="#moving-to-server-groups">Moving to server groups</a>):</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s2">"git+https://github.com/morzecrew/dotdash@&lt;tag&gt;#subdirectory=manager"</span>
 </code></pre></div>
@@ -2599,7 +2599,7 @@ bundles let it, devices and keys included.</p>
 <span class="n">identity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"./authority.age"</span>
 <span class="n">authority</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"RWQ…"</span><span class="w">                          </span><span class="c1"># what state key generate printed</span>
 <span class="n">subscription</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                         </span><span class="c1"># every device gets a subscription URL</span>
-<span class="n">ipv6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow"</span><span class="w">                              </span><span class="c1"># or block, on the relays</span>
+<span class="n">ipv6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow"</span><span class="w">                              </span><span class="c1"># or block, on the relays; a [[relay]]'s own ipv6 wins</span>
 <span class="n">direct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">                              </span><span class="c1"># optional: devices reach servers only through relays and CDNs</span>
 <span class="n">desktops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"laptop"</span><span class="p">]</span><span class="w">                       </span><span class="c1"># optional: devices that get no CDN link (desktops in Devices)</span>
 <span class="c1"># optional: every server's cdn_extra, by CDN name (A CDN that fetches in plain HTTP)</span>
@@ -2632,6 +2632,9 @@ bundles let it, devices and keys included.</p>
 <span class="n">provider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"hoster-a"</span><span class="w">                       </span><span class="c1"># optional: your own name for who hosts it</span>
 <span class="n">address_since</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ld">2026-11-01</span><span class="w">                  </span><span class="c1"># optional: since when it has this address</span>
 <span class="n">standby</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                              </span><span class="c1"># optional: devices use it only once every other link fails</span>
+<span class="n">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"mkcp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"cdn:edge.example.net"</span><span class="p">]</span><span class="w">      </span><span class="c1"># optional: paths devices don't get through it, beside those its canaries find (relay_flags' off=)</span>
+<span class="n">split</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                                </span><span class="c1"># optional: REALITY through it with its hello split, as its canaries set it (relay_flags' split)</span>
+<span class="n">ipv6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"block"</span><span class="w">                              </span><span class="c1"># optional: its own ipv6, in place of the roster's</span>
 <span class="n">via</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"r0"</span><span class="p">]</span><span class="w">                                </span><span class="c1"># optional: relays it goes through instead of the servers</span>
 <span class="n">via_link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"xhttp"</span><span class="w">                          </span><span class="c1"># optional, with via: reality (the default) or xhttp through their own sites</span>
 <span class="n">credentials</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"./r1-credential.yaml"</span><span class="w">        </span><span class="c1"># optional, on any machine: its own credential document (Bucket credentials)</span>
@@ -2802,12 +2805,15 @@ unless you add them; a relay's client from 0.18 left in <code>vless_clients</cod
 dropped. It also names the server's desktops missing from the roster's
 <code>desktops</code>, which would get CDN links at the next <code>sync</code> unless you add them
 there. And it names each of the server's <code>subscription</code>, <code>cdn_hosts</code>,
-<code>pools</code>, <code>direct</code> and <code>name</code> that the roster would change at the first
-<code>sync</code>: with <code>subscription</code> left out of the roster, for one, every device's
-subscription URL stops. Finish a <a href="#rotating-the-reality-key">key rotation</a>
-first: only the current key is taken. Once the manager has published, <code>adopt</code>
-refuses, since it would change the keys on every machine again; <code>--force</code> when
-that is meant.</p>
+<code>pools</code>, <code>direct</code>, <code>name</code>, <code>servers</code>, <code>cdn_extra</code> and <code>relay_flags</code> that the
+roster would change at the first <code>sync</code>: with <code>subscription</code> left out of the
+roster, for one, every device's subscription URL stops. <code>sync</code> writes
+<code>relay_flags</code> whole, so a flag set there by hand stays only where the relay's
+<code>[[relay]]</code> pins it (<code>off</code>, <code>split</code>, <code>standby</code>). <code>servers</code> is compared by
+count, as only the other servers' facts give their domains. Finish a
+<a href="#rotating-the-reality-key">key rotation</a> first: only the current key is
+taken. Once the manager has published, <code>adopt</code> refuses, since it would change
+the keys on every machine again; <code>--force</code> when that is meant.</p>
 <p>Then join every machine as above, the running servers and relays included,
 with no options: the script finds them installed and only points them at the
 manager. Relays keep their own keys, name and nonce, so devices keep their
@@ -3171,6 +3177,10 @@ address is blocked.</p>
   the relay's other paths get through: devices lose that CDN's links and keep
   the rest. It is one relay's, so it is never kept for being blocked on every
   relay. Check the CDN's settings and the relay's site.</li>
+<li><strong>A path you take off yourself</strong> goes in the relay's <code>off</code> in the roster,
+  and <code>split</code> likewise: <code>sync</code> writes <code>relay_flags</code> whole, so a flag set on
+  the server by hand lasts only until then. The roster's are kept beside
+  what the canaries find.</li>
 </ul>
 <h2 id="a-name-blocked-by-sni">A name blocked by SNI<a class="headerlink" href="#a-name-blocked-by-sni" title="Permanent link">&para;</a></h2>
 <p>A box can block a server's name by the SNI in each ClientHello, reassembling
