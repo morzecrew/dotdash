@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A server's relays go in a new `relays` secret, as each line names a relay's address and keys. This release alone reads the parameter in its place while it holds a line: `sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays` moves it. Update managed servers first.
+
 ### Removed
 
 - dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.

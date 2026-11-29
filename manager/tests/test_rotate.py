@@ -96,7 +96,7 @@ def test_a_rotation_from_start_to_finish():
     docs, _ = render(net, st, facts)
     assert docs["a"]["parameters"]["reality_second_key"] == "false" and "reality_key_second" not in docs["a"]["secrets"]
     # The old key leaves the server's secret store, beside the pools and flags it has none of.
-    assert docs["a"]["unset"] == {"parameters": ["relay_flags", "pools"],
+    assert docs["a"]["unset"] == {"parameters": ["relays", "relay_flags", "pools"],
                                   "secrets": ["reality_key_second", "reality_short_id_second"]}
     assert rotate.status(st, 0).startswith("no rotation")
     rotate.start(st, net, 300)  # and another may begin

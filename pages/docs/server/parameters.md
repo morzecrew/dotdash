@@ -41,7 +41,7 @@
 | `cdn_hosts` | `none` | the names of local [CDNs](cdn.md#a-local-cdn-for-restricted-networks) in front of this server, comma-separated; a link through each |
 | `cdn_extra` | `none` | `<name> <JSON object>` for each CDN name that asks for [XHTTP settings of its own](cdn.md#a-cdn-that-fetches-in-plain-http), the object as the CDN gives it; links and outbounds through that name carry it in place of dotdash's |
 | `name` | `none` | this server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in `servers`: what relays know these servers by, and what their own links are named by in place of `server`; devices' apps show it, so pick an opaque one. `relay-config` needs it |
-| `relays` | a comment | one line per [relay](../relay/install.md), as its `relay-entry` prints it: `relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>`, then `xhttp=<path>`, `kcp=<port>,<header>,<seed>`, `hy2=<port>`, `cdn=<name>[,<name>]`, `cdnpath=<path>`, `origin=…` and `cdn-only` where the relay has them. The relay comes in by an id these servers derive from `relay_seed` and its name and nonce, which [`relay-config -- <name>`](#a-relays-server1-line) prints it; deleting its line revokes it. For this release the lines of the one before, `<host> <site> <public key> <short id> <encryption> …` with `own-site <path>`, `name=`, `off=` and `standby`, still work, their relays coming in by their clients in `vless_clients`, until each relay [moves](../relay/gateway.md#moving-from-018) |
+| `relays` | a comment | deprecated: the [`relays` secret](secrets.md#moving-relays-into-the-secret) takes the relays' lines now. This release reads the parameter in its place only while it holds a line, and the next ignores it. It alone also takes the lines of 0.18, `<host> <site> <public key> <short id> <encryption> …` with `own-site <path>`, `name=`, `off=` and `standby`, their relays coming in by their clients in `vless_clients`, until each relay [moves](../relay/gateway.md#moving-from-018) |
 | `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, and `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked. A change restarts no Xray, as an edit to `relays` does |
 | `pools` | a comment | one `<pool> <member>...` line per [pool](devices.md#pools), the members device names, relay hosts and CDN hosts |
 | `direct` | `true` | `false`: no server's address in devices' links, configs or subscriptions, only [relays and CDN hosts](devices.md#keeping-the-servers-out-of-devices-links) |
@@ -49,8 +49,8 @@
 | `call_provider` | `none` | with the `openflux` profile, `tm`: a bare `tm` in `openflux_channels` gets a call made through the provider's API with `call_token` ([Calls made for you](openflux.md#calls-made-for-you)) |
 
 Set one with `sudo morzer config set <name>=<value>`, unset it with
-`sudo morzer config unset <name>`, edit `relays`, `relay_flags`, `pools`, `cdn_extra`, `happ_routing` or `openflux_channels`
-with `sudo morzer config edit <name>`. A `relays` or `cdn_extra` line
+`sudo morzer config unset <name>`, edit `relay_flags`, `pools`, `cdn_extra`, `happ_routing` or `openflux_channels`
+with `sudo morzer config edit <name>`. A line of the `relays` secret or of `cdn_extra`
 devices would lose, or lose a field of (a malformed field, an extra Xray
 refuses), fails the change that brings it, naming its line and field, and
 morzer puts the old value back: the `lists` health check, which `doctor` runs

@@ -279,6 +279,11 @@ device added back later gets a new one: new links and a new subscription URL,
 and its old ones let no one in. The same goes for a canary's own id and a
 client machine's proxy password.
 
+From 0.21 a server's relays are its `relays` secret, which a manager of
+0.21 sends, unsetting the parameter that held them. Update the servers first,
+with the manager of 0.20 still running, then this release's manager: a server
+of 0.20 refuses a document with a `relays` secret, which it doesn't know.
+
 ## A device's link
 
 Add the device's name to `devices`, then:
