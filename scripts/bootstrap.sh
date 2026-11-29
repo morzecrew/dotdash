@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prepares a fresh Debian or Ubuntu server for dotdash: Docker and Compose from
 # Docker's own repository, sops, age, zstd, minisign and qrencode, morzer, SSH
-# that takes keys only, and unattended security updates. Run again, it redoes
-# nothing that is already done.
+# that takes keys only, unattended security updates, and a clock kept in step.
+# Run again, it redoes nothing that is already done.
 #
 #   curl -fsSLO https://morzecrew.github.io/dotdash/bootstrap.sh
 #   less bootstrap.sh && sudo bash bootstrap.sh [--volatile-logs]
@@ -118,6 +118,16 @@ cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+
+# A clock kept in step: certificates and morzer's signatures check it, and a
+# REALITY inbound with maxTimeDiff turns away every device once this machine
+# drifts past it. The distribution's daemon where one runs, else timesyncd.
+if ! systemctl is-active --quiet chrony chronyd ntpsec ntp systemd-timesyncd 2>/dev/null; then
+	say "time sync: systemd-timesyncd"
+	apt-get install -y -qq systemd-timesyncd >/dev/null
+	systemctl enable --now systemd-timesyncd >/dev/null 2>&1
+fi
+timedatectl set-ntp true 2>/dev/null || true
 
 # Keys only, but never on a machine nobody could then log in to. sshd keeps the
 # first value it reads, and this file sorts before cloud-init's 50-.
