@@ -128,18 +128,18 @@ http://127.0.0.1:8081 {
 	# this server's exit, its country's flag and IPv4, in place of this
 	# domain, once exit-title has written it. To Happ, plain UTF-8, at most
 	# 24 bytes: Happ drops a name over 25 characters as sent, which base64
-	# made 31 to 39. To any other app, the country's code in place of the
-	# flag, ASCII alone: apps on Apple's network stack read a header as
-	# Latin-1, and showed the flag's bytes as "ð±ð»".
+	# made 31 to 39. To any other app, base64-encoded after "base64:", as the
+	# apps that read the header take it: those on Apple's network stack read
+	# a header's plain bytes as Latin-1, and showed the flag as "ð±ð»".
 	@titled {
 		path_regexp ^/[0-9a-f]{32}$
 		file {
 			root /srv/exit
-			try_files /title.ascii
+			try_files /title.b64
 		}
 		not header_regexp User-Agent (?i)happ
 	}
-	header @titled Profile-Title "{file./srv/exit/title.ascii}"
+	header @titled Profile-Title "base64:{file./srv/exit/title.b64}"
 	@titled-utf8 {
 		path_regexp ^/[0-9a-f]{32}$
 		file {

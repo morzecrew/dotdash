@@ -2,10 +2,10 @@
 # The subscriptions' name in the apps that read one: this server's IPv4 exit,
 # as the sites devices visit see it, after its country's flag
 # ("<flag> 203.0.113.7"), in place of this server's domain. Written to
-# /exit/title as it is, at most 24 bytes of UTF-8, and to /exit/title.ascii
-# with the country's code in place of its flag ("ZZ 203.0.113.7"), which
-# Caddy sends as Profile-Title on every device's subscription, the UTF-8 one
-# to Happ alone (caddy/Caddyfile).
+# /exit/title as it is, at most 24 bytes of UTF-8, and base64-encoded to
+# /exit/title.b64, which Caddy sends as Profile-Title on every device's
+# subscription: the first to Happ, the second, after "base64:", to every other
+# app (caddy/Caddyfile).
 #
 # Asked through Xray's title-ip and title-info inbounds, each a forward to
 # its URL's host, as client traffic leaves, at start and every ten minutes, so an exit that changed (a line failed over) shows at a
@@ -41,15 +41,12 @@ while :; do
 	ip=$(get "$ipv4_url" 10812 | tr -d ' \r\n')
 	if printf '%s' "$ip" | grep -Eqx '[0-9]{1,3}(\.[0-9]{1,3}){3}'; then
 		wait=600
-		title=$ip ascii=$ip
+		title=$ip
 		cc=$(get "$info_url" 10813 "/$ip/country" | tr -d ' \r\n')
-		case $cc in [A-Za-z][A-Za-z])
-			title="$(flag "$cc") $ip"
-			ascii="$(printf '%s' "$cc" | tr '[:lower:]' '[:upper:]') $ip"
-			;;
-		esac
-		if [ "$(cat /exit/title.ascii 2>/dev/null)" != "$ascii" ]; then
-			printf '%s' "$ascii" >/exit/title.ascii.new && mv /exit/title.ascii.new /exit/title.ascii
+		case $cc in [A-Za-z][A-Za-z]) title="$(flag "$cc") $ip" ;; esac
+		b64=$(printf '%s' "$title" | base64 | tr -d '\n')
+		if [ "$(cat /exit/title.b64 2>/dev/null)" != "$b64" ]; then
+			printf '%s' "$b64" >/exit/title.b64.new && mv /exit/title.b64.new /exit/title.b64
 		fi
 		if [ "$(cat /exit/title 2>/dev/null)" != "$title" ]; then
 			printf '%s' "$title" >/exit/title.new && mv /exit/title.new /exit/title

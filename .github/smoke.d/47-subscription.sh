@@ -93,11 +93,11 @@ for _ in $(seq 30); do
 done
 [ "${title}" = "${want}" ] || die "Happ does not get the subscription named after its exit: $(headers "${url}" "${happ[@]}" | grep -i '^profile-title' || echo none)"
 echo "${0##*/}: Happ gets the subscription named after the exit, its country's flag and IPv4"
-# Any other app gets ASCII alone, the country's code for the flag: apps on
-# Apple's network stack read a header as Latin-1.
+# Any other app gets it base64-encoded after "base64:": apps on Apple's
+# network stack read a header's plain bytes as Latin-1.
 title=$(headers "${url}" -A 'Anywhere/1.0 CFNetwork/3826 Darwin/25.0.0' | sed -n 's/^profile-title: //Ip')
-[ "${title}" = "ZZ 203.0.113.7" ] || die "another app does not get the exit as ASCII: ${title:-none}"
-echo "${0##*/}: any other app gets the exit as ASCII, the country's code for its flag"
+[ "${title}" = "base64:$(printf '%s' "${want}" | base64 -w0)" ] || die "another app does not get the exit base64-encoded: ${title:-none}"
+echo "${0##*/}: any other app gets the exit base64-encoded, its flag intact"
 
 config=$(sudo morzer task run client-config --output -- --full | sed -n '/^{$/,/^}$/p')
 [ -n "${config}" ] || die "client-config --full prints no Xray config"

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Apps other than Happ, such as those on Apple's network stack that read headers as Latin-1, showed the subscription's flag as `ð±ð»`. They now get the exit as ASCII, the country's code in place of the flag (`LV 203.0.113.7`); Happ still gets the flag.
+- Apps other than Happ, such as those on Apple's network stack, showed the subscription's flag as `ð±ð»`: they read a header's plain bytes as Latin-1. They now get the name base64-encoded after `base64:`, as they read it; Happ still gets plain UTF-8.
 
 ## [0.20.0] - 2026-11-28
 
