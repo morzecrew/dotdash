@@ -2313,6 +2313,11 @@
 <td>Xray error log; <code>warning</code> and below name failed destinations</td>
 </tr>
 <tr>
+<td><code>reality_max_time_diff</code></td>
+<td><code>120000</code></td>
+<td>Milliseconds a REALITY hello may be off this machine's clock (Xray's <code>maxTimeDiff</code>): one outside it gets the site, as a stranger does. <code>120000</code> refuses a recorded hello replayed more than two minutes later, and turns away a device whose clock is off by more; <code>0</code> takes any. Keep the clock in sync, as <code>bootstrap.sh</code> does</td>
+</tr>
+<tr>
 <td><code>probe_url</code></td>
 <td><code>https://www.gstatic.com/generate_204</code></td>
 <td>fetched through the upstreams, and through each line every 10 s; an answer slower than 1.5 s counts as none</td>

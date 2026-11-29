@@ -2352,6 +2352,11 @@
 <td>Xray's error-log verbosity, as on the server: <code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code> or <code>none</code>; the access log is always off. <code>info</code> and <code>debug</code> name destinations and sniffed domains, so keep them for debugging</td>
 </tr>
 <tr>
+<td><code>reality_max_time_diff</code></td>
+<td><code>120000</code></td>
+<td>Milliseconds a REALITY hello may be off this machine's clock (Xray's <code>maxTimeDiff</code>): one outside it gets the site, as a stranger does. <code>120000</code> refuses a recorded hello replayed more than two minutes later, and turns away a device whose clock is off by more; <code>0</code> takes any. Keep the clock in sync, as <code>bootstrap.sh</code> does</td>
+</tr>
+<tr>
 <td><code>ipv6</code></td>
 <td><code>allow</code></td>
 <td><code>block</code>: IPv6 destinations end at the relay and never reach a server; names go on</td>
