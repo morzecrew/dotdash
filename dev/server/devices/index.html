@@ -752,6 +752,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Subscriptions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#refreshing-through-the-tunnel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Refreshing through the tunnel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2197,6 +2214,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Subscriptions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#refreshing-through-the-tunnel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Refreshing through the tunnel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2480,13 +2514,79 @@ it; a device keeps the profile it has until it is removed in the app.
 - A <a href="../../relay/install/#8-devices">relay</a> with a site of its own serves the
   same subscription inside the restricted network: <code>client-config</code> adds a
   <code>through the relay …</code> URL under the server's. An app takes one URL, so give
-  a device inside the restricted network the relay's.
+  a device inside the restricted network the relay's, and have it
+  <a href="#refreshing-through-the-tunnel">refresh through the tunnel</a>.
 - Never give a device its subscription through a <a href="../cdn/">CDN</a>: the CDN
   would read every link.</p>
 </li>
 </ul>
 <p>The official sing-box apps, Karing and NekoBox can't connect to dotdash: they
 lack VLESS Encryption and the key share Xray's REALITY requires.</p>
+<h3 id="refreshing-through-the-tunnel">Refreshing through the tunnel<a class="headerlink" href="#refreshing-through-the-tunnel" title="Permanent link">&para;</a></h3>
+<p>A direct refresh shows the subscription's host to the network, and through a
+relay hands the token to anyone passing for the relay with its certificate
+(or, on a device that trusts a root certificate the network holds, to the
+network). Through the tunnel it shows nothing new, unless the link is
+Hysteria2, which that certificate opens too.</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Setting</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dotdash-client</td>
+<td>none needed: <a href="../../client/#the-subscription">through dotdash</a>, directly when that fails</td>
+<td>this repository</td>
+</tr>
+<tr>
+<td>v2rayN</td>
+<td><strong>Subscription Group</strong> → <strong>Update subscriptions with proxy</strong>; its automatic updates take the proxy too</td>
+<td><a href="https://github.com/2dust/v2rayN/blob/7.25.6/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs">7.25.6</a></td>
+</tr>
+<tr>
+<td>v2rayNG</td>
+<td>none needed: through its local proxy while connected, directly otherwise; keep <strong>Settings</strong> → <strong>Core Settings</strong> → <strong>Enable local proxy</strong> on, as it is by default</td>
+<td><a href="https://github.com/2dust/v2rayNG/blob/2.3.15/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AngConfigManager.kt">2.3.15</a></td>
+</tr>
+<tr>
+<td>Hiddify</td>
+<td>none: through the tunnel in the <strong>VPN</strong> service mode, directly in the proxy ones</td>
+<td><a href="https://github.com/hiddify/hiddify-core/blob/v5.9.15/v2/hcore/fetch_url.go">5.9.15</a>, read from source, not tested</td>
+</tr>
+<tr>
+<td>Happ</td>
+<td>not confirmed: its developer docs imply refreshes go through the VPN while it is on, and name no setting</td>
+<td><a href="https://www.happ.su/main/dev-docs/app-management">docs</a></td>
+</tr>
+<tr>
+<td>Streisand, Shadowrocket, v2RayTun, V2Box, FoXray</td>
+<td>not confirmed</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Karing</td>
+<td><strong>Download Channel</strong> on a profile's edit page, but it can't connect to dotdash</td>
+<td><a href="https://github.com/KaringX/karing/blob/v1.2.26.2934/lib/screens/my_profiles_edit_screen.dart">1.2.26</a></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>dotdash-client, v2rayN and v2rayNG fall back to a direct fetch when the
+  one through the tunnel fails, as while the tunnel is down.</li>
+<li>Through the tunnel, a refresh still follows the app's rules: one that sends
+  the host directly, such as a rule for your country's addresses, which a
+  relay is among, takes it around the tunnel. dotdash-client sends its
+  refresh to dotdash whatever its rules say.</li>
+<li><strong>The first fetch</strong> can't go through a tunnel that isn't up yet: it goes
+  directly, or through a relay's URL. To keep even that one inside, hand the
+  device its links first (<code>--full</code>, as <a href="#links-and-the-xray-config">QR codes</a>),
+  connect, then add the subscription, refresh it through the tunnel, and
+  delete the links added by hand.</li>
+</ul>
 <h2 id="pools">Pools<a class="headerlink" href="#pools" title="Permanent link">&para;</a></h2>
 <p>Every device gets every <a href="../../relay/">relay</a> and <a href="../cdn/">CDN</a> host, so
 one leaked device gives away all of them. Pools split them: a device in a
