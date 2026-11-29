@@ -25,6 +25,7 @@
 | `hysteria2_up` | `0` | Mbit/s Hysteria2's Brutal sends each device at, for one that asks; `0` keeps BBR |
 | `tcp_congestion` | `bbr` | TCP congestion control toward devices, in the gate's own namespace: `bbr` keeps its pace through a lossy last mile; `cubic` for a kernel without `tcp_bbr`. The gate also probes each connection's path MTU, so a link that drops large packets slows a download rather than stalling it, and holds at most 128 KiB unsent per connection |
 | `log_level` | `error` | Xray error log; `warning` and below name failed destinations |
+| `reality_max_time_diff` | `120000` | Milliseconds a REALITY hello may be off this machine's clock (Xray's `maxTimeDiff`): one outside it gets the site, as a stranger does. `120000` refuses a recorded hello replayed more than two minutes later, and turns away a device whose clock is off by more; `0` takes any. Keep the clock in sync, as `bootstrap.sh` does |
 | `probe_url` | `https://www.gstatic.com/generate_204` | fetched through the upstreams, and through each line every 10 s; an answer slower than 1.5 s counts as none |
 | `probe_expect` | `.*` | regex the response must match, such as the exit IP |
 | `probe6_url` | `http://api6.ipify.org` | IPv6-only URL fetched through the IPv6 lines, with `ipv6=separate` |

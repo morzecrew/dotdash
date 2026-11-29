@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- REALITY on servers and relays takes a hello only within two minutes of the machine's clock (`reality_max_time_diff`, 0 for any): a recorded hello replayed later gets the site, as a stranger does. A device whose clock is off by more can't connect, so keep clocks in sync.
+
 - The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.
 
 - Relays no longer get devices' names: servers list each device to them by a pseudonym derived from `relay_seed`, so a seized relay holds no name. The servers' new `device-pseudonyms` task and the manager map them back. A relay's Xray restarts once, at its first list after the update, if a device is connected.

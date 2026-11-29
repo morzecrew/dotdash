@@ -25,6 +25,7 @@ Set one with `sudo morzer config set <name>=<value>`.
 | `probe_url` | `https://www.gstatic.com/generate_204` | what the relay fetches through each server every 30 seconds, to pick a group's fastest; any 2xx counts |
 | `tcp_congestion` | `bbr` | TCP congestion control toward devices, in Xray's own namespace: `bbr` keeps its pace through a lossy last mile; `cubic` for a kernel without `tcp_bbr`. Xray also probes each connection's path MTU and holds at most 128 KiB unsent per connection, and gives its link to a server up after 15 s of unacknowledged data |
 | `log_level` | `error` | Xray's error-log verbosity, as on the server: `debug`, `info`, `warning`, `error` or `none`; the access log is always off. `info` and `debug` name destinations and sniffed domains, so keep them for debugging |
+| `reality_max_time_diff` | `120000` | Milliseconds a REALITY hello may be off this machine's clock (Xray's `maxTimeDiff`): one outside it gets the site, as a stranger does. `120000` refuses a recorded hello replayed more than two minutes later, and turns away a device whose clock is off by more; `0` takes any. Keep the clock in sync, as `bootstrap.sh` does |
 | `ipv6` | `allow` | `block`: IPv6 destinations end at the relay and never reach a server; names go on |
 | `https_port` | `443` | host port for REALITY; devices always dial 443, so another is for [your own web server](../server/shared-machine.md) passing the relay's name through |
 | `http_port` | `80` | with `own-site`, host port for the site's plain HTTP, the ACME HTTP-01 check |

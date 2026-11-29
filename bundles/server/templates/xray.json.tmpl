@@ -186,6 +186,7 @@ early; no field holds one. */ -}}
           "xver": 1,
           "target": "{{ if $second }}127.0.0.1:4430{{ else }}caddy:443{{ end }}",
           "serverNames": ["{{ $domain }}"],
+          "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
           "shortIds": [{"$file": "/run/secrets/reality_short_id"}]
         }
@@ -211,6 +212,7 @@ early; no field holds one. */ -}}
           "xver": 1,
           "target": "caddy:443",
           "serverNames": ["{{ $domain }}"],
+          "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key_second"},
           "shortIds": [{"$file": "/run/secrets/reality_short_id_second"}]
         }
@@ -281,6 +283,7 @@ early; no field holds one. */ -}}
           "xver": 1,
           "target": "{{ if $second }}127.0.0.1:4431{{ else }}caddy:443{{ end }}",
           "serverNames": ["{{ $domain }}"],
+          "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
           "shortIds": [{"$file": "/run/secrets/reality_short_id"}]
         },
@@ -306,6 +309,7 @@ early; no field holds one. */ -}}
           "xver": 1,
           "target": "caddy:443",
           "serverNames": ["{{ $domain }}"],
+          "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key_second"},
           "shortIds": [{"$file": "/run/secrets/reality_short_id_second"}]
         },
