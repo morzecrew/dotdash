@@ -117,10 +117,12 @@ def sync(ctx: typer.Context, dry_run: Annotated[bool, typer.Option("--dry-run", 
     # The relays devices don't get, for link to give a device what the
     # servers do.
     st["out"] = sorted(burnt | held)
-    traffic.record(st.setdefault("traffic", {}), facts, now)
+    # Relays count devices by pseudonym, which names maps back.
+    names = state.pseudonyms(net, st)
+    traffic.record(st.setdefault("traffic", {}), facts, now, names)
     # Yesterday's whole day and today's so far.
     verdicts += traffic.unusual(st["traffic"], since=traffic.day(now - 86400))
-    verdicts += addresses.record(st.setdefault("addresses", {}), facts, now)
+    verdicts += addresses.record(st.setdefault("addresses", {}), facts, now, names)
     verdicts += health.certs(net, facts)
     for v in verdicts:
         print(v)

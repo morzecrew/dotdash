@@ -2,8 +2,9 @@
 the servers' and relays' facts, and the days a device moved far more than it
 usually does: a link passed around shows as its device moving much more than
 it ever did. A device behind a relay reaches the server under the relay's id,
-so the relay counts it, as <device>@<group>, and the server counts the relay;
-the relays' and canaries' own ids are left out. Counts only, never an address."""
+so the relay counts it, as <pseudonym>@<group> (state.pseudonyms maps it back),
+and the server counts the relay; the relays' and canaries' own ids are left
+out. Counts only, never an address."""
 
 import statistics
 import time
@@ -20,10 +21,11 @@ def day(t: int) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(t))
 
 
-def record(t: dict, facts: dict, now: int) -> None:
-    """Adds to today what each machine's counters moved since the last read.
-    A machine's first counts only set where it starts: what came before them,
-    and since when, is unknown. A counter that started again (Xray restarted:
+def record(t: dict, facts: dict, now: int, names: dict[str, str] | None = None) -> None:
+    """Adds to today what each machine's counters moved since the last read,
+    a relay's by the name names maps each of its keys to. A machine's first
+    counts only set where it starts: what came before them, and since when,
+    is unknown. A counter that started again (Xray restarted:
     its started moved) counts from zero. Nothing without counts in any facts."""
     counted = {n: f["traffic"] for n, f in facts.items()
                if isinstance(f.get("traffic"), dict) and isinstance(f["traffic"].get("devices"), dict)}
@@ -39,7 +41,7 @@ def record(t: dict, facts: dict, now: int) -> None:
         again = abs(c.get("started", 0) - prev.get("started", 0)) > 60
         for key, n in c["devices"].items():
             # A device's name holds no @, and is unique across groups.
-            d = key.split("@")[0]
+            d = (names or {}).get(key) or key.split("@")[0]
             if d.startswith(("relay-", "canary-")):
                 continue
             moved = n if again else n - prev["devices"].get(key, 0)

@@ -108,7 +108,8 @@ provider's firewall, and replace the relay's line on the server after turning
 it on.
 
 `installation.profile=device-traffic` (with any of the others): the relay
-counts the bytes each device moves through it, by `<device>@<group>`, and
+counts the bytes each device moves through it, by
+`<pseudonym>@<group>` ([Pseudonyms](gateway.md#pseudonyms)), and
 its facts carry the counts to the authority hourly, for the
 [manager](../manager.md#leaked-links). The server counts the relay as one
 client, so a relay's devices are counted here.
@@ -117,7 +118,7 @@ starts Xray if it is down.
 
 `installation.profile=device-addresses` (with any of the others): the relay
 counts how many addresses each device is connected from at that moment, by
-`<device>@<group>`, and its facts carry the counts to the authority hourly,
+`<pseudonym>@<group>`, and its facts carry the counts to the authority hourly,
 for the [manager](../manager.md#leaked-links). They never carry an address
 ([Devices at several addresses](operations.md#devices-at-several-addresses)).
 The facts task, and with it `relay-entry`, then runs in Xray's namespace, and

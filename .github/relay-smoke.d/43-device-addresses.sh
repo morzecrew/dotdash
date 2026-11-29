@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The device-addresses profile: the facts task, run in Xray's namespace,
 # counts how many addresses each device is connected from right now, by
-# <device>@<group>, and never carries one. Three copies of 10-through.sh's
+# <pseudonym>@<group>, and never carries one. Three copies of 10-through.sh's
 # phone, each a container on the relay's own network and so each at an
-# address of its own, hold a connection open each: phone@s1 counts 3. Once
-# they are gone, phone@s1 is gone too. The rig has no IPv6, so the counting
+# address of its own, hold a connection open each: phone counts 3. Once
+# they are gone, phone is gone too. The rig has no IPv6, so the counting
 # filter is checked on a fixed list for a /64 counted once. Without the
 # profile, the facts carry no addresses. The rig's relay has no entry_host,
 # which facts needs (12-facts.sh): set here, and unset after.
@@ -21,14 +21,14 @@ restore() {
   for p in "${phones[@]}"; do sudo docker rm -f "${p}-hold" "${p}" >/dev/null 2>&1 || true; done
 }
 trap restore EXIT
-count() { # phone@s1's addresses in the facts, 0 when it has none
+count() { # phone's addresses in the facts, by its pseudonym, 0 when it has none
   local facts
   facts=$(sudo morzer task run facts --output) || die "the facts task failed under device-addresses"
   jq -e '.addresses.at | type == "number"' >/dev/null <<<"${facts}" ||
     die "the facts carry no addresses under device-addresses: ${facts}"
-  jq '.addresses.devices["phone@s1"] // 0' <<<"${facts}"
+  jq --arg k "$(cat /rig/relay/pseudonym)@s1" '.addresses.devices[$k] // 0' <<<"${facts}"
 }
-until_count() { # <n>: phone@s1 counts n within 30 s
+until_count() { # <n>: phone counts n within 30 s
   for _ in $(seq 10); do
     got=$(count)
     [ "${got}" = "$1" ] && return 0

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.
 
+- Relays no longer get devices' names: servers list each device to them by a pseudonym derived from `relay_seed`, so a seized relay holds no name. The servers' new `device-pseudonyms` task and the manager map them back. A relay's Xray restarts once, at its first list after the update, if a device is connected.
+
 ## [0.21.0] - 2026-11-29
 
 ### Changed

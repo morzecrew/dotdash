@@ -3,7 +3,8 @@
 # serves them (Caddy's 8085, behind Xray's sub outbound): a relay's Xray user,
 # here a REALITY client with the id relay-config prints it, fetches its list
 # through the tunnel at list.sub.dotdash.internal/<list token>, every device
-# in it, with the first 12 hex characters of its subscription token once
+# in it, a named one by the pseudonym device-pseudonyms prints and never by
+# its name, with the first 12 hex characters of its subscription token once
 # subscriptions are on, and a device's subscription at
 # <prefix>.sub.dotdash.internal/<token>; a device's own user gets neither;
 # the public site gives its 404 for a list's path.
@@ -15,8 +16,10 @@ set -euo pipefail
 domain=$(sudo docker exec "$(service_container caddy)" printenv DOMAIN)
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 dir=/rig/clients/relay-lists
+before=$(sudo cat /run/dotdash/secrets/vless_clients)
 restore() {
   sudo docker rm -f dotdash-rig-relay-lists dotdash-rig-relay-lists-device >/dev/null 2>&1 || true
+  printf '%s\n' "${before}" | sudo morzer secret set vless_clients >/dev/null 2>&1 || true
   # A comment: no relays. secret remove would leave the rendered file and Xray as they are.
   sudo morzer secret set relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
@@ -34,6 +37,10 @@ health() { sudo docker inspect -f '{{.State.Health.Status}}' "$(service_containe
 ready() { for _ in $(seq 60); do [ "$(health)" = healthy ] && return 0; sleep 1; done; die "the subscription service is not healthy: $(health)"; }
 
 sudo morzer config set name=s1 >/dev/null || die "could not set name"
+# The rig's devices have no name (vless_clients' generator writes a bare
+# UUID); the manager names every one, so the first gets one here.
+awk 'NF && $1 !~ /^#/ && !n { print $1, "alice-phone"; n = 1; next } { print }' <<<"${before}" |
+  sudo morzer secret set vless_clients >/dev/null || die "could not name a device"
 printf '%s\n' "relay/1 r1 0123456789abcdef relay-1.test relay-1.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r1" |
   sudo morzer secret set relays >/dev/null || die "could not set a relay/1 line in the relays secret"
 read -r -a line < <(sudo morzer task run relay-config --output -- r1 2>/dev/null | grep -m1 '^server/1 ') ||
@@ -51,6 +58,11 @@ sudo docker run -d --name dotdash-rig-relay-lists --network host -v "${dir}:/etc
 token=$(printf '%s:list' "${line[7]}" | sha256sum | cut -c1-32)
 ids=$(sudo awk '$1 !~ /^#/ && NF { print tolower($1) }' /run/dotdash/secrets/vless_clients | sort)
 entries() { awk 'NR > 1 && $1 !~ /^#/ && NF' <<<"$1"; }
+nameless() { # <list>: alice-phone in it by its pseudonym, and its name nowhere
+  awk -v p="${pseudonym}" 'NR > 1 && $2 == p { f = 1 } END { exit !f }' <<<"$1" && ! grep -qF alice-phone <<<"$1"
+}
+pseudonym=$(sudo morzer task run device-pseudonyms --output -- alice-phone 2>/dev/null | awk '$2 == "alice-phone" { print $1 }')
+[[ "${pseudonym}" =~ ^[0-9a-f]{12}$ ]] || die "device-pseudonyms printed no pseudonym for alice-phone"
 
 # Subscriptions off: every device, no prefix.
 ready
@@ -58,7 +70,8 @@ list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
 [ "$(head -n 1 <<<"${list}")" = "# dotdash relay list v1" ] || die "the relay's user got no list through the tunnel"
 [ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "the list does not hold every device of vless_clients"
 ! entries "${list}" | awk 'NF > 2 { f = 1 } END { exit !f }' || die "a device in the list has a prefix with subscriptions off"
-echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it"
+nameless "${list}" || die "the list does not name alice-phone by its pseudonym alone"
+echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it, by pseudonym, not name"
 
 # Subscriptions on: each device's prefix, its URL token's first 12 hex
 # characters, by which the relay's own site routes its subscription here.
@@ -68,6 +81,7 @@ list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
 want=$(sudo morzer task run client-config --output | sed -n "s#^https://${domain}/\([0-9a-f]\{12\}\)[0-9a-f]\{20\}\$#\1#p" | sort)
 [ -n "${want}" ] && [ "$(entries "${list}" | awk '{ print $3 }' | sort)" = "${want}" ] ||
   die "the list's prefixes are not its devices' subscription tokens' first 12 hex characters"
+nameless "${list}" || die "with subscriptions on, the list does not name alice-phone by its pseudonym alone"
 url=$(sudo morzer task run client-config --output | grep -m1 -E "^https://${domain}/[0-9a-f]{32}\$")
 t=${url##*/}
 served=$(curl -fsS --max-time 10 --cacert /rig/clients/root.pem --resolve "${domain}:443:127.0.0.1" "${url}" 2>/dev/null || true)

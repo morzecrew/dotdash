@@ -53,7 +53,7 @@ for internal, and with acme-dns the wildcard over the domain's parent
     {{- if $metrics }},
     "system": {"statsInboundUplink": true, "statsInboundDownlink": true, "statsOutboundUplink": true, "statsOutboundDownlink": true}{{ end }}},
   {{- /* Each device inbound takes its clients from the gateway's agent
-  ($gatewayClients): every group's devices, each named <device>@<group>,
+  ($gatewayClients): every group's devices, each named <pseudonym>@<group>,
   which the gateway's rules send to that group's servers alone; none at the
   first start, each group's once its first list is in. */}}
   "inbounds": [

@@ -106,7 +106,9 @@ To read the counts, the facts task runs in Xray's namespace. It shares
 client-config's service, so under this profile client-config's tasks too
 reach Xray's internal networks, which have no route out, and start Xray if it
 is down. Devices behind a relay reach this server under the relay's id, so
-turn the profile on at the relays too.
+turn the profile on at the relays too. They count each device by its
+pseudonym, which `device-pseudonyms` maps back
+([Pseudonyms](../relay/gateway.md#pseudonyms)).
 
 ## What the checks say
 

@@ -9,7 +9,8 @@
 # user alone the internal names *.sub.dotdash.internal, on to a stand-in for
 # the server's internal listener (busybox httpd): the relay's device list at
 # its list token, with the rig's one device, phone, whose id the later hooks
-# read from /rig/relay/device, and phone's subscription at its token
+# read from /rig/relay/device, under its pseudonym, as a server names it to
+# relays (/rig/relay/pseudonym), and phone's subscription at its token
 # (/rig/relay/token). The relay reaches the server on the rig's docker0
 # address; its servers secret is the server/1 line relay-config would print,
 # group s1, which the later hooks read from /rig/relay/server-line. It needs
@@ -61,7 +62,9 @@ else
   clients=$(jq -nc --arg id "${id}" --arg n "relay-${name}" '[{id: $id, email: $n, flow: "xtls-rprx-vision"}]')
   token=$(openssl rand -hex 16)
   printf %s "${token}" >/rig/relay/token
-  printf '# dotdash relay list v1\n%s phone %s\n' "${device}" "${token:0:12}" \
+  pseudonym=$(printf '%s:device:phone' "$(cat /rig/relay/server/seed)" | sha256sum | cut -c1-12)
+  printf %s "${pseudonym}" >/rig/relay/pseudonym
+  printf '# dotdash relay list v1\n%s %s %s\n' "${device}" "${pseudonym}" "${token:0:12}" \
     >"/rig/relay/web/$(printf '%s:list' "${id}" | sha256sum | cut -c1-32)"
   printf 'subscription of phone' >"/rig/relay/web/${token}"
   printf '{"subscription_of": "phone"}' >"/rig/relay/web/${token}.json"

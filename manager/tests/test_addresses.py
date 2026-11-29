@@ -17,6 +17,13 @@ def test_three_addresses_at_once_on_one_relay_name_the_device():
     assert seen(a) == lines
 
 
+def test_a_relays_pseudonym_names_the_device_names_maps_it_to():
+    a: dict = {}
+    names = {"0123456789ab@g": "a", "ba9876543210@g": "canary-c"}
+    lines = record(a, {"r1": reading(T, {"0123456789ab@g": 3, "ba9876543210@g": 3})}, T, names)
+    assert lines == [f"a: 3 addresses at once on relay r1 at 2023-11-14 00:00 UTC: {SAY}"], "the canary left out by its name"
+
+
 def test_two_relays_at_once_name_the_device():
     a: dict = {}
     lines = record(a, {"r1": reading(T, {"a@g": 1, "b@g": 1}), "r2": reading(T + WINDOW, {"a@g": 1}),

@@ -9,8 +9,9 @@ with its own keys, devices and exit: `a` and `b` below.
 
 - **Its id.** Each group's servers serve the relay a list of their devices,
   which the relay fetches through its own tunnel to that group every
-  minute, at an internal name only relays may ask for. The relay names each
-  device `<device>@<group>`, and sends it to that group's servers alone.
+  minute, at an internal name only relays may ask for. The list names each
+  device by its [pseudonym](#pseudonyms), never its name, and the relay names
+  it `<pseudonym>@<group>` and sends it to that group's servers alone.
 - **Its subscription.** A device keeps its URL, `https://<relay>/<token>`.
   The relay's site routes it by the token's first 12 hex characters, which
   the device's group lists with each device, and the group's server serves
@@ -68,6 +69,29 @@ A canary is a device of one group: its verdict covers the relay's entry from
 the device's network and that one group behind it. A canary that passes
 while `servers` says `b down` means the entry is fine and `b` is down.
 
+## Pseudonyms
+
+A relay never learns a device's name. Its group's servers name each device
+in the list by a pseudonym: the first 12 hex characters of
+`sha256("<relay_seed>:device:<name>")`. Without the group's `relay_seed`,
+which relays never get, the pseudonym can't be turned back into the name.
+So the relay's facts, its `servers` task and its log show
+`3f9a1c2b4d5e@b`, not `alice-phone@b`. The
+[manager](../manager.md#leaked-links) maps them back. By hand,
+on any server of the group:
+
+```sh
+sudo morzer task run device-pseudonyms --output                   # every device: <pseudonym> <name>
+sudo morzer task run device-pseudonyms --output -- 3f9a1c2b4d5e   # one, by pseudonym or name
+```
+
+A device with no name has no pseudonym. The relay names it by the first 8
+hex characters of its id's SHA-256. A new `relay_seed` gives every device a
+new pseudonym, and cuts off every relay anyway. Servers named devices by
+name before: the first list a relay gets once its servers update renames
+every device, which restarts the relay's Xray once if one is connected.
+Every connection through it then drops, as on an update.
+
 ## Through another relay
 
 `via` works per group with no special case. Relay X lists relay Y's line in
@@ -78,8 +102,9 @@ serve is refused at Y, and X shows it `down`.
 ## What a seized relay gives away
 
 Every group's `server/1` line, each a way into that group's servers and exit;
-the relay's keys; and, while it runs, every group's device ids, which it
-holds in memory alone. The `servers` secret is on disk, encrypted to the
+the relay's keys; and, while it runs, every group's device ids and
+[pseudonyms](#pseudonyms), which it holds in memory alone, but not their
+names. The `servers` secret is on disk, encrypted to the
 machine's own identity on the same disk. Its logs hold every SSH login's
 source address, unless you come in through a jump host
 ([What every machine needs](../index.md#what-every-machine-needs)). Delete the relay's line from each

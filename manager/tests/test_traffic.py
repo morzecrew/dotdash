@@ -65,3 +65,16 @@ def test_a_relay_counts_each_device_as_device_at_group():
     record(t, {**counts(MIDNIGHT, 100), "r": {"traffic": relay(10)}}, MIDNIGHT)
     record(t, {**counts(MIDNIGHT, 150), "r": {"traffic": relay(40)}}, MIDNIGHT + 3600)
     assert t["days"][day(MIDNIGHT)] == {"a": 80}
+
+
+def test_a_relay_counts_each_device_by_its_pseudonym_which_names_maps_back():
+    """A relay knows devices by pseudonym; while it moves a device from its
+    name to it, the name's frozen counter and the pseudonym's new one both
+    count the one device."""
+    t: dict = {}
+    names = {"0123456789ab@g": "a", "ba9876543210@g": "canary-c"}
+    relay = lambda old, n: {"started": MIDNIGHT, "devices": {"a@g": old, "0123456789ab@g": n, "ba9876543210@g": n}}
+    record(t, {"r": {"traffic": relay(10, 0)}}, MIDNIGHT, names)
+    record(t, {"r": {"traffic": relay(10, 25)}}, MIDNIGHT + 3600, names)
+    record(t, {"r": {"traffic": relay(10, 40)}}, MIDNIGHT + 7200, names)
+    assert t["days"][day(MIDNIGHT)] == {"a": 40}, "the canary left out by its name"

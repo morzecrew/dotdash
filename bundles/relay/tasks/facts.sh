@@ -58,11 +58,12 @@ if [ -n "$cert_file" ]; then
   [ -z "$end" ] || printf ', "cert_days": %s' $(((end - $(date +%s)) / 86400))
 fi
 # With the device-traffic profile, in Xray's namespace: the bytes each device
-# has moved through Xray, both ways, since it started, by name, and when that
-# was, from its StatsService on loopback. Left out, with a word on stderr, when
-# Xray does not answer within 5 s, so the rest still goes out. A device with
-# no name in vless_clients is not counted (Xray counts by name), and a name
-# that would need escaping in JSON is left out.
+# has moved through Xray, both ways, since it started, by the name the
+# gateway gives it, <pseudonym>@<group> (its servers' lists hold no device's
+# own name), and when that was, from its StatsService on loopback. Left out,
+# with a word on stderr, when Xray does not answer within 5 s, so the rest
+# still goes out. A name that would need escaping in JSON is left out, as is
+# the gateway's #<hash> for a device listed with none.
 if [ "${DEVICE_TRAFFIC:-false}" = true ]; then
   up=
   for _ in 1 2 3 4 5; do
@@ -85,8 +86,8 @@ if [ "${DEVICE_TRAFFIC:-false}" = true ]; then
   fi
 fi
 # With the device-addresses profile, in Xray's namespace: how many distinct
-# addresses each device is connected from right now, by name, and when that
-# was (addresses.jq). Xray keeps each device's addresses in memory while it
+# addresses each device is connected from right now, by <pseudonym>@<group>,
+# and when that was (addresses.jq). Xray keeps each device's addresses in memory while it
 # has a connection open (statsUserOnline, on for the gateway's agent anyway);
 # they go from its API on loopback through this pipe to jq, which keeps the
 # counts alone: nothing here prints or writes an address. Left out, with a

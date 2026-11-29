@@ -1,9 +1,10 @@
 """The devices seen at several addresses at once, from the counts the
 device-addresses profile puts in the relays' facts: a link passed around shows
 as its device connected from three or more addresses at once on one relay, or
-on two relays at once. A relay names a device <device>@<group> and counts the
-addresses it is connected from right now, an IPv6 /64 as one; the relays' and
-canaries' own ids are left out. Counts only, never an address."""
+on two relays at once. A relay names a device <pseudonym>@<group>
+(state.pseudonyms maps it back) and counts the addresses it is connected from
+right now, an IPv6 /64 as one; the relays' and canaries' own ids are left out.
+Counts only, never an address."""
 
 import time
 
@@ -20,9 +21,10 @@ def when(t: int) -> str:
     return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(t))
 
 
-def record(a: dict, facts: dict, now: int) -> list[str]:
-    """A line for each device at MANY addresses or more on one relay, or on
-    two relays whose readings are at once, kept DAYS for report. Only readings
+def record(a: dict, facts: dict, now: int, names: dict[str, str] | None = None) -> list[str]:
+    """A line for each device, by the name names maps a relay's key to, at
+    MANY addresses or more on one relay, or on two relays whose readings are
+    at once, kept DAYS for report. Only readings
     this sync is the first to see count: a relay's facts that stood in for a
     failed read, or did not refresh, said what they say once already."""
     read = {n: f["addresses"] for n, f in facts.items() if isinstance(f.get("addresses"), dict)}
@@ -34,7 +36,7 @@ def record(a: dict, facts: dict, now: int) -> list[str]:
     for n, r in read.items():
         for key, k in r["devices"].items():
             # A device's name holds no @, and is unique across groups.
-            d = key.split("@")[0]
+            d = (names or {}).get(key) or key.split("@")[0]
             if k > 0 and not d.startswith(("relay-", "canary-")):
                 on.setdefault(d, {})[n] = k
     lines = []

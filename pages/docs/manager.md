@@ -597,8 +597,9 @@ until they update.
 With the `device-traffic` profile on the servers and relays
 ([server](server/operations.md#device-traffic),
 [relay](relay/reference.md)), their facts carry how many bytes each device
-has moved; a relay counts each as `<device>@<group>`, and the manager adds
-that to the device. `sync` adds each device's bytes up by day, over the last 30 days.
+has moved; a relay counts each as `<pseudonym>@<group>`, and the manager
+maps that back by the group's `relay_seed` and adds it to the device
+([Pseudonyms](relay/gateway.md#pseudonyms)). `sync` adds each device's bytes up by day, over the last 30 days.
 It names a device whose day reached five times its median day and at least
 2 GB, once it has 7 days to judge by:
 

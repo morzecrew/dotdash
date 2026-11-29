@@ -462,6 +462,12 @@ tasks:
     command: ["sh", "/task/relay-config.sh"]
     args: true
     timeout: 1m
+  device-pseudonyms:
+    description: "Print each named device's pseudonym, by which relays know it (<pseudonym>@<group> in their facts and servers task), and its name; or the line of the one named after --, by name or pseudonym"
+    service: client-config
+    command: ["sh", "/task/device-pseudonyms.sh"]
+    args: true
+    timeout: 1m
 
 health:
   checks:
