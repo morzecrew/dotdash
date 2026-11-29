@@ -2347,7 +2347,9 @@ serve is refused at Y, and X shows it <code>down</code>.</p>
 <p>Every group's <code>server/1</code> line, each a way into that group's servers and exit;
 the relay's keys; and, while it runs, every group's device ids, which it
 holds in memory alone. The <code>servers</code> secret is on disk, encrypted to the
-machine's own identity on the same disk. Delete the relay's line from each
+machine's own identity on the same disk. Its logs hold every SSH login's
+source address, unless you come in through a jump host
+(<a href="../../#what-every-machine-needs">What every machine needs</a>). Delete the relay's line from each
 server's <code>relays</code> to cut it off; a new <code>relay_seed</code> on a group cuts off every
 relay of that group.</p>
 <h2 id="moving-from-018">Moving from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>

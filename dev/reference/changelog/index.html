@@ -4379,7 +4379,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The manager's roster takes a relay's own <code>off</code> paths, <code>split</code> and <code>ipv6</code> in its <code>[[relay]]</code>. The servers' <code>relay_flags</code> get the first two beside what canaries find, so a flag set by hand outlasts <code>sync</code>, and the relay's <code>ipv6</code> wins over the roster's.</li>
+<li>
+<p><code>bootstrap.sh --volatile-logs</code> keeps the system journal in memory alone, so a machine powered off keeps none of it, SSH logins' addresses included. The docs also say to come in through a jump host, which keeps your address out of the login records.</p>
+</li>
+<li>
+<p>The manager's roster takes a relay's own <code>off</code> paths, <code>split</code> and <code>ipv6</code> in its <code>[[relay]]</code>. The servers' <code>relay_flags</code> get the first two beside what canaries find, so a flag set by hand outlasts <code>sync</code>, and the relay's <code>ipv6</code> wins over the roster's.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>

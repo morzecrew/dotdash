@@ -2153,6 +2153,20 @@ less<span class="w"> </span>bootstrap.sh<span class="w"> </span><span class="o">
 </code></pre></div>
 <p>Installing morzer by hand: <code>install.sh --dir /usr/local/bin</code>. <code>sudo</code> and
 morzer's timers don't look in <code>~/.local/bin</code>.</p>
+<p>What a machine writes to disk is what a seized one gives away. Two habits keep
+your own address out of it:</p>
+<ul>
+<li><strong>SSH through a jump host</strong> (<code>ssh -J &lt;jump&gt; root@&lt;machine&gt;</code>), and run
+  <code>dotdash-manager join</code>'s <code>| ssh … sh</code> the same way, never from the manager's own
+  address. Every login's source address goes into the machine's login records
+  (<code>last</code>) and its auth log.</li>
+<li><strong><code>--volatile-logs</code></strong> keeps the system journal in memory alone, at most
+  64 MB: <code>sudo bash bootstrap.sh --volatile-logs</code>, on a new machine or run
+  again on one. A machine powered off then keeps none of it; debugging after a
+  reboot has nothing to read either. The journal already on disk stays until
+  you delete <code>/var/log/journal</code>, and an rsyslog's <code>/var/log/auth.log</code>, where
+  the distribution runs one, is unchanged.</li>
+</ul>
 <p>Every bundle ships the key it is signed with: <code>morzer init</code> prints it,
 trusts it, and requires every later release to be signed by it.</p>
 <h2 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
