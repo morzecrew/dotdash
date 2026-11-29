@@ -2367,7 +2367,8 @@ CDN fetches from <code>https://example.com</code>.</p>
 <ol>
 <li><strong>At the CDN</strong>, create a resource with this server as its origin:</li>
 <li>origin <code>https://example.com</code>. The <code>Host</code> header can stay at the
-     CDN's default: this server answers under any name. If the CDN checks
+     CDN's default: this server answers under any name. As SNI, though, it
+     takes <code>example.com</code> or a name in <code>cdn_hosts</code> alone. If the CDN checks
      the origin's certificate against a name of its own and fails, have it
      send <code>example.com</code> as the <code>Host</code>, or as the origin's name;</li>
 <li>no caching, and HTTP/2 towards devices if it is offered;</li>
@@ -2436,8 +2437,9 @@ so: <code>CDN-Loop</code> is the one made for this, with any value, such as
 under its own domain alone, the name devices ask by, so in front of a relay
 have the CDN send any other name as <code>Host</code>: its own name, or its default. A
 CDN that checks the origin's certificate against that name then can't reach
-the relay; with a <a href="../certificates/">wildcard</a> on the relay, send another name
-under it. Then check:</p>
+the relay; with a <a href="../certificates/">wildcard</a> on the relay, have devices reach
+the CDN by a name under it, in the relay's <code>cdn_hosts</code>, and send that. Then
+check:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>cdn-check<span class="w"> </span>--output
 </code></pre></div>
 <p>It fetches a decoy subscription, with no links in it, through each CDN in

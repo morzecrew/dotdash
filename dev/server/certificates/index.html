@@ -2260,6 +2260,13 @@ logs are the main place a server's name still appears.</p>
 <p>A wildcard certificate names only the parent: <code>*.s.example.net</code> for
 <code>x7k2.s.example.net</code>. The machine's own name stays out of the logs, and
 nothing there points to <code>x7k2</code>.</p>
+<p>The machine completes TLS for its own name and its CDN names (<code>cdn_hosts</code>)
+alone. A handshake under any other name, a made-up one under the parent
+included, or under none, is refused before any certificate, so a scan with a
+name taken from the logs finds no machine under the parent.
+<a href="../hysteria2/">Hysteria2</a> is the exception: Xray checks the name against the
+certificate alone, so under the wildcard it answers every name under the
+parent, though still none outside it.</p>
 <p>A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
 that check to an <a href="https://github.com/joohoi/acme-dns">acme-dns</a> server through
 one CNAME, so it works wherever your DNS is hosted. The credential each machine

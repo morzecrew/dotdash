@@ -2326,7 +2326,8 @@ address agree, as they do for any real site. It needs:</p>
   different domain, or <code>*.r.example.net</code> beside the servers' <code>*.s.example.net</code>):
   a relay's name then tells nothing about the servers, and with a
   <a href="../../server/certificates/">wildcard certificate</a> its own name stays out of
-  the certificate logs;</li>
+  the certificate logs. The site completes TLS for that name and its CDN
+  names alone, so a scan with a made-up name under the parent finds nothing;</li>
 <li>port 80 open as well as 443, for the certificate;</li>
 <li>in step 2, <code>--domain relay.example.net --profile own-site</code> in place of
   <code>--set site=…</code>.</li>
