@@ -49,7 +49,7 @@
     "cdn_hosts": "none",
     "name": "b",
     "pools": "p tablet",
-    "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp\nr2 off=hysteria2,mkcp split",
+    "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp\nr2 off=hysteria2,mkcp split via=r1",
     "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443",
     "servers": "self",
     "subscription": "true"

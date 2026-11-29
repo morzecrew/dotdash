@@ -5,6 +5,7 @@ import hashlib
 import json
 import uuid
 from collections import Counter
+from collections.abc import Sequence
 
 from . import rotate
 from .health import fronts
@@ -56,12 +57,14 @@ def relay_line(f: dict) -> str:
     return line
 
 
-def flags_line(f: dict, off: set[str] | frozenset[str], split: bool, standby: bool) -> str | None:
+def flags_line(f: dict, off: set[str] | frozenset[str], split: bool, standby: bool, via: Sequence[str] = ()) -> str | None:
     """A relay's relay_flags line, by its name: standby when the roster says
-    so, the paths its canaries find blocked (health.blocked) as off=, and split
-    when they got REALITY through only with its hello split (health.splits).
-    None without a flag."""
-    words = (["standby"] if standby else []) + ([f"off={','.join(sorted(off))}"] if off else []) + (["split"] if split else [])
+    so, the paths its canaries find blocked (health.blocked) as off=, split
+    when they got REALITY through only with its hello split (health.splits),
+    and via= the names of the relays it goes through, whose lists then carry
+    its id. None without a flag."""
+    words = ((["standby"] if standby else []) + ([f"off={','.join(sorted(off))}"] if off else []) + (["split"] if split else [])
+             + ([f"via={','.join(via)}"] if via else []))
     return " ".join([f["name"], *words]) if words else None
 
 
@@ -193,10 +196,14 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     def flags_of(r) -> str | None:
         # What its canaries find, and the roster's own off= and split beside
         # it. A relay kept from devices gets every path off and no split, with
-        # which their Xray configs would keep REALITY through it.
+        # which their Xray configs would keep REALITY through it. via=: the
+        # relays it goes through, by their names, which serve each group it
+        # does (roster), so their lists there carry its id; one with no line
+        # yet is left out, as its document waits for it.
+        via = [facts[v]["name"] for v in r.via if v in lines]
         if r.name in burnt:
-            return flags_line(facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name])), *r.off}, False, r.standby)
-        return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split, r.standby)
+            return flags_line(facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name])), *r.off}, False, r.standby, via)
+        return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split, r.standby, via)
 
     docs = {}
     for s in net.server:

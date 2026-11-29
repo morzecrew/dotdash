@@ -178,13 +178,28 @@ def test_changes_names_hand_made_relay_flags_and_a_differing_cdn_extra_or_server
                        "sync sets: links through those hosts change")
     # r3 serves h alone, so a's relay_flags line for it goes too.
     assert said[2] == ("relay_flags: the server has r1 off=cdn:c.example.net,mkcp; r3 off=reality; r9 split, the roster "
-                       "r1 split, which the next sync sets: pin a relay's own off=, split and standby in its [[relay]] to keep them")
+                       "r1 split, which the next sync sets: pin a relay's own off=, split, standby and via in its [[relay]] to keep them")
     assert said[3].startswith("join the relays before this server")
     # A spare gets every path off at the next sync.
     spare = loads(ROSTER.replace('name = "r1"\n', 'name = "r1"\nspare = true\nsplit = true\n'))
     assert adopt.changes(spare, a, {"relay_flags": "r1 standby"})[0] == (
         "relay_flags: the server has r1 standby, the roster r1 off=hysteria2,mkcp,reality,xhttp, which the next sync sets: "
-        "pin a relay's own off=, split and standby in its [[relay]] to keep them")
+        "pin a relay's own off=, split, standby and via in its [[relay]] to keep them")
+
+
+def test_changes_compares_a_relays_via_with_the_rosters():
+    """A chain run by hand has via= in relay_flags: one the roster's via
+    matches stays, and one it lacks is said, as the next sync drops it and
+    the relay behind loses its way in."""
+    net = loads(ROSTER + '[[relay]]\nname = "r2"\nvia = ["r1"]\n')
+    a = net.find("a")
+    # Repeated lines, and a relay naming itself, as the servers read them.
+    assert adopt.changes(net, a, {"relay_flags": "r2 via=r1,r2\nr2 via=r1"}) == adopt.changes(net, a, {})
+    assert adopt.changes(net, a, {"relay_flags": "# none"})[0] == (
+        "relay_flags: the server has none, the roster r2 via=r1, which the next sync sets: pin a relay's own off=, split, "
+        "standby and via in its [[relay]] to keep them")
+    said = adopt.changes(loads(ROSTER + '[[relay]]\nname = "r2"\n'), a, {"relay_flags": "r2 standby via=r1"})
+    assert said[0].startswith("relay_flags: the server has r2 standby via=r1, the roster none, ")
 
 
 def test_changes_says_nothing_of_flags_extras_and_servers_the_roster_has():

@@ -96,13 +96,22 @@ address.
     sudo EDITOR=nano morzer secret edit via
     ```
 
-3. On each server of each group, both relays' lines in `relays`. The other
-   relay lets this one in because its group's list holds this relay's id; a
-   group the other relay doesn't serve shows `down` here.
+3. On each server of each group, both relays' lines in `relays`, and in
+   `relay_flags` a line saying this relay goes through the other, by their
+   names, `x via=y` for this relay x and the other relay y:
+
+    ```sh
+    sudo morzer config edit relay_flags
+    ```
+
+   The other relay lets this one in because its group's list holds this
+   relay's id, which no list holds without that line; a group the other
+   relay doesn't serve, or whose servers lack the line, shows `down` here.
+   The manager writes the line from the roster's `via`.
 
 With two lines in `via`, it uses whichever relay answers fastest, so one
-going down doesn't cut it off. `servers` then names the relays on the way
-for each group.
+going down doesn't cut it off: `x via=y,z` in `relay_flags` names both.
+`servers` then names the relays on the way for each group.
 
 How it reaches the other relay, `via_link`:
 

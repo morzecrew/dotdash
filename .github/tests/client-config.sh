@@ -285,6 +285,29 @@ grep -q '^warning: relay_flags: line 1: no relay in relays is named ghost' "$wor
   grep -q '^relay_flags: line 2: the off= of r2 is not' "$work/err" ||
   fail "relay_flags: a name, word or off= that is wrong not said as it should be: $(cat "$work/err")"
 
+echo "== relay_flags via=: no link changes; a name of no relay, or its own, said; a malformed one fails; none at all said by --check"
+a=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
+$v2" -- --full phone)
+b=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
+$v2" "RELAY_FLAGS=r2 via=r1" -- --full phone)
+[ ! -s "$work/err" ] || fail "via=: said something: $(cat "$work/err")"
+[ "$a" = "$b" ] || fail "via=: the links or config changed"
+cc "SECRET_RELAYS=$v1
+$v2" "RELAY_FLAGS=r2 via=r1,r2,ghost
+r1 via=r2!" -- --check >/dev/null || true
+grep -q '^warning: relay_flags: line 1: r2 goes via itself; ignored' "$work/err" &&
+  grep -q '^warning: relay_flags: line 1: r2 goes via ghost, but no relay in relays is named ghost' "$work/err" &&
+  grep -q '^relay_flags: line 2: the via= of r1 is not <relay>\[,<relay>\]; ignored' "$work/err" &&
+  ! grep -q 'r1, but\|no via=' "$work/err" ||
+  fail "via=: a name of no relay, its own, or a malformed via= not said as it should be: $(cat "$work/err")"
+cc "SECRET_RELAYS=$v1
+$v2" -- --check >/dev/null
+grep -q '^warning: relay_flags: no via=, so no relay.s list holds another relay' "$work/err" ||
+  fail "via=: two relays and no via= not said by --check: $(cat "$work/err")"
+cc "SECRET_RELAYS=$v1
+$v2" -- --full phone >/dev/null
+! grep -q 'no via=' "$work/err" || fail "via=: no via= said outside --check"
+
 echo "== every path of a relay off in relay_flags (burnt, or a spare held back): no link, and no subscription URL through it"
 dark="r1 off=reality,xhttp,mkcp,hysteria2,cdn:cdn-r.example.net"
 out=$(cc SUBSCRIPTION=true "RELAYS=$v1" "RELAY_FLAGS=$dark" -- --full phone)
