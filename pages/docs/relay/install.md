@@ -5,8 +5,8 @@ server, or [several sharing keys](../server/several-servers.md), with a
 `name`. Two lines pass between them: the relay's line goes into each
 server's `relays`, and each server's line for the relay goes into the
 relay's `servers`. Nobody copies devices or ids by hand. The relay fetches
-each group's devices from its servers every minute. A relay of 0.18 is
-updated in place instead: [Moving from 0.18](gateway.md#moving-from-018).
+each group's devices from its servers every minute. A relay still at 0.18
+moves while its servers run 0.20: [Moving from 0.18](gateway.md#moving-from-018).
 
 ![Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links](../assets/diagrams/relay-setup.light.svg#only-light)
 ![Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links](../assets/diagrams/relay-setup.dark.svg#only-dark)

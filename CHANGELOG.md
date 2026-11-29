@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.
 
+- A server no longer reads the relay lines of 0.18, nor does `relay-config` serve a relay of 0.18: `client-config` refuses such a line, failing the change that brings it. Update the relay to 0.19 or later and put in the `relay/1` line its `relay-entry` prints; a fleet still at 0.18 does that under 0.20 first.
+
 ### Fixed
 
 - `bootstrap.sh` stopped on a machine without morzer, before installing it, so a fresh server needed morzer installed by hand first. It installs morzer itself again.

@@ -24,8 +24,8 @@ trap restore EXIT
 
 # Captured, then read: a reader that stops early would kill the task's output.
 config() { sudo morzer task run client-config --output -- --full "$1"; }
-hosts() { # <client-config output>: the relays and CDN hosts its links go through, by the addresses of those named "relay <n> · <transport>" or "server · cdn <n>"
-  sed -nE 's/^vless:\/\/[^@]+@([^:]+):.*#(relay%20[0-9]+%20%C2%B7%20[a-z0-9%]+|server%20%C2%B7%20cdn%20[0-9]+)$/\1/p' <<<"$1" | sort -u | tr '\n' ' '
+hosts() { # <client-config output>: the relays and CDN hosts its links go through, by the addresses of those named "<relay a, b or s> · <transport>" or "server · cdn <n>"
+  sed -nE 's/^vless:\/\/[^@]+@([^:]+):.*#([abs]%20%C2%B7%20[a-z0-9%]+|server%20%C2%B7%20cdn%20[0-9]+)$/\1/p' <<<"$1" | sort -u | tr '\n' ' '
 }
 tags() { # <client-config output>: its config's relay and CDN outbounds
   awk '/^Xray client config/{on=1} on && /^\{$/{p=1} p{print} p && /^\}$/{exit}' <<<"$1" |
@@ -36,9 +36,9 @@ printf '%s\n%s pooled\n%s unpooled\n' "${before}" \
   "$(cat /proc/sys/kernel/random/uuid)" "$(cat /proc/sys/kernel/random/uuid)" |
   sudo morzer secret set vless_clients >/dev/null || die "could not add two devices"
 printf '%s\n' \
-  "relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
-  "relay-b.test site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b own-site" \
-  "relay-s.test site-s.test pbkS000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.s" |
+  "relay/1 a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
+  "relay/1 b fedcba9876543210 relay-b.test site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" \
+  "relay/1 s 00112233445566ff relay-s.test site-s.test pbkS000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.s" |
   sudo morzer config set --set-file relays=- >/dev/null || die "could not set relays"
 sudo morzer config set cdn_hosts=cdn-a.test,cdn-b.test,cdn-s.test >/dev/null || die "could not set cdn_hosts"
 printf '%s\n' "a pooled relay-a.test cdn-a.test" "b relay-b.test cdn-b.test" |
@@ -65,11 +65,11 @@ echo "${0##*/}: with pools unset, every device gets everything"
 # A relay's own CDNs (cdn= on its line) are pool members too: with the relay in
 # no pool, pool a holding one of its CDNs and pool b another, pooled gets pool
 # a's and the one in no pool, unpooled all three, and neither is reported.
-printf '%s\n' "relay-c.test site-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c own-site 00112233445566778899aabbccddeeff cdn=cdn-r1.test,cdn-r2.test,cdn-r3.test" |
+printf '%s\n' "relay/1 c 0123456789abcdef relay-c.test site-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff cdn=cdn-r1.test,cdn-r2.test,cdn-r3.test" |
   sudo morzer config set --set-file relays=- >/dev/null || die "could not set relays"
 printf '%s\n' "a pooled cdn-r1.test" "b cdn-r2.test" |
   sudo morzer config set --set-file pools=- >/dev/null || die "could not set pools"
-rcdns() { sed -nE 's/^vless:\/\/[^@]+@([^:]+):.*#relay%20%C2%B7%20cdn%20[0-9]+$/\1/p' <<<"$1" | sort -u | tr '\n' ' '; }
+rcdns() { sed -nE 's/^vless:\/\/[^@]+@([^:]+):.*#c%20%C2%B7%20cdn%20[0-9]+$/\1/p' <<<"$1" | sort -u | tr '\n' ' '; }
 [ "$(rcdns "$(config pooled)")" = "cdn-r1.test cdn-r3.test " ] ||
   die "the device in pool a gets other CDNs of the relay than pool a's and the one in no pool: $(rcdns "$(config pooled)")"
 [ "$(rcdns "$(config unpooled)")" = "cdn-r1.test cdn-r2.test cdn-r3.test " ] ||
