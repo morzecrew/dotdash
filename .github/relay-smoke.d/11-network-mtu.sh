@@ -24,11 +24,11 @@ fetch() { # the status of probe_url through the device, or 000
     --proxy http://127.0.0.1:18098 https://www.gstatic.com/generate_204 || true
 }
 option() { sudo docker network inspect -f '{{index .Options "com.docker.network.driver.mtu"}}' dotdash-relay_default; }
-way_out() { # the MTU of the link Xray's default route leaves by
+way_out() { # the MTU of the link Xray's traffic to the internet leaves by (route get: a namespace can hold several default routes)
   local pid
   pid=$(sudo docker inspect -f '{{.State.Pid}}' "$(service_container xray)")
   sudo nsenter -t "${pid}" -n ip -o link show dev \
-    "$(sudo nsenter -t "${pid}" -n ip route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }')" |
+    "$(sudo nsenter -t "${pid}" -n ip -o route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')" |
     sed -n 's/.* mtu \([0-9]*\) .*/\1/p'
 }
 

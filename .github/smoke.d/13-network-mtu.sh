@@ -14,11 +14,11 @@ set -euo pipefail
 restore() { sudo morzer config unset network_mtu >/dev/null 2>&1 || true; }
 trap restore EXIT
 option() { sudo docker network inspect -f '{{index .Options "com.docker.network.driver.mtu"}}' "dotdash_$1"; }
-way_out() { # <service>: the MTU of the link its default route leaves by
+way_out() { # <service>: the MTU of the link its traffic to the internet leaves by (route get: a namespace can hold several default routes)
   local pid
   pid=$(sudo docker inspect -f '{{.State.Pid}}' "$(service_container "$1")")
   sudo nsenter -t "${pid}" -n ip -o link show dev \
-    "$(sudo nsenter -t "${pid}" -n ip route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }')" |
+    "$(sudo nsenter -t "${pid}" -n ip -o route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')" |
     sed -n 's/.* mtu \([0-9]*\) .*/\1/p'
 }
 gets_through() {
