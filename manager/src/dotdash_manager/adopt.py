@@ -6,16 +6,18 @@ its group's in its state, in place of the ones it made."""
 
 import base64
 import binascii
+import json
 import re
 import uuid
 
 from . import Refused
+from .render import PATHS, flags_line
 from .roster import Network
 from .state import SHARED_KEYS, check_ids, public_key
 
 # What the first sync sets on the server besides keys and devices. adopt reads
 # them as the server has them, since a difference reaches every device.
-SETTINGS = ("subscription", "cdn_hosts", "pools", "direct", "name")
+SETTINGS = ("subscription", "cdn_hosts", "pools", "direct", "name", "servers", "cdn_extra", "relay_flags")
 # A server released before relay ids has no relay_seed: the manager's own goes.
 OPTIONAL = ("relay_seed",)
 
@@ -123,10 +125,39 @@ def settings(text: str) -> dict[str, str]:
     return have
 
 
+def extras(text: str) -> dict:
+    """cdn_extra's objects by host, as "<host> <JSON object>" across lines if
+    need be; one that isn't JSON ends it."""
+    text, out, at, word = re.sub(r"(?m)^\s*#.*$", "", text), {}, 0, re.compile(r"\s*(\S+)\s*").match
+    while m := word(text, at):
+        if m[1] == "none":
+            at = m.end()
+            continue
+        try:
+            out[m[1]], at = json.JSONDecoder().raw_decode(text, m.end())
+        except json.JSONDecodeError:
+            break
+    return out
+
+
+def flag_words(text: str) -> dict[str, set[str]]:
+    """relay_flags' well-formed flags by relay name, as client-config's
+    flags_of takes them: standby, split and each off= path as off=<path>."""
+    out: dict[str, set[str]] = {}
+    for f in (line.split() for line in re.sub("#.*", "", text).splitlines()):
+        for w in f[1:]:
+            if w in ("standby", "split"):
+                out.setdefault(f[0], set()).add(w)
+            elif re.fullmatch(r"off=[A-Za-z0-9.:,-]+", w):
+                out.setdefault(f[0], set()).update(f"off={p}" for p in w[4:].split(",") if p)
+    return out
+
+
 def changes(net: Network, server, have: dict[str, str]) -> list[str]:
     """What the first sync changes on the server beyond its keys and devices,
     each of which devices would otherwise find out: subscription URLs that
-    stop, CDN links that go, other pools. And the order to join in."""
+    stop, CDN links that go, other pools, servers, CDN extras or relay flags.
+    And the order to join in."""
     hosts = lambda v: sorted(set(v.replace(",", " ").split()) - {"none"})
     pools = lambda text: {f[0]: sorted(f[1:]) for f in (line.split() for line in re.sub("#.*", "", text).splitlines()) if len(f) > 1}
     said = []
@@ -143,6 +174,33 @@ def changes(net: Network, server, have: dict[str, str]) -> list[str]:
     if have.get("name", "none") not in ("none", net.group_of(server)):
         said.append(f"name: the server has {have['name']}, its group {net.group_of(server)}, which the next sync sets: "
                     "its own links are named by it, and each relay's servers line for it changes with that sync")
+    g = net.group_of(server)
+    if "servers" in have:
+        theirs, mine = [h for h in have["servers"].replace(",", " ").split() if h != "self"], len(net.servers_of(g)) - 1
+        if len(theirs) != mine:
+            said.append(f"servers: the server has {have['servers']}, the roster self and {mine} other server(s) of {g}, "
+                        "which the next sync sets, by their facts' domains"
+                        + (": devices lose links to the rest" if len(theirs) > mine else ""))
+    if net.cdn_extra is not None and "cdn_extra" in have:
+        got = extras(have["cdn_extra"])
+        if differ := sorted(h for h in {*got, *net.cdn_extra} if got.get(h) != net.cdn_extra.get(h)):
+            said.append(f"cdn_extra: the server's differs from the roster's for {', '.join(differ)}, which the next "
+                        "sync sets: links through those hosts change")
+    if "relay_flags" in have:
+        got = flag_words(have["relay_flags"])
+        cdns = lambda n: {w for w in got.get(n, ()) if w.startswith("off=cdn:")}
+        # A spare gets every path off at the next sync, its CDNs' too, and no
+        # split. Only its facts name its CDNs: the server's stand in for them.
+        want = {r.name: {*(["standby"] if r.standby else []), *(["split"] if r.split and not r.spare else []),
+                         *(f"off={p}" for p in r.off),
+                         *({f"off={p}" for p in PATHS} | cdns(r.name) if r.spare else ())}
+                for r in net.relay if g in net.groups_of(r)}
+        line = lambda n, ws: flags_line({"name": n}, {w[4:] for w in ws if w.startswith("off=")}, "split" in ws,
+                                        "standby" in ws)
+        if differ := sorted(n for n in {*got, *want} if got.get(n, set()) != want.get(n, set())):
+            show = lambda ws: "; ".join(filter(None, (line(n, ws.get(n, ())) for n in differ))) or "none"
+            said.append(f"relay_flags: the server has {show(got)}, the roster {show(want)}, which the next sync sets: "
+                        "pin a relay's own off=, split and standby in its [[relay]] to keep them")
     if net.relay:
         said.append("join the relays before this server: until a relay's facts are in, the server's document leaves "
                     "its line out of relays, and devices lose its links")

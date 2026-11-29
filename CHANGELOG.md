@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The manager's roster takes a relay's own `off` paths, `split` and `ipv6` in its `[[relay]]`. The servers' `relay_flags` get the first two beside what canaries find, so a flag set by hand outlasts `sync`, and the relay's `ipv6` wins over the roster's.
+
+### Changed
+
+- The manager's `adopt` also reads a server's `servers`, `cdn_extra` and `relay_flags`, and names any that the first `sync` would change, such as an `off=` or `split` set by hand that the roster doesn't pin.
+
 ## [0.21.0] - 2026-11-29
 
 ### Changed

@@ -20,7 +20,7 @@ network.toml ──▶ dotdash-manager sync ──▶ one document per machine �
 
 It needs morzer and age-keygen beside it, and installs with
 [uv](https://docs.astral.sh/uv/) at the tag of the release your machines run,
-such as `v0.7.0`. A manager with server groups runs servers and relays of
+such as `v0.21.0`. A manager with server groups runs servers and relays of
 0.19 or later ([Moving to server groups](#moving-to-server-groups)):
 
 ```sh
@@ -48,7 +48,7 @@ key = "./authority.key"
 identity = "./authority.age"
 authority = "RWQ…"                          # what state key generate printed
 subscription = true                         # every device gets a subscription URL
-ipv6 = "allow"                              # or block, on the relays
+ipv6 = "allow"                              # or block, on the relays; a [[relay]]'s own ipv6 wins
 direct = false                              # optional: devices reach servers only through relays and CDNs
 desktops = ["laptop"]                       # optional: devices that get no CDN link (desktops in Devices)
 # optional: every server's cdn_extra, by CDN name (A CDN that fetches in plain HTTP)
@@ -81,6 +81,9 @@ tunnel_group = "a"                          # optional: the group a cover app's 
 provider = "hoster-a"                       # optional: your own name for who hosts it
 address_since = 2026-11-01                  # optional: since when it has this address
 standby = true                              # optional: devices use it only once every other link fails
+off = ["mkcp", "cdn:edge.example.net"]      # optional: paths devices don't get through it, beside those its canaries find (relay_flags' off=)
+split = true                                # optional: REALITY through it with its hello split, as its canaries set it (relay_flags' split)
+ipv6 = "block"                              # optional: its own ipv6, in place of the roster's
 via = ["r0"]                                # optional: relays it goes through instead of the servers
 via_link = "xhttp"                          # optional, with via: reality (the default) or xhttp through their own sites
 credentials = "./r1-credential.yaml"        # optional, on any machine: its own credential document (Bucket credentials)
@@ -250,12 +253,15 @@ unless you add them; a relay's client from 0.18 left in `vless_clients` is
 dropped. It also names the server's desktops missing from the roster's
 `desktops`, which would get CDN links at the next `sync` unless you add them
 there. And it names each of the server's `subscription`, `cdn_hosts`,
-`pools`, `direct` and `name` that the roster would change at the first
-`sync`: with `subscription` left out of the roster, for one, every device's
-subscription URL stops. Finish a [key rotation](#rotating-the-reality-key)
-first: only the current key is taken. Once the manager has published, `adopt`
-refuses, since it would change the keys on every machine again; `--force` when
-that is meant.
+`pools`, `direct`, `name`, `servers`, `cdn_extra` and `relay_flags` that the
+roster would change at the first `sync`: with `subscription` left out of the
+roster, for one, every device's subscription URL stops. `sync` writes
+`relay_flags` whole, so a flag set there by hand stays only where the relay's
+`[[relay]]` pins it (`off`, `split`, `standby`). `servers` is compared by
+count, as only the other servers' facts give their domains. Finish a
+[key rotation](#rotating-the-reality-key) first: only the current key is
+taken. Once the manager has published, `adopt` refuses, since it would change
+the keys on every machine again; `--force` when that is meant.
 
 Then join every machine as above, the running servers and relays included,
 with no options: the script finds them installed and only points them at the
@@ -701,6 +707,10 @@ address is blocked.
   the relay's other paths get through: devices lose that CDN's links and keep
   the rest. It is one relay's, so it is never kept for being blocked on every
   relay. Check the CDN's settings and the relay's site.
+- **A path you take off yourself** goes in the relay's `off` in the roster,
+  and `split` likewise: `sync` writes `relay_flags` whole, so a flag set on
+  the server by hand lasts only until then. The roster's are kept beside
+  what the canaries find.
 
 ## A name blocked by SNI
 
