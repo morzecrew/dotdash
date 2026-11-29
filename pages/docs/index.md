@@ -26,8 +26,8 @@ through a relay.
 ## What every machine needs
 
 Docker ≥ 28 with Compose ≥ 2.35, `sops`, `age`, and morzer ≥ 0.18.0. On a
-fresh Debian or Ubuntu machine, `bootstrap.sh` installs them, turns on
-security updates, and sets SSH to keys only:
+fresh Debian or Ubuntu machine, `bootstrap.sh` installs them, keeps the clock
+in sync, turns on security updates, and sets SSH to keys only:
 
 ```sh
 curl -fsSLO https://morzecrew.github.io/dotdash/bootstrap.sh
