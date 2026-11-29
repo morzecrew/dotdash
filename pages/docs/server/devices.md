@@ -183,12 +183,43 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
 - A [relay](../relay/install.md#8-devices) with a site of its own serves the
   same subscription inside the restricted network: `client-config` adds a
   `through the relay …` URL under the server's. An app takes one URL, so give
-  a device inside the restricted network the relay's.
+  a device inside the restricted network the relay's, and have it
+  [refresh through the tunnel](#refreshing-through-the-tunnel).
 - Never give a device its subscription through a [CDN](cdn.md): the CDN
   would read every link.
 
 The official sing-box apps, Karing and NekoBox can't connect to dotdash: they
 lack VLESS Encryption and the key share Xray's REALITY requires.
+
+### Refreshing through the tunnel
+
+A direct refresh shows the subscription's host to the network, and through a
+relay hands the token to anyone passing for the relay with its certificate
+(or, on a device that trusts a root certificate the network holds, to the
+network). Through the tunnel it shows nothing new, unless the link is
+Hysteria2, which that certificate opens too.
+
+| App | Setting | Source |
+| --- | --- | --- |
+| dotdash-client | none needed: [through dotdash](../client/index.md#the-subscription), directly when that fails | this repository |
+| v2rayN | **Subscription Group** → **Update subscriptions with proxy**; its automatic updates take the proxy too | [7.25.6](https://github.com/2dust/v2rayN/blob/7.25.6/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) |
+| v2rayNG | none needed: through its local proxy while connected, directly otherwise; keep **Settings** → **Core Settings** → **Enable local proxy** on, as it is by default | [2.3.15](https://github.com/2dust/v2rayNG/blob/2.3.15/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AngConfigManager.kt) |
+| Hiddify | none: through the tunnel in the **VPN** service mode, directly in the proxy ones | [5.9.15](https://github.com/hiddify/hiddify-core/blob/v5.9.15/v2/hcore/fetch_url.go), read from source, not tested |
+| Happ | not confirmed: its developer docs imply refreshes go through the VPN while it is on, and name no setting | [docs](https://www.happ.su/main/dev-docs/app-management) |
+| Streisand, Shadowrocket, v2RayTun, V2Box, FoXray | not confirmed | – |
+| Karing | **Download Channel** on a profile's edit page, but it can't connect to dotdash | [1.2.26](https://github.com/KaringX/karing/blob/v1.2.26.2934/lib/screens/my_profiles_edit_screen.dart) |
+
+- dotdash-client, v2rayN and v2rayNG fall back to a direct fetch when the
+  one through the tunnel fails, as while the tunnel is down.
+- Through the tunnel, a refresh still follows the app's rules: one that sends
+  the host directly, such as a rule for your country's addresses, which a
+  relay is among, takes it around the tunnel. dotdash-client sends its
+  refresh to dotdash whatever its rules say.
+- **The first fetch** can't go through a tunnel that isn't up yet: it goes
+  directly, or through a relay's URL. To keep even that one inside, hand the
+  device its links first (`--full`, as [QR codes](#links-and-the-xray-config)),
+  connect, then add the subscription, refresh it through the tunnel, and
+  delete the links added by hand.
 
 ## Pools
 
