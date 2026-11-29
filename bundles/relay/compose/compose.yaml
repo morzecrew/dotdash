@@ -10,6 +10,12 @@
 # Compose sees only what morzer gives it: DOTDASH_RELAY_IMAGE_*,
 # DOTDASH_RELAY_PARAM_*, DOTDASH_RELAY_RELEASE_DIR, DOTDASH_RELAY_SECRETS_DIR.
 
+# default, Xray's, and edge, the own-site profile's, the networks that cross
+# the host's uplink: networks.yaml, or networks-mtu.yaml while network_mtu is
+# set.
+include:
+  - ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/compose/networks${DOTDASH_RELAY_PARAM_NETWORK_MTU:+-mtu}.yaml
+
 x-hardened: &hardened
   user: "65532:65532"
   read_only: true

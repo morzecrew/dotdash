@@ -110,6 +110,76 @@ turn the profile on at the relays too. They count each device by its
 pseudonym, which `device-pseudonyms` maps back
 ([Pseudonyms](../relay/gateway.md#pseudonyms)).
 
+## An uplink below 1500
+
+The gate and Caddy end TCP on Docker networks at 1500, so they tell devices
+and sites to send them segments of up to 1460 bytes. On a host whose uplink
+carries less, such as 1450 on some clouds, a full-size segment from outside
+is too large for it. The cloud's edge should send the sender
+"fragmentation needed"; where something on the way drops that, the segment
+never arrives, and every TCP link hangs at its first exchange: REALITY,
+XHTTP, relays, and this server's own fetches through the upstreams. The
+gate's path-MTU probing doesn't help, as it sizes only what this server
+sends.
+
+Check the uplink's MTU, and then the path's, with a sweep of pings that may
+not be fragmented (the size plus 28 bytes of headers):
+
+```sh
+ip -o link show dev "$(ip route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')"   # mtu 1450
+for s in 1472 1422 1372 1252; do ping -M do -c 2 -W 2 -s "${s}" 1.1.1.1 >/dev/null 2>&1 && { echo "path MTU $((s + 28)) or more"; break; }; done
+```
+
+Below 1500, set `network_mtu` to the smaller of the two. `dotdash_egress`,
+the gate's way out and where its port is published, and `dotdash_edge`,
+Caddy's, take it, and with them what the gate and Caddy tell the other end,
+both ways. The internal networks never leave the machine and stay at 1500.
+
+```sh
+sudo morzer config set network_mtu=1450
+```
+
+`sudo morzer config unset network_mtu` goes back to Docker's default.
+A change re-creates both networks and every container on them: seconds
+down, and devices reconnect. It fails while a container of another project
+is on one of them, such as a [cover app](cover-site.md) on `dotdash_edge`,
+and morzer puts the old value back. Disconnect such a container first, and
+connect it again after, by the name `cover` gives it:
+
+```sh
+docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' dotdash_edge
+docker network disconnect dotdash_edge cover-app
+sudo morzer config set network_mtu=1450
+docker network connect --alias cover-app dotdash_edge cover-app
+```
+
+An app in a Compose project of its own comes back with
+`docker compose up -d --force-recreate` there; one installed with morzer
+with `sudo morzer --product <app> restart <service>`.
+
+**The alternative:** clamp the MSS on the host's firewall. This covers every
+container on the machine, both ways, but the firewall is yours to keep
+across reboots, as dotdash doesn't own it:
+
+```sh
+sudo iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+```
+
+It clamps to the uplink's own MTU. Where the uplink says 1500 and the path
+is smaller, use `--set-mss` with the path's MTU less 40 instead. The
+nftables rule is `tcp flags syn tcp option maxseg size set rt mtu` in a
+forward chain.
+
+**UDP transports have floors of their own,** which neither changes:
+
+- **[Hysteria2](hysteria2.md)** finds the path's size itself, but its server
+  sends its handshake in 1308-byte packets. On an uplink below about 1308,
+  it can't connect at all.
+- **[mKCP](mkcp.md)**'s full packets are 1419 bytes. Below about 1420 they're
+  fragmented, which is slower, and where "fragmentation needed" is dropped,
+  mKCP hangs. A smaller mKCP packet size on both ends, a `kcp_mtu`, would
+  fix it; dotdash has none yet.
+
 ## What the checks say
 
 - **Alerts** cover failed applies, updates and backups, and each morning's

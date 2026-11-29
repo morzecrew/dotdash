@@ -9,6 +9,11 @@
 # Compose sees only what morzer gives it: DOTDASH_IMAGE_*, DOTDASH_PARAM_*,
 # DOTDASH_DOMAIN, DOTDASH_CONFIG_FILE, DOTDASH_RELEASE_DIR, DOTDASH_SECRETS_DIR.
 
+# egress and edge, the networks that cross the host's uplink: networks.yaml,
+# or networks-mtu.yaml while network_mtu is set.
+include:
+  - ${DOTDASH_RELEASE_DIR:?set by morzer}/compose/networks${DOTDASH_PARAM_NETWORK_MTU:+-mtu}.yaml
+
 x-hardened: &hardened
   restart: unless-stopped
   user: "65532:65532"
@@ -331,16 +336,15 @@ services:
           subpath: usr/local/bin
     secrets: [subscription_key, cdn_xhttp_path, relays]
 
+# And edge, Caddy's, and egress, the gate's way out and where the public port
+# is published, from the include above.
 networks:
-  edge: {}
   # Caddy and Xray to each other only; no route out.
   backend:
     internal: true
   # Xray and the gate to each other only; no route out.
   inside:
     internal: true
-  # The gate's way out, and where the public port is published.
-  egress: {}
   # Xray and the exit-title service to each other only; no route out.
   title:
     internal: true

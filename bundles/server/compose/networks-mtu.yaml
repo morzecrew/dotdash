@@ -1,0 +1,12 @@
+# The networks that cross the host's uplink at network_mtu, which
+# compose.yaml includes in place of networks.yaml while it is set: what ends
+# TCP on them then announces an MSS that fits the uplink, so a device's or a
+# site's first full-size segment isn't lost where the cloud's edge drops
+# "fragmentation needed" (dotdash-lab #78). A file of its own, as Compose
+# interpolates no key and Docker refuses an empty MTU. A change re-creates
+# both networks and every container on them.
+networks:
+  edge:
+    driver_opts: {com.docker.network.driver.mtu: "${DOTDASH_PARAM_NETWORK_MTU}"}
+  egress:
+    driver_opts: {com.docker.network.driver.mtu: "${DOTDASH_PARAM_NETWORK_MTU}"}

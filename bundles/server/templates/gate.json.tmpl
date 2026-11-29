@@ -64,6 +64,10 @@ fails on its empty value with the message. */ -}}
 {{- end }}
 {{- if eq .Parameters.http_port .Parameters.https_port }}{{ required "http_port must differ from https_port" "" }}{{ end }}
 {{- if and $kcp $withXdns (eq .Parameters.kcp_port "53") }}{{ required "kcp_port must not be 53, which the DNS tunnel publishes" "" }}{{ end }}
+{{- /* network_mtu: a string, so that empty, its default, picks
+compose/networks.yaml, with no MTU option, where Compose can't tell 0 from an
+MTU; anything else picks networks-mtu.yaml, so it has to be one. */ -}}
+{{- $mtu := .Parameters.network_mtu }}{{ if and $mtu (not (and (eq (len $mtu) 4) (ge $mtu "1280") (le $mtu "1500"))) }}{{ required "network_mtu is empty, for Docker's default, or an MTU from 1280 to 1500" "" }}{{ end }}
 {{- if and $hy2 $withXdns (eq .Parameters.hysteria2_port "53") }}{{ required "hysteria2_port must not be 53, which the DNS tunnel publishes" "" }}{{ end }}
 {
   "log": {"loglevel": "{{ .Parameters.log_level }}", "access": "none", "dnsLog": false},

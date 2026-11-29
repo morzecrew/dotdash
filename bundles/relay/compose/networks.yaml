@@ -1,0 +1,8 @@
+# The networks that cross the host's uplink, which compose.yaml includes:
+# default, Xray's, which ends devices' TCP and carries the way on to the
+# servers; and edge, the own-site profile's Caddy's, for ACME and a cover app.
+# This file with network_mtu unset: Docker's default MTU, as before;
+# networks-mtu.yaml with it set.
+networks:
+  default: {}
+  edge: {}
