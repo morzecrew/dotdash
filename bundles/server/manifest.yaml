@@ -341,7 +341,7 @@ images:
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:54aa0013a06679cd755dc41aaaae3374c5572cc2d7befa8574f4a0a2e6282f47
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:5e3625892d50b2dd0b9cf5ce15e8b1d4585852fae88e675207b811a96d63e69c
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:815c71833dda306f89ba14097b794ccd6aff49678dd0db47f852e1de584d8999
   # The openvpn profile's OpenVPN client, whose kill switch drops the default
   # routes before anything runs (platform-images, images/openvpn).
   openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:6830aeaa800418f18af9cb218fea18164cfd0a93ef0d83674244a387c46ad54d

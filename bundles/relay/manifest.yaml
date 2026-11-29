@@ -261,7 +261,7 @@ images:
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:54aa0013a06679cd755dc41aaaae3374c5572cc2d7befa8574f4a0a2e6282f47
   # The own-site profile's site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:5e3625892d50b2dd0b9cf5ce15e8b1d4585852fae88e675207b811a96d63e69c
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:815c71833dda306f89ba14097b794ccd6aff49678dd0db47f852e1de584d8999
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # server groups (servers, a server/1 line per group, each with this relay's
