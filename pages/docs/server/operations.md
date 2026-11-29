@@ -30,10 +30,10 @@ sudo morzer config set update.auto_apply=true
 ```
 
 A machine installed before 0.20 follows the bundle's old name,
-`dotdash-server` (`dotdash-relay`, `dotdash-client`, `dotdash-canary`), which
-0.20 is the last release under: the `update.channel` line above moves it to
-the new one, `dotdash/server` (`dotdash/relay` and the rest), for updates by
-hand too.
+`dotdash-server` (`dotdash-relay`, `dotdash-client`, `dotdash-canary`), where
+0.20 is the last release: it sees no later one until the `update.channel`
+line above moves it to `dotdash/server` (`dotdash/relay` and the rest), for
+updates by hand too.
 
 ## Managed from elsewhere
 

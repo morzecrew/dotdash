@@ -89,7 +89,7 @@ jobs:
             --set cert_issuer=internal --profile xdns
         run: |
           mkdir -p .bench-hooks && cp -R .github/smoke.d/pre-apply .bench-hooks/
-          from=ghcr.io/morzecrew/dotdash-server:main
+          from=ghcr.io/morzecrew/dotdash/server:main
           bash .bundle-ci/scripts/rehearse.sh --from "${from}" --keep
           # The token stays out of the rest of the rig.
           GITHUB_TOKEN='' bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal \
