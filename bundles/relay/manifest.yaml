@@ -113,8 +113,9 @@ parameters:
     description: "TCP congestion control toward devices, in Xray's own namespace: bbr keeps its pace through a lossy last mile; cubic for a kernel without tcp_bbr, where bbr fails the apply and morzer rolls it back"
     services: [xray]
   network_mtu:
-    type: int
-    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (the own-site profile's Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), such as 1450; unset leaves Docker's default, 1500, and 0 is refused. A change re-creates both networks and every container on them, seconds down, and fails while a container of another project, such as a cover app, is on one: disconnect it first"
+    type: string
+    default: ""
+    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (the own-site profile's Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), 1280 to 1500, such as 1450; empty leaves Docker's default, 1500. A change re-creates both networks and every container on them, seconds down, and fails while a container of another project, such as a cover app, is on one: disconnect it first"
     services: [xray, caddy]
   log_level:
     type: enum
