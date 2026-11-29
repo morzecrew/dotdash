@@ -173,9 +173,9 @@ echo "${0##*/}: the decoy holds what cdn-check knows it by"
 
 # An own-site relay fetches the subscription for devices inside the
 # restricted network: client-config adds that URL, the same token, under the
-# server's; a relay on a borrowed site, without the mark, gets none.
-printf '%s\n%s\n' "relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
-  "198.51.100.7 relay-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b own-site" | sudo morzer config set --set-file relays=- >/dev/null
+# server's; a relay on a borrowed site, without xhttp=, gets none.
+printf '%s\n%s\n' "relay/1 a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
+  "relay/1 b fedcba9876543210 198.51.100.7 relay-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b xhttp=00112233445566778899aabbccddeeff" | sudo morzer config set --set-file relays=- >/dev/null
 text=$(sudo morzer task run client-config --output)
 [ "$(grep -m1 '^https://' <<<"${text}")" = "${url}" ] || die "the server's URL is no longer the first a device gets"
 grep -qx "through the relay relay-b.test: https://relay-b.test/${url##*/}" <<<"${text}" ||

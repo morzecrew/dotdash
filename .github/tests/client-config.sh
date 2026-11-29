@@ -71,7 +71,7 @@ jq -e '.inbounds | length == 1 and .[0].settings.auth == "password" and (.[0].se
 [ "$(jq -S 'del(.inbounds)' <<<"$a")" = "$(jq -S 'del(.inbounds)' <<<"$plain")" ] ||
   fail "--local-auth: the config changed beyond its inbounds"
 
-relay="203.0.113.7 r.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org name=edge"
+relay="relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org"
 echo "== a relay with a CDN and a door: the CDN's links disguised, the door's plain in 4 KiB"
 out=$(cc SUBSCRIPTION=false "RELAYS=$relay" -- --full phone)
 cfg=$(printf '%s\n' "$out" | config)
@@ -128,7 +128,7 @@ printf '%b' "${e//%/\\x}" | jq -e '.xPaddingKey == "_t" and .uplinkHTTPMethod ==
   fail "gateway path: the link's extra is not cdn_extra's, percent-encoded"
 
 echo "== a desktop: no CDN link or outbound, the server's or a relay's, and nothing through a cdn-only relay"
-only="203.0.113.9 q.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 cdn=cdn2.example.net cdn-only name=hidden"
+only="relay/1 hidden 0123456789abcde1 203.0.113.9 q.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn2.example.net cdn-only"
 envs=(SUBSCRIPTION=false CDN_HOSTS=scdn.example.net "RELAYS=$relay
 $only")
 out=$(cc "${envs[@]}" -- --full desk)
@@ -143,14 +143,14 @@ out=$(cc "${envs[@]}" -- --full phone)
   fail "a device of no kind: not every CDN link"
 
 echo "== origin= without cdnpath=: said, and no link through it"
-out=$(cc SUBSCRIPTION=false "RELAYS=203.0.113.7 r.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 origin=o.example.org" -- --full phone)
+out=$(cc SUBSCRIPTION=false "RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 origin=o.example.org" -- --full phone)
 grep -q "names origin= but no cdnpath=" "$work/err" || fail "origin without cdnpath: not said"
 printf '%s\n' "$out" | links | grep -q '@o\.example\.org:' && fail "origin without cdnpath: a link through it anyway"
 
 echo "== pools: a device in a pool gets its pool's relay and those in none"
-two="203.0.113.7 a.example.com ${pbk} ab12 ${enc}
-203.0.113.8 b.example.com ${pbk} ab12 ${enc}
-203.0.113.9 c.example.com ${pbk} ab12 ${enc}"
+two="relay/1 a 0123456789abcdef 203.0.113.7 a.example.com ${pbk} ab12 ${enc}
+relay/1 b 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc}
+relay/1 c 0123456789abcdef 203.0.113.9 c.example.com ${pbk} ab12 ${enc}"
 pools="p1 phone 203.0.113.7
 p2 laptop 203.0.113.8"
 hosts() { config | jq -r '[.outbounds[].settings.address // empty] | unique | join(" ")'; }
@@ -163,8 +163,8 @@ case " $p " in *" 203.0.113.8 "*) fail "pools: phone gets laptop's pool's relay:
 case " $l " in *" 203.0.113.8 "*) ;; *) fail "pools: laptop lacks its pool's relay: $l" ;; esac
 
 echo "== a standby relay: outside dotdash-, first among the outbounds"
-cfg=$(cc SUBSCRIPTION=false "RELAYS=203.0.113.7 a.example.com ${pbk} ab12 ${enc}
-203.0.113.8 b.example.com ${pbk} ab12 ${enc} standby" -- --full phone | config)
+cfg=$(cc SUBSCRIPTION=false "RELAYS=relay/1 a 0123456789abcdef 203.0.113.7 a.example.com ${pbk} ab12 ${enc}
+relay/1 b 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc}" "RELAY_FLAGS=b standby" -- --full phone | config)
 jq -e '.outbounds[0].tag | startswith("standby")' <<<"$cfg" >/dev/null || fail "standby: not the first outbound"
 jq -e '[.outbounds[].tag | select(startswith("dotdash-relay"))] | length >= 1' <<<"$cfg" >/dev/null ||
   fail "standby: the normal relay's outbound is missing"
@@ -183,30 +183,30 @@ grep -qF 'c"x' <<<"$out" && fail "cdn_hosts: a malformed name not left out"
 
 echo "== a malformed relays line: left out by its line number, the good lines' output byte-identical"
 good="$relay
-203.0.113.9 c.example.com ${pbk} 0123456789abcdef none kcp=9448,wireguard,abcdef,quic hy2=8443 off=reality"
+relay/1 c 0123456789abcdef 203.0.113.9 c.example.com ${pbk} 0123456789abcdef none kcp=9448,wireguard,abcdef,quic hy2=8443"
 # The encryption closing its string to set another address, and the same
 # with balanced braces adding a dotdash- outbound; then a bad site, key,
 # short id, encryption and XHTTP path. Last, so every good line keeps its number.
 bad="$good
 # bad lines
-203.0.113.20 r2.example.com ${pbk} ab12 none\",\"address\":\"evil.example
-203.0.113.21 r3.example.com ${pbk} ab12 none\"},\"streamSettings\":{}},{\"tag\":\"dotdash-evil\",\"protocol\":\"freedom\",\"settings\":{\"x\":\"
-203.0.113.22 r4.example.com\",\"x\":\"evil.example ${pbk} ab12 ${enc}
-203.0.113.23 r5.example.com ${pbk}x ab12 ${enc}
-203.0.113.24 r6.example.com ${pbk} 0123456789abcdef0 ${enc}
-203.0.113.25 r7.example.com ${pbk} ab12 mlkem.short
-203.0.113.26 r8.example.com ${pbk} ab12 ${enc} own-site aaaa\"evil"
-a=$(cc SUBSCRIPTION=false "RELAYS=$good" -- --full phone)
-b=$(cc SUBSCRIPTION=false "RELAYS=$bad" -- --full phone)
+relay/1 r2 0123456789abcdef 203.0.113.20 r2.example.com ${pbk} ab12 none\",\"address\":\"evil.example
+relay/1 r3 0123456789abcdef 203.0.113.21 r3.example.com ${pbk} ab12 none\"},\"streamSettings\":{}},{\"tag\":\"dotdash-evil\",\"protocol\":\"freedom\",\"settings\":{\"x\":\"
+relay/1 r4 0123456789abcdef 203.0.113.22 r4.example.com\",\"x\":\"evil.example ${pbk} ab12 ${enc}
+relay/1 r5 0123456789abcdef 203.0.113.23 r5.example.com ${pbk}x ab12 ${enc}
+relay/1 r6 0123456789abcdef 203.0.113.24 r6.example.com ${pbk} 0123456789abcdef0 ${enc}
+relay/1 r7 0123456789abcdef 203.0.113.25 r7.example.com ${pbk} ab12 mlkem.short
+relay/1 r8 0123456789abcdef 203.0.113.26 r8.example.com ${pbk} ab12 ${enc} xhttp=aaaa\"evil"
+a=$(cc SUBSCRIPTION=false "RELAYS=$good" "RELAY_FLAGS=c off=reality" -- --full phone)
+b=$(cc SUBSCRIPTION=false "RELAYS=$bad" "RELAY_FLAGS=c off=reality" -- --full phone)
 [ "$a" = "$b" ] || fail "malformed lines: the output changed"
 grep -q evil <<<"$b" && fail "malformed lines: an injected value reached the output"
-for w in '4: its encryption' '5: its encryption' '6: its site' '7: its public key' '8: its short id' '9: its encryption' '10: its XHTTP path'; do
+for w in '4: its encryption' '5: its encryption' '6: its site' '7: its public key' '8: its short id' '9: its encryption' '10: its xhttp= path'; do
   grep -qF "relays: line $w is malformed; left out" "$work/err" || fail "malformed lines: line ${w%%:*} not said"
 done
-out=$(cc SUBSCRIPTION=false "RELAYS=203.0.113.9 c.example.com ${pbk} 01 none kcp=9448,dtls,abcd\"}]},{\"tag\":\"dotdash-evil
-203.0.113.10 d.example.com ${pbk} 01 none kcp=09448,dtls,abcd" -- --full phone)
+out=$(cc SUBSCRIPTION=false "RELAYS=relay/1 c 0123456789abcdef 203.0.113.9 c.example.com ${pbk} 01 none kcp=9448,dtls,abcd\"}]},{\"tag\":\"dotdash-evil
+relay/1 d 0123456789abcdef 203.0.113.10 d.example.com ${pbk} 01 none kcp=09448,dtls,abcd" -- --full phone)
 [ "$(grep -c 'kcp= field of' "$work/err")" = 2 ] || fail "a kcp= field with more after its seed, or a port from 0: not said"
-grep -qE 'evil|#relay%20[0-9]%20%C2%B7%20kcp' <<<"$out" && fail "a malformed kcp= field still gives an mKCP link"
+grep -qE 'evil|#[cd]%20%C2%B7%20kcp' <<<"$out" && fail "a malformed kcp= field still gives an mKCP link"
 
 echo "== an unknown key= in a relays line: said, and ignored"
 out=$(cc SUBSCRIPTION=false "RELAYS=$relay cdn_path=cccc3333" -- --full phone)
@@ -218,7 +218,7 @@ out=$(cc "SECRET_RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com 
   "POOLS=p1 phone 203.0.113.7" CDN_HOSTS=cdn1.example.net -- --check)
 [ -z "$out" ] && [ ! -s "$work/err" ] || fail "--check: output for clean lists: $(cat "$work/err")"
 out=$(cc "RELAYS=$relay
-203.0.113.8 b.example.com ${pbk} ab12 ${enc} cdn=bad_name!" "POOLS=p1 phone ghost.example.net" \
+relay/1 b 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc} cdn=bad_name!" "POOLS=p1 phone ghost.example.net" \
   'CDN_EXTRA=cdn.example.net {"mode": broken}' -- --check)
 [ -z "$out" ] || fail "--check: something on stdout"
 for w in 'relays: line 2: the cdn= field of 203.0.113.8' 'pools: line 1: ghost.example.net is no device name' \
@@ -228,20 +228,21 @@ done
 grep -q '^warning: pools: line 1: ghost' "$work/err" || fail "--check: a pool member that names nothing is not a warning"
 grep -q '^relays: line 2: the cdn= field' "$work/err" || fail "--check: a dropped field is marked a warning"
 # What the lists health check lets through: a field a newer relay's line may
-# carry, a name two relays share, a pool member that names nothing.
-out=$(cc "RELAYS=$relay future=1
-203.0.113.8 b.example.com ${pbk} ab12 ${enc} name=edge" "POOLS=p1 phone ghost.example.net" -- --check)
-[ -s "$work/err" ] && ! grep -qv '^warning: ' "$work/err" || fail "--check: an unknown field, a taken name or a stray pool member is not a warning alone"
+# carry, a pool member that names nothing, the relays parameter in use.
+out=$(cc "RELAYS=$relay future=1" "POOLS=p1 phone ghost.example.net" -- --check)
+[ -s "$work/err" ] && ! grep -qv '^warning: ' "$work/err" || fail "--check: an unknown field, a stray pool member or the parameter in use is not a warning alone"
 
-echo "== --check, migrating from 0.18: a line of 0.18 left in relays, a client named as a relay/1 line's relay and the parameter in use, warned of alone"
-out=$(cc "RELAYS=$relay
+echo "== a line of 0.18: refused by its number, and fails --check; a client named as a relay/1 line's relay and the parameter in use, warned of"
+old="203.0.113.7 r.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 name=edge"
+out=$(cc "RELAYS=$old
 relay/1 Phone 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc}" -- --check)
-grep -q "^warning: relays: line 1: 203.0.113.7's line is of 0.18" "$work/err" || fail "--check: a line of 0.18 not warned of"
-grep -q "^warning: vless_clients: phone is named as a relay/1 line's relay" "$work/err" || fail "--check: a relay's client of 0.18 not warned of"
+grep -q "^relays: line 1: not a relay/1 line, and lines of 0.18 aren't read any more" "$work/err" || fail "--check: a line of 0.18 not refused, or only warned of"
+grep -q "^warning: vless_clients: phone is named as a relay/1 line's relay" "$work/err" || fail "--check: a relay's old client not warned of"
 grep -q "^warning: relays: the parameter is read for this release only" "$work/err" || fail "--check: the relays parameter in use, not warned of"
-[ "$(grep -c . "$work/err")" = 3 ] || fail "--check, migrating: more than the three warnings: $(cat "$work/err")"
-cc "RELAYS=$relay" -- --full phone >/dev/null
-grep -q 'of 0\.18' "$work/err" && fail "a line of 0.18 warned of without --check"
+[ "$(grep -c . "$work/err")" = 3 ] || fail "--check, a line of 0.18: more than the refusal and two warnings: $(cat "$work/err")"
+out=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$old" -- --full phone)
+grep -q '^relays: line 1: not a relay/1 line' "$work/err" || fail "a line of 0.18 not refused without --check"
+[ "$out" = "$out_self" ] || fail "a line of 0.18 still gives links"
 
 echo "== servers naming none: this server alone, and said"
 [ "$(cc SUBSCRIPTION=false 'SERVERS= , ' -- --full phone)" = "$out_self" ] || fail "servers naming none: not this server alone"
@@ -250,24 +251,28 @@ grep -qF 'servers names no server: this one alone' "$work/err" || fail "servers 
 echo "== subscriptions on: the URL alone without --full, one per device"
 [ "$(cc SUBSCRIPTION=true -- | grep -cE '^https://s\.example\.com/[0-9a-f]{32}$')" = 3 ] || fail "subscription: not one URL per device"
 
-echo "== a relay/1 line: the links its relay's line of before gives, named by its name"
+echo "== a relay/1 line: a link per transport through it, named by its name"
 v1="relay/1 r1 0123456789abcdef 203.0.113.30 r1.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,aa hy2=8443 cdn=cdn-r.example.net cdnpath=cccc3333"
-old="203.0.113.30 r1.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 kcp=9447,dtls,aa hy2=8443 cdn=cdn-r.example.net cdnpath=cccc3333 name=r1"
 a=$(cc SUBSCRIPTION=true "SECRET_RELAYS=$v1" -- --full phone)
 [ ! -s "$work/err" ] || fail "relay/1: said something: $(cat "$work/err")"
-[ "$a" = "$(cc SUBSCRIPTION=true "RELAYS=$old" -- --full phone)" ] || fail "relay/1: not the links of the same relay's line of before"
 printf '%s\n' "$a" | links | grep -q '@203\.0\.113\.30:443?.*#r1%20%C2%B7%20reality$' || fail "relay/1: no REALITY link named r1 · reality"
+[ "$(printf '%s\n' "$a" | links | grep -cE '#r1%20%C2%B7%20(xhttp|cdn|reality|hy2|kcp)$')" = 5 ] ||
+  fail "relay/1: not an XHTTP, CDN, REALITY, Hysteria2 and mKCP link, each named r1 · <transport>"
 
-echo "== relay_flags: what a line of before carried itself, by the relay's name"
+echo "== relay_flags, by the relay's name: off= takes its paths, split keeps REALITY in the config, standby puts it last"
 v2="relay/1 r2 fedcba9876543210 203.0.113.31 r2.example.com ${pbk} ab12 ${enc}"
 a=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
 $v2" "RELAY_FLAGS=# flags
 r1 off=reality,mkcp split
 r2 standby" -- --full phone)
 [ ! -s "$work/err" ] || fail "relay_flags: said something: $(cat "$work/err")"
-[ "$a" = "$(cc SUBSCRIPTION=false "RELAYS=$old off=reality,mkcp split
-203.0.113.31 r2.example.com ${pbk} ab12 ${enc} name=r2 standby" -- --full phone)" ] ||
-  fail "relay_flags: not what the same flags on lines of before give"
+printf '%s\n' "$a" | links | grep -qE '#r1%20%C2%B7%20(reality|kcp)$' && fail "relay_flags: off=reality,mkcp left a link"
+printf '%s\n' "$a" | links | grep -q '#r1%20%C2%B7%20xhttp$' || fail "relay_flags: off=reality,mkcp took the XHTTP link too"
+printf '%s\n' "$a" | links | tail -n 1 | grep -q '#r2%20%C2%B7%20reality$' || fail "relay_flags: standby did not put r2's links last"
+printf '%s\n' "$a" | config | jq -e '.outbounds[0].tag == "standby-relay-2"
+  and ([.outbounds[] | select(.tag == "dotdash-relay-1")][0].streamSettings.finalmask.tcp[0].settings.packets == "tlshello")
+  and ([.outbounds[].tag | select(. == "dotdash-relay-1-kcp")] == [])' >/dev/null ||
+  fail "relay_flags: r2's outbound not first and outside dotdash-, r1's REALITY not kept split, or its mKCP kept"
 out=$(cc SUBSCRIPTION=false "RELAYS=$v2 standby off=reality" -- --full phone)
 grep -qF 'relays: line 1: standby goes in relay_flags for a relay/1 line; ignored' "$work/err" &&
   grep -qF 'relays: line 1: off goes in relay_flags for a relay/1 line; ignored' "$work/err" ||
@@ -300,14 +305,11 @@ relay/1 r6 0123456789abcdef 203.0.113.35 r6.example.com ${pbk} ab12
 $v2
 relay/1 R2 0123456789abcdef 203.0.113.36 r7.example.com ${pbk} ab12 ${enc}
 relay/1 Phone 0123456789abcdef 203.0.113.37 r8.example.com ${pbk} ab12 ${enc} xhttp=a/b
-relay/1 r9 0123456789abcdef 203.0.113.38 r9.example.com ${pbk} ab12 ${enc}
-203.0.113.39 l.example.com ${pbk} ab12 ${enc} name=r9" -- --check >/dev/null || true
+relay/1 r9 0123456789abcdef 203.0.113.38 r9.example.com ${pbk} ab12 ${enc}" -- --check >/dev/null || true
 for w in '1: its nonce is malformed' '2: its name is malformed' '3: its site is malformed' '4: a relay/1 line starts with 8 fields' \
   "6: its name is an earlier relay/1 line's" '7: its xhttp= path is malformed'; do
   grep -q "^relays: line $w" "$work/err" || fail "malformed relay/1: line ${w%%:*} not said, or said as a warning"
 done
-grep -q '^warning: relays: line 9: 203.0.113.39 is named r9, as a relay/1 line is' "$work/err" ||
-  fail "a line of before named as a relay/1 line is: not a warning"
 printf '0593b52c-b345-41cb-96b8-134724f6ca65 relay-r2\n' >"$work/secrets/vless_clients.alt"
 docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/secrets/vless_clients.alt:/run/secrets/vless_clients:ro" \
   -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 \
@@ -344,7 +346,6 @@ p2 phone" -- --full --relay r1 phone)
 [ -z "$(printf '%s\n' "$out" | links)" ] && grep -qF 'phone: nothing through r1' "$work/err" || fail "--relay: a pooled-out device got links"
 
 echo "== relay-config: the server/1 line, its relay id the vectors' (relay-id.json)"
-cp "$work/secrets/vless_clients" "$work/vless_clients.keep"
 n=0
 while read -r seed name nonce id; do
   n=$((n + 1))
@@ -360,9 +361,11 @@ relay/1 ${name} ${nonce} 203.0.113.30 r1.example.com ${pbk} ab12 ${enc}" "$caddy
     fail "relay-config, vector $n: not server/1 s1 <hosts> 443 <pbk> ab12 <enc> $id xr=8443,<path>: $line"
 done < <(jq -r '.vectors[] | "\(.seed) \(.name) \(.nonce) \(.id)"' .github/tests/relay-id.json)
 [ "$n" -ge 6 ] || fail "relay-config: fewer than 6 vectors read"
-out=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
-  -e DOMAIN=s.example.com -e HTTPS_PORT=443 "$caddy" sh /task/relay-config.sh phone 2>&1)
-grep -qF 'oci://ghcr.io/morzecrew/dotdash-relay:0.18.0 ' <<<"$out" || fail "relay-config, a relay of 0.18: its init not of that release"
+docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
+  -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e NAME=s1 -e "RELAYS=$v2" "$caddy" sh /task/relay-config.sh phone >"$work/out" 2>"$work/err" &&
+  fail "relay-config: a name with no relay/1 line, and not refused"
+[ ! -s "$work/out" ] && grep -qF "no relay/1 line in relays names 'phone': on the relay, sudo morzer task run relay-entry --output" "$work/err" ||
+  fail "relay-config: a name with no relay/1 line, refused unsaid or with output"
 docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
   -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e "RELAYS=$v2" "$caddy" sh /task/relay-config.sh r2 >/dev/null 2>"$work/err" &&
   fail "relay-config: no name, and not refused"
@@ -385,36 +388,44 @@ gold() { # <case> <env assignments...> -- <client-config arguments...>: the case
   { printf '=== %s\n--- exit %s\n' "$name" "$rc"; cat "$work/out"; echo "--- stderr"; cat "$work/err"; } >>"$work/golden"
 }
 : >"$work/golden"
-own="own-site aaaa1111bbbb2222"
+nonce=0123456789abcdef
 relays="# relays: every field
-203.0.113.1 a.example.com ${pbk} 0123456789abcdef ${enc}
-203.0.113.2 r.example.com ${pbk} ab12 ${enc} ${own} kcp=9447,dtls,00112233445566778899aabbccddeeff hy2=8443 cdn=cdn-r1.example.net,cdn-r2.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o1.example.org,o2.example.org/e/tok/s/ name=edge
+relay/1 a $nonce 203.0.113.1 a.example.com ${pbk} 0123456789abcdef ${enc}
+relay/1 edge $nonce 203.0.113.2 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,00112233445566778899aabbccddeeff hy2=8443 cdn=cdn-r1.example.net,cdn-r2.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o1.example.org,o2.example.org/e/tok/s/
 
-203.0.113.3 q.example.com ${pbk} 01 none kcp=9448,wireguard,abcdef,quic
-203.0.113.4 p.example.com ${pbk} 02 ${enc} own-site 0123abcd cdn=cdn-p.example.net kcp=9449,none,ff00
-203.0.113.5 c.example.com ${pbk} 03 ${enc} own-site 0a0b cdn=cdn-c.example.net cdn-only name=hidden
-203.0.113.6 x.example.com ${pbk} 04 ${enc} own-site 0c0d kcp=9450,srtp,aa hy2=9443 off=reality,xhttp
-203.0.113.7 y.example.com ${pbk} 05 ${enc} own-site 0e0f kcp=9451,utp,bb hy2=9444 off=mkcp,hysteria2 split
-203.0.113.8 z.example.com ${pbk} 06 ${enc} off=reality split
-203.0.113.9 s.example.com ${pbk} 07 ${enc} own-site 1a1b cdn=cdn-s.example.net cdnpath=abab hy2=443 kcp=9452,wechat,cc standby name=spare
-2001:db8::9 t.example.com ${pbk} 08 ${enc} standby"
+relay/1 q $nonce 203.0.113.3 q.example.com ${pbk} 01 none kcp=9448,wireguard,abcdef,quic
+relay/1 p $nonce 203.0.113.4 p.example.com ${pbk} 02 ${enc} xhttp=0123abcd cdn=cdn-p.example.net kcp=9449,none,ff00
+relay/1 hidden $nonce 203.0.113.5 c.example.com ${pbk} 03 ${enc} xhttp=0a0b cdn=cdn-c.example.net cdn-only
+relay/1 x $nonce 203.0.113.6 x.example.com ${pbk} 04 ${enc} xhttp=0c0d kcp=9450,srtp,aa hy2=9443
+relay/1 y $nonce 203.0.113.7 y.example.com ${pbk} 05 ${enc} xhttp=0e0f kcp=9451,utp,bb hy2=9444
+relay/1 z $nonce 203.0.113.8 z.example.com ${pbk} 06 ${enc}
+relay/1 spare $nonce 203.0.113.9 s.example.com ${pbk} 07 ${enc} xhttp=1a1b cdn=cdn-s.example.net cdnpath=abab hy2=443 kcp=9452,wechat,cc
+relay/1 t $nonce 2001:db8::9 t.example.com ${pbk} 08 ${enc}"
+flags="x off=reality,xhttp
+y off=mkcp,hysteria2 split
+z off=reality split
+spare standby
+t standby"
 # Each said, and left out or cut down to what holds.
-bad="203.0.113.10 d.example.com ${pbk} 09 ${enc} name=twin
-203.0.113.11 e.example.com ${pbk} 0a ${enc} name=twin
-203.0.113.12 f.example.com ${pbk} 0b ${enc} kcp=9453,dtls name=bad/name
-203.0.113.13 g.example.com ${pbk} 0c ${enc} hy2=99999
-203.0.113.14 h.example.com ${pbk} 0d ${enc} hy2=8443
-203.0.113.15 i.example.com ${pbk} 0e ${enc} cdn=bad_name!
-203.0.113.16 j.example.com ${pbk} 0f ${enc} cdn=cdn-j.example.net
-203.0.113.17 k.example.com ${pbk} 10 ${enc} own-site 2a2b cdn=cdn-k.example.net cdnpath=not/hex
-203.0.113.18 l.example.com ${pbk} 11 ${enc} own-site 3a3b origin=o3.example.org
-203.0.113.19 m.example.com ${pbk} 12 ${enc} own-site 4a4b cdnpath=5a5b origin=,bad
-203.0.113.20 n.example.com ${pbk} 13 ${enc} off=Bad!
-203.0.113.21 o.example.com ${pbk} 14 ${enc} off=reality,foo
-203.0.113.22 p2.example.com ${pbk} 15 ${enc} cdn-only
-203.0.113.23 q2.example.com ${pbk} 16 ${enc} cdn_path=abc
-203.0.113.24 bad\"site ${pbk} 17 ${enc}
-203.0.113.25 short.example.com"
+bad="relay/1 twin $nonce 203.0.113.10 d.example.com ${pbk} 09 ${enc}
+relay/1 TWIN $nonce 203.0.113.11 e.example.com ${pbk} 0a ${enc}
+relay/1 f $nonce 203.0.113.12 f.example.com ${pbk} 0b ${enc} kcp=9453,dtls
+relay/1 g $nonce 203.0.113.13 g.example.com ${pbk} 0c ${enc} hy2=99999
+relay/1 h $nonce 203.0.113.14 h.example.com ${pbk} 0d ${enc} hy2=8443
+relay/1 i $nonce 203.0.113.15 i.example.com ${pbk} 0e ${enc} cdn=bad_name!
+relay/1 j $nonce 203.0.113.16 j.example.com ${pbk} 0f ${enc} cdn=cdn-j.example.net
+relay/1 k $nonce 203.0.113.17 k.example.com ${pbk} 10 ${enc} xhttp=2a2b cdn=cdn-k.example.net cdnpath=not/hex
+relay/1 l $nonce 203.0.113.18 l.example.com ${pbk} 11 ${enc} xhttp=3a3b origin=o3.example.org
+relay/1 m $nonce 203.0.113.19 m.example.com ${pbk} 12 ${enc} xhttp=4a4b cdnpath=5a5b origin=,bad
+relay/1 n $nonce 203.0.113.20 n.example.com ${pbk} 13 ${enc}
+relay/1 o $nonce 203.0.113.21 o.example.com ${pbk} 14 ${enc}
+relay/1 p2 $nonce 203.0.113.22 p2.example.com ${pbk} 15 ${enc} cdn-only
+relay/1 q2 $nonce 203.0.113.23 q2.example.com ${pbk} 16 ${enc} cdn_path=abc
+relay/1 bs $nonce 203.0.113.24 bad\"site ${pbk} 17 ${enc}
+relay/1 short $nonce 203.0.113.25 short.example.com
+203.0.113.26 old.example.com ${pbk} 18 ${enc} own-site 5a5b name=old"
+bad_flags="n off=Bad!
+o off=reality,foo"
 pools="p1 phone 203.0.113.2 cdn-r1.example.net o2.example.org scdn1.example.net
 p2 laptop 203.0.113.3 cdn-r2.example.net # a comment
 # a pool of nothing
@@ -427,7 +438,7 @@ o2.example.org {
 cdn-r2.example.net {"mode": broken}
 bad"host {"a": 1}
 cdn-p.example.net notjson'
-fleet=("RELAYS=$relays" "POOLS=$pools" "CDN_HOSTS=scdn1.example.net, scdn2.example.net,bad_x" "CDN_EXTRA=$extra")
+fleet=("RELAYS=$relays" "RELAY_FLAGS=$flags" "POOLS=$pools" "CDN_HOSTS=scdn1.example.net, scdn2.example.net,bad_x" "CDN_EXTRA=$extra")
 profiles=(XHTTP_REALITY_PORT=8443 KCP_PORT=8447 HYSTERIA2_PORT=443 XDNS_DOMAIN=t)
 gold "plain" SUBSCRIPTION=false -- --full phone
 gold "--local-auth" SUBSCRIPTION=false -- --local-auth phone
@@ -442,34 +453,36 @@ gold "the fleet, several servers and every profile, by uuid" SUBSCRIPTION=true "
   "${profiles[@]}" "${fleet[@]}" -- --full 2c3d4e5f-6071-4829-9bac-1d2e3f4a5b6c
 gold "the fleet, the URLs" SUBSCRIPTION=true "${fleet[@]}" --
 gold "the fleet, direct=false" SUBSCRIPTION=true DIRECT=false "${profiles[@]}" "${fleet[@]}" -- --full phone
-gold "relays lines said, then left out or cut down" "RELAYS=$bad" -- --full phone
+gold "relays lines said, then left out or cut down" "RELAYS=$bad" "RELAY_FLAGS=$bad_flags" -- --full phone
 gold "direct=false, nothing else" SUBSCRIPTION=true DIRECT=false -- --full phone
 gold "direct=false, no subscriptions" SUBSCRIPTION=false DIRECT=false "CDN_HOSTS=scdn1.example.net" -- --full
 gold "the DNS tunnel with a standby relay" XDNS_DOMAIN=tun.example.org \
-  "RELAYS=203.0.113.1 a.example.com ${pbk} 01 ${enc}
-2001:db8::9 t.example.com ${pbk} 08 ${enc} standby" -- --full phone
+  "RELAYS=relay/1 a $nonce 203.0.113.1 a.example.com ${pbk} 01 ${enc}
+relay/1 t $nonce 2001:db8::9 t.example.com ${pbk} 08 ${enc}" "RELAY_FLAGS=t standby" -- --full phone
 gold "servers naming none" "SERVERS= , " -- --full phone
 gold "no such client" -- --full nobody
 gold "xdns_tti out of range" XDNS_DOMAIN=t XDNS_TTI=5 -- --full phone
 gold "a bad xdns_resolvers" XDNS_DOMAIN=t XDNS_RESOLVERS=dns.example -- --full phone
 gold "entry_port not a port" ENTRY_PORT=x -- --full phone
 gold "--check, the fleet" SUBSCRIPTION=true "${profiles[@]}" "${fleet[@]}" -- --check
-gold "--check, every line said" "RELAYS=$bad" -- --check
+gold "--check, every line said" "RELAYS=$bad" "RELAY_FLAGS=$bad_flags" -- --check
 # off=cdn:<name>: that CDN's links and outbounds go, under every path of the
 # name, the rest keep their numbers, a pool may still name it, and a cdn-only
 # relay left with none goes, unsaid.
-gold "off= names CDNs" "POOLS=p1 phone a.example.net d1.example.net" "RELAYS=203.0.113.2 r.example.com ${pbk} ab12 ${enc} ${own} kcp=9447,dtls,aa cdn=a.example.net,b.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o.example.org,o.example.org/e/x/ off=cdn:a.example.net,cdn:o.example.org,mkcp
-203.0.113.3 c.example.com ${pbk} 01 ${enc} own-site 0a0b cdn=c.example.net cdn-only off=cdn:c.example.net
-203.0.113.4 d.example.com ${pbk} 02 ${enc} own-site 0c0d cdn=d1.example.net,d2.example.net cdn-only off=cdn:d1.example.net
-203.0.113.5 e.example.com ${pbk} 03 ${enc} off=reality,cdn:a..b
-203.0.113.6 f.example.com ${pbk} 04 ${enc} off=cdn:Bad_host!" -- --full phone
-gold "relay/1 lines, relay_flags, a name, beside a line of before" SUBSCRIPTION=true NAME=s1 "SERVERS=self,s2.example.com" KCP_PORT=8447 \
+gold "off= names CDNs" "POOLS=p1 phone a.example.net d1.example.net" "RELAYS=relay/1 r $nonce 203.0.113.2 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,aa cdn=a.example.net,b.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o.example.org,o.example.org/e/x/
+relay/1 c $nonce 203.0.113.3 c.example.com ${pbk} 01 ${enc} xhttp=0a0b cdn=c.example.net cdn-only
+relay/1 d $nonce 203.0.113.4 d.example.com ${pbk} 02 ${enc} xhttp=0c0d cdn=d1.example.net,d2.example.net cdn-only
+relay/1 e $nonce 203.0.113.5 e.example.com ${pbk} 03 ${enc}
+relay/1 f $nonce 203.0.113.6 f.example.com ${pbk} 04 ${enc}" "RELAY_FLAGS=r off=cdn:a.example.net,cdn:o.example.org,mkcp
+c off=cdn:c.example.net
+d off=cdn:d1.example.net
+e off=reality,cdn:a..b
+f off=cdn:Bad_host!" -- --full phone
+gold "relay/1 lines, relay_flags, a name" SUBSCRIPTION=true NAME=s1 "SERVERS=self,s2.example.com" KCP_PORT=8447 \
   "RELAYS=$v1
 $v2
-relay/1 r3 0011223344556677 2001:db8::30 r3.example.com ${pbk} 0a ${enc} xhttp=0a0b cdn=cdn-3.example.net cdn-only
-203.0.113.40 l.example.com ${pbk} 0b ${enc} own-site 0c0d name=old" "RELAY_FLAGS=r1 off=hysteria2 split
-r2 standby
-old off=xhttp" -- --full
+relay/1 r3 0011223344556677 2001:db8::30 r3.example.com ${pbk} 0a ${enc} xhttp=0a0b cdn=cdn-3.example.net cdn-only" "RELAY_FLAGS=r1 off=hysteria2 split
+r2 standby" -- --full
 gold "--relay r1, the URLs" SUBSCRIPTION=true NAME=s1 "RELAYS=$v1
 $v2" -- --relay r1
 golden=.github/tests/client-config.golden

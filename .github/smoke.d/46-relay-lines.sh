@@ -2,12 +2,11 @@
 # relay/1 lines (relays, as a relay's relay-entry prints them) and the server's
 # name: a relay/1 line lets its relay in by the id relay-config prints it in a
 # server/1 line, with no line in vless_clients, and deleting the line locks
-# it out; a line of the release before, beside it, still gives its links;
-# the server's own links are named by name; relay_flags' standby puts a
-# relay's links last; client-config --relay prints that relay's links alone.
-# The lines start in the relays parameter, deprecated, which alone takes a
-# line of before; the relays secret is ignored while the parameter holds a
-# line, and read once it is unset.
+# it out; its links are named by its name, and the server's own by name;
+# relay_flags' standby puts a relay's links last; client-config --relay prints
+# that relay's links alone. The lines start in the relays parameter,
+# deprecated; the relays secret is ignored while the parameter holds a line,
+# and read once it is unset.
 # No link or id is printed: a failure names the step, not the credentials.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -34,9 +33,8 @@ gets_through() { # <socks port>
 }
 
 r1="relay/1 r1 0123456789abcdef relay-1.test relay-1.test pbkR000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.r1 xhttp=00112233445566778899aabbccddeeff"
-old="198.51.100.7 site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b name=old"
 sudo morzer config set name=s1 >/dev/null || die "could not set name"
-printf '%s\n%s\n' "${r1}" "${old}" | sudo morzer config set --set-file relays=- >/dev/null || die "could not set a relay/1 line and a line of before"
+printf '%s\n' "${r1}" | sudo morzer config set --set-file relays=- >/dev/null || die "could not set a relay/1 line"
 
 # relay-config prints the relay its server/1 line; a REALITY client with the
 # relay's id there gets through, as the relay will.
@@ -58,16 +56,15 @@ gets_through 11100 || die "the relay's id from its server/1 line does not get th
 ! sudo grep -qiF "${line[7]}" /run/dotdash/secrets/vless_clients || die "the relay's id is in vless_clients"
 echo "${0##*/}: a relay/1 line's relay gets in by the id its server/1 line carries, with no line in vless_clients"
 
-# Links: the relay/1 line's and the line of before's, each by its name, and
-# the server's own by name.
+# Links: the relay/1 line's by its name, and the server's own by name.
 text=$(out)
 links=$(shares "${text}")
 devices=$(grep -c '#s1%20%C2%B7%20reality$' <<<"${links}" || true)
 [ "${devices}" -ge 1 ] && ! grep -q '#server%20' <<<"${links}" || die "the server's own links are not named s1"
-for want in '@relay-1\.test:443?.*#r1%20%C2%B7%20reality$' '@relay-1\.test:443?.*#r1%20%C2%B7%20xhttp$' '@198\.51\.100\.7:443?.*#old%20%C2%B7%20reality$'; do
+for want in '@relay-1\.test:443?.*#r1%20%C2%B7%20reality$' '@relay-1\.test:443?.*#r1%20%C2%B7%20xhttp$'; do
   [ "$(grep -cE "${want}" <<<"${links}")" = "${devices}" ] || die "not a link per device matching ${want}"
 done
-echo "${0##*/}: a relay/1 line and a line of before each give their links, named by their names; the server's are named s1"
+echo "${0##*/}: a relay/1 line gives its links, named by its name; the server's are named s1"
 
 # relay_flags: standby puts r1's links last, and its outbounds outside the
 # balancer; no restart of Xray for it.
@@ -86,22 +83,21 @@ only=$(shares "$(out --relay r1)")
 [ -n "${only}" ] && ! grep -qv '#r1%20%C2%B7%20' <<<"${only}" || die "client-config --relay r1 printed other links than r1's"
 echo "${0##*/}: client-config --relay prints that relay's links alone"
 
-# The relays secret: r1 there, r2 and the line of before in the parameter,
-# which still holds a line, so it is read, not the secret: their links, not
-# r1's, and r1 kept out. With the parameter unset, the secret: r1's links
-# alone, and r1 back in.
+# The relays secret: r1 there, r2 in the parameter, which still holds a
+# line, so it is read, not the secret: r2's links, not r1's, and r1 kept
+# out. With the parameter unset, the secret: r1's links alone, and r1 back in.
 r2="relay/1 r2 fedcba9876543210 relay-2.test relay-2.test pbkS000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.r2"
 printf '%s\n' "${r1}" | sudo morzer secret set relays >/dev/null || die "could not set r1 in the relays secret"
-printf '%s\n%s\n' "${r2}" "${old}" | sudo morzer config set --set-file relays=- >/dev/null || die "could not set r2 and the line of before in the relays parameter"
+printf '%s\n' "${r2}" | sudo morzer config set --set-file relays=- >/dev/null || die "could not set r2 in the relays parameter"
 links=$(shares "$(out)")
-grep -q '#r2%20%C2%B7%20reality$' <<<"${links}" && grep -q '#old%20%C2%B7%20reality$' <<<"${links}" && ! grep -q '#r1%20' <<<"${links}" ||
+grep -q '#r2%20%C2%B7%20reality$' <<<"${links}" && ! grep -q '#r1%20' <<<"${links}" ||
   die "with the relays parameter holding lines, client-config did not read them alone"
 sleep 3
 ! curl -fsS -o /dev/null --max-time 10 --socks5-hostname 127.0.0.1:11100 "${target}" 2>/dev/null ||
   die "with the relays parameter holding lines, r1 in the relays secret alone still gets through"
 sudo morzer config unset relays >/dev/null || die "could not unset the relays parameter"
 links=$(shares "$(out)")
-grep -q '@relay-1\.test:443?.*#r1%20%C2%B7%20reality$' <<<"${links}" && ! grep -qE '#(r2|old)%20' <<<"${links}" ||
+grep -q '@relay-1\.test:443?.*#r1%20%C2%B7%20reality$' <<<"${links}" && ! grep -q '#r2%20' <<<"${links}" ||
   die "with the relays parameter unset, client-config did not read the relays secret"
 gets_through 11100 || die "with the relays parameter unset, r1 in the relays secret does not get through"
 echo "${0##*/}: the relays secret is read once the deprecated parameter holds no line, and the parameter while it does"

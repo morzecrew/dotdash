@@ -114,9 +114,8 @@ with acme-dns the wildcard over the domain's parent (caddy.env.tmpl). */ -}}
 checking every field and refusing a malformed line by its number, so Xray does
 not start on one. While the relays parameter, deprecated, holds a line (one
 neither blank nor a comment), its relay/1 lines instead, for this one release,
-as JSON strings, each line's fields joined by one space. A line of the
-release before, which has no tag, is client-config's alone: that relay comes
-in on its client in vless_clients, as it did. A backslash would end a string
+as JSON strings, each line's fields joined by one space; client-config
+refuses any other line, such as one of 0.18. A backslash would end a string
 early; no field holds one. */ -}}
 {{- $relayLines := "" -}}
 {{- $relayParam := false -}}

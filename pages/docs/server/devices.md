@@ -51,11 +51,10 @@ Per device it prints:
   its subscription is its own, and the app shows the protocol beside it.
   The route is the server group's [`name`](parameters.md) (`s1`), or `server`
   while it has none, and a relay's name (`r1`), which every `relay/1` line
-  carries; a relay's line of 0.18 without `name=` goes by `relay`. Where
-  there are several, each is numbered, `s1 2 · xhttp`, `r1 · cdn 2`: a
-  server by its place in `servers`, a CDN by its place in `cdn_hosts` (or in
-  its relay's `cdn=`), the same on every device, so an app shows no host
-  name;
+  carries. Where there are several, each is numbered, `s1 2 · xhttp`,
+  `r1 · cdn 2`: a server by its place in `servers`, a CDN by its place in
+  `cdn_hosts` (or in its relay's `cdn=`), the same on every device, so an
+  app shows no host name;
 - an Xray config for v2rayN or v2rayNG (as a custom config) that uses
   whichever link answers fastest, drops a dead one within about 30 s, and
   falls back to the [DNS tunnel](dns-tunnel.md) when it is on, or to a

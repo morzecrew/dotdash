@@ -31,8 +31,7 @@ subscriptions pick it up.
 Until 0.21 the relays' lines were the `relays` parameter. This release reads
 the parameter in place of the secret while it holds a line, one neither blank
 nor a `#` comment, and `client-config` warns of it; the next release ignores
-it. Once every line in it is a `relay/1` line (`client-config --check` warns
-of each line of 0.18 left), move them, on every server:
+it. Move its lines, on every server:
 
 ```sh
 sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays

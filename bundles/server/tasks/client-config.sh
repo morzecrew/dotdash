@@ -110,58 +110,50 @@ enc=$(/opt/xray/xray-entrypoint vless-encryption /run/secrets/vless_seed)
 path=$(cat /run/secrets/xhttp_path)
 sid=$(cat /run/secrets/reality_short_id)
 pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
-# The dotdash-relay machines in front of this server (the relays parameter),
-# one per line, as its relay-entry prints it: "relay/1 <name> <nonce> <host>
-# <site> <public key> <short id> <encryption> [xhttp=<path>]
+# The dotdash-relay machines in front of this server (relays, as relays.sh
+# reads them), one per line, as its relay-entry prints it: "relay/1 <name>
+# <nonce> <host> <site> <public key> <short id> <encryption> [xhttp=<path>]
 # [kcp=<port>,<header>,<seed>[,<open>]] [hy2=<port>] [cdn=<host>[,<host>]]
 # [cdnpath=<path>] [origin=<host>[/<path>][,<host>[/<path>]]] [cdn-only]".
 # Its name names its links; the nonce is the image's (xray.json.tmpl), with
-# which it derives the relay's id. For this release, a line of the one
-# before is read too: "<host> <site> <public key> <short id> <encryption>
-# [own-site [<xhttp path>]] [kcp=...] [hy2=...] [cdn=...] [cdnpath=...]
-# [origin=...] [cdn-only] [off=<path>[,<path>]] [split] [name=<label>]
-# [standby]", its relay let in by its client in vless_clients.
-# Blank lines, "#" comments and shorter lines are not relays. xhttp= (own-site
-# <path> before): the site is the relay's own, which fetches subscriptions
-# from here and, given its path, routes XHTTP to the relay's Xray. kcp=: the
-# relay serves mKCP on that UDP port too, with the opener <open> (quic) if it
-# names one. hy2=: an own-site relay serves Hysteria2 on that UDP port, under
-# its site's certificate. cdn=:
-# local CDNs front the relay's own site, as cdn_hosts fronts this server's;
-# they need its XHTTP path. cdnpath=: the relay serves CDNs on a path of its
-# own, disguised for a CDN (its CDN inbound), which its CDN links then take,
-# so a CDN never learns the path devices reach the relay by directly; without
-# it they take that one, plain. cdn-only: devices get the relay's CDN links alone,
-# so its own address reaches none of them.
-# What this server decides about a relay is relay_flags', by its name, one
-# "<name> <flag>..." line per relay, which a line of before may carry itself:
-# off=: the paths its canaries find
-# blocked (reality, xhttp, mkcp, hysteria2; dotdash-manager sets it), which devices then
-# don't get through it; its CDN links stay, but for a cdn:<name> it names, a
-# CDN in front that gets nothing through, whose links go. split: its canaries got REALITY
-# through only with its hello split into TLS records (dotdash-manager sets it):
-# the Xray config devices get keeps a REALITY outbound through it, split, even
-# with off=reality, which share links can't carry. name= (a line of before):
-# the operator's label for the relay (its name parameter), which its links
-# carry in place of "relay <n>"; one an earlier relay took, or a relay/1
-# line's, is left out, so names stay unique.
-# standby: devices hold the relay's links but use them only when every other
-# fails, and don't check them meanwhile, so the relay carries nothing while
-# the rest get through: its share links come last, and in the Xray config its
-# outbounds come first, outside the dotdash- tags the balancer and the checks
-# take, where Xray sends what the balancer can't place.
+# which it derives the relay's id. Blank lines and "#" comments are not
+# relays; any other line, such as one of 0.18, is refused. xhttp=: the site
+# is the relay's own, which fetches subscriptions from here and routes XHTTP
+# on that path to the relay's Xray. kcp=: the relay serves mKCP on that UDP
+# port too, with the opener <open> (quic) if it names one. hy2=: an own-site
+# relay serves Hysteria2 on that UDP port, under its site's certificate.
+# cdn=: local CDNs front the relay's own site, as cdn_hosts fronts this
+# server's; they need its XHTTP path. cdnpath=: the relay serves CDNs on a
+# path of its own, disguised for a CDN (its CDN inbound), which its CDN links
+# then take, so a CDN never learns the path devices reach the relay by
+# directly; without it they take that one, plain. cdn-only: devices get the
+# relay's CDN links alone, so its own address reaches none of them.
 # origin=: the names of a rented CDN that ends TLS at its edge and fetches
 # the relay in plain HTTP through its door (the relay's http-origin profile),
 # on the CDN path: more of its CDN hosts, whose links upload in 4 KiB GETs.
 # A name may carry a path, which its links take in place of the CDN path: a
 # gateway's own, which it turns back into the relay's on the way.
+# What this server decides about a relay is relay_flags', by its name, one
+# "<name> <flag>..." line per relay. off=: the paths its canaries find
+# blocked (reality, xhttp, mkcp, hysteria2; dotdash-manager sets it), which
+# devices then don't get through it; its CDN links stay, but for a
+# cdn:<name> it names, a CDN in front that gets nothing through, whose links
+# go. split: its canaries got REALITY through only with its hello split into
+# TLS records (dotdash-manager sets it): the Xray config devices get keeps a
+# REALITY outbound through it, split, even with off=reality, which share
+# links can't carry. standby: devices hold the relay's links but use them
+# only when every other fails, and don't check them meanwhile, so the relay
+# carries nothing while the rest get through: its share links come last, and
+# in the Xray config its outbounds come first, outside the dotdash- tags the
+# balancer and the checks take, where Xray sends what the balancer can't
+# place.
 # Each becomes a row of the columns in cols, "-" for a field it lacks: kp, kh,
 # ks and ko kcp='s port, header, seed and opener; d its CDN hosts, the
 # origin's among them, but those off= takes, comma-separated, which pick then
-# cuts down to a device's, and dall all of them; rn its route, which its links are named by;
-# or its origin hosts. awk reads $2 the site, $6 own-site ("-" with every
-# path off), $13 cdn-only, $17 the route, $19 standby and $21 all the CDN
-# hosts.
+# cuts down to a device's, and dall all of them; rn its name, which its links
+# are named by; or its origin hosts. awk reads $2 the site, $6 own-site ("-"
+# with every path off), $13 cdn-only, $17 the name, $19 standby and $21 all
+# the CDN hosts.
 cols='h s k i e o p kp kh ks ko d only off sp hy rn cp sb or dall'
 # fronts_ok <list>: whether it is "<host>[/<path>]", comma-separated.
 fronts_ok() {
@@ -180,62 +172,51 @@ flags_of() {
     if ($i == "standby" || $i == "split" || $i ~ /^off=[A-Za-z0-9.:,-]+$/) printf "%s ", $i }'
 }
 $relays_param && warn "relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays"
-# The relay/1 lines' names, lower-cased, which a line of before's name= may
-# not take; and the devices' names, lower-cased, as the image refuses a relay
-# whose client name, relay-<name>, is a device's.
-v1_names=$(printf '%s\n' "${RELAYS:-}" | awk '$1 == "relay/1" && NF >= 8 { print tolower($2) }')
+# The devices' names, lower-cased, as the image refuses a relay whose client
+# name, relay-<name>, is a device's.
 device_names=$(awk '$1 !~ /^#/ && NF > 1 { print tolower($2) }' /run/secrets/vless_clients)
 # shellcheck disable=SC2030 # its columns, which the readers of the rows name too
 all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line; do
   n=$((n + 1))
   case $line in '' | '#'*) continue ;; esac
-  c=- d=- only=- x=- sp=- hy=- nm=- cp=- sb=- or=- rest= v1=false xp=
   # shellcheck disable=SC2086 # one field per word
   set -- $line
-  if [ "$1" = relay/1 ]; then
-    v1=true
-    if [ $# -lt 8 ]; then
-      echo "relays: line $n: a relay/1 line starts with 8 fields, relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>; left out" >&2
-      continue
-    fi
-    nm=$2 nonce=$3 rest="$4 $5 $6 $7 $8"
-    shift 8
-    line=$*
+  if [ "$1" != relay/1 ]; then
+    echo "relays: line $n: not a relay/1 line, and lines of 0.18 aren't read any more: replace it with the relay/1 line its relay-entry prints once the relay runs 0.19 or later; left out" >&2
+    continue
   fi
-  for f in $line; do
+  if [ $# -lt 8 ]; then
+    echo "relays: line $n: a relay/1 line starts with 8 fields, relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>; left out" >&2
+    continue
+  fi
+  c=- d=- only=- x=- sp=- hy=- cp=- sb=- or=- p=
+  nm=$2 nonce=$3 rest="$4 $5 $6 $7 $8"
+  shift 8
+  for f in "$@"; do
     case $f in kcp=*) c=${f#kcp=} ;; hy2=*) hy=${f#hy2=} ;; cdn=*) d=${f#cdn=} ;; cdnpath=*) cp=${f#cdnpath=} ;; origin=*) or=${f#origin=} ;; cdn-only) only=cdn-only ;;
-      xhttp=*) if $v1; then xp=${f#xhttp=}; else warn "relays: line $n: no field is named xhttp=; ignored"; fi ;;
-      off=* | split | standby) if $v1; then warn "relays: line $n: ${f%%=*} goes in relay_flags for a relay/1 line; ignored"
-        else case $f in off=*) x=${f#off=} ;; split) sp='split' ;; standby) sb=standby ;; esac; fi ;;
-      name=*) if $v1; then warn "relays: line $n: a relay/1 line's name is its second field; name= ignored"; else nm=${f#name=}; fi ;;
+      xhttp=*) p=${f#xhttp=} ;;
+      off=* | split | standby) warn "relays: line $n: ${f%%=*} goes in relay_flags for a relay/1 line; ignored" ;;
       # No other field holds "=": a typo, such as cdn_path=, would drop a transport unsaid.
       *=*) case ${f%%=*} in *[!A-Za-z0-9_-]*) k='?' ;; *) k=${f%%=*} ;; esac
         warn "relays: line $n: no field is named $k=; ignored" ;;
-      *) if $v1; then warn "relays: line $n: a word that is no field of a relay/1 line; ignored"; else rest="$rest $f"; fi ;; esac
+      *) warn "relays: line $n: a word that is no field of a relay/1 line; ignored" ;; esac
   done
-  [ -z "$xp" ] || rest="$rest own-site $xp"
-  # relay_flags, by its name, beside what a line of before carries itself.
-  [ "$nm" = - ] || for f in $(flags_of "$nm"); do
+  # relay_flags, by its name.
+  for f in $(flags_of "$nm"); do
     case $f in off=*) x=${x#-}; x=${x:+$x,}${f#off=} ;; split) sp='split' ;; standby) sb=standby ;; esac
   done
+  # $1 to $5 from here: its host, site, public key, short id and encryption.
   # shellcheck disable=SC2086 # one field per word
   set -- $rest
-  [ -n "${5:-}" ] || continue
   # Each field Xray or a link reads: one that could close its string, or that
   # a device's Xray would refuse along with its whole config, leaves the line
   # out, so a tampered line can neither rewrite nor break every device's.
-  # Checked last to first, so the first bad one is named. A relay/1 line's,
-  # as the image checks them (xray.json.tmpl), which refuses the whole config
-  # over one.
+  # Checked last to first, so the first bad one is named, as the image checks
+  # them (xray.json.tmpl), which refuses the whole config over one.
   why=
-  if [ "${6:-}" = own-site ]; then
-    xp=${7:-}
-    if $v1; then
-      case $xp in '' | *[!A-Za-z0-9._~-]*) why='xhttp= path' ;; esac
-      [ ${#xp} -le 128 ] || why='xhttp= path'
-    else
-      case $xp in *[!0-9a-f]*) why='XHTTP path' ;; esac
-    fi
+  if [ -n "$p" ]; then
+    case $p in *[!A-Za-z0-9._~-]*) why='xhttp= path' ;; esac
+    [ ${#p} -le 128 ] || why='xhttp= path'
   fi
   case $5 in none | mlkem768x25519plus.*) ;; *) why=encryption ;; esac
   case $5 in *[!A-Za-z0-9._-]*) why=encryption ;; esac
@@ -243,32 +224,28 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
   [ ${#4} -le 16 ] || why='short id'
   case $3 in *[!A-Za-z0-9_-]*) why='public key' ;; esac
   [ ${#3} = 43 ] || why='public key'
+  # The site is a name, not an address.
   name_ok "$2" || why=site
-  # A relay/1 line's site is a name, not an address.
-  if $v1; then case $2 in *[!0-9.]*) ;; *) why=site ;; esac; fi
+  case $2 in *[!0-9.]*) ;; *) why=site ;; esac
   # The host may be an IPv6 address too.
   name_ok "$1" || case $1 in *:*:*) case $1 in *[!0-9A-Fa-f:.]*) why=host ;; esac ;; *) why=host ;; esac
-  if $v1; then
-    case $nonce in *[!0-9a-f]*) why=nonce ;; esac
-    [ ${#nonce} = 16 ] || why=nonce
-    case $nm in *[!A-Za-z0-9._-]*) why=name ;; esac
-    [ ${#nm} -le 24 ] || why=name
-  fi
+  case $nonce in *[!0-9a-f]*) why=nonce ;; esac
+  [ ${#nonce} = 16 ] || why=nonce
+  case $nm in *[!A-Za-z0-9._-]*) why=name ;; esac
+  [ ${#nm} -le 24 ] || why=name
   if [ -n "$why" ]; then
     echo "relays: line $n: its $why is malformed; left out" >&2
     continue
   fi
-  if $v1; then
-    lc=$(printf '%s' "$nm" | tr '[:upper:]' '[:lower:]')
-    case " $seen " in *" $lc "*)
-      echo "relays: line $n: its name is an earlier relay/1 line's, ignoring case; left out" >&2
-      continue ;;
-    esac
-    seen="$seen $lc"
-    if printf '%s\n' "$device_names" | grep -qxF "relay-$lc"; then
-      echo "relays: line $n: a device in vless_clients is named relay-$nm, as $nm comes in; left out" >&2
-      continue
-    fi
+  lc=$(printf '%s' "$nm" | tr '[:upper:]' '[:lower:]')
+  case " $seen " in *" $lc "*)
+    echo "relays: line $n: its name is an earlier relay/1 line's, ignoring case; left out" >&2
+    continue ;;
+  esac
+  seen="$seen $lc"
+  if printf '%s\n' "$device_names" | grep -qxF "relay-$lc"; then
+    echo "relays: line $n: a device in vless_clients is named relay-$nm, as $nm comes in; left out" >&2
+    continue
   fi
   # kcp=<port>,<header>,<seed>[,quic], whole, in its parts.
   kp=- kh=- ks=- ko=-
@@ -282,8 +259,8 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
       echo "relays: line $n: the kcp= field of $1 is not <port>,<header>,<seed>[,<open>]; no mKCP link through it" >&2
       kp=-; } ;;
   esac
-  o=${6:-} p=${7:-}
-  if [ "$o" != own-site ]; then o='' p=''; fi
+  o=
+  [ -z "$p" ] || o='own-site'
   case $hy in
     -) ;;
     *) if ! port_ok "$hy"; then echo "relays: line $n: the hy2= field of $1 is not a port; no Hysteria2 link through it" >&2; hy=-
@@ -311,8 +288,6 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
        elif [ "$d" = - ]; then d=$or
        else d="$d,$or"; fi ;;
   esac
-  case $x in *[!A-Za-z0-9.:,-]*) echo "relays: line $n: the off= field of $1 is not <path>[,<path>]; ignored" >&2; x=- ;; esac
-  case ,$x, in ,-, | ,,) x=- ;; esac
   case ,$x, in *,mkcp,*) kp=- ;; esac
   case ,$x, in *,hysteria2,*) hy=- ;; esac
   for y in $(printf '%s' "$x" | tr ',' ' '); do
@@ -334,22 +309,6 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
     echo "relays: line $n: $1 is cdn-only but has no CDN link; left out" >&2
     continue
   fi
-  $v1 || case $nm in
-    -) ;;
-    '' | ?????????????????????????* | *[!A-Za-z0-9._-]*)
-      warn "relays: line $n: the name= field of $1 is not 1 to 24 letters, digits, dots, dashes or underscores; it goes by its number"
-      nm=- ;;
-    *) if printf '%s\n' "$v1_names" | grep -qxF "$(printf '%s' "$nm" | tr '[:upper:]' '[:lower:]')"; then
-        warn "relays: line $n: $1 is named $nm, as a relay/1 line is; it goes by its number"
-        nm=-
-      else case " ${taken:-} " in *" $nm "*)
-        warn "relays: line $n: $1 is named $nm, as an earlier relay is; it goes by its number"
-        nm=- ;;
-      esac; fi ;;
-  esac
-  taken="${taken:-} $nm"
-  # A line of before is read by this release alone: --check says so.
-  $v1 || ! $check || warn "relays: line $n: $1's line is of 0.18, which the next release won't read: replace it with the relay/1 line its relay-entry prints once the relay is updated"
   # Every path of it off (a burnt relay, or a spare held back, which
   # dotdash-manager keeps in relays so its id here stands): no subscription
   # URL through it either, so its address reaches no device. o is read for
@@ -361,10 +320,6 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
   ! $dark || o=
   echo "$1 $2 $3 $4 $5 ${o:--} ${p:--} $kp $kh $ks $ko $d $only $x $sp $hy $nm $cp $sb $or $dall"
 done)
-# A relay's route, unnamed: "relay", numbered where there are several by its
-# place among the lines (a host's first), the same on every device.
-[ -z "$all_relays" ] || all_relays=$(printf '%s\n' "$all_relays" | awk '{ r[NR] = $0; if (!($1 in at)) at[$1] = NR }
-  END { for (n = 1; n <= NR; n++) { $0 = r[n]; if ($17 == "-") $17 = (NR > 1 ? "relay%20" at[$1] : "relay"); print } }')
 
 # The local CDNs in front of this server (the cdn_hosts parameter), each
 # fronting https://${DOMAIN}, and the path they fetch XHTTP by, to its CDN
@@ -424,10 +379,11 @@ printf '%s\n' "${POOLS:-}" | sed 's/#.*//' | awk 'NF > 1 { for (i = 2; i <= NF; 
   printf '%s\n%s\n%s\n' "$names" "$all_cdns" "$relay_names" | grep -qxF -- "$m" ||
     warn "pools: line $n: $m is no device name, relay host or CDN host"
 done
-# A relay_flags line that names no relay, or a word that is no flag, costs
-# devices nothing: said. A malformed off= leaves the paths it names open.
+# A relay_flags line that names no relay/1 line, or a word that is no flag,
+# costs devices nothing: said. A malformed off= leaves the paths it names
+# open. A cdn-only relay whose CDNs off= all takes is named, though left out.
 printf '%s\n' "${RELAY_FLAGS:-}" | sed 's/#.*//' | awk 'NF { print NR, $0 }' | { set -f; while read -r n r rest; do
-  printf '%s\n' "$all_relays" | awk -v r="$r" '$17 == r { f = 1 } END { exit !f }' ||
+  printf '%s\n' "${RELAYS:-}" | awk -v r="$r" '$1 == "relay/1" && $2 == r { f = 1 } END { exit !f }' ||
     warn "relay_flags: line $n: no relay in relays is named $r"
   for w in $rest; do
     case $w in
@@ -437,11 +393,13 @@ printf '%s\n' "${RELAY_FLAGS:-}" | sed 's/#.*//' | awk 'NF { print NR, $0 }' | {
     esac
   done
 done; }
-# A relay/1 line's relay comes in by its derived id, so a client named as it
-# is is likely its client of 0.18, left in vless_clients: --check says so.
+# A relay comes in by the id derived for its relay/1 line, so a client named
+# as it is is likely the client it came in on before it had one, left in
+# vless_clients: a credential no one needs, and in every relay's device list.
+# --check says so.
 ! $check || printf '%s\n' "$names" | while read -r m; do
-  [ -n "$m" ] && printf '%s\n' "$v1_names" | grep -qxF "$(printf '%s' "$m" | tr '[:upper:]' '[:lower:]')" || continue
-  warn "vless_clients: $m is named as a relay/1 line's relay, which comes in by its derived id: if it is that relay's client of 0.18, delete it"
+  [ -n "$m" ] && printf '%s\n' "$all_relays" | awk '{ print tolower($17) }' | grep -qxF "$(printf '%s' "$m" | tr '[:upper:]' '[:lower:]')" || continue
+  warn "vless_clients: $m is named as a relay/1 line's relay, which comes in by its derived id: if it is that relay's old client, delete it"
 done
 # Their edges take GET alone and no request body (some answer 413 to any),
 # so a device uploads in packet-up GETs with the data in headers. The server's
@@ -520,16 +478,15 @@ extra_of() { # <host>: its cdn_extra object in ex, for a link in exu; empty for 
 # flagged no less often (neither was, by nDPI or the lab's classifier) and
 # loaded pages up to an eighth slower.
 # Each link is named "<route> · <transport>": the route this server group's
-# name (the name parameter), or "server" without one, a relay's name or
-# "relay", and the transport reality, xhttp, kcp, hy2, or "cdn" for
-# XHTTP through a CDN, in front of this server or of the relay. The device's
-# own name is left out: its subscription is its own. Each is numbered only
-# where there are several: "<name> <n>" with several servers, "relay <n>" with
-# several unnamed relays lines, "cdn <n>" with several cdn_hosts or several cdn= hosts
-# on the relay. The numbers are a server's place in servers, a relay's among
-# the relays lines, and a CDN's in cdn_hosts or among its relay's cdn= hosts:
-# the same on every device, whichever of them its pools give it, and no host
-# name shows in the app.
+# name (the name parameter), or "server" without one, or a relay's name, and
+# the transport reality, xhttp, kcp, hy2, or "cdn" for XHTTP through a CDN,
+# in front of this server or of the relay. The device's own name is left out:
+# its subscription is its own. Each is numbered only where there are several:
+# "<name> <n>" with several servers, "cdn <n>" with several cdn_hosts or
+# several cdn= hosts on the relay. The numbers are a server's place in
+# servers and a CDN's in cdn_hosts or among its relay's cdn= hosts: the same
+# on every device, whichever of them its pools give it, and no host name
+# shows in the app.
 sep='%20%C2%B7%20'
 own_route=server
 [ "$group" = none ] || own_route=$group
