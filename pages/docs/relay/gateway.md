@@ -80,7 +80,9 @@ serve is refused at Y, and X shows it `down`.
 Every group's `server/1` line, each a way into that group's servers and exit;
 the relay's keys; and, while it runs, every group's device ids, which it
 holds in memory alone. The `servers` secret is on disk, encrypted to the
-machine's own identity on the same disk. Delete the relay's line from each
+machine's own identity on the same disk. Its logs hold every SSH login's
+source address, unless you come in through a jump host
+([What every machine needs](../index.md#what-every-machine-needs)). Delete the relay's line from each
 server's `relays` to cut it off; a new `relay_seed` on a group cuts off every
 relay of that group.
 

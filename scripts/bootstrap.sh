@@ -5,7 +5,10 @@
 # nothing that is already done.
 #
 #   curl -fsSLO https://morzecrew.github.io/dotdash/bootstrap.sh
-#   less bootstrap.sh && sudo bash bootstrap.sh
+#   less bootstrap.sh && sudo bash bootstrap.sh [--volatile-logs]
+#
+# --volatile-logs keeps the system journal in memory alone, so a machine
+# powered off keeps none of it, SSH logins' addresses included.
 #
 # The site serves the copy from the newest release (docs-release.yml).
 #
@@ -40,6 +43,14 @@ die() {
 	printf 'bootstrap: %s\n' "$*" >&2
 	exit 1
 }
+
+volatile=false
+for a in "$@"; do
+	case ${a} in
+	--volatile-logs) volatile=true ;;
+	*) die "unknown option ${a}: the one option is --volatile-logs" ;;
+	esac
+done
 
 [ "$(id -u)" -eq 0 ] || die "run it as root: sudo bash $0"
 # shellcheck source=/dev/null
@@ -128,6 +139,19 @@ EOF
 	else
 		say "SSH: no authorized key on this machine, so password login stays on; add one and run this again"
 	fi
+fi
+
+if ${volatile}; then
+	say "the journal: in memory alone"
+	install -d /etc/systemd/journald.conf.d
+	cat >/etc/systemd/journald.conf.d/10-dotdash.conf <<'EOF'
+# bootstrap.sh --volatile-logs: the journal in memory alone, at most 64 MB.
+# What is already in /var/log/journal stays until it is deleted.
+[Journal]
+Storage=volatile
+RuntimeMaxUse=64M
+EOF
+	systemctl restart systemd-journald
 fi
 
 say "done: $(docker --version | cut -d, -f1), compose $(docker compose version --short), $(sops --version | head -1), $(morzer --version)"

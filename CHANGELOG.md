@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `bootstrap.sh --volatile-logs` keeps the system journal in memory alone, so a machine powered off keeps none of it, SSH logins' addresses included. The docs also say to come in through a jump host, which keeps your address out of the login records.
+
 - The manager's roster takes a relay's own `off` paths, `split` and `ipv6` in its `[[relay]]`. The servers' `relay_flags` get the first two beside what canaries find, so a flag set by hand outlasts `sync`, and the relay's `ipv6` wins over the roster's.
 
 ### Changed

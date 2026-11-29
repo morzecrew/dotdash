@@ -37,6 +37,20 @@ less bootstrap.sh && sudo bash bootstrap.sh
 Installing morzer by hand: `install.sh --dir /usr/local/bin`. `sudo` and
 morzer's timers don't look in `~/.local/bin`.
 
+What a machine writes to disk is what a seized one gives away. Two habits keep
+your own address out of it:
+
+- **SSH through a jump host** (`ssh -J <jump> root@<machine>`), and run
+  `dotdash-manager join`'s `| ssh … sh` the same way, never from the manager's own
+  address. Every login's source address goes into the machine's login records
+  (`last`) and its auth log.
+- **`--volatile-logs`** keeps the system journal in memory alone, at most
+  64 MB: `sudo bash bootstrap.sh --volatile-logs`, on a new machine or run
+  again on one. A machine powered off then keeps none of it; debugging after a
+  reboot has nothing to read either. The journal already on disk stays until
+  you delete `/var/log/journal`, and an rsyslog's `/var/log/auth.log`, where
+  the distribution runs one, is unchanged.
+
 Every bundle ships the key it is signed with: `morzer init` prints it,
 trusts it, and requires every later release to be signed by it.
 
