@@ -7,8 +7,10 @@
 # - REALITY's target is Caddy, under the relay's domain, and relay-entry names
 #   that domain as the site;
 # - a probe without the key gets the relay's own certificate for that name and
-#   the bundled page, titled with it; port 80 redirects there, naming no
-#   server; the facts carry the days that certificate has left;
+#   the bundled page, titled with it, and none for a made-up name under the
+#   relay's parent, or no name: the handshake is refused (caddy/start.sh);
+#   port 80 redirects there, naming no server; the facts carry the days that
+#   certificate has left;
 # - a device whose link names the domain gets out through the relay, and
 #   doctor passes, the cover-site check included;
 # - a device's subscription goes on to its server group through the relay's
@@ -76,7 +78,13 @@ san=$(openssl s_client -connect 127.0.0.1:443 -servername "${domain}" </dev/null
 grep -q "DNS:${domain}" <<<"${san}" || die "a probe did not get a certificate for ${domain}: ${san:-none}"
 page=$(curl -sk --max-time 10 --resolve "${domain}:443:127.0.0.1" "https://${domain}/" || true)
 grep -q "<title>${domain}</title>" <<<"${page}" || die "a probe did not get the bundled page titled ${domain}"
-echo "${0##*/}: a probe without the key gets the relay's own certificate and page"
+for sni in "-servername $(random | cut -c1-10).${domain#*.}" -noservername; do
+  # shellcheck disable=SC2086 # the option and its value
+  out=$(openssl s_client -connect 127.0.0.1:443 ${sni} </dev/null 2>&1 || true)
+  ! openssl x509 -noout <<<"${out}" 2>/dev/null || die "a probe with ${sni} got a certificate"
+  grep -q 'alert' <<<"${out}" || die "a probe with ${sni} got no TLS alert: $(tail -n 3 <<<"${out}")"
+done
+echo "${0##*/}: a probe without the key gets the relay's own certificate and page, and none under any other name"
 # Port 80 redirects to HTTPS as Caddy would, and names no server, as 443.
 head=$(curl -sI --max-time 10 -H "Host: ${domain}" http://127.0.0.1/x?y || true)
 grep -q '^HTTP/1.1 308' <<<"${head}" || die "port 80 did not redirect: ${head}"
@@ -114,7 +122,8 @@ for _ in $(seq 20); do [ "$(site "${domain}" "/${token}")" = $'subscription of p
 # whose prefix a group has but whose server lacks it (its 404).
 [ "$(site "${domain}" "/${token}" -H 'X-Forwarded-For: 203.0.113.9')" = "${cover}" ] ||
   die "a subscription request a CDN marks as passed on did not get the relay's site"
-[ "$(site cdn-b.test "/${token}")" = "${cover}" ] || die "a subscription request under another name than the relay's domain did not get the relay's site"
+[ "$(site "${domain}" "/${token}" -H 'Host: cdn-b.test')" = "${cover}" ] ||
+  die "a subscription request under another name than the relay's domain did not get the relay's site"
 [ "$(site "${domain}" "/0123456789ab${token:12}")" = "${cover}" ] || die "a token no group has did not get the relay's site"
 [ "$(site "${domain}" "/${token:0:12}00000000000000000000")" = "${cover}" ] || die "a token its server lacks did not get the relay's site"
 [[ $(entry) == *" xhttp="* ]] || die "relay-entry's line carries no xhttp= under own-site: $(entry | cut -d' ' -f1-5)"
@@ -161,8 +170,8 @@ sudo docker run -d --name relay-rig-xhttp --network host -v /rig/relay/xhttp:/et
 gets_out 18084 || die "a device shaped for a CDN did not get out behind the relay's site: $(sudo docker logs relay-rig-xhttp 2>&1 | tail -2)"
 sudo docker rm -f relay-rig-xhttp >/dev/null
 # A CDN on its defaults sends its own name as SNI and Host: the site
-# answers under any name, with the relay's certificate (fallback_sni),
-# which the device checks against the relay's domain.
+# answers under a name in cdn_hosts, with the relay's certificate
+# (fallback_sni), which the device checks against the relay's domain.
 jq '.outbounds[0].streamSettings |= (.tlsSettings.serverName = "cdn-b.test"
     | .tlsSettings.verifyPeerCertByName = "'"${domain}"'" | .xhttpSettings.host = "cdn-b.test")' \
   /rig/relay/xhttp/config.json >/rig/relay/xhttp/cdn.json

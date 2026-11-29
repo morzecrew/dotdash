@@ -16,6 +16,15 @@ services:
       caddy:
         condition: service_started
 
+  # The relay's domain names Caddy on Xray's network: the masquerade, the site
+  # Hysteria2 serves whoever brings no login, asks for it there
+  # (xray.json.tmpl), with the domain as its SNI, one of the names Caddy
+  # completes TLS for (caddy/start.sh).
+  caddy:
+    networks:
+      default:
+        aliases: ["${DOTDASH_RELAY_DOMAIN:?the own-site profile needs a domain}"]
+
   # Set under this profile only: with it, relay-entry ends the line with the
   # relay's Hysteria2 port.
   relay-entry:

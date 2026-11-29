@@ -190,11 +190,13 @@ parameters:
     type: string
     default: none
     description: "The address devices reach this relay at, its IP without a domain, for relay-entry and facts; none takes the relay's domain under own-site"
-  # No services: relay-entry and facts, tasks, are all that read it.
+  # Caddy completes TLS for these names (caddy/start.sh); relay-entry and
+  # facts, tasks, read it too.
   cdn_hosts:
     type: string
     default: none
-    description: "With the own-site profile, the names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. none for none"
+    description: "With the own-site profile, the names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none"
+    services: [caddy]
   # No services: relay-entry and facts, tasks, are all that read it.
   cdn_only:
     type: bool

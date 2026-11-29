@@ -115,7 +115,15 @@ for internal, and with acme-dns the wildcard over the domain's parent
     over HTTP/3, no stateless resets, a silent connection given up after 15 s
     (devices' keepalives hold a healthy one), and BBR. The site gets the Host
     the visitor sent, as over TCP, not caddy:443 (rewriteHost), so a cover
-    app's redirects and cookies name the relay's domain alike. */}}
+    app's redirects and cookies name the relay's domain alike; the masquerade
+    asks for the domain, which names Caddy on this network
+    (compose/hysteria2.yaml), so its SNI is one Caddy completes TLS for. A
+    handshake under a name the certificate doesn't cover, or none (Let's
+    Encrypt's carries a common name; Caddy's own CA leaves it empty, which
+    Xray takes for an empty SNI), is refused (rejectUnknownSni), as Caddy
+    refuses one over TCP (caddy/start.sh); under acme-dns every name under
+    the parent is still covered, since Xray matches the SNI against the
+    certificate alone. */}}
     {
       "tag": "devices-hy2",
       "listen": "0.0.0.0",
@@ -125,11 +133,11 @@ for internal, and with acme-dns the wildcard over the domain's parent
       "streamSettings": {
         "network": "hysteria",
         "security": "tls",
-        "tlsSettings": {"alpn": ["h3"], "certificates": [{
+        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [{
           "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
           "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}]},
         "hysteriaSettings": {"version": 2, "udpIdleTimeout": 60,
-          "masquerade": {"type": "proxy", "url": "https://caddy:443", "rewriteHost": false, "insecure": true}},
+          "masquerade": {"type": "proxy", "url": "https://{{ $site }}:443", "rewriteHost": false, "insecure": true}},
         "finalmask": {"quicParams": {"disableStatelessReset": true, "maxIdleTimeout": 15, "congestion": "bbr"}}
       }
     }

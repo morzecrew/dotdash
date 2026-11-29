@@ -12,6 +12,14 @@ A wildcard certificate names only the parent: `*.s.example.net` for
 `x7k2.s.example.net`. The machine's own name stays out of the logs, and
 nothing there points to `x7k2`.
 
+The machine completes TLS for its own name and its CDN names (`cdn_hosts`)
+alone. A handshake under any other name, a made-up one under the parent
+included, or under none, is refused before any certificate, so a scan with a
+name taken from the logs finds no machine under the parent.
+[Hysteria2](hysteria2.md) is the exception: Xray checks the name against the
+certificate alone, so under the wildcard it answers every name under the
+parent, though still none outside it.
+
 A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
 that check to an [acme-dns](https://github.com/joohoi/acme-dns) server through
 one CNAME, so it works wherever your DNS is hosted. The credential each machine

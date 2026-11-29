@@ -20,8 +20,15 @@ services:
       caddy:
         condition: service_started
 
+  # The domain names Caddy on backend, the network it shares with Xray
+  # alone: the masquerade, the site Hysteria2 serves whoever brings no login,
+  # asks for it there (xray.json.tmpl), with the domain as its SNI, one of the
+  # names Caddy completes TLS for (caddy/start.sh).
   caddy:
     depends_on: !reset {}
+    networks:
+      backend:
+        aliases: ["${DOTDASH_DOMAIN:?install with --domain}"]
 
   # Set under this profile only, as kcp_port is: with it, client-config
   # prints the Hysteria2 link, and the subscriptions carry it.

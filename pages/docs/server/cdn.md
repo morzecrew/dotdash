@@ -16,7 +16,8 @@ CDN fetches from `https://example.com`.
 
 1. **At the CDN**, create a resource with this server as its origin:
    - origin `https://example.com`. The `Host` header can stay at the
-     CDN's default: this server answers under any name. If the CDN checks
+     CDN's default: this server answers under any name. As SNI, though, it
+     takes `example.com` or a name in `cdn_hosts` alone. If the CDN checks
      the origin's certificate against a name of its own and fails, have it
      send `example.com` as the `Host`, or as the origin's name;
    - no caching, and HTTP/2 towards devices if it is offered;
@@ -86,8 +87,9 @@ Some CDNs strip such headers, even ones you add. A relay serves subscriptions
 under its own domain alone, the name devices ask by, so in front of a relay
 have the CDN send any other name as `Host`: its own name, or its default. A
 CDN that checks the origin's certificate against that name then can't reach
-the relay; with a [wildcard](certificates.md) on the relay, send another name
-under it. Then check:
+the relay; with a [wildcard](certificates.md) on the relay, have devices reach
+the CDN by a name under it, in the relay's `cdn_hosts`, and send that. Then
+check:
 
 ```sh
 sudo morzer task run cdn-check --output

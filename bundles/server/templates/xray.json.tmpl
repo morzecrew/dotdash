@@ -350,15 +350,23 @@ early; no field holds one. */ -}}
       "streamSettings": {
         "network": "hysteria",
         "security": "tls",
-        "tlsSettings": {"alpn": ["h3"], "certificates": [{
+        {{- /* rejectUnknownSni: a handshake under a name the certificate doesn't
+        cover, or under none (Let's Encrypt's carries a common name; Caddy's
+        own CA leaves it empty, which Xray takes for an empty SNI), is
+        refused, as Caddy refuses one over TCP (caddy/start.sh). Under
+        acme-dns every name under the parent is still covered: Xray matches
+        the SNI against the certificate alone. */}}
+        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [{
           "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
           "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}]},
         {{- /* The masquerade passes the visitor's own Host on to Caddy, as REALITY
         does: with rewriteHost, Xray's reverse proxy sent caddy:443 in its
         place, so the cover site's redirects and cookies over HTTP/3 named
-        caddy where over TCP they name the domain. */}}
+        caddy where over TCP they name the domain. It asks for the domain,
+        which names Caddy on backend (compose/hysteria2.yaml), so its SNI is
+        one Caddy completes TLS for. */}}
         "hysteriaSettings": {"version": 2, "udpIdleTimeout": 60,
-          "masquerade": {"type": "proxy", "url": "https://caddy:443", "rewriteHost": false, "insecure": true}},
+          "masquerade": {"type": "proxy", "url": "https://{{ $domain }}:443", "rewriteHost": false, "insecure": true}},
         {{- /* No stateless resets: Caddy's QUIC sends none, so a prober's stray
         packet to UDP 443 got an answer from Hysteria2 that the site's own
         HTTP/3 never gives (dotdash-lab #46). A device whose connection the

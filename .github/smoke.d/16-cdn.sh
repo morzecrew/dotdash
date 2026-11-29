@@ -8,7 +8,8 @@
 # - a client built from the config's CDN outbound, pointed at the server, gets
 #   through, so the server reads uploads placed so, and the outbound works;
 # - so does one for a CDN under a name of its own, sent as SNI and Host, as a
-#   CDN on its defaults sends it: the server's site answers under any name;
+#   CDN on its defaults sends it: the server's site completes TLS for a name
+#   in cdn_hosts, and answers under any Host;
 # - with cdn_hosts back to none, no CDN link is printed.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -57,9 +58,9 @@ got=$(curl -fsS --max-time 30 --socks5-hostname 127.0.0.1:11098 -H "X-Pad: ${pad
 echo "${0##*/}: uploads of full 8 KiB posts get through, headers of 11 KB and more"
 
 # A CDN on its defaults passes the device's name on as Host, and maybe as SNI:
-# cdn.test, a name the server has no certificate for, gets this domain's
-# (fallback_sni), which the client checks against dotdash.test, as a CDN
-# that checks the origin does.
+# cdn.test, in cdn_hosts but a name the server has no certificate for, gets
+# this domain's (fallback_sni), which the client checks against dotdash.test,
+# as a CDN that checks the origin does.
 sudo morzer config set cdn_hosts=cdn.test >/dev/null || die "could not set cdn_hosts"
 out=$(sudo morzer task run client-config --output -- --full)
 outbound=$(awk '/^Xray client config/{on=1} on && /^\{$/{p=1} p{print} p && /^\}$/{exit}' <<<"${out}" |

@@ -248,8 +248,8 @@ parameters:
   cdn_hosts:
     type: string
     default: none
-    description: "Local CDN names devices reach this server through, comma-separated, each fronting https://<domain> as its origin; client-config and the subscriptions add an XHTTP link through each, shaped for such CDNs: packet-up, uploads by GET with the data in headers. none for none"
-    services: [subscription]
+    description: "Local CDN names devices reach this server through, comma-separated, each fronting https://<domain> as its origin; client-config and the subscriptions add an XHTTP link through each, shaped for such CDNs: packet-up, uploads by GET with the data in headers. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none"
+    services: [subscription, caddy]
   cdn_extra:
     type: text
     default: none

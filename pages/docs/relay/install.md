@@ -34,7 +34,8 @@ address agree, as they do for any real site. It needs:
   different domain, or `*.r.example.net` beside the servers' `*.s.example.net`):
   a relay's name then tells nothing about the servers, and with a
   [wildcard certificate](../server/certificates.md) its own name stays out of
-  the certificate logs;
+  the certificate logs. The site completes TLS for that name and its CDN
+  names alone, so a scan with a made-up name under the parent finds nothing;
 - port 80 open as well as 443, for the certificate;
 - in step 2, `--domain relay.example.net --profile own-site` in place of
   `--set site=…`.

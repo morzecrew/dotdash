@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Relays no longer get devices' names: servers list each device to them by a pseudonym derived from `relay_seed`, so a seized relay holds no name. The servers' new `device-pseudonyms` task and the manager map them back. A relay's Xray restarts once, at its first list after the update, if a device is connected.
 
+- Servers and own-site relays completed TLS under their wildcard for any name under its parent, so one scan with a made-up name found every machine there. Caddy now does so for the domain and `cdn_hosts` alone; Hysteria2 refuses names its certificate doesn't cover, though a wildcard covers the whole parent.
+
 ## [0.21.0] - 2026-11-29
 
 ### Changed

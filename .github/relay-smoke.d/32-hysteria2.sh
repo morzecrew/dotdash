@@ -8,7 +8,10 @@
 # - under own-site,hysteria2, relay-entry ends the line with hy2=443, says how
 #   a canary checks it, and the facts carry the port;
 # - a listed device logging in with its id, trusting the site's CA, gets out
-#   through the relay and the stand-in server; one with another login does not;
+#   through the relay and the stand-in server; one with another login does not,
+#   nor one sending a made-up name under the relay's parent as SNI, which the
+#   inbound refuses (rejectUnknownSni); the masquerade's way to the site works,
+#   the domain naming Caddy on Xray's network;
 # - dropping the profile shuts the port, and the line loses the field.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -19,21 +22,24 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 set_config() { sudo morzer config set "$@" >/dev/null || die "config set $* failed"; }
 restore() {
   sudo morzer config unset installation.profile >/dev/null 2>&1 || true
-  sudo docker rm -f relay-rig-hy2 relay-rig-hy2-wrong >/dev/null 2>&1 || true
+  sudo docker rm -f relay-rig-hy2 relay-rig-hy2-wrong relay-rig-hy2-sni >/dev/null 2>&1 || true
 }
 trap restore EXIT
 
 # Captured, then read: a reader that stops early would kill the task's output.
 entry() { local out; out=$(sudo morzer task run relay-entry --output -- 127.0.0.1); grep -m1 '^relay/1 ' <<<"${out}" || true; }
 ca_dir=/rig/relay/hy2-ca
-device() { # <name> <port> <login>: a Hysteria2 client of the relay, HTTP proxy on 127.0.0.1:<port>
+device() { # <name> <port> <login> [SNI]: a Hysteria2 client of the relay, HTTP proxy on 127.0.0.1:<port>
+  # With an SNI, it sends that one, still taking a certificate for the domain.
   mkdir -p "/rig/relay/$1"
-  jq -n --arg auth "$3" --arg sni "${domain}" --argjson port "$2" '
-    {inbounds: [{listen: "127.0.0.1", port: $port, protocol: "http"}],
+  jq -n --arg auth "$3" --arg sni "${domain}" --argjson port "$2" --arg send "${4:-}" '
+    {log: {loglevel: (if $send == "" then "warning" else "info" end)},
+     inbounds: [{listen: "127.0.0.1", port: $port, protocol: "http"}],
      outbounds: [{protocol: "hysteria", settings: {version: 2, address: "127.0.0.1", port: 443},
        streamSettings: {network: "hysteria", security: "tls",
-         tlsSettings: {serverName: $sni, alpn: ["h3"],
-           certificates: [{usage: "verify", certificateFile: "/ca/root.crt"}]},
+         tlsSettings: ({serverName: (if $send == "" then $sni else $send end), alpn: ["h3"],
+           certificates: [{usage: "verify", certificateFile: "/ca/root.crt"}]}
+           + (if $send == "" then {} else {verifyPeerCertByName: $sni} end)),
          hysteriaSettings: {version: 2, auth: $auth},
          finalmask: {quicParams: {keepAlivePeriod: 10}}}}]}' >"/rig/relay/$1/config.json"
   chmod -R a+rX "/rig/relay/$1"
@@ -74,6 +80,22 @@ device hy2-wrong 18096 "$(cat /proc/sys/kernel/random/uuid)"
 code=$(status 18096 0)
 [ "${code}" != 204 ] || die "a device with another login got through the relay's Hysteria2"
 echo "${0##*/}: a listed device gets out over Hysteria2 through the relay; another login does not"
+# Exact SNI: a made-up name under the relay's parent, with a listed login, is
+# refused before any certificate. No SNI at all isn't tried: Caddy's own CA
+# leaves the certificate's common name empty, which Xray takes as matching a
+# hello without one; Let's Encrypt's carries one.
+device hy2-sni 18097 "$(cat /rig/relay/device)" "$(random | cut -c1-10).${domain#*.}"
+code=$(status 18097 2)
+[ "${code}" != 204 ] || die "a device sending a made-up name under the relay's parent got through its Hysteria2"
+[[ $(sudo docker logs relay-rig-hy2-sni 2>&1) == *'tls: unrecognized name'* ]] ||
+  die "the relay's Hysteria2 did not refuse a made-up name with unrecognized_name: $(sudo docker logs --tail 3 relay-rig-hy2-sni 2>&1)"
+# The masquerade asks for the site by the domain, which names Caddy on Xray's
+# network, as Xray asks.
+caddy=$(service_container caddy)
+code=$(sudo docker run --rm --network "container:$(service_container xray)" --entrypoint curl \
+  "$(sudo docker inspect -f '{{.Config.Image}}' "${caddy}")" -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${domain}/" || true)
+[[ ${code} =~ ^[1-5][0-9][0-9]$ ]] || die "from Xray's network, the site under the relay's domain gave no answer: the masquerade can't reach it"
+echo "${0##*/}: a made-up name under the parent is refused, and the masquerade reaches the site by the domain"
 
 set_config installation.profile=own-site
 [[ $(entry) != *hy2=* ]] || die "relay-entry still prints a hy2= field after dropping the profile"

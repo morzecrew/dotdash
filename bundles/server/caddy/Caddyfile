@@ -41,10 +41,12 @@
 		level ERROR
 	}
 	import issuer-{$CERT_ISSUER}
-	# A CDN in front may send its own name as SNI: answer with this domain's
-	# certificate rather than none. A CDN that checks the origin's certificate
-	# against its own name still fails; tell it to send this domain.
-	fallback_sni {$DOMAIN}
+	# A CDN in front (cdn_hosts) may send its own name as SNI: answer with
+	# the certificate Caddy holds, this domain's or the wildcard (CERT_NAME),
+	# rather than none. A CDN that checks the origin's certificate against its
+	# own name still fails; tell it to send this domain. Any other name, or
+	# none, gets no handshake at all (start.sh).
+	fallback_sni {$CERT_NAME}
 	# The redirect to HTTPS is the http:// site's, for every name.
 	auto_https disable_redirects
 	# On 443, a connection from XRAY_NET, the backend network Caddy shares
