@@ -210,6 +210,12 @@ echo "${0##*/}: cdn_hosts ends the line with cdn=, and a device shaped for a CDN
 # serves the site, sees the visitor's address rather than Xray's (REALITY's
 # PROXY header), and doctor passes.
 caddy=$(service_container caddy)
+# Its site's ports take no Multipath TCP (GODEBUG=multipathtcp=0), as the
+# server's: Go 1.24+ listens with it by default.
+if [ -e /proc/sys/net/mptcp/enabled ] && ss -Mltn >/dev/null 2>&1; then
+  mptcp=$(sudo nsenter -t "$(sudo docker inspect -f '{{.State.Pid}}' "${caddy}")" -n ss -MltnH | grep '^mptcp' || true)
+  [ -z "${mptcp}" ] || die "the relay's Caddy listens with MPTCP: ${mptcp}"
+fi
 network=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "${caddy}" | sed -n 1p)
 sudo docker run -d --name relay-rig-cover-app --network "${network}" --network-alias cover-app \
   "$(sudo docker inspect -f '{{.Config.Image}}' "${caddy}")" caddy respond --listen :8080 \

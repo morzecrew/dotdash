@@ -133,6 +133,10 @@ services:
       DOMAIN: ${DOTDASH_DOMAIN:?install with --domain}
       CERT_ISSUER: ${DOTDASH_PARAM_CERT_ISSUER:-acme}
       COVER: ${DOTDASH_PARAM_COVER:-pages}
+      # No Multipath TCP on its ports: Go 1.24+ listens with it by default,
+      # and on an unpatched kernel an IPv4 MPTCP listener is a remote root
+      # (October 2026). Xray turned it off itself in 26.10.31; Caddy hasn't.
+      GODEBUG: multipathtcp=0
     # host.docker.internal: the host, for an app published on one of its
     # ports (cover).
     extra_hosts: ["host.docker.internal:host-gateway"]
