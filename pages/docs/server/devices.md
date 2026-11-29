@@ -170,7 +170,9 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   shows one of them.
 - Hiddify reads XHTTP links with its own core, which takes `mode=auto` as
   `packet-up` and ignores a `mode` in the link: long uploads through them can
-  hang there. In Hiddify, use the REALITY or Hysteria2 link.
+  hang there. In Hiddify, use the REALITY or Hysteria2 link: not a Hysteria2
+  link pinned to [its own certificate](hysteria2.md#its-own-certificate),
+  which Hiddify can't check.
 - The same URL, asked with `Accept: application/json`, serves the device's
   Xray config: the [client bundle](../client/index.md) runs Xray on it on a
   Linux machine for you. On its REALITY links, the device's UDP flows share

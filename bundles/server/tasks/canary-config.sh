@@ -62,6 +62,8 @@ This server also serves Hysteria2: init with --profile hysteria2
 --set dotdash_hysteria2_port=${HYSTERIA2_PORT}, in place of another profile, to
 check that path beside REALITY. It logs in as the same client.
 EOF
+  # hysteria2_cert=own: the canary pins the certificate, as devices do.
+  [ -z "$hy2_pin" ] || echo "Add --set dotdash_hysteria2_pin=${hy2_pin}: its certificate is its own, which devices pin."
 fi
 # Set under the mkcp profile only, as for client-config.
 [ -n "${KCP_PORT:-}" ] || exit 0

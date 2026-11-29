@@ -347,6 +347,15 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 params["dotdash_hysteria2_port"] = str(f["hysteria2"]["port"])
         if "kcp" in f:
             params.update(dotdash_kcp_port=str(f["kcp"]["port"]), dotdash_kcp_header=f["kcp"]["header"], dotdash_kcp_open=f["kcp"].get("open", "none"))
+        # hysteria2_cert=own: the pin devices' Hysteria2 links carry, which the
+        # canary checks with, as they do. Only to a release that takes it, whose
+        # facts say hysteria2_pin, or one with no facts yet: an earlier one
+        # refuses the whole document over it, and finds that Hysteria2 blocked.
+        pin = f.get("hysteria2_pin") if target.kind == "server" else f.get("hysteria2", {}).get("pin")
+        if "hysteria2_pin" in facts.get(c.name, {}) or (c.name not in facts and pin):
+            params["dotdash_hysteria2_pin"] = pin or "none"
+        elif pin:
+            waiting.append(f"{c.name}: its release predates pinned Hysteria2: update it, or it finds {target.name}'s blocked")
         # A relay's CDNs, each checked as devices' links through it go, on its
         # CDN path: its cdn_hosts and its door's (origin_host), none on a server.
         # Not one the roster gives a cdn_extra, whose settings the canary

@@ -175,6 +175,12 @@ parameters:
     default: 0
     description: "Mbit/s Hysteria2 sends each device at whatever is lost on the way (Brutal), for a device that asks for it with its own rate; 0 keeps BBR, which backs off as TCP does. Set it to this server's uplink share per device, never more"
     services: [xray]
+  hysteria2_cert:
+    type: enum
+    values: [site, own]
+    default: site
+    description: "Hysteria2's certificate (the hysteria2 profile): site, the site's own from Caddy, which under acme-dns is the wildcard over the domain's parent, so the key of any machine under that parent passes for this one; own, a self-signed one of its own in the hysteria2_tls secret (sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls, first), which devices' links pin, so no other key passes. Apps that take no pin, Hiddify among them, lose Hysteria2 to this server under own, and devices take a change from new links or their subscription. With one server in servers only: the others can't know its pin"
+    services: [xray, subscription]
   metrics_textfile:
     type: string
     default: /var/lib/prometheus/node-exporter
@@ -465,6 +471,11 @@ tasks:
     description: "Print this server's facts as JSON, which morzer publishes to its authority: its domain and ports, REALITY public key, VLESS encryption and certificate's days left; no credentials"
     service: client-config
     command: ["sh", "/task/facts.sh"]
+    timeout: 1m
+  hysteria2-cert:
+    description: "Print a new self-signed certificate and key for Hysteria2 under hysteria2_cert=own, for the hysteria2_tls secret: sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls (output is a private key)"
+    service: client-config
+    command: ["sh", "/task/hysteria2-cert.sh"]
     timeout: 1m
   relay-config:
     description: "Print the server/1 line for the relay/1 relay named after --, for its servers secret (output is credentials)"

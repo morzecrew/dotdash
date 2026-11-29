@@ -13,7 +13,11 @@
 #    stopped nothing gets through; hysteria2_port=53 is refused.
 # 2. hysteria2_up: the inbound turns to Brutal at that rate, and a client
 #    asking for it still gets through; 0 again is BBR.
-# 3. xdns again: the port is shut, client-config prints exactly what it did
+# 3. hysteria2_cert=own is refused while hysteria2_tls holds no
+#    certificate; with the one hysteria2-cert prints, the link, the outbound
+#    and the facts carry its SHA-256, a client pinning it gets through and
+#    one trusting the site's CA does not; site again gives the link back.
+# 4. xdns again: the port is shut, client-config prints exactly what it did
 #    before, and the first clients get through.
 #
 # No link is printed: a failure names the step, not the credentials.
@@ -157,7 +161,55 @@ sudo jq -e '[.inbounds[] | select(.tag == "hysteria2")][0].streamSettings.finalm
   "${config}" >/dev/null || die "hysteria2_up unset did not put the inbound back on BBR"
 echo "19-hysteria2.sh: hysteria2_up turns Brutal on toward a device that asks, and 0 is BBR"
 
-# 3. Back.
+# 3. Hysteria2's own certificate, pinned.
+trap 'sudo morzer config unset hysteria2_cert >/dev/null 2>&1 || true; cleanup; sudo docker rm -f dotdash-rig-hy2-pin dotdash-rig-hy2-nosni >/dev/null 2>&1 || true' EXIT
+pinned_client() { # <name> <socks port> <link> [SNI]: a Hysteria2 client from the link, pinning its pinSHA256 alone; with an SNI, sending that, empty for none
+  local dir=/rig/clients/$1 link=$3
+  mkdir -p "${dir}"
+  jq -n --argjson socks "$2" --argjson port "$(port "${link}")" --arg auth "$(auth "${link}")" \
+    --arg sni "${4-$(param "${link}" sni)}" --arg pin "$(param "${link}" pinSHA256)" '
+    {log: {loglevel: "info"},
+     inbounds: [{listen: "127.0.0.1", port: $socks, protocol: "socks"}],
+     outbounds: [{protocol: "hysteria", settings: {version: 2, address: "127.0.0.1", port: $port},
+       streamSettings: {network: "hysteria", security: "tls",
+         tlsSettings: {serverName: $sni, alpn: ["h3"], pinnedPeerCertSha256: $pin},
+         hysteriaSettings: {version: 2, auth: $auth}}}]}' >"${dir}/client.json"
+  chmod -R a+rX "${dir}"
+  sudo docker rm -f "dotdash-rig-$1" >/dev/null 2>&1 || true
+  sudo docker run -d --name "dotdash-rig-$1" --network host -v "${dir}:/etc/xray:ro" "${xray}" >/dev/null
+}
+if out=$(sudo morzer config set hysteria2_cert=own 2>&1); then
+  die "hysteria2_cert=own was taken with no certificate in hysteria2_tls"
+fi
+grep -qF 'the hysteria2_tls secret holds no certificate' <<<"${out}" || die "hysteria2_cert=own failed, but not saying why: ${out}"
+pem=$(sudo morzer task run hysteria2-cert --output) || die "the hysteria2-cert task failed"
+grep -qxF -- '-----BEGIN CERTIFICATE-----' <<<"${pem}" && grep -qxF -- '-----BEGIN PRIVATE KEY-----' <<<"${pem}" ||
+  die "hysteria2-cert printed no certificate and key"
+pin=$(awk '/-----END CERTIFICATE-----/ { exit } f; /-----BEGIN CERTIFICATE-----/ { f = 1 }' <<<"${pem}" | base64 -d | sha256sum | cut -c1-64)
+printf '%s\n' "${pem}" | sudo morzer secret set hysteria2_tls >/dev/null || die "could not set hysteria2_tls"
+set_config hysteria2_cert=own
+own=$(hy2_link) || die "client-config printed no Hysteria2 link under hysteria2_cert=own"
+[ "$(param "${own}" pinSHA256)" = "${pin}" ] || die "the Hysteria2 link does not pin the certificate in hysteria2_tls"
+[ "${own%%&pinSHA256=*}" = "${hl%%#*}" ] || die "the Hysteria2 link changed beyond its pin under hysteria2_cert=own"
+full_config | jq -e --arg pin "${pin}" '[.outbounds[] | select(.tag | endswith("-hy2"))][0].streamSettings.tlsSettings.pinnedPeerCertSha256 == $pin' >/dev/null ||
+  die "client-config's Hysteria2 outbound does not pin the certificate in hysteria2_tls"
+sudo morzer task run facts --output | jq -e --arg pin "${pin}" '.hysteria2_pin == $pin' >/dev/null ||
+  die "the facts carry no hysteria2_pin under hysteria2_cert=own"
+pinned_client hy2-pin 11103 "${own}"
+gets_through 11103 || die "no answer through Hysteria2 pinned to its own certificate: $(sudo docker logs --tail 5 dotdash-rig-hy2-pin 2>&1)"
+locked_out 11096 || die "a client trusting the site's CA still gets through Hysteria2 under hysteria2_cert=own"
+# A hello with no SNI is refused: the certificate's common name is the domain.
+pinned_client hy2-nosni 11104 "${own}" ""
+locked_out 11104 || die "a client sending no SNI got through Hysteria2 under hysteria2_cert=own"
+[[ $(sudo docker logs dotdash-rig-hy2-nosni 2>&1) == *'tls: unrecognized name'* ]] ||
+  die "Hysteria2 under hysteria2_cert=own did not refuse a hello with no SNI with unrecognized_name: $(sudo docker logs --tail 3 dotdash-rig-hy2-nosni 2>&1)"
+sudo morzer config unset hysteria2_cert >/dev/null || die "could not unset hysteria2_cert"
+[ "$(hy2_link)" = "${hl}" ] || die "back on the site's certificate, the Hysteria2 link is not what it was"
+gets_through 11096 || die "back on the site's certificate, a client trusting its CA does not get through"
+sudo docker rm -f dotdash-rig-hy2-pin dotdash-rig-hy2-nosni >/dev/null 2>&1 || true
+echo "19-hysteria2.sh: hysteria2_cert=own serves the certificate hysteria2-cert made, which the link pins, and site again the site's"
+
+# 4. Back.
 set_config installation.profile=xdns
 ! published 443 udp || die "443/udp is still published after going back to xdns"
 sudo morzer task run facts --output | jq -e 'has("hysteria2_port") | not' >/dev/null \

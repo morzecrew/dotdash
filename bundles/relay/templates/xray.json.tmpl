@@ -29,6 +29,14 @@ for internal, and with acme-dns the wildcard over the domain's parent
 {{- if eq .Parameters.cert_issuer "internal" }}{{ $issuer = "local" }}{{ end -}}
 {{- $cert := $site -}}
 {{- if and (eq .Parameters.cert_issuer "acme-dns") (gt (len $labels) 2) }}{{ $cert = printf "wildcard_.%s" (join (slice $labels 1) ".") }}{{ end -}}
+{{- /* Under hysteria2_cert=own, Hysteria2's own certificate instead,
+self-signed, with its key in the one secret (hysteria2_tls), which devices'
+links through this relay pin (relay-entry carries its SHA-256 to the
+servers): no key another relay holds passes for it, as the parent's
+wildcard under acme-dns would. */ -}}
+{{- $hy2Cert := printf "/caddy-data/caddy/certificates/%s/%s/%s.crt" $issuer $cert $cert -}}
+{{- $hy2Key := printf "/caddy-data/caddy/certificates/%s/%s/%s.key" $issuer $cert $cert -}}
+{{- if eq .Parameters.hysteria2_cert "own" }}{{ $hy2Cert = "/run/secrets/hysteria2_tls" }}{{ $hy2Key = $hy2Cert }}{{ end -}}
 {
   "log": {"loglevel": "{{ .Parameters.log_level }}", "access": "none"},
 {{- $metrics := has "metrics" .Profiles -}}
@@ -128,7 +136,8 @@ for internal, and with acme-dns the wildcard over the domain's parent
     Xray takes for an empty SNI), is refused (rejectUnknownSni), as Caddy
     refuses one over TCP (caddy/start.sh); under acme-dns every name under
     the parent is still covered, since Xray matches the SNI against the
-    certificate alone. */}}
+    certificate alone; hysteria2_cert=own's names the domain alone, in its
+    common name too. */}}
     {
       "tag": "devices-hy2",
       "listen": "0.0.0.0",
@@ -139,8 +148,8 @@ for internal, and with acme-dns the wildcard over the domain's parent
         "network": "hysteria",
         "security": "tls",
         "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [{
-          "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
-          "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}]},
+          "certificateFile": "{{ $hy2Cert }}",
+          "keyFile": "{{ $hy2Key }}"}]},
         "hysteriaSettings": {"version": 2, "udpIdleTimeout": 60,
           "masquerade": {"type": "proxy", "url": "https://{{ $site }}:443", "rewriteHost": false, "insecure": true}},
         "finalmask": {"quicParams": {"disableStatelessReset": true, "maxIdleTimeout": 15, "congestion": "bbr"}}

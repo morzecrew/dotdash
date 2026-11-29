@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Servers and relays take a `network_mtu` parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.
 
+- Hysteria2 on servers and relays can serve a self-signed certificate of its own, which devices' links pin (`hysteria2_cert=own`, made by the `hysteria2-cert` task), so a key taken from another machine under the same wildcard no longer passes for it. Hiddify, which takes no pin there, loses that link.
+
 ### Changed
 
 - A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.

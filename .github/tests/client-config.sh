@@ -33,17 +33,37 @@ printf 0011223344556677889900aa >"$work/secrets/cdn_xhttp_path"
 printf 0000000000000000000000000000000000000000000000000000000000000000 >"$work/secrets/relay_seed"
 printf '0593b52c-b345-41cb-96b8-134724f6ca65 phone\n1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b laptop mobile\n# a comment\n2c3d4e5f-6071-4829-9bac-1d2e3f4a5b6c desk desktop\n' >"$work/secrets/vless_clients"
 chmod 644 "$work"/secrets/*
+# hysteria2_cert=own's certificate, as the hysteria2-cert task makes one
+# for s.example.com (its key left out: client-config never reads it), and
+# its SHA-256, which links pin.
+hy2_tls='-----BEGIN CERTIFICATE-----
+MIIBrDCCAVOgAwIBAgIQUcF+x2/42yxg+tj413L55TAKBggqhkjOPQQDAjAwMRYw
+FAYDVQQKEw1zLmV4YW1wbGUuY29tMRYwFAYDVQQDEw1zLmV4YW1wbGUuY29tMB4X
+DTI2MTEyOTE5NDYzNVoXDTM2MTEyNjIwNDYzNVowMDEWMBQGA1UEChMNcy5leGFt
+cGxlLmNvbTEWMBQGA1UEAxMNcy5leGFtcGxlLmNvbTBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABJToLm+mSV7zP0EC4Q0Ug9KM6ZxUQjh8ADyvFOdVfZP9rrpGnHWr
+WUyUkUXe9E59XUqI6ctYKIxvf128kqDPWsmjTzBNMA4GA1UdDwEB/wQEAwIFoDAT
+BgNVHSUEDDAKBggrBgEFBQcDATAMBgNVHRMBAf8EAjAAMBgGA1UdEQQRMA+CDXMu
+ZXhhbXBsZS5jb20wCgYIKoZIzj0EAwIDRwAwRAIgbyYH3bDxmgCLK/xVCuucCdKO
+5q/FJhqIXnazbfLv82oCIAoQDY60n0MWZVATy0U55SwpAk3IqI62+4fMn0og1IJs
+-----END CERTIFICATE-----'
+hy2_pin=ac9b39227d83af92b97975e8c083b96c225c2ccc42ee740fb052d35e0f88ff88
 # A relay's public key and encryption, in the shapes relay-entry prints.
 pbk=_nYApZTt3dznuqLOlXzr0UR_BxEvKRLTLv9dL3qt3Ww
 enc=mlkem768x25519plus.native.0rtt.c2VlZA
 
 failed=0
 fail() { echo "FAIL: $*" >&2; failed=1; }
-cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter
+cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter; SECRET_HYSTERIA2_TLS=<PEM> in hysteria2_tls, $hy2_tls unless given
   local envs=()
   rm -f "$work/secrets/relays"
+  printf '%s\n' "$hy2_tls" >"$work/secrets/hysteria2_tls"
   while [ "$1" != -- ]; do
-    case $1 in SECRET_RELAYS=*) printf '%s\n' "${1#SECRET_RELAYS=}" >"$work/secrets/relays" ;; *) envs+=(-e "$1") ;; esac
+    case $1 in
+    SECRET_RELAYS=*) printf '%s\n' "${1#SECRET_RELAYS=}" >"$work/secrets/relays" ;;
+    SECRET_HYSTERIA2_TLS=*) printf '%s' "${1#SECRET_HYSTERIA2_TLS=}" >"$work/secrets/hysteria2_tls" ;;
+    *) envs+=(-e "$1") ;;
+    esac
     shift
   done
   shift
@@ -421,6 +441,32 @@ out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=$relay" -- --ful
 ! grep -q '#rs%20' <<<"$out" || fail "relays: the secret read while the parameter holds a line"
 grep -qF 'the parameter is read for this release only' "$work/err" || fail "relays: the parameter in use, and not warned of"
 
+echo "== hysteria2_cert=own: this server's Hysteria2 link and outbound pin its certificate, and a relay's those of its hy2= pin"
+rp=$(printf '%064d' 7)
+own="relay/1 own 0123456789abcdef 203.0.113.40 own.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rp}
+relay/1 site 0123456789abcdef 203.0.113.41 site.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444
+relay/1 bad 0123456789abcdef 203.0.113.42 bad.example.com ${pbk} ab12 ${enc} xhttp=0e0f hy2=8445,ABCD"
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SECRET_RELAYS=$own" -- --full phone)
+hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
+grep -q "@s\.example\.com:443/?sni=s\.example\.com&pinSHA256=${hy2_pin}#" <<<"$hy2" || fail "own: the server's link does not pin its certificate"
+grep -q "@203\.0\.113\.40:8443/?sni=own\.example\.com&pinSHA256=${rp}#" <<<"$hy2" || fail "own: a relay's link does not pin its hy2= pin"
+grep -q "@203\.0\.113\.41:8444/?sni=site\.example\.com#" <<<"$hy2" || fail "own: a relay with no pin gets a pinned link, or none"
+grep -q '@203\.0\.113\.42:' <<<"$hy2" && fail "own: a relay with a malformed pin got a Hysteria2 link"
+grep -qF 'relays: line 3: the hy2= field of 203.0.113.42 is not <port>[,<pin>]; no Hysteria2 link through it' "$work/err" ||
+  fail "own: a malformed pin not said: $(cat "$work/err")"
+printf '%s\n' "$out" | config | jq -e --arg s "$hy2_pin" --arg r "$rp" '
+  [.outbounds[] | select(.protocol == "hysteria") | {(.tag): .streamSettings.tlsSettings.pinnedPeerCertSha256}] | add
+  == {"dotdash-1-hy2": $s, "dotdash-relay-1-hy2": $r, "dotdash-relay-2-hy2": null}' >/dev/null ||
+  fail "own: the Hysteria2 outbounds do not pin as their links do"
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=site -- --full phone)
+printf '%s\n' "$out" | grep -q 'pinSHA256\|pinnedPeerCertSha256' && fail "site: something pinned"
+for c in "SECRET_HYSTERIA2_TLS=" "SERVERS=self,s2.example.com"; do
+  out=$(cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "$c" -- --full phone)
+  printf '%s\n' "$out" | links | grep -q '^hysteria2://' && fail "own, $c: a Hysteria2 link to these servers"
+  cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "$c" -- --check >/dev/null || true
+  grep -q '^hysteria2_cert=own' "$work/err" || fail "own, $c: --check does not fail on it: $(cat "$work/err")"
+done
+
 echo "== the golden: every transport, profile and relays field, pools, cdn_extra, kinds, direct=false, several servers"
 gold() { # <case> <env assignments...> -- <client-config arguments...>: the case's exit code, stdout and stderr, appended to $work/golden
   local name=$1 rc=0
@@ -526,6 +572,9 @@ relay/1 r3 0011223344556677 2001:db8::30 r3.example.com ${pbk} 0a ${enc} xhttp=0
 r2 standby" -- --full
 gold "--relay r1, the URLs" SUBSCRIPTION=true NAME=s1 "RELAYS=$v1
 $v2" -- --relay r1
+gold "hysteria2_cert=own, relays' pins" SUBSCRIPTION=true HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SECRET_RELAYS=$own" -- --full phone
+gold "hysteria2_cert=own, no certificate" HYSTERIA2_PORT=443 HYSTERIA2_CERT=own SECRET_HYSTERIA2_TLS= -- --full phone
+gold "hysteria2_cert=own, several servers" HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,s2.example.com" -- --check
 golden=.github/tests/client-config.golden
 if [ "${UPDATE_GOLDEN:-}" = 1 ]; then
   cp "$work/golden" "$golden"

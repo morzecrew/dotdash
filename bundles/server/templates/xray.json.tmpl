@@ -40,7 +40,11 @@ again, and what the network sees is an HTTP/3 connection to this domain. Each
 device's UUID is its login ({"$hysteriaUsers": "<path>"}, from the same
 clients file), and a connection that brings none is answered by the cover
 site over HTTP/3. Its congestion control is BBR, or Brutal at hysteria2_up
-Mbit/s toward a device that asks for it.
+Mbit/s toward a device that asks for it. With hysteria2_cert=own its
+certificate is its own instead, self-signed, with its key in hysteria2_tls,
+and devices' links pin it (client-config): no CA signs it, and no key
+another machine holds passes for it, as the site's would under acme-dns,
+the parent's wildcard.
 
 There is no direct outbound: if the upstream proxy is down, traffic
 stops rather than leaving from this server's own IP. The one freedom outbound,
@@ -108,6 +112,11 @@ with acme-dns the wildcard over the domain's parent (caddy.env.tmpl). */ -}}
 {{- if eq .Parameters.cert_issuer "internal" }}{{ $issuer = "local" }}{{ end -}}
 {{- $cert := $domain -}}
 {{- if and (eq .Parameters.cert_issuer "acme-dns") (gt (len $labels) 2) }}{{ $cert = printf "wildcard_.%s" (join (slice $labels 1) ".") }}{{ end -}}
+{{- /* Hysteria2's certificate and key: the site's, or under hysteria2_cert=own
+its own, both in the one secret. */ -}}
+{{- $hy2Cert := printf "/caddy-data/caddy/certificates/%s/%s/%s.crt" $issuer $cert $cert -}}
+{{- $hy2Key := printf "/caddy-data/caddy/certificates/%s/%s/%s.key" $issuer $cert $cert -}}
+{{- if eq .Parameters.hysteria2_cert "own" }}{{ $hy2Cert = "/run/secrets/hysteria2_tls" }}{{ $hy2Key = $hy2Cert }}{{ end -}}
 {{- if and $hy2 $kcp (eq .Parameters.hysteria2_port .Parameters.kcp_port) }}{{ required "hysteria2_port must differ from kcp_port" "" }}{{ end -}}
 {{- $kcpOpen := and $kcp (eq .Parameters.kcp_open "quic") -}}
 {{- /* The relay/1 lines: the relays secret's file, which the image reads,
@@ -359,10 +368,11 @@ early; no field holds one. */ -}}
         own CA leaves it empty, which Xray takes for an empty SNI), is
         refused, as Caddy refuses one over TCP (caddy/start.sh). Under
         acme-dns every name under the parent is still covered: Xray matches
-        the SNI against the certificate alone. */}}
+        the SNI against the certificate alone. hysteria2_cert=own's names the
+        domain alone, in its common name too. */}}
         "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [{
-          "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
-          "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}]},
+          "certificateFile": "{{ $hy2Cert }}",
+          "keyFile": "{{ $hy2Key }}"}]},
         {{- /* The masquerade passes the visitor's own Host on to Caddy, as REALITY
         does: with rewriteHost, Xray's reverse proxy sent caddy:443 in its
         place, so the cover site's redirects and cookies over HTTP/3 named

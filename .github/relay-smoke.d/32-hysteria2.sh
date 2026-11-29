@@ -12,7 +12,11 @@
 #   nor one sending a made-up name under the relay's parent as SNI, which the
 #   inbound refuses (rejectUnknownSni); the masquerade's way to the site works,
 #   the domain naming Caddy on Xray's network;
-# - dropping the profile shuts the port, and the line loses the field.
+# - dropping the profile shuts the port, and the line loses the field;
+# - under hysteria2_cert=own, with the certificate hysteria2-cert prints in
+#   hysteria2_tls, the line's hy2= and the facts carry its SHA-256, a device
+#   pinning it gets through and one trusting the site's CA does not, and
+#   entry-check checks it pinned; site again drops the pin.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -102,3 +106,50 @@ set_config installation.profile=own-site
 code=$(status 18095 0)
 [ "${code}" != 204 ] || die "Hysteria2 still gets through the relay after dropping the profile"
 echo "${0##*/}: dropping the profile shuts Hysteria2 and its field"
+
+# Hysteria2's own certificate, pinned.
+trap 'restore; sudo morzer config unset hysteria2_cert >/dev/null 2>&1 || true; sudo docker rm -f relay-rig-hy2-pin >/dev/null 2>&1 || true' EXIT
+pinned_device() { # <name> <port> <login> <pin>: a Hysteria2 client of the relay pinning that alone, HTTP proxy on 127.0.0.1:<port>
+  mkdir -p "/rig/relay/$1"
+  jq -n --arg auth "$3" --arg sni "${domain}" --argjson port "$2" --arg pin "$4" '
+    {inbounds: [{listen: "127.0.0.1", port: $port, protocol: "http"}],
+     outbounds: [{protocol: "hysteria", settings: {version: 2, address: "127.0.0.1", port: 443},
+       streamSettings: {network: "hysteria", security: "tls",
+         tlsSettings: {serverName: $sni, alpn: ["h3"], pinnedPeerCertSha256: $pin},
+         hysteriaSettings: {version: 2, auth: $auth},
+         finalmask: {quicParams: {keepAlivePeriod: 10}}}}]}' >"/rig/relay/$1/config.json"
+  chmod -R a+rX "/rig/relay/$1"
+  sudo docker rm -f "relay-rig-$1" >/dev/null 2>&1 || true
+  sudo docker run -d --name "relay-rig-$1" --network host -v "/rig/relay/$1:/etc/xray:ro" "${xray}" >/dev/null
+}
+set_config installation.profile=own-site,hysteria2
+pem=$(sudo morzer task run hysteria2-cert --output) || die "the hysteria2-cert task failed"
+grep -qxF -- '-----BEGIN CERTIFICATE-----' <<<"${pem}" && grep -qxF -- '-----BEGIN PRIVATE KEY-----' <<<"${pem}" ||
+  die "hysteria2-cert printed no certificate and key"
+pin=$(awk '/-----END CERTIFICATE-----/ { exit } f; /-----BEGIN CERTIFICATE-----/ { f = 1 }' <<<"${pem}" | base64 -d | sha256sum | cut -c1-64)
+printf '%s\n' "${pem}" | sudo morzer secret set hysteria2_tls >/dev/null || die "could not set hysteria2_tls"
+set_config hysteria2_cert=own
+[[ $(entry) == *" hy2=443,${pin}"* ]] || die "relay-entry does not end hy2= with the SHA-256 of the certificate in hysteria2_tls"
+out=$(sudo morzer task run relay-entry --output -- 127.0.0.1)
+grep -qxF "sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=443 dotdash_hysteria2_pin=${pin}" <<<"${out}" ||
+  die "relay-entry does not say how a canary checks the relay's Hysteria2, pinned"
+facts=$(sudo morzer task run facts --output 2>/dev/null)
+jq -e --arg pin "${pin}" '.hysteria2 == {port: 443, pin: $pin}' <<<"${facts}" >/dev/null || die "the facts do not carry the Hysteria2 pin"
+pinned_device hy2-pin 18098 "$(cat /rig/relay/device)" "${pin}"
+code=$(status 18098)
+[ "${code}" = 204 ] || die "a listed device pinning the relay's own certificate got ${code} over Hysteria2, not 204"
+code=$(status 18095 0)
+[ "${code}" != 204 ] || die "a device trusting the site's CA still gets through the relay's Hysteria2 under hysteria2_cert=own"
+for _ in $(seq 20); do
+  out=$(sudo morzer task run entry-check --output 2>&1 || true)
+  grep -Eq '^hy2@s1 +ok: .*its own certificate' <<<"${out}" && break
+  sleep 3
+done
+grep -Eq '^hy2@s1 +ok: .*its own certificate' <<<"${out}" || die "entry-check does not get through Hysteria2 pinned to its own certificate: ${out}"
+echo "${0##*/}: hysteria2_cert=own serves the certificate hysteria2-cert made, which the line pins and a pinning device gets through"
+
+sudo morzer config unset hysteria2_cert >/dev/null || die "could not unset hysteria2_cert"
+[[ $(entry) == *" hy2=443"* && $(entry) != *" hy2=443,"* ]] || die "back on the site's certificate, relay-entry's hy2= still carries a pin, or is gone"
+code=$(status 18095)
+[ "${code}" = 204 ] || die "back on the site's certificate, a device trusting its CA got ${code}, not 204"
+echo "${0##*/}: site again serves the site's certificate, and the line drops the pin"

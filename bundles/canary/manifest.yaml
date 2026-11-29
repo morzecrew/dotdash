@@ -190,7 +190,7 @@ images:
 # server or relay this canary watches, from that machine's facts. None of
 # these reaches a command line or a hook.
 managed:
-  parameters: [dotdash_server, dotdash_address, dotdash_port, dotdash_xhttp_reality_port, dotdash_kcp_port, dotdash_kcp_header, dotdash_kcp_open, dotdash_hysteria2_port, dotdash_public_key, dotdash_cdn_hosts, dotdash_origin_host]
+  parameters: [dotdash_server, dotdash_address, dotdash_port, dotdash_xhttp_reality_port, dotdash_kcp_port, dotdash_kcp_header, dotdash_kcp_open, dotdash_hysteria2_port, dotdash_hysteria2_pin, dotdash_public_key, dotdash_cdn_hosts, dotdash_origin_host]
   secrets: [dotdash_id, dotdash_encryption, dotdash_short_id, dotdash_xhttp_path, dotdash_kcp_seed, dotdash_cdn_xhttp_path]
 
 # What this machine tells the authority it follows when sync.recipient is set:

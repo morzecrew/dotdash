@@ -31,10 +31,11 @@ services:
         aliases: ["${DOTDASH_DOMAIN:?install with --domain}"]
 
   # Set under this profile only, as kcp_port is: with it, client-config
-  # prints the Hysteria2 link, and the subscriptions carry it.
+  # prints the Hysteria2 link, and the subscriptions carry it, pinned to the
+  # certificate in hysteria2_tls under hysteria2_cert=own.
   client-config:
-    environment:
+    environment: &hy2-env
       HYSTERIA2_PORT: ${DOTDASH_PARAM_HYSTERIA2_PORT:-443}
+      HYSTERIA2_CERT: ${DOTDASH_PARAM_HYSTERIA2_CERT:-site}
   subscription:
-    environment:
-      HYSTERIA2_PORT: ${DOTDASH_PARAM_HYSTERIA2_PORT:-443}
+    environment: *hy2-env

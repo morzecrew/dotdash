@@ -341,6 +341,29 @@ def test_a_canary_checks_a_relays_cdns_once_its_release_does(net, st, facts):
                for w in waiting)
 
 
+def test_a_canary_pins_its_targets_own_hysteria2_certificate_once_its_release_does(net, st, facts):
+    pin = "ab" * 32
+    r1 = {**RELAY, "hysteria2": {"port": 443, "pin": pin}}
+    # No facts yet: it installs a release that takes the pin.
+    docs, _ = render(net, st, {**facts, "r1": r1})
+    assert docs["c1"]["parameters"]["dotdash_hysteria2_pin"] == pin
+    # One that takes it gets none back once the relay serves the site's again,
+    # and a server's own, from its facts.
+    new = {"server": "r1.example.net", "address": "203.0.113.5", "checked_at": 1, "paths": {"reality": True},
+           "hysteria2_pin": pin}
+    docs, _ = render(net, st, {**facts, "c1": new, "c2": {**new, "server": "b1.example.net"},
+                               "b1": {**facts["b1"], "hysteria2_port": 443, "hysteria2_pin": pin}})
+    assert docs["c1"]["parameters"]["dotdash_hysteria2_pin"] == "none"
+    assert docs["c2"]["parameters"]["dotdash_hysteria2_pin"] == pin
+    # A release from before it would refuse the document: none, and said.
+    old = {k: v for k, v in new.items() if k != "hysteria2_pin"}
+    docs, waiting = render(net, st, {**facts, "r1": r1, "c1": old})
+    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"]
+    assert "c1: its release predates pinned Hysteria2: update it, or it finds r1's blocked" in waiting
+    # Nor to one with nothing to pin.
+    assert "dotdash_hysteria2_pin" not in render(net, st, {**facts, "c1": old})[0]["c1"]["parameters"]
+
+
 def test_a_relay_goes_via_another_by_xhttp_through_its_own_site(st, facts):
     net = loads(ROSTER.replace('via = ["r1"]\n', 'via = ["r1"]\nvia_link = "xhttp"\nvia_fingerprint = "none"\n'))
     docs, waiting = render(net, st, {**facts, "r1": {k: v for k, v in RELAY.items() if k != "own_site"}})

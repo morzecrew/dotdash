@@ -37,6 +37,8 @@ Word = Annotated[str, Field(min_length=1)]
 Port = Annotated[int, Field(ge=1, le=65535)]
 # A canary's path names, which go in a relay's relay_flags as off= and into verdicts.
 PathName = Annotated[str, Field(pattern=r"^[a-z0-9-]{1,32}$")]
+# A certificate's SHA-256, hex, as a Hysteria2 link pins it (hysteria2_cert=own).
+Pin = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
 class Facts(BaseModel):
@@ -56,8 +58,9 @@ class RelayKcp(Kcp):
     seed: Word
 
 
-class OnPort(Facts):
+class Hysteria2(Facts):
     port: Port
+    pin: Pin | None = None
 
 
 class OwnSite(Facts):
@@ -101,6 +104,7 @@ class ServerFacts(TargetFacts):
     xhttp_reality_port: Port | None = None
     kcp: Kcp | None = None
     hysteria2_port: Port | None = None
+    hysteria2_pin: Pin | None = None
 
 
 class RelayFacts(TargetFacts):
@@ -111,7 +115,7 @@ class RelayFacts(TargetFacts):
     encryption: Word
     own_site: OwnSite | None = None
     kcp: RelayKcp | None = None
-    hysteria2: OnPort | None = None
+    hysteria2: Hysteria2 | None = None
     cdn_hosts: list[Word] | None = None
     cdn_path: Word | None = None
     origin_host: Word | None = None
@@ -137,6 +141,9 @@ class CanaryFacts(Facts):
     # Each CDN in front of a relay, by its name, which _clean checks as a host.
     cdn: dict[Word, bool] | None = None
     internet: bool | None = None
+    # The pin its Hysteria2 checks with, or none: from the release that takes
+    # it from the authority, which sends it no earlier.
+    hysteria2_pin: Word | None = None
 
 
 SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts}

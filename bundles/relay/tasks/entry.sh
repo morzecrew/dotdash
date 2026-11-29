@@ -51,7 +51,20 @@ kcp_seed=
 [ -z "${KCP_PORT:-}" ] || kcp_seed=$(cat /run/secrets/kcp_seed)
 # hysteria2: this relay serves Hysteria2 too, under its own site's
 # certificate, so client-config gives each device a Hysteria2 link through it.
-hy2_port=${HYSTERIA2_PORT:-}
+# hysteria2_cert=own: under a certificate of its own instead, in
+# hysteria2_tls, whose SHA-256 (hex, as Xray and links pin it) the line
+# carries after the port, for the links to pin. None there: no Hysteria2 in
+# the line, as devices could check nothing.
+hy2_port=${HYSTERIA2_PORT:-} hy2_pin=
+if [ -n "$hy2_port" ] && [ "${HYSTERIA2_CERT:-site}" = own ]; then
+  hy2_pin=$(awk '/-----END CERTIFICATE-----/ { exit } f; /-----BEGIN CERTIFICATE-----/ { f = 1 }' /run/secrets/hysteria2_tls 2>/dev/null |
+    base64 -d 2>/dev/null | sha256sum | cut -c1-64)
+  # The hash of nothing: no certificate.
+  if [ "$hy2_pin" = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ]; then
+    echo "hysteria2_cert=own, but the hysteria2_tls secret holds no certificate: sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls; no Hysteria2 in the line" >&2
+    hy2_port= hy2_pin=
+  fi
+fi
 # cdn_hosts: local CDNs in front of this relay's own site, each fetching
 # from https://SITE with Host set to it, so client-config gives each device an
 # XHTTP link through each, shaped as for the server's cdn_hosts.
@@ -111,4 +124,4 @@ if [ -n "$kcp_seed" ]; then
   kcp=" kcp=${KCP_PORT},${KCP_HEADER:-dtls},${kcp_seed}"
   [ "${KCP_OPEN:-none}" != quic ] || kcp="${kcp},quic"
 fi
-line="relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}"
+line="relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port}${hy2_pin:+,$hy2_pin}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}"

@@ -24,7 +24,10 @@ printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryp
 [ -z "$kcp_seed" ] ||
   printf ', "kcp": {"port": %s, "header": %s, "open": %s, "seed": %s}' \
     "$KCP_PORT" "$(str "${KCP_HEADER:-dtls}")" "$(str "${KCP_OPEN:-none}")" "$(str "$kcp_seed")"
-[ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s}' "$hy2_port"
+# Under hysteria2_cert=own, with the pin the line carries, which a canary
+# checks with.
+[ -z "$hy2_pin" ] || hy2_pin=", \"pin\": $(str "$hy2_pin")"
+[ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s%s}' "$hy2_port" "$hy2_pin"
 [ -z "$cdn" ] || printf ', "cdn_hosts": [%s]' "$(printf '%s' "$cdn" | sed 's/[^,]*/"&"/g; s/,/, /g')"
 [ -z "$cdn_path" ] || printf ', "cdn_path": %s' "$(str "$cdn_path")"
 [ -z "$origin" ] || printf ', "origin_host": %s' "$(str "$origin")"

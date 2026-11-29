@@ -165,6 +165,12 @@ parameters:
     default: 443
     description: "Host UDP port devices reach this relay's Hysteria2 on (the hysteria2 profile, with own-site); relay-entry carries it to the server's relays line"
     services: [xray]
+  hysteria2_cert:
+    type: enum
+    values: [site, own]
+    default: site
+    description: "Hysteria2's certificate (the hysteria2 profile): site, the relay's own site's from Caddy, which under acme-dns is the wildcard over the domain's parent, so the key of any relay under that parent passes for this one; own, a self-signed one of its own in the hysteria2_tls secret (sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls, first), which relay-entry carries to the server's relays line and devices' links pin, so no other key passes. Apps that take no pin, Hiddify among them, lose Hysteria2 through this relay under own; the servers need 0.22 or later for the line"
+    services: [xray]
   http_origin_port:
     type: port
     default: 8880
@@ -296,6 +302,11 @@ tasks:
     service: relay-entry
     command: ["sh", "/task/relay-entry.sh"]
     args: true
+    timeout: 1m
+  hysteria2-cert:
+    description: "Print a new self-signed certificate and key for Hysteria2 under hysteria2_cert=own, for the hysteria2_tls secret: sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls (output is a private key)"
+    service: relay-entry
+    command: ["sh", "/task/hysteria2-cert.sh"]
     timeout: 1m
   servers:
     description: "Print each server group's state, a line each, as the relay last found it: live, down, refused or starting, each of its servers, how many devices its list holds and how old that list is"

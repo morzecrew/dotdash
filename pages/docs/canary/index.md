@@ -133,8 +133,9 @@ line in that group's `vless_clients`, so it checks the relay's entry and
 that group behind it ([Health per group](../relay/gateway.md#health-per-group)).
 A relay with Hysteria2 of its own prints the
 `hysteria2` profile and its port too, and the canary checks it under the
-relay's own site's certificate. A canary that follows the
-[manager](../manager.md) gets that port from it.
+relay's own site's certificate, or under `hysteria2_cert=own` with its pin. A
+canary that follows the [manager](../manager.md) gets that port and pin from
+it.
 
 ### A relay's CDNs
 
@@ -181,7 +182,7 @@ devices.
 | `dotdash_kcp_header` | `dtls` | the server's `kcp_header` |
 | `dotdash_kcp_open` | `none` | the server's `kcp_open` |
 | `dotdash_hysteria2_port` | `443` | the server's `hysteria2_port`, or a relay's |
-| `dotdash_hysteria2_pin` | `none` | the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as `openssl x509 -fingerprint -sha256` prints it, for a server whose certificate no public CA signed; `none` checks it as devices do |
+| `dotdash_hysteria2_pin` | `none` | the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as `openssl x509 -fingerprint -sha256` prints it, for a server or relay whose certificate no public CA signed, as under [`hysteria2_cert=own`](../server/hysteria2.md#its-own-certificate), which `canary-config` and `relay-entry` print; `none` checks it as devices do |
 | `dotdash_public_key` | none, given at `init` | the REALITY public key, the `pbk` of a link |
 | `dotdash_cdn_hosts` | `none` | a relay's `cdn=` names, comma-separated, each checked [through its CDN](#a-relays-cdns) |
 | `dotdash_origin_host` | `none` | a relay's `origin=` names, comma-separated `<name>[/<path>]`, each checked through its CDN at the relay's door |

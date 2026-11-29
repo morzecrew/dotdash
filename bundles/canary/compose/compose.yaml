@@ -76,6 +76,9 @@ services:
       # service's inbounds for them (templates/reality.json.tmpl).
       DOTDASH_CDN_HOSTS: ${DOTDASH_CANARY_PARAM_DOTDASH_CDN_HOSTS:-none}
       DOTDASH_ORIGIN_HOST: ${DOTDASH_CANARY_PARAM_DOTDASH_ORIGIN_HOST:-none}
+      # The pin the hysteria2 service checks with, in the facts, so the
+      # manager knows this release takes one.
+      DOTDASH_HYSTERIA2_PIN: ${DOTDASH_CANARY_PARAM_DOTDASH_HYSTERIA2_PIN:-none}
     volumes:
       - ${DOTDASH_CANARY_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - type: image
