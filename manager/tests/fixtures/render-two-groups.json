@@ -6,6 +6,7 @@
     "name": "a",
     "pools": "p laptop",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "servers": "self,a2.example.net",
     "subscription": "true"
    },
@@ -19,11 +20,6 @@
     "vless_clients": "00000001-0000-4000-8000-000000000001 phone\n00000002-0000-4000-8000-000000000002 laptop desktop\n00000004-0000-4000-8000-000000000004 canary-c1",
     "vless_seed": "774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8",
     "xhttp_path": "71a3894cb6036aa2db255dea8758ab61"
-   },
-   "unset": {
-    "parameters": [
-     "relays"
-    ]
    }
   },
   "a2": {
@@ -32,6 +28,7 @@
     "name": "a",
     "pools": "p laptop",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net",
     "servers": "self,a1.example.net",
     "subscription": "true"
    },
@@ -45,11 +42,6 @@
     "vless_clients": "00000001-0000-4000-8000-000000000001 phone\n00000002-0000-4000-8000-000000000002 laptop desktop\n00000004-0000-4000-8000-000000000004 canary-c1",
     "vless_seed": "774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8",
     "xhttp_path": "71a3894cb6036aa2db255dea8758ab61"
-   },
-   "unset": {
-    "parameters": [
-     "relays"
-    ]
    }
   },
   "b1": {
@@ -58,6 +50,7 @@
     "name": "b",
     "pools": "p tablet",
     "relay_flags": "r1 off=cdn:c.example.net,hysteria2,mkcp,reality,xhttp\nr2 off=mkcp split",
+    "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443",
     "servers": "self",
     "subscription": "true"
    },
@@ -71,11 +64,6 @@
     "vless_clients": "00000003-0000-4000-8000-000000000003 tablet\n00000005-0000-4000-8000-000000000005 canary-c2",
     "vless_seed": "9f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a69f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a6",
     "xhttp_path": "ffffb871122e5f0861989b4e580fa278"
-   },
-   "unset": {
-    "parameters": [
-     "relays"
-    ]
    }
   },
   "c1": {

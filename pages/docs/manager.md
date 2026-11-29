@@ -264,7 +264,7 @@ devices lose its links until it joins.
 ## Keep it current
 
 ```sh
-dotdash-manager sync --dry-run   # what would change
+dotdash-manager sync --dry-run   # which machines would get a new document
 dotdash-manager sync
 dotdash-manager status --wait    # until every machine applied it
 ```
@@ -279,10 +279,14 @@ device added back later gets a new one: new links and a new subscription URL,
 and its old ones let no one in. The same goes for a canary's own id and a
 client machine's proxy password.
 
-From 0.21 a server's relays are its `relays` secret, which a manager of
-0.21 sends, unsetting the parameter that held them. Update the servers first,
-with the manager of 0.20 still running, then this release's manager: a server
-of 0.20 refuses a document with a `relays` secret, which it doesn't know.
+From 0.21 a server's relays are its `relays` secret. A manager of 0.21 sends
+them there and, the same lines, in the parameter that held them before, which
+a server of 0.21 reads in the secret's place while it holds a line, so a
+server whose 0.21 is staged but not yet installed keeps its relays. Update the
+servers first, with the manager of 0.20 still running, then this release's
+manager: a server of 0.20 with no 0.21 staged refuses a document with a
+`relays` secret, which it doesn't know, and morzer doesn't take a refused
+document again.
 
 ## A device's link
 
