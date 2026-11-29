@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's `adopt` also reads a server's `servers`, `cdn_extra` and `relay_flags`, and names any that the first `sync` would change, such as an `off=` or `split` set by hand that the roster doesn't pin.
 
+### Security
+
+- The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.
+
 ## [0.21.0] - 2026-11-29
 
 ### Changed
