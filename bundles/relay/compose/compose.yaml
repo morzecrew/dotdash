@@ -14,7 +14,7 @@
 # the host's uplink: networks.yaml, or networks-mtu.yaml while network_mtu is
 # set.
 include:
-  - networks${DOTDASH_RELAY_PARAM_NETWORK_MTU:+-mtu}.yaml
+  - ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/compose/networks${DOTDASH_RELAY_PARAM_NETWORK_MTU:+-mtu}.yaml
 
 x-hardened: &hardened
   user: "65532:65532"
