@@ -92,8 +92,9 @@ if ! sops --version 2>/dev/null | grep -q "^sops ${SOPS_VERSION}"; then
 fi
 
 # Never older: `morzer self-update` may have moved past this, and an older
-# manager refuses a machine a newer one has run on.
-have=$(morzer --version 2>/dev/null | awk '{print $NF}')
+# manager refuses a machine a newer one has run on. None yet fails the
+# pipeline, which pipefail would make fatal.
+have=$(morzer --version 2>/dev/null | awk '{print $NF}' || true)
 if [ "$(printf '%s\n' "${MORZER_VERSION}" "${have:-0}" | sort -V | head -1)" != "${MORZER_VERSION}" ]; then
 	say "morzer ${MORZER_VERSION}"
 	curl -fsSL -o "${tmp}/install.sh" "https://raw.githubusercontent.com/morzecrew/morzer/${MORZER_INSTALL_COMMIT}/install.sh"
