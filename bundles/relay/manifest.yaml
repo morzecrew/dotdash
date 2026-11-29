@@ -304,7 +304,7 @@ tasks:
     args: true
     timeout: 1m
   hysteria2-cert:
-    description: "Print a new self-signed certificate and key for Hysteria2 under hysteria2_cert=own, for the hysteria2_tls secret: sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls (output is a private key)"
+    description: "Print a new self-signed certificate and key for the hysteria2_tls secret, which hysteria2_cert=own serves; pipe it into sudo morzer secret set hysteria2_tls (output is a private key)"
     service: relay-entry
     command: ["sh", "/task/hysteria2-cert.sh"]
     timeout: 1m
