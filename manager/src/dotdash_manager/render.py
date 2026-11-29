@@ -218,16 +218,21 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["direct"] = str(net.direct).lower()
         if net.cdn_extra is not None:
             doc["parameters"]["cdn_extra"] = "\n".join(f"{h} {json.dumps(x)}" for h, x in net.cdn_extra.items()) or "none"
-        # The relays in the relays secret, and never in the parameter that held
-        # them before 0.21, which the server would read in its place while it
-        # holds a line.
+        # The relays in the relays secret and, the same lines, in the parameter
+        # that held them before 0.21, which a 0.21 server reads in the secret's
+        # place while it holds a line. A server of 0.20 with 0.21 staged applies
+        # the parameter now and keeps the secret for 0.21: unsetting the
+        # parameter there would leave it no relays until it installs 0.21.
+        # ponytail: both until 0.22, whose servers read the secret alone; its
+        # manager then unsets the parameter.
         if relays:
             doc["secrets"]["relays"] = relays
-        texts = (("relay_flags", flags), ("pools", pools))
+        texts = (("relays", relays), ("relay_flags", flags), ("pools", pools))
         doc["parameters"].update({name: value for name, value in texts if value})
-        doc["unset"] = {"parameters": ["relays", *(name for name, value in texts if not value)]}
+        if unset := [name for name, value in texts if not value]:
+            doc["unset"] = {"parameters": unset}
         if not relays:
-            doc["unset"]["secrets"] = ["relays"]
+            doc.setdefault("unset", {})["secrets"] = ["relays"]
         # A REALITY key rotation (rotate): the second key beside reality_key,
         # and off again once it is done.
         if (two := rotate.second(state, g)) is not None:
@@ -237,7 +242,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["reality_second_key"] = "false"
             # The retired key out of the server's secret store, and so out of
             # its backups from then on, not only unused.
-            doc["unset"].setdefault("secrets", []).extend(f"{k}_second" for k in rotate.KEYS)
+            doc.setdefault("unset", {}).setdefault("secrets", []).extend(f"{k}_second" for k in rotate.KEYS)
         if s.name in split:
             doc["parameters"]["hello_split"] = "true"
         elif s.name in state.get("split", []):

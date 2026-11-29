@@ -129,13 +129,13 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
     # No relay in vless_clients: each comes in by the id its servers derive.
     names = lambda doc: [line.split()[1] for line in doc["secrets"]["vless_clients"].splitlines()]
     assert names(a1) == ["phone", "laptop", "canary-c1"] and names(b1) == ["tablet", "canary-c2"]
-    assert a1["secrets"]["relays"] == relay_line(RELAY)
+    assert a1["secrets"]["relays"] == a1["parameters"]["relays"] == relay_line(RELAY)
     assert b1["secrets"]["relays"] == f"{relay_line(RELAY)}\n{relay_line(R2)}"
     assert relay_line(RELAY) == ("relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic "
                                  "hy2=443 cdn=c.example.net")
     # Another group's devices are no pool members here.
     assert a1["parameters"]["pools"] == "p laptop 203.0.113.5" and b1["parameters"]["pools"] == "p tablet 203.0.113.5"
-    assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relays", "relay_flags"]}
+    assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relay_flags"]}
     assert waiting == []
 
 
