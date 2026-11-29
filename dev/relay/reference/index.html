@@ -2459,7 +2459,8 @@ gives each device a <code>r1 · kcp</code> link. Open the UDP port in the
 provider's firewall, and replace the relay's line on the server after turning
 it on.</p>
 <p><code>installation.profile=device-traffic</code> (with any of the others): the relay
-counts the bytes each device moves through it, by <code>&lt;device&gt;@&lt;group&gt;</code>, and
+counts the bytes each device moves through it, by
+<code>&lt;pseudonym&gt;@&lt;group&gt;</code> (<a href="../gateway/#pseudonyms">Pseudonyms</a>), and
 its facts carry the counts to the authority hourly, for the
 <a href="../../manager/#leaked-links">manager</a>. The server counts the relay as one
 client, so a relay's devices are counted here.
@@ -2467,7 +2468,7 @@ The facts task, and with it <code>relay-entry</code>, then runs in Xray's namesp
 starts Xray if it is down.</p>
 <p><code>installation.profile=device-addresses</code> (with any of the others): the relay
 counts how many addresses each device is connected from at that moment, by
-<code>&lt;device&gt;@&lt;group&gt;</code>, and its facts carry the counts to the authority hourly,
+<code>&lt;pseudonym&gt;@&lt;group&gt;</code>, and its facts carry the counts to the authority hourly,
 for the <a href="../../manager/#leaked-links">manager</a>. They never carry an address
 (<a href="../operations/#devices-at-several-addresses">Devices at several addresses</a>).
 The facts task, and with it <code>relay-entry</code>, then runs in Xray's namespace, and

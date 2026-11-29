@@ -2472,7 +2472,9 @@ with no name after the UUID isn't counted; the manager names every device.</p>
 client-config's service, so under this profile client-config's tasks too
 reach Xray's internal networks, which have no route out, and start Xray if it
 is down. Devices behind a relay reach this server under the relay's id, so
-turn the profile on at the relays too.</p>
+turn the profile on at the relays too. They count each device by its
+pseudonym, which <code>device-pseudonyms</code> maps back
+(<a href="../../relay/gateway/#pseudonyms">Pseudonyms</a>).</p>
 <h2 id="what-the-checks-say">What the checks say<a class="headerlink" href="#what-the-checks-say" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Alerts</strong> cover failed applies, updates and backups, and each morning's

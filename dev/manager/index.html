@@ -3087,8 +3087,9 @@ until they update.</p>
 <p>With the <code>device-traffic</code> profile on the servers and relays
 (<a href="../server/operations/#device-traffic">server</a>,
 <a href="../relay/reference/">relay</a>), their facts carry how many bytes each device
-has moved; a relay counts each as <code>&lt;device&gt;@&lt;group&gt;</code>, and the manager adds
-that to the device. <code>sync</code> adds each device's bytes up by day, over the last 30 days.
+has moved; a relay counts each as <code>&lt;pseudonym&gt;@&lt;group&gt;</code>, and the manager
+maps that back by the group's <code>relay_seed</code> and adds it to the device
+(<a href="../relay/gateway/#pseudonyms">Pseudonyms</a>). <code>sync</code> adds each device's bytes up by day, over the last 30 days.
 It names a device whose day reached five times its median day and at least
 2 GB, once it has 7 days to judge by:</p>
 <div class="highlight"><pre><span></span><code>phone-2: 14.2 GB on 2026-12-03, against 0.4 GB on its usual day: if its link may have leaked, renew phone-2 and sync

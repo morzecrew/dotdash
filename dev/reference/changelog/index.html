@@ -4419,7 +4419,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.</li>
+<li>
+<p>The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.</p>
+</li>
+<li>
+<p>Relays no longer get devices' names: servers list each device to them by a pseudonym derived from <code>relay_seed</code>, so a seized relay holds no name. The servers' new <code>device-pseudonyms</code> task and the manager map them back. A relay's Xray restarts once, at its first list after the update, if a device is connected.</p>
+</li>
 </ul>
 <h2 id="0210-2026-11-29">[0.21.0] - 2026-11-29<a class="headerlink" href="#0210-2026-11-29" title="Permanent link">&para;</a></h2>
 <h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>

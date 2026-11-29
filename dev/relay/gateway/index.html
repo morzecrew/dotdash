@@ -1540,6 +1540,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pseudonyms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pseudonyms
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#through-another-relay" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2135,6 +2146,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pseudonyms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pseudonyms
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#through-another-relay" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2263,8 +2285,9 @@ with its own keys, devices and exit: <code>a</code> and <code>b</code> below.</p
 <ul>
 <li><strong>Its id.</strong> Each group's servers serve the relay a list of their devices,
   which the relay fetches through its own tunnel to that group every
-  minute, at an internal name only relays may ask for. The relay names each
-  device <code>&lt;device&gt;@&lt;group&gt;</code>, and sends it to that group's servers alone.</li>
+  minute, at an internal name only relays may ask for. The list names each
+  device by its <a href="#pseudonyms">pseudonym</a>, never its name, and the relay names
+  it <code>&lt;pseudonym&gt;@&lt;group&gt;</code> and sends it to that group's servers alone.</li>
 <li><strong>Its subscription.</strong> A device keeps its URL, <code>https://&lt;relay&gt;/&lt;token&gt;</code>.
   The relay's site routes it by the token's first 12 hex characters, which
   the device's group lists with each device, and the group's server serves
@@ -2338,6 +2361,24 @@ failed health check, so alert on <code>dotdash_group_live == 0</code> for a grou
 <p>A canary is a device of one group: its verdict covers the relay's entry from
 the device's network and that one group behind it. A canary that passes
 while <code>servers</code> says <code>b down</code> means the entry is fine and <code>b</code> is down.</p>
+<h2 id="pseudonyms">Pseudonyms<a class="headerlink" href="#pseudonyms" title="Permanent link">&para;</a></h2>
+<p>A relay never learns a device's name. Its group's servers name each device
+in the list by a pseudonym: the first 12 hex characters of
+<code>sha256("&lt;relay_seed&gt;:device:&lt;name&gt;")</code>. Without the group's <code>relay_seed</code>,
+which relays never get, the pseudonym can't be turned back into the name.
+So the relay's facts, its <code>servers</code> task and its log show
+<code>3f9a1c2b4d5e@b</code>, not <code>alice-phone@b</code>. The
+<a href="../../manager/#leaked-links">manager</a> maps them back. By hand,
+on any server of the group:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>device-pseudonyms<span class="w"> </span>--output<span class="w">                   </span><span class="c1"># every device: &lt;pseudonym&gt; &lt;name&gt;</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>device-pseudonyms<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>3f9a1c2b4d5e<span class="w">   </span><span class="c1"># one, by pseudonym or name</span>
+</code></pre></div>
+<p>A device with no name has no pseudonym. The relay names it by the first 8
+hex characters of its id's SHA-256. A new <code>relay_seed</code> gives every device a
+new pseudonym, and cuts off every relay anyway. Servers named devices by
+name before: the first list a relay gets once its servers update renames
+every device, which restarts the relay's Xray once if one is connected.
+Every connection through it then drops, as on an update.</p>
 <h2 id="through-another-relay">Through another relay<a class="headerlink" href="#through-another-relay" title="Permanent link">&para;</a></h2>
 <p><code>via</code> works per group with no special case. Relay X lists relay Y's line in
 its <code>via</code> secret; for each group, X reaches Y with its own id there, and Y
@@ -2345,8 +2386,9 @@ lets it in because that group's list for Y holds X's id. A group Y doesn't
 serve is refused at Y, and X shows it <code>down</code>.</p>
 <h2 id="what-a-seized-relay-gives-away">What a seized relay gives away<a class="headerlink" href="#what-a-seized-relay-gives-away" title="Permanent link">&para;</a></h2>
 <p>Every group's <code>server/1</code> line, each a way into that group's servers and exit;
-the relay's keys; and, while it runs, every group's device ids, which it
-holds in memory alone. The <code>servers</code> secret is on disk, encrypted to the
+the relay's keys; and, while it runs, every group's device ids and
+<a href="#pseudonyms">pseudonyms</a>, which it holds in memory alone, but not their
+names. The <code>servers</code> secret is on disk, encrypted to the
 machine's own identity on the same disk. Its logs hold every SSH login's
 source address, unless you come in through a jump host
 (<a href="../../#what-every-machine-needs">What every machine needs</a>). Delete the relay's line from each
