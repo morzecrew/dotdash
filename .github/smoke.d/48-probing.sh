@@ -13,6 +13,12 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# A recorded hello replayed later gets the site too: every REALITY inbound
+# takes a hello only within reality_max_time_diff, 120000 ms by default.
+sudo jq -e '[.inbounds[] | select(.streamSettings.security? == "reality") | .streamSettings.realitySettings.maxTimeDiff]
+  | length > 0 and all(. == 120000)' /etc/dotdash/application.yaml >/dev/null ||
+  die "a REALITY inbound does not take hellos within 120000 ms alone"
+
 caddy=$(service_container caddy)
 domain=$(sudo docker exec "${caddy}" printenv DOMAIN)
 pid=$(sudo docker inspect -f '{{.State.Pid}}' "${caddy}")

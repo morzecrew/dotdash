@@ -76,6 +76,7 @@ for internal, and with acme-dns the wildcard over the domain's parent
           borrowed site is someone else's, which would take it as garbage. */}}
           "target": "{{ if $own }}caddy{{ else }}{{ $site }}{{ end }}:443",{{ if $own }} "xver": 1,{{ end }}
           "serverNames": ["{{ $site }}"],
+          "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
           "shortIds": [{"$file": "/run/secrets/reality_short_id"}]
         }

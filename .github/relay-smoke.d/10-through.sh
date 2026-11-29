@@ -13,6 +13,8 @@ set -euo pipefail
 [ "$(sudo jq -r .log.loglevel /etc/dotdash-relay/xray.json)" = error ] || die "the relay's Xray does not log at error by default"
 sudo morzer config set log_level=warning >/dev/null || die "could not set log_level=warning"
 [ "$(sudo jq -r .log.loglevel /etc/dotdash-relay/xray.json)" = warning ] || die "log_level=warning did not reach the relay's Xray"
+[ "$(sudo jq -r '.inbounds[0].streamSettings.realitySettings.maxTimeDiff' /etc/dotdash-relay/xray.json)" = 120000 ] ||
+  die "the relay's REALITY does not take hellos within 120000 ms alone"
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 entry=$(sudo morzer task run relay-entry --output -- 127.0.0.1 | grep -m1 '^relay/1 ' || true)

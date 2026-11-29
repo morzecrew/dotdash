@@ -118,6 +118,11 @@ parameters:
     default: error
     description: "Xray error-log verbosity, as on the server; the access log is always off. info and debug name destinations and sniffed domains, so keep them for debugging"
     services: [xray]
+  reality_max_time_diff:
+    type: int
+    default: 120000
+    description: "Milliseconds a REALITY hello may be off this machine's clock (Xray's maxTimeDiff); a hello outside it gets the site, as a stranger does. 120000 refuses a recorded hello replayed more than two minutes later; 0 takes any, for devices whose clocks can't be kept right. Keep the clock in sync, as bootstrap.sh does"
+    services: [xray]
   https_port:
     type: port
     default: 443
