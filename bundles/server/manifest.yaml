@@ -362,7 +362,7 @@ images:
   # The openflux profile's exits, OpenFlux's core built from a release tag's
   # source, its exit's UDP kept behind its upstream proxy (platform-images,
   # images/openflux).
-  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:5837e2efbf7212d87b32026dccaed3bd780bec782117a4dbe3cf4ba19ae26ec2
+  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:90140d0d5472bdbd604ff231ee8614b6e8a51c82e444719eb82da838143de45b
 
 # Xray's config. Morzer renders one file Compose can mount (<etc>/application.yaml);
 # its content is JSON, which is also YAML. Secrets are not in it: it holds
