@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-30
+
 ### Added
 
 - A server's facts carry its upstream's exit as its subscriptions' title shows it, the country's flag and IPv4, and the manager's Topology shows it on each server. A server with subscriptions off asks for no exit, so it shows none.
