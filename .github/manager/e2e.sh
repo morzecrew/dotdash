@@ -90,9 +90,11 @@ grep -q '^a: taken over as inst_' <<<"${said}" || die "the service did not take 
 
 call POST /api/observe >/dev/null
 preview=$(call GET /api/apply)
-jq -e '.blocked == [] and .waiting == [] and ([.machines[] | [.name, .state, .against, (.changes | length)]]
+jq -e '.blocked == [] and ([.machines[] | [.name, .state, .against, (.changes | length)]]
 	== [["a", "first", "reported", 0]])' <<<"${preview}" >/dev/null ||
 	die "the takeover's diff is not empty: ${preview}"
+jq -e '.waiting == []' <<<"${preview}" >/dev/null ||
+	die "the service has not read the server's facts: $(call GET /api/machines | jq -c '.[0] | {problems, health, seen}'); the target holds $(sudo find /rig/state -type f | sed 's|^/rig/state/||' | paste -sd' ')"
 echo "e2e: Apply shows the server's first document changing nothing"
 
 publish
