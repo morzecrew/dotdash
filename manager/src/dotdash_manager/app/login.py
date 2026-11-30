@@ -1,5 +1,5 @@
 """The operator's login factors: passkeys, a TOTP secret and recovery codes,
-kept under "login" in the sealed network store, so nothing of them is on disk
+kept in the sealed network aggregate (its login), so nothing of them is on disk
 in the clear.
 
 These are the in-app fallbacks for forze#986 (passkeys) and forze#987 (TOTP and
@@ -29,7 +29,7 @@ import struct
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from forze.base.exceptions import exc
 from pydantic import BaseModel, Field
@@ -53,6 +53,9 @@ from webauthn.helpers.structs import (
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
+
+if TYPE_CHECKING:
+    from .aggregate import Aggregate
 
 RP_ID, RP_NAME, USER = "localhost", "dotdash-manager", "operator"
 TTL = 300  # seconds a ceremony or a TOTP enrolment waits for its answer
@@ -111,25 +114,21 @@ class Factors(BaseModel):
 
 
 class Login:
-    def __init__(self, network: Callable[[], dict], save: Callable[[], Awaitable[None]], origin: str) -> None:
+    def __init__(self, network: "Callable[[], Aggregate]", save: Callable[[], Awaitable[None]], origin: str) -> None:
         self.network, self.save, self.origin = network, save, origin
-        self._factors: Factors | None = None
         # Ceremonies and TOTP enrolments waiting for their answer: id → (kind, challenge or secret, expiry).
         self._pending: dict[str, tuple[str, Any, float]] = {}
         self.clock, self.wall = time.monotonic, time.time
 
     @property
     def factors(self) -> Factors:
-        if self._factors is None:
-            self._factors = Factors.model_validate(self.network().get("login", {}))
-        return self._factors
+        return self.network().login
 
     @property
     def has_factor(self) -> bool:
         return bool(self.factors.passkeys or self.factors.totp)
 
     async def _save(self) -> None:
-        self.network()["login"] = self.factors.model_dump(mode="json")
         await self.save()
 
     def _refuse_last(self) -> None:
@@ -285,5 +284,5 @@ class Login:
 
     async def reset(self) -> None:
         """Forgets every factor and recovery code: the recovery from the log."""
-        self._factors, self._pending = Factors(), {}
+        self.network().login, self._pending = Factors(), {}
         await self._save()

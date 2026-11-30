@@ -3,7 +3,7 @@ import pytest
 from dotdash_manager import Refused
 from dotdash_manager.core.roster import loads
 
-HEAD = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n'
+HEAD = ''
 
 
 G = '[[group]]\nname = "g"\n'
@@ -25,11 +25,6 @@ def test_groups_their_servers_and_the_relays_serving_them():
     net = loads(HEAD + '[[group]]\nname = "a"\n[[group]]\nname = "b"\n[[server]]\nname = "s"\ngroup = "b"\n'
                 '[[relay]]\nname = "r1"\n[[canary]]\nname = "c"\nwatches = "r1"\n')
     assert net.group_of(net.canary[0]) == "b"
-
-
-def test_devices_at_the_top_say_where_they_went():
-    with pytest.raises(Refused, match=r"devices: a device belongs to a server group now: list them under \[\[group\]\]"):
-        loads(HEAD + 'devices = ["phone"]\n')
 
 
 @pytest.mark.parametrize(

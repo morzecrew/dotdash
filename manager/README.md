@@ -3,8 +3,10 @@
 Runs a dotdash network from a local service: server groups with their own
 keys, devices and exits, and the relays that carry each device to its group.
 The service is being rebuilt. For now it sets up, locks and unlocks the store
-where it keeps the network sealed under your passphrase, and signs you in with
-a passkey, or a TOTP code and the passphrase.
+where it keeps the network sealed under your passphrase, signs you in with a
+passkey, or a TOTP code and the passphrase, and while unlocked reads every
+machine's facts, judges its canaries' findings and renews the documents nearing
+their expiry.
 
 ```sh
 uv run --locked pytest                          # the tests

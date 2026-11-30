@@ -1,1 +1,2 @@
-"""The application: the vault (setup, locked, unlocked) now; operations later."""
+"""The application: the vault (setup, locked, unlocked), the network aggregate
+it holds, the observe loop and the read models; operations later."""

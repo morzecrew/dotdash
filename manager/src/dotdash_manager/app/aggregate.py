@@ -1,0 +1,139 @@
+"""The network as one aggregate, held in memory and written whole to
+network.sealed after every change.
+
+It holds the authority, the operator's login factors, the settings, two
+copies of the roster and what the observe loop reads and judges:
+
+- the draft, which the operator's edits go to;
+- live, what was last published, which the background loops render from
+  alone, so an edit half made never leaks out with a renewal;
+- observed: facts, fleet rows, serials, the last document published for
+  each machine, health, events, traffic and addresses. Never edited.
+
+Every invariant is a validator: the roster's own (core.roster), and each
+copy's keys and ids (Copy). The aggregate is small (tens of machines and
+devices), and render needs all of it at once.
+"""
+
+import json
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .. import Refused
+from ..adapters.morzer import Authority
+from ..core import keys
+from ..core.roster import Machine, Network
+from .login import Factors
+
+
+class Model(BaseModel):
+    # strict: "no" is not false; extra: a mistyped field is refused. Not
+    # frozen: the observe loop changes observed in place, under the lock.
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class Copy(Model):
+    """A roster with what the manager made for it: each group's keys, kept by
+    its name after it leaves, to name it back; every device's and canary's
+    id; every client machine's proxy password.
+
+    Validating one makes what it lacks and drops the ids and passwords of
+    whoever left (keys.fill). So a device has its id, and a group its keys,
+    from the moment they are in a copy, sealed with it before anything goes
+    out; and one taken out and added back gets a new id, so new links. Two
+    ids that are one to Xray are refused, as a server's image would."""
+    roster: Network = Network()
+    keys: dict[str, dict[str, str]] = {}
+    ids: dict[str, str] = {}
+    passwords: dict[str, str] = {}
+
+    @model_validator(mode="after")
+    def _made(self) -> "Copy":
+        st = keys.fill(self.roster, self.state())
+        try:
+            keys.check_ids(st["ids"])
+        except Refused as e:
+            raise ValueError(str(e)) from None
+        self.keys, self.ids, self.passwords = st["keys"], st["ids"], st["passwords"]
+        return self
+
+    def state(self, split: list[str] = ()) -> dict:
+        """The copy as render and the key helpers read it, with the servers
+        last sent hello_split (observed)."""
+        return {"keys": self.keys, "ids": self.ids, "passwords": self.passwords, "split": list(split)}
+
+
+class Settings(Model):
+    # How long a published document stays valid: long, as the manager runs on
+    # a laptop that may be off for days. The observe loop renews an unchanged
+    # one long before (app.observe, which says what a machine does past it).
+    valid_days: int = Field(30, ge=1, le=365)
+
+
+class Kept(Model):
+    """A machine's last good facts, the installation that sent them and when
+    they were read."""
+    id: str
+    at: int
+    facts: dict
+
+
+class Published(Model):
+    """The last document published for a machine: to which installation, its
+    serial, when, until when, and the document, so what changes shows against
+    what the machine got."""
+    id: str
+    serial: int
+    at: int
+    expires_at: int
+    digest: str
+    document: dict
+
+
+class Observed(Model):
+    """What the observe loop read at its last round (at) and what it judged,
+    as core.health, traffic and addresses keep it."""
+    at: int = 0
+    facts: dict[str, Kept] = {}
+    # Why a machine's facts were not read at the last round, by its name.
+    problems: dict[str, str] = {}
+    rows: dict[str, dict] = {}
+    serials: dict[str, int] = {}
+    published: dict[str, Published] = {}
+    health: dict[str, dict] = {}
+    stands: dict[str, str] = {}
+    out: list[str] = []
+    split: list[str] = []
+    events: list[list] = []
+    traffic: dict = {}
+    addresses: dict = {}
+    # The last round's warnings and what its render waits for.
+    verdicts: list[str] = []
+    waiting: list[str] = []
+
+
+class Aggregate(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    # Set at first run; until then nothing is read or published.
+    authority: Authority | None = None
+    # The operator's login factors (app.login), which Login alone changes.
+    login: Factors = Field(default_factory=Factors)
+    settings: Settings = Settings()
+    draft: Copy = Copy()
+    live: Copy = Copy()
+    observed: Observed = Observed()
+
+    @classmethod
+    def load(cls, data: dict) -> "Aggregate":
+        """The aggregate network.sealed held. Through JSON, where strict
+        validation takes a date as its ISO string."""
+        return cls.model_validate_json(json.dumps(data))
+
+    def dump(self) -> dict:
+        return self.model_dump(mode="json")
+
+    def machines(self) -> list[Machine]:
+        """Every machine in either copy, the draft's where both have it: what
+        the observe loop reads facts of, and the machines read model lists."""
+        return list({m.name: m for m in [*self.live.roster.machines, *self.draft.roster.machines]}.values())

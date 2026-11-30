@@ -14,7 +14,7 @@ def test_public_key_is_x25519():
 
 
 def test_fill_keeps_what_it_made():
-    net = loads('target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
+    net = loads('subscription = true\n'
                 '[[group]]\nname = "g"\ndevices = ["phone"]\n[[group]]\nname = "h"\n[[client]]\nname = "home"\ndevice = "phone"\n')
     first = state.fill(net)
     assert set(first["keys"]) == {"g", "h"} and set(first["keys"]["g"]) == set(state.SHARED_KEYS)
@@ -24,7 +24,7 @@ def test_fill_keeps_what_it_made():
 
 
 def test_one_taken_out_and_added_again_gets_a_new_id_and_password():
-    head = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
+    head = 'subscription = true\n'
     full = loads(head + '[[group]]\nname = "g"\ndevices = ["phone", "tv"]\n[[relay]]\nname = "r1"\n[[canary]]\nname = "c1"\n'
                  'watches = "r1"\n[[client]]\nname = "home"\ndevice = "phone"\n')
     first = state.fill(full)
@@ -55,7 +55,7 @@ def test_ids_that_differ_only_in_bytes_6_and_7_are_one_to_xray(monkeypatch):
 
 def test_a_groups_keys_outlive_its_name():
     """One renamed gets new keys, and its old ones are kept to name it back."""
-    head = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n'
+    head = ''
     st = state.fill(loads(head + '[[group]]\nname = "a"\ndevices = ["phone"]\n'))
     renamed = state.fill(loads(head + '[[group]]\nname = "c"\ndevices = ["phone"]\n'), st)
     assert renamed["keys"]["a"] == st["keys"]["a"] and renamed["keys"]["c"]["reality_key"] != st["keys"]["a"]["reality_key"]

@@ -7,7 +7,7 @@ from dotdash_manager.core import adopt
 from dotdash_manager.core import keys as state
 from dotdash_manager.core.roster import loads
 
-ROSTER = ('target = "file:///t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
+ROSTER = ('subscription = true\n'
           '[[group]]\nname = "g"\ndevices = ["phone", "laptop"]\n[[group]]\nname = "h"\ndevices = ["tv"]\n'
           '[[server]]\nname = "a"\ngroup = "g"\n[[relay]]\nname = "r1"\n')
 PHONE, OLD, R1 = "6e3c4bd2-5a4f-4b8e-9d1e-0f2a3b4c5d6e", "0f2a3b4c-5d6e-4b8e-9d1e-6e3c4bd25a4f", "1d1e0f2a-3b4c-4d6e-8e3c-4bd25a4f9d1e"

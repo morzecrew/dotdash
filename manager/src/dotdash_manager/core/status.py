@@ -1,12 +1,8 @@
-"""status: one line per machine, with its release, what it did with the newest
-document published for it, its health, how old the facts the manager holds
-are and what its canaries found; then the topology. From what morzer returns
-(each machine's fleet row, state ls's newest serials) and what the last sync
-kept. Pure: it reads nothing and writes nothing, and prints no secret."""
+"""What a machine's own fleet row and the newest document published for it say
+of it, as the machines read model shows it (app.views). Pure, and says no
+secret."""
 
 from .health import BURN_AFTER
-from .report import span
-from .roster import Network
 
 
 def document(published: int, sync: dict | None) -> tuple[str, str]:
@@ -44,119 +40,7 @@ def health(row: dict | None) -> tuple[str, bool]:
     return f"{running}/{services} up, row {age}", bool(row["problem"]) or running < services
 
 
-def canaries(net: Network, st: dict, name: str, kind: str, now: int) -> str:
-    """For a server or relay, its paths as its canaries found them at the
-    last sync; for a canary, how old its reading is."""
-    if kind == "canary":
-        f = st.get("facts", {}).get(name, {}).get("facts", {})
-        if "checked_at" not in f:
-            return "no reading"
-        return ("its network offline, " if f.get("internet") is False else "") + f"read {span(now - f['checked_at'])} ago"
-    if kind == "client":
-        return "-"
-    if not any(c.watches == name for c in net.canary):
-        return "unwatched"
-    h = st.get("health", {}).get(name)
-    if not h:
-        return "no reading yet"
-    said = lambda n: "ok" if n == 0 else "off" if n >= BURN_AFTER else f"failed {n}x"
-    paths = ", ".join(f"{p} {said(n)}" for p, n in sorted(h.get("paths", {}).items()))
-    return ("BURNT: " if h.get("fails", 0) >= BURN_AFTER else "") + (paths or "no path")
-
-
-def table(rows: list[list[str]]) -> list[str]:
-    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
-    return ["  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip() for r in rows]
-
-
-def machines(net: Network, st: dict, rows: dict, published: dict, now: int) -> tuple[list[str], bool, bool]:
-    """The table and its notes, whether any document is still pending, and
-    whether anything is bad: refused, not followed, stale or down."""
-    out = [["machine", "kind", "release", "document", "health", "facts", "canaries"]]
-    notes, pending, bad = [], False, False
-    for m in net.machines:
-        if not m.joined:
-            out.append([m.name, m.kind, "-", f"not joined: run join {m.name}", "-", "-", "-"])
-            continue
-        row = rows.get(m.name)
-        doc, said = document(published.get(m.name, 0), row and row["sync"])
-        well, down = health(row)
-        kept = st.get("facts", {}).get(m.name)
-        facts = "-" if m.kind == "client" else span(now - kept["at"]) if kept else "none"
-        release = (row or {}).get("version") or "?"
-        if row and row["staged"]:
-            release += f" (staged {row['staged']})"
-        out.append([m.name, m.kind, release, doc, well, facts, canaries(net, st, m.name, m.kind, now)])
-        if row and row["facts_problem"]:
-            notes.append(f"{m.name}: its last facts run didn't replace them: {row['facts_problem']}")
-        pending |= said == "pending"
-        bad |= said == "bad" or down
-    return table(out) + (["", *notes] if notes else []), pending, bad
-
-
-def groups(net: Network, r, f: dict) -> list[str]:
-    """Each group a relay serves, as its gateway last found it (its facts'
-    groups): live while one of the group's servers serves it its device list,
-    so its devices get through; down while none answers; refused while they
-    answer that they have no list for it; starting before its first round.
-    Per group alone: one down says nothing of the relay or its other groups."""
-    out = []
-    for g in net.groups_of(r):
-        x = (f.get("groups") or {}).get(g)
-        if x is None:
-            out.append(f"    group {g}: not in its servers yet")
-            continue
-        said = [x["state"] if x["state"] in ("live", "starting") else x["state"].upper()]
-        said += [f"{h} {'ok' if ok else 'down'}" for h, ok in sorted((x.get("servers") or {}).items())]
-        out.append(f"    group {g}: {', '.join(said)}" + (f"; {x['devices']} devices" if "devices" in x else "")
-                   + (f", list {x['list_age']} s old" if "list_age" in x else ""))
-    return out
-
-
-def topology(net: Network, st: dict) -> list[str]:
-    """The servers by group and what they serve, each relay's entries, its
-    via, whether it is a spare, standing in, standby, burnt or has paths off,
-    and each group it serves; the pools, the desktops and what each canary
-    watches. As the last sync read the facts. Addresses and names, never a key
-    or a path."""
-    facts = {n: k["facts"] for n, k in st.get("facts", {}).items()}
-    hl, stands = st.get("health", {}), st.get("stands", {})
-    out = ["", "topology, from the facts the last sync read:"]
-    for s in net.server:
-        f = facts.get(s.name)
-        if not f:
-            out.append(f"  server {s.name} ({net.group_of(s)}): no facts yet")
-            continue
-        serves = ["reality", "xhttp"] + ([f"xhttp-reality {f['xhttp_reality_port']}"] if "xhttp_reality_port" in f else [])
-        serves += [f"mkcp {f['kcp']['port']}"] if "kcp" in f else []
-        serves += [f"hy2 {f['hysteria2_port']}"] if "hysteria2_port" in f else []
-        serves += [f"cdn {','.join(s.cdn_hosts)}"] if s.cdn_hosts else []
-        out.append(f"  server {s.name} ({net.group_of(s)}): {f['domain']}:{f['https_port']}: {', '.join(serves)}")
-    for r in net.relay:
-        f, h = facts.get(r.name), hl.get(r.name, {})
-        marks = [f"via {', '.join(r.via)} ({r.via_link})"] if r.via else []
-        marks += ["spare" + (f", standing in for {stands[r.name]}" if r.name in stands else "")] if r.spare else []
-        marks += ["standby"] if r.standby else []
-        marks += ["BURNT"] if h.get("fails", 0) >= BURN_AFTER else []
-        off = sorted(p for p, n in h.get("paths", {}).items() if n >= BURN_AFTER)
-        marks += [f"off={','.join(off)}"] if off and h.get("fails", 0) < BURN_AFTER else []
-        if not f:
-            out.append(f"  relay {r.name}: no facts yet" + "".join(f"; {x}" for x in marks))
-            continue
-        entries = [] if f.get("cdn_only") else ["reality"]
-        entries += ["xhttp"] if "own_site" in f else []
-        entries += [f"mkcp {f['kcp']['port']}"] if "kcp" in f else []
-        entries += [f"hy2 {f['hysteria2']['port']}"] if "hysteria2" in f else []
-        entries += [f"cdn {','.join(f['cdn_hosts'])}"] if f.get("cdn_hosts") else []
-        # A gateway's path after an origin name may be a token: the name alone.
-        if f.get("origin_host"):
-            entries.append("origin " + ",".join(o.split("/")[0] for o in f["origin_host"].split(",")))
-        marks = ([f"name {f['name']}"] if f.get("name") else []) + (["cdn-only"] if f.get("cdn_only") else []) + marks
-        out.append(f"  relay {r.name}: {f['entry_host']}, site {f['site']}: {', '.join(entries)}"
-                   + "".join(f"; {x}" for x in marks))
-        out += groups(net, r, f)
-    out += [f"  pool {p}: {', '.join(ms)}" for p, ms in net.pools.items()]
-    out += [f"  desktops: {', '.join(net.desktops)}"] if net.desktops else []
-    out += [f"  canary {c.name} watches {c.watches}" for c in net.canary]
-    out += [f"  client {c.name} follows {c.device}" for c in net.client]
-    return out
+def path(fails: int) -> str:
+    """A path as its canaries found it: ok, off after BURN_AFTER failed
+    readings in a row, else how many it failed so far."""
+    return "ok" if fails == 0 else "off" if fails >= BURN_AFTER else f"failed {fails}x"

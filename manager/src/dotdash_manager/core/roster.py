@@ -1,10 +1,11 @@
-"""The roster, network.toml: the server groups and their devices, the servers,
-relays, canaries and client machines."""
+"""The roster: the server groups and their devices, the servers, relays,
+canaries and client machines, and the settings every document shares. The
+network aggregate holds two of them, a draft and the live copy, and their
+invariants are the validators here."""
 
 import re
 import tomllib
 from datetime import date
-from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -37,7 +38,6 @@ Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a device name or a host
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
 OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
                                    "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
-Required = Annotated[str, Field(min_length=1)]
 
 
 class Strict(BaseModel):
@@ -51,8 +51,9 @@ class Machine(Strict):
     id: InstallationId | None = None
     key: SigningKey | None = None
     # morzer's credential document for the target, this machine's own, which
-    # join hands it in place of the network's: one that reaches only its own
-    # prefixes, so a seized relay can't touch the servers' objects.
+    # join hands it in place of the manager's: one that reaches only its own
+    # prefixes, so a seized relay can't touch the servers' objects. Sealed
+    # with the rest, and returned by no read endpoint.
     credentials: str | None = None
 
     @property
@@ -134,11 +135,6 @@ class Client(Machine):
 
 
 class Network(Strict):
-    target: Required
-    credentials: str | None = None
-    key: Required
-    identity: Required
-    authority: Required
     subscription: bool = False
     ipv6: Literal["allow", "block"] = "allow"
     # None leaves each server's own setting: a server released before direct refuses it.
@@ -192,14 +188,6 @@ class Network(Strict):
         derive (relay_seed), and go in no one's vless_clients."""
         devices = next(g.devices for g in self.group if g.name == group)
         return [*devices, *(f"canary-{c.name}" for c in self.canary if self.group_of(c) == group)]
-
-    @model_validator(mode="before")
-    @classmethod
-    def _moved(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "devices" in data:
-            raise ValueError("devices: a device belongs to a server group now: list them under [[group]], "
-                             'name = "<the servers\' name>", devices = [...]')
-        return data
 
     @model_validator(mode="after")
     def _references(self) -> "Network":
@@ -266,29 +254,14 @@ class Network(Strict):
         return self
 
 
-def with_joined(net: Network, joined: dict[str, dict[str, str]]) -> Network:
-    """The roster with the id and key `joined` kept (the state's joined) for
-    each machine whose roster entry gives neither: the roster's own win."""
-    def fill(ms: list) -> list:
-        return [m.model_copy(update=joined[m.name]) if m.name in joined and m.id is None and m.key is None else m
-                for m in ms]
-
-    return net.model_copy(update={kind: fill(getattr(net, kind)) for kind in KINDS})
-
-
-def loads(text: str, origin: str = "network.toml") -> Network:
+def loads(text: str, origin: str = "roster") -> Network:
+    """A roster written as TOML, as the tests and fixtures write one."""
     try:
         return Network.model_validate(tomllib.loads(text))
     except tomllib.TOMLDecodeError as e:
         raise Refused(f"{origin}: {e}") from None
     except ValidationError as e:
         raise Refused(f"{origin}: " + "; ".join(_say(err) for err in e.errors())) from None
-
-
-def load(path: Path) -> Network:
-    if not path.is_file():
-        raise Refused(f"{path}: no roster here; --roster names another")
-    return loads(path.read_text(), str(path))
 
 
 def _say(err) -> str:
