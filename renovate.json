@@ -3,6 +3,11 @@
   "extends": ["config:recommended"],
   "semanticCommits": "enabled",
   "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "description": "The lock files' transitive dependencies (the manager's uv.lock and package-lock.json, the pages' uv.lock), refreshed in one pull request a month.",
+    "enabled": true,
+    "schedule": ["* 0-5 1 * *"]
+  },
   "customManagers": [
     {
       "description": "Images pinned as repo:tag@sha256: in the bundle manifests and smoke hooks",
@@ -14,9 +19,9 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "The morzer release bootstrap.sh installs and the workflows build and rehearse with. No check runs bootstrap.sh, so its bumps wait for a person. min_manager_version is not a pin: it is the oldest morzer a bundle works with, raised by hand when a bundle needs something newer.",
+      "description": "The morzer release bootstrap.sh installs, the workflows build and rehearse with, and the manager's image carries. No check runs bootstrap.sh, so its bumps wait for a person. min_manager_version is not a pin: it is the oldest morzer a bundle works with, raised by hand when a bundle needs something newer.",
       "customType": "regex",
-      "managerFilePatterns": ["/^scripts/bootstrap\\.sh$/", "/^\\.github/workflows/.+\\.yml$/"],
+      "managerFilePatterns": ["/^scripts/bootstrap\\.sh$/", "/^\\.github/workflows/.+\\.yml$/", "/^manager/Dockerfile$/"],
       "matchStrings": [
         "MORZER_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)",
         "(?:morzer-version|REHEARSE_MORZER_VERSION): \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
@@ -49,6 +54,43 @@
       "description": "bundle-ci's workflows and the scripts beside them move together.",
       "matchPackageNames": ["morzecrew/bundle-ci"],
       "groupName": "bundle-ci"
+    },
+    {
+      "description": "The manager's web UI's npm dependencies but majors, in one pull request a week; the web job's gates and its browser smoke check them.",
+      "matchFileNames": ["manager/web/**"],
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "manager web",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "The manager's Python dependencies but majors (pyproject.toml, uv.lock), in one pull request a week.",
+      "matchFileNames": ["manager/**"],
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "manager python",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "forze alone, pinned exactly: before 1.0, a minor release may break what the service uses, so each is a pull request of its own.",
+      "matchFileNames": ["manager/**"],
+      "matchPackageNames": ["forze"],
+      "groupName": null,
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "A major of the manager's dependencies opens from the Dependency Dashboard, when someone asks for it, rather than a pull request each.",
+      "matchFileNames": ["manager/**"],
+      "matchManagers": ["npm", "pep621"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The manager image's bases (manager/Dockerfile), pinned by digest, in one pull request a week; the image job builds and runs it, and the rig runs it against a server.",
+      "matchFileNames": ["manager/Dockerfile"],
+      "matchManagers": ["dockerfile"],
+      "groupName": "manager image",
+      "schedule": ["* 0-5 * * 1"]
     },
     {
       "description": "Titles follow gitmoji-conventional: `⬆️ build(deps): update ...`",

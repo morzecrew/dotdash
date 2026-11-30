@@ -1,0 +1,46 @@
+# dotdash-manager: the service and its web UI, on the operator's own Linux
+# machine, at http://localhost:8470 alone.
+#
+# On the host's network, where the service binds 127.0.0.1:8470 and answers
+# requests for localhost:8470 only. A published port would need it to listen
+# on the container's own address, which a bridge network reaches from beyond
+# loopback; on the host's, 127.0.0.1 is the machine's own loopback and
+# nothing else. Docker Desktop on macOS and Windows runs containers in a VM,
+# whose loopback isn't the machine's: there, run it with uv instead.
+#
+# Its data (manager.key, network.sealed, backups/) is the data volume, sealed
+# under the passphrase. Every start, Lock included (the process exits and
+# Compose starts it again), leaves it locked until the passphrase unlocks it
+# in the browser; the first prints its one-time setup code to the log:
+# `docker compose -p dotdash-manager logs manager`.
+#
+# Plain Compose takes the image's stable tag; morzer, installing the bundle,
+# gives DOTDASH_MANAGER_IMAGE_MANAGER pinned by digest.
+name: dotdash-manager
+
+services:
+  manager:
+    image: ${DOTDASH_MANAGER_IMAGE_MANAGER:-ghcr.io/morzecrew/dotdash-manager:stable}
+    restart: unless-stopped
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # A crash dumps nothing of the unlocked process.
+    ulimits:
+      core: 0
+    pids_limit: 256
+    # Unlocking costs one Argon2id of 256 MiB.
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    volumes:
+      - data:/data
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  # Made from the image's /data: owned by the service's user, mode 0700.
+  data: {}

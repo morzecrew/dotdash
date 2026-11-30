@@ -1,0 +1,67 @@
+# dotdash-manager: the service, its built web UI, and the morzer and age it
+# runs, on a slim Python 3.13 (forze's floor). Every base is pinned by digest.
+# Built from manager/ (the context) by the manager-release workflow on a
+# release tag, and by the manager workflow's image job on a pull request.
+#
+# It runs as an unprivileged user on a read-only root, its data in /data and
+# nothing written elsewhere but /tmp; bundles/manager/compose/compose.yaml says
+# how (network_mode: host, the service bound to 127.0.0.1 alone).
+
+# The morzer it publishes and reads facts with, as the workflows rehearse with.
+ARG MORZER_VERSION=0.19.1
+
+FROM docker.io/library/node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS app
+COPY --from=ghcr.io/astral-sh/uv:0.10.10@sha256:cbe0a44ba994e327b8fe7ed72beef1aaa7d2c4c795fd406d1dbf328bacb2f1c5 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/venv
+WORKDIR /src
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY src/ src/
+RUN uv sync --locked --no-dev --no-editable
+
+# morzer by its release's minisign signature, as bundle-ci's tools.sh fetches it.
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS morzer
+ARG MORZER_VERSION TARGETARCH
+# `morzer.pub` at the root of morzecrew/morzer, as its install.sh carries it.
+ARG MORZER_PUBKEY=RWRS3ZHbN8tEYuF9Se2e+JzQMiUCoLbABbJtzSxBThI/U4Bhw+AR+IbQ
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl minisign zstd >/dev/null
+WORKDIR /morzer
+RUN set -eu; base=https://github.com/morzecrew/morzer/releases/download/v${MORZER_VERSION}; \
+    tarball=morzer_${MORZER_VERSION}_linux_${TARGETARCH:-amd64}.tar.zst; \
+    for f in "${tarball}" SHA256SUMS SHA256SUMS.minisig; do \
+      curl -fsSL --retry 3 --retry-all-errors -o "${f}" "${base}/${f}"; done; \
+    minisign -Vm SHA256SUMS -P "${MORZER_PUBKEY}"; \
+    grep " ${tarball}\$" SHA256SUMS | sha256sum -c -; \
+    tar --zstd -xf "${tarball}" morzer; ./morzer --version
+
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# The dotdash release it is built for, which the service says it runs.
+ARG VERSION=0.0.0
+LABEL org.opencontainers.image.title=dotdash-manager \
+      org.opencontainers.image.description="The dotdash manager: a local service with a web UI that runs a dotdash network" \
+      org.opencontainers.image.source=https://github.com/morzecrew/dotdash \
+      org.opencontainers.image.licenses=MIT \
+      org.opencontainers.image.version=$VERSION
+# age and age-keygen, for the facts' identity and the recovery kit: Debian's,
+# which moves with the base.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends age >/dev/null \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin manager \
+    && install -d -m 0700 -o manager -g manager /data
+COPY --from=morzer /morzer/morzer /usr/local/bin/morzer
+COPY --from=app /app/venv /app/venv
+COPY --from=web /web/dist /app/web
+ENV PATH=/app/venv/bin:$PATH HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    DOTDASH_MANAGER_VERSION=$VERSION
+USER 10001:10001
+# Bound to 127.0.0.1 alone, as the service always is: run it on the host's network.
+ENTRYPOINT ["dotdash-manager", "serve", "--data", "/data", "--web", "/app/web"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+    CMD ["python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8470, timeout=4); c.request('GET', '/api/status', headers={'Host': 'localhost:8470'}); exit(c.getresponse().status != 200)"]

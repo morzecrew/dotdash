@@ -1,16 +1,19 @@
 # dotdash-manager: the service's tests, on the Python manager/.python-version
 # names; its web UI's gates: lint, types, unit tests, API types current with
 # the service's OpenAPI, the build, and a browser smoke against the real
-# service; and the service taking over a real server in a rig on a
-# GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
+# service; its image (manager/Dockerfile), built and run as the bundle's
+# compose file runs it; and that image taking over a real relay and server in a
+# rig on a GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
 # rehearsal, as for the benchmark: the published :main with the smoke hooks'
-# stand-in upstream and target, and this tree's server bundle on top.
+# stand-in upstream and target, and this tree's server bundle on top. Nothing
+# here publishes: manager-release.yml does, on a release tag.
 name: manager
 
 on:
   pull_request:
     paths:
       - manager/**
+      - bundles/manager/**
       - bundles/server/**
       - .github/manager/**
       - .github/smoke.d/pre-apply/**
@@ -19,6 +22,7 @@ on:
     branches: [main]
     paths:
       - manager/**
+      - bundles/manager/**
       - bundles/server/**
       - .github/manager/**
       - .github/smoke.d/pre-apply/**
@@ -53,7 +57,55 @@ jobs:
         working-directory: manager
         run: uv run --locked pytest
 
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      IMAGE: dotdash-manager:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t "${IMAGE}" manager
+
+      # As the bundle runs it: on the host's network, bound to 127.0.0.1, its
+      # data in a volume, its root read-only, as an unprivileged user.
+      - name: Run it as the bundle does
+        run: |
+          set -euo pipefail
+          export DOTDASH_MANAGER_IMAGE_MANAGER="${IMAGE}"
+          docker compose -f bundles/manager/compose/compose.yaml up -d
+          for _ in $(seq 60); do
+            ! curl --noproxy '*' -fsS http://localhost:8470/api/status >/dev/null 2>&1 || break
+            sleep 1
+          done
+          status=$(curl --noproxy '*' -fsS http://localhost:8470/api/status)
+          [ "$(jq -r .state <<<"${status}")" = setup ] || { echo "::error::not in setup: ${status}"; exit 1; }
+          docker compose -p dotdash-manager logs manager | grep -q 'one-time code: ' || { echo "::error::no setup code in its log"; exit 1; }
+          curl --noproxy '*' -fsS http://localhost:8470/ | grep -q '<div id="root">' || { echo "::error::no web UI at /"; exit 1; }
+          [ "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8470/api/status)" = 421 ] ||
+            { echo "::error::a request for another Host is answered"; exit 1; }
+          ! curl --noproxy '*' -fsS --max-time 3 "http://$(hostname -I | cut -d' ' -f1):8470/api/status" 2>/dev/null ||
+            { echo "::error::it answers beyond loopback"; exit 1; }
+          bash bundles/manager/hooks/healthy
+          docker compose -p dotdash-manager exec -T manager sh -c 'id -u; morzer --version; age --version; ! touch /x 2>/dev/null'
+          docker compose -p dotdash-manager down
+
+      - name: Keep the image for the rig
+        run: docker save "${IMAGE}" | zstd -T0 -q -o "${RUNNER_TEMP}/image.tar.zst"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manager-image
+          path: ${{ runner.temp }}/image.tar.zst
+          retention-days: 1
+
   rig:
+    needs: image
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
@@ -98,12 +150,24 @@ jobs:
           GITHUB_TOKEN='' bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal \
             sh -c 'bash /rig/smoke.sh update "$(ls /rig/dist/*.tar.zst | head -1)"'
 
-      # The service runs in the rig, in uv's Python image, beside the server.
-      - name: The service takes the server over
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manager-image
+          path: ${{ runner.temp }}
+
+      # The image the image job built runs in the rig, beside the server and a
+      # relay of the published :main, which the e2e installs there by hand.
+      - name: The service takes the relay and the server over
+        env:
+          DEV_PUBKEY: ${{ vars.MINISIGN_DEV_PUBKEY }}
         run: |
-          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal manager /rig/manager
+          zstd -dc "${RUNNER_TEMP}/image.tar.zst" | bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal docker load
+          oras pull ghcr.io/morzecrew/dotdash/relay:main -o "${RUNNER_TEMP}/relay" >/dev/null
+          archives=("${RUNNER_TEMP}"/relay/*.tar.zst)
+          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal "${archives[0]}" /rig/relay.tar.zst
           bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/manager/e2e.sh /rig/e2e.sh
-          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal bash /rig/e2e.sh
+          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal \
+            env RELAY_ARCHIVE=/rig/relay.tar.zst DEV_PUBKEY="${DEV_PUBKEY}" bash /rig/e2e.sh
 
       - name: Remove the rig
         if: always()

@@ -4,6 +4,7 @@ import subprocess
 import time
 
 import pytest
+from forze.base.exceptions import CoreException
 from dotdash_manager import Refused
 from dotdash_manager.adapters.morzer import Authority, Morzer, check, roster, to_yaml
 from dotdash_manager.core.roster import loads
@@ -249,3 +250,11 @@ def test_published_reads_each_machine_at_its_prefix_and_keeps_who_answered():
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     with pytest.raises(Refused, match="state ls gave no rows: no target"):
         mz.published()
+
+
+def test_no_morzer_is_a_clear_error_not_a_crash(tmp_path):
+    """uv run on a laptop may lack morzer: every call says so, as 503."""
+    mz = Morzer(Authority(target="file:///t"), [], binary=str(tmp_path / "morzer"))
+    with pytest.raises(CoreException) as e:
+        mz.reach()
+    assert e.value.code == "manager.morzer_missing" and "morzer isn't installed" in str(e.value)

@@ -56,7 +56,8 @@ HOST, PORT = "127.0.0.1", 8470
 # The UI as `npm run build` leaves it in a checkout.
 WEB = Path(__file__).parents[3] / "web" / "dist"
 VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock", "/api/restore"}
-VERSION = version("dotdash-manager")
+# The release, which the image stamps: the package itself is versioned 0.0.0.
+VERSION = os.environ.get("DOTDASH_MANAGER_VERSION") or version("dotdash-manager")
 HEADERS = [
     # The web UI's own scripts and styles only, and never in a frame.
     (b"content-security-policy", b"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
