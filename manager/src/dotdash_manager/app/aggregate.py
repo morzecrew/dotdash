@@ -8,7 +8,8 @@ copies of the roster and what the observe loop reads and judges:
 - live, what was last published, which the background loops render from
   alone, so an edit half made never leaks out with a renewal;
 - observed: facts, fleet rows, serials, the last document published for
-  each machine, health, events, traffic and addresses. Never edited.
+  each machine, what a machine taken over held, health, events, traffic and
+  addresses. Never edited.
 
 Every invariant is a validator: the roster's own (core.roster), and each
 copy's keys and ids (Copy). The aggregate is small (tens of machines and
@@ -105,6 +106,16 @@ class Published(Model):
     document: dict
 
 
+class Reported(Model):
+    """What a machine taken over held of the names its document manages,
+    written as render writes them (core.takeover.reported): its installation,
+    when it was read, and the values, which Apply shows its first document
+    against, so a takeover that changes nothing shows nothing."""
+    id: str
+    at: int
+    document: dict
+
+
 class Observed(Model):
     """What the observe loop read at its last round (at) and what it judged,
     as core.health, traffic and addresses keep it."""
@@ -115,6 +126,8 @@ class Observed(Model):
     rows: dict[str, dict] = {}
     serials: dict[str, int] = {}
     published: dict[str, Published] = {}
+    # Until its first document is published.
+    reported: dict[str, Reported] = {}
     health: dict[str, dict] = {}
     stands: dict[str, str] = {}
     out: list[str] = []
@@ -152,6 +165,11 @@ class Aggregate(BaseModel):
 
     def dump(self) -> dict:
         return self.model_dump(mode="json")
+
+    @property
+    def signer(self) -> Authority | None:
+        """The authority once it can read facts and publish: a target, a key and an identity."""
+        return self.authority if self.authority and self.authority.complete else None
 
     def machines(self) -> list[Machine]:
         """Every machine in either copy, the draft's where both have it: what

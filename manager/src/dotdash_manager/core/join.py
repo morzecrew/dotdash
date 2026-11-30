@@ -1,6 +1,18 @@
-"""join: a script that brings a new machine up and points it at the manager,
-run as root over ssh, whose last line (MARKER) carries the machine's
-installation id and signing key back to `joined`."""
+"""The scripts a ticket hands out, each run as root on its machine as
+`curl … | ssh root@<host> sh | curl --data-binary @- …`:
+
+- script: installs a new machine, or points one installed already at the
+  manager, and joins it;
+- takeover: reads what a machine set up by hand holds (core.takeover), then
+  joins it as script does an installed one;
+- release: stops a machine following the manager; it keeps what it applied.
+
+What goes back to the manager goes to stdout alone: the read section, and the
+last line (MARKER) with the machine's installation id and signing key, or
+RELEASED. Everything else goes to stderr, which ssh shows in the operator's
+terminal, so the read's keys and ids never land there. Every morzer command
+names its product, as a machine may run a cover app's installation beside it.
+"""
 
 import json
 import shlex
@@ -11,26 +23,74 @@ from .. import Refused
 from .roster import IMAGES, PRODUCTS, InstallationId, Machine, SigningKey
 
 MARKER = "dotdash-joined"
+RELEASED = "dotdash-released"
 END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
+# stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
+HEAD = ["#!/bin/sh", "set -eu", "exec 3>&1 >&2"]
 
 
-def _secret(name: str, value: str) -> str:
+def home(target: str, name: str) -> str:
+    """A machine's prefix on the target: its backup target and its
+    sync.target. morzer prunes every backup one level under a target's root,
+    so machines sharing the root pruned each other's; and it publishes a row
+    and facts to the targets a machine backs up to, and reads a document's
+    recipient from the row on the target the manager publishes to. So all of
+    a machine's objects sit here, and its own credential reaches this alone."""
+    return f"{target.rstrip('/')}/backups/{name}"
+
+
+def _secret(mz: str, name: str, value: str) -> str:
     if END in value.splitlines():
         raise Refused(f"{name} holds a line {END}, which ends the script's copy of it")
-    return f"morzer secret set {name} <<'{END}'\n{value.rstrip(chr(10))}\n{END}"
+    return f"{mz} secret set {name} <<'{END}'\n{value.rstrip(chr(10))}\n{END}"
+
+
+def _follow(name: str, mz: str, target: str, authority: str, recipient: str, recovery: str,
+            credentials: str | None) -> list[str]:
+    """Points the installation at the manager, under its own prefix (home),
+    and names the recovery recipient."""
+    cred, lines = "", []
+    backups = home(target, name)
+    if credentials is not None:
+        lines += [_secret(mz, "sync_target", credentials), f"{mz} config set sync.credentials=sync_target"]
+        cred = " --credentials sync_target"
+    return lines + [
+        f"{mz} config set sync.target={shlex.quote(backups)} sync.authority={shlex.quote(authority)} "
+        f"sync.recipient={shlex.quote(recipient)} sync.enabled=true",
+        # One joined before kept its backups at the root: that target goes,
+        # and the backups already there stay.
+        f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(backups))} || "
+        f"{mz} backup target add {shlex.quote(backups)}{cred}",
+        f"! {mz} backup target list --json | grep -qF {shlex.quote(json.dumps(target))} || "
+        f"{mz} backup target remove {shlex.quote(target)}",
+        # init names it on a fresh machine; one installed before joining may
+        # have none, and its backups would then die with it.
+        (f"{mz} secret recipients list --json | grep -qF {shlex.quote(recovery)} || "
+         f"{mz} secret recipients add {shlex.quote(recovery)} --kind recovery"),
+    ]
+
+
+def _tail(name: str, mz: str) -> list[str]:
+    """Publishes its row and facts, and prints MARKER with its id and key."""
+    return [
+        f"{mz} fleet publish",
+        f"row=$({mz} fleet publish --dry-run --json)",
+        "field() { printf '%s\\n' \"$row\" | grep -o \"\\\"$1\\\": *\\\"[^\\\"]*\\\"\" | cut -d'\"' -f4; }",
+        f"printf '{MARKER} %s %s %s\\n' {shlex.quote(name)} \"$(field installation_id)\" \"$(field signing_key)\" >&3",
+    ]
 
 
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, site: str | None = None, entry_host: str | None = None,
            upstreams: str | None = None, credentials: str | None = None) -> str:
-    """The script, for `sh` as root on the machine. A fresh one is installed:
-    a server needs its domain and upstreams, a relay its domain (of its own
-    site) or a neighbour's site and its address, and comes up idle under its
-    roster name, until its facts give the servers its relay/1 line. One
-    installed already, as a network set up by hand has them, only starts
-    following the manager, whose document brings the rest."""
-    etc = f"/etc/{PRODUCTS[m.kind]}"
+    """The install script. A fresh machine is installed: a server needs its
+    domain and upstreams, a relay its domain (of its own site) or a
+    neighbour's site and its address, and comes up idle under its roster
+    name, until its facts give the servers its relay/1 line. One installed
+    already only starts following the manager, whose document brings the rest."""
+    product = PRODUCTS[m.kind]
+    mz = f"morzer --product {product}"
     init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[m.kind]}:stable",
             f"--recovery-recipient {shlex.quote(recovery)}"]
     lacking = None
@@ -38,7 +98,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         if domain and upstreams is not None:
             init.append(f"--domain {shlex.quote(domain)}")
         else:
-            lacking = "--domain and --upstreams <file>"
+            lacking = "a domain and upstreams"
     elif m.kind == "relay":
         # Its name and the nonce it makes at init are its relay/1 line's head,
         # which the servers derive its id from: its facts carry both.
@@ -48,57 +108,68 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         elif site and entry_host:
             init.append(f"--set site={shlex.quote(site)} --set entry_host={shlex.quote(entry_host)}")
         else:
-            lacking = "--domain (its own site's) or --site and --entry-host"
+            lacking = "a domain (its own site's), or a site and an entry host"
     init += [f"--set {shlex.quote(f'{k}={v}')}" for k, v in (doc or {}).get("parameters", {}).items()]
     if lacking:
-        fresh = [f"echo {shlex.quote(f'join: {m.name} is not installed yet, and installing it needs join {lacking}')} >&2", "exit 1"]
+        fresh = [f"echo {shlex.quote(f'join: {m.name} is not installed yet, and installing it needs {lacking}')}", "exit 1"]
     else:
         fresh = [" \\\n  ".join(init)]
         if upstreams is not None:
-            fresh.append(_secret("upstreams", upstreams))
-        fresh += [_secret(k, v) for k, v in (doc or {}).get("secrets", {}).items()]
-    cred = ""
-    follow = []
-    backups = f"{target.rstrip('/')}/backups/{m.name}"
-    if credentials is not None:
-        follow += [_secret("sync_target", credentials), "morzer config set sync.credentials=sync_target"]
-        cred = " --credentials sync_target"
-    follow += [
-        f"morzer config set sync.target={shlex.quote(target)} sync.authority={shlex.quote(authority)} "
-        f"sync.recipient={shlex.quote(recipient)} sync.enabled=true",
-        # Its backups under a prefix of its own: morzer keeps them one level
-        # under a target's root and prunes all it finds there, so machines
-        # sharing the root pruned each other's. One joined before kept them at
-        # the root: that target goes, and the backups already there stay.
-        f"morzer backup target list --json | grep -qF {shlex.quote(json.dumps(backups))} || "
-        f"morzer backup target add {shlex.quote(backups)}{cred}",
-        f"! morzer backup target list --json | grep -qF {shlex.quote(json.dumps(target))} || "
-        f"morzer backup target remove {shlex.quote(target)}",
-        # init names it on a fresh machine; one installed before joining may
-        # have none, and its backups would then die with it.
-        (f"morzer secret recipients list --json | grep -qF {shlex.quote(recovery)} || "
-         f"morzer secret recipients add {shlex.quote(recovery)} --kind recovery"),
-    ]
+            fresh.append(_secret(mz, "upstreams", upstreams))
+        fresh += [_secret(mz, k, v) for k, v in (doc or {}).get("secrets", {}).items()]
     lines = [
-        "#!/bin/sh",
+        HEAD[0],
         f"# dotdash-manager join {m.name}: this {m.kind}, following the manager. As root.",
-        "set -eu",
+        *HEAD[1:],
         f"command -v morzer >/dev/null || curl -fsSL {BOOTSTRAP} | bash",
-        f"fresh=1; [ ! -e {etc} ] || fresh=0",
+        f"fresh=1; [ ! -e /etc/{product} ] || fresh=0",
         'if [ "$fresh" = 1 ]; then',
         *fresh,
         "else",
-        f"echo {shlex.quote(f'join: {PRODUCTS[m.kind]} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
+        f"echo {shlex.quote(f'join: {product} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
         "fi",
-        *follow,
+        *_follow(m.name, mz, target, authority, recipient, recovery, credentials),
         # Sync on before the first apply, so its facts go out with the first row.
-        '[ "$fresh" = 0 ] || morzer apply',
-        "morzer fleet publish",
-        "row=$(morzer fleet publish --dry-run --json)",
-        "field() { printf '%s\\n' \"$row\" | grep -o \"\\\"$1\\\": *\\\"[^\\\"]*\\\"\" | cut -d'\"' -f4; }",
-        f"printf '{MARKER} %s %s %s\\n' {shlex.quote(m.name)} \"$(field installation_id)\" \"$(field signing_key)\"",
+        f'[ "$fresh" = 0 ] || {mz} apply',
+        *_tail(m.name, mz),
     ]
     return "\n".join(lines) + "\n"
+
+
+def takeover(name: str, kind: str, read: str, target: str, authority: str, recipient: str, recovery: str,
+             credentials: str | None = None) -> str:
+    """The takeover script: read prints what the machine holds (to stdout,
+    core.takeover.command), then it joins as an installed machine does. No
+    document exists for it yet, so nothing changes on it."""
+    product = PRODUCTS[kind]
+    mz = f"morzer --product {product}"
+    lines = [
+        HEAD[0],
+        f"# dotdash-manager takeover {name}: this {kind}, set up by hand, keeps what it holds and follows the "
+        "manager. As root.",
+        *HEAD[1:],
+        f"command -v morzer >/dev/null && [ -e /etc/{product} ] || "
+        f"{{ echo {shlex.quote(f'takeover: {product} is not installed here: is this {name}, a {kind}?')}; exit 1; }}",
+        f"echo {shlex.quote(f'takeover: reading what {name} holds, for the manager alone')}",
+        f"{{\n{read}\n}} >&3",
+        *_follow(name, mz, target, authority, recipient, recovery, credentials),
+        *_tail(name, mz),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def release(name: str, kind: str) -> str:
+    """The release script: sync off, so the machine keeps what it applied and
+    is run by hand again."""
+    product = PRODUCTS[kind]
+    return "\n".join([
+        HEAD[0],
+        f"# dotdash-manager release {name}: this {kind} stops following the manager and keeps what it applied. As root.",
+        *HEAD[1:],
+        f"morzer --product {product} config set sync.enabled=false",
+        f"echo {shlex.quote(f'release: {name} keeps what it applied; morzer config set works on it again')}",
+        f"printf '{RELEASED} %s\\n' {shlex.quote(name)} >&3",
+    ]) + "\n"
 
 
 def marker(line: str, name: str) -> tuple[str, str] | None:
@@ -113,3 +184,12 @@ def marker(line: str, name: str) -> tuple[str, str] | None:
         return TypeAdapter(InstallationId).validate_python(mid), TypeAdapter(SigningKey).validate_python(key)
     except ValidationError:
         raise Refused(f"{name} printed no installation id and signing key: {line.strip()!r}") from None
+
+
+def joined(output: str, name: str) -> tuple[str, str]:
+    """The id and key the MARKER line of a script's output carries, or Refused."""
+    for line in output.splitlines():
+        if (got := marker(line, name)) is not None:
+            return got
+    raise Refused(f"{name}'s script stopped before its last line: nothing kept. Fix what it said, and run it "
+                  "again with a new ticket")

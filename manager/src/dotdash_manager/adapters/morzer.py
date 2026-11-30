@@ -1,5 +1,12 @@
 """morzer, which carries documents to the machines and their facts back: its
-roster of who joined, and `state facts` and `state publish` against the target."""
+roster of who joined, and `state facts` and `state publish` against the target.
+
+Each machine's documents, row, facts and backups live under a prefix of its
+own on the target (core.join.home), its backup target and sync.target both:
+morzer publishes a row and facts to the targets a machine backs up to, and
+finds a document's recipient and the facts by the row on the target it is
+given. So every call about a machine names that prefix, with a roster of it
+alone, and its own credential needs to reach nothing else."""
 
 import ctypes
 import json
@@ -7,12 +14,14 @@ import os
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import Refused
+from ..core.join import home
 from ..core.roster import PRODUCTS, Machine, Strict, _say
 
 # morzer state facts runs at most this many at once: each waits on the target
@@ -256,19 +265,41 @@ class Authority(Strict):
     """What morzer needs of the authority, each as its file holds it: the
     target it publishes to, the manager's credential document for it, the
     minisign secret key that signs documents, and the age identity facts are
-    encrypted to. Sealed with the rest, and returned by no read endpoint."""
-    target: Annotated[str, Field(min_length=1)]
+    encrypted to; and the key's and identity's public halves, which every
+    machine pins (sync.authority) and encrypts its facts to (sync.recipient).
+    Set at first run, the bucket and the keys each on its own. Sealed with the
+    rest, and no read endpoint returns the target's credential, the key or
+    the identity."""
+    target: Annotated[str, Field(min_length=1)] | None = None
     credentials: str | None = None
-    key: Annotated[str, Field(min_length=1)]
-    identity: Annotated[str, Field(min_length=1)]
+    key: Annotated[str, Field(min_length=1)] | None = None
+    identity: Annotated[str, Field(min_length=1)] | None = None
+    public: str | None = None
+    recipient: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        """Whether it reads facts and publishes: a target, a key and an identity."""
+        return bool(self.target and self.key and self.identity)
 
 
 class Morzer:
     def __init__(self, authority: Authority, machines: list[Machine], binary: str = "morzer"):
         self.machines, self.binary = machines, binary
-        self.target, self.key, self.identity = authority.target, Secret(authority.key), Secret(authority.identity)
+        self.target = authority.target
+        # None until the authority is made: the bucket's test reads with neither.
+        self.key, self.identity = (authority.key and Secret(authority.key)), (authority.identity and Secret(authority.identity))
         self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
-        self.common = ["--target", self.target, "--expect", Secret(roster(machines)), *self.creds]
+
+    def common(self, m: Machine) -> list[str]:
+        """A machine's prefix on the target, and the roster of it alone."""
+        return ["--target", home(self.target, m.name), "--expect", Secret(roster([m])), *self.creds]
+
+    def each(self, read: Callable[[Machine], Any]) -> list[tuple[Machine, Any]]:
+        """read of every machine that joined, READERS at a time."""
+        joined = [m for m in self.machines if m.id]
+        with ThreadPoolExecutor(READERS) as pool:
+            return list(zip(joined, pool.map(read, joined), strict=True))
 
     def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         """morzer's answer, each Secret among args passed as an in-memory file;
@@ -297,7 +328,7 @@ class Morzer:
 
     def facts(self, m: Machine) -> tuple[dict | None, str]:
         """A machine's facts (check), or None and why there are none."""
-        r = self.run("state", "facts", *self.common, "--product", PRODUCTS[m.kind], "--installation", m.id,
+        r = self.run("state", "facts", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
                      "--identity", self.identity, "--json")
         if r.returncode != 0:
             return None, f"no facts read: {(r.stderr or r.stdout).strip()}"
@@ -348,45 +379,67 @@ class Morzer:
         machine blocked on the way from one that is down. For the machines
         read model, also its release, the one staged, why its facts didn't
         refresh, and what it did with the authority's documents (sync)."""
-        r = self.run("fleet", "ls", self.target, *self.common[2:], "--stale-after", "3h", "--json")
+        return {m.name: row for m, row in self.each(self.row) if row}
+
+    def row(self, m: Machine) -> dict | None:
+        c = self.common(m)
+        r = self.run("fleet", "ls", c[1], *c[2:], "--stale-after", "3h", "--json")
         try:
             rows = json.loads(r.stdout)["data"]["rows"]
         except (ValueError, KeyError, TypeError):
-            return {}
-        names = {m.id: m.name for m in self.machines if m.id}
-        out = {}
+            return None
         for row in rows:
-            name = names.get(row.get("installation_id"))
-            if name and row.get("signature") == "verified" and isinstance(row.get("row"), dict):
+            if row.get("installation_id") == m.id and row.get("signature") == "verified" and isinstance(row.get("row"), dict):
                 own = row["row"]
                 h = own.get("health")
                 h = h if isinstance(h, dict) else {}
                 # The machine writes its own row: only numbers reach a verdict.
                 count = lambda v: v if type(v) is int else None
-                out[name] = {"age": word(row.get("age")) or "?", "stale": bool(row.get("stale")),
-                             "services": count(h.get("services")), "running": count(h.get("running")),
-                             "problem": h.get("problem", ""), "version": word(own.get("version")),
-                             "staged": word(own.get("staged")), "facts_problem": word(own.get("facts_problem")),
-                             "sync": _sync(own.get("sync"))}
-        return out
+                return {"age": word(row.get("age")) or "?", "stale": bool(row.get("stale")),
+                        "services": count(h.get("services")), "running": count(h.get("running")),
+                        "problem": h.get("problem", ""), "version": word(own.get("version")),
+                        "staged": word(own.get("staged")), "facts_problem": word(own.get("facts_problem")),
+                        "sync": _sync(own.get("sync"))}
+        return None
+
+    def reach(self) -> tuple[bool, str]:
+        """Whether the target answers with the manager's credential: fleet ls,
+        which needs no roster, so it works before any machine joins; or why
+        it didn't answer."""
+        r = self.run("fleet", "ls", self.target, *self.creds, "--json")
+        try:
+            json.loads(r.stdout)["data"]["rows"]
+            return True, f"{self.target} answers to the manager's credential"
+        except (ValueError, KeyError, TypeError):
+            try:
+                return False, str(json.loads(r.stdout)["error"]["message"])
+            except (ValueError, KeyError, TypeError):
+                return False, (r.stderr or r.stdout).strip() or "morzer fleet ls gave no answer"
 
     def published(self) -> dict[str, int]:
         """The serial of the newest document on the target for each joined
         machine, by name (state ls), which its row's sync says it applied or
-        refused, or neither yet."""
-        r = self.run("state", "ls", *self.common, "--json")
+        refused, or neither yet. One whose read failed is left out; Refused
+        when every read failed."""
+        got = self.each(self.serial)
+        out = {m.name: serial for m, (serial, _) in got if serial is not None}
+        if got and not out:
+            raise Refused(f"morzer state ls gave no rows: {got[0][1][1]}")
+        return out
+
+    def serial(self, m: Machine) -> tuple[int | None, str]:
+        r = self.run("state", "ls", *self.common(m), "--json")
         try:
             rows = json.loads(r.stdout)["data"]["rows"]
         except (ValueError, KeyError, TypeError):
-            raise Refused(f"morzer state ls gave no rows: {(r.stderr or r.stdout).strip()}") from None
-        names = {m.id: m.name for m in self.machines if m.id}
-        return {names[row["installation_id"]]: row.get("published", 0) for row in rows
-                if row.get("installation_id") in names and type(row.get("published", 0)) is int}
+            return None, (r.stderr or r.stdout).strip()
+        return next((row.get("published", 0) for row in rows if row.get("installation_id") == m.id
+                     and type(row.get("published", 0)) is int), 0), ""
 
     def publish(self, m: Machine, doc: dict, valid_for: int) -> tuple[int, str]:
         """Signs and publishes a document valid for valid_for seconds, and
         returns its serial, or 0 and why it didn't go out."""
-        r = self.run("state", "publish", *self.common, "--product", PRODUCTS[m.kind], "--installation", m.id,
+        r = self.run("state", "publish", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
                      "--file", "-", "--key", self.key, "--valid-for", f"{valid_for}s", "--json",
                      stdin=to_yaml(doc))
         try:

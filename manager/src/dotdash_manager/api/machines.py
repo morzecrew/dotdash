@@ -1,0 +1,178 @@
+"""Machines: added to the draft, edited and removed; and the tickets that take
+one over, install it or release it, with the two routes their one-liner
+calls (app.tickets).
+
+Making a ticket needs a sign-in in the last 10 minutes: its script carries the
+machine's credential for the target, and a canary's first document. The
+ticket routes take no session and no Origin, the ticket alone; what they
+change goes to the draft, as any edit, for Apply to show and Publish to send.
+"""
+
+import re
+import time
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi.responses import PlainTextResponse
+from forze.base.exceptions import exc
+from pydantic import BaseModel, Field
+
+from .. import Refused
+from ..app import draft, tickets, views
+from .auth import require_recent_auth
+from .network import edit, network_of
+
+router = APIRouter(prefix="/api")
+recent = [Depends(require_recent_auth)]
+# A credential document for the target: morzer's, a few lines of YAML.
+Credential = Annotated[str, Field(max_length=16384)]
+Word = Annotated[str, Field(max_length=253)]
+# The most a script's output may be: its read section, a few KiB, and its last line.
+OUTPUT = 1 << 20
+
+
+class NewMachine(BaseModel):
+    name: str = Field(max_length=32)
+    settings: views.MachineSettings
+    # Its own credential document for the target, which its scripts carry in
+    # place of the manager's, reaching its own prefixes alone. Never shown.
+    credentials: Credential | None = None
+
+
+class MachineEdit(BaseModel):
+    # Its settings, whole, for its kind.
+    settings: views.MachineSettings | None = None
+    # A new credential document of its own; "" drops it, and the manager's
+    # goes into its scripts.
+    credentials: Credential | None = None
+
+
+def machine(request: Request, name: str) -> views.MachineView:
+    return next(m for m in views.machines(network_of(request)) if m.name == name)
+
+
+@router.post("/machines", status_code=201)
+async def add_machine(body: NewMachine, request: Request) -> views.MachineView:
+    """A machine to install with its ticket, to the draft."""
+    s = body.settings.model_dump()
+    kind = s.pop("kind")
+    await edit(request, lambda n: draft.add_machine(n, body.name, kind, s, body.credentials))
+    return machine(request, body.name)
+
+
+@router.patch("/machines/{name}")
+async def edit_machine(name: str, body: MachineEdit, request: Request) -> views.MachineView:
+    s = body.settings and body.settings.model_dump()
+    await edit(request, lambda n: draft.edit_machine(n, name, s, body.credentials))
+    return machine(request, name)
+
+
+@router.delete("/machines/{name}", status_code=204)
+async def remove_machine(name: str, request: Request) -> None:
+    """Out of the draft: once published, it keeps what it applied, and its
+    document is no longer renewed."""
+    await edit(request, lambda n: draft.remove_machine(n, name))
+
+
+class TicketRequest(BaseModel):
+    """takeover: a machine set up by hand, read and joined, keeping what it
+    holds: its kind, unless the draft has it, what a canary watches, and a
+    server's group where its own name is none. install: a machine in the
+    draft, installed, or joined where it is installed already: a server's
+    domain and upstreams, a relay's domain (its own site's), or a site and
+    entry_host. release: a joined machine stops following the manager."""
+    action: Literal["takeover", "install", "release"]
+    kind: Literal["server", "relay", "canary"] | None = None
+    group: Annotated[str, Field(max_length=16)] | None = None
+    watches: Annotated[str, Field(max_length=32)] | None = None
+    domain: Word | None = None
+    site: Word | None = None
+    entry_host: Word | None = None
+    # A server's upstreams, one per line: into its script alone, never kept.
+    upstreams: Annotated[str, Field(max_length=65536)] | None = None
+    # Its own credential document for the target, kept with it once joined.
+    credentials: Credential | None = None
+
+
+class TicketView(BaseModel):
+    # To run in a terminal with ssh to the machine: its host is the
+    # machine's name here, so edit it to its address, or use `ssh <host> sudo
+    # sh` where root can't log in. It prints what the script does, then what
+    # the manager made of it.
+    command: str
+    # When its script can no longer be fetched, as Unix time. It works once.
+    expires_at: int
+    warnings: list[str]
+
+
+@router.post("/machines/{name}/tickets", status_code=201, dependencies=recent)
+async def make_ticket(name: str, body: TicketRequest, request: Request) -> TicketView:
+    """A ticket for one machine and one action, and its one-liner."""
+    net = network_of(request)
+    a = net.signer
+    if a is None or not (a.public and a.recipient):
+        raise exc.conflict("Set up the bucket and make the authority first", code="manager.no_authority")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", name):
+        raise exc.validation(f"{name!r} is not 1 to 32 lowercase letters, digits and dashes", code="manager.invalid")
+    m = net.draft.roster.find(name)
+    if body.action == "takeover":
+        kind = body.kind or (m and m.kind)
+        if kind is None:
+            raise exc.validation(f"Give {name}'s kind: server, relay or canary", code="manager.invalid")
+        if m is not None and m.kind != kind:
+            raise exc.conflict(f"{name} is a {m.kind} in the draft, not a {kind}", code="manager.taken")
+        if kind == "client":
+            raise exc.validation("A client machine is not taken over yet: it stays run by hand", code="manager.invalid")
+    elif m is None:
+        raise exc.not_found(f"No machine {name} in the draft: add it first", code="manager.no_machine")
+    elif body.action == "release" and not m.joined:
+        raise exc.conflict(f"{name} is not joined: there is nothing to release", code="manager.not_joined")
+    else:
+        kind = m.kind
+    fields = body.model_dump(exclude={"action", "kind"})
+    fields["credentials"] = body.credentials or (m and m.credentials)
+    fields["watches"] = body.watches or getattr(m, "watches", None)
+    try:
+        script = tickets.script(net, name, kind, body.action, fields)
+    except Refused as e:
+        raise exc.conflict(str(e), code="manager.cannot_join") from None
+    warnings = [] if fields["credentials"] or body.action == "release" or not a.credentials else [
+        f"{name} has no credential of its own: the manager's goes into its script, and reaches every machine's "
+        "objects in the bucket"]
+    token, ttl = request.app.state.tickets.issue(name, body.action, kind, script,
+                                                 {k: fields[k] for k in ("group", "watches", "credentials")})
+    url = f"http://{request.headers['host']}/api/t/{token}"
+    return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
+                              f"curl -sS --fail-with-body --data-binary @- {url}",
+                      expires_at=int(time.time() + ttl), warnings=warnings)
+
+
+@router.get("/t/{ticket}/script", response_class=PlainTextResponse)
+async def ticket_script(ticket: str, request: Request) -> str:
+    """A ticket's script, once, for curl to pipe to ssh. No session: the
+    ticket is the credential."""
+    return request.app.state.tickets.script(ticket)
+
+
+@router.post("/t/{ticket}", response_class=PlainTextResponse)
+async def ticket_result(ticket: str, request: Request, background: BackgroundTasks) -> str:
+    """A script's output, from curl: the machine taken over, joined or
+    released, into the draft, and a round of observing to read its facts.
+    Answers for the terminal. No session: the ticket is the credential, and
+    it is spent here, whatever the output says."""
+    t = request.app.state.tickets.result(ticket)
+    output = bytearray()
+    async for chunk in request.stream():
+        output += chunk
+        if len(output) > OUTPUT:
+            raise exc.validation("The script's output is too long to be one", code="manager.ticket_result")
+    vault = request.app.state.vault
+    try:
+        async with vault.changes:
+            said = tickets.settle(vault.network, t, output.decode(errors="replace"), int(time.time()))
+            await vault.save()
+    except Refused as e:
+        raise exc.validation(str(e), code="manager.ticket_result") from None
+    if t.action != "release":
+        background.add_task(request.app.state.observer.observe)
+    return "\n".join(said) + "\n"

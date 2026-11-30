@@ -126,9 +126,9 @@ class Observer:
 
     async def _observe(self) -> bool | None:
         net = self.vault.network
-        if net is None or net.authority is None:
+        if net is None or net.signer is None:
             return None
-        mz = self.morzer(net.authority, net.machines())
+        mz = self.morzer(net.signer, net.machines())
         now = int(self.clock())
         kept = {n: k.model_dump() for n, k in net.observed.facts.items()}
         facts, problems = await asyncio.to_thread(mz.gather, kept, now)
@@ -143,9 +143,11 @@ class Observer:
             o = net.observed.model_copy(deep=True)
             o.at, o.problems, o.rows = now, problems, rows
             o.facts = {n: Kept(**k) for n, k in kept.items()}
-            o.serials = o.serials if serials is None else serials
+            # A machine whose read failed keeps the serial read before.
+            o.serials = {**o.serials, **(serials or {})}
             names = {m.name for m in net.machines()}
             o.published = {n: p for n, p in o.published.items() if n in names}
+            o.reported = {n: r for n, r in o.reported.items() if n in names}
             live, valid = net.live.roster, net.settings.valid_days * DAY
             out, off, stands, split, more = judge(net, o, facts, now)
             docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split)
@@ -169,6 +171,7 @@ class Observer:
             if serial:
                 o.published[m.name] = Published(id=m.id, serial=serial, at=now, expires_at=now + valid,
                                                 digest=digest(doc), document=doc)
+                o.reported.pop(m.name, None)
             sent.append(Sent(name=m.name, serial=serial or None, error=why or None))
         o.split = sorted(n for n, p in o.published.items() if "hello_split" in p.document.get("parameters", {}))
         return sent
@@ -196,7 +199,7 @@ class Observer:
         publishes never interleave. Then a snapshot."""
         async with self.vault.changes:
             net = self.vault.network
-            if net.authority is None:
+            if net.signer is None:
                 raise exc.conflict("No bucket and authority yet: set them up first", code="manager.no_authority")
             if net.settings.recovery is None:
                 raise exc.conflict("No recovery kit yet: make one before the first publish", code="manager.recovery_kit")
@@ -204,8 +207,10 @@ class Observer:
             if (revision, preview) != (net.revision, p.digest):
                 raise exc.conflict("The draft or the facts changed since this preview: look at Apply again",
                                    code="manager.stale")
+            if p.blocked:
+                raise exc.conflict("; ".join(p.blocked), code="manager.waiting")
             o = net.observed.model_copy(deep=True)
-            sent = await self.send(self.morzer(net.authority, net.machines()), net.draft.roster, o, docs,
+            sent = await self.send(self.morzer(net.signer, net.machines()), net.draft.roster, o, docs,
                                    net.settings.valid_days * DAY, int(self.clock()))
             net.live, net.observed = net.draft.model_copy(deep=True), o
             await self.vault.save()

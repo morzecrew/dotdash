@@ -7,8 +7,9 @@ on forze_mock's in-memory documents, its cookie carrier and cookie ingress, and
 its generated refresh and logout routes. The signing secret and the refresh
 pepper are random per process, so every session dies with it.
 
-Every /api route needs a session, except the ANONYMOUS ones and the vault's, so
-a route a later phase adds is covered without doing anything. Routes that
+Every /api route needs a session, except the ANONYMOUS ones, the vault's and a
+ticket's two (app.tickets), so a route a later phase adds is covered without
+doing anything. Routes that
 publish, show a device's links or change login factors also take
 require_recent_auth: a sign-in younger than 10 minutes, else 403 manager.step_up,
 and the UI asks for the passkey (or TOTP and passphrase) again. That is
@@ -56,6 +57,7 @@ from forze_kits.aggregates.authn import AuthnKernelOp, AuthnTokenResponseDTO, bu
 from pydantic import BaseModel, Field, SecretStr
 from starlette.types import Receive, Scope, Send
 
+from ..app import tickets
 from ..app.login import Login, PasskeyInfo
 from ..app.vault import Vault
 
@@ -95,10 +97,12 @@ def deps() -> AuthnDepsModule:
 
 @attrs.define(slots=True, frozen=True)
 class ApiSecurity(SecurityContextMiddleware):
-    """forze's security middleware on /api alone: the SPA's own files need no session."""
+    """forze's security middleware on /api alone, but a ticket's two routes:
+    the SPA's own files need no session, and a ticket is its routes' own
+    credential (app.tickets)."""
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and not scope["path"].startswith("/api"):
+        if scope["type"] == "http" and (not scope["path"].startswith("/api") or tickets.PATH.fullmatch(scope["path"])):
             return await self.app(scope, receive, send)
         await SecurityContextMiddleware.__call__(self, scope, receive, send)
 

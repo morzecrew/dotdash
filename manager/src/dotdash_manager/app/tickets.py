@@ -1,0 +1,150 @@
+"""Tickets: what the one-liner a takeover, an install or a release hands the
+operator authenticates with, in place of a session:
+
+    curl -fsS …/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- …/api/t/<ticket>
+
+curl sends no cookie and no Origin, so these two routes alone are exempt from
+the session every other /api route asks for and from the Origin check
+(api.app.Guard); the ticket is their credential. It is 128 random bits, made
+by a signed-in session for one machine and one action. It lets the script be
+fetched once, within TTL of being made, and the script's output be posted
+once, within RUN of the fetch (an install pulls images); nothing else. Only a
+digest of it is kept, compared in constant time. Tickets live in memory, so
+they die with the process. A wrong, spent or expired ticket counts against a
+limit of FAILS in WINDOW seconds, after which every ticket request waits.
+"""
+
+import hashlib
+import hmac
+import re
+import secrets
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from forze.base.exceptions import exc
+
+from .. import Refused
+from ..core import join, takeover
+from . import apply, draft
+from .aggregate import Aggregate, Reported
+
+TTL = 600
+RUN = 1800
+FAILS, WINDOW = 10, 60
+# What the routes' paths are: a ticket is 22 base64url characters.
+PATH = re.compile(r"/api/t/[A-Za-z0-9_-]{22}(/script)?")
+
+
+@dataclass
+class Ticket:
+    machine: str
+    action: str
+    kind: str
+    # Made with the ticket, so what stops it shows then, and dropped once
+    # fetched: it carries a credential for the target, and a canary's first
+    # document. In memory alone.
+    script: str | None
+    # What its result needs: a server's group or a canary's watches
+    # (takeover), and the machine's own credential, kept with it once joined.
+    fields: dict
+    made: float
+    fetched: float | None = None
+
+
+def _digest(token: str) -> bytes:
+    return hashlib.sha256(token.encode()).digest()
+
+
+class Tickets:
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self.clock = clock
+        self.open: dict[bytes, Ticket] = {}
+        self.fails: deque[float] = deque()
+
+    def issue(self, machine: str, action: str, kind: str, script: str, fields: dict) -> tuple[str, float]:
+        """A new ticket, and how many seconds it has to be fetched in."""
+        now = self.clock()
+        self.open = {d: t for d, t in self.open.items() if now <= (t.fetched + RUN if t.fetched else t.made + TTL)}
+        token = secrets.token_urlsafe(16)
+        self.open[_digest(token)] = Ticket(machine, action, kind, script, fields, now)
+        return token, TTL
+
+    def _find(self, token: str) -> tuple[bytes, Ticket]:
+        now = self.clock()
+        while self.fails and self.fails[0] < now - WINDOW:
+            self.fails.popleft()
+        if len(self.fails) >= FAILS:
+            raise exc.throttled("Too many wrong tickets: wait a minute", code="manager.backoff",
+                                details={"retry_after": self.fails[0] + WINDOW - now})
+        digest, found = _digest(token), None
+        for d, t in self.open.items():
+            if hmac.compare_digest(d, digest):
+                found = d, t
+        if found is None:
+            raise self._fail()
+        return found
+
+    def _fail(self) -> Exception:
+        self.fails.append(self.clock())
+        return exc.not_found("No such ticket, or it is spent or expired: make a new one", code="manager.ticket")
+
+    def script(self, token: str) -> str:
+        """The ticket's script, fetched once."""
+        _, t = self._find(token)
+        if t.fetched is not None or self.clock() > t.made + TTL:
+            raise self._fail()
+        script, t.script, t.fetched = t.script, None, self.clock()
+        return script
+
+    def result(self, token: str) -> Ticket:
+        """The ticket, spent, for its one result post."""
+        d, t = self._find(token)
+        del self.open[d]
+        if t.fetched is None or self.clock() > t.fetched + RUN:
+            raise self._fail()
+        return t
+
+
+def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> str:
+    """The script a ticket hands out, for the authority set up; Refused when
+    the machine can't come up yet."""
+    a = net.signer
+    recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials")
+    if action == "takeover":
+        return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds)
+    if action == "release":
+        return join.release(name, kind)
+    doc = None
+    # A canary or client comes up with its first document: it has no settings
+    # without one. A server's and a relay's come once their facts are in.
+    if kind in ("canary", "client"):
+        docs, waiting, _ = apply.documents(net.draft, apply.facts(net), net.observed)
+        if (doc := docs.get(name)) is None:
+            raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
+    return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
+                       fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds)
+
+
+def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
+    """A script's output into the draft: the machine taken over, joined or
+    released. Under the network's lock. Returns what to say, for the terminal."""
+    name = t.machine
+    if t.action == "release":
+        if f"{join.RELEASED} {name}" not in output.splitlines():
+            raise Refused(f"{name}'s script stopped before its last line: it may still follow the manager. Fix what "
+                          "it said, and run it again with a new ticket")
+        draft.release(net, name)
+        return [f"{name}: released. It keeps what it applied, and from the next Publish on the manager reads and "
+                "publishes nothing for it"]
+    joined = join.joined(output, name)
+    if t.action == "install":
+        draft.join(net, name, t.kind, joined, t.fields.get("credentials"))
+        return [f"{name}: joined as {joined[0]}. Apply shows its first document once its facts are in"]
+    got = takeover.read(output, t.kind)
+    said = draft.take_over(net, name, t.kind, got, joined, t.fields.get("group"), t.fields.get("watches"),
+                           t.fields.get("credentials"))
+    net.observed.reported[name] = Reported(id=joined[0], at=now, document=takeover.reported(t.kind, got))
+    return [f"{name}: taken over as {joined[0]}, a {t.kind} kept as it is", *(f"- {s}" for s in said),
+            "Apply shows its first document against what it holds once its facts are in: ideally it changes nothing"]

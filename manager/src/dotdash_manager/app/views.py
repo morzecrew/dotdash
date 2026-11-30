@@ -1,22 +1,48 @@
-"""The read models: each machine and its health, the topology from relays to
-server groups, and the draft's settings, groups and devices. From the
-aggregate's copies and what the observe loop last read. Names, addresses, counts and words: never a key, an id, a password, a
-credential or a path. The upstreams are no tier yet: a server's facts carry
-none of them."""
+"""The read models: each machine with its settings and health, the topology
+from relays to server groups, the authority's public halves, and the draft's
+settings, groups and devices. From the aggregate's copies and what the observe
+loop last read. Names, addresses, counts and words: never a key, an id, a
+password, a credential or a path. The upstreams are no tier yet: a server's
+facts carry none of them."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..core import status
 from ..core.health import BURN_AFTER
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
 from .aggregate import Aggregate
 
+# What a ticket or a script sets, never the operator: the installation, and
+# the credential, which only ever goes in.
+NOT_SETTINGS = {"name", "id", "key", "credentials"}
+
+
+def _settings(cls: type[Machine]) -> type[BaseModel]:
+    """A machine kind's settings as the API takes and shows them: its roster
+    model's fields but NOT_SETTINGS, with kind to tell them apart."""
+    fields = {n: (f.annotation, f) for n, f in cls.model_fields.items() if n not in NOT_SETTINGS}
+    return create_model(f"{cls.__name__}Settings", __config__=ConfigDict(extra="forbid"),
+                        kind=(Literal[cls.kind], ...), **fields)
+
+
+SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client)}
+MachineSettings = Annotated[Union[tuple(SETTINGS.values())], Field(discriminator="kind")]  # noqa: UP007
+
+
+def settings(m: Machine) -> BaseModel:
+    return SETTINGS[m.kind].model_validate({"kind": m.kind, **m.model_dump(exclude=NOT_SETTINGS)})
+
 
 class MachineView(BaseModel):
     name: str
     kind: str
+    # What the operator edits of it, in the draft (else live).
+    settings: MachineSettings
+    # Whether it has a credential document of its own for the target, which
+    # its scripts carry in place of the manager's. Never shown.
+    own_credentials: bool
     # The server groups it serves, or whose device it is.
     groups: list[str]
     # In the live copy, whose documents go out; else in the draft alone.
@@ -72,7 +98,8 @@ def machines(net: Aggregate) -> list[MachineView]:
         h = o.health.get(m.name, {})
         last = o.published.get(m.name)
         out.append(MachineView(
-            name=m.name, kind=m.kind, groups=groups_of(roster, m), live=m.name in live, joined=m.joined,
+            name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
+            groups=groups_of(roster, m), live=m.name in live, joined=m.joined,
             release=row and row["version"], staged=row and row["staged"], seen=row and row["age"],
             stale=bool(row and row["stale"]), health=said, down=down, document=doc, document_state=state,
             expires_at=last.expires_at if last and last.id == m.id else None,
@@ -190,6 +217,26 @@ def topology(net: Aggregate) -> Topology:
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
         pools=live.pools)
+
+
+class AuthorityView(BaseModel):
+    # The target documents go to and facts come back from.
+    target: str | None
+    # Whether the manager's credential document for it is set. Never shown.
+    credentials: bool
+    # The signing key's public half, which every machine pins
+    # (sync.authority), and the identity's recipient, which every machine
+    # encrypts its facts to (sync.recipient), for reference: the scripts carry them.
+    public_key: str | None
+    recipient: str | None
+
+
+def authority(net: Aggregate) -> AuthorityView:
+    a = net.authority
+    if a is None:
+        return AuthorityView(target=None, credentials=False, public_key=None, recipient=None)
+    return AuthorityView(target=a.target, credentials=a.credentials is not None, public_key=a.public,
+                         recipient=a.recipient)
 
 
 class Shared(BaseModel):

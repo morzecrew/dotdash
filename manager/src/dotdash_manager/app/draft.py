@@ -1,5 +1,6 @@
-"""Edits to the draft: server groups, devices, pools and the settings every
-document shares. Nothing goes out until Publish.
+"""Edits to the draft: server groups, devices, pools, the settings every
+document shares, and machines: added by hand, taken over, joined by their
+scripts or released. Nothing goes out until Publish.
 
 Each edit makes the draft's copy again (Copy._made), so a device has its id
 and a group its keys at once, sealed before anything goes out, and every
@@ -8,28 +9,30 @@ it was. An edit that changes the draft bumps the revision, so a preview from
 before it can't be published.
 """
 
+import copy
 from collections.abc import Callable
 from typing import Any
 
 from forze.base.exceptions import exc
 from pydantic import ValidationError
 
-from ..core import keys
-from ..core.roster import Network, _say
+from ..core import keys, takeover
+from ..core.roster import KINDS, Network, _say
 from .aggregate import Aggregate, Copy
 
 Roster = dict[str, Any]
 
 
-def change(net: Aggregate, edit: Callable[[Roster], None], ids: dict[str, str] | None = None) -> bool:
-    """Applies edit to the draft's roster, as a dict, and the draft's ids
-    where given; returns whether the draft changed."""
+def change(net: Aggregate, edit: Callable[[Roster], None], ids: dict[str, str] | None = None,
+           group_keys: dict[str, dict[str, str]] | None = None) -> bool:
+    """Applies edit to the draft's roster, as a dict, and the draft's ids and
+    keys where given; returns whether the draft changed."""
     c = net.draft
     roster = c.roster.model_dump()
     edit(roster)
     try:
-        draft = Copy(roster=Network.model_validate(roster), keys=c.keys, ids=c.ids if ids is None else ids,
-                     passwords=c.passwords, rotation=c.rotation)
+        draft = Copy(roster=Network.model_validate(roster), keys=c.keys if group_keys is None else group_keys,
+                     ids=c.ids if ids is None else ids, passwords=c.passwords, rotation=c.rotation)
     except ValidationError as e:
         raise exc.validation("; ".join(_say(err) for err in e.errors()), code="manager.invalid") from None
     if draft == c:
@@ -142,3 +145,109 @@ def set_pools(net: Aggregate, pools: dict[str, list[str]]) -> bool:
 def set_shared(net: Aggregate, shared: dict[str, Any]) -> bool:
     """The settings every document shares: subscription, ipv6, direct and cdn_extra."""
     return change(net, lambda r: r.update(shared))
+
+
+def _machine(r: Roster, name: str) -> tuple[str, dict] | None:
+    """A machine's kind and entry in the roster, by name."""
+    return next(((k, m) for k in KINDS for m in r[k] if m["name"] == name), None)
+
+
+def _found(r: Roster, name: str) -> tuple[str, dict]:
+    if (found := _machine(r, name)) is None:
+        raise exc.not_found(f"No machine {name} in the draft", code="manager.no_machine")
+    return found
+
+
+def add_machine(net: Aggregate, name: str, kind: str, settings: dict[str, Any], credentials: str | None) -> bool:
+    """A machine, to install with its ticket: its kind's settings, and its own
+    credential document for the target, if any."""
+    def edit(r: Roster) -> None:
+        if _machine(r, name):
+            raise exc.conflict(f"A machine {name} is in the draft already", code="manager.taken")
+        r[kind].append({**settings, "name": name, "credentials": credentials or None})
+
+    return change(net, edit)
+
+
+def edit_machine(net: Aggregate, name: str, settings: dict[str, Any] | None, credentials: str | None) -> bool:
+    """A machine's settings, whole, for its kind; and its own credential
+    document, "" to drop it, so the manager's goes into its scripts."""
+    def edit(r: Roster) -> None:
+        kind, m = _found(r, name)
+        if settings is not None:
+            if settings["kind"] != kind:
+                raise exc.validation(f"{name} is a {kind}: remove it and add it as a {settings['kind']}",
+                                     code="manager.invalid")
+            keep = {k: m[k] for k in ("name", "id", "key", "credentials")}
+            m.clear()
+            m.update({k: v for k, v in settings.items() if k != "kind"}, **keep)
+        if credentials is not None:
+            m["credentials"] = credentials or None
+
+    return change(net, edit)
+
+
+def remove_machine(net: Aggregate, name: str) -> bool:
+    """Out of the draft: once published, it keeps what it applied and its
+    document is no longer renewed."""
+    def edit(r: Roster) -> None:
+        kind, m = _found(r, name)
+        r[kind].remove(m)
+
+    return change(net, edit)
+
+
+def join(net: Aggregate, name: str, kind: str, joined: tuple[str, str], credentials: str | None) -> bool:
+    """A machine's installation id and signing key, from its script's last line."""
+    def edit(r: Roster) -> None:
+        was, m = _found(r, name)
+        if was != kind:
+            raise exc.conflict(f"{name} is a {was} in the draft now, not a {kind}: make a new ticket",
+                               code="manager.ticket")
+        m["id"], m["key"] = joined
+        m["credentials"] = credentials or m["credentials"]
+
+    return change(net, edit)
+
+
+def release(net: Aggregate, name: str) -> bool:
+    """A machine that stopped following the manager: no longer joined, so
+    nothing is read of it or published for it."""
+    def edit(r: Roster) -> None:
+        _, m = _found(r, name)
+        m["id"] = m["key"] = None
+
+    return change(net, edit)
+
+
+def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str, str], group: str | None,
+              watches: str | None, credentials: str | None) -> list[str]:
+    """A machine set up by hand into the draft, as its takeover read it
+    (core.takeover), joined: a server's group, keys and devices, a relay's
+    fields, a canary's id. One in the draft already keeps its place, its
+    provider and credential, and a relay its pins; taken over again, it is
+    read again. Returns what to say."""
+    keys_, ids, said = copy.deepcopy(net.draft.keys), dict(net.draft.ids), []
+    live = {g.name: net.live.keys[g.name] for g in net.live.roster.group}
+
+    def edit(r: Roster) -> None:
+        was = _machine(r, name)
+        if was and was[0] != kind:
+            raise exc.conflict(f"{name} is a {was[0]} in the draft, not a {kind}", code="manager.taken")
+        if kind == "server":
+            entry, more = takeover.server(r, keys_, ids, name, got, group, live)
+        elif kind == "relay":
+            entry, more = takeover.relay(r, name, got)
+        else:
+            entry, more = takeover.canary(r, ids, name, got, watches)
+        kept = {k: v for k, v in (was[1] if was else {}).items()
+                if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split")}
+        new = {**kept, **entry, "id": joined[0], "key": joined[1], "credentials": credentials or kept.get("credentials")}
+        if was:
+            r[kind][r[kind].index(was[1])] = new
+        else:
+            r[kind].append(new)
+        said.extend(more)
+
+    change(net, edit, ids=ids, group_keys=keys_)
+    return said

@@ -1,0 +1,292 @@
+"""Tickets, and the first run through them: the bucket and the authority, a
+server taken over by its script, a fresh one installed, a release."""
+
+import json
+import re
+import subprocess
+
+import pytest
+from dotdash_manager.adapters.morzer import Authority
+from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets
+from dotdash_manager.core import keys
+from fastapi.testclient import TestClient
+from forze.base.exceptions import CoreException
+from test_api import PASS, signed_up, started
+from test_backups import needs_age
+from test_observe import Fake
+from test_takeover import A1, KEYS
+
+PHONE = "6e3c4bd2-5a4f-4b8e-9d1e-0f2a3b4c5d6e"
+RECIPIENT = "age1" + "q" * 58
+
+
+def code(e: pytest.ExceptionInfo) -> str:
+    return e.value.code
+
+
+def test_a_ticket_is_fetched_once_then_posted_once_each_in_time():
+    now = [0.0]
+    t = Tickets(clock=lambda: now[0])
+    token, ttl = t.issue("a1", "takeover", "server", "SCRIPT", {})
+    assert ttl == TTL and len(token) == 22 and PATH.fullmatch(f"/api/t/{token}") and PATH.fullmatch(f"/api/t/{token}/script")
+    with pytest.raises(CoreException) as e:
+        t.result(token)
+    assert code(e) == "manager.ticket", "posted before its script was fetched: spent"
+    with pytest.raises(CoreException):
+        t.script(token)
+    token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
+    now[0] += TTL + 1
+    with pytest.raises(CoreException):
+        t.script(token)
+    token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
+    assert t.script(token) == "SCRIPT" and t.open[next(iter(t.open))].script is None, "the script is kept no longer"
+    with pytest.raises(CoreException):
+        t.script(token)
+    now[0] += RUN + 1
+    with pytest.raises(CoreException):
+        t.result(token)
+    token, _ = t.issue("r1", "install", "relay", "S", {"credentials": "c"})
+    t.script(token)
+    got = t.result(token)
+    assert (got.machine, got.action, got.kind, got.fields) == ("r1", "install", "relay", {"credentials": "c"})
+    with pytest.raises(CoreException):
+        t.result(token)
+    assert t.open == {}
+
+
+def test_wrong_tickets_make_every_ticket_wait():
+    now = [0.0]
+    t = Tickets(clock=lambda: now[0])
+    token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
+    for _ in range(FAILS):
+        with pytest.raises(CoreException):
+            t.script("x" * 22)
+    with pytest.raises(CoreException) as e:
+        t.script(token)
+    assert code(e) == "manager.backoff" and e.value.details["retry_after"] > 0
+    now[0] += WINDOW + 1
+    assert t.script(token) == "SCRIPT"
+
+
+def ready(c: TestClient, tmp_path, credentials: str | None = None) -> None:
+    """Signed up, with a bucket on a directory, an authority and a recovery recipient."""
+    signed_up(c)
+    authorised(c, tmp_path, credentials)
+
+
+def authorised(c: TestClient, tmp_path, credentials: str | None = None) -> None:
+    net = c.app.state.vault.network
+    key, public = keys.signing_key()
+    net.authority = Authority(target=(tmp_path / "bucket").as_uri(), credentials=credentials, key=key,
+                              identity="AGE-SECRET-KEY-1X", public=public, recipient=RECIPIENT)
+    net.settings = net.settings.model_copy(update={"recovery": RECIPIENT})
+
+
+def curl(c: TestClient) -> TestClient:
+    """curl at the same service: no cookie, no Origin."""
+    return TestClient(c.app, base_url="https://localhost:8470")
+
+
+def urls(ticket: dict) -> tuple[str, str]:
+    script, result = re.fullmatch(r"curl -fsS http://localhost:8470(\S+) \| ssh root@\S+ sh \| "
+                                  r"curl -sS --fail-with-body --data-binary @- http://localhost:8470(\S+)",
+                                  ticket["command"]).groups()
+    return script, result
+
+
+def test_only_a_tickets_two_routes_take_curl(tmp_path):
+    with started(tmp_path) as c:
+        ready(c, tmp_path)
+        bare, token = curl(c), "A" * 22
+        for method, path in ("POST", f"/api/t/{token}"), ("GET", f"/api/t/{token}/script"):
+            r = bare.request(method, path)
+            assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.ticket"), "past the guard, to the ticket"
+            r = c.request(method, path)
+            assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.origin"), "a browser's: refused"
+        assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "manager.origin"
+        assert bare.post("/api/t/short").headers["x-error-code"] == "manager.origin", "not a ticket's path"
+        for path in "/api/machines", "/api/t/short/script", f"/api/t/{token}/other":
+            assert bare.get(path).status_code == 401, path
+        assert bare.post(f"/api/t/{token}/script").status_code == 405
+
+
+def stand_in(tmp_path, params: dict) -> dict:
+    """A machine for a script: a morzer that answers config get from params,
+    logs the rest and says its row, and the server's rendered secrets."""
+    root, bin_ = tmp_path / "a1", tmp_path / "bin"
+    run = root / "run" / "dotdash" / "secrets"
+    for d in root / "etc" / "dotdash", run, bin_:
+        d.mkdir(parents=True)
+    for k, v in {**KEYS, "vless_clients": f"{PHONE} phone\n"}.items():
+        (run / k).write_text(v + "\n")
+    answers = "\n".join(f" {k}) printf '%s\\n' {json.dumps(v)};;" for k, v in params.items())
+    (bin_ / "morzer").write_text(
+        f'#!/bin/sh\n[ "$1" != --product ] || shift 2\necho "$*" >>{tmp_path / "calls"}\n'
+        f'if [ "$1 $2" = "config get" ]; then case $3 in\n{answers}\n *) exit 1;;\nesac; exit 0; fi\n'
+        '[ "$1 $2" != "fleet publish" ] || [ "${3:-}" != --dry-run ] || '
+        'echo \'{"data": {"row": {"installation_id": "inst_7", "signing_key": "RW7="}}}\'\n')
+    (bin_ / "morzer").chmod(0o755)
+    return {"root": root, "bin": bin_}
+
+
+def test_a_server_taken_over_by_its_ticket_publishes_a_document_changing_nothing(tmp_path):
+    params = {"name": "g", "subscription": "false", "servers": "self", "cdn_hosts": "none", "direct": "true",
+              "cdn_extra": "none", "relays": "# One relay per line", "relay_flags": "# One relay per line",
+              "pools": "# One pool per line", "hello_split": "false", "reality_second_key": "false"}
+    machine = stand_in(tmp_path, params)
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path)
+        r = c.post("/api/machines/a1/tickets", json={"action": "takeover"})
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid") and "kind" in r.json()["detail"]
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "takeover", "kind": "server"}).json()
+        assert ticket["warnings"] == [] and ticket["expires_at"] > 0
+        script_url, result_url = urls(ticket)
+        bare = curl(c)
+        script = bare.get(script_url).text
+        assert bare.get(script_url).status_code == 404, "fetched once"
+        assert "set -eu\nexec 3>&1 >&2" in script and script.startswith("#!/bin/sh\n# dotdash-manager takeover a1")
+        ran = subprocess.run(["sh"], input=script.replace("/etc/dotdash", str(machine["root"] / "etc/dotdash"))
+                             .replace("/run/dotdash", str(machine["root"] / "run/dotdash")),
+                             capture_output=True, text=True, check=True, env={"PATH": f"{machine['bin']}:/usr/bin:/bin"})
+        # What it read went to the manager alone: the terminal saw its steps.
+        assert "reading what a1 holds" in ran.stderr and ran.stdout.startswith("dotdash-read server\n")
+        assert ran.stdout.endswith("dotdash-joined a1 inst_7 RW7=\n") and KEYS["vless_seed"] not in ran.stderr
+        calls = (tmp_path / "calls").read_text()
+        assert "config set sync.target=" in calls and "sync.authority=RW" in calls and "fleet publish\n" in calls
+
+        c.app.state.observer.morzer = mz = Fake({"a1": A1})
+        r = bare.post(result_url, content=ran.stdout)
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+        assert r.text.startswith("a1: taken over as inst_7, a server kept as it is\n")
+        r = bare.post(result_url, content=ran.stdout)
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.ticket"), "spent"
+        assert mz.rounds == 1, "its facts were read once it was in"
+        p = c.get("/api/apply").json()
+        assert [(m["name"], m["state"], m["against"], m["changes"]) for m in p["machines"]] == [
+            ("a1", "first", "reported", [])] and p["blocked"] == []
+        assert c.get("/api/devices").json()[0]["name"] == "phone"
+        sent = c.post("/api/apply", json={"revision": p["revision"], "digest": p["digest"]}).json()["sent"]
+        assert [s["name"] for s in sent] == ["a1"] and mz.sent[0][1]["secrets"]["vless_clients"] == f"{PHONE} phone"
+        p = c.get("/api/apply").json()
+        assert [(m["state"], m["against"]) for m in p["machines"]] == [("unchanged", "last")]
+        assert c.app.state.vault.network.observed.reported == {}, "its first document went out"
+
+        # Restored on another laptop, the network follows the same authority.
+        c.post("/api/backups")
+        snap = json.loads(next((tmp_path / "data/backups").iterdir()).read_text())
+        authority = c.get("/api/network/authority").json()
+    with started(tmp_path / "other") as c:
+        assert c.post("/api/restore", json={"code": c.app.state.vault.code, "passphrase": PASS,
+                                            "snapshot": snap}).status_code == 200
+        assert c.get("/api/network/authority").json() == authority
+        assert [(m["name"], m["joined"]) for m in c.get("/api/machines").json()] == [("a1", True)]
+
+
+def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        c.post("/api/groups", json={"name": "g"})
+        r = c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"},
+                                          "credentials": "kind: s3\nsecret: own-a1\n"})
+        assert r.status_code == 201 and "own-a1" not in r.text
+        m = r.json()
+        assert (m["settings"], m["own_credentials"], m["joined"], m["live"]) == (
+            {"kind": "server", "provider": None, "address_since": None, "group": "g", "cdn_hosts": []}, True, False, False)
+        assert c.post("/api/machines", json={"name": "a1", "settings": {"kind": "relay"}}).headers["x-error-code"] == \
+            "manager.taken"
+        r = c.post("/api/machines/a1/tickets", json={"action": "release"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.not_joined")
+
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install", "domain": "a1.example.net",
+                                                          "upstreams": "socks5://u:p@h:1080"}).json()
+        assert ticket["warnings"] == [], "its own credential goes in its script"
+        script_url, result_url = urls(ticket)
+        script = bare.get(script_url).text
+        assert "--domain a1.example.net" in script and "secret set upstreams <<'DOTDASH_END'\nsocks5://u:p@h:1080" in script
+        assert "secret: own-a1" in script and "secret: manager" not in script
+        r = bare.post(result_url, content="Applying…\ndotdash-joined a1 inst_9 RW9=\n")
+        assert r.text == "a1: joined as inst_9. Apply shows its first document once its facts are in\n"
+        assert c.get("/api/machines/a1").json()["joined"]
+
+        # The script run on another machine: refused, and the ticket spent.
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install"}).json()
+        script_url, result_url = urls(ticket)
+        bare.get(script_url)
+        r = bare.post(result_url, content="dotdash-joined b1 inst_8 RW8=\n")
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.ticket_result")
+        assert "another machine" in r.json()["detail"] and bare.post(result_url, content="").status_code == 404
+
+        r = c.patch("/api/machines/a1", json={"settings": {"kind": "server", "group": "g", "cdn_hosts": ["c.example"]},
+                                              "credentials": ""})
+        assert r.json()["settings"]["cdn_hosts"] == ["c.example"] and not r.json()["own_credentials"] and r.json()["joined"]
+        r = c.patch("/api/machines/a1", json={"settings": {"kind": "relay"}})
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid")
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install"}).json()
+        assert ticket["warnings"][0].startswith("a1 has no credential of its own: the manager's goes into its script")
+
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "release"}).json()
+        script_url, result_url = urls(ticket)
+        assert "config set sync.enabled=false" in bare.get(script_url).text
+        r = bare.post(result_url, content="dotdash-released a1\n")
+        assert r.text.startswith("a1: released.") and not c.get("/api/machines/a1").json()["joined"]
+        assert c.delete("/api/machines/a1").status_code == 204 and c.get("/api/machines").json() == []
+        assert c.delete("/api/machines/a1").headers["x-error-code"] == "manager.no_machine"
+
+
+def test_a_ticket_says_what_stops_its_machine_coming_up(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        r = c.post("/api/machines/a1/tickets", json={"action": "takeover", "kind": "server"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.no_authority")
+        authorised(c, tmp_path)
+        assert c.post("/api/machines/A1/tickets", json={"action": "takeover", "kind": "server"}).status_code == 422
+        r = c.post("/api/machines/a1/tickets", json={"action": "install"})
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_machine")
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "r1", "settings": {"kind": "relay"}})
+        c.post("/api/machines", json={"name": "c1", "settings": {"kind": "canary", "watches": "r1"}})
+        r = c.post("/api/machines/c1/tickets", json={"action": "install"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.cannot_join")
+        assert r.json()["detail"] == "c1 can't come up yet: c1: waits for r1"
+        r = c.post("/api/machines/r1/tickets", json={"action": "takeover", "kind": "server"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.taken")
+
+
+@needs_age
+def test_the_bucket_and_the_authority_at_first_run(tmp_path):
+    with started(tmp_path / "data") as c:
+        signed_up(c)
+        assert c.get("/api/network/authority").json() == {"target": None, "credentials": False, "public_key": None,
+                                                          "recipient": None}
+        assert c.post("/api/network/bucket/test").headers["x-error-code"] == "manager.no_authority"
+        target = (tmp_path / "bucket").as_uri()
+        r = c.put("/api/network/bucket", json={"target": target, "credentials": "kind: s3\nsecret: manager-cred\n"})
+        assert r.json() == {"target": target, "credentials": True, "public_key": None, "recipient": None}
+        assert c.put("/api/network/bucket", json={"target": "nowhere"}).status_code == 422
+        assert c.post("/api/network/bucket/test").json()["ok"]
+        made = c.post("/api/network/authority", json={}).json()
+        assert made["public_key"].startswith("RW") and made["recipient"].startswith("age1") and made["target"] == target
+        net = c.app.state.vault.network
+        assert keys.signing_public(net.authority.key) == made["public_key"] and net.authority.identity.startswith("AGE-")
+        assert net.signer is not None and c.get("/api/network").json()["target"] == target
+        out = c.get("/api/network/authority").text + c.get("/api/network").text
+        assert not [s for s in ("manager-cred", net.authority.key.split()[-1], net.authority.identity) if s in out]
+
+        key, public = keys.signing_key()
+        identity = net.authority.identity
+        assert c.post("/api/network/authority", json={"key": key}).status_code == 422, "both, or neither"
+        r = c.post("/api/network/authority", json={"key": "nope", "identity": identity})
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.authority")
+        r = c.post("/api/network/authority", json={"key": key, "identity": identity})
+        assert r.json()["public_key"] == public and r.json()["recipient"] == made["recipient"]
+
+        # Once a machine follows them, the target and the authority stay; the credential may change.
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server"}})
+        from dotdash_manager.app import draft
+        draft.join(net, "a1", "server", ("inst_1", "RW1="), None)
+        r = c.put("/api/network/bucket", json={"target": target + "/other"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.joined")
+        assert c.post("/api/network/authority", json={}).headers["x-error-code"] == "manager.joined"
+        assert c.put("/api/network/bucket", json={"target": target, "credentials": ""}).json()["credentials"] is False
