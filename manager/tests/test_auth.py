@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from dotdash_manager.adapters import sealed
 from dotdash_manager.api import app as app_module
-from dotdash_manager.api.app import create_app
+from dotdash_manager.api.app import VAULT_ROUTES, create_app
 from dotdash_manager.api.auth import ANONYMOUS, STEP_UP
 from dotdash_manager.app.login import TTL, hotp, totp_step
 from fastapi.testclient import TestClient
@@ -134,7 +134,7 @@ def test_every_api_route_but_the_allowlist_needs_a_session(tmp_path):
         set_up(c)
     with started(tmp_path) as c:
         assert c.post("/api/unlock", json={"passphrase": PASS}).status_code == 200
-        allowed = {"/api/status", "/api/setup", "/api/unlock"} | ANONYMOUS
+        allowed = VAULT_ROUTES | ANONYMOUS
         routes = [(m.upper(), path) for path, ops in c.app.openapi()["paths"].items() for m in ops
                   if path not in allowed]
         assert ("POST", "/api/lock") in routes and ("GET", "/api/auth/factors") in routes

@@ -1,28 +1,34 @@
 """The observe loop. While the manager is unlocked, every INTERVAL, it reads
 every joined machine's facts, fleet row and newest serial, judges what the
-canaries found (core.health), and renews the documents nearing their expiry.
+canaries found (core.health), publishes what that changes (auto-apply), and
+signs again the documents nearing their expiry. And Publish, the operator's,
+which sends the draft as Apply previewed it and makes it live.
 
 It reads outside the network's lock, as each read waits on the target, and
-applies what it read under it. Renewals render from live alone, so an edit
-half made in the draft never leaks out with one, and publish only a document
-unchanged from the last one published: one that changed is a publish, the
-operator's or auto-apply's.
+applies what it read under it. Auto-apply renders from live alone, which only
+Publish changes, so an edit half made in the draft never goes out with it, nor
+with a renewal. It publishes every live machine's document that differs from
+the last one published for it: a relay burnt or back, a path off or on, the
+hello split, a spare standing in, and the facts they follow (a server that
+applied its keys, a relay's new line), as a timer's sync did. Off
+(Settings.auto_apply), only Publish changes a document.
 
-While the manager is locked or the laptop is off, nothing renews. A machine
-whose document in force passes expires_at with nothing newer published keeps
-running what it applied: morzer's sync cycle then finds the newest serial is
-the one applied (internal/lifecycle/ops/sync.go:259), calls it expired
-(currentOrExpired, :373) and ends there (:152), before anything runs; it
-records the outcome alone and notifies sync.expired once (recordFetch, :573),
-and doctor's sync.authority warns (internal/lifecycle/ops/doctor.go:853). Only
-a new document that has already expired is refused (:325). So documents are
-valid for Settings.valid_days, 30 by default, and renewed every RENEW_AFTER.
+Renewals sign again the last document published for each live machine, as it
+was, once it is RENEW_AFTER old: with auto-apply off too, so none expires
+while documents wait for Publish. While the manager is locked or the laptop is
+off, nothing renews. A machine whose document in force passes expires_at with
+nothing newer published keeps running what it applied: morzer's sync cycle
+then finds the newest serial is the one applied
+(internal/lifecycle/ops/sync.go:259), calls it expired (currentOrExpired,
+:373) and ends there (:152), before anything runs; it records the outcome
+alone and notifies sync.expired once (recordFetch, :573), and doctor's
+sync.authority warns (internal/lifecycle/ops/doctor.go:853). Only a new
+document that has already expired is refused (:325). So documents are valid
+for Settings.valid_days, 30 by default, and renewed every RENEW_AFTER.
 """
 
 import asyncio
 import copy
-import hashlib
-import json
 import logging
 import time
 from collections.abc import Callable
@@ -30,25 +36,27 @@ from datetime import UTC, datetime
 
 from forze.application.execution import ExecutionContext
 from forze.application.execution.background import BackgroundLoopControl
+from forze.base.exceptions import exc
 
 from .. import Refused
 from ..adapters.morzer import Morzer
 from ..core import addresses, health, keys, traffic
 from ..core.render import render
-from .aggregate import Aggregate, Kept, Observed
+from ..core.roster import Network
+from . import apply
+from .aggregate import Aggregate, Kept, Observed, Published
+from .apply import Sent, digest
+from .backups import Backups
 from .vault import Vault
 
 log = logging.getLogger(__name__)
 
 INTERVAL = 600
+DAY = 86400
 # An unchanged document is published again once it is this old, or half its
 # validity where that is shorter. A machine has weeks left on its document
 # whenever the laptop goes to sleep.
 RENEW_AFTER = 3 * 86400
-
-
-def digest(doc: dict) -> str:
-    return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
 
 
 def renew_after(valid_for: int) -> int:
@@ -66,16 +74,11 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     who gets the hello split, and the warnings."""
     live = net.live.roster
     before = copy.deepcopy(o.health)
-    burnt, said = health.judge(live, facts, o.health, o.rows, now)
-    held, stands, more = health.spares(live, facts, o.health, burnt)
-    said += more
-    off, more = health.blocked(live, facts, o.health, burnt)
-    said += more
-    split, more = health.splits(live, o.health, burnt)
-    said += more
+    health.judge(live, facts, o.health, o.rows, now)
+    out, off, stands, split, said = apply.verdicts(live, facts, o)
     o.events += health.events(before, o.health, o.stands, stands, now, {t.name for t in [*live.server, *live.relay]})
     del o.events[:-health.EVENTS]
-    o.stands, o.out = stands, sorted(burnt | held)
+    o.stands, o.out = stands, sorted(out)
     # Relays count devices by pseudonym, which names maps back.
     names = keys.pseudonyms(live, net.live.state())
     traffic.record(o.traffic, facts, now, names)
@@ -84,13 +87,16 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     addresses.record(o.addresses, facts, now, names)
     said += addresses.seen(o.addresses, since=now - 86400)
     said += health.certs(live, facts)
-    return burnt | held, off, stands, split, said
+    return out, off, stands, split, said
 
 
 class Observer:
-    def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time):
-        self.vault, self.morzer, self.clock = vault, morzer, clock
+    def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time,
+                 backups: Backups | None = None):
+        self.vault, self.morzer, self.clock, self.backups = vault, morzer, clock, backups
         self.control = BackgroundLoopControl(name="observe")
+        # One round at a time: the loop's, and a refresh asked for meanwhile.
+        self.round = asyncio.Lock()
 
     def start(self, ctx: ExecutionContext) -> None:
         """Starts the loop, at setup or unlock, with a round at once. The
@@ -111,10 +117,17 @@ class Observer:
                 return
 
     async def observe(self) -> None:
-        """One round. Nothing before the authority is set."""
+        """One round, then a snapshot when it published something or the
+        newest is a day old. Nothing before the authority is set."""
+        async with self.round:
+            sent = await self._observe()
+        if sent is not None and self.backups and (sent or self.backups.due(int(self.clock()))):
+            await self.backups.snapshot("auto-apply" if sent else "daily")
+
+    async def _observe(self) -> bool | None:
         net = self.vault.network
         if net is None or net.authority is None:
-            return
+            return None
         mz = self.morzer(net.authority, net.machines())
         now = int(self.clock())
         kept = {n: k.model_dump() for n, k in net.observed.facts.items()}
@@ -133,26 +146,69 @@ class Observer:
             o.serials = o.serials if serials is None else serials
             names = {m.name for m in net.machines()}
             o.published = {n: p for n, p in o.published.items() if n in names}
+            live, valid = net.live.roster, net.settings.valid_days * DAY
             out, off, stands, split, more = judge(net, o, facts, now)
-            docs, o.waiting = render(net.live.roster, net.live.state(o.split), facts, out, off, stands, split)
-            o.verdicts = said + more + await self.renew(mz, net, o, docs, now)
+            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split)
+            sent = await self.send(mz, live, o, apply.changed(o, live, docs) if net.settings.auto_apply else {},
+                                   valid, now)
+            said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
+            o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
             net.observed = o
             await self.vault.save()
+        return any(s.serial for s in sent)
 
-    async def renew(self, mz: Morzer, net: Aggregate, o: Observed, docs: dict, now: int) -> list[str]:
-        """Publishes again each live machine's document that is unchanged from
-        the last one it was sent and older than renew_after, valid for
-        valid_days from now. Under the lock, as a publish is."""
-        valid = net.settings.valid_days * 86400
-        said = []
-        for m in net.live.roster.machines:
-            last, doc = o.published.get(m.name), docs.get(m.name)
-            if not (m.joined and doc and last and last.id == m.id and last.digest == digest(doc)
-                    and now - last.at >= renew_after(valid)):
+    async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
+                   now: int) -> list[Sent]:
+        """Publishes each document, valid for valid seconds, and keeps each
+        that went out as its machine's last. Under the lock."""
+        sent = []
+        for m in roster.machines:
+            if (doc := docs.get(m.name)) is None:
                 continue
             serial, why = await asyncio.to_thread(mz.publish, m, doc, valid)
+            if serial:
+                o.published[m.name] = Published(id=m.id, serial=serial, at=now, expires_at=now + valid,
+                                                digest=digest(doc), document=doc)
+            sent.append(Sent(name=m.name, serial=serial or None, error=why or None))
+        o.split = sorted(n for n, p in o.published.items() if "hello_split" in p.document.get("parameters", {}))
+        return sent
+
+    async def renew(self, mz: Morzer, live: Network, o: Observed, valid: int, now: int) -> list[str]:
+        """Signs again the last document published for each live machine, as
+        it was, once it is renew_after old, valid for valid seconds from now.
+        Under the lock, as a publish is."""
+        said = []
+        for m in live.machines:
+            last = apply.last(o, m)
+            if not (m.joined and last and now - last.at >= renew_after(valid)):
+                continue
+            serial, why = await asyncio.to_thread(mz.publish, m, last.document, valid)
             if serial:
                 o.published[m.name] = last.model_copy(update={"serial": serial, "at": now, "expires_at": now + valid})
             else:
                 said.append(f"{m.name}: renewing its document failed, which expires {when(last.expires_at)}: {why}")
         return said
+
+    async def publish(self, revision: int, preview: str) -> list[Sent]:
+        """Publish: sends the documents Apply previewed at revision, whose
+        digest is preview, and makes the draft live; refused when the
+        draft or the facts moved since. Holds the lock throughout, so two
+        publishes never interleave. Then a snapshot."""
+        async with self.vault.changes:
+            net = self.vault.network
+            if net.authority is None:
+                raise exc.conflict("No bucket and authority yet: set them up first", code="manager.no_authority")
+            if net.settings.recovery is None:
+                raise exc.conflict("No recovery kit yet: make one before the first publish", code="manager.recovery_kit")
+            p, docs = apply.preview(net)
+            if (revision, preview) != (net.revision, p.digest):
+                raise exc.conflict("The draft or the facts changed since this preview: look at Apply again",
+                                   code="manager.stale")
+            o = net.observed.model_copy(deep=True)
+            sent = await self.send(self.morzer(net.authority, net.machines()), net.draft.roster, o, docs,
+                                   net.settings.valid_days * DAY, int(self.clock()))
+            net.live, net.observed = net.draft.model_copy(deep=True), o
+            await self.vault.save()
+        if self.backups:
+            await self.backups.snapshot("publish")
+        return sent

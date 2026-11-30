@@ -1,12 +1,12 @@
-"""The read models: each machine and its health, and the topology from relays
-to server groups. From the aggregate's copies and what the observe loop last
-read. Names, addresses, counts and words: never a key, an id, a password, a
+"""The read models: each machine and its health, the topology from relays to
+server groups, and the draft's settings, groups and devices. From the
+aggregate's copies and what the observe loop last read. Names, addresses, counts and words: never a key, an id, a password, a
 credential or a path. The upstreams are no tier yet: a server's facts carry
 none of them."""
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..core import status
 from ..core.health import BURN_AFTER
@@ -190,3 +190,79 @@ def topology(net: Aggregate) -> Topology:
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
         pools=live.pools)
+
+
+class Shared(BaseModel):
+    """The settings every document shares, in the draft until Publish."""
+    subscription: bool
+    ipv6: Literal["allow", "block"]
+    # None leaves each server's own: one released before it refuses it.
+    direct: bool | None
+    cdn_extra: dict[str, dict[str, Any]] | None
+
+
+class NetworkEdit(Shared):
+    # The manager's own, which change at once.
+    auto_apply: bool
+    valid_days: int = Field(ge=1, le=365)
+
+
+class NetworkView(NetworkEdit):
+    # The target documents go to, set up with the authority.
+    target: str | None
+    # The recovery kit's age recipient: Publish waits for one.
+    recovery: str | None
+    # The draft's revision, which Publish names.
+    revision: int
+
+
+def network(net: Aggregate) -> NetworkView:
+    r, s = net.draft.roster, net.settings
+    return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct, cdn_extra=r.cdn_extra,
+                       auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
+
+
+class GroupView(BaseModel):
+    name: str
+    devices: list[str]
+    servers: list[str]
+    # The relays that carry its devices.
+    relays: list[str]
+    live: bool
+
+
+def groups(net: Aggregate) -> list[GroupView]:
+    r, live = net.draft.roster, {g.name for g in net.live.roster.group}
+    return [GroupView(name=g.name, devices=g.devices, servers=[s.name for s in r.servers_of(g.name)],
+                      relays=[x.name for x in r.relay if g.name in r.groups_of(x)], live=g.name in live)
+            for g in r.group]
+
+
+class DeviceView(BaseModel):
+    name: str
+    group: str
+    desktop: bool
+    pools: list[str]
+    # live: as published; added, changed (its group or desktop), renewed (a
+    # new id) or revoked: in the draft, waiting for Publish.
+    state: Literal["live", "added", "changed", "renewed", "revoked"]
+    # The last round's warnings naming it: unusual traffic, several addresses.
+    warnings: list[str]
+
+
+def devices(net: Aggregate) -> list[DeviceView]:
+    """Every device in the draft, then those it revokes."""
+    draft, live = net.draft, net.live
+
+    def view(r: Network, name: str, ids: dict, state: str | None = None) -> DeviceView:
+        if state is None:
+            was = (live.roster.group_of(name), name in live.roster.desktops) if name in live.roster.devices else None
+            state = ("added" if was is None else "renewed" if ids[name] != live.ids.get(name)
+                     else "changed" if was != (r.group_of(name), name in r.desktops) else "live")
+        return DeviceView(name=name, group=r.group_of(name), desktop=name in r.desktops,
+                          pools=[p for p, ms in r.pools.items() if name in ms], state=state,
+                          warnings=[v for v in net.observed.verdicts if v.startswith(f"{name}: ")])
+
+    return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
+            + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices if d not in draft.roster.devices])

@@ -169,9 +169,11 @@ async def seal(keyring: Keyring, path: Path, network: dict) -> None:
     write(path, await keyring.encrypt(json.dumps(network).encode(), tenant=None, aad=NETWORK_AAD))
 
 
-async def unseal(keyring: Keyring, path: Path) -> dict:
+async def unseal(keyring: Keyring, sealed: Path | bytes) -> dict:
+    """The network network.sealed, or a snapshot's copy of it, holds."""
     try:
-        return json.loads(await keyring.decrypt(path.read_bytes(), aad=NETWORK_AAD))
+        return json.loads(await keyring.decrypt(sealed.read_bytes() if isinstance(sealed, Path) else sealed,
+                                                aad=NETWORK_AAD))
     except CoreException as e:
         if not e.code.startswith("core.crypto."):
             raise

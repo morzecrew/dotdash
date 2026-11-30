@@ -16,6 +16,7 @@ devices), and render needs all of it at once.
 """
 
 import json
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -41,11 +42,15 @@ class Copy(Model):
     whoever left (keys.fill). So a device has its id, and a group its keys,
     from the moment they are in a copy, sealed with it before anything goes
     out; and one taken out and added back gets a new id, so new links. Two
-    ids that are one to Xray are refused, as a server's image would."""
+    ids that are one to Xray are refused, as a server's image would.
+
+    rotation is where a REALITY key rotation stands (core.rotate), which
+    render reads: in the draft until Publish, as any edit."""
     roster: Network = Network()
     keys: dict[str, dict[str, str]] = {}
     ids: dict[str, str] = {}
     passwords: dict[str, str] = {}
+    rotation: dict[str, Any] = {}
 
     @model_validator(mode="after")
     def _made(self) -> "Copy":
@@ -60,7 +65,8 @@ class Copy(Model):
     def state(self, split: list[str] = ()) -> dict:
         """The copy as render and the key helpers read it, with the servers
         last sent hello_split (observed)."""
-        return {"keys": self.keys, "ids": self.ids, "passwords": self.passwords, "split": list(split)}
+        return {"keys": self.keys, "ids": self.ids, "passwords": self.passwords, "split": list(split),
+                "rotation": self.rotation}
 
 
 class Settings(Model):
@@ -68,6 +74,15 @@ class Settings(Model):
     # a laptop that may be off for days. The observe loop renews an unchanged
     # one long before (app.observe, which says what a machine does past it).
     valid_days: int = Field(30, ge=1, le=365)
+    # Whether what the canaries find (a relay burnt or back, a path off or
+    # on, the hello split, a spare standing in) and the facts it follows
+    # publish by themselves after each observe round, as a timer's sync did.
+    # Off, documents change only by Publish, and the last ones published are
+    # signed again before they expire.
+    auto_apply: bool = True
+    # The recovery kit's age recipient, whose identity the operator keeps
+    # offline. Publish waits for one; every snapshot carries a kit made to it.
+    recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None
 
 
 class Kept(Model):
@@ -103,6 +118,9 @@ class Observed(Model):
     health: dict[str, dict] = {}
     stands: dict[str, str] = {}
     out: list[str] = []
+    # The servers whose last document published names hello_split (true or
+    # false), which render keeps naming it: a server released before it
+    # refuses it, so only one that took it once gets it again.
     split: list[str] = []
     events: list[list] = []
     traffic: dict = {}
@@ -120,6 +138,8 @@ class Aggregate(BaseModel):
     # The operator's login factors (app.login), which Login alone changes.
     login: Factors = Field(default_factory=Factors)
     settings: Settings = Settings()
+    # Bumped by every change to the draft: Publish names the one it previewed.
+    revision: int = 0
     draft: Copy = Copy()
     live: Copy = Copy()
     observed: Observed = Observed()
