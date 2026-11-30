@@ -215,8 +215,15 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         flags = "\n".join(line for r in listed if (line := flags_of(r)))
         # Another group's devices are no members here, and the server would
         # warn of each; a pool left with hosts alone keeps them from this
-        # group's devices, as the roster says.
-        theirs = set(net.devices) - set(net.clients_of(g))
+        # group's devices, as the roster says. Likewise the hosts of relays
+        # that don't serve this group, and other groups' servers' cdn_hosts,
+        # which no line here names.
+        here = {h for r in listed for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
+        here |= {h for o in net.servers_of(g) for h in o.cdn_hosts}
+        elsewhere = {h for r in net.relay if r.name in facts and g not in net.groups_of(r)
+                     for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
+        elsewhere |= {h for o in net.server if net.group_of(o) != g for h in o.cdn_hosts}
+        theirs = set(net.devices) - set(net.clients_of(g)) | (elsewhere - here)
         pools = "\n".join(f"{p} {' '.join(ms)}" for p, kept in pools_kept.items() if (ms := [m for m in kept if m not in theirs]))
         doc = {
             "parameters": {

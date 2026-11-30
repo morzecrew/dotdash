@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manager sent every pool's relay and CDN hosts to every group's servers, so a server warned of a host that no relay serving its group has. A group's servers get only the hosts its own relays and servers have.
+
 - The manager's QR codes sat in a corner of their tile. Each now fills a white tile of its own, and the Links dialog shows one subscription URL at a time, picked from the device's list, with its QR code and a copy button that says it copied.
 
 ## [0.22.1] - 2026-11-30

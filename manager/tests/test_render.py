@@ -145,6 +145,10 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
                                  "hy2=443 cdn=c.example.net")
     # Another group's devices are no pool members here.
     assert a1["parameters"]["pools"] == "p laptop 203.0.113.5" and b1["parameters"]["pools"] == "p tablet 203.0.113.5"
+    # Nor are the hosts of a relay that doesn't serve the group (r2 serves b alone), which no line here names.
+    docs = render(net.model_copy(update={"pools": {"p": ["laptop", "tablet", "203.0.113.5", "198.51.100.9"]}}), st, facts)[0]
+    assert docs["a1"]["parameters"]["pools"] == "p laptop 203.0.113.5"
+    assert docs["b1"]["parameters"]["pools"] == "p tablet 203.0.113.5 198.51.100.9"
     assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relay_flags"]}
     assert waiting == []
 

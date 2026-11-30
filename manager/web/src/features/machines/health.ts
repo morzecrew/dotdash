@@ -30,7 +30,7 @@ export const needsAttention = (m: Machine) => ['warn', 'bad'].includes(verdict(m
 export const pathTone = (state: string) => (state === 'ok' ? 'success' : state === 'off' ? 'danger' : 'warning')
 
 /**
- * What it did with its newest document, and when: "applied 4 minutes ago", "pending: published 2 minutes ago",
+ * What it did with its newest document, and when: "applied 4 minutes ago", "sent 2 minutes ago, not applied yet",
  * "refused 1 hour ago: unmanageable". The service's own word where no time says more: none published, sync off.
  */
 export function documentLine(m: Machine, now?: number, short = false): string {
@@ -42,7 +42,8 @@ export function documentLine(m: Machine, now?: number, short = false): string {
     if (s.refused && s.refused.serial >= serial)
         return t.doc.refused(when(s.refused.at), s.refused.why ?? s.refused.step ?? t.doc.noReason)
     const fetch = s.fetch && s.fetch !== 'ok' ? `, ${t.doc.lastFetch(s.fetch)}` : ''
-    return (m.published_at ? t.doc.pending(when(m.published_at)) : t.doc.pendingSince) + fetch
+    if (!m.published_at) return t.doc.pendingSince + fetch
+    return (short ? t.doc.pendingShort : t.doc.pending)(when(m.published_at)) + fetch
 }
 
 /** "2 min", "90 s", "1 h": a sync interval. */
