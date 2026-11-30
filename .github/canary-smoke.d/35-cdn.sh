@@ -10,9 +10,11 @@
 # its own (<name>/<path>). Each gets through while the stand-in answers,
 # carrying the disguise's X-Part uploads to cdn.test, and none once it stops,
 # with REALITY up all along: the checks go through the CDN. No public CA
-# signed the stand-in's certificate, and the image builds the CDN outbounds
-# itself, so a copy of the canary service trusting it (SSL_CERT_FILE) stands
-# in for the service meanwhile, on its network name and mounts.
+# signed the stand-in's certificate, and Xray verifies it against roots of its
+# own, so the config the image resolves from the targets (a run of it with its
+# runtime directory on disk) gets the certificate to verify by on each CDN
+# outbound, as the relay smoke's devices do, and a copy of the canary service
+# on that config stands in for the service meanwhile, on its network name.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -26,7 +28,7 @@ path=$(openssl rand -hex 12)
 network=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(service_container canary)")
 
 restore() {
-  sudo docker rm -f canary-rig-cdn canary-rig-cdn-origin canary-rig-cdn-canary >/dev/null 2>&1 || true
+  sudo docker rm -f canary-rig-cdn canary-rig-cdn-origin canary-rig-cdn-resolve canary-rig-cdn-canary >/dev/null 2>&1 || true
   sudo docker start "${canary:-}" >/dev/null 2>&1 || true
   sudo morzer secret set targets </rig/targets >/dev/null 2>&1 || true
 }
@@ -86,13 +88,30 @@ sed "2s|\$| cdn=cdn.test door=door.test,gw.door.test/${path} cdnpath=${path}|" /
   die "could not add cdn=, door= and cdnpath= to rig@s2"
 canary=$(service_container canary)
 sudo docker stop "${canary}" >/dev/null
-sudo docker run -d --name canary-rig-cdn-canary --network "${network}" --network-alias canary --volumes-from "${canary}" \
-  --user 65532:65532 --read-only --tmpfs /run/xray:uid=65532,gid=65532,mode=0700 \
-  -e SSL_CERT_FILE=/cdn/cdn.crt -v /rig/cdn:/cdn:ro "${xray}" >/dev/null
-for _ in $(seq 20); do
-  ! sudo docker logs canary-rig-cdn-canary 2>&1 | grep -q ' started' || break
-  sleep 0.5
-done
+started() { # <container>: Xray in it has started, within 10 s
+  for _ in $(seq 20); do
+    ! sudo docker logs "$1" 2>&1 | grep -q ' started' || return 0
+    sleep 0.5
+  done
+  die "Xray did not start in $1: $(sudo docker logs "$1" 2>&1 | tail -n 3)"
+}
+sudo rm -rf /rig/cdn-canary
+sudo mkdir -p /rig/cdn-canary/run /rig/cdn-canary/etc
+sudo chown 65532:65532 /rig/cdn-canary/run
+sudo docker run -d --name canary-rig-cdn-resolve --network none --volumes-from "${canary}" --user 65532:65532 --read-only \
+  -v /rig/cdn-canary/run:/run/xray "${xray}" >/dev/null
+started canary-rig-cdn-resolve
+sudo docker rm -f canary-rig-cdn-resolve >/dev/null
+sudo jq --rawfile pem /rig/cdn/cdn.crt '.outbounds |= map(if (.tag | test("/(cdn|door)/")) then
+    .streamSettings.tlsSettings.certificates = [{usage: "verify", certificate: ($pem | rtrimstr("\n") | split("\n"))}]
+  else . end)' /rig/cdn-canary/run/canary.json | sudo tee /rig/cdn-canary/etc/canary.json >/dev/null
+[ "$(sudo jq '[.outbounds[] | select(.streamSettings.tlsSettings.certificates)] | length' /rig/cdn-canary/etc/canary.json)" = 3 ] ||
+  die "the resolved config has no outbound for each of the 3 CDN names: $(sudo jq -c '[.outbounds[].tag]' /rig/cdn-canary/etc/canary.json)"
+sudo cp /rig/cdn-canary/run/log.json /rig/cdn-canary/etc/
+sudo chown -R 65532:65532 /rig/cdn-canary/etc
+sudo docker run -d --name canary-rig-cdn-canary --network "${network}" --network-alias canary --user 65532:65532 --read-only \
+  --tmpfs /run/xray:uid=65532,gid=65532,mode=0700 -v /rig/cdn-canary/etc:/etc/xray:ro "${xray}" >/dev/null
+started canary-rig-cdn-canary
 
 got=$(facts)
 jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}' <<<"${got}" >/dev/null ||
