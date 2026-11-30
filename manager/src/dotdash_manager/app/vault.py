@@ -71,3 +71,15 @@ class Vault:
             self._fails = 0
             self.kms.unlock(keys)
             self.network = await unseal(keyring, self.sealed)
+
+    async def check(self, passphrase: str) -> bool:
+        """Whether passphrase opens manager.key: the second factor beside a TOTP
+        or recovery code. The caller rate-limits attempts."""
+        async with self._busy:
+            try:
+                await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase)
+            except CoreException as e:
+                if e.code != WRONG_PASSPHRASE:
+                    raise
+                return False
+        return True

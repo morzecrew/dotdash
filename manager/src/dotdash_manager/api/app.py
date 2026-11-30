@@ -1,37 +1,52 @@
 """The service: FastAPI with forze's runtime and error envelope, the vault's
-three routes, and a guard in front of all of it.
+routes, sign-in (api/auth.py), and a guard in front of all of it.
 
 It answers http://localhost:<port> only. It binds 127.0.0.1, with no flag for
 any other address. It refuses a request whose Host is anything else (421),
 which stops DNS rebinding: a hostile page whose name resolves to 127.0.0.1
-still sends its own name. While the service is locked, every /api route except
-the vault's answers 503 manager.locked.
+still sends its own name. It refuses any request but GET and HEAD whose Origin
+isn't http://localhost:<port> (403), which stops cross-site requests beside the
+cookies' SameSite=Strict, and it sends no CORS headers at all. While the service
+is locked, every /api route except the vault's answers 503 manager.locked. Every
+response carries a strict CSP and the other headers in HEADERS, and every /api
+response Cache-Control: no-store.
 """
 
 import argparse
 import fcntl
 import os
+import signal
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI, Response
 from fastapi.responses import JSONResponse
 from forze import build_runtime
 from forze.application.contracts.crypto import KeyRef, KeyringDepKey, StaticKeyDirectory
 from forze.application.execution import CryptoDepsModule
+from forze.base.exceptions import exc
 from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
+from forze_mock import MockDepsModule
 from pydantic import BaseModel, Field, SecretStr
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from ..adapters.sealed import KEY_ID, LockableKms, locked
+from ..adapters.sealed import KEY_ID, LockableKms, locked, seal
+from ..app.login import Login
 from ..app.vault import State, Vault
+from . import auth as authn
 
 HOST, PORT = "127.0.0.1", 8470
 VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock"}
 VERSION = version("dotdash-manager")
+HEADERS = [
+    # For the SPA to come: its own scripts and styles only, and never in a frame.
+    (b"content-security-policy", b"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"x-content-type-options", b"nosniff"),
+]
 
 
 class Status(BaseModel):
@@ -50,40 +65,67 @@ class Unlock(BaseModel):
 
 
 class Guard:
-    """Refuses any Host but localhost:<port> with 421. While locked, it refuses
-    every /api route except the vault's with 503 manager.locked."""
+    """Refuses any Host but localhost:<port> with 421, and an unsafe request from
+    any Origin but http://localhost:<port> with 403. While locked, it refuses
+    every /api route except the vault's with 503 manager.locked. It adds the
+    security headers to every response, its own refusals included."""
 
     def __init__(self, app: ASGIApp, port: int, vault: Vault) -> None:
-        self.app, self.host, self.vault = app, f"localhost:{port}".encode(), vault
+        self.app, self.vault = app, vault
+        self.host, self.origin = f"localhost:{port}".encode(), f"http://localhost:{port}".encode()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         # ponytail: HTTP alone; guard websockets too once a route takes one.
-        if scope["type"] == "http":
-            if [v for k, v in scope["headers"] if k == b"host"] != [self.host]:
-                code = "manager.host"
-                misdirected = JSONResponse({"detail": f"Misdirected: browse to http://{self.host.decode()}", "code": code},
-                                           status_code=421, headers={ERROR_CODE_HEADER: code})
-                return await misdirected(scope, receive, send)
-            if self.vault.network is None and scope["path"].startswith("/api") and scope["path"] not in VAULT_ROUTES:
-                return await build_core_exception_response(locked())(scope, receive, send)
-        await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        api = scope["path"].startswith("/api")
+        headers = HEADERS + [(b"cache-control", b"no-store")] * api
+
+        async def secured(message: dict) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", ()), *headers]
+            await send(message)
+
+        def header(name: bytes) -> list[bytes]:
+            return [v for k, v in scope["headers"] if k == name]
+
+        if header(b"host") != [self.host]:
+            code = "manager.host"
+            misdirected = JSONResponse({"detail": f"Misdirected: browse to http://{self.host.decode()}", "code": code},
+                                       status_code=421, headers={ERROR_CODE_HEADER: code})
+            return await misdirected(scope, receive, secured)
+        if scope["method"] not in ("GET", "HEAD") and header(b"origin") != [self.origin]:
+            refused = exc.authorization(f"Cross-origin request: send it from {self.origin.decode()}",
+                                        code="manager.origin")
+            return await build_core_exception_response(refused)(scope, receive, secured)
+        if self.vault.network is None and api and scope["path"] not in VAULT_ROUTES:
+            return await build_core_exception_response(locked())(scope, receive, secured)
+        await self.app(scope, receive, secured)
 
 
 def create_app(data: Path, port: int = PORT) -> FastAPI:
     kms = LockableKms()
-    runtime = build_runtime(CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID))))
+    # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
+    runtime = build_runtime((MockDepsModule(), authn.deps(),
+                             CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))
     vault = Vault(data, kms)
 
     def keyring():
         return runtime.get_context().deps.provide(KeyringDepKey)
+
+    login = Login(lambda: vault.network, lambda: seal(keyring(), vault.sealed, vault.network),
+                  f"http://localhost:{port}")
+    auth = authn.Auth(runtime, vault, login)
 
     def status() -> Status:
         return Status(state=vault.state, version=VERSION)
 
     app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
                   docs_url=None, redoc_url=None)
-    app.state.vault = vault
+    app.state.vault, app.state.auth = vault, auth
     register_exception_handlers(app)
+    # Inside the guard: a session for every /api route but the vault's and sign-in's.
+    authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
     app.add_middleware(Guard, port=port, vault=vault)
 
     @app.get("/api/status")
@@ -91,14 +133,21 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
         return status()
 
     @app.post("/api/setup")
-    async def setup(body: Setup) -> Status:
+    async def setup(body: Setup, response: Response) -> Status:
         await vault.setup(body.code.get_secret_value(), body.passphrase.get_secret_value(), keyring())
+        # Signed in, to enrol the first factor.
+        await auth.sign_in(response)
         return status()
 
     @app.post("/api/unlock")
     async def unlock(body: Unlock) -> Status:
         await vault.unlock(body.passphrase.get_secret_value(), keyring())
         return status()
+
+    @app.post("/api/lock", status_code=202)
+    async def lock(background: BackgroundTasks) -> None:
+        # Locking means exiting, once this answer is out: the supervisor starts the service again, locked.
+        background.add_task(os.kill, os.getpid(), signal.SIGTERM)
 
     return app
 

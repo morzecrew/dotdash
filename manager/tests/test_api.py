@@ -12,8 +12,11 @@ def floor_kdf(monkeypatch):
 
 
 def started(data, port=8470) -> TestClient:
-    """The service started on data, as a browser at http://localhost:<port> reaches it."""
-    return TestClient(create_app(data, port), base_url=f"http://localhost:{port}")
+    """The service started on data, as a browser at http://localhost:<port> reaches it.
+    The scheme is https only for httpx's cookie jar, which sends Secure cookies over
+    https alone; browsers send them to http://localhost too."""
+    return TestClient(create_app(data, port), base_url=f"https://localhost:{port}",
+                      headers={"origin": f"http://localhost:{port}"})
 
 
 def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
@@ -29,7 +32,7 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
         assert c.post("/api/setup", json={"code": code, "passphrase": PASS}).json()["state"] == "unlocked"
         # The code works once.
         assert c.post("/api/setup", json={"code": code, "passphrase": PASS}).headers["x-error-code"] == "manager.set_up"
-        assert c.get("/api/network").status_code == 404, "past the lock: no such route yet"
+        assert c.get("/api/network").status_code == 404, "past the lock, and signed in by setup: no such route yet"
     assert {"manager.key", "network.sealed"} <= {p.name for p in tmp_path.iterdir()}
 
     with started(tmp_path) as c:
@@ -45,7 +48,7 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
     with started(tmp_path) as c:
         assert c.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"
         assert c.app.state.vault.network == {}
-        assert c.get("/api/network").status_code == 404
+        assert c.get("/api/network").status_code == 401, "past the lock, but the session died with the last process"
         assert c.post("/api/unlock", json={"passphrase": PASS}).headers["x-error-code"] == "manager.unlocked"
 
 
