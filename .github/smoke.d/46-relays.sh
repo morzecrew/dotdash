@@ -178,7 +178,8 @@ echo "46-relays.sh: a cdn-only relay gives its CDN link and outbound alone"
 
 # A relay with Hysteria2 (own-site, whose relay-entry adds hy2=<port>): a
 # Hysteria2 link through it, to that port under its site's name, and an
-# outbound logging in as the device; off=hysteria2 in relay_flags takes both.
+# outbound logging in as the device, by its id, as a line with no key after
+# the port has it; off=hysteria2 in relay_flags takes both.
 # (hy2= on a relay with no site of its own, so no certificate, is refused at
 # apply.)
 printf '%s\n' "relay/1 relay-h 0123456789abcdef 198.51.100.13 relay-h.test pbkH000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.h xhttp=00112233445566778899aabbccddeeff hy2=8443" |

@@ -9,7 +9,7 @@
     "streamSettings": {"network": "hysteria", "security": "tls",
       "tlsSettings": {"serverName": "{{ .Parameters.dotdash_server }}", "alpn": ["h3"]
 {{- if ne .Parameters.dotdash_hysteria2_pin "none" }}, "pinnedPeerCertSha256": "{{ .Parameters.dotdash_hysteria2_pin }}"{{ end }}},
-      "hysteriaSettings": {"version": 2, "auth": {"$file": "/run/secrets/dotdash_id"}}
+      "hysteriaSettings": {"version": 2, "auth": {"$file": "/run/secrets/dotdash_hysteria2_auth"}}
     }
   }]
 }

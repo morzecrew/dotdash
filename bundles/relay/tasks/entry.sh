@@ -50,8 +50,17 @@ fi
 kcp_seed=
 [ -z "${KCP_PORT:-}" ] || kcp_seed=$(cat /run/secrets/kcp_seed)
 # hysteria2: this relay serves Hysteria2 too, under its own site's
-# certificate, so client-config gives each device a Hysteria2 link through it.
-hy2_port=${HYSTERIA2_PORT:-}
+# certificate, so client-config gives each device a Hysteria2 link through it,
+# its password derived from its id under hy2_key, the relay's own, which the
+# line carries after the port. hysteria2_cert=own: under a certificate of its
+# own instead, derived from hysteria2_seed and the domain, whose pin (its
+# SHA-256, hex, as Xray and links take it) the line carries after the key,
+# for the links to pin.
+hy2_port=${HYSTERIA2_PORT:-} hy2_key= hy2_pin=
+if [ -n "$hy2_port" ]; then
+  hy2_key=$(cat /run/secrets/hysteria2_key)
+  [ "${HYSTERIA2_CERT:-site}" != own ] || hy2_pin=$(/opt/xray/xray-entrypoint hysteria2-pin /run/secrets/hysteria2_seed "$SITE")
+fi
 # cdn_hosts: local CDNs in front of this relay's own site, each fetching
 # from https://SITE with Host set to it, so client-config gives each device an
 # XHTTP link through each, shaped as for the server's cdn_hosts.
@@ -111,4 +120,4 @@ if [ -n "$kcp_seed" ]; then
   kcp=" kcp=${KCP_PORT},${KCP_HEADER:-dtls},${kcp_seed}"
   [ "${KCP_OPEN:-none}" != quic ] || kcp="${kcp},quic"
 fi
-line="relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}"
+line="relay/1 ${name} ${nonce} ${host} ${SITE} ${pbk} ${sid} ${enc}${path:+ xhttp=$path}${kcp}${hy2_port:+ hy2=$hy2_port,$hy2_key}${hy2_pin:+,$hy2_pin}${cdn:+ cdn=$cdn}${cdn_path:+ cdnpath=$cdn_path}${origin:+ origin=$origin}${only}"

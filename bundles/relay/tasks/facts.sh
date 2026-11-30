@@ -5,8 +5,9 @@
 # them to it after every change when sync.recipient is set (manifest
 # `published`). Besides public halves they carry the short id, and under
 # own-site the XHTTP path (and the CDNs' with cdn_hosts) and under mkcp the seed
-# (and under hysteria2 its port): credentials, but the ones every device's
-# link through this relay carries, so the authority hands them on to devices.
+# (and under hysteria2 its port and the key devices' passwords derive under):
+# credentials, but the ones every device's link through this relay carries
+# or its servers derive it from, so the authority hands them on to devices.
 set -eu
 # shellcheck source=entry.sh
 . /task/entry.sh
@@ -24,7 +25,10 @@ printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryp
 [ -z "$kcp_seed" ] ||
   printf ', "kcp": {"port": %s, "header": %s, "open": %s, "seed": %s}' \
     "$KCP_PORT" "$(str "${KCP_HEADER:-dtls}")" "$(str "${KCP_OPEN:-none}")" "$(str "$kcp_seed")"
-[ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s}' "$hy2_port"
+# With the key the line carries, from which the authority derives a canary's
+# password, and under hysteria2_cert=own the pin, which the canary checks with.
+[ -z "$hy2_pin" ] || hy2_pin=", \"pin\": $(str "$hy2_pin")"
+[ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s, "key": %s%s}' "$hy2_port" "$(str "$hy2_key")" "$hy2_pin"
 [ -z "$cdn" ] || printf ', "cdn_hosts": [%s]' "$(printf '%s' "$cdn" | sed 's/[^,]*/"&"/g; s/,/, /g')"
 [ -z "$cdn_path" ] || printf ', "cdn_path": %s' "$(str "$cdn_path")"
 [ -z "$origin" ] || printf ', "origin_host": %s' "$(str "$origin")"

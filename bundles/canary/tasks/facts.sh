@@ -37,6 +37,10 @@
 # new connection's worth: this network's leg, the target's, and on to the
 # site. direct_ms is control_url's fetch without dotdash, this network's leg
 # alone, null when it didn't answer or is none. To 10 ms (/proc/uptime).
+#
+# hysteria2_pin is the pin Hysteria2 is checked with (dotdash_hysteria2_pin),
+# or none: by it the authority knows this release takes one, and the
+# password Hysteria2 logs in with (dotdash_hysteria2_auth).
 set -eu
 : "${DOTDASH_SERVER:?}" "${DOTDASH_ADDRESS:?}" "${PROBE_URL:?}"
 freeze_url=${FREEZE_URL:-none}
@@ -206,6 +210,6 @@ case $paths in *'"reality": false'*)
 	esac ;;
 esac
 
-printf '{"server": %s, "address": %s, "public_key": %s, "checked_at": %s, "internet": %s, "paths": {%s}, "cdn": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "direct_ms": %s}\n' \
+printf '{"server": %s, "address": %s, "public_key": %s, "checked_at": %s, "internet": %s, "paths": {%s}, "cdn": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "direct_ms": %s, "hysteria2_pin": %s}\n' \
 	"$(str "$DOTDASH_SERVER")" "$(str "$DOTDASH_ADDRESS")" "$(str "${DOTDASH_PUBLIC_KEY:-}")" "$(date +%s)" "$internet" "$paths" "$cdn" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" "$stalled" "$stalled_up" \
-	"$latency" "$direct"
+	"$latency" "$direct" "$(str "${DOTDASH_HYSTERIA2_PIN:-none}")"

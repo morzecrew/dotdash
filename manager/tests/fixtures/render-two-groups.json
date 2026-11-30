@@ -11,6 +11,8 @@
     "subscription": "true"
    },
    "secrets": {
+    "hysteria2_key": "01324f5cde3499ee1783310e30b2710f1743b4616d497e7cf7bea57e02ea52ef",
+    "hysteria2_seed": "e781daaeb174e81e0c52aa8225875d929ac62311edfe6340e7413dc92d4a86b6",
     "kcp_seed": "b075b18d6e273c802744f832e3f4cb80",
     "reality_key": "AEs3LLVHSU2y9i1LKGAjKXgfKzWOXbsUpirX5XZ7O0o",
     "reality_short_id": "3230eedee1463994",
@@ -33,6 +35,8 @@
     "subscription": "true"
    },
    "secrets": {
+    "hysteria2_key": "01324f5cde3499ee1783310e30b2710f1743b4616d497e7cf7bea57e02ea52ef",
+    "hysteria2_seed": "e781daaeb174e81e0c52aa8225875d929ac62311edfe6340e7413dc92d4a86b6",
     "kcp_seed": "b075b18d6e273c802744f832e3f4cb80",
     "reality_key": "AEs3LLVHSU2y9i1LKGAjKXgfKzWOXbsUpirX5XZ7O0o",
     "reality_short_id": "3230eedee1463994",
@@ -55,6 +59,8 @@
     "subscription": "true"
    },
    "secrets": {
+    "hysteria2_key": "58f5c9937d625a9f2f2143defdd14c7c8bdc30c23d8966e9b7323448755c2c66",
+    "hysteria2_seed": "4dd32b6f8c30c7df4446ca096df3fe4db04dfe44f70ad8f8e87ef74a0c896ec7",
     "kcp_seed": "f80afa02ed7b2361f21a9d45fa6ffd8f",
     "reality_key": "yWA3YBK4jPTMVAyTmYkHUq-HbpOVEn9D6jpwJwo_I1Q",
     "reality_short_id": "ae6a39253a4cdd6d",
@@ -69,6 +75,7 @@
   "c1": {
    "parameters": {
     "dotdash_address": "203.0.113.5",
+    "dotdash_hysteria2_pin": "none",
     "dotdash_hysteria2_port": "443",
     "dotdash_kcp_header": "dtls",
     "dotdash_kcp_open": "quic",
@@ -79,6 +86,7 @@
    },
    "secrets": {
     "dotdash_encryption": "E",
+    "dotdash_hysteria2_auth": "00000004-0000-4000-8000-000000000004",
     "dotdash_id": "00000004-0000-4000-8000-000000000004",
     "dotdash_kcp_seed": "K",
     "dotdash_short_id": "S",

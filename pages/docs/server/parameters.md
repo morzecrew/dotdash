@@ -23,6 +23,7 @@
 | `kcp_open` | `none` | an opener before mKCP's flow: `quic` sends a QUIC-Initial-shaped packet first, `none` nothing ([mKCP](mkcp.md)) |
 | `hysteria2_port` | `443` | UDP port for [Hysteria2](hysteria2.md); not `kcp_port`, nor 53 with the DNS tunnel |
 | `hysteria2_up` | `0` | Mbit/s Hysteria2's Brutal sends each device at, for one that asks; `0` keeps BBR |
+| `hysteria2_cert` | `site` | Hysteria2's certificate: `site`, the site's; `own`, a self-signed one for the domain alone, derived from the `hysteria2_seed` secret, which devices' links pin, so no key of another machine passes for this one ([Its own certificate](hysteria2.md#its-own-certificate)); apps that pin nothing there, Hiddify among them, lose the link |
 | `tcp_congestion` | `bbr` | TCP congestion control toward devices, in the gate's own namespace: `bbr` keeps its pace through a lossy last mile; `cubic` for a kernel without `tcp_bbr`. The gate also probes each connection's path MTU, so a link that drops large packets slows a download rather than stalling it, and holds at most 128 KiB unsent per connection |
 | `network_mtu` | unset | for an [uplink below 1500](operations.md#an-uplink-below-1500), its MTU, 1280 to 1500, such as `1450`: `dotdash_egress` and `dotdash_edge`, the networks that cross it, take it, so devices' and sites' TCP fits it; unset leaves Docker's default, 1500 (`0` is refused). A change re-creates the gate and Caddy, seconds down |
 | `log_level` | `error` | Xray error log; `warning` and below name failed destinations |

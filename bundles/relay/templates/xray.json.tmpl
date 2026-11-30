@@ -115,8 +115,9 @@ for internal, and with acme-dns the wildcard over the domain's parent
     {{- end }}
     {{- if $hy2 }},
     {{- /* Hysteria2 on UDP, published as hysteria2_port: the same devices, each
-    UUID its login, under the own site's certificate, on to each device's
-    servers like REALITY. As the server's: a connection that brings no login gets the site
+    one's login a password derived from its id under the relay's own
+    hysteria2_key, never its VLESS id, under the own site's certificate, on
+    to each device's servers like REALITY. As the server's: a connection that brings no login gets the site
     over HTTP/3, no stateless resets, a silent connection given up after 15 s
     (devices' keepalives hold a healthy one), and BBR. The site gets the Host
     the visitor sent, as over TCP, not caddy:443 (rewriteHost), so a cover
@@ -128,19 +129,26 @@ for internal, and with acme-dns the wildcard over the domain's parent
     Xray takes for an empty SNI), is refused (rejectUnknownSni), as Caddy
     refuses one over TCP (caddy/start.sh); under acme-dns every name under
     the parent is still covered, since Xray matches the SNI against the
-    certificate alone. */}}
+    certificate alone. Under hysteria2_cert=own, a certificate of its own
+    instead, self-signed for the domain alone, in its common name too, and
+    derived from the relay's hysteria2_seed, which devices' links through the
+    relay pin (relay-entry carries the pin to the servers): no key another
+    relay holds passes for it, as the parent's wildcard under acme-dns
+    would. */}}
     {
       "tag": "devices-hy2",
       "listen": "0.0.0.0",
       "port": 8448,
       "protocol": "hysteria",
-      "settings": {"version": 2, "users": {"$gatewayClients": "hysteria"}},
+      "settings": {"version": 2, "users": {"$gatewayClients": {"hysteria": "/run/secrets/hysteria2_key"}}},
       "streamSettings": {
         "network": "hysteria",
         "security": "tls",
-        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [{
+        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [
+{{- if eq .Parameters.hysteria2_cert "own" }}{"$selfSigned": {"seed": "/run/secrets/hysteria2_seed", "name": "{{ $site }}"}}
+{{- else }}{
           "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
-          "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}]},
+          "keyFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.key"}{{ end }}]},
         "hysteriaSettings": {"version": 2, "udpIdleTimeout": 60,
           "masquerade": {"type": "proxy", "url": "https://{{ $site }}:443", "rewriteHost": false, "insecure": true}},
         "finalmask": {"quicParams": {"disableStatelessReset": true, "maxIdleTimeout": 15, "congestion": "bbr"}}

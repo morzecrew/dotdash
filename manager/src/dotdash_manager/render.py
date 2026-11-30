@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from . import rotate
 from .health import fronts
 from .roster import Network
-from .state import check_ids, public_key
+from .state import check_ids, hysteria2_auth, public_key
 
 # What a server's facts say that client-config takes for every server alike.
 SHARED = ("https_port", "xhttp_reality_port", "kcp", "hysteria2_port")
@@ -347,6 +347,26 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 params["dotdash_hysteria2_port"] = str(f["hysteria2"]["port"])
         if "kcp" in f:
             params.update(dotdash_kcp_port=str(f["kcp"]["port"]), dotdash_kcp_header=f["kcp"]["header"], dotdash_kcp_open=f["kcp"].get("open", "none"))
+        # Hysteria2: the canary's password, as its links carry it, derived
+        # under the group's hysteria2_key, or a relay's own, never the key
+        # itself; through a relay whose facts carry none, one from before them,
+        # its id. And under hysteria2_cert=own the pin devices' links carry,
+        # which the canary checks with, as they do. Only to a release that
+        # takes them, whose facts say hysteria2_pin, or one with no facts yet:
+        # an earlier one refuses the whole document over them, and logs in by
+        # its id, so finds Hysteria2 blocked.
+        cid = ids[f"canary-{c.name}"]
+        if target.kind == "server":
+            hy2, pin, key = "hysteria2_port" in f, f.get("hysteria2_pin"), keys["hysteria2_key"]
+        else:
+            hy2, pin, key = "hysteria2" in f, f.get("hysteria2", {}).get("pin"), f.get("hysteria2", {}).get("key")
+        auth = hysteria2_auth(key, cid) if key else cid
+        if "hysteria2_pin" in facts.get(c.name, {}) or (c.name not in facts and hy2):
+            params["dotdash_hysteria2_pin"] = pin or "none"
+            if hy2:
+                sec["dotdash_hysteria2_auth"] = auth
+        elif hy2 and (pin or auth != cid):
+            waiting.append(f"{c.name}: its release predates Hysteria2 passwords: update it, or it finds {target.name}'s blocked")
         # A relay's CDNs, each checked as devices' links through it go, on its
         # CDN path: its cdn_hosts and its door's (origin_host), none on a server.
         # Not one the roster gives a cdn_extra, whose settings the canary
@@ -366,7 +386,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 sec["dotdash_cdn_xhttp_path"] = path
         elif any(cdn.values()):
             waiting.append(f"{c.name}: its release predates CDN checks: update it to check {target.name}'s CDNs")
-        docs[c.name] = {"parameters": params, "secrets": {"dotdash_id": ids[f"canary-{c.name}"], **sec}}
+        docs[c.name] = {"parameters": params, "secrets": {"dotdash_id": cid, **sec}}
 
     # direct = false keeps the servers' domains out of what devices hold, so a
     # client machine fetches through an own-site relay, as a phone does: the

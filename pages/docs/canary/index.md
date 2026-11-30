@@ -36,7 +36,7 @@ By default the canary checks REALITY on 443. Profiles add a transport:
 | `--profile xhttp` | XHTTP, through the server's cover site |
 | `--profile xhttp-reality` | [XHTTP with REALITY](../server/xhttp-reality.md), on its own port |
 | `--profile mkcp` | [mKCP](../server/mkcp.md), on its own UDP port |
-| `--profile hysteria2` | [Hysteria2](../server/hysteria2.md), on its own UDP port, logging in as the canary's id |
+| `--profile hysteria2` | [Hysteria2](../server/hysteria2.md), on its own UDP port, logging in with the canary's Hysteria2 password (`dotdash_hysteria2_auth`) |
 
 Each check fetches `probe_url` through dotdash, in up to three tries.
 
@@ -133,8 +133,11 @@ line in that group's `vless_clients`, so it checks the relay's entry and
 that group behind it ([Health per group](../relay/gateway.md#health-per-group)).
 A relay with Hysteria2 of its own prints the
 `hysteria2` profile and its port too, and the canary checks it under the
-relay's own site's certificate. A canary that follows the
-[manager](../manager.md) gets that port from it.
+relay's own site's certificate, or under `hysteria2_cert=own` with its pin,
+logging in with its password through that relay, which its server prints in
+the canary's links (`client-config -- --full --relay <relay> <canary>`). A
+canary that follows the [manager](../manager.md) gets that port, password
+and pin from it.
 
 ### A relay's CDNs
 
@@ -181,7 +184,7 @@ devices.
 | `dotdash_kcp_header` | `dtls` | the server's `kcp_header` |
 | `dotdash_kcp_open` | `none` | the server's `kcp_open` |
 | `dotdash_hysteria2_port` | `443` | the server's `hysteria2_port`, or a relay's |
-| `dotdash_hysteria2_pin` | `none` | the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as `openssl x509 -fingerprint -sha256` prints it, for a server whose certificate no public CA signed; `none` checks it as devices do |
+| `dotdash_hysteria2_pin` | `none` | the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as `openssl x509 -fingerprint -sha256` prints it, for a server or relay whose certificate no public CA signed, as under [`hysteria2_cert=own`](../server/hysteria2.md#its-own-certificate), which `canary-config` and `relay-entry` print; `none` checks it as devices do |
 | `dotdash_public_key` | none, given at `init` | the REALITY public key, the `pbk` of a link |
 | `dotdash_cdn_hosts` | `none` | a relay's `cdn=` names, comma-separated, each checked [through its CDN](#a-relays-cdns) |
 | `dotdash_origin_host` | `none` | a relay's `origin=` names, comma-separated `<name>[/<path>]`, each checked through its CDN at the relay's door |
@@ -202,6 +205,7 @@ devices.
 | `dotdash_kcp_seed` | the `seed=` value of an mKCP link, for `--profile mkcp` |
 | `dotdash_xhttp_path` | the `path=` value of an XHTTP link, without the leading `%2F` |
 | `dotdash_cdn_xhttp_path` | the `cdnpath=` value of a relay's line, for its [CDNs](#a-relays-cdns) |
+| `dotdash_hysteria2_auth` | the password of a `hysteria2://` link, before the `@`, for `--profile hysteria2`: never the id, but one derived from it, which `canary-config` prints, or for a relay, its link through the relay |
 
 | Task | |
 | --- | --- |

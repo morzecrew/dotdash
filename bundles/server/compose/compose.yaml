@@ -49,7 +49,7 @@ services:
     tmpfs:
       # Where the image writes the config with secrets resolved; never disk.
       - /run/xray:uid=65532,gid=65532,mode=0700,size=1m
-    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, kcp_seed, reality_key_second, reality_short_id_second, relay_seed, relays]
+    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, kcp_seed, reality_key_second, reality_short_id_second, relay_seed, relays, hysteria2_key, hysteria2_seed]
     # REALITY on 443 inside too (Xray warns on any other port), as uid 65532
     # with no capabilities.
     sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
@@ -227,7 +227,7 @@ services:
       # Caddy's data, for the days left on the site's certificate (facts).
       - caddy_data:/caddy-data:ro
     # relay_seed for relay-config, which prints a relay its id here.
-    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays]
+    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
 
   # Writes each device's subscription into the subscription volume at start
   # (tasks/subscription.sh), as client-config would print its links, and then
@@ -251,7 +251,7 @@ services:
           subpath: usr/local/bin
       - subscriptions:/sub
     # relay_seed for the relays' lists, named by each relay's id here.
-    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays]
+    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
     # Healthy once every device's file is written; restarted for a changed
     # secret or parameter, it is not until they are written again.
     healthcheck:
@@ -395,3 +395,7 @@ secrets:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/relay_seed
   relays:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/relays
+  hysteria2_key:
+    file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/hysteria2_key
+  hysteria2_seed:
+    file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/hysteria2_seed

@@ -4,7 +4,8 @@
 # control_url set, whether the canary's own network answers without dotdash.
 # A freeze_url that stops after 20 KB fails REALITY with the bytes it got;
 # stopping the stand-in server (pre-apply/10-server.sh) fails it outright. A
-# path that is up has its fetch's milliseconds, and control_url its own.
+# path that is up has its fetch's milliseconds, and control_url its own. The
+# Hysteria2 pin it checks with is none until one is set.
 # The freeze stand-ins are sites only that server reaches (lib/sites.sh): a
 # freeze check that left around dotdash would get no byte and read nothing.
 # shellcheck source=/dev/null
@@ -24,7 +25,8 @@ jq -e '.server == "www.gstatic.com" and (.address | length > 0) and (.public_key
   and .internet == null and .paths == {reality: true} and .reality_split == true and .udp == {reality: true}
   and .blocked_by == null and .ipv6 == {}
   and .stalled == {} and .stalled_up == []
-  and (.latency_ms | keys) == ["reality"] and .latency_ms.reality > 0 and .direct_ms == null' <<<"${got}" >/dev/null ||
+  and (.latency_ms | keys) == ["reality"] and .latency_ms.reality > 0 and .direct_ms == null
+  and .hysteria2_pin == "none"' <<<"${got}" >/dev/null ||
   die "facts with the server up: ${got}"
 
 sudo morzer config set control_url=https://www.gstatic.com/generate_204 >/dev/null || die "could not set control_url"

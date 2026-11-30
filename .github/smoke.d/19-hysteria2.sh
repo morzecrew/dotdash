@@ -5,15 +5,24 @@
 # 1. xdns,hysteria2: client-config adds a Hysteria2 link and outbound per
 #    server, named by the site's own name, and prints the other links as
 #    before; the gate publishes 443/udp; a client from the link, trusting the
-#    site's certificate (Caddy's own CA here, cert_issuer=internal), gets
-#    through, and so do 10-clients.sh's; one with another login does not, nor
-#    one sending a made-up name under the site's parent as SNI, which the
-#    inbound refuses (rejectUnknownSni); the masquerade's way to the site
-#    works, the domain naming Caddy on Xray's network; with the upstream
-#    stopped nothing gets through; hysteria2_port=53 is refused.
+#    site's certificate (Caddy's own CA here, cert_issuer=internal) and
+#    logging in with the device's password, derived from its id under
+#    hysteria2_key, gets through, and so do 10-clients.sh's; one with another
+#    login does not, nor one logging in with the device's id, nor one sending
+#    a made-up name under the site's parent as SNI, which the inbound refuses
+#    (rejectUnknownSni); the masquerade's way to the site works, the domain
+#    naming Caddy on Xray's network; with the upstream stopped nothing gets
+#    through; hysteria2_port=53 is refused.
 # 2. hysteria2_up: the inbound turns to Brutal at that rate, and a client
 #    asking for it still gets through; 0 again is BBR.
-# 3. xdns again: the port is shut, client-config prints exactly what it did
+# 3. hysteria2_cert=own: the link, the outbound and the facts carry the pin
+#    of the certificate derived from hysteria2_seed and the domain, as the
+#    image's hysteria2-pin gives it; a client pinning it gets through, and one
+#    trusting the site's CA does not, nor one sending no SNI. With servers
+#    naming another, its link pins that one's own certificate: a stand-in
+#    serving Hysteria2 from the same secrets under its name, as that server
+#    would, lets a client of the link in. site again gives the link back.
+# 4. xdns again: the port is shut, client-config prints exactly what it did
 #    before, and the first clients get through.
 #
 # No link is printed: a failure names the step, not the credentials.
@@ -84,7 +93,10 @@ grep -vxFf <(printf '%s\n' "${after}") <(printf '%s\n' "${before}") >/dev/null \
   && die "a link printed before changed once Hysteria2 was added"
 hl=$(hy2_link) || die "client-config printed no Hysteria2 link"
 [ "$(port "${hl}")" = 443 ] || die "the Hysteria2 link is not on 443"
-[[ $(auth "${hl}") =~ ^[0-9a-f-]{36}$ ]] || die "the Hysteria2 link's login is not the device's UUID"
+# The first device's: its links come first, its VLESS id in each.
+id=$(grep -m1 '^vless://' <<<"${after}") && id=${id#vless://} && id=${id%%@*}
+pw=$(printf '%s:hysteria2:%s' "$(sudo cat /run/dotdash/secrets/hysteria2_key)" "${id,,}" | sha256sum | cut -c1-32)
+[ "$(auth "${hl}")" = "${pw}" ] || die "the Hysteria2 link's login is not the device's password under hysteria2_key"
 [ -n "$(param "${hl}" sni)" ] || die "the Hysteria2 link names no sni"
 full_config | jq -e --arg auth "$(auth "${hl}")" '
   [.outbounds[] | select(.tag | endswith("-hy2"))] as $h
@@ -115,7 +127,9 @@ echo "19-hysteria2.sh: hysteria2_port=53 is refused beside the DNS tunnel"
 
 client hy2-auth 11097 "${hl}" "$(cat /proc/sys/kernel/random/uuid)"
 locked_out 11097 || die "a client with another login gets through Hysteria2"
-echo "19-hysteria2.sh: another login gets nothing"
+client hy2-auth 11097 "${hl}" "${id}"
+locked_out 11097 || die "a client logging in with the device's id gets through Hysteria2"
+echo "19-hysteria2.sh: another login gets nothing, nor the device's id"
 
 # Exact SNI: a made-up name under the site's parent, with the device's own
 # login, is refused before any certificate. No SNI at all isn't tried:
@@ -157,7 +171,78 @@ sudo jq -e '[.inbounds[] | select(.tag == "hysteria2")][0].streamSettings.finalm
   "${config}" >/dev/null || die "hysteria2_up unset did not put the inbound back on BBR"
 echo "19-hysteria2.sh: hysteria2_up turns Brutal on toward a device that asks, and 0 is BBR"
 
-# 3. Back.
+# 3. Hysteria2's own certificate, pinned.
+trap 'sudo morzer config unset hysteria2_cert >/dev/null 2>&1 || true; sudo morzer config unset servers >/dev/null 2>&1 || true; cleanup; sudo docker rm -f dotdash-rig-hy2-pin dotdash-rig-hy2-nosni dotdash-rig-hy2-sib dotdash-rig-sibling >/dev/null 2>&1 || true' EXIT
+pinned_client() { # <name> <socks port> <link> [SNI]: a Hysteria2 client from the link, pinning its pinSHA256 alone; with an SNI, sending that, empty for none
+  local dir=/rig/clients/$1 link=$3
+  mkdir -p "${dir}"
+  jq -n --argjson socks "$2" --argjson port "$(port "${link}")" --arg auth "$(auth "${link}")" \
+    --arg sni "${4-$(param "${link}" sni)}" --arg pin "$(param "${link}" pinSHA256)" '
+    {log: {loglevel: "info"},
+     inbounds: [{listen: "127.0.0.1", port: $socks, protocol: "socks"}],
+     outbounds: [{protocol: "hysteria", settings: {version: 2, address: "127.0.0.1", port: $port},
+       streamSettings: {network: "hysteria", security: "tls",
+         tlsSettings: {serverName: $sni, alpn: ["h3"], pinnedPeerCertSha256: $pin},
+         hysteriaSettings: {version: 2, auth: $auth}}}]}' >"${dir}/client.json"
+  chmod -R a+rX "${dir}"
+  sudo docker rm -f "dotdash-rig-$1" >/dev/null 2>&1 || true
+  sudo docker run -d --name "dotdash-rig-$1" --network host -v "${dir}:/etc/xray:ro" "${xray}" >/dev/null
+}
+seed=/run/dotdash/secrets/hysteria2_seed
+pin_of() { sudo docker run --rm -v "${seed}:${seed}:ro" "${xray}" hysteria2-pin "${seed}" "$1"; }
+set_config hysteria2_cert=own
+pin=$(pin_of "$(param "${hl}" sni)") || die "the image's hysteria2-pin failed"
+own=$(hy2_link) || die "client-config printed no Hysteria2 link under hysteria2_cert=own"
+[ "$(param "${own}" pinSHA256)" = "${pin}" ] || die "the Hysteria2 link does not pin the certificate derived from hysteria2_seed"
+[ "${own%%&pinSHA256=*}" = "${hl%%#*}" ] || die "the Hysteria2 link changed beyond its pin under hysteria2_cert=own"
+full_config | jq -e --arg pin "${pin}" '[.outbounds[] | select(.tag | endswith("-hy2"))][0].streamSettings.tlsSettings.pinnedPeerCertSha256 == $pin' >/dev/null ||
+  die "client-config's Hysteria2 outbound does not pin the certificate derived from hysteria2_seed"
+sudo morzer task run facts --output | jq -e --arg pin "${pin}" '.hysteria2_pin == $pin' >/dev/null ||
+  die "the facts carry no hysteria2_pin under hysteria2_cert=own"
+pinned_client hy2-pin 11103 "${own}"
+gets_through 11103 || die "no answer through Hysteria2 pinned to its own certificate: $(sudo docker logs --tail 5 dotdash-rig-hy2-pin 2>&1)"
+locked_out 11096 || die "a client trusting the site's CA still gets through Hysteria2 under hysteria2_cert=own"
+# A hello with no SNI is refused: the certificate's common name is the domain.
+pinned_client hy2-nosni 11104 "${own}" ""
+locked_out 11104 || die "a client sending no SNI got through Hysteria2 under hysteria2_cert=own"
+[[ $(sudo docker logs dotdash-rig-hy2-nosni 2>&1) == *'tls: unrecognized name'* ]] ||
+  die "Hysteria2 under hysteria2_cert=own did not refuse a hello with no SNI with unrecognized_name: $(sudo docker logs --tail 3 dotdash-rig-hy2-nosni 2>&1)"
+echo "19-hysteria2.sh: hysteria2_cert=own serves the certificate derived from hysteria2_seed, which the link pins"
+
+# Another server of the group, s2.test: its link pins its own certificate,
+# which a stand-in serves from this server's secrets under its name, as that
+# server, holding the same ones, would; it reaches the target on the rig's
+# network, as the server's exit does.
+set_config servers=self,s2.test
+sib=$(links | grep -m1 '^hysteria2://[^@]*@s2\.test:443/') || die "client-config printed no Hysteria2 link to s2.test"
+[ "$(auth "${sib}")" = "${pw}" ] || die "the Hysteria2 link to s2.test does not log in with the device's password"
+[ "$(param "${sib}" pinSHA256)" = "$(pin_of s2.test)" ] || die "the Hysteria2 link to s2.test does not pin its own certificate"
+[ "$(param "${sib}" pinSHA256)" != "${pin}" ] || die "the Hysteria2 link to s2.test pins this server's certificate"
+mkdir -p /rig/sibling
+jq -n --arg seed "${seed}" '
+  {inbounds: [{listen: "0.0.0.0", port: 8448, protocol: "hysteria",
+     settings: {version: 2, users: {"$hysteriaUsers": {clients: "/run/dotdash/secrets/vless_clients", key: "/run/dotdash/secrets/hysteria2_key"}}},
+     streamSettings: {network: "hysteria", security: "tls",
+       tlsSettings: {alpn: ["h3"], rejectUnknownSni: true, certificates: [{"$selfSigned": {seed: $seed, name: "s2.test"}}]},
+       hysteriaSettings: {version: 2}}}],
+   outbounds: [{protocol: "freedom"}]}' >/rig/sibling/config.json
+chmod -R a+rX /rig/sibling
+sudo docker run -d --name dotdash-rig-sibling --network dotdash-rig -p 127.0.0.1:11443:8448/udp -v /rig/sibling:/etc/xray:ro \
+  -v /run/dotdash/secrets/vless_clients:/run/dotdash/secrets/vless_clients:ro -v /run/dotdash/secrets/hysteria2_key:/run/dotdash/secrets/hysteria2_key:ro \
+  -v "${seed}:${seed}:ro" "${xray}" >/dev/null
+pinned_client hy2-sib 11105 "${sib/@s2.test:443\//@s2.test:11443/}"
+gets_through 11105 || die "a client of the link to s2.test did not get through a stand-in serving its certificate: $(sudo docker logs --tail 5 dotdash-rig-hy2-sib 2>&1) $(sudo docker logs --tail 5 dotdash-rig-sibling 2>&1)"
+sudo docker rm -f dotdash-rig-sibling dotdash-rig-hy2-sib >/dev/null 2>&1 || true
+sudo morzer config unset servers >/dev/null || die "could not unset servers"
+echo "19-hysteria2.sh: with servers naming another, its link pins that one's own certificate and logs in there"
+
+sudo morzer config unset hysteria2_cert >/dev/null || die "could not unset hysteria2_cert"
+[ "$(hy2_link)" = "${hl}" ] || die "back on the site's certificate, the Hysteria2 link is not what it was"
+gets_through 11096 || die "back on the site's certificate, a client trusting its CA does not get through"
+sudo docker rm -f dotdash-rig-hy2-pin dotdash-rig-hy2-nosni >/dev/null 2>&1 || true
+echo "19-hysteria2.sh: site again serves the site's certificate"
+
+# 4. Back.
 set_config installation.profile=xdns
 ! published 443 udp || die "443/udp is still published after going back to xdns"
 sudo morzer task run facts --output | jq -e 'has("hysteria2_port") | not' >/dev/null \

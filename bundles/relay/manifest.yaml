@@ -163,7 +163,13 @@ parameters:
   hysteria2_port:
     type: port
     default: 443
-    description: "Host UDP port devices reach this relay's Hysteria2 on (the hysteria2 profile, with own-site); relay-entry carries it to the server's relays line"
+    description: "Host UDP port devices reach this relay's Hysteria2 on (the hysteria2 profile, with own-site); relay-entry carries it, with the hysteria2_key devices' passwords here derive from, to the server's relays line, which needs servers of 0.22 or later"
+    services: [xray]
+  hysteria2_cert:
+    type: enum
+    values: [site, own]
+    default: site
+    description: "Hysteria2's certificate (the hysteria2 profile): site, the relay's own site's from Caddy, which under acme-dns is the wildcard over the domain's parent, so the key of any relay under that parent passes for this one; own, a self-signed one for the domain alone, derived from the relay's hysteria2_seed secret, whose pin relay-entry carries to the server's relays line and devices' links pin, so no other key passes. Apps that take no pin, Hiddify among them, lose Hysteria2 through this relay under own"
     services: [xray]
   http_origin_port:
     type: port
@@ -263,7 +269,7 @@ images:
   # The relay-entry task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:54aa0013a06679cd755dc41aaaae3374c5572cc2d7befa8574f4a0a2e6282f47
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a08229ff075845cbc1e68b156192ee6f6667d9dec9980537d4d13b9bc28e1f8f
   # The own-site profile's site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:815c71833dda306f89ba14097b794ccd6aff49678dd0db47f852e1de584d8999

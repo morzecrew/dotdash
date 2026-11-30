@@ -116,6 +116,14 @@ would still let its taker in: delete their lines too, or give each a new
 `nonce` and line ([Keys](operations.md#keys)). A new `relay_seed` on a group
 cuts off every relay of that group.
 
+Under `cert_issuer=acme-dns` it also holds the key of the wildcard over its
+parent, valid for every other relay under it until it expires. Placed in the
+path, its taker can pass for those relays on Hysteria2 and read the
+destinations of devices that use it there, and their passwords on that relay,
+which open nothing else; REALITY and XHTTP check keys of each relay's own. A
+relay under [`hysteria2_cert=own`](reference.md#profiles) is out of it:
+devices pin its own certificate.
+
 ## Moving from 0.18
 
 From 0.21 a server no longer reads the relay lines of 0.18, so it can't

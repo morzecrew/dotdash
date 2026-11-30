@@ -28,6 +28,8 @@ SHARED_KEYS = {
     "kcp_seed": lambda: secrets.token_hex(16),
     "subscription_key": lambda: secrets.token_hex(32),
     "relay_seed": lambda: secrets.token_hex(32),
+    "hysteria2_key": lambda: secrets.token_hex(32),
+    "hysteria2_seed": lambda: secrets.token_hex(32),
 }
 
 
@@ -66,6 +68,14 @@ def check_ids(ids: dict[str, str]) -> None:
         if (first := seen.setdefault(xray_id(i), name)) != name:
             raise Refused(f"{first} and {name} have ids that differ only in bytes 6 and 7, which Xray ignores, so it "
                           f"would take both for one device and the xray image refuses them: renew one of them")
+
+
+def hysteria2_auth(key: str, i: str) -> str:
+    """A device's Hysteria2 password under a key, a group's hysteria2_key or
+    a relay's own, as the xray image derives it ($hysteriaUsers and
+    $gatewayClients' object forms): the first 32 hex characters of
+    sha256("<key>:hysteria2:<id>"), the id lowercase."""
+    return hashlib.sha256(f"{key}:hysteria2:{i.lower()}".encode()).hexdigest()[:32]
 
 
 def pseudonym(seed: str, name: str) -> str:

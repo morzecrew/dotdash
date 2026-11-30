@@ -184,14 +184,14 @@ parameters:
 images:
   # The measure task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:54aa0013a06679cd755dc41aaaae3374c5572cc2d7befa8574f4a0a2e6282f47
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a08229ff075845cbc1e68b156192ee6f6667d9dec9980537d4d13b9bc28e1f8f
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # server or relay this canary watches, from that machine's facts. None of
 # these reaches a command line or a hook.
 managed:
-  parameters: [dotdash_server, dotdash_address, dotdash_port, dotdash_xhttp_reality_port, dotdash_kcp_port, dotdash_kcp_header, dotdash_kcp_open, dotdash_hysteria2_port, dotdash_public_key, dotdash_cdn_hosts, dotdash_origin_host]
-  secrets: [dotdash_id, dotdash_encryption, dotdash_short_id, dotdash_xhttp_path, dotdash_kcp_seed, dotdash_cdn_xhttp_path]
+  parameters: [dotdash_server, dotdash_address, dotdash_port, dotdash_xhttp_reality_port, dotdash_kcp_port, dotdash_kcp_header, dotdash_kcp_open, dotdash_hysteria2_port, dotdash_hysteria2_pin, dotdash_public_key, dotdash_cdn_hosts, dotdash_origin_host]
+  secrets: [dotdash_id, dotdash_encryption, dotdash_short_id, dotdash_xhttp_path, dotdash_kcp_seed, dotdash_cdn_xhttp_path, dotdash_hysteria2_auth]
 
 # What this machine tells the authority it follows when sync.recipient is set:
 # the facts task's JSON, run again before every fleet publish (morzer 0.17),

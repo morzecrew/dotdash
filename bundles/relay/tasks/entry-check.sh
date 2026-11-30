@@ -7,7 +7,9 @@
 # with a random id, so no device's id is needed), and fetches probe_url
 # through it, on to that group's servers: REALITY; under own-site, XHTTP
 # through the site, its TLS pinned to the site's certificate; under mkcp,
-# mKCP; under hysteria2, Hysteria2. First, each group's state, as the agent
+# mKCP; under hysteria2, Hysteria2, pinned to the site's certificate or under
+# hysteria2_cert=own to its own, with the checker's password under the
+# relay's key, as a device's. First, each group's state, as the agent
 # last found it: a group that is not live has its entries left unchecked, as
 # every one of them fails with it. Under http-origin, the door's own log
 # (caddy/Caddyfile) says what reached it in the last hour: nothing (a
@@ -74,9 +76,9 @@ vless() { # <port> <stream settings> [flow]: a VLESS outbound as a device's link
   printf '"protocol": "vless", "settings": {"address": "127.0.0.1", "port": %s, "id": "%s", "encryption": "%s"%s}, "streamSettings": {%s}' \
     "$1" "$id" "$enc" "${3:+, \"flow\": \"$3\"}" "$2"
 }
-tls() { # <alpn>: the site's TLS, pinned to its certificate
+tls() { # <alpn> [pin]: the site's TLS, pinned to its certificate, or to that one
   printf '"security": "tls", "tlsSettings": {"serverName": "%s", "alpn": ["%s"], "fingerprint": "chrome", "pinnedPeerCertSha256": "%s"}' \
-    "$SITE" "$1" "$pin"
+    "$SITE" "$1" "${2:-$pin}"
 }
 entry() { # <entry> <what works when it does> <outbound> [where to look when it doesn't]
   why=$(check "$3")
@@ -89,7 +91,10 @@ entries() {
     "$(vless 443 "\"network\": \"raw\", \"security\": \"reality\", \"realitySettings\": {\"serverName\": \"${SITE}\", \"fingerprint\": \"chrome\", \"password\": \"${pbk}\", \"shortId\": \"${sid}\"}" xtls-rprx-vision)" \
     "REALITY borrows the site's handshake, Caddy's under own-site: does it answer TLS 1.3?"
   if [ -n "$path$hy2_port" ] && [ -z "$pin" ]; then
-    say "site@$g" "FAIL: Caddy has no certificate for ${SITE} yet, so neither XHTTP nor Hysteria2 through the site works: check its ACME"
+    # Under hysteria2_cert=own, Hysteria2 needs none of Caddy's.
+    works="neither XHTTP nor Hysteria2 through the site works"
+    [ -z "$hy2_pin" ] || works="XHTTP through the site doesn't work"
+    say "site@$g" "FAIL: Caddy has no certificate for ${SITE} yet, so ${works}: check its ACME"
   elif [ -n "$path" ]; then
     entry "xhttp@$g" "the site passes the XHTTP path on to Xray, under its own certificate" \
       "$(vless 443 "\"network\": \"xhttp\", $(tls h2), \"xhttpSettings\": {\"path\": \"/${path}\", \"host\": \"${SITE}\", \"mode\": \"auto\"}")" \
@@ -102,9 +107,9 @@ entries() {
       mask="$mask, {\"type\": \"noise\", \"settings\": {\"noise\": [{\"type\": \"hex\", \"packet\": \"c300000001088394c8f03e5157080000449e00000002\", \"delay\": \"0-0\"}]}}"
     entry "mkcp@$g" "mKCP answers on UDP ${KCP_PORT}" "$(vless 8447 "\"network\": \"kcp\", \"finalmask\": {\"udp\": [${mask}]}")"
   fi
-  [ -z "$hy2_port" ] || [ -z "$pin" ] ||
-    entry "hy2@$g" "Hysteria2 answers on UDP ${hy2_port}, under the site's certificate" \
-      "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 8448}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"${id}\"}}"
+  [ -z "$hy2_port" ] || [ -z "${hy2_pin:-$pin}" ] ||
+    entry "hy2@$g" "Hysteria2 answers on UDP ${hy2_port}, under $([ -n "$hy2_pin" ] && echo "its own certificate" || echo "the site's certificate")" \
+      "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 8448}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3 "$hy2_pin"), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"$(printf '%s:hysteria2:%s' "$hy2_key" "$id" | sha256sum | cut -c1-32)\"}}"
 }
 
 while read -r g state id legs; do
