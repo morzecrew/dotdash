@@ -1,19 +1,19 @@
 """morzer, which carries documents to the machines and their facts back: its
 roster of who joined, and `state facts` and `state publish` against the target."""
 
+import ctypes
 import json
+import os
 import re
 import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import Refused
-from ..core.roster import KINDS, PRODUCTS, Machine, Network, _say
+from ..core.roster import PRODUCTS, Machine, Strict, _say
 
 # morzer state facts runs at most this many at once: each waits on the target
 # (a bucket, a host over SSH), not on this machine.
@@ -22,8 +22,8 @@ READERS = 8
 # of a target's outage, a timer's worth of retries, before its relays go.
 KEEP = 24 * 3600
 # How long one morzer call may take. Each waits on the target, a bucket or a
-# host over SSH, and takes seconds; one hung there would hold the state's lock,
-# and every timer's sync behind it, for good.
+# host over SSH, and takes seconds; one hung there would hold the network's
+# lock, and every change behind it, for good.
 TIMEOUT = 120
 
 # What a machine reports goes into every device's links and config, and onto
@@ -211,17 +211,12 @@ def _sync(block) -> dict | None:
             "pending": words(block.get("pending"))}
 
 
-def write_roster(path: Path, net: Network) -> None:
+def roster(machines: list[Machine]) -> str:
     """morzer's roster (--expect): the machines that joined, with their keys."""
-    lines = ["# Written by dotdash-manager from network.toml; edits here are lost.", "schema: 1", "installations:"]
-    for kind in KINDS:
-        for m in getattr(net, kind):
-            if m.id:
-                lines += [f"  - product: {PRODUCTS[kind]}", f"    id: {m.id}"] + ([f"    key: {m.key}"] if m.key else [])
-    # Whole or not at all: status --wait reads it holding no lock.
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text("\n".join(lines) + ("\n" if len(lines) > 3 else " []\n"))
-    tmp.replace(path)
+    lines = ["schema: 1", "installations:"]
+    lines += [line for m in machines if m.id
+              for line in (f"  - product: {PRODUCTS[m.kind]}", f"    id: {m.id}", *([f"    key: {m.key}"] if m.key else []))]
+    return "\n".join(lines) + ("\n" if len(lines) > 2 else " []\n")
 
 
 def to_yaml(doc: dict) -> str:
@@ -234,28 +229,76 @@ def to_yaml(doc: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+class Secret(str):
+    """A value morzer reads from a file. run hands it over as an in-memory file
+    (memfd_create) at /dev/fd/<n>, so it never touches a filesystem, and closes
+    it after the call. morzer reads --key, --identity, --credentials-file and
+    --expect by path, with os.ReadFile or os.Open and no check of the file's
+    kind or mode (minisign.go loadKey, agecrypt.go Decrypt, backup_target.go
+    readCredentialsFile, fleet.go readRosterFile), and reads --key twice in a
+    publish: each open of /dev/fd/<n> is the memfd again, from its start."""
+
+    def __repr__(self) -> str:
+        return "Secret(...)"
+
+
+def memfd() -> int:
+    """An anonymous file in memory, closed at exec unless passed (pass_fds)."""
+    if hasattr(os, "memfd_create"):
+        return os.memfd_create("morzer", os.MFD_CLOEXEC)
+    # uv's Python (python-build-standalone) is built without it: libc's own.
+    if (fd := ctypes.CDLL(None, use_errno=True).memfd_create(b"morzer", 1)) < 0:  # MFD_CLOEXEC
+        raise OSError(ctypes.get_errno(), "memfd_create failed")
+    return fd
+
+
+class Authority(Strict):
+    """What morzer needs of the authority, each as its file holds it: the
+    target it publishes to, the manager's credential document for it, the
+    minisign secret key that signs documents, and the age identity facts are
+    encrypted to. Sealed with the rest, and returned by no read endpoint."""
+    target: Annotated[str, Field(min_length=1)]
+    credentials: str | None = None
+    key: Annotated[str, Field(min_length=1)]
+    identity: Annotated[str, Field(min_length=1)]
+
+
 class Morzer:
-    def __init__(self, net: Network, roster: Path, binary: str):
-        self.net, self.binary = net, binary
-        self.creds = ["--credentials-file", net.credentials] if net.credentials else []
-        self.roster = str(roster)
-        self.common = ["--target", net.target, "--expect", self.roster, *self.creds]
+    def __init__(self, authority: Authority, machines: list[Machine], binary: str = "morzer"):
+        self.machines, self.binary = machines, binary
+        self.target, self.key, self.identity = authority.target, Secret(authority.key), Secret(authority.identity)
+        self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
+        self.common = ["--target", self.target, "--expect", Secret(roster(machines)), *self.creds]
 
     def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
-        """morzer's answer; one that never comes is a failure after TIMEOUT,
-        which every caller already handles as such."""
+        """morzer's answer, each Secret among args passed as an in-memory file;
+        one that never comes is a failure after TIMEOUT, which every caller
+        already handles as such."""
+        fds: list[int] = []
         try:
-            return subprocess.run([self.binary, *args], input=stdin, capture_output=True, text=True, check=False,
-                                  timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return subprocess.CompletedProcess([self.binary, *args], 124, "",
-                                               f"morzer {' '.join(args[:2])} gave no answer in {TIMEOUT} s: "
-                                               "is the target reachable?")
+            argv = [self.binary]
+            for a in args:
+                if isinstance(a, Secret):
+                    fds.append(fd := memfd())
+                    with open(fd, "wb", closefd=False) as f:
+                        f.write(a.encode())
+                    a = f"/dev/fd/{fd}"
+                argv.append(a)
+            try:
+                return subprocess.run(argv, input=stdin, capture_output=True, text=True, check=False,
+                                      timeout=TIMEOUT, pass_fds=fds)
+            except subprocess.TimeoutExpired:
+                return subprocess.CompletedProcess(argv, 124, "",
+                                                   f"morzer {' '.join(args[:2])} gave no answer in {TIMEOUT} s: "
+                                                   "is the target reachable?")
+        finally:
+            for fd in fds:
+                os.close(fd)
 
     def facts(self, m: Machine) -> tuple[dict | None, str]:
         """A machine's facts (check), or None and why there are none."""
         r = self.run("state", "facts", *self.common, "--product", PRODUCTS[m.kind], "--installation", m.id,
-                     "--identity", self.net.identity, "--json")
+                     "--identity", self.identity, "--json")
         if r.returncode != 0:
             return None, f"no facts read: {(r.stderr or r.stdout).strip()}"
         try:
@@ -265,20 +308,21 @@ class Morzer:
         f, why = check(m.kind, doc)
         return f, why and f"its facts are refused: {why}"
 
-    def gather(self, kept: dict | None = None, now: int | None = None) -> dict:
+    def gather(self, kept: dict | None = None, now: int | None = None) -> tuple[dict, dict[str, str]]:
         """The facts of every server, relay and canary that joined, by name,
-        read READERS at a time. Where none come, the machine's last good facts
-        stand in for up to KEEP: kept (the state's facts), each as {id, at,
-        facts}, which this keeps current. A passing error, or a wrong identity
-        file, would otherwise take a server or relay out of every document."""
+        read READERS at a time, and why each left out or stood in for is.
+        Where none come, the machine's last good facts stand in for up to
+        KEEP: kept (the observed facts), each as {id, at, facts}, which this
+        keeps current. A passing error, or a wrong identity, would otherwise
+        take a server or relay out of every document."""
         kept = {} if kept is None else kept
         now = int(time.time()) if now is None else now
-        joined = [m for m in [*self.net.server, *self.net.relay, *self.net.canary] if m.joined]
+        joined = [m for m in self.machines if m.kind != "client" and m.joined]
         with ThreadPoolExecutor(READERS) as pool:
             read = list(pool.map(self.facts, joined))
         for name in set(kept) - {m.name for m in joined}:
             del kept[name]
-        out = {}
+        out, said = {}, {}
         for m, (f, why) in zip(joined, read, strict=True):
             last = kept.get(m.name)
             if last and last["id"] != m.id:
@@ -288,28 +332,28 @@ class Morzer:
                 kept[m.name] = {"id": m.id, "at": now, "facts": f}
             elif last and now - last["at"] <= KEEP:
                 out[m.name] = last["facts"]
-                print(f"{m.name}: {why}; its facts of {(now - last['at']) // 3600} h ago stand in, "
-                      f"for {KEEP // 3600} h at most", file=sys.stderr)
+                said[m.name] = (f"{why}; its facts of {(now - last['at']) // 3600} h ago stand in, "
+                                f"for {KEEP // 3600} h at most")
             elif last:
-                print(f"{m.name}: {why}; its last facts are {(now - last['at']) // 3600} h old, past {KEEP // 3600} h: "
-                      "LEFT OUT of every document until a read succeeds", file=sys.stderr)
+                said[m.name] = (f"{why}; its last facts are {(now - last['at']) // 3600} h old, past {KEEP // 3600} h: "
+                                "LEFT OUT of every document until a read succeeds")
             else:
-                print(f"{m.name}: {why}; left out", file=sys.stderr)
-        return out
+                said[m.name] = f"{why}; left out"
+        return out, said
 
     def rows(self) -> dict:
         """Each joined machine's own fleet row, by name, where its signature
         verifies: its age, whether it missed three hourly publishes (stale), and
         how many of its services run. What a burnt verdict needs to tell a
-        machine blocked on the way from one that is down. For status, also
-        its release, the one staged, why its facts didn't refresh, and what
-        it did with the authority's documents (sync)."""
-        r = self.run("fleet", "ls", self.net.target, "--expect", self.roster, "--stale-after", "3h", "--json", *self.creds)
+        machine blocked on the way from one that is down. For the machines
+        read model, also its release, the one staged, why its facts didn't
+        refresh, and what it did with the authority's documents (sync)."""
+        r = self.run("fleet", "ls", self.target, *self.common[2:], "--stale-after", "3h", "--json")
         try:
             rows = json.loads(r.stdout)["data"]["rows"]
         except (ValueError, KeyError, TypeError):
             return {}
-        names = {m.id: m.name for m in self.net.machines if m.id}
+        names = {m.id: m.name for m in self.machines if m.id}
         out = {}
         for row in rows:
             name = names.get(row.get("installation_id"))
@@ -335,10 +379,20 @@ class Morzer:
             rows = json.loads(r.stdout)["data"]["rows"]
         except (ValueError, KeyError, TypeError):
             raise Refused(f"morzer state ls gave no rows: {(r.stderr or r.stdout).strip()}") from None
-        names = {m.id: m.name for m in self.net.machines if m.id}
+        names = {m.id: m.name for m in self.machines if m.id}
         return {names[row["installation_id"]]: row.get("published", 0) for row in rows
                 if row.get("installation_id") in names and type(row.get("published", 0)) is int}
 
-    def publish(self, m: Machine, doc: dict, dry_run: bool) -> subprocess.CompletedProcess:
-        return self.run("state", "publish", *self.common, "--product", PRODUCTS[m.kind], "--installation", m.id,
-                        "--file", "-", "--key", self.net.key, *(["--dry-run"] if dry_run else []), stdin=to_yaml(doc))
+    def publish(self, m: Machine, doc: dict, valid_for: int) -> tuple[int, str]:
+        """Signs and publishes a document valid for valid_for seconds, and
+        returns its serial, or 0 and why it didn't go out."""
+        r = self.run("state", "publish", *self.common, "--product", PRODUCTS[m.kind], "--installation", m.id,
+                     "--file", "-", "--key", self.key, "--valid-for", f"{valid_for}s", "--json",
+                     stdin=to_yaml(doc))
+        try:
+            serial = json.loads(r.stdout)["data"]["serial"] if r.returncode == 0 else 0
+        except (ValueError, KeyError, TypeError):
+            serial = 0
+        if type(serial) is not int or serial <= 0:
+            return 0, (r.stderr or r.stdout).strip() or "morzer state publish gave no serial"
+        return serial, ""

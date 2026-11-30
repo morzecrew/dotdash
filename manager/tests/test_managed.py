@@ -11,10 +11,6 @@ from dotdash_manager.core.roster import loads
 
 BUNDLES = Path(__file__).resolve().parents[2] / "bundles"
 ROSTER = """
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 subscription = true
 direct = false
 desktops = ["laptop"]

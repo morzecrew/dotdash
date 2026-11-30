@@ -1,7 +1,7 @@
 """The keys and ids the manager makes: each server group's shared keys, every
 device's id, the client machines' proxy passwords, and the rules Xray and the
-servers hold them to. Render reads them from a state dict of this shape until
-the network aggregate holds them."""
+servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
+and render reads them as a state dict of this shape (Copy.state)."""
 
 import base64
 import copy

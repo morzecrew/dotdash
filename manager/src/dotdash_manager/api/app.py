@@ -33,10 +33,12 @@ from forze_mock import MockDepsModule
 from pydantic import BaseModel, Field, SecretStr
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from ..adapters.sealed import KEY_ID, LockableKms, locked, seal
+from ..adapters.sealed import KEY_ID, LockableKms, locked
 from ..app.login import Login
+from ..app.observe import Observer
 from ..app.vault import State, Vault
 from . import auth as authn
+from . import network
 
 HOST, PORT = "127.0.0.1", 8470
 VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock"}
@@ -109,12 +111,16 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
     runtime = build_runtime((MockDepsModule(), authn.deps(),
                              CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))
     vault = Vault(data, kms)
+    observer = Observer(vault)
 
     def keyring():
         return runtime.get_context().deps.provide(KeyringDepKey)
 
-    login = Login(lambda: vault.network, lambda: seal(keyring(), vault.sealed, vault.network),
-                  f"http://localhost:{port}")
+    async def save() -> None:
+        async with vault.changes:
+            await vault.save()
+
+    login = Login(lambda: vault.network, save, f"http://localhost:{port}")
     auth = authn.Auth(runtime, vault, login)
 
     def status() -> Status:
@@ -122,7 +128,7 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
 
     app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
                   docs_url=None, redoc_url=None)
-    app.state.vault, app.state.auth = vault, auth
+    app.state.vault, app.state.auth, app.state.observer = vault, auth, observer
     register_exception_handlers(app)
     # Inside the guard: a session for every /api route but the vault's and sign-in's.
     authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
@@ -137,11 +143,13 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
         await vault.setup(body.code.get_secret_value(), body.passphrase.get_secret_value(), keyring())
         # Signed in, to enrol the first factor.
         await auth.sign_in(response)
+        observer.start(runtime.get_context())
         return status()
 
     @app.post("/api/unlock")
     async def unlock(body: Unlock) -> Status:
         await vault.unlock(body.passphrase.get_secret_value(), keyring())
+        observer.start(runtime.get_context())
         return status()
 
     @app.post("/api/lock", status_code=202)
@@ -149,6 +157,7 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
         # Locking means exiting, once this answer is out: the supervisor starts the service again, locked.
         background.add_task(os.kill, os.getpid(), signal.SIGTERM)
 
+    app.include_router(network.router)
     return app
 
 

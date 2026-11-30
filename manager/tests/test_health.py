@@ -5,10 +5,6 @@ from dotdash_manager.core.render import relay_line, render
 from dotdash_manager.core.roster import loads
 
 ROSTER = """
-target = "file:///tmp/t"
-key = "a.key"
-identity = "a.age"
-authority = "RWQ"
 pools = { a = ["phone", "203.0.113.5", "c.example.net"], b = ["203.0.113.5"] }
 [[group]]
 name = "g"
@@ -344,10 +340,6 @@ def test_a_server_blocked_by_sni_gets_its_hello_split():
     from dotdash_manager.core.render import render
 
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -395,10 +387,6 @@ def test_a_relay_blocked_by_sni_keeps_reality_split_in_devices_configs():
     from dotdash_manager.core.render import render
 
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -459,10 +447,6 @@ def test_a_reality_only_relay_through_only_split_is_split_not_burnt():
 
 def test_a_burnt_verdict_says_what_blocks_it():
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -492,10 +476,6 @@ watches = "r2"
 
 def test_a_burst_freeze_is_a_cause_and_takes_reality_alone_off():
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]

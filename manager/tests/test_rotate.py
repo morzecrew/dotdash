@@ -8,10 +8,6 @@ from dotdash_manager.core.render import render
 from dotdash_manager.core.roster import loads
 
 ROSTER = """
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 devices = ["phone"]

@@ -13,10 +13,6 @@ from dotdash_manager.core.roster import loads
 VECTORS = Path(__file__).resolve().parents[2] / ".github" / "tests" / "relay-id.json"
 GOLDEN = Path(__file__).parent / "fixtures" / "render-two-groups.json"
 ROSTER = """
-target = "file:///tmp/t"
-key = "a.key"
-identity = "a.age"
-authority = "RWQ"
 subscription = true
 desktops = ["laptop"]
 pools = { p = ["laptop", "tablet", "203.0.113.5"] }

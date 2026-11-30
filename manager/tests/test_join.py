@@ -7,7 +7,7 @@ from dotdash_manager import Refused
 from dotdash_manager.core import join
 from dotdash_manager.core.roster import loads
 
-ROSTER = ('target = "file:///t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n[[group]]\nname = "g"\n'
+ROSTER = ('[[group]]\nname = "g"\n'
           '[[server]]\nname = "a"\n[[relay]]\nname = "r1"\n[[relay]]\nname = "r2"\nid = "inst_2"\nkey = "RW2"\n')
 # A canary's document, as join hands one at init.
 DOC = {"parameters": {"dotdash_server": "a.example", "dotdash_port": "443"},

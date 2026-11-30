@@ -3,10 +3,6 @@ from dotdash_manager.core.report import history, report
 from dotdash_manager.core.roster import loads
 
 ROSTER = """
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
