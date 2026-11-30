@@ -310,7 +310,9 @@ def test_spares_wait_out_of_sight_then_the_watched_one_stands_in_for_a_burnt_rel
     params = docs["s"]["parameters"]
     assert params["relay_flags"].splitlines() == [f"r1 off={EVERY}", "r3 off=hysteria2,mkcp,reality,xhttp"]
     assert params["pools"] == "a phone 203.0.113.8 d.example.net\nb 203.0.113.8 d.example.net"
-    assert "r4" in docs and "c4" in docs
+    # c4's facts are of a canary before targets, which gets none.
+    assert "r4" in docs and "c4" in render(net, st, {**facts, "s": server, "c4": {**facts["c4"], "targets": {}}},
+                                           burnt | held, None, stands)[0]
     # r1 back: r4 waits again.
     facts, burnt, (held, stands, say) = spare_run(net, health, BURN_AFTER + 1, r1_up=True)
     assert burnt == set() and stands == {} and held == {"r3", "r4"}
@@ -505,3 +507,98 @@ def test_a_certificate_running_out_is_said_and_one_unknown_is_not():
     assert certs(net, facts) == [f"certificate: server s: its site's certificate runs out in 3 day(s){check}",
                                  f"certificate: relay r1: its site's certificate ran out 2 day(s) ago{check}"]
     assert certs(net, {"s": {**server, "cert_days": None}, "r1": R1}) == []
+
+
+TWO = """
+[[group]]
+name = "a"
+[[group]]
+name = "b"
+[[server]]
+name = "a1"
+group = "a"
+[[server]]
+name = "b1"
+group = "b"
+[[relay]]
+name = "r1"
+[[relay]]
+name = "r2"
+[[canary]]
+name = "c1"
+watches = ["r1", "b1"]
+[[canary]]
+name = "c2"
+watches = "r2"
+"""
+B1 = {"domain": "b1.example.net", "https_port": 443, "public_key": "K", "encryption": "E"}
+LIVE = {"groups": {"a": {"state": "live"}, "b": {"state": "live"}}}
+
+
+def targets(at: int, **got: dict) -> dict:
+    """A canary's facts of 0.24: a reading per target key, of the paths given."""
+    of = {"r1": (R1["site"], R1["entry_host"]), "r2": (R2["site"], R2["entry_host"]), "b1": (B1["domain"],) * 2}
+    return {"checked_at": at, "internet": True, "direct_ms": 40, "targets": {
+        key: dict(zip(("server", "address"), of[key.split("@")[0]]), paths=paths) for key, paths in got.items()}}
+
+
+def test_a_relay_is_judged_from_every_reading_of_it_in_every_group():
+    """One canary checks r1 in a and in b, and b1 in b: r1 burns only when
+    every reading of it fails, and one group through while the other fails,
+    though the relay says it reaches both, is said, not held against it."""
+    from dotdash_manager.core.health import readings
+
+    net, health = loads(TWO), {}
+    up, down = {"reality": True, "xhttp": True}, {"reality": False, "xhttp": False}
+    facts = lambda at, a, b: {"r1": {**R1, **LIVE}, "r2": {**R2, **LIVE}, "b1": B1,
+                              "c1": targets(at, **{"r1@a": a, "r1@b": b, "b1@b": up}), "c2": targets(at, **{"r2@a": up})}
+    assert [key for _, key, _ in readings(net, facts(1, up, up))] == ["r1@a", "r1@b", "b1@b", "r2@a"]
+    assert readings(net, facts(1, up, up))[0][2]["direct_ms"] == 40, "the canary-wide fields beside each reading"
+    for at in range(1, BURN_AFTER + 1):
+        burnt, say = judge(net, facts(at, up, down), health)
+    assert burnt == set() and health["r1"]["paths"] == {"reality": 0, "xhttp": 0}
+    assert ("leg: relay r1: gets its canaries through in a but not in b, though its own facts don't say it reaches no "
+            "server there: its leg to those servers is likely down; reported only") in say
+    assert health["b1"]["fails"] == 0 and "r2" in health
+    for at in range(BURN_AFTER + 1, 2 * BURN_AFTER + 1):
+        burnt, say = judge(net, facts(at, down, down), health)
+    assert burnt == {"r1"} and not any(line.startswith("leg:") for line in say)
+
+
+def test_a_reading_through_a_group_the_relay_reaches_no_server_of_says_nothing_of_the_relay():
+    """a's server is down, and r1 says so: its canaries' readings through a
+    fail and those through b get through. r1 is neither burnt nor loses a
+    path for it; what is said names a."""
+    net, health = loads(TWO), {}
+    r1 = {**R1, "groups": {"a": {"state": "down"}, "b": {"state": "live"}}}
+    for at in range(1, BURN_AFTER + 2):
+        facts = {"r1": r1, "r2": {**R2, **LIVE}, "b1": B1, "c2": targets(at, **{"r2@a": {"reality": True}}),
+                 "c1": targets(at, **{"r1@a": {"reality": False, "xhttp": False}, "r1@b": {"reality": True}})}
+        burnt, say = judge(net, facts, health)
+        off, _ = blocked(net, facts, health, burnt)
+    # xhttp, failing through a alone, is no path of r1's found off.
+    assert burnt == set() and health["r1"]["paths"] == {"reality": 0} and off == {}
+    assert ("leg: relay r1: reaches no server of a (its own facts say so): its canaries' readings there are not held "
+            "against it") in say and not any("through in" in line for line in say)
+    # Every reading through a group it reaches no server of: not judged at all.
+    facts["c1"] = targets(BURN_AFTER + 2, **{"r1@a": {"reality": False}})
+    judge(net, facts, health)
+    assert health["r1"]["at"] == BURN_AFTER + 1
+
+
+def test_a_canary_from_before_targets_is_one_reading_of_its_first_target_in_its_old_group():
+    """Facts of one reading at their top, as before 0.24: of the first machine
+    it watches, in the group it was a device of, guarded as any reading."""
+    from dotdash_manager.core.health import readings
+
+    net, health = loads(TWO), {}
+    old = lambda at, up: {"server": R1["site"], "address": R1["entry_host"], "checked_at": at, "internet": True,
+                          "paths": {"reality": up}}
+    assert [(c, key) for c, key, _ in readings(net, {"c1": old(1, True)})] == [("c1", "r1@a")]
+    for at in range(1, BURN_AFTER + 1):
+        burnt, _ = judge(net, {"r1": R1, "r2": R2, "c1": old(at, False)}, health)
+    assert burnt == {"r1"}, "a relay whose facts carry no groups can't say, and its readings count"
+    health = {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, say = judge(net, {"r1": {**R1, "groups": {"a": {"state": "refused"}}}, "r2": R2, "c1": old(at, False)}, health)
+    assert burnt == set() and "r1" not in health and any(line.startswith("leg: relay r1: reaches no server of a") for line in say)

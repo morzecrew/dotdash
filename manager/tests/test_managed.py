@@ -92,7 +92,7 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
                 sent |= {(kind, section, n) for n in [*doc.get(section, {}), *doc.get("unset", {}).get(section, [])]}
     # Each kind's every section is exercised, so a name added to render shows here.
     assert {(k, s) for k, s, _ in sent} >= {("server", "parameters"), ("server", "secrets"), ("relay", "parameters"),
-                                            ("relay", "secrets"), ("canary", "parameters"), ("canary", "secrets"),
+                                            ("relay", "secrets"), ("canary", "secrets"),
                                             ("client", "secrets")}
     unmanaged = sorted((k, s, n) for k, s, n in sent if n not in managed(k).get(s, set()))
     assert unmanaged == [], f"a machine refuses a document naming these, which its manifest's managed lacks: {unmanaged}"

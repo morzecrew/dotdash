@@ -1,12 +1,13 @@
-"""Which servers and relays the canaries find burnt: every canary watching one
-got none of its paths through, while reaching the internet on its own, in
-BURN_AFTER readings in a row. A canary refreshes its facts before every fleet
-publish, so a reading is its facts' checked_at, and the same one read again
-counts once."""
+"""Which servers and relays the canaries find burnt: every canary's every
+reading of one got none of its paths through, while reaching the internet on
+its own, in BURN_AFTER readings in a row. A canary reads each of its targets,
+a machine checked as one group's device (roster.targets_of), at once: it
+refreshes its facts before every fleet publish, so a reading is its facts'
+checked_at, and the same one read again counts once."""
 
 import time
 
-from .roster import Network
+from .roster import Network, device
 
 BURN_AFTER = 3
 # A canary's blocked_by, as the verdicts say it.
@@ -30,6 +31,35 @@ FRESH = 90 * 60
 AHEAD = 600
 # A site's certificate with fewer days left than this is said (certs).
 CERT_DAYS = 14
+
+
+# What a canary's facts say for all its targets at once, beside each reading.
+TOP = ("checked_at", "internet", "direct_ms")
+
+
+def readings(net: Network, facts: dict) -> list[tuple[str, str, dict]]:
+    """Every canary's readings, as (canary, target key, reading): each of its
+    facts' targets, by its key (<machine>@<group>), with TOP beside it. A
+    canary before 0.24, whose facts are one reading at their top, as one of
+    its first target, in the group it was a device of."""
+    out = []
+    for c in net.canary:
+        f = facts.get(c.name)
+        if not f:
+            continue
+        if isinstance(f.get("targets"), dict):
+            top = {k: f[k] for k in TOP if k in f}
+            out += [(c.name, key, {**r, **top}) for key, r in f["targets"].items() if isinstance(r, dict)]
+        elif targets := net.targets_of(c):
+            out.append((c.name, device(*targets[0]), f))
+    return out
+
+
+def leg(f: dict, group: str) -> bool:
+    """Whether a relay's facts say it reaches a group's servers (its gateway's
+    state there, live), so that a canary's reading through it there tells of
+    the relay. A relay from before they carried groups can't say: it counts."""
+    return "groups" not in f or (f["groups"].get(group) or {}).get("state") == "live"
 
 
 def _watched(f: dict, kind: str) -> tuple[str, str]:
@@ -109,27 +139,47 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
     targets = [*net.server, *net.relay]
     for gone in set(health) - {t.name for t in targets}:
         del health[gone]
+    heard, legs = readings(net, facts), []
     for t in targets:
         if t.name not in facts:
             continue
-        only = facts[t.name].get("cdn_only")
-        expect = _watched(facts[t.name], t.kind)
-        # Facts about another target are from before the canary was pointed
-        # here.
-        watching = [f for c in net.canary if c.watches == t.name and (f := facts.get(c.name))
-                    and (f.get("server"), f.get("address")) == expect and isinstance(f.get("paths"), dict)
-                    and got(f, facts[t.name])]
+        tf = facts[t.name]
+        only = tf.get("cdn_only")
+        expect = _watched(tf, t.kind)
+        # Every canary's readings keyed <its name>@<any group>. Those about
+        # another address are from before the canary was pointed here.
+        watching = [(key.rpartition("@")[2], r) for _, key, r in heard if key.rpartition("@")[0] == t.name
+                    and (r.get("server"), r.get("address")) == expect and isinstance(r.get("paths"), dict) and got(r, tf)]
         # A cdn-only relay none of whose canaries checks its CDNs is not judged.
         if only and not watching:
             health.pop(t.name, None)
             continue
         # A canary offline itself says nothing about its target.
-        seen = [f for f in watching if f.get("internet") is not False
-                and isinstance(f.get("checked_at"), int) and f["checked_at"] <= now + AHEAD]
+        seen = [(g, r) for g, r in watching if r.get("internet") is not False
+                and isinstance(r.get("checked_at"), int) and r["checked_at"] <= now + AHEAD]
         if not seen:
             continue
-        at = max(f["checked_at"] for f in seen)
-        seen = [f for f in seen if at - f["checked_at"] <= FRESH]
+        at = max(r["checked_at"] for _, r in seen)
+        seen = [(g, r) for g, r in seen if at - r["checked_at"] <= FRESH]
+        # Through a relay to a group it says it reaches no server of, a
+        # reading tells of that group's servers or the relay's leg to them,
+        # not of the relay: it neither burns it nor takes a path off, and is
+        # said instead. A group it says it reaches where nothing got through,
+        # while another got through, is said too: the relay answers, so its
+        # leg there is down.
+        down = sorted({g for g, _ in seen if t.kind == "relay" and not leg(tf, g)})
+        seen = [(g, r) for g, r in seen if g not in down]
+        through = {g for g, r in seen if any(got(r, tf).values())}
+        failed = sorted({g for g, _ in seen} - through)
+        legs += [f"leg: relay {t.name}: reaches no server of {g} (its own facts say so): its canaries' readings there "
+                 "are not held against it" for g in down]
+        if through and failed:
+            legs.append(f"leg: relay {t.name}: gets its canaries through in {', '.join(sorted(through))} but not in "
+                        f"{', '.join(failed)}, though its own facts don't say it reaches no server there: its leg to "
+                        "those servers is likely down; reported only")
+        seen = [r for _, r in seen]
+        if not seen:
+            continue
         h = health.setdefault(t.name, {"fails": 0, "at": 0})
         if at <= h["at"]:
             continue
@@ -175,8 +225,8 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
         return ((f"; {cause}" if cause else "") + (f"; {why}" if why else "")
                 + (f"; {advice}" if advice and verdict != "down" else ""))
 
-    say = [f"burnt: server {s.name}: its canaries got through none of its paths in {health[s.name]['fails']} readings; "
-           f"reported only, as relays reach the servers{note(s.name)}" for s in net.server if s.name in burnt]
+    say = legs + [f"burnt: server {s.name}: its canaries got through none of its paths in {health[s.name]['fails']} "
+                  f"readings; reported only, as relays reach the servers{note(s.name)}" for s in net.server if s.name in burnt]
     relays = {r.name for r in net.relay if r.name in facts and (not facts[r.name].get("cdn_only") or r.name in health)}
     out = {r.name for r in net.relay if r.name in burnt}
     if out and out >= relays:

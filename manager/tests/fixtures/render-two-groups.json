@@ -67,45 +67,19 @@
     "relay_seed": "a47df1df19657c2da51c5b0aaddc7dfb696fdbbb73b918a5800d48720efaade2",
     "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443 cdn=c.example.net\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E xhttp=x kcp=8447,dtls,K,quic hy2=443",
     "subscription_key": "4bf41f93d01e40445b52bdc384aa09ede1ce6ff7efcf86c4b4d2c4ebb1efbf63",
-    "vless_clients": "00000003-0000-4000-8000-000000000003 tablet\n00000005-0000-4000-8000-000000000005 canary-c2",
+    "vless_clients": "00000003-0000-4000-8000-000000000003 tablet\n00000006-0000-4000-8000-000000000006 canary-c1\n00000005-0000-4000-8000-000000000005 canary-c2",
     "vless_seed": "9f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a69f648cb911791d1c1364a7ec6de9948eed44ba7aae894cef829635ddf53053a6",
     "xhttp_path": "ffffb871122e5f0861989b4e580fa278"
    }
   },
   "c1": {
-   "parameters": {
-    "dotdash_address": "203.0.113.5",
-    "dotdash_hysteria2_pin": "none",
-    "dotdash_hysteria2_port": "443",
-    "dotdash_kcp_header": "dtls",
-    "dotdash_kcp_open": "quic",
-    "dotdash_kcp_port": "8447",
-    "dotdash_port": "443",
-    "dotdash_public_key": "P",
-    "dotdash_server": "r1.example.net"
-   },
    "secrets": {
-    "dotdash_encryption": "E",
-    "dotdash_hysteria2_auth": "00000004-0000-4000-8000-000000000004",
-    "dotdash_id": "00000004-0000-4000-8000-000000000004",
-    "dotdash_kcp_seed": "K",
-    "dotdash_short_id": "S",
-    "dotdash_xhttp_path": "x"
+    "targets": "canary/1 r1@a r1.example.net 203.0.113.5 443 P S E 00000004-0000-4000-8000-000000000004 xhttp=x kcp=8447,dtls,quic,K hy2=443,00000004-0000-4000-8000-000000000004,none\ncanary/1 r1@b r1.example.net 203.0.113.5 443 P S E 00000006-0000-4000-8000-000000000006 xhttp=x kcp=8447,dtls,quic,K hy2=443,00000006-0000-4000-8000-000000000006,none"
    }
   },
   "c2": {
-   "parameters": {
-    "dotdash_address": "b1.example.net",
-    "dotdash_port": "443",
-    "dotdash_public_key": "GcbtYh_S7R9x3rHBre12E1ZMaDZvKqGMpvfXsFWeS0k",
-    "dotdash_server": "b1.example.net"
-   },
    "secrets": {
-    "dotdash_encryption": "enc-b",
-    "dotdash_id": "00000005-0000-4000-8000-000000000005",
-    "dotdash_kcp_seed": "f80afa02ed7b2361f21a9d45fa6ffd8f",
-    "dotdash_short_id": "ae6a39253a4cdd6d",
-    "dotdash_xhttp_path": "ffffb871122e5f0861989b4e580fa278"
+    "targets": "canary/1 b1@b b1.example.net b1.example.net 443 GcbtYh_S7R9x3rHBre12E1ZMaDZvKqGMpvfXsFWeS0k ae6a39253a4cdd6d enc-b 00000005-0000-4000-8000-000000000005 xhttp=ffffb871122e5f0861989b4e580fa278"
    }
   },
   "home": {

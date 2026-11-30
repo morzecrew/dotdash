@@ -19,7 +19,7 @@ const topology: Topology = {
     groups: ['a'],
     servers: [{name: 'a1', group: 'a', facts: true, burnt: false}],
     relays: [relay('r1', {via: ['r2'], via_link: 'reality'}), relay('r2', {links: [{group: 'a', state: 'down'}]})],
-    canaries: {c1: 'r2'},
+    canaries: {c1: ['r2', 'a1']},
     clients: {},
     pools: {},
 }
@@ -43,6 +43,7 @@ describe('buildGraph', () => {
         ])
         expect(edges.find((e) => e.id === 'via:r1>r2')?.label).toBe('reality')
         expect(nodes.find((n) => n.id === 'relay:r2')).toMatchObject({watchedBy: ['c1']})
+        expect(nodes.find((n) => n.id === 'server:a1')).toMatchObject({watchedBy: ['c1']})
     })
 
     it('makes a server room for its exit, and for its score beside it', () => {

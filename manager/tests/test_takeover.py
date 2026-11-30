@@ -24,7 +24,8 @@ A1 = {"domain": "a1.example.net", "https_port": 443, "public_key": public_key(KE
 RELAY = {"site": "www.example.net", "public_key": "P", "short_id": "S", "encryption": "E"}
 R1 = {**RELAY, "entry_host": "203.0.113.1", "name": "r1", "nonce": "0123456789abcdef"}
 R2 = {**RELAY, "entry_host": "203.0.113.2", "name": "r2", "nonce": "fedcba9876543210"}
-C1 = {"server": "www.example.net", "address": "203.0.113.1", "checked_at": NOW, "paths": {"reality": True}}
+C1 = {"checked_at": NOW, "targets": {"r1@g": {"server": "www.example.net", "address": "203.0.113.1",
+                                          "paths": {"reality": True}}}}
 DEFAULT = "# One relay per line, as its relay-entry task prints it: relay/1 <name> <nonce> ..."
 
 
@@ -62,10 +63,9 @@ def relay_read(f: dict, via: str | None = None, **params) -> dict:
 
 
 def canary_read() -> dict:
-    p = {"dotdash_server": "www.example.net", "dotdash_address": "203.0.113.1", "dotdash_port": "443",
-         "dotdash_public_key": "P", "dotdash_kcp_port": "8447", "dotdash_hysteria2_pin": "none"}
-    return takeover.read(output("canary", p, {"dotdash_id": CANARY, "dotdash_encryption": "E", "dotdash_short_id": "S"}),
-                         "canary")
+    """c1 as it runs by hand, its targets line as r1's relay-entry printed it."""
+    line = f"# r1, by hand\ncanary/1 r1@g www.example.net 203.0.113.1 443 P S E {CANARY}\n"
+    return takeover.read(output("canary", {}, {"targets": line}), "canary")
 
 
 def taken(net: Aggregate, name: str, kind: str, got: dict, **fields) -> list[str]:
@@ -149,7 +149,7 @@ def test_a_fleet_taken_over_shows_an_empty_diff():
     r = net.draft.roster
     assert [g.name for g in r.group] == ["g"] and r.group[0].devices == ["phone", "laptop"] and r.desktops == ["laptop@g"]
     assert net.draft.keys["g"] == KEYS, "the server's keys, relay_seed and all, so relays keep their ids"
-    assert net.draft.ids == {"phone@g": PHONE, "laptop@g": LAPTOP, "canary-c1": CANARY}
+    assert net.draft.ids == {"phone@g": PHONE, "laptop@g": LAPTOP, "canary-c1@g": CANARY}
     assert (r.subscription, r.direct, r.cdn_extra, r.pools, r.ipv6) == (True, False, {}, {}, "allow")
     assert [x.name for x in r.relay] == ["r1", "r2"] and r.find("r2").standby and not r.find("r1").standby
     assert r.find("a1").cdn_hosts == ["cdn.example.net"] and r.find("a1").id == "inst_A1"
@@ -260,9 +260,11 @@ def test_a_canary_whose_id_was_a_device_takes_its_line():
     said = taken(net, "c1", "canary", canary_read(), watches="r1")
     assert said == ["watcher, a device of g, has c1's id: it goes, and the servers know the id as canary-c1 from "
                     "Publish on"]
-    assert net.draft.roster.group[0].devices == ["phone"] and net.draft.ids["canary-c1"] == CANARY
+    assert net.draft.roster.group[0].devices == ["phone"] and net.draft.ids["canary-c1@g"] == CANARY
     with pytest.raises(Refused, match="give the ticket what c2 watches"):
         taken(net, "c2", "canary", canary_read())
+    with pytest.raises(Refused, match="c2 holds no targets line with an id"):
+        taken(net, "c2", "canary", takeover.read(output("canary", {}, {"targets": "# none yet"}), "canary"), watches="r1")
 
 
 def test_a_relay_is_taken_over_under_its_own_name():

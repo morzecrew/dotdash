@@ -58,10 +58,11 @@ def test_a_rotation_from_start_to_finish():
     assert docs["a"]["secrets"]["reality_key_second"] == nxt["g"]["reality_key"]
     assert docs["a"]["secrets"]["reality_key"] == old["g"]["reality_key"]
     assert docs["b"]["secrets"]["reality_key_second"] == nxt["h"]["reality_key"]
-    assert docs["c1"]["parameters"]["dotdash_public_key"] == state.public_key(nxt["g"]["reality_key"])
-    assert docs["c1"]["secrets"]["dotdash_short_id"] == nxt["g"]["reality_short_id"]
+    # A canary/1 line's public key and short id, its 6th and 7th fields.
+    keys = lambda doc: [line.split()[5:7] for line in doc["secrets"]["targets"].splitlines()]
+    assert keys(docs["c1"]) == [[state.public_key(nxt["g"]["reality_key"]), nxt["g"]["reality_short_id"]]]
     assert state.public_key(old["g"]["reality_key"]) in docs["r1"]["secrets"]["servers"]
-    assert docs["c2"]["parameters"]["dotdash_public_key"] == "P"  # a relay's canary: the relay's own key
+    assert keys(docs["c2"]) == [["P", "S"]] * 2  # a relay's canary, in g and h: the relay's own key
     with pytest.raises(Refused, match="under way"):
         rotate.start(st, net, 101)
 
@@ -72,10 +73,12 @@ def test_a_rotation_from_start_to_finish():
         rotate.swap(st, net, {**facts, "c1": proof("g", at=99)}, 200)
     with pytest.raises(Refused, match="no canary watching a server of g, h"):
         rotate.swap(st, net, {**facts, "c1": proof("g", up=False)}, 200)
-    # One group's canary proves that group's key alone.
+    # One group's canary proves that group's key alone; c3's facts are of
+    # 0.24, a reading per target, and c1's of a canary before it.
     with pytest.raises(Refused, match="no canary watching a server of h has"):
         rotate.swap(st, net, {**facts, "c1": proof("g"), "c3": proof("g")}, 200)
-    said = rotate.swap(st, net, {**facts, "c1": proof("g"), "c3": proof("h")}, 200)
+    said = rotate.swap(st, net, {**facts, "c1": proof("g"), "c3": {"checked_at": 150, "targets": {"b@h": proof("h")}}},
+                       200)
     assert "c1, c3 got through" in said
     assert st["keys"]["g"]["reality_key"] == nxt["g"]["reality_key"]
     assert st["rotation"]["second"]["g"]["reality_key"] == old["g"]["reality_key"]
@@ -84,7 +87,7 @@ def test_a_rotation_from_start_to_finish():
     assert docs["a"]["secrets"]["reality_key"] == nxt["g"]["reality_key"]
     assert docs["a"]["secrets"]["reality_key_second"] == old["g"]["reality_key"]
     assert state.public_key(nxt["g"]["reality_key"]) in docs["r1"]["secrets"]["servers"]
-    assert docs["c1"]["parameters"]["dotdash_public_key"] == state.public_key(nxt["g"]["reality_key"])
+    assert keys(docs["c1"])[0][0] == state.public_key(nxt["g"]["reality_key"])
 
     # finish: not before the window, unless forced; then the second key off.
     with pytest.raises(Refused, match="left on the old key"):

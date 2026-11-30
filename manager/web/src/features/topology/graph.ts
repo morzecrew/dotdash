@@ -60,7 +60,7 @@ function heightOf(n: GraphNode): number {
 export function buildGraph(t: Topology): {nodes: Positioned[]; edges: GraphEdge[]} {
     const watchers = new Map<string, string[]>()
     for (const [canary, watched] of Object.entries(t.canaries))
-        watchers.set(watched, [...(watchers.get(watched) ?? []), canary])
+        for (const name of watched) watchers.set(name, [...(watchers.get(name) ?? []), canary])
 
     const nodes: GraphNode[] = [
         ...t.relays.map((relay) => ({

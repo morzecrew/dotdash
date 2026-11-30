@@ -26,16 +26,16 @@ def test_fill_keeps_what_it_made():
 
 def test_one_taken_out_and_added_again_gets_a_new_id_and_password():
     head = 'subscription = true\n'
-    full = loads(head + '[[group]]\nname = "g"\ndevices = ["phone", "tv"]\n[[relay]]\nname = "r1"\n[[canary]]\nname = "c1"\n'
-                 'watches = "r1"\n[[client]]\nname = "home"\ndevice = "phone"\n')
+    full = loads(head + '[[group]]\nname = "g"\ndevices = ["phone", "tv"]\n[[server]]\nname = "s"\n[[relay]]\nname = "r1"\n'
+                 '[[canary]]\nname = "c1"\nwatches = "r1"\n[[client]]\nname = "home"\ndevice = "phone"\n')
     first = state.fill(full)
     # A relay has no id here: each group's servers derive it.
-    assert set(first["ids"]) == {"phone@g", "tv@g", "canary-c1"}
+    assert set(first["ids"]) == {"phone@g", "tv@g", "canary-c1@g"}
     gone = state.fill(loads(head + '[[group]]\nname = "g"\ndevices = ["tv"]\n'), first)
     assert set(gone["ids"]) == {"tv@g"} and gone["passwords"] == {}
     assert gone["ids"]["tv@g"] == first["ids"]["tv@g"] and gone["keys"] == first["keys"]
     back = state.fill(full, gone)
-    for name in "phone@g", "canary-c1":
+    for name in "phone@g", "canary-c1@g":
         assert back["ids"][name] != first["ids"][name]
     assert back["passwords"]["home"] != first["passwords"]["home"]
 

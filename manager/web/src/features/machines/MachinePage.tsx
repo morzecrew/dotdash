@@ -23,7 +23,7 @@ import type {ReactNode} from 'react'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 
-import {machineQuery, machinesQuery, type Machine} from './api'
+import {machineQuery, machinesQuery, type Machine, type Reading} from './api'
 import {CertDays, Chips, DocumentStatus, Fields, Hint, linkTone, PathChips, Row, StatusDot, TEXT} from './badges'
 import {healthWord, pollsEvery} from './health'
 import {SettingsCard} from './MachineEdit'
@@ -413,7 +413,7 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
 
 /** A server's or relay's paths as its canaries found them, and which canaries watch it. */
 function CanaryRows({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const watchers = all.filter((c) => c.kind === 'canary' && c.watches === m.name)
+    const watchers = all.filter((c) => c.kind === 'canary' && c.watches?.includes(m.name))
     const found = m.burnt || Object.keys(m.paths ?? {}).length > 0
     return (
         <>
@@ -442,10 +442,63 @@ function CanaryRows({machine: m, all}: {machine: Machine; all: Machine[]}) {
 
 const yesNo = (v?: boolean | null) => (v == null ? null : v ? t.yes : t.no)
 
+/** A canary's own: what it watches, when it read, its own network; then each target's reading. */
 function CanarySection({machine: m}: {machine: Machine}) {
-    const r = m.reading
-    const paths = Object.entries(r?.paths ?? {})
-    const cdn = Object.entries(r?.cdn ?? {})
+    const readings = Object.entries(m.readings ?? {})
+    return (
+        <Section
+            title={t.sections.canary}
+            wide
+        >
+            <Fields>
+                <Row label={f.watches}>
+                    {!!m.watches?.length && (
+                        <span className='flex flex-wrap gap-x-2'>
+                            {m.watches.map((w) => (
+                                <MachineLink
+                                    key={w}
+                                    name={w}
+                                />
+                            ))}
+                        </span>
+                    )}
+                </Row>
+                <Row label={f.readingAt}>{when(m.reading_at)}</Row>
+                <Row label={f.internet}>
+                    {m.internet != null && (
+                        <span className='flex items-center gap-2'>
+                            <Badge
+                                variant='soft'
+                                tone={m.internet ? 'success' : 'danger'}
+                            >
+                                {m.internet ? t.reached : t.down}
+                            </Badge>
+                            {m.direct_ms != null && (
+                                <span className='text-xs text-(--mz-text-dim)'>{t.ms(m.direct_ms)}</span>
+                            )}
+                        </span>
+                    )}
+                </Row>
+            </Fields>
+            {readings.length ? (
+                readings.map(([key, r]) => (
+                    <TargetReading
+                        key={key}
+                        target={key}
+                        reading={r}
+                    />
+                ))
+            ) : (
+                <p className='text-sm text-(--mz-text-dim)'>{t.noReading}</p>
+            )}
+        </Section>
+    )
+}
+
+/** One target's reading, <machine>@<group>: what it reached, what stops REALITY, each path through or not. */
+function TargetReading({target, reading: r}: {target: string; reading: Reading}) {
+    const paths = Object.entries(r.paths ?? {})
+    const cdn = Object.entries(r.cdn ?? {})
     const flag = (ok?: boolean) =>
         ok == null ? (
             <span className='text-(--mz-text-muted)'>{t.none}</span>
@@ -453,44 +506,28 @@ function CanarySection({machine: m}: {machine: Machine}) {
             <span className={ok ? TEXT.success : TEXT.danger}>{ok ? t.yes : t.no}</span>
         )
     return (
-        <Section
-            title={t.sections.canary}
-            wide
+        <section
+            aria-label={target}
+            className='flex flex-col gap-3 border-t border-(--mz-border) pt-4'
         >
+            <h3 className='font-mono text-sm font-medium'>{target}</h3>
             <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
                 <Fields>
-                    <Row label={f.watches}>{m.watches && <MachineLink name={m.watches} />}</Row>
-                    <Row label={f.address}>{mono(r?.address)}</Row>
-                    <Row label={f.readingAt}>{when(m.reading_at)}</Row>
-                    <Row label={f.internet}>
-                        {m.internet != null && (
-                            <span className='flex items-center gap-2'>
-                                <Badge
-                                    variant='soft'
-                                    tone={m.internet ? 'success' : 'danger'}
-                                >
-                                    {m.internet ? t.reached : t.down}
-                                </Badge>
-                                {r?.direct_ms != null && (
-                                    <span className='text-xs text-(--mz-text-dim)'>{t.ms(r.direct_ms)}</span>
-                                )}
-                            </span>
+                    <Row label={f.address}>{mono(r.address)}</Row>
+                    <Row label={f.blockedBy}>
+                        {r.blocked_by && (
+                            <span className={TEXT.danger}>{t.blockedBy[r.blocked_by] ?? r.blocked_by}</span>
                         )}
                     </Row>
                 </Fields>
                 <Fields>
-                    <Row label={f.blockedBy}>
-                        {r?.blocked_by && (
-                            <span className={TEXT.danger}>{t.blockedBy[r.blocked_by] ?? r.blocked_by}</span>
-                        )}
-                    </Row>
-                    <Row label={f.split}>{yesNo(r?.reality_split)}</Row>
-                    <Row label={f.burst}>{r?.burst == null ? null : r.burst ? t.blocked : t.through}</Row>
+                    <Row label={f.split}>{yesNo(r.reality_split)}</Row>
+                    <Row label={f.burst}>{r.burst == null ? null : r.burst ? t.blocked : t.through}</Row>
                     <Row label={f.cdn}>
                         {cdn.length > 0 && (
                             <Chips
                                 items={cdn.map(([name]) => name)}
-                                tone={(name) => (r?.cdn?.[name] ? 'success' : 'danger')}
+                                tone={(name) => (r.cdn?.[name] ? 'success' : 'danger')}
                             />
                         )}
                     </Row>
@@ -509,7 +546,7 @@ function CanarySection({machine: m}: {machine: Machine}) {
                     </TableHeader>
                     <TableBody>
                         {paths.map(([path, ok]) => {
-                            const stalled = r?.stalled?.[path]
+                            const stalled = r.stalled?.[path]
                             return (
                                 <TableRow key={path}>
                                     <TableCell className='font-mono text-xs'>{path}</TableCell>
@@ -526,7 +563,7 @@ function CanarySection({machine: m}: {machine: Machine}) {
                                                     {t.stalled(stalled)}
                                                 </span>
                                             )}
-                                            {r?.stalled_up?.includes(path) && (
+                                            {r.stalled_up?.includes(path) && (
                                                 <span className='text-xs text-(--mz-text-dim)'>{t.stalledUp}</span>
                                             )}
                                         </span>
@@ -535,10 +572,10 @@ function CanarySection({machine: m}: {machine: Machine}) {
                                         numeric
                                         className='text-xs'
                                     >
-                                        {r?.latency_ms?.[path] != null ? t.ms(r.latency_ms[path]) : t.none}
+                                        {r.latency_ms?.[path] != null ? t.ms(r.latency_ms[path]) : t.none}
                                     </TableCell>
-                                    <TableCell className='text-xs'>{flag(r?.udp?.[path])}</TableCell>
-                                    <TableCell className='text-xs'>{flag(r?.ipv6?.[path])}</TableCell>
+                                    <TableCell className='text-xs'>{flag(r.udp?.[path])}</TableCell>
+                                    <TableCell className='text-xs'>{flag(r.ipv6?.[path])}</TableCell>
                                 </TableRow>
                             )
                         })}
@@ -547,6 +584,6 @@ function CanarySection({machine: m}: {machine: Machine}) {
             ) : (
                 <p className='text-sm text-(--mz-text-dim)'>{t.noReading}</p>
             )}
-        </Section>
+        </section>
     )
 }
