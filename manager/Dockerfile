@@ -17,8 +17,8 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS app
-COPY --from=ghcr.io/astral-sh/uv:0.10.10@sha256:cbe0a44ba994e327b8fe7ed72beef1aaa7d2c4c795fd406d1dbf328bacb2f1c5 /uv /usr/local/bin/uv
+FROM docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS app
+COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/venv
 WORKDIR /src
 COPY pyproject.toml uv.lock README.md ./
@@ -27,7 +27,7 @@ COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable
 
 # morzer by its release's minisign signature, as bundle-ci's tools.sh fetches it.
-FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS morzer
+FROM docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS morzer
 ARG MORZER_VERSION TARGETARCH
 # `morzer.pub` at the root of morzecrew/morzer, as its install.sh carries it.
 ARG MORZER_PUBKEY=RWRS3ZHbN8tEYuF9Se2e+JzQMiUCoLbABbJtzSxBThI/U4Bhw+AR+IbQ
@@ -41,7 +41,7 @@ RUN set -eu; base=https://github.com/morzecrew/morzer/releases/download/v${MORZE
     grep " ${tarball}\$" SHA256SUMS | sha256sum -c -; \
     tar --zstd -xf "${tarball}" morzer; ./morzer --version
 
-FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 # The dotdash release it is built for, which the service says it runs.
 ARG VERSION=0.0.0
 LABEL org.opencontainers.image.title=dotdash-manager \
