@@ -20,7 +20,7 @@ name: dotdash-manager
 
 services:
   manager:
-    image: ${DOTDASH_MANAGER_IMAGE_MANAGER:-ghcr.io/morzecrew/dotdash-manager:stable}
+    image: ${DOTDASH_MANAGER_IMAGE_MANAGER:-ghcr.io/morzecrew/dotdash/images/manager:stable}
     restart: unless-stopped
     network_mode: host
     user: "10001:10001"

@@ -28,7 +28,7 @@ listens on 127.0.0.1 only, and answers requests for `localhost:8470` only.
 Without `web/dist` it serves the API alone; `--web` points it at another
 build.
 
-`Dockerfile` builds the image released as `ghcr.io/morzecrew/dotdash-manager`:
+`Dockerfile` builds the image released as `ghcr.io/morzecrew/dotdash/images/manager`:
 the service, the built UI, morzer and age. `bundles/manager/compose/compose.yaml`
 runs it on the host's network, its data in a volume
 (`docker compose -f bundles/manager/compose/compose.yaml up -d`, from the

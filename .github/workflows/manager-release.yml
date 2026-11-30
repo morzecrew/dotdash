@@ -1,10 +1,12 @@
 # The manager's image, released with dotdash: the same tag vX.Y.Z on main
-# builds manager/ (its Dockerfile) and publishes ghcr.io/morzecrew/dotdash-manager
-# as :X.Y.Z, moves :stable, and attests its provenance. It shares no job with
-# the bundles' release workflows, so it neither waits for them nor holds them
-# up, and bundle-ci's guard refuses any tag not on main, so nothing publishes
-# from another branch. The image's own name leaves dotdash/manager to the
-# manager's bundle, once that is published as the others are.
+# builds manager/ (its Dockerfile) and publishes
+# ghcr.io/morzecrew/dotdash/images/manager as :X.Y.Z, moves :stable, and
+# attests its provenance. It shares no job with the bundles' release
+# workflows, so it neither waits for them nor holds them up, and bundle-ci's
+# guard refuses any tag not on main, so nothing publishes from another branch.
+# Images built here go under dotdash/images/, which leaves dotdash/<bundle>
+# to the bundles, dotdash/manager among them once it is published as the
+# others are.
 name: manager-release
 
 on:
@@ -36,7 +38,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      IMAGE: ghcr.io/morzecrew/dotdash-manager
+      IMAGE: ghcr.io/morzecrew/dotdash/images/manager
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
