@@ -1,37 +1,71 @@
-import {Badge, Card, CardContent, CardHeader, CardTitle, PageHeader} from '@morze/ui'
-import {useSuspenseQuery} from '@tanstack/react-query'
+import {
+    Alert,
+    AlertDescription,
+    AlertTitle,
+    Badge,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    PageHeader,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@morze/ui'
+import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {ChevronLeft} from 'lucide-react'
+import {ArrowRight, ChevronLeft} from 'lucide-react'
 import type {ReactNode} from 'react'
 
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 
-import {machineQuery} from './api'
-import {CertDays, DocumentBadge, PathChips, StatusDot} from './badges'
-import {MachineSettingsCard} from './MachineEdit'
-import {TicketsCard} from './Tickets'
+import {machineQuery, machinesQuery, type Machine} from './api'
+import {CertDays, Chips, DocumentStatus, Fields, Hint, linkTone, PathChips, Row, StatusDot, TEXT} from './badges'
+import {healthWord, pollsEvery} from './health'
+import {SettingsCard} from './MachineEdit'
+import {MachineActions} from './Tickets'
 
 const t = en.machines
 const f = t.fields
 
-function Fields({children}: {children: ReactNode}) {
-    return <dl className='grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2.5 text-sm'>{children}</dl>
-}
+const when = (at?: number | null) => (at ? ago(at) : null)
+const mono = (text?: string | null) => (text ? <span className='font-mono text-xs'>{text}</span> : null)
 
-function Row({label, children}: {label: string; children: ReactNode}) {
+function Section({title, children, wide}: {title: string; children: ReactNode; wide?: boolean}) {
     return (
-        <>
-            <dt className='text-(--mz-text-dim)'>{label}</dt>
-            <dd className='min-w-0 break-words'>{children ?? t.none}</dd>
-        </>
+        <Card className={wide ? 'lg:col-span-2' : undefined}>
+            <CardHeader>
+                <CardTitle
+                    role='heading'
+                    aria-level={2}
+                >
+                    {title}
+                </CardTitle>
+            </CardHeader>
+            <CardContent className='flex flex-col gap-4'>{children}</CardContent>
+        </Card>
     )
 }
 
-const when = (at?: number | null) => (at ? ago(at) : null)
+function MachineLink({name}: {name: string}) {
+    return (
+        <Link
+            to='/machines/$name'
+            params={{name}}
+            className='text-(--mz-primary-text) hover:underline'
+        >
+            {name}
+        </Link>
+    )
+}
 
 export function MachinePage({name}: {name: string}) {
     const m = useSuspenseQuery(machineQuery(name)).data
+    const all = useQuery(machinesQuery).data ?? []
     return (
         <div className='flex flex-col gap-6'>
             <Link
@@ -51,7 +85,15 @@ export function MachinePage({name}: {name: string}) {
                 }
                 meta={
                     <>
-                        <Badge variant='soft'>{m.kind}</Badge>
+                        <Badge variant='soft'>{en.forms.kinds[m.kind] ?? m.kind}</Badge>
+                        {m.groups.map((g) => (
+                            <Badge
+                                key={g}
+                                variant='outline'
+                            >
+                                {g}
+                            </Badge>
+                        ))}
                         {!m.live && <Badge variant='outline'>{t.draft}</Badge>}
                         {!m.joined && <Badge variant='outline'>{t.notJoined}</Badge>}
                         {m.own_credentials && <Badge variant='soft'>{en.machine.ownCredential}</Badge>}
@@ -65,119 +107,446 @@ export function MachinePage({name}: {name: string}) {
                         )}
                     </>
                 }
-                description={m.groups.length ? `${f.groups}: ${m.groups.join(', ')}` : undefined}
+                actions={<MachineActions machine={m} />}
             />
-            <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t.sections.release}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Fields>
-                            <Row label={f.release}>{m.release && <code className='font-mono'>{m.release}</code>}</Row>
-                            <Row label={f.staged}>{m.staged && <code className='font-mono'>{m.staged}</code>}</Row>
-                        </Fields>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t.sections.document}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Fields>
-                            <Row label={f.document}>
-                                <DocumentBadge machine={m} />
-                            </Row>
-                            <Row label={f.expires}>{when(m.expires_at)}</Row>
-                        </Fields>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t.sections.health}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Fields>
-                            <Row label={f.health}>
-                                <span className={m.down ? 'text-(--mz-danger-text)' : undefined}>{m.health}</span>
-                            </Row>
-                            <Row label={f.seen}>{m.seen}</Row>
-                        </Fields>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t.sections.facts}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Fields>
-                            <Row label={f.factsAt}>{when(m.facts_at)}</Row>
-                            <Row label={f.cert}>
-                                <CertDays days={m.cert_days} />
-                            </Row>
-                            <Row label={f.problems}>
-                                {m.problems?.length ? (
-                                    <ul className='flex flex-col gap-1 text-(--mz-warning-text)'>
-                                        {m.problems.map((p) => (
-                                            <li key={p}>{p}</li>
-                                        ))}
-                                    </ul>
-                                ) : null}
-                            </Row>
-                        </Fields>
-                    </CardContent>
-                </Card>
-                {m.kind === 'canary' ? (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{t.sections.canary}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Fields>
-                                <Row label={f.watches}>
-                                    {m.watches && (
-                                        <Link
-                                            to='/machines/$name'
-                                            params={{name: m.watches}}
-                                            className='text-(--mz-primary-text) hover:underline'
-                                        >
-                                            {m.watches}
-                                        </Link>
-                                    )}
-                                </Row>
-                                <Row label={f.readingAt}>{when(m.reading_at)}</Row>
-                                <Row label={f.internet}>
-                                    {m.internet == null ? null : (
-                                        <Badge
-                                            variant='soft'
-                                            tone={m.internet ? 'success' : 'danger'}
-                                        >
-                                            {m.internet ? t.yes : t.no}
-                                        </Badge>
-                                    )}
-                                </Row>
-                            </Fields>
-                        </CardContent>
-                    </Card>
-                ) : (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{t.sections.paths}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {m.burnt || Object.keys(m.paths ?? {}).length ? (
-                                <PathChips machine={m} />
-                            ) : (
-                                <p className='text-sm text-(--mz-text-dim)'>{t.noPaths}</p>
-                            )}
-                        </CardContent>
-                    </Card>
+            <Attention machine={m} />
+            <div className='grid items-start gap-4 lg:grid-cols-2'>
+                <Status machine={m} />
+                <Document machine={m} />
+                {m.server && (
+                    <ServerSection
+                        machine={m}
+                        all={all}
+                    />
                 )}
-            </div>
-            <div className='grid gap-4 xl:grid-cols-2'>
-                <TicketsCard machine={m} />
-                <MachineSettingsCard machine={m} />
+                {m.relay && (
+                    <RelaySection
+                        machine={m}
+                        all={all}
+                    />
+                )}
+                {m.kind === 'canary' && <CanarySection machine={m} />}
+                <SettingsCard machine={m} />
             </div>
         </div>
+    )
+}
+
+/** What wants looking at: its facts not read, the verdicts naming it, its document refused. */
+function Attention({machine: m}: {machine: Machine}) {
+    const refused = m.document_state === 'bad'
+    const lines = [...(refused ? [m.document] : []), ...(m.problems ?? []), ...(m.warnings ?? [])]
+    if (!lines.length) return null
+    return (
+        <Alert tone={refused || m.burnt || m.down ? 'danger' : 'warning'}>
+            <AlertTitle>{t.sections.attention}</AlertTitle>
+            <AlertDescription>
+                <ul className='flex list-disc flex-col gap-1 pl-4'>
+                    {lines.map((line) => (
+                        <li key={line}>{line}</li>
+                    ))}
+                </ul>
+            </AlertDescription>
+        </Alert>
+    )
+}
+
+function Status({machine: m}: {machine: Machine}) {
+    const h = healthWord(m)
+    const op = m.operation
+    return (
+        <Section title={t.sections.machine}>
+            <Fields>
+                <Row label={f.health}>
+                    <Hint
+                        hint={m.health}
+                        className={h.tone ? TEXT[h.tone] : undefined}
+                    >
+                        {h.text}
+                    </Hint>
+                </Row>
+                <Row label={f.seen}>{when(m.seen_at) ?? m.seen}</Row>
+                <Row label={f.release}>
+                    {m.release && (
+                        <span className='flex flex-wrap items-center gap-2'>
+                            {mono(m.release)}
+                            {m.staged && m.staged !== m.release && (
+                                <span className='flex items-center gap-1 text-xs text-(--mz-info-text)'>
+                                    <ArrowRight className='size-3' />
+                                    {t.staged(m.staged)}
+                                </span>
+                            )}
+                        </span>
+                    )}
+                </Row>
+                <Row label={f.drift}>
+                    {m.drift != null && <span className={m.drift ? TEXT.warning : undefined}>{t.drift(m.drift)}</span>}
+                </Row>
+                <Row label={f.operation}>
+                    {op?.kind && t.operation(op.kind, op.outcome ?? '', when(op.at) ?? en.machines.doc.unknown)}
+                </Row>
+                <Row label={f.backups}>
+                    {m.backup &&
+                        (m.backup.last_at
+                            ? `${ago(m.backup.last_at)}${m.backup.targets != null ? `, ${t.targets(m.backup.targets)}` : ''}`
+                            : (m.backup.problem ?? null))}
+                </Row>
+                <Row label={f.pushed}>{when(m.backup?.pushed_at)}</Row>
+                <Row label={f.factsAt}>{when(m.facts_at)}</Row>
+            </Fields>
+        </Section>
+    )
+}
+
+function Document({machine: m}: {machine: Machine}) {
+    const s = m.sync
+    return (
+        <Section title={t.sections.document}>
+            <Fields>
+                <Row label={f.document}>
+                    <DocumentStatus machine={m} />
+                </Row>
+                <Row label={f.published}>
+                    {m.serial && t.serialAt(m.serial, when(m.published_at) ?? en.machines.doc.unknown)}
+                </Row>
+                <Row label={f.applied}>
+                    {s?.applied && t.serialAt(s.applied.serial, when(s.applied.at) ?? en.machines.doc.unknown)}
+                </Row>
+                <Row label={f.refused}>
+                    {s?.refused && (
+                        <span className={m.document_state === 'bad' ? TEXT.danger : undefined}>
+                            {t.refusedAt(
+                                s.refused.serial,
+                                when(s.refused.at) ?? en.machines.doc.unknown,
+                                [s.refused.why ?? s.refused.step, s.refused.names?.join(', ')]
+                                    .filter(Boolean)
+                                    .join(': ') || en.machines.doc.noReason,
+                            )}
+                        </span>
+                    )}
+                </Row>
+                <Row label={f.fetch}>
+                    {s?.fetch && (
+                        <span className={s.fetch === 'ok' ? undefined : TEXT.warning}>
+                            {s.fetch_at ? t.fetchAt(s.fetch, ago(s.fetch_at)) : s.fetch}
+                        </span>
+                    )}
+                </Row>
+                <Row label={f.polls}>{m.joined ? pollsEvery(m) : null}</Row>
+                {!!s?.pending?.length && <Row label={f.pending}>{mono(s.pending.join(', '))}</Row>}
+                <Row label={f.expires}>{when(m.expires_at)}</Row>
+            </Fields>
+        </Section>
+    )
+}
+
+function ServerSection({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const s = m.server
+    if (!s) return null
+    const relays = all.flatMap((r) => {
+        const link = r.relay?.links.find((l) => l.group === s.group)
+        return link ? [{name: r.name, link}] : []
+    })
+    return (
+        <Section
+            title={t.sections.server}
+            wide
+        >
+            {!s.facts && <p className='text-sm text-(--mz-text-dim)'>{en.topology.waiting}</p>}
+            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
+                <Fields>
+                    <Row label={f.domain}>{mono(s.domain)}</Row>
+                    <Row label={f.port}>{s.port}</Row>
+                    <Row label={f.transports}>{s.facts ? <Chips items={s.serves ?? []} /> : null}</Row>
+                    <Row label={f.exit}>
+                        {s.exit && (
+                            <Hint
+                                hint={en.topology.exitHint}
+                                className='whitespace-nowrap'
+                            >
+                                {s.exit}
+                            </Hint>
+                        )}
+                    </Row>
+                    <Row label={f.cert}>
+                        <CertDays days={m.cert_days} />
+                    </Row>
+                    {m.traffic && <Row label={f.traffic}>{t.counted(m.traffic.devices, ago(m.traffic.at))}</Row>}
+                </Fields>
+                <Fields>
+                    <Row label={f.group}>{s.group}</Row>
+                    <Row label={f.relays}>
+                        {relays.length > 0 && (
+                            <ul className='flex flex-col gap-1.5'>
+                                {relays.map(({name, link}) => (
+                                    <li
+                                        key={name}
+                                        className='flex flex-wrap items-center gap-2'
+                                    >
+                                        <MachineLink name={name} />
+                                        <Badge
+                                            tone={linkTone(link.state)}
+                                            variant={linkTone(link.state) ? 'soft' : 'outline'}
+                                        >
+                                            {en.topology.states[link.state] ?? link.state}
+                                        </Badge>
+                                        {link.devices != null && (
+                                            <span className='text-xs text-(--mz-text-dim)'>
+                                                {en.topology.devices(link.devices)}
+                                            </span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Row>
+                    <CanaryRows
+                        machine={m}
+                        all={all}
+                    />
+                </Fields>
+            </div>
+        </Section>
+    )
+}
+
+function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const r = m.relay
+    if (!r) return null
+    const role = [
+        r.spare && t.spare,
+        r.standby && t.standby,
+        r.standing_in_for && t.standsIn(r.standing_in_for),
+        r.cdn_only && t.cdnOnly,
+    ].filter(Boolean)
+    return (
+        <Section
+            title={t.sections.relay}
+            wide
+        >
+            {!r.facts && <p className='text-sm text-(--mz-text-dim)'>{en.topology.waiting}</p>}
+            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
+                <Fields>
+                    <Row label={f.entry}>{mono(r.entry_host)}</Row>
+                    <Row label={f.site}>{mono(r.site)}</Row>
+                    <Row label={f.entries}>{r.facts ? <Chips items={r.entries ?? []} /> : null}</Row>
+                    <Row label={f.cert}>
+                        <CertDays days={m.cert_days} />
+                    </Row>
+                    <Row label={f.role}>{role.length ? role.join(', ') : null}</Row>
+                    <Row label={f.via}>
+                        {r.via.length > 0 && (
+                            <span className='flex flex-wrap items-center gap-x-2'>
+                                {r.via.map((v) => (
+                                    <MachineLink
+                                        key={v}
+                                        name={v}
+                                    />
+                                ))}
+                                <span className='text-xs text-(--mz-text-dim)'>{r.via_link}</span>
+                            </span>
+                        )}
+                    </Row>
+                </Fields>
+                <Fields>
+                    <CanaryRows
+                        machine={m}
+                        all={all}
+                    />
+                    <Row label={f.traffic}>{m.traffic && t.counted(m.traffic.devices, ago(m.traffic.at))}</Row>
+                    <Row label={f.addresses}>
+                        {m.addresses && t.countedAt(m.addresses.devices, ago(m.addresses.at))}
+                    </Row>
+                </Fields>
+            </div>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>{t.groupColumns.group}</TableHead>
+                        <TableHead>{t.groupColumns.state}</TableHead>
+                        <TableHead>{t.groupColumns.servers}</TableHead>
+                        <TableHead>{t.groupColumns.devices}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {r.links.map((l) => {
+                        const servers = Object.entries(l.servers ?? {})
+                        return (
+                            <TableRow key={l.group}>
+                                <TableCell className='font-medium'>{l.group}</TableCell>
+                                <TableCell>
+                                    <Badge
+                                        tone={linkTone(l.state)}
+                                        variant={linkTone(l.state) ? 'soft' : 'outline'}
+                                    >
+                                        {en.topology.states[l.state] ?? l.state}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className='text-xs'>
+                                    {servers.length ? (
+                                        <Hint
+                                            hint={servers
+                                                .map(([host, ok]) => `${host}: ${ok ? t.through : t.down}`)
+                                                .join(', ')}
+                                        >
+                                            {t.servers(servers.filter(([, ok]) => ok).length, servers.length)}
+                                        </Hint>
+                                    ) : (
+                                        t.none
+                                    )}
+                                </TableCell>
+                                <TableCell className='text-xs text-(--mz-text-dim)'>
+                                    {l.devices != null
+                                        ? l.list_age != null
+                                            ? t.listed(l.devices, l.list_age)
+                                            : en.topology.devices(l.devices)
+                                        : t.none}
+                                </TableCell>
+                            </TableRow>
+                        )
+                    })}
+                </TableBody>
+            </Table>
+        </Section>
+    )
+}
+
+/** A server's or relay's paths as its canaries found them, and which canaries watch it. */
+function CanaryRows({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const watchers = all.filter((c) => c.kind === 'canary' && c.watches === m.name)
+    const found = m.burnt || Object.keys(m.paths ?? {}).length > 0
+    return (
+        <>
+            <Row label={t.sections.paths}>
+                {found ? (
+                    <PathChips machine={m} />
+                ) : (
+                    <span className='text-(--mz-text-dim)'>{watchers.length ? t.noReading : t.noPaths}</span>
+                )}
+            </Row>
+            <Row label={f.watchedBy}>
+                {watchers.length > 0 && (
+                    <span className='flex flex-wrap gap-x-2'>
+                        {watchers.map((c) => (
+                            <MachineLink
+                                key={c.name}
+                                name={c.name}
+                            />
+                        ))}
+                    </span>
+                )}
+            </Row>
+        </>
+    )
+}
+
+const yesNo = (v?: boolean | null) => (v == null ? null : v ? t.yes : t.no)
+
+function CanarySection({machine: m}: {machine: Machine}) {
+    const r = m.reading
+    const paths = Object.entries(r?.paths ?? {})
+    const cdn = Object.entries(r?.cdn ?? {})
+    const flag = (ok?: boolean) =>
+        ok == null ? (
+            <span className='text-(--mz-text-muted)'>{t.none}</span>
+        ) : (
+            <span className={ok ? TEXT.success : TEXT.danger}>{ok ? t.yes : t.no}</span>
+        )
+    return (
+        <Section
+            title={t.sections.canary}
+            wide
+        >
+            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
+                <Fields>
+                    <Row label={f.watches}>{m.watches && <MachineLink name={m.watches} />}</Row>
+                    <Row label={f.address}>{mono(r?.address)}</Row>
+                    <Row label={f.readingAt}>{when(m.reading_at)}</Row>
+                    <Row label={f.internet}>
+                        {m.internet != null && (
+                            <span className='flex items-center gap-2'>
+                                <Badge
+                                    variant='soft'
+                                    tone={m.internet ? 'success' : 'danger'}
+                                >
+                                    {m.internet ? t.reached : t.down}
+                                </Badge>
+                                {r?.direct_ms != null && (
+                                    <span className='text-xs text-(--mz-text-dim)'>{t.ms(r.direct_ms)}</span>
+                                )}
+                            </span>
+                        )}
+                    </Row>
+                </Fields>
+                <Fields>
+                    <Row label={f.blockedBy}>
+                        {r?.blocked_by && (
+                            <span className={TEXT.danger}>{t.blockedBy[r.blocked_by] ?? r.blocked_by}</span>
+                        )}
+                    </Row>
+                    <Row label={f.split}>{yesNo(r?.reality_split)}</Row>
+                    <Row label={f.burst}>{r?.burst == null ? null : r.burst ? t.blocked : t.through}</Row>
+                    <Row label={f.cdn}>
+                        {cdn.length > 0 && (
+                            <Chips
+                                items={cdn.map(([name]) => name)}
+                                tone={(name) => (r?.cdn?.[name] ? 'success' : 'danger')}
+                            />
+                        )}
+                    </Row>
+                </Fields>
+            </div>
+            {paths.length ? (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>{t.pathColumns.path}</TableHead>
+                            <TableHead>{t.pathColumns.result}</TableHead>
+                            <TableHead numeric>{t.pathColumns.latency}</TableHead>
+                            <TableHead>{t.pathColumns.udp}</TableHead>
+                            <TableHead>{t.pathColumns.ipv6}</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {paths.map(([path, ok]) => {
+                            const stalled = r?.stalled?.[path]
+                            return (
+                                <TableRow key={path}>
+                                    <TableCell className='font-mono text-xs'>{path}</TableCell>
+                                    <TableCell>
+                                        <span className='flex flex-wrap items-center gap-2'>
+                                            <Badge
+                                                variant='soft'
+                                                tone={ok ? 'success' : 'danger'}
+                                            >
+                                                {ok ? t.through : t.blocked}
+                                            </Badge>
+                                            {stalled != null && (
+                                                <span className='text-xs text-(--mz-text-dim)'>
+                                                    {t.stalled(stalled)}
+                                                </span>
+                                            )}
+                                            {r?.stalled_up?.includes(path) && (
+                                                <span className='text-xs text-(--mz-text-dim)'>{t.stalledUp}</span>
+                                            )}
+                                        </span>
+                                    </TableCell>
+                                    <TableCell
+                                        numeric
+                                        className='text-xs'
+                                    >
+                                        {r?.latency_ms?.[path] != null ? t.ms(r.latency_ms[path]) : t.none}
+                                    </TableCell>
+                                    <TableCell className='text-xs'>{flag(r?.udp?.[path])}</TableCell>
+                                    <TableCell className='text-xs'>{flag(r?.ipv6?.[path])}</TableCell>
+                                </TableRow>
+                            )
+                        })}
+                    </TableBody>
+                </Table>
+            ) : (
+                <p className='text-sm text-(--mz-text-dim)'>{t.noReading}</p>
+            )}
+        </Section>
     )
 }

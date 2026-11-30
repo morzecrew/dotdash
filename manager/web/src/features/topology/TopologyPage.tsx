@@ -148,8 +148,11 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
                 >
                     {s.burnt && <BurntBadge />}
                 </Title>
-                <span className='truncate font-mono text-[11px] leading-4 text-(--mz-text-dim)'>
-                    {s.facts ? `${s.domain}:${s.port}` : t.waiting}
+                <span
+                    className='truncate font-mono text-[11px] leading-4 text-(--mz-text-dim)'
+                    title={s.facts && s.domain ? t.port(s.domain, s.port) : undefined}
+                >
+                    {s.facts ? s.domain : t.waiting}
                 </span>
                 {s.exit && (
                     <span
@@ -195,10 +198,17 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
 
 const NODE_TYPES = {topology: TopologyNodeView}
 
+/**
+ * Room around the graph, in pixels (xyflow reads a bare number as pixels, so 0.15 was none): below, the height of
+ * the legend's and the controls' row, so neither covers a node; and no closer than life size, so a network of three
+ * nodes doesn't fill the pane edge to edge.
+ */
+const FIT = {padding: {top: 40, right: 48, bottom: 64, left: 48}, maxZoom: 1}
+
 function Legend() {
     return (
         <Panel position='bottom-left'>
-            <div className='mz-panel flex flex-col gap-1.5 rounded-lg px-3 py-2 text-xs'>
+            <div className='mz-panel flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-3 py-1.5 text-xs'>
                 <span className='font-medium'>{t.legend}</span>
                 {['live', 'down', 'refused', 'starting', 'absent', 'via'].map((state) => (
                     <span
@@ -289,7 +299,7 @@ export function TopologyPage() {
                         edges={edges}
                         nodeTypes={NODE_TYPES}
                         fitView
-                        fitViewOptions={{padding: 0.15}}
+                        fitViewOptions={FIT}
                         minZoom={0.2}
                         nodesConnectable={false}
                         elementsSelectable={false}
@@ -309,6 +319,7 @@ export function TopologyPage() {
                         />
                         <Controls
                             position='bottom-right'
+                            orientation='horizontal'
                             showInteractive={false}
                         />
                         <Legend />

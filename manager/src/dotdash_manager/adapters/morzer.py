@@ -213,7 +213,8 @@ def word(value) -> str | None:
 def _sync(block) -> dict | None:
     """A row's sync block (morzer's FleetSync), each field as status reads it:
     the serials applied and refused, the refusal's step, class and names, the
-    last fetch's result, and the names waiting for the staged release."""
+    last fetch's result and time, the names waiting for the staged release, and
+    how often it fetches (a Go duration, from a morzer that says: morzer#470)."""
     if not isinstance(block, dict):
         return None
     words = lambda v: [w for w in map(word, v) if w][:32] if isinstance(v, list) else []
@@ -225,9 +226,10 @@ def _sync(block) -> dict | None:
                 "class": word(d.get("class")), "names": words(d.get("names"))}
 
     fetch = block.get("last_fetch")
+    fetch = fetch if isinstance(fetch, dict) else {}
     return {"enabled": block.get("enabled") is True, "applied": doc(block.get("applied")),
-            "refused": doc(block.get("refused")), "fetch": word(fetch.get("result")) if isinstance(fetch, dict) else None,
-            "pending": words(block.get("pending"))}
+            "refused": doc(block.get("refused")), "fetch": word(fetch.get("result")), "fetch_at": word(fetch.get("at")),
+            "pending": words(block.get("pending")), "interval": word(block.get("interval"))}
 
 
 def roster(machines: list[Machine]) -> str:
@@ -393,8 +395,10 @@ class Morzer:
         verifies: its age, whether it missed three hourly publishes (stale), and
         how many of its services run. What a burnt verdict needs to tell a
         machine blocked on the way from one that is down. For the machines
-        read model, also its release, the one staged, why its facts didn't
-        refresh, and what it did with the authority's documents (sync)."""
+        read model, also when it was written, its release, the one staged, why
+        its facts didn't refresh, what it did with the authority's documents
+        (sync), how many of its files drifted, its last operation and its
+        backups: counts, words and times alone."""
         return {m.name: row for m, row in self.each(self.row) if row}
 
     def row(self, m: Machine) -> dict | None:
@@ -411,11 +415,18 @@ class Morzer:
                 h = h if isinstance(h, dict) else {}
                 # The machine writes its own row: only numbers reach a verdict.
                 count = lambda v: v if type(v) is int else None
+                op, backup, drift = (own[k] if isinstance(own.get(k), dict) else {}
+                                     for k in ("last_operation", "backup", "drift"))
                 return {"age": word(row.get("age")) or "?", "stale": bool(row.get("stale")),
                         "services": count(h.get("services")), "running": count(h.get("running")),
                         "problem": h.get("problem", ""), "version": word(own.get("version")),
                         "staged": word(own.get("staged")), "facts_problem": word(own.get("facts_problem")),
-                        "sync": _sync(own.get("sync"))}
+                        "sync": _sync(own.get("sync")), "published_at": word(own.get("published_at")),
+                        "drift": count(drift.get("targets")),
+                        "operation": {k: word(op.get(k)) for k in ("kind", "outcome", "at")} if op else None,
+                        "backup": {"targets": count(backup.get("targets")), "last_at": word(backup.get("last_at")),
+                                   "pushed_at": word(backup.get("pushed_at")),
+                                   "problem": word(backup.get("problem"))} if backup else None}
         return None
 
     def reach(self) -> tuple[bool, str]:

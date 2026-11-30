@@ -5,6 +5,8 @@ loop last read. Names, addresses, counts and words: never a key, an id, a
 password, a credential or a path. The upstreams are no tier yet: a server's
 facts carry none of them."""
 
+import re
+from datetime import datetime
 from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -35,6 +37,75 @@ def settings(m: Machine) -> BaseModel:
     return SETTINGS[m.kind].model_validate({"kind": m.kind, **m.model_dump(exclude=NOT_SETTINGS)})
 
 
+class Seen(BaseModel):
+    """A document as a machine's row reports it: its serial and when; a
+    refusal's step, class (why) and names too, never a value."""
+    serial: int
+    at: int | None = None
+    step: str | None = None
+    why: str | None = None
+    names: list[str] = []
+
+
+class Sync(BaseModel):
+    """What a machine's row says of its sync: on or off, the last document it
+    applied and the last it refused, its last fetch's result (ok, absent,
+    unreachable, …) and when, and the names waiting for its staged release."""
+    enabled: bool
+    applied: Seen | None = None
+    refused: Seen | None = None
+    fetch: str | None = None
+    fetch_at: int | None = None
+    # How often it fetches, in seconds; None from a morzer whose row doesn't
+    # say (morzer#470), which fetches every 15 minutes unless told otherwise.
+    interval: int | None = None
+    pending: list[str] = []
+
+
+class Operation(BaseModel):
+    """What it last did (apply, update, backup, …), how that went, and when."""
+    kind: str | None = None
+    outcome: str | None = None
+    at: int | None = None
+
+
+class Backup(BaseModel):
+    """Its backups as its row counts them: its targets, the newest backup, and
+    the time every target holds one at least as new as (pushed)."""
+    targets: int | None = None
+    last_at: int | None = None
+    pushed_at: int | None = None
+    problem: str | None = None
+
+
+class Counted(BaseModel):
+    """What the device-traffic (since at) or device-addresses (at at) profile
+    counted, as how many devices: never a device's name or address."""
+    devices: int
+    at: int
+
+
+class Reading(BaseModel):
+    """A canary's last reading, from its facts: the address it reached, each
+    path through or not and how long the ones through took, each CDN, its own
+    network's time to its control URL, what stops REALITY there (ip, sni, tls,
+    freeze, burst), UDP and IPv6 through each path, the paths frozen partway
+    (with the bytes they got) and frozen on upload, and REALITY with its hello
+    split and in a burst."""
+    address: str | None = None
+    paths: dict[str, bool] = {}
+    latency_ms: dict[str, int] = {}
+    cdn: dict[str, bool] = {}
+    direct_ms: int | None = None
+    blocked_by: str | None = None
+    udp: dict[str, bool] = {}
+    ipv6: dict[str, bool] = {}
+    stalled: dict[str, int] = {}
+    stalled_up: list[str] = []
+    reality_split: bool | None = None
+    burst: bool | None = None
+
+
 class MachineView(BaseModel):
     name: str
     kind: str
@@ -54,12 +125,25 @@ class MachineView(BaseModel):
     staged: str | None = None
     seen: str | None = None
     stale: bool = False
+    # When it wrote that row, how many of its services run, how many of its
+    # files drifted from what its release renders, its last operation and its
+    # backups.
+    seen_at: int | None = None
+    services: int | None = None
+    running: int | None = None
+    drift: int | None = None
+    operation: Operation | None = None
+    backup: Backup | None = None
     health: str
     down: bool
-    # What it did with the newest document published for it (state ls).
+    # What it did with the newest document published for it (state ls), whose
+    # serial that is, and what its row says of its sync.
     document: str
     document_state: Literal["ok", "pending", "bad"]
-    # When the last document the manager published for it expires.
+    serial: int | None = None
+    sync: Sync | None = None
+    # When the manager published its last document, and when that expires.
+    published_at: int | None = None
     expires_at: int | None = None
     # When its last good facts were read, and why the last round didn't
     # replace them: the manager's read, then its own facts task.
@@ -75,6 +159,78 @@ class MachineView(BaseModel):
     watches: str | None = None
     reading_at: int | None = None
     internet: bool | None = None
+    reading: Reading | None = None
+    # A server's or relay's own, as Topology draws it, from its facts.
+    server: "ServerNode | None" = None
+    relay: "RelayNode | None" = None
+    # A server's or relay's device counts, under the device-traffic and
+    # device-addresses profiles.
+    traffic: Counted | None = None
+    addresses: Counted | None = None
+    # The last round's warnings naming it: burnt, a path blocked, the hello
+    # split, its certificate, devices at several addresses on it.
+    warnings: list[str] = []
+
+
+def epoch(at: str | None) -> int | None:
+    """An RFC 3339 time a row carries ("2026-11-26T09:58:00Z") as Unix time."""
+    try:
+        return int(datetime.fromisoformat(at).timestamp()) if at else None
+    except (TypeError, ValueError):
+        return None
+
+
+def seconds(duration: str | None) -> int | None:
+    """A Go duration a row carries ("2m0s", "1h0m0s") in seconds."""
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", duration or "")
+    return (int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + int(m[3] or 0)) or None if m else None
+
+
+def sync(block: dict | None) -> Sync | None:
+    """A row's sync block as the adapter kept it; one kept before it read the
+    fetch's time and the interval lacks them."""
+    if not block:
+        return None
+    seen = lambda d: d and Seen(serial=d["serial"], at=epoch(d.get("at")), step=d.get("step"), why=d.get("class"),
+                                names=d.get("names") or [])
+    return Sync(enabled=block["enabled"], applied=seen(block["applied"]), refused=seen(block["refused"]),
+                fetch=block.get("fetch"), fetch_at=epoch(block.get("fetch_at")),
+                interval=seconds(block.get("interval")), pending=block.get("pending") or [])
+
+
+def _typed(v: Any, t: type) -> dict:
+    """v's entries whose values are t's, where v is a dict: what a facts task
+    adds beyond the keys morzer.check types arrives unchecked."""
+    return {k: x for k, x in v.items() if type(x) is t} if isinstance(v, dict) else {}
+
+
+def reading(f: dict) -> Reading:
+    one = lambda k, t: f.get(k) if type(f.get(k)) is t else None
+    up = f.get("stalled_up")
+    return Reading(address=one("address", str), paths=_typed(f.get("paths"), bool),
+                   latency_ms=_typed(f.get("latency_ms"), int), cdn=_typed(f.get("cdn"), bool),
+                   direct_ms=one("direct_ms", int), blocked_by=one("blocked_by", str),
+                   udp=_typed(f.get("udp"), bool), ipv6=_typed(f.get("ipv6"), bool),
+                   stalled=_typed(f.get("stalled"), int),
+                   stalled_up=[x for x in up if type(x) is str] if isinstance(up, list) else [],
+                   reality_split=one("reality_split", bool), burst=one("burst", bool))
+
+
+def counted(block: Any, at: str) -> Counted | None:
+    """How many devices a traffic or addresses block counts above zero, the
+    relays' and canaries' own ids left out, as core.traffic leaves them."""
+    if not isinstance(block, dict) or type(block.get(at)) is not int:
+        return None
+    devices = _typed(block.get("devices"), int)
+    return Counted(devices=sum(1 for d, n in devices.items() if n > 0 and not d.startswith(("relay-", "canary-"))),
+                   at=block[at])
+
+
+def warnings(verdicts: list[str], m: Machine) -> list[str]:
+    """The verdicts naming m as they name a server or relay: "relay r1",
+    "server a1:", "on relays r1, r2"."""
+    said = re.compile(rf"\b{m.kind}s? (?:[\w-]+, )*{re.escape(m.name)}(?![\w-])")
+    return [v for v in verdicts if said.search(v)]
 
 
 def groups_of(net: Network, m: Machine) -> list[str]:
@@ -97,19 +253,34 @@ def machines(net: Aggregate) -> list[MachineView]:
         said, down = status.health(row) if m.joined else ("not joined", False)
         h = o.health.get(m.name, {})
         last = o.published.get(m.name)
+        last = last if last and last.id == m.id else None
+        burnt = h.get("fails", 0) >= BURN_AFTER
+        row = row or {}
+        op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
             name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined,
-            release=row and row["version"], staged=row and row["staged"], seen=row and row["age"],
-            stale=bool(row and row["stale"]), health=said, down=down, document=doc, document_state=state,
-            expires_at=last.expires_at if last and last.id == m.id else None,
+            release=row.get("version"), staged=row.get("staged"), seen=row.get("age"),
+            stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
+            running=row.get("running"), drift=row.get("drift"),
+            operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
+            backup=backup and Backup(targets=backup["targets"], last_at=epoch(backup["last_at"]),
+                                     pushed_at=epoch(backup["pushed_at"]), problem=backup["problem"]),
+            health=said, down=down, document=doc, document_state=state,
+            serial=o.serials.get(m.name) or None, sync=sync(row.get("sync")),
+            published_at=last and last.at, expires_at=last and last.expires_at,
             facts_at=kept.at if kept else None,
-            problems=[p for p in (o.problems.get(m.name), row and row["facts_problem"]) if p],
+            problems=[p for p in (o.problems.get(m.name), row.get("facts_problem")) if p],
             cert_days=f.get("cert_days"),
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
-            burnt=h.get("fails", 0) >= BURN_AFTER,
+            burnt=burnt,
             watches=m.watches if isinstance(m, Canary) else None,
-            reading_at=f.get("checked_at"), internet=f.get("internet")))
+            reading_at=f.get("checked_at"), internet=f.get("internet"),
+            reading=reading(f) if isinstance(m, Canary) and kept else None,
+            server=server(roster, m, kept and f, burnt) if isinstance(m, Server) else None,
+            relay=relay(roster, m, kept and f, h, o.stands) if isinstance(m, Relay) else None,
+            traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
+            warnings=warnings(o.verdicts, m)))
     return out
 
 
@@ -216,6 +387,10 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
         entries.append("origin " + ",".join(o.split("/")[0] for o in f["origin_host"].split(",")))
     return node.model_copy(update={"entry_host": f["entry_host"], "site": f["site"], "entries": entries,
                                    "cdn_only": bool(f.get("cdn_only"))})
+
+
+# MachineView names the topology's nodes, defined after it.
+MachineView.model_rebuild()
 
 
 def topology(net: Aggregate) -> Topology:

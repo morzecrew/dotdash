@@ -14,7 +14,10 @@
           "last_operation": {"id": "op_1", "kind": "apply", "outcome": "succeeded", "at": "2026-11-26T09:58:00Z"},
           "signing_key": "RWa", "age_recipient": "age1a",
           "sync": {"enabled": true, "authority_key_id": "ABCD", "applied": {"serial": 7, "at": "2026-11-26T09:58:00Z",
-                   "expires_at": "2026-12-03T09:00:00Z"}, "last_fetch": {"at": "2026-11-26T09:58:00Z", "result": "ok"}},
+                   "expires_at": "2026-12-03T09:00:00Z"}, "last_fetch": {"at": "2026-11-26T10:05:00Z", "result": "ok"},
+                   "interval": "2m0s"},
+          "backup": {"targets": 1, "last_at": "2026-11-26T03:00:00Z", "pushed_at": "2026-11-26T03:00:00Z",
+                     "recovery_recipient": true},
           "facts_digest": "sha256:aa", "published_at": "2026-11-26T09:58:01Z"
         },
         "signature": "verified", "expected": true, "age": "12m0s ago"

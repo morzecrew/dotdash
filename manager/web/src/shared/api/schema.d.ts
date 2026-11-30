@@ -909,6 +909,21 @@ export interface components {
             /** Recipient */
             recipient: string | null;
         };
+        /**
+         * Backup
+         * @description Its backups as its row counts them: its targets, the newest backup, and
+         *     the time every target holds one at least as new as (pushed).
+         */
+        Backup: {
+            /** Targets */
+            targets?: number | null;
+            /** Last At */
+            last_at?: number | null;
+            /** Pushed At */
+            pushed_at?: number | null;
+            /** Problem */
+            problem?: string | null;
+        };
         /** BackupFile */
         BackupFile: {
             /** Name */
@@ -1001,6 +1016,17 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /**
+         * Counted
+         * @description What the device-traffic (since at) or device-addresses (at at) profile
+         *     counted, as how many devices: never a device's name or address.
+         */
+        Counted: {
+            /** Devices */
+            devices: number;
+            /** At */
+            at: number;
         };
         /** DeviceEdit */
         DeviceEdit: {
@@ -1203,6 +1229,16 @@ export interface components {
              * @default false
              */
             stale?: boolean;
+            /** Seen At */
+            seen_at?: number | null;
+            /** Services */
+            services?: number | null;
+            /** Running */
+            running?: number | null;
+            /** Drift */
+            drift?: number | null;
+            operation?: components["schemas"]["Operation"] | null;
+            backup?: components["schemas"]["Backup"] | null;
             /** Health */
             health: string;
             /** Down */
@@ -1214,6 +1250,11 @@ export interface components {
              * @enum {string}
              */
             document_state: "ok" | "pending" | "bad";
+            /** Serial */
+            serial?: number | null;
+            sync?: components["schemas"]["Sync"] | null;
+            /** Published At */
+            published_at?: number | null;
             /** Expires At */
             expires_at?: number | null;
             /** Facts At */
@@ -1243,6 +1284,16 @@ export interface components {
             reading_at?: number | null;
             /** Internet */
             internet?: boolean | null;
+            reading?: components["schemas"]["Reading"] | null;
+            server?: components["schemas"]["ServerNode"] | null;
+            relay?: components["schemas"]["RelayNode"] | null;
+            traffic?: components["schemas"]["Counted"] | null;
+            addresses?: components["schemas"]["Counted"] | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings?: string[];
         };
         /** NetworkEdit */
         NetworkEdit: {
@@ -1349,6 +1400,18 @@ export interface components {
              */
             label?: string;
         };
+        /**
+         * Operation
+         * @description What it last did (apply, update, backup, …), how that went, and when.
+         */
+        Operation: {
+            /** Kind */
+            kind?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** At */
+            at?: number | null;
+        };
         /** Outcome */
         Outcome: {
             /** At */
@@ -1432,6 +1495,74 @@ export interface components {
         PublishResult: {
             /** Sent */
             sent: components["schemas"]["Sent"][];
+        };
+        /**
+         * Reading
+         * @description A canary's last reading, from its facts: the address it reached, each
+         *     path through or not and how long the ones through took, each CDN, its own
+         *     network's time to its control URL, what stops REALITY there (ip, sni, tls,
+         *     freeze, burst), UDP and IPv6 through each path, the paths frozen partway
+         *     (with the bytes they got) and frozen on upload, and REALITY with its hello
+         *     split and in a burst.
+         */
+        Reading: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Paths
+             * @default {}
+             */
+            paths?: {
+                [key: string]: boolean;
+            };
+            /**
+             * Latency Ms
+             * @default {}
+             */
+            latency_ms?: {
+                [key: string]: number;
+            };
+            /**
+             * Cdn
+             * @default {}
+             */
+            cdn?: {
+                [key: string]: boolean;
+            };
+            /** Direct Ms */
+            direct_ms?: number | null;
+            /** Blocked By */
+            blocked_by?: string | null;
+            /**
+             * Udp
+             * @default {}
+             */
+            udp?: {
+                [key: string]: boolean;
+            };
+            /**
+             * Ipv6
+             * @default {}
+             */
+            ipv6?: {
+                [key: string]: boolean;
+            };
+            /**
+             * Stalled
+             * @default {}
+             */
+            stalled?: {
+                [key: string]: number;
+            };
+            /**
+             * Stalled Up
+             * @default []
+             */
+            stalled_up?: string[];
+            /** Reality Split */
+            reality_split?: boolean | null;
+            /** Burst */
+            burst?: boolean | null;
         };
         /** RecoveryCodes */
         RecoveryCodes: {
@@ -1573,6 +1704,26 @@ export interface components {
             } | null;
         };
         /**
+         * Seen
+         * @description A document as a machine's row reports it: its serial and when; a
+         *     refusal's step, class (why) and names too, never a value.
+         */
+        Seen: {
+            /** Serial */
+            serial: number;
+            /** At */
+            at?: number | null;
+            /** Step */
+            step?: string | null;
+            /** Why */
+            why?: string | null;
+            /**
+             * Names
+             * @default []
+             */
+            names?: string[];
+        };
+        /**
          * Sent
          * @description What publishing one machine's document came to: its serial, or why not.
          */
@@ -1665,6 +1816,29 @@ export interface components {
             state: "setup" | "locked" | "unlocked";
             /** Version */
             version: string;
+        };
+        /**
+         * Sync
+         * @description What a machine's row says of its sync: on or off, the last document it
+         *     applied and the last it refused, its last fetch's result (ok, absent,
+         *     unreachable, …) and when, and the names waiting for its staged release.
+         */
+        Sync: {
+            /** Enabled */
+            enabled: boolean;
+            applied?: components["schemas"]["Seen"] | null;
+            refused?: components["schemas"]["Seen"] | null;
+            /** Fetch */
+            fetch?: string | null;
+            /** Fetch At */
+            fetch_at?: number | null;
+            /** Interval */
+            interval?: number | null;
+            /**
+             * Pending
+             * @default []
+             */
+            pending?: string[];
         };
         /**
          * TicketRequest

@@ -1,12 +1,15 @@
 import {
     Alert,
     AlertDescription,
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
     Button,
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
     Dialog,
     DialogContent,
     DialogDescription,
@@ -14,6 +17,11 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
     Field,
     FieldHint,
     Input,
@@ -24,8 +32,8 @@ import {
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {CircleCheck, Copy, Download, LogOut, Terminal} from 'lucide-react'
-import {useEffect, useId, useState} from 'react'
+import {ChevronDown, CircleCheck, Copy, Download, LogOut, RefreshCw, Terminal, Trash2} from 'lucide-react'
+import {useEffect, useId, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged} from '@/features/network/api'
@@ -34,6 +42,8 @@ import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
 import {machineQuery, makeTicket, type Machine, type Ticket, type TicketRequest} from './api'
+import {pollsEvery} from './health'
+import {useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 
 const t = en.ticket
@@ -315,28 +325,237 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
     )
 }
 
-/** A machine's tickets: install (with what its kind needs), take over, or release once joined. */
-export function TicketsCard({machine}: {machine: Machine}) {
+/** A command for the operator's terminal, copied with a button. */
+export function Command({text}: {text: string}) {
+    return (
+        <div className='flex items-center gap-2 rounded-lg bg-(--mz-well) py-1.5 pr-1.5 pl-3'>
+            <code className='min-w-0 flex-1 font-mono text-xs break-all'>{text}</code>
+            <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-label={`${en.common.copy}: ${text}`}
+                onClick={() => void navigator.clipboard.writeText(text).then(() => toast({title: en.common.copied}))}
+            >
+                <Copy />
+            </Button>
+        </div>
+    )
+}
+
+export const SYNC_NOW = 'sudo morzer sync now'
+export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
+
+type Action = 'install' | 'takeover' | 'release' | 'sync' | 'remove'
+
+/**
+ * A machine's actions, each behind a dialog that says what it does: install (the only one that asks for a domain
+ * and upstreams), take over again, apply now, release, and remove from the draft. Install stands out for a machine
+ * not joined yet.
+ */
+export function MachineActions({machine}: {machine: Machine}) {
+    const [open, setOpen] = useState<Action | null>(null)
+    const {make, issued, close} = useTickets()
+    const remove = useRemove(machine.name)
+    const ticket = (body: TicketRequest) =>
+        make.mutate({name: machine.name, body}, {onSuccess: () => setOpen(null), onError: notifyError})
+    const shut = (o: boolean) => !o && setOpen(null)
+    const client = machine.kind === 'client'
+    return (
+        <>
+            {!machine.joined && !client && (
+                <Button onClick={() => setOpen('install')}>
+                    <Terminal />
+                    {m.install}
+                </Button>
+            )}
+            <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                    <Button variant='secondary'>
+                        {m.actions}
+                        <ChevronDown />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                    {!client && (
+                        <DropdownMenuItem onSelect={() => setOpen('install')}>
+                            <Terminal />
+                            {m.install}…
+                        </DropdownMenuItem>
+                    )}
+                    {machine.joined && !client && (
+                        <DropdownMenuItem onSelect={() => setOpen('takeover')}>
+                            <Download />
+                            {m.takeOverAgain}…
+                        </DropdownMenuItem>
+                    )}
+                    {machine.joined && (
+                        <DropdownMenuItem onSelect={() => setOpen('sync')}>
+                            <RefreshCw />
+                            {m.syncNow}…
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    {machine.joined && (
+                        <DropdownMenuItem
+                            variant='destructive'
+                            onSelect={() => setOpen('release')}
+                        >
+                            <LogOut />
+                            {m.release}…
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                        variant='destructive'
+                        onSelect={() => setOpen('remove')}
+                    >
+                        <Trash2 />
+                        {m.remove}…
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {/* Mounted while open: the upstreams typed, credentials, go with it. */}
+            {open === 'install' && (
+                <InstallDialog
+                    machine={machine}
+                    onOpenChange={shut}
+                    pending={make.isPending}
+                    onTicket={ticket}
+                />
+            )}
+            <Ask
+                open={open === 'takeover'}
+                onOpenChange={shut}
+                title={`${m.takeOverAgain}: ${machine.name}`}
+                description={m.takeOverAgainDescription}
+                action={m.makeTicket}
+                tone='primary'
+                onConfirm={() => ticket({action: 'takeover'})}
+            />
+            <Ask
+                open={open === 'release'}
+                onOpenChange={shut}
+                title={m.releaseTitle(machine.name)}
+                description={m.releaseDescription}
+                action={m.releaseAction}
+                onConfirm={() => ticket({action: 'release'})}
+            />
+            <Ask
+                open={open === 'remove'}
+                onOpenChange={shut}
+                title={m.removeTitle(machine.name)}
+                description={m.removeDescription}
+                action={m.remove}
+                onConfirm={() => remove.mutate(undefined, {onError: notifyError})}
+            />
+            <Dialog
+                open={open === 'sync'}
+                onOpenChange={shut}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{m.syncNowTitle(machine.name)}</DialogTitle>
+                        <DialogDescription>{m.syncNowDescription(pollsEvery(machine))}</DialogDescription>
+                    </DialogHeader>
+                    <Command text={SYNC_NOW} />
+                    <p className='text-sm text-(--mz-text-dim)'>{m.syncFaster}</p>
+                    <Command text={SYNC_INTERVAL} />
+                </DialogContent>
+            </Dialog>
+            <TicketDialog
+                issued={issued}
+                onClose={close}
+            />
+        </>
+    )
+}
+
+/** An action asked once more, opened from a menu: what Confirm is, without its own trigger. */
+function Ask({
+    open,
+    onOpenChange,
+    title,
+    description,
+    action,
+    onConfirm,
+    tone = 'danger',
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    title: string
+    description: ReactNode
+    action: string
+    onConfirm: () => void
+    tone?: 'danger' | 'primary'
+}) {
+    return (
+        <AlertDialog
+            open={open}
+            onOpenChange={onOpenChange}
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <p className='text-xs text-(--mz-text-dim)'>{m.ticketNote}</p>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{en.common.cancel}</AlertDialogCancel>
+                    <AlertDialogAction
+                        tone={tone}
+                        onClick={onConfirm}
+                    >
+                        {action}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+/** Install: the one ticket that asks for a domain and upstreams, which go into its script alone. */
+function InstallDialog({
+    machine,
+    onOpenChange,
+    pending,
+    onTicket,
+}: {
+    machine: Machine
+    onOpenChange: (open: boolean) => void
+    pending: boolean
+    onTicket: (body: TicketRequest) => void
+}) {
     const id = useId()
     const [domain, setDomain] = useState('')
     const [site, setSite] = useState('')
     const [entryHost, setEntryHost] = useState('')
     const [upstreams, setUpstreams] = useState('')
-    const {make, issued, close} = useTickets()
-    const ticket = (body: TicketRequest) => make.mutate({name: machine.name, body}, {onError: notifyError})
     const kind = machine.kind
+    const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
+        <Field>
+            <Label htmlFor={`${id}-${key}`}>{label}</Label>
+            <Input
+                id={`${id}-${key}`}
+                value={value}
+                onChange={(e) => set(e.target.value)}
+            />
+            {hint && <FieldHint>{hint}</FieldHint>}
+        </Field>
+    )
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{m.tickets}</CardTitle>
-                <CardDescription>{m.ticketsDescription}</CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-5'>
+        <Dialog
+            open
+            onOpenChange={onOpenChange}
+        >
+            <DialogContent size='lg'>
+                <DialogHeader>
+                    <DialogTitle>{m.installTitle(machine.name)}</DialogTitle>
+                    <DialogDescription>{m.installDescription}</DialogDescription>
+                </DialogHeader>
                 <form
-                    className='flex flex-col gap-3'
+                    className='flex flex-col gap-4'
                     onSubmit={(e) => {
                         e.preventDefault()
-                        ticket({
+                        onTicket({
                             action: 'install',
                             domain: domain || null,
                             site: site || null,
@@ -345,37 +564,15 @@ export function TicketsCard({machine}: {machine: Machine}) {
                         })
                     }}
                 >
-                    {(kind === 'server' || kind === 'relay') && (
+                    <Alert tone={machine.joined ? 'warning' : 'info'}>
+                        <AlertDescription>{m.installWarning}</AlertDescription>
+                    </Alert>
+                    {kind === 'server' && field('domain', m.domain, domain, setDomain, m.domainHint)}
+                    {kind === 'relay' && (
                         <div className='grid gap-4 sm:grid-cols-3'>
-                            <Field>
-                                <Label htmlFor={`${id}-domain`}>{m.domain}</Label>
-                                <Input
-                                    id={`${id}-domain`}
-                                    value={domain}
-                                    onChange={(e) => setDomain(e.target.value)}
-                                />
-                                <FieldHint>{m.domainHint}</FieldHint>
-                            </Field>
-                            {kind === 'relay' && (
-                                <>
-                                    <Field>
-                                        <Label htmlFor={`${id}-site`}>{m.site}</Label>
-                                        <Input
-                                            id={`${id}-site`}
-                                            value={site}
-                                            onChange={(e) => setSite(e.target.value)}
-                                        />
-                                    </Field>
-                                    <Field>
-                                        <Label htmlFor={`${id}-entry`}>{m.entryHost}</Label>
-                                        <Input
-                                            id={`${id}-entry`}
-                                            value={entryHost}
-                                            onChange={(e) => setEntryHost(e.target.value)}
-                                        />
-                                    </Field>
-                                </>
-                            )}
+                            {field('domain', m.domain, domain, setDomain, m.domainHint)}
+                            {field('site', m.site, site, setSite, m.siteHint)}
+                            {field('entry', m.entryHost, entryHost, setEntryHost, m.entryHostHint)}
                         </div>
                     )}
                     {kind === 'server' && (
@@ -392,43 +589,19 @@ export function TicketsCard({machine}: {machine: Machine}) {
                             <FieldHint>{m.upstreamsHint}</FieldHint>
                         </Field>
                     )}
-                    <div className='flex flex-wrap items-center gap-3'>
+                    {kind === 'canary' && <p className='text-sm text-(--mz-text-dim)'>{m.nothingToAsk}</p>}
+                    <p className='text-xs text-(--mz-text-dim)'>{m.ticketNote}</p>
+                    <DialogFooter>
                         <Button
                             type='submit'
-                            loading={make.isPending && make.variables.body.action === 'install'}
+                            loading={pending}
                         >
                             <Terminal />
-                            {m.install}
+                            {m.makeTicket}
                         </Button>
-                        <span className='text-xs text-(--mz-text-dim)'>{m.installHint}</span>
-                    </div>
+                    </DialogFooter>
                 </form>
-                <div className='flex flex-wrap items-center gap-3'>
-                    <Button
-                        variant='secondary'
-                        loading={make.isPending && make.variables.body.action === 'takeover'}
-                        onClick={() => ticket({action: 'takeover'})}
-                    >
-                        <Download />
-                        {m.takeOver}
-                    </Button>
-                    {machine.joined && (
-                        <Button
-                            variant='ghost'
-                            tone='danger'
-                            loading={make.isPending && make.variables.body.action === 'release'}
-                            onClick={() => ticket({action: 'release'})}
-                        >
-                            <LogOut />
-                            {m.release}
-                        </Button>
-                    )}
-                </div>
-            </CardContent>
-            <TicketDialog
-                issued={issued}
-                onClose={close}
-            />
-        </Card>
+            </DialogContent>
+        </Dialog>
     )
 }
