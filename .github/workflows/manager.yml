@@ -1,5 +1,7 @@
 # dotdash-manager: the service's tests, on the Python manager/.python-version
-# names. An end-to-end run against a real server comes back with the takeover.
+# names, and its web UI's gates: lint, types, unit tests, API types current
+# with the service's OpenAPI, the build, and a browser smoke against the real
+# service. An end-to-end run against a real server comes back with the takeover.
 name: manager
 
 on:
@@ -41,3 +43,63 @@ jobs:
       - name: Tests
         working-directory: manager
         run: uv run --locked pytest
+
+  web:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: manager/web
+    env:
+      # The smoke's browser and the service talk over localhost alone.
+      NO_PROXY: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The service, for the API types and the smoke.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint && npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: API types match the service
+        run: npm run api:types -- --check
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Browser smoke
+        run: npx playwright test
+
+      - name: Upload the smoke's report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ github.run_attempt }}
+          path: |
+            manager/web/playwright-report/
+            manager/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

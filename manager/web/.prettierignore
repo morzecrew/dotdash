@@ -1,0 +1,9 @@
+# Generated
+package-lock.json
+src/routeTree.gen.ts
+src/shared/api/schema.d.ts
+
+# Artifacts
+dist
+playwright-report
+test-results

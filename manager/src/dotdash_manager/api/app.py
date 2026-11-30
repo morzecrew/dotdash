@@ -9,7 +9,9 @@ isn't http://localhost:<port> (403), which stops cross-site requests beside the
 cookies' SameSite=Strict, and it sends no CORS headers at all. While the service
 is locked, every /api route except the vault's answers 503 manager.locked. Every
 response carries a strict CSP and the other headers in HEADERS, and every /api
-response Cache-Control: no-store.
+response Cache-Control: no-store. Given the built web UI, it serves that at /,
+and its index.html for any other path outside /api, so the UI's own routes
+load on a reload.
 
 Each route's OpenAPI operation id is its function's name, which the frontend's
 generated types go by: keep them unique and stable.
@@ -35,6 +37,8 @@ from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
 from forze_mock import MockDepsModule
 from pydantic import BaseModel, Field, SecretStr, model_validator
+from starlette.exceptions import HTTPException
+from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ..adapters.sealed import KEY_ID, LockableKms, locked
@@ -46,10 +50,12 @@ from . import auth as authn
 from . import network
 
 HOST, PORT = "127.0.0.1", 8470
+# The UI as `npm run build` leaves it in a checkout.
+WEB = Path(__file__).parents[3] / "web" / "dist"
 VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock", "/api/restore"}
 VERSION = version("dotdash-manager")
 HEADERS = [
-    # For the SPA to come: its own scripts and styles only, and never in a frame.
+    # The web UI's own scripts and styles only, and never in a frame.
     (b"content-security-policy", b"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
     (b"referrer-policy", b"no-referrer"),
     (b"x-content-type-options", b"nosniff"),
@@ -123,7 +129,25 @@ class Guard:
         await self.app(scope, receive, secured)
 
 
-def create_app(data: Path, port: int = PORT) -> FastAPI:
+class Spa(StaticFiles):
+    """The built web UI: its files, and its index.html for a path that is none
+    of them, so a reload on /machines finds the UI. Never for /api, whose
+    unknown routes stay 404."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as e:
+            if e.status_code != 404 or path == "api" or path.startswith("api/"):
+                raise
+            response = await super().get_response("index.html", scope)
+        if response.media_type == "text/html":
+            # Never kept: the next release's index names new assets.
+            response.headers["cache-control"] = "no-cache"
+        return response
+
+
+def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI:
     kms = LockableKms()
     # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
     runtime = build_runtime((MockDepsModule(), authn.deps(),
@@ -189,6 +213,8 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
         background.add_task(os.kill, os.getpid(), signal.SIGTERM)
 
     app.include_router(network.router)
+    if web:
+        app.mount("/", Spa(directory=web, html=True))
     return app
 
 
@@ -200,6 +226,8 @@ def main() -> None:
     serve.add_argument("--data", type=Path, default=data_home / "dotdash-manager",
                        help="where manager.key and network.sealed live (default: %(default)s)")
     serve.add_argument("--port", type=int, default=PORT, help="default: %(default)s")
+    serve.add_argument("--web", type=Path, default=WEB,
+                       help="the built web UI; without one, the API alone (default: %(default)s)")
     args = parser.parse_args()
 
     args.data.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -210,7 +238,10 @@ def main() -> None:
     except BlockingIOError:
         sys.exit(f"another dotdash-manager serves {args.data}")
 
-    app = create_app(args.data, args.port)
+    web = args.web if (args.web / "index.html").is_file() else None
+    if web is None:
+        print(f"No web UI at {args.web}: serving the API alone", file=sys.stderr, flush=True)
+    app = create_app(args.data, args.port, web)
     if code := app.state.vault.code:
         print(f"Set up at http://localhost:{args.port} with this one-time code: {code}", file=sys.stderr, flush=True)
     uvicorn.run(app, host=HOST, port=args.port)
