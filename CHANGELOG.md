@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - After a Publish, Apply shows each machine waiting to pick its document up until its row says it applied or refused it, with how often it fetches and `sudo morzer sync now`, and the manager reads the rows every 30 s for up to 10 minutes instead of every 10.
 
+- How often devices fetch their subscription again is a server parameter, `subscription_refresh`, in whole hours from 1 to 24, 6 by default. The manager sets it on every server from Settings, Network; left empty, each server keeps its own.
+
+- A server's facts carry its exit's score from proxycheck.io: its risk from 0 to 100, its network's type and its proxy, VPN and hosting flags, asked through the upstream at a new exit and otherwise daily. The manager's Topology shows the risk beside the exit, the rest in its tooltip; `exit_score_url=none` asks nothing.
+
 ### Changed
 
 - The manager's Devices page reads first, its edits in each device's menu: links, desktop, moving, pools, renewing and revoking, the last two asked once more. Devices ticked in a group move, join or leave pools, or are revoked in one edit, and moving says a device keeps its id but gets new links.
@@ -596,7 +600,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `dotdash-client` under `tun` no longer sends traffic around dotdash while Xray is down, after a crash or on the restart for a new subscription. A kill switch keeps routing rules that let only Xray's own connections and the LAN out then, and `doctor` checks them.
-
 
 ## [0.8.0] - 2026-11-15
 

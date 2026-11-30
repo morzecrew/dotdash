@@ -68,6 +68,7 @@ OWNED = {
     ("parameters", "pools"): "the network's pools, as the first server taken over had them",
     ("parameters", "subscription"): "the network's, as the first server taken over had it",
     ("parameters", "direct"): "the network's, as the first server taken over had it",
+    ("parameters", "subscription_refresh"): "the network's, as Settings, Network give it",
     ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",

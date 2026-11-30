@@ -102,10 +102,13 @@ def test_renewing_gives_an_id_unlike_any_live_or_drafted():
 
 def test_shared_settings_pools_and_discard():
     net = network()
-    assert draft.set_shared(net, {"subscription": True, "ipv6": "block", "direct": False, "cdn_extra": {"e.example": {}}})
-    assert (net.draft.roster.ipv6, net.draft.roster.direct) == ("block", False)
+    assert draft.set_shared(net, {"subscription": True, "ipv6": "block", "direct": False, "subscription_refresh": 2,
+                                  "cdn_extra": {"e.example": {}}})
+    r = net.draft.roster
+    assert (r.ipv6, r.direct, r.subscription_refresh) == ("block", False, 2)
     assert "client machines follow a subscription" in refused(
-        "manager.invalid", draft.set_shared, net, {"subscription": False, "ipv6": "allow", "direct": None, "cdn_extra": None})
+        "manager.invalid", draft.set_shared, net, {"subscription": False, "ipv6": "allow", "direct": None,
+                                                   "subscription_refresh": None, "cdn_extra": None})
     refused("manager.invalid", draft.set_pools, net, {"Bad Name": ["x"]})
     draft.add_device(net, "tablet", None, False)
     revision = net.revision

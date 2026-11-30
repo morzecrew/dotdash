@@ -16,6 +16,7 @@ import {
 import {Boxes, Eye, Network, RadioTower, Server} from 'lucide-react'
 import {useMemo, type ReactNode} from 'react'
 
+import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 
 import {topologyQuery} from './api'
@@ -124,6 +125,43 @@ function BurntBadge() {
     )
 }
 
+type ExitScore = Schemas['ExitScore']
+
+/** The score's colour by proxycheck.io's own risk bands: to 25 low, to 50 middling, above it high. */
+const riskTone = (risk?: number | null) =>
+    risk == null
+        ? 'bg-(--mz-well) text-(--mz-text-dim)'
+        : risk <= 25
+          ? 'bg-(--mz-success)/15 text-(--mz-success-text)'
+          : risk <= 50
+            ? 'bg-(--mz-warning)/15 text-(--mz-warning-text)'
+            : 'bg-(--mz-danger)/15 text-(--mz-danger-text)'
+
+/** The score's tooltip: where it comes from, its risk, the network's type, and what the exit is listed as. */
+export function scoreTitle(score: ExitScore): string {
+    const known = (['proxy', 'vpn', 'hosting'] as const).filter((k) => typeof score[k] === 'boolean')
+    const listed = known.filter((k) => score[k]).map((k) => t.flags[k])
+    return [
+        t.scoreHint,
+        score.risk != null && t.risk(score.risk),
+        score.type && t.network(score.type),
+        known.length > 0 && (listed.length ? t.listed(listed.join(', ')) : t.unlisted),
+    ]
+        .filter(Boolean)
+        .join('\n')
+}
+
+function ScoreBadge({score}: {score: ExitScore}) {
+    return (
+        <span
+            className={`shrink-0 rounded px-1.5 py-px font-mono text-[10px] leading-4 ${riskTone(score.risk)}`}
+            title={scoreTitle(score)}
+        >
+            {t.score(score.risk)}
+        </span>
+    )
+}
+
 function TopologyNodeView({data}: NodeProps<TopologyNode>) {
     if (data.kind === 'group')
         return (
@@ -155,11 +193,14 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
                     {s.facts ? s.domain : t.waiting}
                 </span>
                 {s.exit && (
-                    <span
-                        className='truncate text-[11px] leading-4 text-(--mz-text-dim)'
-                        title={t.exitHint}
-                    >
-                        {t.exit(s.exit)}
+                    <span className='flex min-w-0 items-center gap-1.5'>
+                        <span
+                            className='truncate text-[11px] leading-4 text-(--mz-text-dim)'
+                            title={t.exitHint}
+                        >
+                            {t.exit(s.exit)}
+                        </span>
+                        {s.exit_score && <ScoreBadge score={s.exit_score} />}
                     </span>
                 )}
                 <Chips items={s.serves ?? []} />

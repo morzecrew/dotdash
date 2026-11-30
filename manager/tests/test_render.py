@@ -406,6 +406,15 @@ def test_cdn_extra_reaches_every_server_only_when_the_roster_says(net, st, facts
         assert docs[s]["parameters"]["cdn_extra"] == 'alt.example.org {"uplinkHTTPMethod": "GET", "xPaddingObfsMode": true}'
 
 
+def test_subscription_refresh_reaches_every_server_only_when_the_roster_says(net, st, facts):
+    assert "subscription_refresh" not in render(net, st, facts)[0]["a1"]["parameters"]
+    every = lambda hours: ROSTER.replace("subscription = true", f"subscription = true\nsubscription_refresh = {hours}")
+    docs, _ = render(loads(every(12)), st, facts)
+    assert [docs[s]["parameters"]["subscription_refresh"] for s in ("a1", "b1")] == ["12", "12"]
+    with pytest.raises(Refused, match="subscription_refresh"):
+        loads(every(25))
+
+
 def test_a_burnt_relays_origin_names_leave_the_pools_without_their_paths(st, facts):
     net = loads(ROSTER.replace('pools = { p = ["laptop", "tablet", "203.0.113.5"] }',
                                'pools = { p = ["laptop", "o.example.org", "alt.example.org"] }'))

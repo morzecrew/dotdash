@@ -286,6 +286,12 @@ parameters:
     default: false
     description: "Serve each device a subscription URL on the cover site, which client-config prints: its links, which the app refreshes, so a revocation or a key rotation reaches it without resending links. A URL is as secret as the links"
     services: [subscription, exit-title]
+  subscription_refresh:
+    type: enum
+    values: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"]
+    default: "6"
+    description: "With subscription, how often devices fetch their subscription again, in whole hours, 1 to 24: sent with every subscription (Profile-Update-Interval), which the apps that read it (Happ, Hiddify) follow on their own. A new relay, a rotated key or a revoked device reaches them within that; a shorter one costs a fetch more often"
+    services: [caddy]
   happ_routing:
     type: text
     default: none
@@ -311,6 +317,11 @@ parameters:
     type: string
     default: http://ipinfo.io
     description: "With subscription, where the subscriptions' title asks <url>/<address>/country for the exit's country, whose flag goes before the address; the address alone when it gives none. Plain HTTP"
+    services: [xray, exit-title]
+  exit_score_url:
+    type: string
+    default: http://proxycheck.io/v3
+    description: "With subscription, where the exit-title service asks <url>/<address> for the exit's proxy, VPN and hosting classification and risk, proxycheck.io's v3 API with no key: through the upstreams, so the service sees only the exit asking about itself, at a new exit and otherwise once a day, at most hourly. The facts carry the risk (0 to 100), the network's type and the proxy, vpn and hosting flags for the authority. Plain HTTP; none asks nothing"
     services: [xray, exit-title]
   cover:
     type: string
@@ -406,7 +417,7 @@ operations:
 # from its canaries' included. Not the upstreams or anything else this
 # machine alone knows. None of these reaches a command line or a hook.
 managed:
-  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, pools, subscription, direct, reality_second_key, hello_split]
+  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
   secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed]
 
 # What this machine tells the authority it follows, after every change, when
@@ -468,7 +479,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON, which morzer publishes to its authority: its domain and ports, REALITY public key, VLESS encryption, certificate's days left and its upstream's exit; no credentials"
+    description: "Print this server's facts as JSON, which morzer publishes to its authority: its domain, ports, REALITY public key, VLESS encryption, certificate's days left, and its exit and score; no credentials"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

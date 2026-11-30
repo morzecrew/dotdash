@@ -13,6 +13,7 @@ BUNDLES = Path(__file__).resolve().parents[2] / "bundles"
 ROSTER = """
 subscription = true
 direct = false
+subscription_refresh = 12
 desktops = ["laptop"]
 cdn_extra = { "edge.example.net" = { uplinkHTTPMethod = "GET" } }
 pools = { p = ["phone", "203.0.113.5"] }
@@ -98,4 +99,5 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     # And every name the gateway documents carry is exercised, so dropping one shows here.
     assert {n for k, _, n in sent if k == "relay"} == {"ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group",
                                                       "servers", "via"}
-    assert {"name", "relays", "relay_flags", "relay_seed"} <= {n for k, _, n in sent if k == "server"}
+    assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh"} <= {
+        n for k, _, n in sent if k == "server"}

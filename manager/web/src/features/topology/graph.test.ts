@@ -45,6 +45,16 @@ describe('buildGraph', () => {
         expect(nodes.find((n) => n.id === 'relay:r2')).toMatchObject({watchedBy: ['c1']})
     })
 
+    it('makes a server room for its exit, and for its score beside it', () => {
+        const height = (over: object) =>
+            buildGraph({
+                ...topology,
+                servers: [{name: 'a1', group: 'a', facts: true, burnt: false, ...over}],
+            }).nodes.find((n) => n.id === 'server:a1')?.height ?? NaN
+        expect(height({exit: '203.0.113.7'})).toBe(height({}) + 16 + 6)
+        expect(height({exit: '203.0.113.7', exit_score: {risk: 66}})).toBe(height({}) + 18 + 6)
+    })
+
     it('draws no edge to a node it does not have', () => {
         const lone = buildGraph({...topology, groups: [], servers: []})
         expect(lone.edges.map((e) => e.id)).toEqual(['via:r1>r2'])

@@ -1090,6 +1090,24 @@ export interface components {
             /** Names */
             names: string[];
         };
+        /**
+         * ExitScore
+         * @description What the server's exit_score_url, proxycheck.io's v3 API, said of its
+         *     exit, asked through its upstream, in proxycheck's own names: each field
+         *     as it was known.
+         */
+        ExitScore: {
+            /** Risk */
+            risk?: number | null;
+            /** Type */
+            type?: string | null;
+            /** Proxy */
+            proxy?: boolean | null;
+            /** Vpn */
+            vpn?: boolean | null;
+            /** Hosting */
+            hosting?: boolean | null;
+        };
         /** Factors */
         Factors: {
             /** Passkeys */
@@ -1306,6 +1324,8 @@ export interface components {
             ipv6: "allow" | "block";
             /** Direct */
             direct: boolean | null;
+            /** Subscription Refresh */
+            subscription_refresh: number | null;
             /** Cdn Extra */
             cdn_extra: {
                 [key: string]: {
@@ -1328,6 +1348,8 @@ export interface components {
             ipv6: "allow" | "block";
             /** Direct */
             direct: boolean | null;
+            /** Subscription Refresh */
+            subscription_refresh: number | null;
             /** Cdn Extra */
             cdn_extra: {
                 [key: string]: {
@@ -1756,6 +1778,7 @@ export interface components {
             burnt: boolean;
             /** Exit */
             exit?: string | null;
+            exit_score?: components["schemas"]["ExitScore"] | null;
         };
         /** ServerSettings */
         ServerSettings: {

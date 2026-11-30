@@ -34,6 +34,7 @@ const form = (n: NetworkView): Form => ({
     subscription: n.subscription,
     ipv6: n.ipv6,
     direct: n.direct,
+    subscription_refresh: n.subscription_refresh,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -179,6 +180,26 @@ export function NetworkSettings() {
                             <ToggleGroupItem value='off'>{t.off}</ToggleGroupItem>
                             <ToggleGroupItem value='servers'>{t.servers}</ToggleGroupItem>
                         </ToggleGroup>
+                    </Setting>
+                    <Setting
+                        label={t.refresh}
+                        hint={t.refreshHint}
+                        htmlFor={`${id}-refresh`}
+                    >
+                        <Input
+                            id={`${id}-refresh`}
+                            className='w-48'
+                            type='number'
+                            min={1}
+                            max={24}
+                            step={1}
+                            placeholder={t.servers}
+                            value={f.subscription_refresh ?? ''}
+                            end={<span className='text-xs text-(--mz-text-dim)'>{t.hours}</span>}
+                            onChange={(e) =>
+                                set({subscription_refresh: e.target.value === '' ? null : Number(e.target.value)})
+                            }
+                        />
                     </Setting>
                     <Field>
                         <Label htmlFor={`${id}-cdn`}>{t.cdnExtra}</Label>

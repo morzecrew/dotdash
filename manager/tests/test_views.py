@@ -57,8 +57,9 @@ R1 = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", 
       "nonce": "0123456789abcdef",
       "groups": {"a": {"state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
                        "digest": "0123abcd", "list_age": 42}}}
+EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk": 66, "type": "Hosting", "vpn": True}}
 FACTS = {"a": {"id": "inst_A", "at": NOW - 600, "facts": {"domain": "a.example.net", "https_port": 443, "cert_days": 9,
-                                                            "exit": {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}}},
+                                                            "exit": EXIT}},
          "r1": {"id": "inst_R1", "at": NOW - 1200, "facts": R1},
          "c1": {"id": "inst_C1", "at": NOW - 1200, "facts": {"checked_at": NOW - 1800, "paths": {"reality": True},
                                                             "internet": True}}}
@@ -180,7 +181,9 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     assert t.groups == ["a", "b"]
     assert t.servers[0].model_dump() == {"name": "a", "group": "a", "facts": True, "domain": "a.example.net", "port": 443,
                                          "serves": ["reality", "xhttp", "cdn cdn.example.net"], "burnt": False,
-                                         "exit": "\U0001F1E9\U0001F1EA 203.0.113.7"}
+                                         "exit": "\U0001F1E9\U0001F1EA 203.0.113.7",
+                                         "exit_score": {"risk": 66, "type": "Hosting", "proxy": None, "vpn": True,
+                                                        "hosting": None}}
     r1, r2, r3 = t.relays
     assert (r1.entry_host, r1.site, r1.off, r1.via, r1.burnt) == ("203.0.113.5", "r1.example.net", ["reality"], [], False)
     assert r1.entries == ["reality", "xhttp", "mkcp 8447", "hy2 443", "cdn c.example.net", "origin o.example.net"]

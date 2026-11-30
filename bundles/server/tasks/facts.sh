@@ -36,10 +36,20 @@ printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo tru
 # last found it through the upstream: left out until it has, and with the
 # subscription parameter off, under which it asks nothing. Apart, as an
 # authority refuses a value holding whitespace.
+# With it, the exit's score as exit-title last asked exit_score_url for it,
+# while it is this exit's: {"risk": 0-100, "type": "<word>", "proxy", "vpn",
+# "hosting": true or false}, each there when known, and nothing else, as an
+# authority refuses a string holding a quote or a brace.
 if [ -s /exit/title ]; then
   title=$(cat /exit/title)
   printf ', "exit": {"ipv4": %s' "$(str "${title##* }")"
   [ "${title##* }" = "$title" ] || printf ', "flag": %s' "$(str "${title% *}")"
+  of=$(cut -d' ' -f1 /exit/score.at 2>/dev/null || true)
+  score=$(cat /exit/score.json 2>/dev/null || true)
+  field='"(risk":[0-9]{1,3}|type":"[A-Za-z]{1,32}"|(proxy|vpn|hosting)":(true|false))'
+  if [ "$of" = "${title##* }" ] && printf '%s' "$score" | grep -Eqx "\\{${field}(,${field})*\\}"; then
+    printf ', "score": %s' "$score"
+  fi
   printf '}'
 fi
 # Whole days left on the certificate Caddy serves for the domain, so the

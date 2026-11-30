@@ -37,8 +37,8 @@ from .roster import PRODUCTS
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
 MANAGED = {
-    "server": (("servers", "name", "relays", "relay_flags", "cdn_hosts", "cdn_extra", "pools", "subscription", "direct",
-                "reality_second_key", "hello_split"),
+    "server": (("servers", "name", "relays", "relay_flags", "cdn_hosts", "cdn_extra", "pools", "subscription",
+                "subscription_refresh", "direct", "reality_second_key", "hello_split"),
                ("vless_clients", "reality_key", "vless_seed", "reality_short_id", "xhttp_path", "kcp_seed",
                 "subscription_key", "relay_seed", "relays", "reality_key_second", "reality_short_id_second",
                 "hysteria2_key", "hysteria2_seed")),

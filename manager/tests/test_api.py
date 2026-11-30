@@ -197,10 +197,14 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         assert c.put("/api/pools", json={"p": ["phone"]}).json() == {"p": ["phone"]}
         assert c.get("/api/devices").json()[0]["pools"] == ["p"]
         body = {**c.get("/api/network").json(), "subscription": True, "auto_apply": False, "valid_days": 10}
-        net = c.put("/api/network", json={k: body[k] for k in ("subscription", "ipv6", "direct", "cdn_extra",
-                                                               "auto_apply", "valid_days")}).json()
-        assert (net["subscription"], net["auto_apply"], net["valid_days"], net["revision"]) == (True, False, 10, 5)
+        assert body["subscription_refresh"] is None, "each server's own until set"
+        body["subscription_refresh"] = 12
+        net = c.put("/api/network", json={k: body[k] for k in ("subscription", "ipv6", "direct", "subscription_refresh",
+                                                               "cdn_extra", "auto_apply", "valid_days")}).json()
+        assert (net["subscription"], net["subscription_refresh"], net["auto_apply"], net["valid_days"],
+                net["revision"]) == (True, 12, False, 10, 5)
         assert c.put("/api/network", json={**body, "valid_days": 0}).status_code == 422
+        assert c.put("/api/network", json={**body, "subscription_refresh": 25}).status_code == 422
         assert c.get("/api/apply").json()["revision"] == 5 and c.app.state.vault.network.revision == 5
         assert c.post("/api/devices/phone/renew").json()["state"] == "added", "not live: added still"
         assert c.delete("/api/devices/phone").status_code == 204 and c.get("/api/devices").json() == []

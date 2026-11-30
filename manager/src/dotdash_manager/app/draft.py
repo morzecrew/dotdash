@@ -163,7 +163,7 @@ def set_pools(net: Aggregate, pools: dict[str, list[str]]) -> bool:
 
 
 def set_shared(net: Aggregate, shared: dict[str, Any]) -> bool:
-    """The settings every document shares: subscription, ipv6, direct and cdn_extra."""
+    """The settings every document shares: subscription, ipv6, direct, subscription_refresh and cdn_extra."""
     return change(net, lambda r: r.update(shared))
 
 

@@ -369,6 +369,15 @@ has left. Under 14, the manager warns: renewal has been failing. Once it runs
 out, XHTTP on the site, Hysteria2 and the CDN links stop while REALITY keeps
 working, and canaries take those paths off as if they were blocked.
 
+## Exits
+
+With subscriptions on, Topology shows each server's upstream exit, its
+country's flag and IPv4, and beside it the exit's risk score, 0 to 100, as
+the server last [asked for it through its upstream](server/operations.md#the-exits-score):
+green to 25, amber to 50, red above. Its tooltip names the network's type
+and whether the exit is listed as a proxy, a VPN or hosting. The manager
+asks no such service itself; it reads the servers' facts.
+
 ## Backups and the recovery kit
 
 - **Snapshots** of the sealed store are taken after every publish and daily,
