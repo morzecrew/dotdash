@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Healthy while the service answers GET /api/status on localhost:8470, locked
+# or not: every start, an update or a reboot included, leaves it locked until
+# the operator unlocks it in the browser, which is no fault. It prints the
+# state. The service's own image asks, as Python is all it carries.
+set -euo pipefail
+
+project=${DOTDASH_MANAGER_COMPOSE_PROJECT:-dotdash-manager}
+if ! state=$(docker compose -p "$project" exec -T manager python -c '
+import http.client, json
+c = http.client.HTTPConnection("127.0.0.1", 8470, timeout=5)
+c.request("GET", "/api/status", headers={"Host": "localhost:8470"})
+r = c.getresponse()
+print(json.load(r)["state"] if r.status == 200 else f"HTTP {r.status}")
+exit(r.status != 200)' 2>&1); then
+  echo "the service does not answer on localhost:8470: $state" >&2
+  exit 1
+fi
+echo "the service answers, $state"

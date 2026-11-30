@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # dotdash-manager, the service, against a real server in the rig. The server
 # runs before the manager, set up by hand: its group's name, subscriptions on
-# and a device of its own. The service runs on the rig's loopback beside it,
-# with the rig's morzer and age, and a file:// target both reach.
+# and a device of its own. The service, its image as the workflow built it,
+# runs on the rig's loopback beside it, and a file:// target both reach.
 #
 # Driven by its API with curl, as the UI drives it: set up, a recovery kit,
 # the bucket and the authority; then the server taken over by its ticket,
@@ -18,8 +18,8 @@ die() {
 	exit 1
 }
 
-# uv's image of Python 3.13 on Alpine, as the rig is: forze needs 3.13.
-image=ghcr.io/astral-sh/uv:0.10.10-python3.13-alpine@sha256:6e2a6c29c5d6e2e99479a2b8a4f14e717e3403a5e49631800466bbdd2a878929
+# The image the workflow's image job built, which it loaded into the rig.
+image=${MANAGER_IMAGE:-dotdash-manager:ci}
 base=http://localhost:8470 jar=/rig/manager.cookies
 mkdir -p /rig/state /rig/manager-data
 
@@ -32,11 +32,9 @@ pbk_before=$(sudo morzer task run client-config --output -- --full | grep -o 'pb
 [ -n "${pbk_before}" ] || die "the server printed no REALITY link before the takeover"
 echo "e2e: the server runs by hand, group g, with its device phone"
 
-sudo docker run -d --name manager --network host -v /rig:/rig -w /rig/manager \
-	-v /usr/local/bin/morzer:/usr/local/bin/morzer:ro -v /usr/local/bin/age:/usr/local/bin/age:ro \
-	-v /usr/local/bin/age-keygen:/usr/local/bin/age-keygen:ro "${image}" \
-	sh -c 'uv sync --locked --no-dev --quiet && exec uv run --no-sync dotdash-manager serve --data /rig/manager-data' \
-	>/dev/null || die "could not start the service"
+# As the bundle runs it, but as root: the server's morzer, root, made the target.
+sudo docker run -d --name manager --network host --read-only --tmpfs /tmp --user 0:0 \
+	-v /rig/manager-data:/data -v /rig/state:/rig/state "${image}" >/dev/null || die "could not start the service"
 code=
 for _ in $(seq 120); do
 	code=$(sudo docker logs manager 2>&1 | sed -n 's/.*one-time code: //p')

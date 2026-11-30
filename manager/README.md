@@ -28,6 +28,13 @@ listens on 127.0.0.1 only, and answers requests for `localhost:8470` only.
 Without `web/dist` it serves the API alone; `--web` points it at another
 build.
 
+`Dockerfile` builds the image released as `ghcr.io/morzecrew/dotdash-manager`:
+the service, the built UI, morzer and age. `bundles/manager/compose/compose.yaml`
+runs it on the host's network, its data in a volume
+(`docker compose -f bundles/manager/compose/compose.yaml up -d`, from the
+repository's root). The docs' [Manager](../pages/docs/manager.md) page says
+how to run it and everything after.
+
 ## The web UI
 
 `web/` is the UI: Vite, React 19, TanStack Router and Query, `@morze/ui` on

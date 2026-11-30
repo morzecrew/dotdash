@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://morzecrew.github.io/morzer/schemas/selfhost-v1alpha1-manifest.json
+# dotdash-manager as a morzer bundle, for the day it is installed from a
+# channel. Until then it isn't built or published: run its compose file with
+# Docker Compose (pages/docs/manager.md), and the image's pin below waits for
+# the first release that publishes the bundle.
+api_version: selfhost/v1alpha1
+kind: application-release
+
+metadata:
+  name: dotdash-manager
+  # Stamped by `morzer release build --version X`, together with VERSION.
+  version: 0.0.0
+  description: The dotdash manager, a local service with a web UI that runs a dotdash network through morzer's desired state
+  vendor: morzecrew
+  release_notes: RELEASE.md
+
+providers:
+  runtime: {name: compose}
+  secrets: {name: sops-age}
+  health: {name: http}
+
+runtimes:
+  compose:
+    files:
+      - compose/compose.yaml
+    options:
+      project: dotdash-manager
+
+secrets:
+  source: /etc/dotdash-manager/secrets.sops.yaml
+  render_to: /run/dotdash-manager/secrets
+  schema: secrets.schema.yaml
+
+compatibility:
+  min_manager_version: "0.17.0"
+  rollback_safe: true
+  upgrade_from: ">=0.0.0-0"
+  # Its data is one sealed file and its backups, in the data volume.
+  database: none
+
+requirements:
+  # The image is built for amd64.
+  architectures: [amd64]
+  tools:
+    docker: ">=28.0.0"
+    compose: ">=2.35.0"
+  memory: 1GiB
+  disk: 1GiB
+
+images:
+  # ponytail: a placeholder until the bundle is published; its release pins
+  # the image it built, as bundle-ci's pin.sh pins a component.
+  manager: ghcr.io/morzecrew/dotdash-manager:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+health:
+  checks:
+    # The service answers, locked or not: every start leaves it locked.
+    - {name: status, type: command, command: ["hooks/healthy"], timeout: 15s}
+
+retention:
+  releases: 3
+  backups: 3
