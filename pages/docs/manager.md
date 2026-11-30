@@ -212,16 +212,26 @@ brings the rest.
 
 ## Devices
 
-Under Devices: add a device to a group, move it, mark it a desktop (no CDN
-link), revoke it, or renew it, a new id for one whose link may have leaked.
-Each goes to the draft and out with Publish. A device gets its id when it is
-added and keeps it from then on; one revoked and added again gets a new id, so
-new links.
+Under Devices, each group with its servers, relays and devices: add a device
+to a group, move it, mark it a desktop (no CDN link), put it in pools, revoke
+it, or renew it, a new id for one whose link may have leaked. Each is in a
+device's menu, and moving, pools and revoking also for every device ticked in
+a group. Each goes to the draft and out with Publish. A device gets its id
+when it is added and keeps it from then on, moved to another group too, where
+it gets that group's links and subscription URL and its old ones stop
+working; one revoked and added again gets a new id, so new links.
 
 **Links** ask for a fresh sign-in, then show the device's subscription URLs as
 its servers serve them, each with a QR code, and say so while the draft
 changes them. With subscriptions off, `client-config` on a server prints its
-links. **Pools** limit which relays' links a device gets, member by member.
+links.
+
+**Pools** limit which relays and CDN hosts a device gets: a device in a pool
+gets its pools' and those in no pool, as the servers'
+[`pools`](server/devices.md#pools) takes them. Their members are picked, never
+typed: the devices, each relay's own host and the CDNs in front of it, which
+the manager knows from the relay's facts, so a relay shows there once its
+facts are read, and each server's CDN hosts.
 
 ## Apply and Publish
 

@@ -7,85 +7,84 @@ import {
     CardHeader,
     CardTitle,
     Checkbox,
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
     Empty,
     EmptyActions,
     EmptyDescription,
     EmptyMedia,
     EmptyTitle,
-    Field,
     Input,
-    Label,
     PageHeader,
-    Switch,
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableHeader,
     TableRow,
-    toast,
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
     type Tone,
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Boxes, Plus, QrCode, RefreshCw, Smartphone, Trash2} from 'lucide-react'
-import {useId, useState} from 'react'
+import {Link} from '@tanstack/react-router'
+import {
+    ArrowRightLeft,
+    Boxes,
+    Layers,
+    Monitor,
+    MoreHorizontal,
+    Pencil,
+    QrCode,
+    RefreshCw,
+    Search,
+    Smartphone,
+    Trash2,
+    X,
+} from 'lucide-react'
+import {useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Confirm} from '@/shared/ui/Confirm'
-import {FormError} from '@/shared/ui/FormError'
 
 import {
-    addDevice,
-    addGroup,
     deviceLinks,
     devicesQuery,
-    editDevice,
     groupsQuery,
+    poolsQuery,
     removeGroup,
-    renewDevice,
-    revokeDevice,
     type Device,
     type Group,
     type Links,
 } from './api'
+import {AddDevice, AddGroup, DeviceAction, type Action} from './DeviceDialogs'
 import {LinksDialog} from './LinksDialog'
 import {PoolsCard} from './PoolsCard'
 
 const t = en.devices
 
-const STATE_TONE: Record<Device['state'], Tone | undefined> = {
-    live: undefined,
-    added: 'success',
+const STATE_TONE: Record<Device['state'], Tone> = {
+    live: 'success',
+    added: 'info',
     changed: 'info',
     renewed: 'warning',
     revoked: 'danger',
 }
 
-/** A draft edit: refreshes every read the draft feeds, and says what failed. */
-function useDraftEdit<T>(run: (arg: T) => Promise<unknown>, done?: string) {
-    const queryClient = useQueryClient()
-    return useMutation({
-        mutationFn: run,
-        onSuccess: async () => {
-            await draftChanged(queryClient)
-            if (done) toast({title: done, tone: 'success'})
-        },
-        onError: notifyError,
-    })
-}
-
+/** The groups and their devices, read first: every edit is an action, from a row's menu or a selection's bar. */
 export function DevicesPage() {
     const groups = useSuspenseQuery(groupsQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
+    const pools = useSuspenseQuery(poolsQuery).data
+    const [query, setQuery] = useState('')
+    const [selected, setSelected] = useState<string[]>([])
+    const [action, setAction] = useState<Action | null>(null)
     const [links, setLinks] = useState<Links | null>(null)
     const stepUp = useStepUp()
     const showLinks = useMutation({
@@ -93,6 +92,9 @@ export function DevicesPage() {
         onSuccess: setLinks,
         onError: notifyError,
     })
+    const q = query.trim().toLowerCase()
+    const shown = q ? devices.filter((d) => d.name.includes(q) || d.pools.some((p) => p.includes(q))) : devices
+    const context = {groups, pools, devices}
 
     return (
         <div className='flex flex-col gap-6'>
@@ -103,7 +105,7 @@ export function DevicesPage() {
                 actions={
                     <>
                         <AddGroup />
-                        {groups.length > 0 && <AddDevice groups={groups} />}
+                        {groups.length > 0 && <AddDevice {...context} />}
                     </>
                 }
             />
@@ -121,18 +123,50 @@ export function DevicesPage() {
                     </Empty>
                 </Card>
             ) : (
-                groups.map((g) => (
-                    <GroupCard
-                        key={g.name}
-                        group={g}
-                        groups={groups}
-                        devices={devices.filter((d) => d.group === g.name)}
-                        onLinks={(name) => showLinks.mutate(name)}
-                        loadingLinks={showLinks.isPending ? showLinks.variables : undefined}
-                    />
-                ))
+                <>
+                    <div className='flex flex-wrap items-center gap-3'>
+                        <div className='relative w-full max-w-80'>
+                            <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-(--mz-text-dim)' />
+                            <Input
+                                type='search'
+                                aria-label={t.search}
+                                placeholder={t.search}
+                                className='pl-9'
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                            />
+                        </div>
+                        <span className='text-sm text-(--mz-text-dim)'>
+                            {t.count(devices.filter((d) => d.state !== 'revoked').length, groups.length)}
+                        </span>
+                    </div>
+                    {groups.map((g) => {
+                        const mine = shown.filter((d) => d.group === g.name)
+                        if (q && !mine.length) return null
+                        return (
+                            <GroupSection
+                                key={g.name}
+                                group={g}
+                                devices={mine}
+                                selected={selected}
+                                onSelect={setSelected}
+                                onAction={setAction}
+                                onLinks={(name) => showLinks.mutate(name)}
+                                canMove={groups.length > 1}
+                                pools={Object.keys(pools)}
+                            />
+                        )
+                    })}
+                    {q && !shown.length && <p className='text-sm text-(--mz-text-dim)'>{t.noMatch(query.trim())}</p>}
+                </>
             )}
             <PoolsCard />
+            <DeviceAction
+                {...context}
+                action={action}
+                onClose={() => setAction(null)}
+                onDone={(names) => setSelected((was) => was.filter((n) => !names.includes(n)))}
+            />
             <LinksDialog
                 links={links}
                 onClose={() => setLinks(null)}
@@ -143,24 +177,83 @@ export function DevicesPage() {
 
 type GroupProps = {
     group: Group
-    groups: Group[]
     devices: Device[]
+    selected: string[]
+    onSelect: (selected: string[]) => void
+    onAction: (action: Action) => void
     onLinks: (name: string) => void
-    loadingLinks?: string
+    canMove: boolean
+    pools: string[]
 }
 
-function GroupCard({group, groups, devices, onLinks, loadingLinks}: GroupProps) {
-    const remove = useDraftEdit(() => removeGroup(group.name))
+/** Names of machines, each a link to its page; or "none yet". */
+function Machines({names}: {names: string[]}) {
+    if (!names.length) return <span className='text-(--mz-text-muted)'>{t.noneYet}</span>
     return (
-        <Card className='p-0'>
-            <CardHeader className='px-5 pt-5'>
-                <CardTitle className='flex items-center gap-2'>
-                    <Boxes className='size-4 text-(--mz-text-dim)' />
+        <span className='flex flex-wrap gap-1'>
+            {names.map((n) => (
+                <Badge
+                    key={n}
+                    asChild
+                    variant='outline'
+                    className='font-mono hover:text-(--mz-primary-text)'
+                >
+                    <Link
+                        to='/machines/$name'
+                        params={{name: n}}
+                    >
+                        {n}
+                    </Link>
+                </Badge>
+            ))}
+        </span>
+    )
+}
+
+function GroupSection({group, devices, selected, onSelect, onAction, onLinks, canMove, pools}: GroupProps) {
+    const queryClient = useQueryClient()
+    const remove = useMutation({
+        mutationFn: () => removeGroup(group.name),
+        onSuccess: () => draftChanged(queryClient),
+        onError: notifyError,
+    })
+    const selectable = devices.filter((d) => d.state !== 'revoked').map((d) => d.name)
+    const mine = selectable.filter((n) => selected.includes(n))
+    const others = selected.filter((n) => !selectable.includes(n))
+    const all = mine.length > 0 && mine.length === selectable.length
+    const theirPools = pools.filter((p) => devices.some((d) => mine.includes(d.name) && d.pools.includes(p)))
+    return (
+        <Card
+            role='region'
+            aria-label={group.name}
+            className='gap-0 overflow-hidden p-0'
+        >
+            <CardHeader className='px-5 py-4'>
+                <CardTitle
+                    role='heading'
+                    aria-level={2}
+                    className='flex items-center gap-2.5'
+                >
+                    <span className='grid size-7 place-items-center rounded-lg bg-(--mz-well) text-(--mz-text-dim)'>
+                        <Boxes className='size-4' />
+                    </span>
                     {group.name}
                     {!group.live && <Badge variant='outline'>{t.draft}</Badge>}
+                    <span className='text-sm font-normal text-(--mz-text-dim)'>
+                        {t.deviceCount(group.devices.length)}
+                    </span>
                 </CardTitle>
                 <CardDescription>
-                    {t.servers(group.servers)} · {t.relays(group.relays)}
+                    <span className='mt-1 flex flex-wrap items-center gap-x-6 gap-y-2'>
+                        <span className='flex items-center gap-2'>
+                            {t.servers}
+                            <Machines names={group.servers} />
+                        </span>
+                        <span className='flex items-center gap-2'>
+                            {t.relays}
+                            <Machines names={group.relays} />
+                        </span>
+                    </span>
                 </CardDescription>
                 {group.devices.length === 0 && (
                     <CardAction>
@@ -168,22 +261,85 @@ function GroupCard({group, groups, devices, onLinks, loadingLinks}: GroupProps) 
                             title={t.removeGroupTitle(group.name)}
                             description={t.removeGroupDescription}
                             action={t.removeGroup}
-                            onConfirm={() => remove.mutate(undefined)}
+                            onConfirm={() => remove.mutate()}
                         />
                     </CardAction>
                 )}
             </CardHeader>
+            {mine.length > 0 && (
+                <div
+                    role='toolbar'
+                    aria-label={t.bulk.label(group.name)}
+                    className='flex flex-wrap items-center gap-2 border-t border-(--mz-border) bg-(--mz-primary)/6 px-5 py-2'
+                >
+                    <span className='mr-2 text-sm font-medium'>{t.bulk.selected(mine.length)}</span>
+                    <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={!canMove}
+                        onClick={() => onAction({kind: 'move', names: mine, from: group.name})}
+                    >
+                        <ArrowRightLeft />
+                        {t.bulk.move}
+                    </Button>
+                    <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={!pools.length}
+                        onClick={() => onAction({kind: 'join', names: mine})}
+                    >
+                        <Layers />
+                        {t.bulk.join}
+                    </Button>
+                    <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={!theirPools.length}
+                        onClick={() => onAction({kind: 'leave', names: mine, pools: theirPools})}
+                    >
+                        {t.bulk.leave}
+                    </Button>
+                    <Button
+                        size='sm'
+                        variant='ghost'
+                        tone='danger'
+                        onClick={() => onAction({kind: 'revoke', names: mine})}
+                    >
+                        <Trash2 />
+                        {t.bulk.revoke}
+                    </Button>
+                    <Button
+                        size='sm'
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={() => onSelect(others)}
+                    >
+                        <X />
+                        {t.bulk.clear}
+                    </Button>
+                </div>
+            )}
             {devices.length === 0 ? (
-                <p className='px-5 pb-5 text-sm text-(--mz-text-dim)'>{t.noDevices}</p>
+                <p className='border-t border-(--mz-border) px-5 py-4 text-sm text-(--mz-text-dim)'>{t.noDevices}</p>
             ) : (
-                <Table>
+                // Fixed columns, so every group's line up.
+                <Table className='table-fixed'>
                     <TableHeader>
                         <TableRow>
+                            <TableHead className='w-14 pl-5'>
+                                <Checkbox
+                                    aria-label={t.selectAll(group.name)}
+                                    disabled={!selectable.length}
+                                    checked={all ? true : mine.length ? 'indeterminate' : false}
+                                    onCheckedChange={() => onSelect(all ? others : [...others, ...selectable])}
+                                />
+                            </TableHead>
                             <TableHead>{t.columns.device}</TableHead>
-                            <TableHead>{t.columns.desktop}</TableHead>
-                            <TableHead>{t.columns.pools}</TableHead>
-                            <TableHead>{t.columns.state}</TableHead>
-                            <TableHead className='text-right'>{t.columns.actions}</TableHead>
+                            <TableHead className='w-[34%]'>{t.columns.pools}</TableHead>
+                            <TableHead className='w-36'>{t.columns.state}</TableHead>
+                            <TableHead className='w-16 pr-5'>
+                                <span className='sr-only'>{t.columns.actions}</span>
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -191,9 +347,13 @@ function GroupCard({group, groups, devices, onLinks, loadingLinks}: GroupProps) 
                             <DeviceRow
                                 key={d.name}
                                 device={d}
-                                groups={groups}
+                                checked={mine.includes(d.name)}
+                                onCheck={(on) =>
+                                    onSelect(on ? [...selected, d.name] : selected.filter((n) => n !== d.name))
+                                }
+                                onAction={onAction}
                                 onLinks={() => onLinks(d.name)}
-                                loadingLinks={loadingLinks === d.name}
+                                canMove={canMove}
                             />
                         ))}
                     </TableBody>
@@ -203,287 +363,154 @@ function GroupCard({group, groups, devices, onLinks, loadingLinks}: GroupProps) 
     )
 }
 
-type RowProps = {device: Device; groups: Group[]; onLinks: () => void; loadingLinks: boolean}
+type RowProps = {
+    device: Device
+    checked: boolean
+    onCheck: (checked: boolean) => void
+    onAction: (action: Action) => void
+    onLinks: () => void
+    canMove: boolean
+}
 
-function DeviceRow({device: d, groups, onLinks, loadingLinks}: RowProps) {
-    const edit = useDraftEdit((body: {group?: string; desktop?: boolean}) => editDevice(d.name, body))
-    const renew = useDraftEdit(() => renewDevice(d.name))
-    const revoke = useDraftEdit(() => revokeDevice(d.name))
+function DeviceRow({device: d, checked, onCheck, onAction, onLinks, canMove}: RowProps) {
     const revoked = d.state === 'revoked'
+    const Icon = d.desktop ? Monitor : Smartphone
     return (
-        <TableRow className={revoked ? 'opacity-60' : undefined}>
+        <TableRow
+            data-state={checked ? 'selected' : undefined}
+            className={revoked ? 'opacity-60' : undefined}
+        >
+            <TableCell className='pl-5'>
+                {!revoked && (
+                    <Checkbox
+                        aria-label={t.select(d.name)}
+                        checked={checked}
+                        onCheckedChange={(on) => onCheck(on === true)}
+                    />
+                )}
+            </TableCell>
             <TableCell>
-                <div className='flex items-center gap-2'>
-                    <Smartphone className='size-4 shrink-0 text-(--mz-text-dim)' />
+                <div className='flex items-center gap-2.5'>
+                    <Icon className='size-4 shrink-0 text-(--mz-text-dim)' />
                     <span className={`font-medium ${revoked ? 'line-through' : ''}`}>{d.name}</span>
+                    {d.desktop && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Badge
+                                    variant='outline'
+                                    tabIndex={0}
+                                >
+                                    {t.desktop}
+                                </Badge>
+                            </TooltipTrigger>
+                            <TooltipContent className='max-w-72'>{t.desktopHint}</TooltipContent>
+                        </Tooltip>
+                    )}
                 </div>
                 {d.warnings.map((w) => (
                     <p
                         key={w}
-                        className='mt-1 text-xs text-(--mz-warning-text)'
+                        className='mt-1 pl-6.5 text-xs text-(--mz-warning-text)'
                     >
                         {w}
                     </p>
                 ))}
             </TableCell>
             <TableCell>
-                <Switch
-                    checked={d.desktop}
-                    disabled={revoked || edit.isPending}
-                    aria-label={`${t.desktop}: ${d.name}`}
-                    onCheckedChange={(desktop) => edit.mutate({desktop})}
-                />
-            </TableCell>
-            <TableCell>
-                <span className='flex flex-wrap gap-1'>
-                    {d.pools.length
-                        ? d.pools.map((p) => (
-                              <Badge
-                                  key={p}
-                                  variant='outline'
-                              >
-                                  {p}
-                              </Badge>
-                          ))
-                        : en.common.none}
-                </span>
-            </TableCell>
-            <TableCell>
-                <Badge
-                    variant='soft'
-                    tone={STATE_TONE[d.state]}
-                    title={d.state === 'live' ? undefined : t.pending}
-                >
-                    {t.states[d.state]}
-                </Badge>
-            </TableCell>
-            <TableCell>
-                {!revoked && (
-                    <div className='flex items-center justify-end gap-1'>
-                        {groups.length > 1 && (
-                            // Native: Radix's Select writes a <style> element, which the service's CSP refuses.
-                            <select
-                                className='mz-input mz-input--sm w-auto'
-                                aria-label={`${t.moveTo} ${d.name}`}
-                                value={d.group}
-                                disabled={edit.isPending}
-                                onChange={(e) => edit.mutate({group: e.target.value})}
+                {d.pools.length ? (
+                    <span className='flex flex-wrap gap-1'>
+                        {d.pools.map((p) => (
+                            <Badge
+                                key={p}
+                                variant='soft'
                             >
-                                {groups.map((g) => (
-                                    <option
-                                        key={g.name}
-                                        value={g.name}
-                                    >
-                                        {g.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            loading={loadingLinks}
-                            onClick={onLinks}
+                                <Layers className='size-3' />
+                                {p}
+                            </Badge>
+                        ))}
+                    </span>
+                ) : (
+                    <span className='text-sm text-(--mz-text-muted)'>{t.noPools}</span>
+                )}
+            </TableCell>
+            <TableCell>
+                <StateBadge state={d.state} />
+            </TableCell>
+            <TableCell className='pr-5 text-right'>
+                {!revoked && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant='ghost'
+                                size='icon-sm'
+                                aria-label={t.actionsFor(d.name)}
+                            >
+                                <MoreHorizontal />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align='end'
+                            className='min-w-48'
                         >
-                            <QrCode />
-                            {t.links}
-                        </Button>
-                        <Confirm
-                            title={t.renewTitle(d.name)}
-                            description={t.renewDescription}
-                            action={t.renew}
-                            tone='warning'
-                            onConfirm={() => renew.mutate(undefined)}
-                            trigger={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    aria-label={`${t.renew} ${d.name}`}
-                                    title={t.renew}
-                                >
-                                    <RefreshCw />
-                                </Button>
-                            }
-                        />
-                        <Confirm
-                            title={t.revokeTitle(d.name)}
-                            description={t.revokeDescription}
-                            action={t.revoke}
-                            onConfirm={() => revoke.mutate(undefined)}
-                            trigger={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    tone='danger'
-                                    aria-label={`${t.revoke} ${d.name}`}
-                                    title={t.revoke}
-                                >
-                                    <Trash2 />
-                                </Button>
-                            }
-                        />
-                    </div>
+                            <DropdownMenuItem onSelect={onLinks}>
+                                <QrCode />
+                                {t.links}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onAction({kind: 'edit', device: d})}>
+                                <Pencil />
+                                {t.edit}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                disabled={!canMove}
+                                onSelect={() => onAction({kind: 'move', names: [d.name], from: d.group})}
+                            >
+                                <ArrowRightLeft />
+                                {t.move}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onAction({kind: 'pools', device: d})}>
+                                <Layers />
+                                {t.pools}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => onAction({kind: 'renew', device: d})}>
+                                <RefreshCw />
+                                {t.renew}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                variant='destructive'
+                                onSelect={() => onAction({kind: 'revoke', names: [d.name]})}
+                            >
+                                <Trash2 />
+                                {t.revoke}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 )}
             </TableCell>
         </TableRow>
     )
 }
 
-function AddGroup() {
-    const id = useId()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const queryClient = useQueryClient()
-    const add = useMutation({
-        mutationFn: () => addGroup(name.trim()),
-        onSuccess: async () => {
-            await draftChanged(queryClient)
-            setOpen(false)
-            setName('')
-        },
-    })
-    return (
-        <Dialog
-            open={open}
-            onOpenChange={setOpen}
+/** Live, or what the draft does to it, a dot before the word: one shape for every state. */
+function StateBadge({state}: {state: Device['state']}) {
+    const badge = (
+        <Badge
+            variant='soft'
+            tone={STATE_TONE[state]}
+            className='gap-1.5'
         >
-            <DialogTrigger asChild>
-                <Button variant='secondary'>
-                    <Boxes />
-                    {t.addGroup}
-                </Button>
-            </DialogTrigger>
-            <DialogContent size='sm'>
-                <DialogHeader>
-                    <DialogTitle>{t.addGroup}</DialogTitle>
-                    <DialogDescription>{t.groupNameHint}</DialogDescription>
-                </DialogHeader>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        add.mutate()
-                    }}
-                >
-                    <Field>
-                        <Label htmlFor={id}>{t.groupName}</Label>
-                        <Input
-                            id={id}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            maxLength={16}
-                            required
-                            autoFocus
-                        />
-                    </Field>
-                    <FormError error={add.error} />
-                    <DialogFooter>
-                        <Button
-                            type='submit'
-                            loading={add.isPending}
-                        >
-                            {t.add}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+            <span
+                aria-hidden
+                className='size-1.5 rounded-full bg-current'
+            />
+            {t.states[state]}
+        </Badge>
     )
-}
-
-function AddDevice({groups}: {groups: Group[]}) {
-    const id = useId()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const [group, setGroup] = useState(groups[0]?.name ?? '')
-    const [desktop, setDesktop] = useState(false)
-    const queryClient = useQueryClient()
-    const add = useMutation({
-        mutationFn: () => addDevice(name.trim(), group || null, desktop),
-        onSuccess: async (device) => {
-            await draftChanged(queryClient)
-            toast({title: t.added(device.name), tone: 'success'})
-            setOpen(false)
-            setName('')
-            setDesktop(false)
-        },
-    })
+    if (state === 'live') return badge
     return (
-        <Dialog
-            open={open}
-            onOpenChange={setOpen}
-        >
-            <DialogTrigger asChild>
-                <Button>
-                    <Plus />
-                    {t.addDevice}
-                </Button>
-            </DialogTrigger>
-            <DialogContent size='sm'>
-                <DialogHeader>
-                    <DialogTitle>{t.addDevice}</DialogTitle>
-                    <DialogDescription>{t.description}</DialogDescription>
-                </DialogHeader>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        add.mutate()
-                    }}
-                >
-                    <Field>
-                        <Label htmlFor={`${id}-name`}>{t.name}</Label>
-                        <Input
-                            id={`${id}-name`}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            maxLength={32}
-                            required
-                            autoFocus
-                        />
-                    </Field>
-                    {groups.length > 1 && (
-                        <Field>
-                            <Label htmlFor={`${id}-group`}>{t.group}</Label>
-                            <select
-                                id={`${id}-group`}
-                                className='mz-input'
-                                value={group}
-                                onChange={(e) => setGroup(e.target.value)}
-                            >
-                                {groups.map((g) => (
-                                    <option
-                                        key={g.name}
-                                        value={g.name}
-                                    >
-                                        {g.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                    )}
-                    <div className='flex items-start gap-2'>
-                        <Checkbox
-                            id={`${id}-desktop`}
-                            checked={desktop}
-                            onCheckedChange={(on) => setDesktop(on === true)}
-                        />
-                        <div className='flex flex-col'>
-                            <Label htmlFor={`${id}-desktop`}>{t.desktop}</Label>
-                            <span className='text-xs text-(--mz-text-dim)'>{t.desktopHint}</span>
-                        </div>
-                    </div>
-                    <FormError error={add.error} />
-                    <DialogFooter>
-                        <Button
-                            type='submit'
-                            loading={add.isPending}
-                        >
-                            {t.add}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <Tooltip>
+            <TooltipTrigger asChild>{badge}</TooltipTrigger>
+            <TooltipContent>{t.pending}</TooltipContent>
+        </Tooltip>
     )
 }

@@ -5,6 +5,8 @@ import {api, unwrap, type Schemas} from '@/shared/api/client'
 export type Device = Schemas['DeviceView']
 export type Group = Schemas['GroupView']
 export type Links = Schemas['Links']
+export type PoolHost = Schemas['PoolHost']
+export type Pools = Record<string, string[]>
 
 export const devicesQuery = queryOptions({
     queryKey: ['draft', 'devices'],
@@ -21,21 +23,26 @@ export const poolsQuery = queryOptions({
     queryFn: () => unwrap(api.GET('/api/pools')),
 })
 
+/** What a pool can name beside devices: relays' and CDNs' hosts, from the facts and the draft's servers. */
+export const poolHostsQuery = queryOptions({
+    queryKey: ['draft', 'pool-hosts'],
+    queryFn: () => unwrap(api.GET('/api/pools/hosts')),
+})
+
 export const addGroup = (name: string) => unwrap(api.POST('/api/groups', {body: {name}}))
 
 export const removeGroup = (name: string) => unwrap(api.DELETE('/api/groups/{name}', {params: {path: {name}}}))
 
-export const addDevice = (name: string, group: string | null, desktop: boolean) =>
-    unwrap(api.POST('/api/devices', {body: {name, group, desktop}}))
+export const addDevice = (body: Schemas['NewDevice']) => unwrap(api.POST('/api/devices', {body}))
 
-export const editDevice = (name: string, body: {group?: string; desktop?: boolean}) =>
-    unwrap(api.PATCH('/api/devices/{name}', {params: {path: {name}}, body}))
+/** One edit to one device or several, made to every one or refused whole. */
+export const editDevices = (body: Schemas['DevicesEdit']) => unwrap(api.PATCH('/api/devices', {body}))
 
-export const revokeDevice = (name: string) => unwrap(api.DELETE('/api/devices/{name}', {params: {path: {name}}}))
+export const revokeDevices = (names: string[]) => unwrap(api.POST('/api/devices/revoke', {body: {names}}))
 
 export const renewDevice = (name: string) => unwrap(api.POST('/api/devices/{name}/renew', {params: {path: {name}}}))
 
 /** A device's links: credentials, fetched on demand and kept in no cache. */
 export const deviceLinks = (name: string) => unwrap(api.GET('/api/devices/{name}/links', {params: {path: {name}}}))
 
-export const savePools = (pools: Record<string, string[]>) => unwrap(api.PUT('/api/pools', {body: pools}))
+export const savePools = (pools: Pools) => unwrap(api.PUT('/api/pools', {body: pools}))
