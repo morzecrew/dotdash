@@ -27,7 +27,7 @@ class Idle:
     rows = published = lambda self: {}
 
     def reach(self):
-        return True, "0 machine(s) publish there"
+        return True, "the target answers"
 
 
 def started(data, port=8470, web=None) -> TestClient:

@@ -4,6 +4,7 @@ import subprocess
 import time
 
 import pytest
+from dotdash_manager import Refused
 from dotdash_manager.adapters.morzer import Authority, Morzer, check, roster, to_yaml
 from dotdash_manager.core.roster import loads
 
@@ -135,7 +136,9 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     assert mz.rows()["r1"]["services"] is None
     out["data"]["rows"][0]["row"]["health"] = ["not", "an", "object"]
     assert mz.rows()["r1"]["running"] is None
-    assert seen[0][:3] == ("fleet", "ls", "t") and "--stale-after" in seen[0]
+    # Each machine at its own prefix, with a roster of it alone.
+    assert [a[:3] for a in seen[:2]] == [("fleet", "ls", "t/backups/r1"), ("fleet", "ls", "t/backups/r2")]
+    assert "--stale-after" in seen[0] and seen[0][seen[0].index("--expect") + 1] == roster(mz.machines[:1])
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert mz.rows() == {}
 
@@ -184,7 +187,8 @@ def test_secrets_reach_morzer_as_in_memory_files_and_never_a_disk(tmp_path, monk
     bin_.chmod(0o755)
     mz = adapter('[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n', str(bin_))
     before = set(os.listdir("/proc/self/fd"))
-    r = mz.run("state", "publish", *mz.common, "--key", mz.key, "--identity", mz.identity, "--file", "-", stdin="doc")
+    r = mz.run("state", "publish", *mz.common(mz.machines[0]), "--key", mz.key, "--identity", mz.identity, "--file", "-",
+               stdin="doc")
     out = json.loads(r.stdout)["data"]
     assert out["read"]["--key"][1:] == [AUTH.key, AUTH.key], "read twice, from its start each time"
     assert out["read"]["--identity"][1:] == [AUTH.identity]
@@ -193,7 +197,7 @@ def test_secrets_reach_morzer_as_in_memory_files_and_never_a_disk(tmp_path, monk
     assert all(v[0].startswith("/dev/fd/") for v in out["read"].values())
     assert out["stdin"] == "doc", "the document goes on stdin"
     for secret in (AUTH.key, AUTH.identity, AUTH.credentials):
-        assert secret not in " ".join(out["args"]) and secret not in repr(mz.common + [mz.key])
+        assert secret not in " ".join(out["args"]) and secret not in repr(mz.common(mz.machines[0]) + [mz.key])
     assert set(os.listdir("/proc/self/fd")) == before, "each fd closes after the call"
     assert [p.name for p in tmp_path.rglob("*")] == ["bin", "morzer"], "nothing written beside the binary"
 
@@ -210,6 +214,7 @@ def test_publish_sends_the_document_valid_for_as_long_as_asked(tmp_path):
     args, stdin = seen[0]
     assert args[args.index("--valid-for") + 1] == "2592000s" and args[args.index("--installation") + 1] == "inst_A"
     assert args[args.index("--key") + 1] is mz.key and stdin == 'parameters:\n  name: "g"\n'
+    assert args[args.index("--target") + 1] == "t/backups/a"
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "serial 5 is not newer\n")
     assert mz.publish(mz.machines[0], {}, 60) == (0, "serial 5 is not newer")
 
@@ -221,9 +226,26 @@ def test_reach_tells_a_target_that_answers_from_one_that_doesnt():
     seen = []
     answer = lambda code, out: lambda *args, stdin=None: seen.append(args) or subprocess.CompletedProcess(args, code, out, "")
     mz.run = answer(0, json.dumps({"ok": True, "data": {"rows": [{}, {}]}}))
-    assert mz.reach() == (True, "2 machine(s) publish there")
+    assert mz.reach() == (True, "s3://b/net answers to the manager's credential")
     assert seen[0][:3] == ("fleet", "ls", "s3://b/net") and "--expect" not in seen[0] and "--credentials-file" in seen[0]
     mz.run = answer(1, json.dumps({"ok": False, "error": {"message": "AccessDenied"}}))
     assert mz.reach() == (False, "AccessDenied")
     mz.run = answer(124, "")
     assert mz.reach() == (False, "morzer fleet ls gave no answer")
+
+
+def test_published_reads_each_machine_at_its_prefix_and_keeps_who_answered():
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n[[relay]]\nname = "r2"\nid = "inst_R2"\nkey = "RWs"\n'
+                 '[[relay]]\nname = "r3"\n')
+
+    def run(*args, stdin=None):
+        target = args[args.index("--target") + 1]
+        if target.endswith("/r2"):
+            return subprocess.CompletedProcess(args, 1, "", "AccessDenied")
+        rows = [{"installation_id": "inst_R1", "published": 4}, {"installation_id": "inst_X", "published": 9}]
+        return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"rows": rows}}), "")
+    mz.run = run
+    assert mz.published() == {"r1": 4}
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
+    with pytest.raises(Refused, match="state ls gave no rows: no target"):
+        mz.published()

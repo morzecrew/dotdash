@@ -30,6 +30,16 @@ BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
 HEAD = ["#!/bin/sh", "set -eu", "exec 3>&1 >&2"]
 
 
+def home(target: str, name: str) -> str:
+    """A machine's prefix on the target: its backup target and its
+    sync.target. morzer prunes every backup one level under a target's root,
+    so machines sharing the root pruned each other's; and it publishes a row
+    and facts to the targets a machine backs up to, and reads a document's
+    recipient from the row on the target the manager publishes to. So all of
+    a machine's objects sit here, and its own credential reaches this alone."""
+    return f"{target.rstrip('/')}/backups/{name}"
+
+
 def _secret(mz: str, name: str, value: str) -> str:
     if END in value.splitlines():
         raise Refused(f"{name} holds a line {END}, which ends the script's copy of it")
@@ -38,20 +48,18 @@ def _secret(mz: str, name: str, value: str) -> str:
 
 def _follow(name: str, mz: str, target: str, authority: str, recipient: str, recovery: str,
             credentials: str | None) -> list[str]:
-    """Points the installation at the manager, keeps its backups under its own
-    prefix, and names the recovery recipient."""
+    """Points the installation at the manager, under its own prefix (home),
+    and names the recovery recipient."""
     cred, lines = "", []
-    backups = f"{target.rstrip('/')}/backups/{name}"
+    backups = home(target, name)
     if credentials is not None:
         lines += [_secret(mz, "sync_target", credentials), f"{mz} config set sync.credentials=sync_target"]
         cred = " --credentials sync_target"
     return lines + [
-        f"{mz} config set sync.target={shlex.quote(target)} sync.authority={shlex.quote(authority)} "
+        f"{mz} config set sync.target={shlex.quote(backups)} sync.authority={shlex.quote(authority)} "
         f"sync.recipient={shlex.quote(recipient)} sync.enabled=true",
-        # Its backups under a prefix of its own: morzer keeps them one level
-        # under a target's root and prunes all it finds there, so machines
-        # sharing the root pruned each other's. One joined before kept them at
-        # the root: that target goes, and the backups already there stay.
+        # One joined before kept its backups at the root: that target goes,
+        # and the backups already there stay.
         f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(backups))} || "
         f"{mz} backup target add {shlex.quote(backups)}{cred}",
         f"! {mz} backup target list --json | grep -qF {shlex.quote(json.dumps(target))} || "

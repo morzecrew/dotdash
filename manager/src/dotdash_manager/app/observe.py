@@ -143,7 +143,8 @@ class Observer:
             o = net.observed.model_copy(deep=True)
             o.at, o.problems, o.rows = now, problems, rows
             o.facts = {n: Kept(**k) for n, k in kept.items()}
-            o.serials = o.serials if serials is None else serials
+            # A machine whose read failed keeps the serial read before.
+            o.serials = {**o.serials, **(serials or {})}
             names = {m.name for m in net.machines()}
             o.published = {n: p for n, p in o.published.items() if n in names}
             o.reported = {n: r for n, r in o.reported.items() if n in names}

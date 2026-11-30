@@ -196,6 +196,9 @@ class Network(Strict):
         for m in self.machines:
             if m.name in names:
                 raise ValueError(f"[[{m.kind}]] name {m.name!r} is taken")
+            # Its prefix on the target would be the manager's snapshots' (core.join.home).
+            if m.name == "manager":
+                raise ValueError("no machine may be named manager: the target's backups/manager/ is the manager's own")
             names.add(m.name)
             # Two machines on one installation would republish each other's
             # document on every sync.

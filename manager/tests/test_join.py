@@ -33,7 +33,8 @@ def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
     assert "backup target add s3://b/net/backups/r1 --credentials sync_target" in s
     assert ("recipients list --json | grep -qF age1me || morzer --product dotdash-relay secret recipients add age1me "
             "--kind recovery") in s
-    assert "sync.target=s3://b/net sync.authority=RWauth sync.recipient=age1me sync.enabled=true" in s
+    # Its objects under its own prefix, documents, row and facts as its backups.
+    assert "sync.target=s3://b/net/backups/r1 sync.authority=RWauth sync.recipient=age1me sync.enabled=true" in s
     assert s.index("sync.enabled=true") < s.index("dotdash-relay apply") < s.index("printf 'dotdash-joined")
     # Its last line alone goes to stdout, to the manager; the rest to the terminal.
     assert "exec 3>&1 >&2\n" in s and s.rstrip().endswith(">&3")
@@ -76,7 +77,7 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     calls = (tmp_path / "calls").read_text().splitlines()
     assert not any(c.startswith(("init", "secret set", "apply")) for c in calls), calls
     assert "secret recipients add age1me --kind recovery" in calls
-    assert calls[0].startswith("config set sync.target=s3://b/net") and calls[-2:] == ["fleet publish", "fleet publish --dry-run --json"]
+    assert calls[0].startswith("config set sync.target=s3://b/net/backups/r1 ") and calls[-2:] == ["fleet publish", "fleet publish --dry-run --json"]
     assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
 
