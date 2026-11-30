@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-30
+
 ### Added
 
 - `bootstrap.sh` keeps the machine's clock in sync: it leaves a running chrony, ntpsec or timesyncd alone, and installs systemd-timesyncd where none runs.
@@ -19,9 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Breaking: the manager is a local service with a web UI on `localhost:8470`, run from `bundles/manager` or the `ghcr.io/morzecrew/dotdash-manager` image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and `network.toml` are gone: set it up anew.
+- Breaking: the manager is a local service with a web UI on `localhost:8470`, run from `bundles/manager` or the `ghcr.io/morzecrew/dotdash/images/manager` image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and `network.toml` are gone: set it up anew.
 
 - A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.
+
+- Breaking for a canary with the `hysteria2` profile: it logs in with a new secret, `dotdash_hysteria2_auth`, the password `canary-config` prints for it, no longer with `dotdash_id`, which servers and relays of 0.22 refuse there. Without it the canary fails its health check, so take the profile off for the update.
 
 - A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.
 

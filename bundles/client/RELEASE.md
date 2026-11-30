@@ -1,15 +1,14 @@
-# dotdash-client 0.21.0
+# dotdash-client 0.22.0
 
-Released with dotdash 0.21.0, its one change that it is published only as `ghcr.io/morzecrew/dotdash/client`. Nothing needs doing before updating from 0.20.0, and `morzer rollback` back to it works. It needs morzer 0.17.0 or later, as 0.20.0 did.
+Released with dotdash 0.22.0, its one change the Xray image. Nothing needs doing before updating from 0.21.0, and `morzer rollback` back to it works. It needs morzer 0.17.0 or later, as 0.21.0 did.
 
-- A machine still following `dotdash-client` sees no release after 0.20.0: the first line below moves it.
+- **Its Hysteria2 link changes** once its servers update, as every device's does: it gets the new one at its next subscription refresh.
 
 ```sh
-sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/client:stable
 sudo morzer update --stage
-sudo morzer update --to 0.21.0
+sudo morzer update --to 0.22.0
 ```
 
-### Removed
+### Security
 
-- Bundles are published only as `ghcr.io/morzecrew/dotdash/<bundle>`, no longer as `dotdash-<bundle>`. A machine on an old name sees no release after 0.20 until `update.channel` moves: `sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable` (`relay`, `client`, `canary` alike).
+- The Xray image's Go programs listen without Multipath TCP by default.
