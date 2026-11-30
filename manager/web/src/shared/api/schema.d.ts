@@ -1498,6 +1498,8 @@ export interface components {
             serves?: string[];
             /** Burnt */
             burnt: boolean;
+            /** Exit */
+            exit?: string | null;
         };
         /** ServerSettings */
         ServerSettings: {

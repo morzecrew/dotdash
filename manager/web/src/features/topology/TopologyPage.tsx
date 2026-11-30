@@ -151,6 +151,14 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
                 <span className='truncate font-mono text-[11px] leading-4 text-(--mz-text-dim)'>
                     {s.facts ? `${s.domain}:${s.port}` : t.waiting}
                 </span>
+                {s.exit && (
+                    <span
+                        className='truncate text-[11px] leading-4 text-(--mz-text-dim)'
+                        title={t.exitHint}
+                    >
+                        {t.exit(s.exit)}
+                    </span>
+                )}
                 <Chips items={s.serves ?? []} />
                 <Watched by={data.watchedBy} />
             </Frame>

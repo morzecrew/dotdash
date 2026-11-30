@@ -226,6 +226,8 @@ services:
           subpath: usr/local/bin
       # Caddy's data, for the days left on the site's certificate (facts).
       - caddy_data:/caddy-data:ro
+      # The exit, as the exit-title service last found it, for the facts.
+      - exit:/exit:ro
     # relay_seed for relay-config, which prints a relay its id here.
     secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
 

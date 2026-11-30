@@ -31,6 +31,11 @@ printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo tru
 # derives itself, from the key it made.
 [ -z "${HYSTERIA2_PORT:-}" ] || [ "${HYSTERIA2_CERT:-site}" != own ] ||
   printf ', "hysteria2_pin": %s' "$(str "$(hy2_pin "$DOMAIN")")"
+# The upstream's exit as the subscriptions' title shows it, its country's flag
+# and IPv4 ("<flag> 203.0.113.7", or the address alone), as the exit-title
+# service last found it through the upstream: left out until it has, and with
+# the subscription parameter off, under which it asks nothing.
+[ ! -s /exit/title ] || printf ', "exit": %s' "$(str "$(cat /exit/title)")"
 # Whole days left on the certificate Caddy serves for the domain, so the
 # authority sees a renewal failing before XHTTP, Hysteria2 and the CDN paths
 # break: the one Caddy wrote last for the domain, or the wildcard over its

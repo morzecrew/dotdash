@@ -588,6 +588,8 @@ export const en = {
         relay: 'Relay',
         server: 'Server',
         waiting: 'waiting for facts',
+        exit: (title: string) => `exit ${title}`,
+        exitHint: 'Its upstream’s exit, as the sites devices visit see it, and as its subscriptions’ title shows it',
         spare: 'Spare',
         standby: 'Standby',
         standsIn: (name: string) => `stands in for ${name}`,
