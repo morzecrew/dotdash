@@ -181,6 +181,7 @@ export const en = {
         viaLink: 'Via link',
         viaFingerprint: 'Via fingerprint',
         watches: 'Watches',
+        watchesHint: 'Each server is checked in its group, each relay in every group it serves that has a server.',
         credentials: 'Its own credential document',
         credentialsHint:
             'morzer’s credential reaching only its own prefixes, carried by its scripts in place of the manager’s. Write-only.',

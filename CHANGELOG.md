@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's facts carry its upstream's exit as its subscriptions' title shows it, the country's flag and IPv4, and the manager's Topology shows it on each server. A server with subscriptions off asks for no exit, so it shows none.
 
-- The manager's Machines has a tab per kind with columns of its own (a server's group, domain, exit, transports and certificate; a relay's state in each group, its entry and entries; a canary's target, last reading and paths), a search by name, a group filter and a "Needs attention" filter, and sorts by any column.
+- The manager's Machines has a tab per kind with columns of its own (a server's group, domain, exit, transports and certificate; a relay's state in each group, its entry and entries; a canary's targets, last reading and paths), a search by name, a group filter and a "Needs attention" filter, and sorts by any column.
 
 - A machine's page shows what its fleet row says: services, drift, last operation, backups, and its document published, applied or refused and when, with its last fetch and how often it fetches.
 
@@ -23,7 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's facts carry its exit's score from proxycheck.io: its risk from 0 to 100, its network's type and its proxy, VPN and hosting flags, asked through the upstream at a new exit and otherwise daily. The manager's Topology shows the risk beside the exit, the rest in its tooltip; `exit_score_url=none` asks nothing.
 
+- A canary in the manager watches several servers and relays, ticked in its settings: each server in its group, each relay in every group it serves that has a server, by an id of its own there. Its page shows a reading per target, and a canary from before keeps its id in its old group.
+
+- The manager reports a relay whose canaries get through in one group but fail every path in another while it says it reaches both: its leg to that group's servers is likely down.
+
 ### Changed
+
+- Breaking for canaries: the manager sends a canary one `targets` secret, a `canary/1` line per target, in place of its `dotdash_*` values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.
 
 - The manager's Devices page reads first, its edits in each device's menu: links, desktop, moving, pools, renewing and revoking, the last two asked once more. Devices ticked in a group move, join or leave pools, or are revoked in one edit, and moving says a device keeps its id but gets new links.
 
@@ -40,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two server groups may each have a device of one name, such as a `phone` in each: the manager names a device `<name>@<group>` in its pools, desktops, warnings and API, as relays do. A network kept by an earlier manager opens with every device's id kept, so no link changes.
 
 ### Fixed
+
+- One group's dead server could burn a relay for every group, as its canaries' failed readings through that group counted against it. A reading through a group the relay's own facts don't say it reaches no longer counts, and the verdicts say why.
 
 - The manager sent every pool's relay and CDN hosts to every group's servers, so a server warned of a host that no relay serving its group has. A group's servers get only the hosts its own relays and servers have.
 

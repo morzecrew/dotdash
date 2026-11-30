@@ -17,7 +17,8 @@ and canary() fill the draft's roster from it:
 - a relay: the groups its servers lines name, server_link, ipv6,
   tunnel_group, via, via_link and via_fingerprint. Its own keys, name and
   nonce stay where they are, so its relay/1 line does;
-- a canary: its id, which the servers let it in by.
+- a canary: its id, which the servers let it in by, in its one target's
+  group (it watches what its ticket names).
 
 Relays first, then servers: a server's relays come from its relays' facts,
 and its relay_flags pin relays already in the draft.
@@ -43,11 +44,7 @@ MANAGED = {
                 "subscription_key", "relay_seed", "relays", "reality_key_second", "reality_short_id_second",
                 "hysteria2_key", "hysteria2_seed")),
     "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group"), ("servers", "via")),
-    "canary": (("dotdash_server", "dotdash_address", "dotdash_port", "dotdash_xhttp_reality_port", "dotdash_kcp_port",
-                "dotdash_kcp_header", "dotdash_kcp_open", "dotdash_hysteria2_port", "dotdash_hysteria2_pin",
-                "dotdash_public_key", "dotdash_cdn_hosts", "dotdash_origin_host"),
-               ("dotdash_id", "dotdash_encryption", "dotdash_short_id", "dotdash_xhttp_path", "dotdash_kcp_seed",
-                "dotdash_cdn_xhttp_path", "dotdash_hysteria2_auth")),
+    "canary": ((), ("targets",)),
 }
 # Read beside them and kept out of the report: a relay's own name, which its
 # relay/1 line and its id on the servers carry.
@@ -331,17 +328,21 @@ def relay(r: dict, name: str, got: dict) -> tuple[dict, list[str]]:
             "via_fingerprint": _text(p.get("via_fingerprint", "")) or "chrome"}, said
 
 
-def canary(r: dict, ids: dict, name: str, got: dict, watches: str | None) -> tuple[dict, list[str]]:
-    """The canary's [[canary]], its id into ids, and what to say. A device
-    whose id is the canary's was its line on the servers: it goes, and the
-    servers name the id canary-<name> from then on."""
+def canary(r: dict, ids: dict, name: str, got: dict, watches: str | list[str] | None) -> tuple[dict, list[str]]:
+    """The canary's [[canary]], its id into ids, and what to say: the id of
+    its targets' first line (canary-config's or relay-entry's), as
+    canary-<name>, which the copy keeps as canary-<name>@<group> of its
+    target's group (app.aggregate.Copy). A device whose id is the canary's
+    was its line on the servers: it goes, and the servers name the id
+    canary-<name> from then on."""
     if not watches:
         raise Refused(f"give the ticket what {name} watches: a server or relay's name")
-    i, said = got["secrets"].get("dotdash_id", "").strip(), []
+    line = next((w for w in _words(got["secrets"].get("targets", "")) if w[0] == "canary/1" and len(w) > 8), [""] * 9)
+    i, said = line[8], []
     try:
         uuid.UUID(i)
     except ValueError:
-        raise Refused(f"{name} holds no dotdash_id: is it a dotdash canary?") from None
+        raise Refused(f"{name} holds no targets line with an id: is it a dotdash canary of 0.24 or later?") from None
     for g in r["group"]:
         for d in list(g["devices"]):
             if (k := device(d, g["name"])) not in ids or xray_id(ids[k]) != xray_id(i):

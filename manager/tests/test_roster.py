@@ -22,10 +22,31 @@ def test_groups_their_servers_and_the_relays_serving_them():
                 '[[canary]]\nname = "c"\nwatches = "r2"\n')
     assert net.group_of("tv@b") == "b" and [s.name for s in net.servers_of("b")] == ["s"] and net.servers_of("a") == []
     assert net.groups_of(net.find("r1")) == ["a", "b"] and net.groups_of(net.find("r2")) == ["b"]
-    assert net.clients_of("b") == [("tv", "tv@b"), ("canary-c", "canary-c")], "a canary is a device of its relay's first group with a server"
+    assert net.clients_of("b") == [("tv", "tv@b"), ("canary-c", "canary-c@b")], "a canary is a device of its relay's group"
     net = loads(HEAD + '[[group]]\nname = "a"\n[[group]]\nname = "b"\n[[server]]\nname = "s"\ngroup = "b"\n'
                 '[[relay]]\nname = "r1"\n[[canary]]\nname = "c"\nwatches = "r1"\n')
-    assert net.group_of(net.canary[0]) == "b"
+    assert net.targets_of(net.canary[0]) == [("r1", "b")], "not in a group with no server, which would carry it nowhere"
+    assert net.clients_of("a") == []
+
+
+def test_a_canary_checks_each_server_in_its_group_and_each_relay_in_every_group_it_serves_with_a_server():
+    """Watching a list, or a bare name as before 0.24; a device of each group
+    it checks a machine in, by an id of its own there."""
+    roster = ('[[group]]\nname = "a"\n[[group]]\nname = "b"\n[[group]]\nname = "c"\n[[server]]\nname = "a1"\ngroup = "a"\n'
+              '[[server]]\nname = "b1"\ngroup = "b"\n[[relay]]\nname = "r1"\n[[relay]]\nname = "r2"\ngroups = ["b"]\n'
+              '[[canary]]\nname = "k"\n')
+    net = loads(roster + 'watches = ["r1", "b1", "r2"]\n')
+    assert net.canary[0].watches == ["r1", "b1", "r2"]
+    assert net.targets_of(net.canary[0]) == [("r1", "a"), ("r1", "b"), ("b1", "b"), ("r2", "b")]
+    assert net.clients_of("a") == [("canary-k", "canary-k@a")] and net.clients_of("c") == []
+    assert net.clients_of("b") == [("canary-k", "canary-k@b")], "once in its group's vless_clients, however many it checks there"
+    assert loads(roster + 'watches = "b1"\n').canary[0].watches == ["b1"]
+    with pytest.raises(Refused, match="watches 'k', which is no server or relay here"):
+        loads(roster + 'watches = ["r1", "k"]\n')
+    with pytest.raises(Refused, match="watches r1 twice"):
+        loads(roster + 'watches = ["r1", "b1", "r1"]\n')
+    with pytest.raises(Refused, match="watches"):
+        loads(roster + 'watches = []\n')
 
 
 def test_two_groups_may_each_have_a_device_of_one_name():

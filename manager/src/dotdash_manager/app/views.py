@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..adapters.morzer import ExitScore
 from ..core import status
-from ..core.health import BURN_AFTER, fronts
+from ..core.health import BURN_AFTER, fronts, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
 from .aggregate import Aggregate
 
@@ -87,17 +87,16 @@ class Counted(BaseModel):
 
 
 class Reading(BaseModel):
-    """A canary's last reading, from its facts: the address it reached, each
-    path through or not and how long the ones through took, each CDN, its own
-    network's time to its control URL, what stops REALITY there (ip, sni, tls,
-    freeze, burst), UDP and IPv6 through each path, the paths frozen partway
-    (with the bytes they got) and frozen on upload, and REALITY with its hello
-    split and in a burst."""
+    """A canary's last reading of one target, from its facts: the address it
+    reached, each path through or not and how long the ones through took,
+    each CDN, what stops REALITY there (ip, sni, tls, freeze, burst), UDP and
+    IPv6 through each path, the paths frozen partway (with the bytes they
+    got) and frozen on upload, and REALITY with its hello split and in a
+    burst."""
     address: str | None = None
     paths: dict[str, bool] = {}
     latency_ms: dict[str, int] = {}
     cdn: dict[str, bool] = {}
-    direct_ms: int | None = None
     blocked_by: str | None = None
     udp: dict[str, bool] = {}
     ipv6: dict[str, bool] = {}
@@ -155,12 +154,14 @@ class MachineView(BaseModel):
     # failed 2x), a CDN in front as cdn:<name>, and whether it is burnt.
     paths: dict[str, str] = {}
     burnt: bool = False
-    # A canary's: what it watches, when its reading is from, and whether its
-    # own network reached the internet then.
-    watches: str | None = None
+    # A canary's: what it watches, when its readings are from, whether its
+    # own network reached the internet then and its time to its control URL,
+    # and each target's reading, by its key (<machine>@<group>).
+    watches: list[str] = []
     reading_at: int | None = None
     internet: bool | None = None
-    reading: Reading | None = None
+    direct_ms: int | None = None
+    readings: dict[str, Reading] = {}
     # A server's or relay's own, as Topology draws it, from its facts.
     server: "ServerNode | None" = None
     relay: "RelayNode | None" = None
@@ -210,7 +211,7 @@ def reading(f: dict) -> Reading:
     up = f.get("stalled_up")
     return Reading(address=one("address", str), paths=_typed(f.get("paths"), bool),
                    latency_ms=_typed(f.get("latency_ms"), int), cdn=_typed(f.get("cdn"), bool),
-                   direct_ms=one("direct_ms", int), blocked_by=one("blocked_by", str),
+                   blocked_by=one("blocked_by", str),
                    udp=_typed(f.get("udp"), bool), ipv6=_typed(f.get("ipv6"), bool),
                    stalled=_typed(f.get("stalled"), int),
                    stalled_up=[x for x in up if type(x) is str] if isinstance(up, list) else [],
@@ -239,6 +240,8 @@ def groups_of(net: Network, m: Machine) -> list[str]:
         return net.groups_of(m)
     if isinstance(m, Client):
         return [net.group_of(m.device)]
+    if isinstance(m, Canary):
+        return list(dict.fromkeys(g for _, g in net.targets_of(m)))
     return [net.group_of(m)]
 
 
@@ -275,9 +278,10 @@ def machines(net: Aggregate) -> list[MachineView]:
             cert_days=f.get("cert_days"),
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
             burnt=burnt,
-            watches=m.watches if isinstance(m, Canary) else None,
+            watches=m.watches if isinstance(m, Canary) else [],
             reading_at=f.get("checked_at"), internet=f.get("internet"),
-            reading=reading(f) if isinstance(m, Canary) and kept else None,
+            direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
+            readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
             server=server(roster, m, kept and f, burnt) if isinstance(m, Server) else None,
             relay=relay(roster, m, kept and f, h, o.stands) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
@@ -340,8 +344,8 @@ class Topology(BaseModel):
     groups: list[str]
     servers: list[ServerNode]
     relays: list[RelayNode]
-    # Each canary by name, and the server or relay it watches.
-    canaries: dict[str, str]
+    # Each canary by name, and the servers and relays it watches.
+    canaries: dict[str, list[str]]
     # Each client machine by name, and the device whose subscription it follows.
     clients: dict[str, str]
     pools: dict[str, list[str]]

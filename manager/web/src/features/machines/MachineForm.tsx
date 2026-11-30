@@ -13,9 +13,9 @@ type Relay = Schemas['RelaySettings']
 type Canary = Schemas['CanarySettings']
 export type Kind = 'server' | 'relay' | 'canary'
 
-/** A new machine's settings: its kind's defaults, as the service has them. */
-export const blank = (kind: Kind, watches = ''): Settings =>
-    kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches}
+/** A new machine's settings: its kind's defaults, as the service has them; a canary watching what is given. */
+export const blank = (kind: Kind, watches?: string): Settings =>
+    kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches: watches ? [watches] : []}
 
 /** The names a machine's settings can point at: the draft's groups, relays and the machines a canary may watch. */
 export type Choices = {groups: string[]; relays: string[]; watchable: string[]}
@@ -339,12 +339,12 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
 
 function CanaryFields({value, onChange, choices}: {value: Canary} & Omit<Props, 'value'>) {
     return (
-        <Choice
+        <Ticks
             label={f.watches}
-            value={value.watches || null}
+            hint={f.watchesHint}
             options={choices.watchable}
-            empty=''
-            onChange={(watches) => onChange({...value, watches: watches ?? ''})}
+            value={value.watches ?? []}
+            onChange={(watches) => onChange({...value, watches})}
         />
     )
 }

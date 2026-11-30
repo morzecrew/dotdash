@@ -61,8 +61,8 @@ EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk":
 FACTS = {"a": {"id": "inst_A", "at": NOW - 600, "facts": {"domain": "a.example.net", "https_port": 443, "cert_days": 9,
                                                             "exit": EXIT}},
          "r1": {"id": "inst_R1", "at": NOW - 1200, "facts": R1},
-         "c1": {"id": "inst_C1", "at": NOW - 1200, "facts": {"checked_at": NOW - 1800, "paths": {"reality": True},
-                                                            "internet": True}}}
+         "c1": {"id": "inst_C1", "at": NOW - 1200, "facts": {"checked_at": NOW - 1800, "internet": True, "direct_ms": 41,
+                                                            "targets": {"r1@a": {"paths": {"reality": True}}}}}}
 HEALTH = {"r1": {"fails": 0, "at": NOW - 1800, "paths": {"reality": 3, "xhttp": 0, "cdn:c.example.net": 1}}}
 AUTH = Authority(target="file:///t", key="k", identity="i")
 
@@ -102,7 +102,8 @@ def test_each_machine_with_its_release_document_health_and_canaries():
     assert r2.problems == ["no facts read: no facts yet; left out"] and r2.expires_at is None, "another installation's"
     assert (by["r3"].joined, by["r3"].health, by["r3"].document) == (False, "not joined", "none published")
     c1 = by["c1"]
-    assert (c1.groups, c1.watches, c1.document, c1.reading_at, c1.internet) == (["a"], "r1", "sync off", NOW - 1800, True)
+    assert (c1.groups, c1.watches, c1.document, c1.reading_at, c1.internet, c1.direct_ms) == (
+        ["a"], ["r1"], "sync off", NOW - 1800, True, 41), "r1 in a alone: b has no server"
     home = by["home"]
     assert (home.groups, home.document, home.document_state) == (["a"], "pending 2, last fetch unreachable", "pending")
     assert "9.9.9" not in str(views.machines(network())), "a row that doesn't verify says nothing"
@@ -126,8 +127,8 @@ def test_each_machine_with_what_its_row_and_facts_say_besides():
     assert (a.serial, a.published_at, a.sync.applied.serial, a.sync.applied.at) == (
         7, NOW - 86400, 7, at("2026-11-26T09:58:00Z"))
     assert (a.sync.fetch, a.sync.fetch_at, a.sync.interval) == ("ok", at("2026-11-26T10:05:00Z"), 120)
-    assert (a.server.domain, a.server.exit, a.relay, a.reading) == (
-        "a.example.net", "\U0001F1E9\U0001F1EA 203.0.113.7", None, None)
+    assert (a.server.domain, a.server.exit, a.relay, a.readings, a.watches) == (
+        "a.example.net", "\U0001F1E9\U0001F1EA 203.0.113.7", None, {}, [])
     assert a.warnings == ["certificate: server a: its site's certificate runs out in 9 day(s)"]
     r1 = by["r1"]
     assert (r1.sync.refused.serial, r1.sync.refused.why, r1.sync.refused.names, r1.sync.fetch) == (
@@ -136,17 +137,22 @@ def test_each_machine_with_what_its_row_and_facts_say_besides():
     assert r1.warnings == net.observed.verdicts[:2] and by["r2"].warnings == [net.observed.verdicts[1]]
     assert (by["r2"].relay.facts, by["r2"].sync.interval, by["home"].server) == (False, None, None)
     c1 = by["c1"]
-    assert (c1.reading.paths, c1.reading.latency_ms, c1.warnings) == ({"reality": True}, {}, [])
+    assert (list(c1.readings), c1.readings["r1@a"].paths, c1.readings["r1@a"].latency_ms, c1.warnings) == (
+        ["r1@a"], {"reality": True}, {}, [])
+    # A canary before 0.24: its one reading, of its first target in its old group.
+    net.observed.facts["c1"].facts = {"checked_at": NOW - 1800, "paths": {"xhttp": False}}
+    assert {k: r.paths for k, r in next(m for m in views.machines(net) if m.name == "c1").readings.items()} == {
+        "r1@a": {"xhttp": False}}
     assert by["r3"].sync is None and by["r3"].seen_at is None
 
 
 def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
     f = {"address": "203.0.113.5", "paths": {"reality": True, "xhttp": False, "mkcp": "yes"},
-         "latency_ms": {"reality": 412, "xhttp": True}, "direct_ms": 80, "blocked_by": "sni", "udp": {"reality": True},
+         "latency_ms": {"reality": 412, "xhttp": True}, "blocked_by": "sni", "udp": {"reality": True},
          "stalled": {"xhttp": 16384}, "stalled_up": ["mkcp", 3], "reality_split": True, "burst": None}
     r = views.reading(f)
-    assert (r.paths, r.latency_ms, r.direct_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
-        {"reality": True, "xhttp": False}, {"reality": 412}, 80, "sni", {"xhttp": 16384}, ["mkcp"], None)
+    assert (r.paths, r.latency_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
+        {"reality": True, "xhttp": False}, {"reality": 412}, "sni", {"xhttp": 16384}, ["mkcp"], None)
     assert views.reading({"paths": "no", "stalled_up": "x"}).model_dump()["paths"] == {}
     traffic = {"started": NOW, "devices": {"phone": 10, "laptop": 0, "relay-r1": 99, "x@a": 5}}
     assert views.counted(traffic, "started").model_dump() == {"devices": 2, "at": NOW}
@@ -193,7 +199,7 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
         {"group": "b", "state": "absent", "servers": {}, "devices": None, "list_age": None}]
     assert (r2.facts, r2.via, r2.via_link, r2.spare, r2.standing_in_for) == (False, ["r1"], "reality", True, "r9")
     assert r3.entry_host is None and [x.state for x in r3.links] == ["absent", "absent"]
-    assert (t.canaries, t.clients, t.pools) == ({"c1": "r1"}, {"home": "phone@a"}, {"p": ["phone@a", "203.0.113.5"]})
+    assert (t.canaries, t.clients, t.pools) == ({"c1": ["r1"]}, {"home": "phone@a"}, {"p": ["phone@a", "203.0.113.5"]})
     out = t.model_dump_json()
     assert not any(s in out for s in ("secretpath", "tok", '"K"', '"P"', '"S"', "0123abcd"))
     assert not t.draft

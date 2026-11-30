@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 from .. import Refused
 from ..adapters.morzer import Authority
 from ..core import keys
-from ..core.roster import Machine, Network, devices_by_name, qualify
+from ..core.roster import Machine, Network, device, devices_by_name, qualify
 from .login import Factors
 
 
@@ -58,11 +58,15 @@ class Copy(Model):
     def _qualified(cls, ids: Any, info: ValidationInfo) -> Any:
         """A device's id kept by its bare name, as before 0.23, by
         <name>@<group> where one group alone holds the name: so it keeps its
-        id, and its links."""
+        id, and its links. A canary's, canary-<name> as before 0.24, by
+        canary-<name>@<group> of the group it was a device of, its first
+        target's: so it keeps its id there, and gets new ones elsewhere."""
         if not isinstance(ids, dict) or "roster" not in info.data:
             return ids
-        where = devices_by_name(info.data["roster"].group)
-        return {qualify(where, n): i for n, i in ids.items()}
+        net = info.data["roster"]
+        where = devices_by_name(net.group)
+        canaries = {f"canary-{c.name}": device(f"canary-{c.name}", t[0][1]) for c in net.canary if (t := net.targets_of(c))}
+        return {canaries.get(n) or qualify(where, n): i for n, i in ids.items()}
 
     @model_validator(mode="after")
     def _made(self) -> "Copy":

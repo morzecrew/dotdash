@@ -266,7 +266,7 @@ def release(net: Aggregate, name: str) -> bool:
 
 
 def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str, str], group: str | None,
-              watches: str | None, credentials: str | None) -> list[str]:
+              watches: str | list[str] | None, credentials: str | None) -> list[str]:
     """A machine set up by hand into the draft, as its takeover read it
     (core.takeover), joined: a server's group, keys and devices, a relay's
     fields, a canary's id. One in the draft already keeps its place, its

@@ -96,8 +96,8 @@ def facts(net: Aggregate, reading: int = NOW, through: bool = True) -> dict:
     return {"a1": {"domain": "a1.example.net", "https_port": 443, "public_key": pbk, "encryption": "E"},
             "r1": {**RELAY, "entry_host": "203.0.113.1", "name": "r1"},
             "r2": {**RELAY, "entry_host": "203.0.113.2", "name": "r2"},
-            "c1": {"server": "www.example.net", "address": "203.0.113.1", "checked_at": reading, "internet": True,
-                   "paths": {"reality": through}}}
+            "c1": {"checked_at": reading, "internet": True, "targets": {"r1@a": {
+                "server": "www.example.net", "address": "203.0.113.1", "paths": {"reality": through}}}}}
 
 
 def keyring(kms) -> Keyring:

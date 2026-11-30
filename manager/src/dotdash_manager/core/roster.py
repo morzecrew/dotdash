@@ -8,7 +8,7 @@ import tomllib
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
 
@@ -151,10 +151,11 @@ class Relay(Target):
 
 
 class Canary(Machine):
-    """A device of one group: the group of the server it watches, or the
-    first with a server that a relay it watches serves."""
+    """A device of every group it checks a server or relay in (targets_of),
+    by an id of its own in each."""
     kind: ClassVar[str] = "canary"
-    watches: str
+    # The servers and relays it watches; a bare name, as before 0.24, is one.
+    watches: Annotated[list[Name], BeforeValidator(lambda v: [v] if isinstance(v, str) else v), Field(min_length=1)]
 
 
 class Client(Machine):
@@ -197,18 +198,20 @@ class Network(Strict):
     def find(self, name: str) -> Machine | None:
         return next((m for m in self.machines if m.name == name), None)
 
-    def group_of(self, m: Machine | str) -> str:
-        """The group of a server, a canary or a device (<name>@<group>)."""
+    def group_of(self, m: Server | str) -> str:
+        """The group of a server or a device (<name>@<group>)."""
         if isinstance(m, str):
             return m.rpartition("@")[2]
-        if isinstance(m, Canary):
-            target = self.find(m.watches)
-            if isinstance(target, Server):
-                return self.group_of(target)
-            # A group with no server would carry it nowhere, and burn the relay.
-            served = self.groups_of(target)
-            return next((g for g in served if self.servers_of(g)), served[0])
         return m.group or self.group[0].name
+
+    def targets_of(self, c: Canary) -> list[tuple[str, str]]:
+        """What a canary checks, as (machine, group), in the order it watches
+        them: a server in its group, a relay in every group it serves that has
+        a server, as one of that group's devices. A group with no server would
+        carry it nowhere, and burn the relay."""
+        return [(name, g) for name in c.watches for m in [self.find(name)]
+                for g in ([self.group_of(m)] if isinstance(m, Server) else
+                          [g for g in self.groups_of(m) if self.servers_of(g)])]
 
     def groups_of(self, r: Relay) -> list[str]:
         return r.groups if r.groups is not None else [g.name for g in self.group]
@@ -218,12 +221,14 @@ class Network(Strict):
 
     def clients_of(self, group: str) -> list[tuple[str, str]]:
         """Who a group's servers let in by vless_clients, each through its own
-        id: its devices and its canaries, each as vless_clients names it and
-        as the state's ids do (<name>@<group>, canary-<name>). Relays come in
-        by ids the servers derive (relay_seed), and go in no one's vless_clients."""
+        id: its devices and the canaries checking a machine in it, each as
+        vless_clients names it and as the state's ids do (<name>@<group>,
+        canary-<name>@<group>). Relays come in by ids the servers derive
+        (relay_seed), and go in no one's vless_clients."""
         devices = next(g.devices for g in self.group if g.name == group)
         return [*((d, device(d, group)) for d in devices),
-                *((f"canary-{c.name}",) * 2 for c in self.canary if self.group_of(c) == group)]
+                *((f"canary-{c.name}", device(f"canary-{c.name}", group)) for c in self.canary
+                  if group in (g for _, g in self.targets_of(c)))]
 
     @field_validator("desktops", "pools", "client", mode="before")
     @classmethod
@@ -299,8 +304,14 @@ class Network(Strict):
                     todo.extend(relays[v].via)
         targets = {m.name for m in [*self.server, *self.relay]}
         for c in self.canary:
-            if c.watches not in targets:
-                raise ValueError(f"canary {c.name} watches {c.watches!r}, which is no server or relay here")
+            # Itself too: a canary's name is no server's or relay's.
+            if bad := [w for w in c.watches if w not in targets]:
+                raise ValueError(f"canary {c.name} watches {bad[0]!r}, which is no server or relay here")
+            if twice := [w for w in c.watches if c.watches.count(w) > 1]:
+                raise ValueError(f"canary {c.name} watches {twice[0]} twice")
+            # The xray image's $canary refuses a targets secret of more lines.
+            if len(self.targets_of(c)) > 50:
+                raise ValueError(f"canary {c.name} checks {len(self.targets_of(c))} targets, of 50 at most: watch fewer")
         for d in self.desktops:
             if d not in self.devices:
                 raise ValueError(f"desktop {d!r} is not in a group's devices")

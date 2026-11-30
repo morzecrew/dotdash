@@ -169,17 +169,26 @@ class RelayFacts(TargetFacts):
     addresses: Addresses | None = None
 
 
-class CanaryFacts(Facts):
+class Reading(Facts):
+    """A canary's reading of one target: the name and address it was given,
+    each path through or not."""
     server: Word
     address: Word
-    checked_at: int
     paths: dict[PathName, bool]
     # Each CDN in front of a relay, by its name, which _clean checks as a host.
     cdn: dict[Word, bool] | None = None
+
+
+class CanaryFacts(Facts):
+    checked_at: int
     internet: bool | None = None
-    # The pin its Hysteria2 checks with, or none: from the release that takes
-    # it and a password from the authority, which sends them no earlier.
-    hysteria2_pin: Word | None = None
+    # Each target's reading, by its key, <machine>@<group>.
+    targets: dict[Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}@[a-z][a-z0-9]{0,15}$")], Reading] | None = None
+    # A canary before 0.24 read one target, Reading's fields at the top.
+    server: Word | None = None
+    address: Word | None = None
+    paths: dict[PathName, bool] | None = None
+    cdn: dict[Word, bool] | None = None
 
 
 SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts}

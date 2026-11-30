@@ -116,8 +116,9 @@ def pseudonym(seed: str, name: str) -> str:
 
 
 def pseudonyms(net: Network, state: dict) -> dict[str, str]:
-    """Each group's devices (<name>@<group>) and canaries by what a relay
-    counts them as in its facts, <pseudonym>@<group>."""
+    """Each group's devices (<name>@<group>) and canaries
+    (canary-<name>@<group>) by what a relay counts them as in its facts,
+    <pseudonym>@<group>, the pseudonym of their names in vless_clients."""
     return {f"{pseudonym(state['keys'][g.name]['relay_seed'], n)}@{g.name}": key
             for g in net.group for n, key in net.clients_of(g.name)}
 

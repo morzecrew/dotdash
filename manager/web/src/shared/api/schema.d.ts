@@ -962,7 +962,7 @@ export interface components {
              */
             kind: "canary";
             /** Watches */
-            watches: string;
+            watches: string[];
         };
         /** Ceremony */
         Ceremony: {
@@ -1298,13 +1298,24 @@ export interface components {
              * @default false
              */
             burnt?: boolean;
-            /** Watches */
-            watches?: string | null;
+            /**
+             * Watches
+             * @default []
+             */
+            watches?: string[];
             /** Reading At */
             reading_at?: number | null;
             /** Internet */
             internet?: boolean | null;
-            reading?: components["schemas"]["Reading"] | null;
+            /** Direct Ms */
+            direct_ms?: number | null;
+            /**
+             * Readings
+             * @default {}
+             */
+            readings?: {
+                [key: string]: components["schemas"]["Reading"];
+            };
             server?: components["schemas"]["ServerNode"] | null;
             relay?: components["schemas"]["RelayNode"] | null;
             traffic?: components["schemas"]["Counted"] | null;
@@ -1521,12 +1532,12 @@ export interface components {
         };
         /**
          * Reading
-         * @description A canary's last reading, from its facts: the address it reached, each
-         *     path through or not and how long the ones through took, each CDN, its own
-         *     network's time to its control URL, what stops REALITY there (ip, sni, tls,
-         *     freeze, burst), UDP and IPv6 through each path, the paths frozen partway
-         *     (with the bytes they got) and frozen on upload, and REALITY with its hello
-         *     split and in a burst.
+         * @description A canary's last reading of one target, from its facts: the address it
+         *     reached, each path through or not and how long the ones through took,
+         *     each CDN, what stops REALITY there (ip, sni, tls, freeze, burst), UDP and
+         *     IPv6 through each path, the paths frozen partway (with the bytes they
+         *     got) and frozen on upload, and REALITY with its hello split and in a
+         *     burst.
          */
         Reading: {
             /** Address */
@@ -1552,8 +1563,6 @@ export interface components {
             cdn?: {
                 [key: string]: boolean;
             };
-            /** Direct Ms */
-            direct_ms?: number | null;
             /** Blocked By */
             blocked_by?: string | null;
             /**
@@ -1915,7 +1924,7 @@ export interface components {
             relays: components["schemas"]["RelayNode"][];
             /** Canaries */
             canaries: {
-                [key: string]: string;
+                [key: string]: string[];
             };
             /** Clients */
             clients: {

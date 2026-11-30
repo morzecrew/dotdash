@@ -225,16 +225,21 @@ const BY_KIND: Record<Kind, Column[]> = {
         {
             id: 'watches',
             label: c.watches,
-            sort: (m) => m.watches ?? '',
+            sort: (m) => (m.watches ?? []).join(' '),
             cell: (m) =>
-                m.watches ? (
-                    <Link
-                        to='/machines/$name'
-                        params={{name: m.watches}}
-                        className='text-(--mz-primary-text) hover:underline'
-                    >
-                        {m.watches}
-                    </Link>
+                m.watches?.length ? (
+                    <span className='flex flex-wrap gap-x-2'>
+                        {m.watches.map((w) => (
+                            <Link
+                                key={w}
+                                to='/machines/$name'
+                                params={{name: w}}
+                                className='text-(--mz-primary-text) hover:underline'
+                            >
+                                {w}
+                            </Link>
+                        ))}
+                    </span>
                 ) : (
                     none
                 ),
@@ -253,25 +258,35 @@ const BY_KIND: Record<Kind, Column[]> = {
         {
             id: 'paths',
             label: c.paths,
-            sort: (m) => Object.values(m.reading?.paths ?? {}).filter((ok) => !ok).length,
+            sort: (m) =>
+                Object.values(m.readings ?? {})
+                    .flatMap((r) => Object.values(r.paths ?? {}))
+                    .filter((ok) => !ok).length,
             cell: (m) => {
-                const paths = Object.entries(m.reading?.paths ?? {})
-                return paths.length ? (
+                // A chip per target, <machine>@<group>: every path through, some, or none.
+                const readings = Object.entries(m.readings ?? {})
+                return readings.length ? (
                     <span className='flex flex-wrap gap-1'>
-                        {paths.map(([path, ok]) => (
-                            <Hint
-                                key={path}
-                                hint={`${path}: ${ok ? t.through : t.blocked}`}
-                            >
-                                <Badge
-                                    variant='soft'
-                                    tone={ok ? 'success' : 'danger'}
-                                    className='font-mono text-[11px]'
+                        {readings.map(([key, r]) => {
+                            const paths = Object.entries(r.paths ?? {})
+                            const through = paths.filter(([, ok]) => ok).length
+                            return (
+                                <Hint
+                                    key={key}
+                                    hint={paths
+                                        .map(([path, ok]) => `${path}: ${ok ? t.through : t.blocked}`)
+                                        .join(', ')}
                                 >
-                                    {path}
-                                </Badge>
-                            </Hint>
-                        ))}
+                                    <Badge
+                                        variant='soft'
+                                        tone={!through ? 'danger' : through < paths.length ? 'warning' : 'success'}
+                                        className='font-mono text-[11px]'
+                                    >
+                                        {key}
+                                    </Badge>
+                                </Hint>
+                            )
+                        })}
                     </span>
                 ) : (
                     none

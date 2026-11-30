@@ -49,9 +49,11 @@ Mbit/s:
 sudo morzer task run measure --output -- 50
 ```
 
-A canary that follows the [manager](../manager.md) tells it, before every
-fleet publish, whether each transport gets through (`facts`), and the manager
-leaves a relay its canaries can't get through out of devices' links.
+A canary that follows the [manager](../manager.md) gets its `targets` from
+it, a line for each server it watches and for each relay in every group it
+serves, and tells it, before every fleet publish, whether each transport gets
+through (`facts`); the manager leaves a relay its canaries can't get through
+out of devices' links.
 
 Getting through takes more than `probe_url`'s fetch. A network's DPI may
 freeze a connection to a hosting address abroad after its first 16-20 KB,
