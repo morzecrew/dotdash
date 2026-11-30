@@ -12,8 +12,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import Refused
-from .roster import KINDS, PRODUCTS, Machine, Network, _say
+from .. import Refused
+from ..core.roster import KINDS, PRODUCTS, Machine, Network, _say
 
 # morzer state facts runs at most this many at once: each waits on the target
 # (a bucket, a host over SSH), not on this machine.

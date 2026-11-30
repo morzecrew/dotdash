@@ -3,8 +3,8 @@ import subprocess
 import time
 
 import pytest
-from dotdash_manager.morzer import Morzer, check, to_yaml, write_roster
-from dotdash_manager.roster import loads
+from dotdash_manager.adapters.morzer import Morzer, check, to_yaml, write_roster
+from dotdash_manager.core.roster import loads
 
 HEAD = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n[[group]]\nname = "g"\n'
 RELAY = {"entry_host": "203.0.113.5", "site": "www.example.net", "public_key": "P", "short_id": "S", "encryption": "E",
@@ -84,7 +84,7 @@ def test_a_failed_read_takes_the_last_good_facts_for_a_day(tmp_path, capsys):
 
 
 def test_a_morzer_call_that_hangs_fails_in_time(tmp_path, monkeypatch):
-    from dotdash_manager import morzer
+    from dotdash_manager.adapters import morzer
 
     monkeypatch.setattr(morzer, "TIMEOUT", 0.2)
     bin_ = tmp_path / "morzer"

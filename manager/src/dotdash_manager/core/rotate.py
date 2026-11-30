@@ -15,9 +15,9 @@ keeps where it stands, as rotation = {phase, since, second}: phase "next" or
 "swapped" with second each group's second key set, "done" after finish. Pure
 but for the clock it is handed."""
 
-from . import Refused
+from .. import Refused
+from .keys import SHARED_KEYS, public_key
 from .roster import Network
-from .state import SHARED_KEYS, public_key
 
 WINDOW = 7 * 86400
 KEYS = ("reality_key", "reality_short_id")

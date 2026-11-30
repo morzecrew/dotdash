@@ -1,22 +1,17 @@
-"""What the manager made and keeps beside the roster, dotdash-state.json: each
-server group's keys, every device's id, the client machines' proxy passwords
-and what went out. Every credential in the network is in it, so it is written
-0600."""
+"""The keys and ids the manager makes: each server group's shared keys, every
+device's id, the client machines' proxy passwords, and the rules Xray and the
+servers hold them to. Render reads them from a state dict of this shape until
+the network aggregate holds them."""
 
 import base64
-import fcntl
+import copy
 import hashlib
-import json
-import os
 import secrets
-import sys
-import tempfile
 import uuid
-from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
-from . import Refused
+from .. import Refused
 from .roster import Network
 
 # Each secret a group's servers share, as its generator in bundles/server/secrets.schema.yaml makes it.
@@ -93,23 +88,15 @@ def pseudonyms(net: Network, state: dict) -> dict[str, str]:
             for g in net.group for n in net.clients_of(g.name)}
 
 
-def load(path: Path, net: Network) -> dict:
+def fill(net: Network, state: dict | None = None) -> dict:
     """The state, with whatever the roster now needs and it lacks made, and
     the ids and passwords of whoever left it dropped: one taken out and added
     again gets a new id (so new links and subscription URL) or password, and
     what leaked of the old ones lets no one in. A group's keys are kept by
     its name, and kept after it leaves the roster: one renamed gets new keys,
     and its old ones are there to name it back."""
-    state = json.loads(path.read_text()) if path.exists() else {}
+    state = copy.deepcopy(state or {})
     keys = state.setdefault("keys", {})
-    # A state from before groups holds one set of keys, the servers' then:
-    # the first group's now, and so its rotation's second key too.
-    if net.group and "reality_key" in keys:
-        keys = state["keys"] = {net.group[0].name: keys}
-        if "reality_key" in state.get("rotation", {}).get("second", {}):
-            state["rotation"]["second"] = {net.group[0].name: state["rotation"]["second"]}
-    # The relays sent via, from before a relay's document named via always.
-    state.pop("via", None)
     for g in net.group:
         for name, make in SHARED_KEYS.items():
             keys.setdefault(g.name, {}).setdefault(name, make())
@@ -124,42 +111,3 @@ def load(path: Path, net: Network) -> dict:
         passwords.setdefault(name, secrets.token_urlsafe(18))
     state.setdefault("published", {})
     return state
-
-
-def saved_ids(path: Path) -> dict[str, str]:
-    """The ids the state on disk holds: a run before this one made them, as a
-    sync does before it hands them out."""
-    return json.loads(path.read_text()).get("ids", {}) if path.exists() else {}
-
-
-def lock(path: Path) -> int:
-    """Hold <state>.lock beside the state until the process exits: one run at
-    a time reads, changes and writes the state, so a timer's sync and a rotate
-    typed meanwhile can't lose each other's changes."""
-    fd = os.open(path.with_name(f"{path.stem}.lock"), os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        print(f"waiting for another dotdash-manager run on {path}", file=sys.stderr)
-        fcntl.flock(fd, fcntl.LOCK_EX)
-    return fd
-
-
-def save(path: Path, state: dict) -> None:
-    """Written whole to a file of its own beside it (0600, as mkstemp makes
-    it), synced, then moved over it: a crash leaves the old state or the new."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w") as f:
-            json.dump(state, f, indent=1, sort_keys=True)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-    d = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(d)
-    finally:
-        os.close(d)

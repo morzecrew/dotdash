@@ -1,5 +1,5 @@
-from dotdash_manager.addresses import DAYS, WINDOW, record, seen
-from dotdash_manager.morzer import check
+from dotdash_manager.adapters.morzer import check
+from dotdash_manager.core.addresses import DAYS, WINDOW, record, seen
 
 T = 1_699_920_000  # 2023-11-14 00:00 UTC
 SAY = "if its link may have leaked, renew a and sync"

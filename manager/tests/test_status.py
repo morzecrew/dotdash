@@ -2,17 +2,12 @@
 --json (tests/fixtures, shaped by its FleetRowStatus, FleetRow, FleetSync and
 StateRow), and from what the last sync kept."""
 
-import fcntl
-import json
-import os
 import subprocess
 from pathlib import Path
 
-from dotdash_manager import cli, state
-from dotdash_manager import status as overview
-from dotdash_manager.morzer import Morzer
-from dotdash_manager.roster import loads
-from typer.testing import CliRunner
+from dotdash_manager.adapters.morzer import Morzer
+from dotdash_manager.core import status as overview
+from dotdash_manager.core.roster import loads
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = 1_800_000_000
@@ -120,39 +115,6 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     assert "  relay r2: no facts yet; via r1 (reality); spare" in out
     assert "  pool p: phone, 203.0.113.5\n  desktops: laptop\n  canary c1 watches r1\n  client home follows phone" in out
     assert not any(s in out for s in ("secretpath", "tok", "K", " P ", " S "))
-
-
-def test_wait_asks_again_until_every_document_is_applied_or_refused(tmp_path, monkeypatch):
-    (tmp_path / "network.toml").write_text('target = "file:///t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n'
-                                           '[[group]]\nname = "g"\n[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n')
-    (tmp_path / "dotdash-state.json").write_text(json.dumps({}))
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cli, "POLL", 0)
-    row = lambda serial: {"a": {"age": "1m0s ago", "stale": False, "services": 5, "running": 5, "problem": "",
-                                "version": "0.17.0", "staged": None, "facts_problem": None,
-                                "sync": {"enabled": True, "applied": {"serial": serial, "at": None}, "refused": None,
-                                         "fetch": "ok", "pending": []}}}
-    seen = iter([row(1), row(1), row(2)])
-
-    def rows(self):
-        # While it waits a sync can run: the lock is free, and the state that
-        # sync leaves is what the next look reads.
-        other = os.open(tmp_path / "dotdash-state.lock", os.O_RDWR)
-        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        state.save(tmp_path / "dotdash-state.json",
-                   {"facts": {"a": {"id": "inst_A", "at": 0, "facts": {"domain": "a.example.net", "https_port": 443}}}})
-        os.close(other)
-        return next(seen)
-
-    monkeypatch.setattr(Morzer, "rows", rows)
-    monkeypatch.setattr(Morzer, "published", lambda self: {"a": 2})
-    r = CliRunner().invoke(cli.app, ["status", "--wait"])
-    assert r.exit_code == 0, r.output
-    assert "applied 2" in r.output
-    assert "server a (g): a.example.net:443" in r.output, "the state a sync left while it waited is not read"
-    monkeypatch.setattr(Morzer, "rows", lambda self: row(1))
-    r = CliRunner().invoke(cli.app, ["status", "--wait", "--timeout", "0"])
-    assert r.exit_code == 1 and "pending 2" in r.output
 
 
 def test_each_group_a_relay_serves_has_a_state_of_its_own():

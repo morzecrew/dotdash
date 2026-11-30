@@ -1,6 +1,6 @@
-from dotdash_manager.health import BURN_AFTER, events
-from dotdash_manager.report import history, report
-from dotdash_manager.roster import loads
+from dotdash_manager.core.health import BURN_AFTER, events
+from dotdash_manager.core.report import history, report
+from dotdash_manager.core.roster import loads
 
 ROSTER = """
 target = "t"
@@ -69,7 +69,7 @@ def test_a_relays_history_and_the_fleets_median():
 
 
 def test_latency_against_the_canaries_network_and_the_servers():
-    from dotdash_manager.health import LATENCIES, record
+    from dotdash_manager.core.health import LATENCIES, record
 
     h: dict = {}
     for ms in (300, 200, 210, 220):

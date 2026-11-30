@@ -1,12 +1,11 @@
 import base64
-import json
 import subprocess
 
 import pytest
-from dotdash_manager import Refused, adopt, state
-from dotdash_manager.cli import app
-from dotdash_manager.roster import loads
-from typer.testing import CliRunner
+from dotdash_manager import Refused
+from dotdash_manager.core import adopt
+from dotdash_manager.core import keys as state
+from dotdash_manager.core.roster import loads
 
 ROSTER = ('target = "file:///t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
           '[[group]]\nname = "g"\ndevices = ["phone", "laptop"]\n[[group]]\nname = "h"\ndevices = ["tv"]\n'
@@ -78,36 +77,6 @@ def test_take_refuses_ids_xray_takes_for_one():
     keys, ids, unnamed, _ = adopt.parse(server_output(f"{PHONE} phone\n{PHONE[:14]}ffff{PHONE[18:]} laptop\n"))
     with pytest.raises(Refused, match="phone and laptop have ids that differ only in bytes 6 and 7"):
         adopt.take(st, loads(ROSTER), "g", keys, ids, unnamed)
-
-
-def test_cli_adopts_once_and_not_after_a_publish(tmp_path, monkeypatch):
-    (tmp_path / "network.toml").write_text(ROSTER)
-    monkeypatch.chdir(tmp_path)
-    # One process runs every invocation here, and a run's lock lasts as long as it.
-    monkeypatch.setattr(state, "lock", lambda path: 0)
-    run = CliRunner().invoke
-    out = server_output(f"{PHONE} phone\n")
-    r = run(app, ["adopt", "a"], input=out)
-    assert r.exit_code == 0, r.output
-    st = json.loads((tmp_path / "dotdash-state.json").read_text())
-    assert st["ids"]["phone"] == PHONE and st["keys"]["g"] == adopt.parse(out)[0]
-    assert run(app, ["adopt", "r1"], input=out).exit_code != 0
-    st["published"] = {"inst_1": {"digest": "d", "at": 1}}
-    (tmp_path / "dotdash-state.json").write_text(json.dumps(st))
-    r = run(app, ["adopt", "a"], input=server_output(f"{OLD} phone\n"))
-    assert r.exit_code != 0 and "already published" in str(r.exception)
-    assert run(app, ["adopt", "a", "--force"], input=server_output(f"{OLD} phone\n")).exit_code == 0
-    assert json.loads((tmp_path / "dotdash-state.json").read_text())["ids"]["phone"] == OLD
-
-
-def test_adopt_makes_the_state_of_a_roster_naming_the_server_joined(tmp_path, monkeypatch):
-    (tmp_path / "network.toml").write_text(ROSTER.replace('name = "a"\n', 'name = "a"\nid = "inst_A"\nkey = "RWa"\n'))
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(state, "lock", lambda path: 0)
-    out = server_output(f"{PHONE} phone\n")
-    r = CliRunner().invoke(app, ["adopt", "a"], input=out)
-    assert r.exit_code == 0, r.output
-    assert json.loads((tmp_path / "dotdash-state.json").read_text())["keys"]["g"] == adopt.parse(out)[0]
 
 
 def test_parse_takes_the_first_word_of_a_key_file_and_no_newline():
