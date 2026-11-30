@@ -581,6 +581,7 @@ export const en = {
         title: 'Topology',
         description:
             'Relays on the left, then the server groups they carry devices to, then the servers. A relay-to-group line shows the relay’s own last word on that group.',
+        draft: 'The draft, as nothing is published yet: the machines taken over or added, before the first Publish.',
         empty: 'Nothing to draw yet',
         emptyDescription: 'Relays, server groups and servers show here once the network has them.',
         group: 'Server group',

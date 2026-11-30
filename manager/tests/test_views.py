@@ -143,6 +143,12 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     assert (t.canaries, t.clients, t.pools) == ({"c1": "r1"}, {"home": "phone"}, {"p": ["phone", "203.0.113.5"]})
     out = t.model_dump_json()
     assert not any(s in out for s in ("secretpath", "tok", '"K"', '"P"', '"S"', "0123abcd"))
+    assert not t.draft
+    # Nothing published yet: the draft's machines, taken over or added, said so.
+    net = network()
+    net.live = Copy()
+    t = views.topology(net)
+    assert t.draft and t.groups == ["a", "b"] and [r.name for r in t.relays] == ["r1", "r2", "r3"]
 
 
 def test_each_group_a_relay_serves_has_a_state_of_its_own():

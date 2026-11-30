@@ -1620,6 +1620,11 @@ export interface components {
             pools: {
                 [key: string]: string[];
             };
+            /**
+             * Draft
+             * @default false
+             */
+            draft?: boolean;
         };
         /** TotpConfirm */
         TotpConfirm: {

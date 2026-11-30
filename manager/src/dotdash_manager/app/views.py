@@ -166,6 +166,9 @@ class Topology(BaseModel):
     # Each client machine by name, and the device whose subscription it follows.
     clients: dict[str, str]
     pools: dict[str, list[str]]
+    # Drawn from the draft, as nothing is published yet: the machines taken
+    # over or added, before the first Publish.
+    draft: bool = False
 
 
 def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
@@ -206,8 +209,11 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
 
 
 def topology(net: Aggregate) -> Topology:
-    """The live network, as the last round's facts and verdicts have it."""
+    """The live network, as the last round's facts and verdicts have it; the
+    draft's until the first Publish, so machines taken over show at once."""
     live, o = net.live.roster, net.observed
+    draft = not live.machines and bool(net.draft.roster.machines)
+    live = net.draft.roster if draft else live
     facts = {n: k.facts for n, k in o.facts.items()}
     burnt = lambda name: o.health.get(name, {}).get("fails", 0) >= BURN_AFTER
     return Topology(
@@ -216,7 +222,7 @@ def topology(net: Aggregate) -> Topology:
         relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
-        pools=live.pools)
+        pools=live.pools, draft=draft)
 
 
 class AuthorityView(BaseModel):

@@ -237,8 +237,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         # place while it holds a line. A server of 0.20 with 0.21 staged applies
         # the parameter now and keeps the secret for 0.21: unsetting the
         # parameter there would leave it no relays until it installs 0.21.
-        # ponytail: both until 0.22, whose servers read the secret alone; its
-        # manager then unsets the parameter.
+        # apply.documents drops the parameter again for a server whose fleet
+        # row says 0.21 or later, and unsets it there.
         if relays:
             doc["secrets"]["relays"] = relays
         texts = (("relays", relays), ("relay_flags", flags), ("pools", pools))

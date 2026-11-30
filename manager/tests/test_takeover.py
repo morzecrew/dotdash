@@ -172,6 +172,13 @@ def test_what_a_takeover_cant_keep_shows_with_its_reason():
         ("relays", "r2", "added", apply.OWNED[("parameters", "relays")]),
         ("servers", None, "changed", apply.OWNED[("parameters", "servers")])]
     assert changes["r2"] == [("ipv6", None, "changed", "a name its document manages")]
+    # Its fleet row says 0.21: it reads the secret, so the parameter isn't sent, and 0.20's still is.
+    net.observed.rows["a1"] = {"version": "0.21.0"}
+    changes = {m.name: [(c.name, c.item) for c in m.changes] for m in apply.preview(net)[0].machines}
+    assert changes["a1"] == [("servers", None)]
+    assert apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]["unset"]["parameters"][-1] == "relays"
+    net.observed.rows["a1"] = {"version": "0.20.3"}
+    assert apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]["parameters"]["relays"]
     # Without the canary taken over, its line on the server goes, and the diff says why.
     net = fleet()
     draft.remove_machine(net, "c1")

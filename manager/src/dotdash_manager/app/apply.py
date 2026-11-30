@@ -24,6 +24,7 @@ group name. Parameters show old → new.
 import copy
 import hashlib
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel
@@ -57,7 +58,8 @@ def fingerprint(value: str) -> str:
 OWNED = {
     ("parameters", "servers"): "self, then the group's other servers, by the domains their facts give",
     ("parameters", "name"): "its group",
-    ("parameters", "relays"): "sent in the parameter as well as the secret until 0.22, for a server of 0.20",
+    ("parameters", "relays"): "sent in the parameter as well as the secret to a server of 0.20, which reads the "
+                              "parameter alone, or one whose release isn't known yet",
     ("secrets", "relays"): "a line for each relay serving its group, from the relay's facts, in the draft's order: "
                            "a relay not taken over, or whose facts aren't in, has none",
     ("parameters", "relay_flags"): "each relay's standby, off= and split, as taken over or as its canaries find, "
@@ -148,7 +150,20 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
 def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split)
+    # The relays go in the parameter too only for a server that may read it
+    # alone (render): one whose fleet row says 0.21 or later reads the secret,
+    # so it gets the parameter unset, which it would read in the secret's place.
+    for s in c.roster.server:
+        if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
+            d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
     return docs, waiting, said
+
+
+def reads_relays_secret(row: dict | None) -> bool:
+    """Whether a fleet row's release (version) is 0.21 or later, which reads
+    the relays secret; False when there is no row or no version to tell."""
+    m = re.match(r"(\d+)\.(\d+)\.", (row or {}).get("version") or "")
+    return bool(m) and (int(m[1]), int(m[2])) >= (0, 21)
 
 
 def last(o: Observed, m: Machine) -> Published | None:
