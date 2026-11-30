@@ -62,10 +62,12 @@ echo "e2e: the relay r1 runs by hand beside it, in the server's relays, the serv
 # As the bundle runs it, but as root: the server's morzer, root, made the target.
 sudo docker run -d --name manager --network host --read-only --tmpfs /tmp --user 0:0 \
 	-v /rig/manager-data:/data -v /rig/state:/rig/state "${image}" >/dev/null || die "could not start the service"
+# The code is printed before uvicorn listens: wait for both.
 code=
 for _ in $(seq 120); do
-	code=$(sudo docker logs manager 2>&1 | sed -n 's/.*one-time code: //p')
-	[ -z "${code}" ] || break
+	logs=$(sudo docker logs manager 2>&1)
+	code=$(sed -n 's/.*one-time code: //p' <<<"${logs}")
+	[ -z "${code}" ] || [[ ${logs} != *"Uvicorn running"* ]] || break
 	sleep 2
 done
 [ -n "${code}" ] || die "the service printed no setup code"
@@ -153,7 +155,7 @@ call GET /api/machines | jq -e 'all(.joined and .document_state == "ok" and (.do
 	>/dev/null || die "a machine's row does not show its document applied: $(call GET /api/machines)"
 out=$("${server[@]}" task run client-config --output -- phone) && url=$(grep -m1 '^https://' <<<"${out}") ||
 	die "client-config printed no URL"
-[ "$(call GET /api/devices/phone/links | jq -r '.links[0].url')" = "${url}" ] ||
+[ "$(call GET /api/devices/phone@g/links | jq -r '.links[0].url')" = "${url}" ] ||
 	die "the service's link for phone is not the server's ${url}"
 echo "e2e: both applied theirs, with keys, device, links and lines as they were, and the next preview is empty"
 

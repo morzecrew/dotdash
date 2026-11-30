@@ -2,7 +2,7 @@ from dotdash_manager.adapters.morzer import check
 from dotdash_manager.core.addresses import DAYS, WINDOW, record, seen
 
 T = 1_699_920_000  # 2023-11-14 00:00 UTC
-SAY = "if its link may have leaked, renew a and sync"
+SAY = "if its link may have leaked, renew a@g and sync"
 
 
 def reading(at: int, devices: dict) -> dict:
@@ -12,23 +12,23 @@ def reading(at: int, devices: dict) -> dict:
 def test_three_addresses_at_once_on_one_relay_name_the_device():
     a: dict = {}
     lines = record(a, {"r1": reading(T, {"a@g": 3, "b@g": 2, "relay-x@g": 5, "canary-c@g": 4})}, T)
-    assert lines == [f"a: 3 addresses at once on relay r1 at 2023-11-14 00:00 UTC: {SAY}"], \
+    assert lines == [f"a@g: 3 addresses at once on relay r1 at 2023-11-14 00:00 UTC: {SAY}"], \
         "two is a phone; relays and canaries are left out"
     assert seen(a) == lines
 
 
 def test_a_relays_pseudonym_names_the_device_names_maps_it_to():
     a: dict = {}
-    names = {"0123456789ab@g": "a", "ba9876543210@g": "canary-c"}
+    names = {"0123456789ab@g": "a@g", "ba9876543210@g": "canary-c"}
     lines = record(a, {"r1": reading(T, {"0123456789ab@g": 3, "ba9876543210@g": 3})}, T, names)
-    assert lines == [f"a: 3 addresses at once on relay r1 at 2023-11-14 00:00 UTC: {SAY}"], "the canary left out by its name"
+    assert lines == [f"a@g: 3 addresses at once on relay r1 at 2023-11-14 00:00 UTC: {SAY}"], "the canary left out by its name"
 
 
 def test_two_relays_at_once_name_the_device():
     a: dict = {}
     lines = record(a, {"r1": reading(T, {"a@g": 1, "b@g": 1}), "r2": reading(T + WINDOW, {"a@g": 1}),
                        "r3": reading(T + 2 * WINDOW, {"b@g": 1}), "s": {"domain": "x"}}, T + 3600)
-    assert lines == [f"a: on relays r1, r2 at once at 2023-11-14 00:15 UTC: {SAY}"], \
+    assert lines == [f"a@g: on relays r1, r2 at once at 2023-11-14 00:15 UTC: {SAY}"], \
         "b's two readings are too far apart to be at once"
 
 
@@ -46,7 +46,7 @@ def test_lines_are_kept_for_days():
     a: dict = {}
     record(a, {"r1": reading(T, {"a@g": 3})}, T)
     record(a, {"r1": reading(T + 3600, {"b@g": 3})}, T + 3600)
-    assert [x.split(":")[0] for x in seen(a, since=T + 1)] == ["b"]
+    assert [x.split(":")[0] for x in seen(a, since=T + 1)] == ["b@g"]
     later = T + 3600 + DAYS * 86400
     record(a, {"r1": reading(later, {})}, later)
     assert seen(a) == []

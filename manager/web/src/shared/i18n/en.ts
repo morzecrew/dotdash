@@ -407,7 +407,8 @@ export const en = {
             'Its id is made at once, and its links come once Publish sends it and its servers apply it.',
         addGroup: 'Add group',
         name: 'Name',
-        nameHint: '1 to 32 lowercase letters, digits and dashes.',
+        nameHint:
+            '1 to 32 lowercase letters, digits and dashes, free in its group: another group may have one of the same name.',
         group: 'Server group',
         desktop: 'Desktop',
         desktopHint:

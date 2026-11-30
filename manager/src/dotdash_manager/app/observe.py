@@ -94,7 +94,7 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     o.stands, o.out = stands, sorted(out)
     # Relays count devices by pseudonym, which names maps back.
     names = keys.pseudonyms(live, net.live.state())
-    traffic.record(o.traffic, facts, now, names)
+    traffic.record(o.traffic, facts, now, names, {s.name: live.group_of(s) for s in live.server})
     # Yesterday's whole day and today's so far.
     said += traffic.unusual(o.traffic, since=traffic.day(now - 86400))
     addresses.record(o.addresses, facts, now, names)

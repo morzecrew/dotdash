@@ -19,12 +19,12 @@ devices), and render needs all of it at once.
 import json
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
 from ..adapters.morzer import Authority
 from ..core import keys
-from ..core.roster import Machine, Network
+from ..core.roster import Machine, Network, devices_by_name, qualify
 from .login import Factors
 
 
@@ -52,6 +52,17 @@ class Copy(Model):
     ids: dict[str, str] = {}
     passwords: dict[str, str] = {}
     rotation: dict[str, Any] = {}
+
+    @field_validator("ids", mode="before")
+    @classmethod
+    def _qualified(cls, ids: Any, info: ValidationInfo) -> Any:
+        """A device's id kept by its bare name, as before 0.23, by
+        <name>@<group> where one group alone holds the name: so it keeps its
+        id, and its links."""
+        if not isinstance(ids, dict) or "roster" not in info.data:
+            return ids
+        where = devices_by_name(info.data["roster"].group)
+        return {qualify(where, n): i for n, i in ids.items()}
 
     @model_validator(mode="after")
     def _made(self) -> "Copy":
@@ -160,7 +171,13 @@ class Aggregate(BaseModel):
     @classmethod
     def load(cls, data: dict) -> "Aggregate":
         """The aggregate network.sealed held. Through JSON, where strict
-        validation takes a date as its ISO string."""
+        validation takes a date as its ISO string. Each device's traffic of
+        the days before 0.23, kept by its bare name, by <name>@<group> (Copy
+        does its id likewise), so the days after it are judged against them."""
+        where = devices_by_name(data.get("live", {}).get("roster", {}).get("group", []))
+        days = data.get("observed", {}).get("traffic", {}).get("days", {})
+        for d, by in days.items():
+            days[d] = {qualify(where, n): b for n, b in by.items()}
         return cls.model_validate_json(json.dumps(data))
 
     def dump(self) -> dict:

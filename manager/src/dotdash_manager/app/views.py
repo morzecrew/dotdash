@@ -485,12 +485,16 @@ def groups(net: Aggregate) -> list[GroupView]:
 
 
 class DeviceView(BaseModel):
+    # <name>@<group>, by which the API takes it: two groups may each have a
+    # device of one name.
+    id: str
     name: str
     group: str
     desktop: bool
     pools: list[str]
-    # live: as published; added, changed (its group or desktop), renewed (a
-    # new id) or revoked: in the draft, waiting for Publish.
+    # live: as published; added, changed (its desktop), renewed (a new id) or
+    # revoked: in the draft, waiting for Publish. One moved to another group
+    # is added there, with its id, and revoked from its old one.
     state: Literal["live", "added", "changed", "renewed", "revoked"]
     # The last round's warnings naming it: unusual traffic, several addresses.
     warnings: list[str]
@@ -500,22 +504,21 @@ def devices(net: Aggregate) -> list[DeviceView]:
     """Every device in the draft, then those it revokes."""
     draft, live = net.draft, net.live
 
-    def view(r: Network, name: str, ids: dict, state: str | None = None) -> DeviceView:
+    def view(r: Network, key: str, ids: dict, state: str | None = None) -> DeviceView:
         if state is None:
-            was = (live.roster.group_of(name), name in live.roster.desktops) if name in live.roster.devices else None
-            state = ("added" if was is None else "renewed" if ids[name] != live.ids.get(name)
-                     else "changed" if was != (r.group_of(name), name in r.desktops) else "live")
-        return DeviceView(name=name, group=r.group_of(name), desktop=name in r.desktops,
-                          pools=[p for p, ms in r.pools.items() if name in ms], state=state,
-                          warnings=[v for v in net.observed.verdicts if v.startswith(f"{name}: ")])
+            state = ("added" if key not in live.roster.devices else "renewed" if ids[key] != live.ids.get(key)
+                     else "changed" if (key in live.roster.desktops) != (key in r.desktops) else "live")
+        name, _, group = key.rpartition("@")
+        return DeviceView(id=key, name=name, group=group, desktop=key in r.desktops,
+                          pools=[p for p, ms in r.pools.items() if key in ms], state=state,
+                          warnings=[v for v in net.observed.verdicts if v.startswith(f"{key}: ")])
 
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
             + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices if d not in draft.roster.devices])
 
 
 class PoolHost(BaseModel):
-    """A host the servers' pools parameter takes as a member, beside device
-    names: a relay's (its relay/1 line's host), or a CDN's in front of a relay
+    """A host the servers' pools parameter takes as a member, beside devices: a relay's (its relay/1 line's host), or a CDN's in front of a relay
     (its cdn_hosts and origin hosts) or of a server (its cdn_hosts)."""
     host: str
     kind: Literal["relay", "cdn"]

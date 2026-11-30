@@ -42,7 +42,8 @@ function useMembers() {
     const devices = useSuspenseQuery(devicesQuery).data.filter((d) => d.state !== 'revoked')
     const hosts = useSuspenseQuery(poolHostsQuery).data
     const byHost = new Map(hosts.map((h) => [h.host, h]))
-    const isDevice = new Set(devices.map((d) => d.name))
+    // Pools name a device by its id, <name>@<group>: two groups may each have one of a name.
+    const isDevice = new Set(devices.map((d) => d.id))
     return {devices, hosts, byHost, isDevice}
 }
 
@@ -299,10 +300,10 @@ function PoolEditor({name, pools, known, onClose}: EditorProps) {
                                             <CheckList label={g.name}>
                                                 {mine.map((d) => (
                                                     <CheckChoice
-                                                        key={d.name}
+                                                        key={d.id}
                                                         label={d.name}
                                                         hint={d.desktop ? en.devices.desktop : undefined}
-                                                        {...pick(d.name)}
+                                                        {...pick(d.id)}
                                                     />
                                                 ))}
                                             </CheckList>

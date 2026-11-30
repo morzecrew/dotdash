@@ -8,7 +8,7 @@ import tomllib
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
 
@@ -34,7 +34,9 @@ GroupName = Annotated[str, _matching(r"[a-z][a-z0-9]{0,15}", "not 1 to 16 lowerc
 RelayName = Annotated[str, _matching(r"[a-z0-9][a-z0-9-]{0,23}", "not 1 to 24 lowercase letters, digits and dashes")]
 InstallationId = Annotated[str, _matching(r"(inst|op)_[0-9A-Za-z]+", "not an installation id (inst_…)")]
 SigningKey = Annotated[str, _matching(r"[A-Za-z0-9+/]+=*", "not a minisign public key (its single base64 line)")]
-Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a device name or a host")]
+Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a host")]
+# What a pool takes: a device (<name>@<group>), a relay's host or a CDN's.
+Member = Annotated[str, _matching(r"[A-Za-z0-9.:-]+(@[a-z][a-z0-9]{0,15})?", "not a device (<name>@<group>) or a host")]
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
 OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
                                    "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
@@ -72,9 +74,35 @@ class Target(Machine):
 
 class Group(Strict):
     """Servers sharing keys, and the devices they let in: each group has keys,
-    a relay_seed and an exit of its own, and its devices reach no other's."""
+    a relay_seed and an exit of its own, and its devices reach no other's.
+    A device's name is its own within its group alone: elsewhere the roster
+    and the state name it <name>@<group> (device)."""
     name: GroupName
     devices: list[Name] = []
+
+
+def device(name: str, group: str) -> str:
+    """A device as the roster's desktops, pools and clients, and the state's
+    ids, name it: two groups may each have a phone, as relays tell them apart
+    the same way (<pseudonym>@<group>)."""
+    return f"{name}@{group}"
+
+
+def qualify(where: dict[str, list[str]], name: str) -> str:
+    """A bare device name, as the manager before 0.23 wrote one, as device()
+    names it, where one group alone (where: groups by device name) holds it;
+    anything else as it is."""
+    return device(name, where[name][0]) if "@" not in name and len(where.get(name, ())) == 1 else name
+
+
+def devices_by_name(groups: list) -> dict[str, list[str]]:
+    """The groups holding each device name, of groups as dicts or Groups."""
+    where: dict[str, list[str]] = {}
+    for g in groups:
+        g = g if isinstance(g, dict) else g.model_dump()
+        for d in g.get("devices", []):
+            where.setdefault(d, []).append(g["name"])
+    return where
 
 
 class Server(Target):
@@ -131,6 +159,7 @@ class Canary(Machine):
 
 class Client(Machine):
     kind: ClassVar[str] = "client"
+    # The device it follows, <name>@<group>.
     device: str
 
 
@@ -145,12 +174,12 @@ class Network(Strict):
     subscription_refresh: Annotated[int, Field(ge=1, le=24)] | None = None
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
-    desktops: list[Name] = []
+    desktops: list[str] = []
     # The XHTTP extra a CDN or gateway in front asks for, by its host: every
     # server's cdn_extra. None leaves each server's own: one released before
     # cdn_extra refuses it.
     cdn_extra: dict[Host, dict[str, Any]] | None = None
-    pools: dict[Name, list[Host]] = {}
+    pools: dict[Name, list[Member]] = {}
     server: list[Server] = []
     relay: list[Relay] = []
     canary: list[Canary] = []
@@ -162,15 +191,16 @@ class Network(Strict):
 
     @property
     def devices(self) -> list[str]:
-        return [d for g in self.group for d in g.devices]
+        """Every group's devices, as device() names them."""
+        return [device(d, g.name) for g in self.group for d in g.devices]
 
     def find(self, name: str) -> Machine | None:
         return next((m for m in self.machines if m.name == name), None)
 
     def group_of(self, m: Machine | str) -> str:
-        """The group of a server, a canary or a device (by name)."""
+        """The group of a server, a canary or a device (<name>@<group>)."""
         if isinstance(m, str):
-            return next(g.name for g in self.group if m in g.devices)
+            return m.rpartition("@")[2]
         if isinstance(m, Canary):
             target = self.find(m.watches)
             if isinstance(target, Server):
@@ -186,12 +216,31 @@ class Network(Strict):
     def servers_of(self, group: str) -> list[Server]:
         return [s for s in self.server if self.group_of(s) == group]
 
-    def clients_of(self, group: str) -> list[str]:
-        """Who a group's servers let in by vless_clients: its devices and its
-        canaries, each through its own id. Relays come in by ids the servers
-        derive (relay_seed), and go in no one's vless_clients."""
+    def clients_of(self, group: str) -> list[tuple[str, str]]:
+        """Who a group's servers let in by vless_clients, each through its own
+        id: its devices and its canaries, each as vless_clients names it and
+        as the state's ids do (<name>@<group>, canary-<name>). Relays come in
+        by ids the servers derive (relay_seed), and go in no one's vless_clients."""
         devices = next(g.devices for g in self.group if g.name == group)
-        return [*devices, *(f"canary-{c.name}" for c in self.canary if self.group_of(c) == group)]
+        return [*((d, device(d, group)) for d in devices),
+                *((f"canary-{c.name}",) * 2 for c in self.canary if self.group_of(c) == group)]
+
+    @field_validator("desktops", "pools", "client", mode="before")
+    @classmethod
+    def _qualified(cls, value: Any, info: ValidationInfo) -> Any:
+        """Desktops, pools and clients naming a device by its bare name, as
+        before 0.23, name it <name>@<group> where one group alone holds it.
+        By field, after group: a model's before validator would read the rest
+        as Python, where strict takes no date as its ISO string."""
+        where = devices_by_name(info.data.get("group", []))
+        q = lambda name: qualify(where, name) if isinstance(name, str) else name
+        if isinstance(value, list) and info.field_name == "desktops":
+            return [q(d) for d in value]
+        if isinstance(value, dict):
+            return {p: [q(m) for m in ms] if isinstance(ms, list) else ms for p, ms in value.items()}
+        if isinstance(value, list):
+            return [{**c, "device": q(c.get("device"))} if isinstance(c, dict) else c for c in value]
+        return value
 
     @model_validator(mode="after")
     def _references(self) -> "Network":
@@ -213,12 +262,14 @@ class Network(Strict):
         groups = [g.name for g in self.group]
         if len(set(groups)) < len(groups):
             raise ValueError("two [[group]]s have one name")
-        # A device's id is its own, so it is in one group: one in two would be
-        # dropped from both by every relay serving them.
-        for d in self.devices:
-            if d in names or d.startswith(("relay-", "canary-")):
-                raise ValueError(f"device {d!r} is not a free name, or in two groups (relay- and canary- are the manager's)")
-            names.add(d)
+        # A name twice in one group would be one line twice in vless_clients;
+        # in two groups, two devices, each with its own id.
+        for g in self.group:
+            for d in g.devices:
+                if d in names or d.startswith(("relay-", "canary-")):
+                    raise ValueError(f"device {d!r} is a machine's name, or starts as the manager's own (relay-, canary-)")
+            if len(set(g.devices)) < len(g.devices):
+                raise ValueError(f"group {g.name} lists a device twice")
         for s in self.server:
             if s.group is None and len(groups) != 1:
                 raise ValueError(f"server {s.name} names no group, and the roster has {len(groups)}: give it group = ...")

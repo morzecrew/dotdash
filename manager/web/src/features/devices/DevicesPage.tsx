@@ -88,7 +88,7 @@ export function DevicesPage() {
     const [links, setLinks] = useState<Links | null>(null)
     const stepUp = useStepUp()
     const showLinks = useMutation({
-        mutationFn: (name: string) => stepUp(() => deviceLinks(name)),
+        mutationFn: (id: string) => stepUp(() => deviceLinks(id)),
         onSuccess: setLinks,
         onError: notifyError,
     })
@@ -151,7 +151,7 @@ export function DevicesPage() {
                                 selected={selected}
                                 onSelect={setSelected}
                                 onAction={setAction}
-                                onLinks={(name) => showLinks.mutate(name)}
+                                onLinks={(id) => showLinks.mutate(id)}
                                 canMove={groups.length > 1}
                                 pools={Object.keys(pools)}
                             />
@@ -165,7 +165,7 @@ export function DevicesPage() {
                 {...context}
                 action={action}
                 onClose={() => setAction(null)}
-                onDone={(names) => setSelected((was) => was.filter((n) => !names.includes(n)))}
+                onDone={(ids) => setSelected((was) => was.filter((n) => !ids.includes(n)))}
             />
             <LinksDialog
                 links={links}
@@ -181,7 +181,7 @@ type GroupProps = {
     selected: string[]
     onSelect: (selected: string[]) => void
     onAction: (action: Action) => void
-    onLinks: (name: string) => void
+    onLinks: (id: string) => void
     canMove: boolean
     pools: string[]
 }
@@ -217,11 +217,11 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
         onSuccess: () => draftChanged(queryClient),
         onError: notifyError,
     })
-    const selectable = devices.filter((d) => d.state !== 'revoked').map((d) => d.name)
+    const selectable = devices.filter((d) => d.state !== 'revoked').map((d) => d.id)
     const mine = selectable.filter((n) => selected.includes(n))
     const others = selected.filter((n) => !selectable.includes(n))
     const all = mine.length > 0 && mine.length === selectable.length
-    const theirPools = pools.filter((p) => devices.some((d) => mine.includes(d.name) && d.pools.includes(p)))
+    const theirPools = pools.filter((p) => devices.some((d) => mine.includes(d.id) && d.pools.includes(p)))
     return (
         <Card
             role='region'
@@ -277,7 +277,7 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                         size='sm'
                         variant='secondary'
                         disabled={!canMove}
-                        onClick={() => onAction({kind: 'move', names: mine, from: group.name})}
+                        onClick={() => onAction({kind: 'move', ids: mine, from: group.name})}
                     >
                         <ArrowRightLeft />
                         {t.bulk.move}
@@ -286,7 +286,7 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                         size='sm'
                         variant='secondary'
                         disabled={!pools.length}
-                        onClick={() => onAction({kind: 'join', names: mine})}
+                        onClick={() => onAction({kind: 'join', ids: mine})}
                     >
                         <Layers />
                         {t.bulk.join}
@@ -295,7 +295,7 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                         size='sm'
                         variant='secondary'
                         disabled={!theirPools.length}
-                        onClick={() => onAction({kind: 'leave', names: mine, pools: theirPools})}
+                        onClick={() => onAction({kind: 'leave', ids: mine, pools: theirPools})}
                     >
                         {t.bulk.leave}
                     </Button>
@@ -303,7 +303,7 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                         size='sm'
                         variant='ghost'
                         tone='danger'
-                        onClick={() => onAction({kind: 'revoke', names: mine})}
+                        onClick={() => onAction({kind: 'revoke', ids: mine})}
                     >
                         <Trash2 />
                         {t.bulk.revoke}
@@ -345,14 +345,14 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                     <TableBody>
                         {devices.map((d) => (
                             <DeviceRow
-                                key={d.name}
+                                key={d.id}
                                 device={d}
-                                checked={mine.includes(d.name)}
+                                checked={mine.includes(d.id)}
                                 onCheck={(on) =>
-                                    onSelect(on ? [...selected, d.name] : selected.filter((n) => n !== d.name))
+                                    onSelect(on ? [...selected, d.id] : selected.filter((n) => n !== d.id))
                                 }
                                 onAction={onAction}
-                                onLinks={() => onLinks(d.name)}
+                                onLinks={() => onLinks(d.id)}
                                 canMove={canMove}
                             />
                         ))}
@@ -462,7 +462,7 @@ function DeviceRow({device: d, checked, onCheck, onAction, onLinks, canMove}: Ro
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 disabled={!canMove}
-                                onSelect={() => onAction({kind: 'move', names: [d.name], from: d.group})}
+                                onSelect={() => onAction({kind: 'move', ids: [d.id], from: d.group})}
                             >
                                 <ArrowRightLeft />
                                 {t.move}
@@ -478,7 +478,7 @@ function DeviceRow({device: d, checked, onCheck, onAction, onLinks, canMove}: Ro
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 variant='destructive'
-                                onSelect={() => onAction({kind: 'revoke', names: [d.name]})}
+                                onSelect={() => onAction({kind: 'revoke', ids: [d.id]})}
                             >
                                 <Trash2 />
                                 {t.revoke}

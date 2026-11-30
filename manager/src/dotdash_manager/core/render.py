@@ -191,7 +191,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     waiting += more
 
     def vless(group: str) -> str:
-        return "\n".join(f"{ids[n]} {n}" + (" desktop" if n in net.desktops else "") for n in net.clients_of(group))
+        return "\n".join(f"{ids[key]} {n}" + (" desktop" if key in net.desktops else "")
+                         for n, key in net.clients_of(group))
 
     def flags_of(r) -> str | None:
         # What its canaries find, and the roster's own off= and split beside
@@ -213,18 +214,20 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         listed = [r for r in net.relay if r.name in lines and g in net.groups_of(r)]
         relays = "\n".join(lines[r.name] for r in listed)
         flags = "\n".join(line for r in listed if (line := flags_of(r)))
-        # Another group's devices are no members here, and the server would
-        # warn of each; a pool left with hosts alone keeps them from this
-        # group's devices, as the roster says. Likewise the hosts of relays
-        # that don't serve this group, and other groups' servers' cdn_hosts,
-        # which no line here names.
+        # This group's devices by their names in vless_clients. Another
+        # group's are no members here, and the server would warn of each; a
+        # pool left with hosts alone keeps them from this group's devices, as
+        # the roster says. Likewise the hosts of relays that don't serve this
+        # group, and other groups' servers' cdn_hosts, which no line here names.
         here = {h for r in listed for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
         here |= {h for o in net.servers_of(g) for h in o.cdn_hosts}
         elsewhere = {h for r in net.relay if r.name in facts and g not in net.groups_of(r)
                      for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
         elsewhere |= {h for o in net.server if net.group_of(o) != g for h in o.cdn_hosts}
-        theirs = set(net.devices) - set(net.clients_of(g)) | (elsewhere - here)
-        pools = "\n".join(f"{p} {' '.join(ms)}" for p, kept in pools_kept.items() if (ms := [m for m in kept if m not in theirs]))
+        mine = {key: n for n, key in net.clients_of(g)}
+        theirs = set(net.devices) - set(mine) | (elsewhere - here)
+        pools = "\n".join(f"{p} {' '.join(ms)}" for p, kept in pools_kept.items()
+                          if (ms := [mine.get(m, m) for m in kept if m not in theirs]))
         doc = {
             "parameters": {
                 "servers": ",".join(["self", *others]),

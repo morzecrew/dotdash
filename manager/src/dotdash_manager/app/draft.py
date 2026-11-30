@@ -17,7 +17,7 @@ from forze.base.exceptions import exc
 from pydantic import ValidationError
 
 from ..core import keys, takeover
-from ..core.roster import KINDS, Network, _say
+from ..core.roster import KINDS, Network, _say, device
 from .aggregate import Aggregate, Copy
 
 Roster = dict[str, Any]
@@ -56,12 +56,13 @@ def _group(roster: Roster, name: str) -> dict:
     return found
 
 
-def _device(roster: Roster, name: str) -> dict:
-    """The group whose devices name it."""
-    found = next((g for g in roster["group"] if name in g["devices"]), None)
+def _device(roster: Roster, key: str) -> tuple[str, dict]:
+    """A device's name, and the group whose devices name it, by <name>@<group>."""
+    name, _, group = key.rpartition("@")
+    found = next((g for g in roster["group"] if g["name"] == group and name in g["devices"]), None)
     if found is None:
-        raise exc.not_found(f"No device {name} in the draft", code="manager.no_device")
-    return found
+        raise exc.not_found(f"No device {key} in the draft", code="manager.no_device")
+    return name, found
 
 
 def add_group(net: Aggregate, name: str) -> bool:
@@ -95,64 +96,88 @@ def _pool(roster: Roster, name: str) -> list[str]:
 
 
 def add_device(net: Aggregate, name: str, group: str | None, desktop: bool, pools: Sequence[str] = ()) -> bool:
+    """The device, named <name>@<group> from then on: its name need be free
+    in its group alone. group: unset, the draft's only one."""
     def edit(r: Roster) -> None:
-        if any(name in g["devices"] for g in r["group"]):
-            raise exc.conflict(f"A device {name} is in the draft already", code="manager.taken")
         if group is None and len(r["group"]) != 1:
             raise exc.validation(f"Name the device's group: the draft has {len(r['group'])}", code="manager.invalid")
-        (r["group"][0] if group is None else _group(r, group))["devices"].append(name)
+        g = r["group"][0] if group is None else _group(r, group)
+        if name in g["devices"]:
+            raise exc.conflict(f"A device {name} is in {g['name']} already", code="manager.taken")
+        g["devices"].append(name)
         if desktop:
-            r["desktops"].append(name)
+            r["desktops"].append(device(name, g["name"]))
         for p in pools:
-            _pool(r, p).append(name)
+            _pool(r, p).append(device(name, g["name"]))
 
     return change(net, edit)
 
 
-def edit_devices(net: Aggregate, names: Sequence[str], group: str | None = None, desktop: bool | None = None,
+def edit_devices(net: Aggregate, devices: Sequence[str], group: str | None = None, desktop: bool | None = None,
                  join: Sequence[str] = (), leave: Sequence[str] = ()) -> bool:
-    """Moves devices to another group, where each keeps its id but gets new
-    links and a new subscription URL (that group's servers, keys and
-    subscription_key make them), its old ones letting no one in once
-    published; turns their desktop on or off; puts them in pools (join) and
-    takes them out of others (leave). Every device or none."""
+    """Moves devices (<name>@<group>) to another group, where each is
+    <name>@<that group> and keeps its id, but gets new links and a new
+    subscription URL (that group's servers, keys and subscription_key make
+    them), its old ones letting no one in once published; its desktop, pools
+    and client machines go with it. Turns their desktop on or off; puts them
+    in pools (join) and takes them out of others (leave). Every device or none."""
+    ids = dict(net.draft.ids)
+    for key in devices if group is not None else ():
+        if key.rpartition("@")[2] != group and key in ids:
+            ids[device(key.rpartition("@")[0], group)] = ids[key]
+
     def edit(r: Roster) -> None:
-        for name in names:
-            was = _device(r, name)
+        for key in devices:
+            name, was = _device(r, key)
             if group is not None and group != was["name"]:
-                _group(r, group)["devices"].append(name)
+                to = _group(r, group)
+                if name in to["devices"]:
+                    raise exc.conflict(f"A device {name} is in {group} already", code="manager.taken")
+                to["devices"].append(name)
                 was["devices"].remove(name)
-            if desktop is not None and desktop != (name in r["desktops"]):
-                r["desktops"] = [d for d in r["desktops"] if d != name] + ([name] if desktop else [])
+                key = _rename(r, key, device(name, group))
+            if desktop is not None and desktop != (key in r["desktops"]):
+                r["desktops"] = [d for d in r["desktops"] if d != key] + ([key] if desktop else [])
             for p in join:
-                if name not in (members := _pool(r, p)):
-                    members.append(name)
+                if key not in (members := _pool(r, p)):
+                    members.append(key)
             for p in leave:
-                if name in (members := _pool(r, p)):
-                    members.remove(name)
+                if key in (members := _pool(r, p)):
+                    members.remove(key)
 
-    return change(net, edit)
+    return change(net, edit, ids)
 
 
-def revoke_devices(net: Aggregate, names: Sequence[str]) -> bool:
+def _rename(r: Roster, old: str, new: str) -> str:
+    """A device's desktop, pools and client machines, moved from old to new."""
+    r["desktops"] = [new if d == old else d for d in r["desktops"]]
+    r["pools"] = {p: [new if m == old else m for m in ms] for p, ms in r["pools"].items()}
+    for c in r["client"]:
+        if c["device"] == old:
+            c["device"] = new
+    return new
+
+
+def revoke_devices(net: Aggregate, devices: Sequence[str]) -> bool:
     """Out of their group, the desktops and every pool: their ids go, so added
     back later they get new links. Every device or none."""
     def edit(r: Roster) -> None:
-        gone = set(names)
-        for name in gone:
-            _device(r, name)["devices"].remove(name)
+        gone = set(devices)
+        for key in gone:
+            name, g = _device(r, key)
+            g["devices"].remove(name)
         r["desktops"] = [d for d in r["desktops"] if d not in gone]
         r["pools"] = {p: [m for m in ms if m not in gone] for p, ms in r["pools"].items()}
 
     return change(net, edit)
 
 
-def renew_device(net: Aggregate, name: str) -> bool:
+def renew_device(net: Aggregate, key: str) -> bool:
     """A new id for a device whose link leaked: new links and subscription URL
     once published, and its old ones let no one in once every server and relay
     applied it. Unlike any id live or in the draft, to Xray."""
-    _device(net.draft.roster.model_dump(), name)
-    return change(net, lambda r: None, {**net.draft.ids, name: keys.new_id({**net.live.ids, **net.draft.ids})})
+    _device(net.draft.roster.model_dump(), key)
+    return change(net, lambda r: None, {**net.draft.ids, key: keys.new_id({**net.live.ids, **net.draft.ids})})
 
 
 def set_pools(net: Aggregate, pools: dict[str, list[str]]) -> bool:

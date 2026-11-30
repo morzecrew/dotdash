@@ -193,7 +193,7 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
         {"group": "b", "state": "absent", "servers": {}, "devices": None, "list_age": None}]
     assert (r2.facts, r2.via, r2.via_link, r2.spare, r2.standing_in_for) == (False, ["r1"], "reality", True, "r9")
     assert r3.entry_host is None and [x.state for x in r3.links] == ["absent", "absent"]
-    assert (t.canaries, t.clients, t.pools) == ({"c1": "r1"}, {"home": "phone"}, {"p": ["phone", "203.0.113.5"]})
+    assert (t.canaries, t.clients, t.pools) == ({"c1": "r1"}, {"home": "phone@a"}, {"p": ["phone@a", "203.0.113.5"]})
     out = t.model_dump_json()
     assert not any(s in out for s in ("secretpath", "tok", '"K"', '"P"', '"S"', "0123abcd"))
     assert not t.draft

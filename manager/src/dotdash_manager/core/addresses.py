@@ -35,8 +35,7 @@ def record(a: dict, facts: dict, now: int, names: dict[str, str] | None = None) 
     on: dict[str, dict[str, int]] = {}
     for n, r in read.items():
         for key, k in r["devices"].items():
-            # A device's name holds no @, and is unique across groups.
-            d = (names or {}).get(key) or key.split("@")[0]
+            d = (names or {}).get(key, key)
             if k > 0 and not d.startswith(("relay-", "canary-")):
                 on.setdefault(d, {})[n] = k
     lines = []

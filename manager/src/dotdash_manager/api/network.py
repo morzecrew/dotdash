@@ -27,6 +27,7 @@ from ..adapters.morzer import Authority
 from ..app import apply, draft, views
 from ..app.aggregate import Aggregate
 from ..core import keys
+from ..core.roster import device
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome
 from .auth import require_recent_auth
@@ -201,7 +202,8 @@ class NewDevice(BaseModel):
 
 
 class DeviceEdit(BaseModel):
-    # The group it moves to: it keeps its id, but gets new links and a new subscription URL.
+    # The group it moves to, where it is <name>@<group> and keeps its id, but
+    # gets new links and a new subscription URL.
     group: str | None = None
     desktop: bool | None = None
     # Pools it joins, and pools it leaves.
@@ -210,16 +212,20 @@ class DeviceEdit(BaseModel):
 
 
 class DevicesEdit(DeviceEdit):
-    """One edit to several devices, made to every one or refused whole."""
-    names: list[str] = Field(min_length=1)
+    """One edit to several devices (<name>@<group>), made to every one or refused whole."""
+    devices: list[str] = Field(min_length=1)
 
 
-class DeviceNames(BaseModel):
-    names: list[str] = Field(min_length=1)
+class Devices(BaseModel):
+    # Each <name>@<group>.
+    devices: list[str] = Field(min_length=1)
 
 
-def device(net: Aggregate, name: str) -> views.DeviceView:
-    return next(d for d in views.devices(net) if d.name == name)
+def found(net: Aggregate, wanted: list[str], group: str | None = None) -> list[views.DeviceView]:
+    """The devices, by <name>@<group>, as they are after an edit that moved
+    them to group, if it did."""
+    after = [k if group is None else device(k.rpartition("@")[0], group) for k in wanted]
+    return [d for d in views.devices(net) if d.id in after]
 
 
 @router.get("/devices")
@@ -231,37 +237,38 @@ def list_devices(request: Request) -> list[views.DeviceView]:
 async def add_device(body: NewDevice, request: Request) -> views.DeviceView:
     """A device, with its id made at once."""
     net = await edit(request, lambda n: draft.add_device(n, body.name, body.group, body.desktop, body.pools))
-    return device(net, body.name)
+    return found(net, [device(body.name, body.group or net.draft.roster.group[0].name)])[0]
 
 
 @router.patch("/devices")
 async def edit_devices(body: DevicesEdit, request: Request) -> list[views.DeviceView]:
     """Moves devices, or puts them in pools and takes them out, in one edit."""
-    net = await edit(request, lambda n: draft.edit_devices(n, body.names, body.group, body.desktop, body.join, body.leave))
-    return [d for d in views.devices(net) if d.name in body.names]
+    net = await edit(request, lambda n: draft.edit_devices(n, body.devices, body.group, body.desktop, body.join,
+                                                           body.leave))
+    return found(net, body.devices, body.group)
 
 
 @router.post("/devices/revoke", status_code=204)
-async def revoke_devices(body: DeviceNames, request: Request) -> None:
+async def revoke_devices(body: Devices, request: Request) -> None:
     """Revokes devices in one edit."""
-    await edit(request, lambda n: draft.revoke_devices(n, body.names))
+    await edit(request, lambda n: draft.revoke_devices(n, body.devices))
 
 
-@router.patch("/devices/{name}")
-async def edit_device(name: str, body: DeviceEdit, request: Request) -> views.DeviceView:
-    return device(await edit(request, lambda n: draft.edit_devices(n, [name], body.group, body.desktop, body.join,
-                                                                   body.leave)), name)
+@router.patch("/devices/{key}")
+async def edit_device(key: str, body: DeviceEdit, request: Request) -> views.DeviceView:
+    net = await edit(request, lambda n: draft.edit_devices(n, [key], body.group, body.desktop, body.join, body.leave))
+    return found(net, [key], body.group)[0]
 
 
-@router.delete("/devices/{name}", status_code=204)
-async def revoke_device(name: str, request: Request) -> None:
-    await edit(request, lambda n: draft.revoke_devices(n, [name]))
+@router.delete("/devices/{key}", status_code=204)
+async def revoke_device(key: str, request: Request) -> None:
+    await edit(request, lambda n: draft.revoke_devices(n, [key]))
 
 
-@router.post("/devices/{name}/renew")
-async def renew_device(name: str, request: Request) -> views.DeviceView:
+@router.post("/devices/{key}/renew")
+async def renew_device(key: str, request: Request) -> views.DeviceView:
     """A new id, for a device whose link leaked."""
-    return device(await edit(request, lambda n: draft.renew_device(n, name)), name)
+    return found(await edit(request, lambda n: draft.renew_device(n, key)), [key])[0]
 
 
 class Link(BaseModel):
@@ -273,6 +280,7 @@ class Link(BaseModel):
 
 
 class Links(BaseModel):
+    # <name>@<group>.
     device: str
     links: list[Link]
     # What the draft changes of the device, waiting for Publish.
@@ -286,20 +294,19 @@ def qr(url: str) -> str:
     return out.getvalue().decode()
 
 
-@router.get("/devices/{name}/links", dependencies=recent)
-def device_links(name: str, request: Request) -> Links:
+@router.get("/devices/{key}/links", dependencies=recent)
+def device_links(key: str, request: Request) -> Links:
     """A device's subscription URLs as live's servers serve them: its
     credentials, shown here and kept nowhere."""
     net = network_of(request)
-    found = next((d for d in views.devices(net) if d.name == name), None)
-    if found is None:
-        raise exc.not_found(f"No device {name}", code="manager.no_device")
+    if not (got := found(net, [key])):
+        raise exc.not_found(f"No device {key}", code="manager.no_device")
     try:
-        urls = apply.links(net, name)
+        urls = apply.links(net, key)
     except ValueError as e:
         raise exc.conflict(str(e), code="manager.no_links") from None
-    return Links(device=name, links=[Link(url=u, relay=r, qr=qr(u)) for u, r in urls],
-                 pending=None if found.state == "live" else f"{found.state} in the draft: Publish to change its links")
+    return Links(device=key, links=[Link(url=u, relay=r, qr=qr(u)) for u, r in urls],
+                 pending=None if got[0].state == "live" else f"{got[0].state} in the draft: Publish to change its links")
 
 
 @router.get("/pools")
@@ -309,7 +316,7 @@ def get_pools(request: Request) -> dict[str, list[str]]:
 
 @router.put("/pools")
 async def put_pools(body: dict[str, list[str]], request: Request) -> dict[str, list[str]]:
-    """Every pool, member by member (device names, relay hosts and CDN hosts), to the draft."""
+    """Every pool, member by member (devices as <name>@<group>, relay hosts and CDN hosts), to the draft."""
     return (await edit(request, lambda n: draft.set_pools(n, body))).draft.roster.pools
 
 
