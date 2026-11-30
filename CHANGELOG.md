@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's facts carry its upstream's exit as its subscriptions' title shows it, the country's flag and IPv4, and the manager's Topology shows it on each server. A server with subscriptions off asks for no exit, so it shows none.
 
+### Changed
+
+- The manager's Devices page reads first, its edits in each device's menu: links, desktop, moving, pools, renewing and revoking, the last two asked once more. Devices ticked in a group move, join or leave pools, or are revoked in one edit, and moving says a device keeps its id but gets new links.
+
+- The manager's pools are cards of their devices and hosts, whose members are picked, never typed: devices by group, each relay's own host and CDNs from its facts, and the servers' CDN hosts. A member the manager knows nothing of is flagged, and renaming a pool keeps its members.
+
+### Fixed
+
+- The manager's QR codes sat in a corner of their tile. Each now fills a white tile of its own, and the Links dialog shows one subscription URL at a time, picked from the device's list, with its QR code and a copy button that says it copied.
+
 ## [0.22.1] - 2026-11-30
 
 ### Fixed

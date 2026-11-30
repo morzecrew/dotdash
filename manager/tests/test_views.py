@@ -165,3 +165,10 @@ def test_each_group_a_relay_serves_has_a_state_of_its_own():
     assert said(views.links(net, r1, {"groups": {"b": {"state": "starting"}}})) == [("a", "absent", {}), ("b", "starting", {})]
     narrowed = loads(ROSTER.replace('via = ["r1"]\n', "").replace('name = "r1"\n', 'name = "r1"\ngroups = ["b"]\n'))
     assert said(views.links(narrowed, narrowed.find("r1"), f)) == [("b", "refused", {"b.example.net": True})]
+
+
+def test_a_pool_takes_the_hosts_the_facts_name_and_the_servers_cdn_hosts():
+    hosts = [(h.host, h.kind, h.of, h.groups) for h in views.pool_hosts(network())]
+    assert hosts == [("203.0.113.5", "relay", "r1", ["a", "b"]), ("c.example.net", "cdn", "r1", ["a", "b"]),
+                     ("o.example.net", "cdn", "r1", ["a", "b"]), ("cdn.example.net", "cdn", "a", ["a"])], \
+        "r2 and r3 have no facts, so no host; an origin's path is left off"

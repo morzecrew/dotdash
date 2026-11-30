@@ -57,15 +57,37 @@ def test_a_device_has_its_id_at_once_and_revoked_loses_it():
     draft.add_group(net, "b")
     refused("manager.invalid", draft.add_device, net, "pad", None, False)
     tablet = net.draft.ids["tablet"]
-    assert draft.edit_device(net, "tablet", "b", False)
+    assert draft.edit_devices(net, ["tablet"], "b", False)
     assert net.draft.roster.group_of("tablet") == "b" and "tablet" not in net.draft.roster.desktops
     assert net.draft.ids["tablet"] == tablet, "moved, it keeps its id"
-    assert not draft.edit_device(net, "tablet", "b", False), "no change, no new revision"
+    assert not draft.edit_devices(net, ["tablet"], "b", False), "no change, no new revision"
     draft.set_pools(net, {"p": ["tablet", "203.0.113.5"]})
-    assert draft.revoke_device(net, "tablet")
+    assert draft.revoke_devices(net, ["tablet"])
     assert "tablet" not in net.draft.ids and net.draft.roster.pools == {"p": ["203.0.113.5"]}
-    refused("manager.no_device", draft.revoke_device, net, "tablet")
-    assert "client home follows device 'phone'" in refused("manager.invalid", draft.revoke_device, net, "phone")
+    refused("manager.no_device", draft.revoke_devices, net, ["tablet"])
+    assert "client home follows device 'phone'" in refused("manager.invalid", draft.revoke_devices, net, ["phone"])
+
+
+def test_devices_move_join_and_leave_pools_and_go_together_or_not_at_all():
+    net = network()
+    draft.add_group(net, "b")
+    draft.set_pools(net, {"p": ["laptop", "203.0.113.5"], "q": []})
+    assert draft.add_device(net, "pad", "b", False, ["q"]) and net.draft.roster.pools["q"] == ["pad"]
+    refused("manager.no_pool", draft.add_device, net, "watch", "b", False, ["nope"])
+    ids, revision = dict(net.draft.ids), net.revision
+    assert draft.edit_devices(net, ["phone", "laptop"], "b", join=["q"], leave=["p"])
+    r = net.draft.roster
+    assert r.group_of("phone") == r.group_of("laptop") == "b" and net.draft.ids == ids, "moved, each keeps its id"
+    assert r.pools == {"p": ["203.0.113.5"], "q": ["pad", "phone", "laptop"]} and net.revision == revision + 1
+    assert not draft.edit_devices(net, ["phone"], join=["q"], leave=["p"]), "in q already, and out of p"
+    draft.edit_devices(net, ["laptop"], desktop=True)
+    assert not draft.edit_devices(net, ["laptop"], desktop=True), "a desktop already: nothing moves in desktops"
+    revision = net.revision
+    refused("manager.no_device", draft.edit_devices, net, ["pad", "nobody"], "a")
+    refused("manager.no_pool", draft.edit_devices, net, ["pad"], None, None, ["nope"])
+    assert net.draft.roster.group_of("pad") == "b" and net.revision == revision, "a refused edit moves none of them"
+    assert draft.revoke_devices(net, ["pad", "laptop"]) and net.draft.roster.pools == {"p": ["203.0.113.5"], "q": ["phone"]}
+    assert net.draft.roster.desktops == []
 
 
 def test_renewing_gives_an_id_unlike_any_live_or_drafted():

@@ -559,6 +559,30 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Edit Devices
+         * @description Moves devices, or puts them in pools and takes them out, in one edit.
+         */
+        patch: operations["edit_devices"];
+        trace?: never;
+    };
+    "/api/devices/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Devices
+         * @description Revokes devices in one edit.
+         */
+        post: operations["revoke_devices"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -632,9 +656,29 @@ export interface paths {
         get: operations["get_pools"];
         /**
          * Put Pools
-         * @description Every pool, member by member (devices or relay hosts), to the draft.
+         * @description Every pool, member by member (device names, relay hosts and CDN hosts), to the draft.
          */
         put: operations["put_pools"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pools/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pool Hosts
+         * @description The hosts a pool can name, as the manager knows them.
+         */
+        get: operations["pool_hosts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -964,6 +1008,21 @@ export interface components {
             group?: string | null;
             /** Desktop */
             desktop?: boolean | null;
+            /**
+             * Join
+             * @default []
+             */
+            join?: string[];
+            /**
+             * Leave
+             * @default []
+             */
+            leave?: string[];
+        };
+        /** DeviceNames */
+        DeviceNames: {
+            /** Names */
+            names: string[];
         };
         /** DeviceView */
         DeviceView: {
@@ -982,6 +1041,28 @@ export interface components {
             state: "live" | "added" | "changed" | "renewed" | "revoked";
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * DevicesEdit
+         * @description One edit to several devices, made to every one or refused whole.
+         */
+        DevicesEdit: {
+            /** Group */
+            group?: string | null;
+            /** Desktop */
+            desktop?: boolean | null;
+            /**
+             * Join
+             * @default []
+             */
+            join?: string[];
+            /**
+             * Leave
+             * @default []
+             */
+            leave?: string[];
+            /** Names */
+            names: string[];
         };
         /** Factors */
         Factors: {
@@ -1234,6 +1315,11 @@ export interface components {
              * @default false
              */
             desktop?: boolean;
+            /**
+             * Pools
+             * @default []
+             */
+            pools?: string[];
         };
         /** NewGroup */
         NewGroup: {
@@ -1298,6 +1384,25 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at?: string | null;
+        };
+        /**
+         * PoolHost
+         * @description A host the servers' pools parameter takes as a member, beside device
+         *     names: a relay's (its relay/1 line's host), or a CDN's in front of a relay
+         *     (its cdn_hosts and origin hosts) or of a server (its cdn_hosts).
+         */
+        PoolHost: {
+            /** Host */
+            host: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "relay" | "cdn";
+            /** Of */
+            of: string;
+            /** Groups */
+            groups: string[];
         };
         /** Preview */
         Preview: {
@@ -2699,6 +2804,70 @@ export interface operations {
             };
         };
     };
+    edit_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevicesEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceNames"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revoke_device: {
         parameters: {
             query?: never;
@@ -2880,6 +3049,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pool_hosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolHost"][];
                 };
             };
         };

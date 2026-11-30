@@ -1,6 +1,6 @@
 import {createFileRoute} from '@tanstack/react-router'
 
-import {devicesQuery, groupsQuery, poolsQuery} from '@/features/devices/api'
+import {devicesQuery, groupsQuery, poolHostsQuery, poolsQuery} from '@/features/devices/api'
 import {DevicesPage} from '@/features/devices/DevicesPage'
 
 export const Route = createFileRoute('/_app/devices')({
@@ -9,6 +9,7 @@ export const Route = createFileRoute('/_app/devices')({
             queryClient.ensureQueryData(groupsQuery),
             queryClient.ensureQueryData(devicesQuery),
             queryClient.ensureQueryData(poolsQuery),
+            queryClient.ensureQueryData(poolHostsQuery),
         ]),
     component: DevicesPage,
 })

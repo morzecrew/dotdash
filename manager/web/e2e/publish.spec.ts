@@ -33,10 +33,22 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('link', {name: 'Devices'}).click()
         const tablet = page.getByRole('row', {name: /tablet/})
         await expect(tablet.getByText('Live')).toBeVisible()
-        await tablet.getByRole('button', {name: 'Links'}).click()
+        await tablet.getByRole('button', {name: 'Actions for tablet'}).click()
+        await page.getByRole('menuitem', {name: 'Links…'}).click()
         const links = page.getByRole('dialog', {name: 'Links for tablet'})
         await expect(links.getByRole('img', {name: 'QR code of link 1'}).locator('svg')).toBeVisible()
         await expect(links.getByText(/^https:\/\/a1\.example\.net\//)).toBeVisible()
+        await page.keyboard.press('Escape')
+
+        // A pool of tablet and r1, by the host r1's facts name: picked from what the manager knows.
+        await page.getByRole('button', {name: 'New pool'}).click()
+        const editor = page.getByRole('dialog', {name: 'New pool'})
+        await editor.getByLabel('Name', {exact: true}).fill('family')
+        await editor.getByRole('checkbox', {name: 'tablet'}).check()
+        await editor.getByRole('checkbox', {name: '203.0.113.1'}).check()
+        await editor.getByRole('button', {name: 'Save'}).click()
+        await expect(page.getByRole('region', {name: 'family'}).getByText('203.0.113.1')).toBeVisible()
+        await expect(tablet.getByText('family')).toBeVisible()
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

@@ -62,9 +62,35 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('button', {name: 'Add', exact: true}).click()
         const phone = page.getByRole('row', {name: /phone/})
         await expect(phone.getByText('Added')).toBeVisible()
-        await phone.getByRole('button', {name: 'Links'}).click()
+        await phone.getByRole('button', {name: 'Actions for phone'}).click()
+        await page.getByRole('menuitem', {name: 'Links…'}).click()
         // A toast, which Radix also reads out in a hidden live region: two matches, one seen.
         await expect(page.getByText('phone is not live yet').first()).toBeVisible()
+
+        // A second group, and phone moved there from the selection's bar, which says what moving changes.
+        await page.getByRole('button', {name: 'Add group'}).first().click()
+        await page.getByLabel('Group name').fill('b')
+        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('checkbox', {name: 'Select phone'}).check()
+        await page
+            .getByRole('toolbar', {name: 'The devices selected in a'})
+            .getByRole('button', {name: 'Move to group…'})
+            .click()
+        const move = page.getByRole('dialog', {name: 'Move phone'})
+        await expect(move.getByText(/gets the new group’s links and a new subscription URL/)).toBeVisible()
+        await move.getByRole('radio', {name: 'b', exact: true}).check()
+        await move.getByRole('button', {name: 'Move', exact: true}).click()
+        await expect(page.getByRole('region', {name: 'b', exact: true}).getByRole('row', {name: /phone/})).toBeVisible()
+        await expect(page.getByRole('toolbar')).toBeHidden()
+
+        // A pool, its members picked, never typed.
+        await page.getByRole('button', {name: 'New pool'}).click()
+        const editor = page.getByRole('dialog', {name: 'New pool'})
+        await editor.getByLabel('Name', {exact: true}).fill('family')
+        await editor.getByRole('checkbox', {name: 'phone'}).check()
+        await editor.getByRole('button', {name: 'Save'}).click()
+        await expect(editor).toBeHidden()
+        await expect(phone.getByText('family')).toBeVisible()
 
         // No machines and no authority before phase 4: Apply shows the draft and why Publish waits.
         await page.getByRole('link', {name: 'Apply'}).click()

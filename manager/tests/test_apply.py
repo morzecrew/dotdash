@@ -85,7 +85,7 @@ def test_publish_sends_exactly_the_preview_and_makes_the_draft_live(tmp_path):
     # An edit after the preview: a new revision.
     draft.add_device(v.network, "pad", None, False)
     stale("manager.stale", ob.publish(p.revision, p.digest))
-    draft.revoke_device(v.network, "pad")
+    draft.revoke_devices(v.network, ["pad"])
     # New facts after the preview: r2 moved, so a1's relays change.
     p, _ = apply.preview(v.network)
     mz.facts["r2"]["entry_host"] = "203.0.113.9"

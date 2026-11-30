@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..core import status
-from ..core.health import BURN_AFTER
+from ..core.health import BURN_AFTER, fronts
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
 from .aggregate import Aggregate
 
@@ -329,3 +329,30 @@ def devices(net: Aggregate) -> list[DeviceView]:
 
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
             + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices if d not in draft.roster.devices])
+
+
+class PoolHost(BaseModel):
+    """A host the servers' pools parameter takes as a member, beside device
+    names: a relay's (its relay/1 line's host), or a CDN's in front of a relay
+    (its cdn_hosts and origin hosts) or of a server (its cdn_hosts)."""
+    host: str
+    kind: Literal["relay", "cdn"]
+    # The relay or server it leads to, and the groups whose devices get it.
+    of: str
+    groups: list[str]
+
+
+def pool_hosts(net: Aggregate) -> list[PoolHost]:
+    """The draft's relays by their facts, as only facts name a relay's hosts,
+    and its servers' cdn_hosts; each host once."""
+    r, facts = net.draft.roster, {n: k.facts for n, k in net.observed.facts.items()}
+    out: dict[str, PoolHost] = {}
+    for x in r.relay:
+        f = facts.get(x.name) or {}
+        hosts = [("relay", f["entry_host"])] if "entry_host" in f else []
+        for kind, h in [*hosts, *(("cdn", h) for h in fronts(f))]:
+            out.setdefault(h, PoolHost(host=h, kind=kind, of=x.name, groups=r.groups_of(x)))
+    for s in r.server:
+        for h in s.cdn_hosts:
+            out.setdefault(h, PoolHost(host=h, kind="cdn", of=s.name, groups=[r.group_of(s)]))
+    return list(out.values())
