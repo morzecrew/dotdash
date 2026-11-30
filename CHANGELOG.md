@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-11-30
+
 ### Fixed
 
 - The manager sent a server's relays in the `relays` parameter as well as the secret whatever its release, so a server of 0.21 or later taken over showed the parameter added, and read it in the secret's place. Only a server of 0.20, or one of a release not known yet, gets it now.
