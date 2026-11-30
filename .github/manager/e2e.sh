@@ -137,8 +137,11 @@ jq -e '.blocked == [] and ([.machines[] | [.name, .state, .against]] == [["a", "
 echo "e2e: Apply shows the relay's first document changing nothing, the server's only the relays parameter, with its reason"
 
 publish
+# Each grep reads what a variable holds: a grep -q or -m1 that stops early in a
+# pipe from morzer would fail the pipe (pipefail) once the output outgrows it.
 links=$("${server[@]}" task run client-config --output -- --full)
-grep 'security=reality' <<<"${links}" | grep -qF "${pbk_before}" || die "the server's REALITY key changed under the manager"
+grep 'security=reality' <<<"${links}" | grep -cF "${pbk_before}" >/dev/null ||
+	die "the server's REALITY key changed under the manager: $(grep -o 'pbk=[^&]*' <<<"${links}" | sort -u | paste -sd' ') against ${pbk_before}"
 grep -qF "vless://${phone}@" <<<"${links}" || die "the device's id changed under the manager"
 [ "$("${server[@]}" config get name)" = g ] || die "the server's group changed"
 [ "$(sudo cat /run/dotdash-relay/secrets/servers)" = "${servers}" ] || die "the relay's servers line changed under the manager"
@@ -148,7 +151,8 @@ jq -e '[.machines[] | [.state, .against]] == [["unchanged", "last"], ["unchanged
 	die "the next preview is not empty: ${preview}"
 call GET /api/machines | jq -e 'all(.joined and .document_state == "ok" and (.document | startswith("applied")))' \
 	>/dev/null || die "a machine's row does not show its document applied: $(call GET /api/machines)"
-url=$("${server[@]}" task run client-config --output -- phone | grep -m1 '^https://') || die "client-config printed no URL"
+out=$("${server[@]}" task run client-config --output -- phone) && url=$(grep -m1 '^https://' <<<"${out}") ||
+	die "client-config printed no URL"
 [ "$(call GET /api/devices/phone/links | jq -r '.links[0].url')" = "${url}" ] ||
 	die "the service's link for phone is not the server's ${url}"
 echo "e2e: both applied theirs, with keys, device, links and lines as they were, and the next preview is empty"
@@ -157,5 +161,6 @@ call POST /api/devices '{"name": "tablet"}' >/dev/null
 call GET /api/apply | jq -e '[.machines[] | .changes | map([.name, .item, .kind])] == [[["vless_clients", "tablet", "added"]], []]' \
 	>/dev/null || die "Apply does not show the new device alone: $(call GET /api/apply)"
 publish
-"${server[@]}" task run client-config --output -- --full | grep -q '^== tablet ==$' || die "the server does not list tablet"
+out=$("${server[@]}" task run client-config --output -- --full)
+grep -q '^== tablet ==$' <<<"${out}" || die "the server does not list tablet"
 echo "e2e: a device added through the service reached the server"
