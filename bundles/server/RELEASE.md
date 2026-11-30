@@ -1,36 +1,51 @@
-# dotdash 0.21.0
+# dotdash 0.22.0
 
-Nothing needs doing before updating from 0.20.0 once `client-config -- --check` warns of no relay line of 0.18, and `morzer rollback` back to it works. It needs morzer 0.18.0, as 0.20.0 did.
+Update the servers first, before their relays, canaries and the manager: a relay's new Hysteria2 field, a canary's new password and the manager's new keys all need a server of this release. `morzer rollback` back to 0.21.0 works while no relay line in `relays` carries a key in its `hy2=`. It needs morzer 0.18.0, as 0.21.0 did.
 
-- **Published only as `ghcr.io/morzecrew/dotdash/server`.** A machine still following `dotdash-server` sees no release after 0.20.0: the first line below moves it.
-- **Relay lines of 0.18 are refused,** and each one fails the server's health check. `--check` below warns of every one left: the relay's `relay/1` line replaces it, once the relay runs 0.19 or later.
-- **The relays go in the `relays` secret.** This release still reads the `relays` parameter while it holds a line; the next one won't. Move them once you won't go back to 0.20.0, which reads only the parameter. The manager sends both alike until then.
+- **Every Hysteria2 link changes.** Devices log in there with a password derived from their id under the new `hysteria2_key`, so their Hysteria2 link fails until their subscription refreshes; their other links carry them meanwhile.
+- **Several servers without the manager:** once every one is updated, copy `hysteria2_key` and `hysteria2_seed` from one to the others, as `relay_seed` was; until then each server's Hysteria2 links to its siblings are dead.
+- **A chain of relays run by hand:** a relay's list now holds only the relays `via=` in `relay_flags` says go through it, so add a `<relay> via=<other>` line for each such relay before updating. The manager sets them from its roster.
+- **Clocks:** REALITY now takes a hello only within two minutes of the server's clock, so a device whose clock is further off can't connect. Keep the server's clock in sync (`bootstrap.sh` does); `reality_max_time_diff=0` turns the check off.
+- **The relays secret:** this release still reads the `relays` parameter while it holds a line, as 0.21.0 did. The next one won't.
 
 ```sh
-sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable
-sudo morzer task run client-config --output -- --check
+# a chain run by hand: a "<relay> via=<other>" line for each relay that goes through another
+sudo morzer config get relay_flags
 sudo morzer update --stage
-sudo morzer update --to 0.21.0
-# later, once you won't roll back to 0.20.0
-sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
+sudo morzer update --to 0.22.0
+# several servers without the manager, once all are on 0.22.0: on the first,
+# for each other server (b.example.com here)
+for s in hysteria2_key hysteria2_seed; do
+  sudo cat /run/dotdash/secrets/$s | ssh b.example.com sudo morzer secret set $s
+done
 ```
+
+### Added
+
+- `bootstrap.sh` keeps the machine's clock in sync: it leaves a running chrony, ntpsec or timesyncd alone, and installs systemd-timesyncd where none runs.
+
+- `bootstrap.sh --volatile-logs` keeps the system journal in memory alone, so a machine powered off keeps none of it, SSH logins' addresses included. The docs also say to come in through a jump host, which keeps your address out of the login records.
+
+- Servers and relays take a `network_mtu` parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.
+
+- Hysteria2 on servers and relays can serve a self-signed certificate of its own, derived from a seed, which devices' links pin (`hysteria2_cert=own`): a key taken from another machine under the same wildcard no longer passes for it. Each server pins its group's too. Hiddify, which takes no pin there, loses that link.
 
 ### Changed
 
-- A server's relays go in a new `relays` secret, as each line names a relay's address and keys. This release alone reads the parameter instead while it holds a line: `sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays` moves it. The manager sends both alike.
+- A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.
 
-### Removed
+### Security
 
-- Bundles are published only as `ghcr.io/morzecrew/dotdash/<bundle>`, no longer as `dotdash-<bundle>`. A machine on an old name sees no release after 0.20 until `update.channel` moves: `sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable` (`relay`, `client`, `canary` alike).
+- Hysteria2 logs each device in with a password derived from its id under a key of its servers', or its relay's, never the VLESS id, so a login read off Hysteria2 opens nothing else. Every Hysteria2 link changes on update: refresh subscriptions. Servers sharing keys by hand copy `hysteria2_key` and `hysteria2_seed` too.
 
-- A server no longer reads the relay lines of 0.18, nor does `relay-config` serve a relay of 0.18: `client-config` refuses such a line, failing the change that brings it. Update the relay to 0.19 or later and put in the `relay/1` line its `relay-entry` prints; a fleet still at 0.18 does that under 0.20 first.
+- The Xray image passes a REALITY target's TCP reset on to the client as the target sent it, through the server's gate too, so a connection handed to the site ends as the site ends it. Its Go programs also listen without Multipath TCP by default.
 
-- dotdash no longer releases the `dotdash-acme-dns` bundle: it is `ghcr.io/morzecrew/dotdash-utils/acme-dns` now, the same bundle signed with that repository's key. Trust that key, set `update.channel` to it and `update --allow-older` once, as its page says.
+- REALITY on servers and relays takes a hello only within two minutes of the machine's clock (`reality_max_time_diff`, 0 for any): a recorded hello replayed later gets the site, as a stranger does. A device whose clock is off by more can't connect, so keep clocks in sync.
 
-### Fixed
+- The site's Caddy on servers and own-site relays listened with Multipath TCP, as Go 1.24+ programs do by default, on its published ports: on a kernel without the October 2026 fix, an IPv4 MPTCP listener can be taken over remotely. It listens with plain TCP now, as Xray already did.
 
-- Apps other than Happ, such as those on Apple's network stack, showed the subscription's flag as `ð±ð»`: they read a header's plain bytes as Latin-1. They now get the name base64-encoded after `base64:`, as they read it; Happ still gets plain UTF-8.
+- Relays no longer get devices' names: servers list each device to them by a pseudonym derived from `relay_seed`, so a seized relay holds no name. The servers' new `device-pseudonyms` task and the manager map them back. A relay's Xray restarts once, at its first list after the update, if a device is connected.
 
-- The manager built each relay's `relay/1` line from its facts' fields, so it dropped any field it didn't know, such as one a newer relay adds. A relay's facts now carry the line its `relay-entry` prints, word by word, and the manager hands the servers that line, checking its head against the facts' fields.
+- Servers and own-site relays completed TLS under their wildcard for any name under its parent, so one scan with a made-up name found every machine there. Caddy now does so for the domain and `cdn_hosts` alone; Hysteria2 refuses names its certificate doesn't cover, though a wildcard covers the whole parent.
 
-- `bootstrap.sh` stopped on a machine without morzer, before installing it, so a fresh server needed morzer installed by hand first. It installs morzer itself again.
+- A seized relay held every other relay's id, with which it could still get in after its line was deleted. A relay's list now holds only the relays that `via=` in `relay_flags` says go through it, which the manager sets from the roster. Add `<relay> via=<other>` for a chain run by hand before its servers update.
