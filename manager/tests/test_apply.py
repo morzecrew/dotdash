@@ -1,0 +1,160 @@
+import asyncio
+
+import pytest
+from dotdash_manager.adapters import sealed
+from dotdash_manager.adapters.morzer import Authority
+from dotdash_manager.app import apply, draft
+from dotdash_manager.app.aggregate import Aggregate, Copy, Settings
+from dotdash_manager.app.apply import diff, fingerprint
+from dotdash_manager.app.observe import Observer
+from dotdash_manager.core.roster import loads
+from forze.base.exceptions import CoreException
+from test_observe import NOW, ROSTER, Fake, facts, unlocked
+
+SUB = "subscription = true\n" + ROSTER
+RECIPIENT = "age1" + "q" * 58
+
+
+@pytest.fixture(autouse=True)
+def floor_kdf(monkeypatch):
+    monkeypatch.setattr(sealed, "KDF", sealed.FLOOR)
+
+
+def network(draft: str = SUB) -> Aggregate:
+    live = Copy(roster=loads(SUB))
+    return Aggregate(authority=Authority(target="file:///t", key="k", identity="i"), live=live,
+                     draft=Copy(roster=loads(draft), keys=live.keys, ids=live.ids),
+                     settings=Settings(auto_apply=False, recovery=RECIPIENT))
+
+
+def test_the_diff_shows_names_and_fingerprints_never_a_secret():
+    old = {"parameters": {"subscription": "false", "relay_flags": "r1 standby", "name": "a"},
+           "secrets": {"reality_key": "K1-hidden", "vless_clients": "id-1 phone\nid-2 laptop desktop",
+                       "relays": "relay/1 r1 n1 198.51.100.1 s pk sid enc\nrelay/1 r2 n2 198.51.100.2 s pk sid enc"}}
+    new = {"parameters": {"subscription": "true", "relay_flags": "r1 off=reality"},
+           "secrets": {"reality_key": "K2-hidden", "vless_clients": "id-9 phone\nid-2 laptop\nid-3 tablet desktop",
+                       "relays": "relay/1 r1 n1 198.51.100.9 s pk sid enc", "kcp_seed": "seed-hidden"},
+           "unset": {"parameters": ["name"], "secrets": ["via"]}}
+    changes = [(c.section, c.name, c.item, c.kind, c.summary) for c in diff(old, new)]
+    assert changes == [
+        ("parameters", "name", None, "removed", "unset"),
+        ("parameters", "relay_flags", "r1", "changed", "r1 standby → r1 off=reality"),
+        ("parameters", "subscription", None, "changed", "false → true"),
+        ("secrets", "kcp_seed", None, "added", fingerprint("seed-hidden")),
+        ("secrets", "reality_key", None, "changed", f"{fingerprint('K1-hidden')} → {fingerprint('K2-hidden')}"),
+        ("secrets", "relays", "r1", "changed", "changed"),
+        ("secrets", "relays", "r2", "removed", "removed"),
+        ("secrets", "via", None, "removed", "unset"),
+        ("secrets", "vless_clients", "laptop", "changed", "desktop off"),
+        ("secrets", "vless_clients", "phone", "changed", "a new id"),
+        ("secrets", "vless_clients", "tablet", "added", "added"),
+    ]
+    out = repr(changes)
+    assert not [s for s in ("hidden", "id-", "198.51.100", "pk", "sid") if s in out]
+    # Unset already, or left out of the new document, which keeps the machine's value.
+    assert diff({"parameters": {"x": "1"}, "unset": {"secrets": ["via"]}}, {"unset": {"secrets": ["via"]}})[0].summary \
+        == "no longer sent: the machine keeps its value"
+    assert diff(new, new) == []
+
+
+def observed(tmp_path, net: Aggregate):
+    """The vault holding net after a round at NOW, its fake morzer, and an observer."""
+    async def main():
+        v, mz = await unlocked(tmp_path, net), Fake(facts(net))
+        ob = Observer(v, mz, lambda: NOW)
+        await ob.observe()
+        return v, mz, ob
+    return asyncio.run(main())
+
+
+def stale(code, coro):
+    with pytest.raises(CoreException) as e:
+        asyncio.run(coro)
+    assert e.value.code == code, e.value
+
+
+def test_publish_sends_exactly_the_preview_and_makes_the_draft_live(tmp_path):
+    v, mz, ob = observed(tmp_path, network(SUB.replace('["phone"]', '["phone", "tablet"]')))
+    p, docs = apply.preview(v.network)
+    assert [(m.name, m.state) for m in p.machines] == [("a1", "first"), ("r1", "first"), ("r2", "first"), ("c1", "first")]
+    assert p.edited and p.blocked == [] and p.revision == 0
+    assert {c.item for c in p.machines[0].changes if c.name == "vless_clients"} == {"phone", "tablet", "canary-c1"}
+
+    stale("manager.stale", ob.publish(p.revision + 1, p.digest))
+    stale("manager.stale", ob.publish(p.revision, "0" * 64))
+    # An edit after the preview: a new revision.
+    draft.add_device(v.network, "pad", None, False)
+    stale("manager.stale", ob.publish(p.revision, p.digest))
+    draft.revoke_device(v.network, "pad")
+    # New facts after the preview: r2 moved, so a1's relays change.
+    p, _ = apply.preview(v.network)
+    mz.facts["r2"]["entry_host"] = "203.0.113.9"
+    asyncio.run(ob.observe())
+    stale("manager.stale", ob.publish(p.revision, p.digest))
+    assert mz.sent == [] and v.network.live != v.network.draft, "nothing went out"
+
+    p, docs = apply.preview(v.network)
+    sent = asyncio.run(ob.publish(p.revision, p.digest))
+    assert [(s.name, s.serial, s.error) for s in sent] == [("a1", 101, None), ("r1", 102, None), ("r2", 103, None),
+                                                           ("c1", 104, None)]
+    assert [(n, doc) for n, doc, _ in mz.sent] == list(docs.items()) and "203.0.113.9" in docs["a1"]["secrets"]["relays"]
+    net = v.network
+    assert net.live == net.draft and "tablet" in net.live.ids
+    assert {n: p.document for n, p in net.observed.published.items()} == docs
+    again, send = apply.preview(net)
+    assert send == {} and not again.edited and {m.state for m in again.machines} == {"unchanged"}
+    stale("manager.stale", ob.publish(p.revision, p.digest))
+
+
+def test_publish_waits_for_the_authority_and_a_recovery_kit(tmp_path):
+    net = network()
+    net.settings.recovery = None
+    v, mz, ob = observed(tmp_path, net)
+    p, _ = apply.preview(v.network)
+    assert p.blocked == ["no recovery kit yet: make one first"]
+    stale("manager.recovery_kit", ob.publish(p.revision, p.digest))
+    v.network.authority = None
+    assert apply.preview(v.network)[0].blocked[0].startswith("no bucket and authority yet")
+    stale("manager.no_authority", ob.publish(p.revision, p.digest))
+    assert mz.sent == []
+
+
+def test_a_machine_removed_from_the_draft_shows_and_unjoined_ones_wait():
+    net = network(SUB.replace('[[canary]]\nname = "c1"\nid = "inst_C1"\nkey = "RWc"\nwatches = "r1"\n', "")
+                  + '[[relay]]\nname = "r9"\n')
+    states = {m.name: m.state for m in apply.preview(net)[0].machines}
+    assert states["c1"] == "removed" and states["r9"] == "not joined" and states["r1"] == "waiting", "no facts read yet"
+    assert states["a1"] == "first", "a server's needs none"
+
+
+def test_links_are_live_alone(tmp_path):
+    v, _, ob = observed(tmp_path, network(SUB.replace('["phone"]', '["phone", "tablet"]')))
+    p, _ = apply.preview(v.network)
+    asyncio.run(ob.publish(p.revision, p.digest))
+    net = v.network
+    [(url, relay)] = apply.links(net, "phone")
+    assert url.startswith("https://a1.example.net/") and len(url.rsplit("/", 1)[1]) == 32 and not relay
+    draft.add_device(net, "pad", None, False)
+    with pytest.raises(ValueError, match="not live yet"):
+        apply.links(net, "pad")
+    draft.renew_device(net, "phone")
+    assert apply.links(net, "phone") == [(url, False)], "a renewal goes nowhere until Publish"
+    net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"subscription": False})})
+    with pytest.raises(ValueError, match="subscription is off"):
+        apply.links(net, "phone")
+
+
+def test_a_key_rotation_in_the_draft_goes_out_with_publish_alone(tmp_path):
+    from dotdash_manager.core import rotate
+
+    v, _, ob = observed(tmp_path, network())
+    net = v.network
+    state = net.draft.state()
+    rotate.start(state, net.draft.roster, NOW)
+    net.draft = net.draft.model_copy(update={"rotation": state["rotation"]})
+    p, docs = apply.preview(net)
+    assert docs["a1"]["parameters"]["reality_second_key"] == "true" and net.live.rotation == {}
+    a1 = {c.name: c for c in p.machines[0].changes}
+    assert a1["reality_key_second"].summary == fingerprint(state["rotation"]["second"]["a"]["reality_key"])
+    asyncio.run(ob.publish(p.revision, p.digest))
+    assert net.live.rotation == state["rotation"] and apply.preview(net)[1] == {}

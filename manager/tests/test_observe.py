@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import pytest
 from dotdash_manager import Refused
@@ -6,7 +7,7 @@ from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
 from dotdash_manager.adapters.sealed import FLOOR, LockableKms
 from dotdash_manager.app import observe
-from dotdash_manager.app.aggregate import Aggregate, Copy, Published
+from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings
 from dotdash_manager.app.observe import RENEW_AFTER, Observer, digest, renew_after
 from dotdash_manager.app.vault import Vault
 from dotdash_manager.core.keys import public_key
@@ -80,10 +81,11 @@ class Fake:
         return 100 + len(self.sent), ""
 
 
-def network(draft: str = ROSTER) -> Aggregate:
+def network(draft: str = ROSTER, auto_apply: bool = False) -> Aggregate:
     live = Copy(roster=loads(ROSTER))
     return Aggregate(authority=Authority(target="file:///t", key="k", identity="i"), live=live,
-                     draft=Copy(roster=loads(draft), keys=live.keys, ids=live.ids))
+                     draft=Copy(roster=loads(draft), keys=live.keys, ids=live.ids),
+                     settings=Settings(auto_apply=auto_apply))
 
 
 def facts(net: Aggregate, reading: int = NOW, through: bool = True) -> dict:
@@ -128,7 +130,7 @@ def test_a_round_reads_every_machine_and_keeps_what_it_read_sealed(tmp_path):
         assert (o.rows, o.serials, o.problems) == ({"a1": {"age": "1m0s ago"}}, {"a1": 4},
                                                    {"r9": "no facts read: nobody; left out"})
         assert o.health["r1"]["paths"] == {"reality": 0} and o.events == [[NOW, "r1", "watched"]]
-        assert o.waiting == [] and mz.sent == [], "nothing published before the first publish"
+        assert o.waiting == [] and mz.sent == [], "auto-apply off: nothing published"
     asyncio.run(main())
 
 
@@ -148,12 +150,12 @@ def test_three_readings_through_nothing_burn_a_relay(tmp_path):
     asyncio.run(main())
 
 
-def renewing(tmp_path, age: int, draft: str = ROSTER, refuse: str = "", **published):
+def renewing(tmp_path, age: int, draft: str = ROSTER, refuse: str = "", auto_apply: bool = False, **published):
     """A round at NOW with a1's last document published age ago, unchanged
     from what live renders unless published says otherwise."""
     async def main():
         tmp_path.mkdir()
-        net = network(draft)
+        net = network(draft, auto_apply)
         mz = Fake(facts(net))
         mz.refuse = refuse
         docs, _ = render(net.live.roster, net.live.state(), mz.facts)
@@ -176,11 +178,65 @@ def test_an_unchanged_document_is_renewed_from_live_once_old_enough(tmp_path):
                                               "digest": digest(docs["a1"]), "document": docs["a1"]}
 
 
-def test_a_changed_document_or_one_for_another_installation_is_no_renewal(tmp_path):
-    mz, _, o = renewing(tmp_path / "changed", 10 * DAY, digest="another")
-    assert mz.sent == [] and o.published["a1"].serial == 1, "a change is a publish"
+def test_with_auto_apply_off_the_last_document_is_renewed_as_it_was(tmp_path):
+    old = {"parameters": {"name": "old"}}
+    mz, _, o = renewing(tmp_path / "changed", 10 * DAY, digest="another", document=old)
+    assert mz.sent == [("a1", old, 30 * DAY)], "not the new render: a change waits for Publish"
+    assert (o.published["a1"].document, o.published["a1"].serial) == (old, 101)
     mz, _, _ = renewing(tmp_path / "other", 10 * DAY, id="inst_OLD")
-    assert mz.sent == []
+    assert mz.sent == [], "another installation's document is no renewal"
+
+
+def test_with_auto_apply_on_a_changed_document_goes_out_at_once(tmp_path):
+    mz, docs, o = renewing(tmp_path / "x", DAY, auto_apply=True, digest="another", document={"old": "doc"})
+    assert ("a1", docs["a1"], 30 * DAY) in mz.sent and o.published["a1"].digest == digest(docs["a1"])
+    assert {n for n, _, _ in mz.sent} == {"a1", "r1", "r2", "c1"}, "and every live machine's first"
+
+
+def test_auto_apply_publishes_what_the_canaries_change_and_never_the_draft(tmp_path):
+    async def main():
+        v = await unlocked(tmp_path, network(ROSTER.replace('["phone"]', '["phone", "tablet"]'), auto_apply=True))
+        mz = Fake({})
+        for i in range(4):
+            mz.facts = facts(v.network, NOW + i * 3600, through=i == 0)
+            await Observer(v, mz, lambda i=i: NOW + i * 3600 + 60).observe()
+        # Every live machine's first, then a1's once r1 burns: its relay_flags take r1's paths off.
+        assert [n for n, _, _ in mz.sent] == ["a1", "r1", "r2", "c1", "a1"]
+        assert "r1 off=" in mz.sent[-1][1]["parameters"]["relay_flags"]
+        assert not [n for n, doc, _ in mz.sent if "tablet" in json.dumps(doc)], "the draft's device goes nowhere"
+        assert v.network.observed.published["a1"].document == mz.sent[-1][1]
+    asyncio.run(main())
+
+
+def test_with_auto_apply_off_what_the_canaries_change_waits(tmp_path):
+    async def main():
+        v = await unlocked(tmp_path, network())
+        mz = Fake({})
+        for i in range(4):
+            mz.facts = facts(v.network, NOW + i * 3600, through=i == 0)
+            await Observer(v, mz, lambda i=i: NOW + i * 3600 + 60).observe()
+        assert mz.sent == [] and v.network.observed.out == ["r1"]
+    asyncio.run(main())
+
+
+def test_the_servers_sent_hello_split_keep_being_sent_it(tmp_path):
+    async def main():
+        net = network()
+        v, mz = await unlocked(tmp_path, net), Fake({})
+        mz(net.authority, net.machines())
+        live, o, f = net.live.roster, net.observed, facts(net)
+        send = lambda docs: Observer(v, mz).send(mz, live, o, {"a1": docs["a1"]}, DAY, NOW)
+        docs, _ = render(live, net.live.state(o.split), f, split={"a1"})
+        await send(docs)
+        assert docs["a1"]["parameters"]["hello_split"] == "true" and o.split == ["a1"]
+        # The split over: false, which a1 then keeps getting, so its document doesn't change again.
+        docs, _ = render(live, net.live.state(o.split), f)
+        await send(docs)
+        assert docs["a1"]["parameters"]["hello_split"] == "false" and o.split == ["a1"]
+        assert render(live, net.live.state(o.split), f)[0]["a1"] == docs["a1"]
+        assert "hello_split" not in render(live, net.live.state([]), f)[0]["a1"]["parameters"], \
+            "never sent it: a server released before it refuses it"
+    asyncio.run(main())
 
 
 def test_a_failed_renewal_is_said_and_keeps_the_last(tmp_path):

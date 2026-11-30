@@ -12,6 +12,10 @@ dependencies = [
     # Exact: forze is before 1.0, and a minor release may break what the service uses.
     "forze[authn,fastapi]==0.25.0",
     "pydantic>=2.11",
+    # The manager's credential document, for its snapshots in the bucket.
+    "pyyaml>=6",
+    # A device's links as QR codes, drawn here.
+    "segno>=1.6",
     # Passkeys, until forze#986 brings its own.
     "webauthn>=3.0,<4",
 ]

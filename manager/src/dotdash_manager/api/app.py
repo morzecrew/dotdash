@@ -10,6 +10,9 @@ cookies' SameSite=Strict, and it sends no CORS headers at all. While the service
 is locked, every /api route except the vault's answers 503 manager.locked. Every
 response carries a strict CSP and the other headers in HEADERS, and every /api
 response Cache-Control: no-store.
+
+Each route's OpenAPI operation id is its function's name, which the frontend's
+generated types go by: keep them unique and stable.
 """
 
 import argparse
@@ -19,6 +22,7 @@ import signal
 import sys
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, Response
@@ -30,18 +34,19 @@ from forze.base.exceptions import exc
 from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
 from forze_mock import MockDepsModule
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ..adapters.sealed import KEY_ID, LockableKms, locked
+from ..app.backups import Backups, Snapshot
 from ..app.login import Login
 from ..app.observe import Observer
-from ..app.vault import State, Vault
+from ..app.vault import State, Vault, load
 from . import auth as authn
 from . import network
 
 HOST, PORT = "127.0.0.1", 8470
-VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock"}
+VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock", "/api/restore"}
 VERSION = version("dotdash-manager")
 HEADERS = [
     # For the SPA to come: its own scripts and styles only, and never in a frame.
@@ -64,6 +69,19 @@ class Setup(BaseModel):
 
 class Unlock(BaseModel):
     passphrase: SecretStr = Field(max_length=1024)
+
+
+class Restore(Setup):
+    """Setup from a snapshot, with its passphrase as it was then; or from a
+    recovery kit decrypted offline (the network's JSON), with a new one."""
+    snapshot: Snapshot | None = None
+    network: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "Restore":
+        if (self.snapshot is None) == (self.network is None):
+            raise ValueError("give a snapshot or a recovery kit's network, one of them")
+        return self
 
 
 class Guard:
@@ -111,7 +129,8 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
     runtime = build_runtime((MockDepsModule(), authn.deps(),
                              CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))
     vault = Vault(data, kms)
-    observer = Observer(vault)
+    backups = Backups(vault, data)
+    observer = Observer(vault, backups=backups)
 
     def keyring():
         return runtime.get_context().deps.provide(KeyringDepKey)
@@ -127,8 +146,8 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
         return Status(state=vault.state, version=VERSION)
 
     app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
-                  docs_url=None, redoc_url=None)
-    app.state.vault, app.state.auth, app.state.observer = vault, auth, observer
+                  docs_url=None, redoc_url=None, generate_unique_id_function=lambda route: route.name)
+    app.state.vault, app.state.auth, app.state.observer, app.state.backups = vault, auth, observer, backups
     register_exception_handlers(app)
     # Inside the guard: a session for every /api route but the vault's and sign-in's.
     authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
@@ -142,6 +161,18 @@ def create_app(data: Path, port: int = PORT) -> FastAPI:
     async def setup(body: Setup, response: Response) -> Status:
         await vault.setup(body.code.get_secret_value(), body.passphrase.get_secret_value(), keyring())
         # Signed in, to enrol the first factor.
+        await auth.sign_in(response)
+        observer.start(runtime.get_context())
+        return status()
+
+    @app.post("/api/restore")
+    async def restore(body: Restore, response: Response) -> Status:
+        """The setup screen's Restore: a snapshot, or a recovery kit."""
+        code, passphrase = body.code.get_secret_value(), body.passphrase.get_secret_value()
+        if body.snapshot is not None:
+            await vault.restore(code, passphrase, keyring(), body.snapshot.key, body.snapshot.network)
+        else:
+            await vault.setup(code, passphrase, keyring(), load(body.network))
         await auth.sign_in(response)
         observer.start(runtime.get_context())
         return status()

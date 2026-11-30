@@ -343,6 +343,8 @@ dependencies = [
     { name = "cryptography" },
     { name = "forze", extra = ["authn", "fastapi"] },
     { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "segno" },
     { name = "webauthn" },
 ]
 
@@ -356,6 +358,8 @@ requires-dist = [
     { name = "cryptography", specifier = ">=45" },
     { name = "forze", extras = ["authn", "fastapi"], specifier = "==0.25.0" },
     { name = "pydantic", specifier = ">=2.11" },
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "segno", specifier = ">=1.6" },
     { name = "webauthn", specifier = ">=3.0,<4" },
 ]
 
@@ -983,6 +987,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/e3/6c/df0a04b65d47849459a6966fc9a2e7187b02a789719c689bf2eefe962d1b/scalar_fastapi-1.12.0.tar.gz", hash = "sha256:233ff207cd1657be180871684dd4a5fdd16c7751136209d310f3178318bb4344", size = 12163, upload-time = "2026-11-26T17:04:33.609Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8e/e7/c7f0f286ce317b1d56a7a9708cc81407cb09fc6ded18cebb7847438bc1d6/scalar_fastapi-1.12.0-py3-none-any.whl", hash = "sha256:1eecf6021779907233e45261429ab77bf4ab5a1b33a48fb021aa4706042cbc91", size = 9109, upload-time = "2026-11-26T17:04:32.603Z" },
+]
+
+[[package]]
+name = "segno"
+version = "1.6.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/2e/b396f750c53f570055bf5a9fc1ace09bed2dff013c73b7afec5702a581ba/segno-1.6.6.tar.gz", hash = "sha256:e60933afc4b52137d323a4434c8340e0ce1e58cec71439e46680d4db188f11b3", size = 1628586, upload-time = "2025-03-12T22:12:53.324Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl", hash = "sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7", size = 76503, upload-time = "2025-03-12T22:12:48.106Z" },
 ]
 
 [[package]]
