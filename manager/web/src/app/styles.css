@@ -33,9 +33,12 @@
     }
 }
 
-/* A modal's scroll lock. Radix writes it as a <style> element, which the service's CSP refuses (the console says so
-   once per dialog); the lock attribute it sets on <body> is no style, so this rule stands in for it. */
+/* A modal's scroll lock, by the attribute src/shared/ui/scrollLock.ts sets on <body>; the gutter keeps the page from
+   moving when its scrollbar goes. */
 @layer base {
+    html {
+        scrollbar-gutter: stable;
+    }
     body[data-scroll-locked] {
         overflow: hidden !important;
         overscroll-behavior: contain;

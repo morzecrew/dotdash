@@ -1,9 +1,7 @@
 import {createFileRoute} from '@tanstack/react-router'
 
-import {factorsQuery} from '@/features/auth/api'
-import {SettingsPage} from '@/features/auth/SettingsPage'
+import {SettingsLayout} from '@/features/settings/SettingsLayout'
 
 export const Route = createFileRoute('/_app/settings')({
-    loader: ({context: {queryClient}}) => queryClient.ensureQueryData(factorsQuery),
-    component: SettingsPage,
+    component: SettingsLayout,
 })

@@ -69,6 +69,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: age, which the smoke's recovery kit runs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age
+
       - name: Install
         run: npm ci
 

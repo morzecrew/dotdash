@@ -13,7 +13,14 @@ const api = process.env.API_URL ?? 'http://localhost:8470'
 export default defineConfig({
     plugins: [tanstackRouter({target: 'react', autoCodeSplitting: true}), react(), tailwindcss()],
     resolve: {
-        alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
+        alias: [
+            {find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url))},
+            // Radix's scroll lock without its <style> element, which the service's CSP refuses (scrollLock.ts).
+            {
+                find: /^react-remove-scroll-bar$/,
+                replacement: fileURLToPath(new URL('./src/shared/ui/scrollLock.ts', import.meta.url)),
+            },
+        ],
     },
     server: {
         proxy: {'/api': {target: api, changeOrigin: true, headers: {origin: new URL(api).origin}}},

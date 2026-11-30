@@ -50,13 +50,21 @@ use the build the service serves, kept current with `npm run build -- --watch`.
 **The browser smoke** (`e2e/smoke.spec.ts`) starts `dotdash-manager serve` on a
 spare port with a data directory of its own, reads the setup code from its log,
 and drives Chromium with its virtual WebAuthn authenticator: setup, a passkey,
-Lock, Unlock, sign-in with the passkey, Machines and Topology. It fails on
-anything the service's CSP refuses. Run `npx playwright install chromium` once.
-If your shell sets `http_proxy`, set `NO_PROXY=localhost,127.0.0.1` too.
+Lock, Unlock, sign-in with the passkey, Machines and Topology, then a recovery
+kit to a new identity, a network setting, a group and a device, and Apply,
+which waits for an authority. Nothing in the API sets one up before the
+takeover, so `e2e/publish.spec.ts` runs `e2e/seeded.py` instead: the service,
+with setup sealing the network the API tests publish and a fake morzer behind
+it. There it adds a device, publishes and shows the device's links. Both fail
+on anything the service's CSP refuses. They need `age-keygen`, and
+`npx playwright install chromium` once. If your shell sets `http_proxy`, set
+`NO_PROXY=localhost,127.0.0.1` too.
 
 The service's CSP is `default-src 'self'`: the UI has no inline script or
 style and loads nothing from elsewhere (its font ships with `@morze/ui`, and
 `vite build` inlines no asset as a `data:` URL). React's `style` props and the
-kit's are CSSOM writes, which the CSP allows. A modal's scroll lock is the one
-`<style>` element Radix writes; the CSP refuses it, and a rule in
-`src/app/styles.css` stands in.
+kit's are CSSOM writes, which the CSP allows. Two parts of Radix write
+`<style>` elements: its Select, which the UI doesn't use (native selects
+instead), and its modals' scroll lock, which `vite.config.ts` aliases to
+`src/shared/ui/scrollLock.ts`, the same lock by an attribute that
+`src/app/styles.css` styles.
