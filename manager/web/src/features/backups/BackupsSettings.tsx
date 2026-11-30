@@ -133,7 +133,7 @@ function SnapshotsCard() {
     )
 }
 
-function RecoveryKitCard() {
+export function RecoveryKitCard() {
     const id = useId()
     const recipient = useSuspenseQuery(backupsQuery).data.recovery
     const [own, setOwn] = useState('')

@@ -9,6 +9,7 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await service.start()
         await virtualAuthenticator(page)
         await setUp(page, service)
+        await page.getByRole('link', {name: 'Machines', exact: true}).click()
         for (const name of ['a1', 'r1', 'r2', 'c1'])
             await expect(page.getByRole('link', {name, exact: true})).toBeVisible()
 

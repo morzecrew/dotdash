@@ -9,6 +9,8 @@ import {en} from '@/shared/i18n/en'
 
 import {machineQuery} from './api'
 import {CertDays, DocumentBadge, PathChips, StatusDot} from './badges'
+import {MachineSettingsCard} from './MachineEdit'
+import {TicketsCard} from './Tickets'
 
 const t = en.machines
 const f = t.fields
@@ -52,6 +54,7 @@ export function MachinePage({name}: {name: string}) {
                         <Badge variant='soft'>{m.kind}</Badge>
                         {!m.live && <Badge variant='outline'>{t.draft}</Badge>}
                         {!m.joined && <Badge variant='outline'>{t.notJoined}</Badge>}
+                        {m.own_credentials && <Badge variant='soft'>{en.machine.ownCredential}</Badge>}
                         {m.burnt && (
                             <Badge
                                 variant='solid'
@@ -170,6 +173,10 @@ export function MachinePage({name}: {name: string}) {
                         </CardContent>
                     </Card>
                 )}
+            </div>
+            <div className='grid gap-4 xl:grid-cols-2'>
+                <TicketsCard machine={m} />
+                <MachineSettingsCard machine={m} />
             </div>
         </div>
     )

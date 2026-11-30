@@ -25,11 +25,14 @@ import {en} from '@/shared/i18n/en'
 import {machinesQuery, type Machine} from './api'
 import {CertDays, DocumentBadge, PathChips, StatusDot} from './badges'
 import {CERT_WARN, verdict} from './health'
+import {AddMachineDialog, useChoices} from './MachineEdit'
+import {TakeOverDialog} from './Tickets'
 
 const t = en.machines
 
 export function MachinesPage() {
     const machines = useSuspenseQuery(machinesQuery).data
+    const choices = useChoices()
     const verdicts = machines.map(verdict)
     const attention = verdicts.filter((v) => v === 'warn' || v === 'bad').length
     const certs = machines.filter((m) => m.cert_days != null && m.cert_days < CERT_WARN).length
@@ -39,6 +42,12 @@ export function MachinesPage() {
                 as='h1'
                 title={t.title}
                 description={t.description}
+                actions={
+                    <>
+                        <TakeOverDialog choices={choices} />
+                        <AddMachineDialog />
+                    </>
+                }
             />
             <StatGroup
                 aria-label={t.title}

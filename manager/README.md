@@ -53,18 +53,25 @@ own origin into each one, and the service takes only `http://localhost:8470`.
 In `npm run dev`, sign in with TOTP and the passphrase; to work on passkeys,
 use the build the service serves, kept current with `npm run build -- --watch`.
 
-**The browser smoke** (`e2e/smoke.spec.ts`) starts `dotdash-manager serve` on a
-spare port with a data directory of its own, reads the setup code from its log,
-and drives Chromium with its virtual WebAuthn authenticator: setup, a passkey,
-Lock, Unlock, sign-in with the passkey, Machines and Topology, then a recovery
-kit to a new identity, a network setting, a group and a device, and Apply,
-which waits for an authority. Nothing in the API sets one up before the
-takeover, so `e2e/publish.spec.ts` runs `e2e/seeded.py` instead: the service,
-with setup sealing the network the API tests publish and a fake morzer behind
-it. There it adds a device, publishes and shows the device's links. Both fail
-on anything the service's CSP refuses. They need `age-keygen`, and
-`npx playwright install chromium` once. If your shell sets `http_proxy`, set
-`NO_PROXY=localhost,127.0.0.1` too.
+**The browser smoke** runs three specs against the real service, each on a
+spare port with a data directory of its own, its setup code read from its log,
+and Chromium's virtual WebAuthn authenticator for the passkey:
+
+- `e2e/smoke.spec.ts`: setup, a passkey, Lock, Unlock, sign-in with the
+  passkey, Machines and Topology, then a recovery kit to a new identity, a
+  network setting, a group and a device, and Apply, which waits for an
+  authority.
+- `e2e/first-run.spec.ts`: Getting started (a `file://` bucket and its test,
+  the authority, the recovery kit), a takeover ticket's one-liner, whose script
+  curl fetches once, then a snapshot restored into a second service.
+- `e2e/publish.spec.ts`: `e2e/seeded.py` in place of the service's own
+  entrypoint, setup sealing the network the API tests publish with a fake
+  morzer behind it: it adds a device, publishes and shows the device's links.
+
+The service runs `e2e/bin/morzer` in place of morzer, an empty fleet on any
+target. Each spec fails on anything the service's CSP refuses. They need
+`age-keygen`, and `npx playwright install chromium` once. If your shell sets
+`http_proxy`, set `NO_PROXY=localhost,127.0.0.1` too.
 
 The service's CSP is `default-src 'self'`: the UI has no inline script or
 style and loads nothing from elsewhere (its font ships with `@morze/ui`, and

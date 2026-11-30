@@ -1,0 +1,350 @@
+import {Checkbox, Field, FieldHint, Input, Label, Switch} from '@morze/ui'
+import {useId, useState, type ReactNode} from 'react'
+
+import type {Schemas} from '@/shared/api/client'
+import {en} from '@/shared/i18n/en'
+
+import type {Settings} from './api'
+
+const f = en.forms
+
+type Server = Schemas['ServerSettings']
+type Relay = Schemas['RelaySettings']
+type Canary = Schemas['CanarySettings']
+export type Kind = 'server' | 'relay' | 'canary'
+
+/** A new machine's settings: its kind's defaults, as the service has them. */
+export const blank = (kind: Kind, watches = ''): Settings =>
+    kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches}
+
+/** The names a machine's settings can point at: the draft's groups, relays and the machines a canary may watch. */
+export type Choices = {groups: string[]; relays: string[]; watchable: string[]}
+
+type Props = {value: Settings; onChange: (value: Settings) => void; choices: Choices}
+
+/** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
+export function MachineForm({value, onChange, choices}: Props) {
+    if (value.kind === 'server')
+        return (
+            <ServerFields
+                value={value}
+                onChange={onChange}
+                choices={choices}
+            />
+        )
+    if (value.kind === 'relay')
+        return (
+            <RelayFields
+                value={value}
+                onChange={onChange}
+                choices={choices}
+            />
+        )
+    if (value.kind === 'canary')
+        return (
+            <CanaryFields
+                value={value}
+                onChange={onChange}
+                choices={choices}
+            />
+        )
+    return null
+}
+
+const split = (text: string) => text.split(/[\s,]+/).filter(Boolean)
+
+/** A list of words as one line: what is typed stays as typed, and the list follows it. */
+function ListInput({
+    label,
+    hint,
+    value,
+    onChange,
+}: {
+    label: string
+    hint: string
+    value: string[]
+    onChange: (v: string[]) => void
+}) {
+    const id = useId()
+    const [text, setText] = useState(value.join(' '))
+    return (
+        <Field>
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+                id={id}
+                className='font-mono text-xs'
+                value={text}
+                onChange={(e) => {
+                    setText(e.target.value)
+                    onChange(split(e.target.value))
+                }}
+            />
+            <FieldHint>{hint}</FieldHint>
+        </Field>
+    )
+}
+
+/** Native: Radix's Select writes a <style> element, which the service's CSP refuses. */
+function Choice<T extends string>({
+    label,
+    value,
+    options,
+    onChange,
+    empty,
+}: {
+    label: string
+    value: T | null | undefined
+    options: readonly T[]
+    onChange: (v: T | null) => void
+    empty?: string
+}) {
+    const id = useId()
+    return (
+        <Field>
+            <Label htmlFor={id}>{label}</Label>
+            <select
+                id={id}
+                className='mz-input'
+                value={value ?? ''}
+                onChange={(e) => onChange((e.target.value || null) as T | null)}
+            >
+                {empty !== undefined && <option value=''>{empty}</option>}
+                {options.map((o) => (
+                    <option
+                        key={o}
+                        value={o}
+                    >
+                        {o}
+                    </option>
+                ))}
+            </select>
+        </Field>
+    )
+}
+
+function Toggle({
+    label,
+    hint,
+    checked,
+    onChange,
+}: {
+    label: string
+    hint?: string
+    checked: boolean
+    onChange: (v: boolean) => void
+}) {
+    const id = useId()
+    return (
+        <div className='flex items-start justify-between gap-4'>
+            <div className='flex flex-col'>
+                <Label htmlFor={id}>{label}</Label>
+                {hint && <span className='text-xs text-(--mz-text-dim)'>{hint}</span>}
+            </div>
+            <Switch
+                id={id}
+                checked={checked}
+                onCheckedChange={onChange}
+            />
+        </div>
+    )
+}
+
+/** Names ticked from a list; none ticked is null where the service reads that as "all". */
+function Ticks({
+    label,
+    hint,
+    options,
+    value,
+    onChange,
+}: {
+    label: string
+    hint: string
+    options: string[]
+    value: string[]
+    onChange: (v: string[]) => void
+}) {
+    const id = useId()
+    if (!options.length) return null
+    return (
+        <fieldset className='flex flex-col gap-1.5'>
+            <legend className='mb-1 text-sm font-medium'>{label}</legend>
+            <div className='flex flex-wrap gap-x-4 gap-y-1.5'>
+                {options.map((o) => (
+                    <span
+                        key={o}
+                        className='flex items-center gap-2'
+                    >
+                        <Checkbox
+                            id={`${id}-${o}`}
+                            checked={value.includes(o)}
+                            onCheckedChange={(on) => onChange(on ? [...value, o] : value.filter((v) => v !== o))}
+                        />
+                        <Label htmlFor={`${id}-${o}`}>{o}</Label>
+                    </span>
+                ))}
+            </div>
+            <span className='text-xs text-(--mz-text-dim)'>{hint}</span>
+        </fieldset>
+    )
+}
+
+type Place = Partial<Pick<Server, 'provider' | 'address_since'>>
+
+function Where({value, onChange}: {value: Place; onChange: (v: Place) => void}) {
+    const id = useId()
+    return (
+        <div className='grid gap-4 sm:grid-cols-2'>
+            <Field>
+                <Label htmlFor={`${id}-provider`}>{f.provider}</Label>
+                <Input
+                    id={`${id}-provider`}
+                    value={value.provider ?? ''}
+                    maxLength={64}
+                    onChange={(e) => onChange({provider: e.target.value || null})}
+                />
+            </Field>
+            <Field>
+                <Label htmlFor={`${id}-since`}>{f.addressSince}</Label>
+                <Input
+                    id={`${id}-since`}
+                    type='date'
+                    value={value.address_since ?? ''}
+                    onChange={(e) => onChange({address_since: e.target.value || null})}
+                />
+            </Field>
+        </div>
+    )
+}
+
+function Fields({children}: {children: ReactNode}) {
+    return <div className='flex flex-col gap-4'>{children}</div>
+}
+
+function ServerFields({value, onChange, choices}: {value: Server} & Omit<Props, 'value'>) {
+    const set = (change: Partial<Server>) => onChange({...value, ...change})
+    return (
+        <Fields>
+            <Choice
+                label={f.group}
+                value={value.group}
+                options={choices.groups}
+                empty={f.groupAuto}
+                onChange={(group) => set({group})}
+            />
+            <ListInput
+                label={f.cdnHosts}
+                hint={f.listHint}
+                value={value.cdn_hosts ?? []}
+                onChange={(cdn_hosts) => set({cdn_hosts})}
+            />
+            <Where
+                value={value}
+                onChange={set}
+            />
+        </Fields>
+    )
+}
+
+const SERVER_LINKS = ['xhttp-reality', 'reality'] as const
+const VIA_LINKS = ['reality', 'xhttp'] as const
+const FINGERPRINTS = ['chrome', 'firefox', 'safari', 'edge', 'ios', 'android', 'random', 'none'] as const
+const IPV6 = ['allow', 'block'] as const
+
+function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'value'>) {
+    const set = (change: Partial<Relay>) => onChange({...value, ...change})
+    return (
+        <Fields>
+            <Ticks
+                label={f.groups}
+                hint={f.groupsHint}
+                options={choices.groups}
+                value={value.groups ?? []}
+                onChange={(groups) => set({groups: groups.length ? groups : null})}
+            />
+            <div className='grid gap-4 sm:grid-cols-3'>
+                <Choice
+                    label={f.serverLink}
+                    value={value.server_link ?? 'xhttp-reality'}
+                    options={SERVER_LINKS}
+                    onChange={(server_link) => set({server_link: server_link ?? undefined})}
+                />
+                <Choice
+                    label={f.tunnelGroup}
+                    value={value.tunnel_group}
+                    options={choices.groups}
+                    empty={f.tunnelGroupAuto}
+                    onChange={(tunnel_group) => set({tunnel_group})}
+                />
+                <Choice
+                    label={f.ipv6}
+                    value={value.ipv6}
+                    options={IPV6}
+                    empty={f.ipv6Network}
+                    onChange={(ipv6) => set({ipv6})}
+                />
+            </div>
+            <Toggle
+                label={f.spare}
+                hint={f.spareHint}
+                checked={!!value.spare}
+                onChange={(spare) => set({spare})}
+            />
+            <Toggle
+                label={f.standby}
+                hint={f.standbyHint}
+                checked={!!value.standby}
+                onChange={(standby) => set({standby})}
+            />
+            <Toggle
+                label={f.split}
+                checked={!!value.split}
+                onChange={(split) => set({split})}
+            />
+            <ListInput
+                label={f.off}
+                hint={f.offHint}
+                value={value.off ?? []}
+                onChange={(off) => set({off})}
+            />
+            <Ticks
+                label={f.via}
+                hint={f.viaHint}
+                options={choices.relays}
+                value={value.via ?? []}
+                onChange={(via) => set({via})}
+            />
+            {!!value.via?.length && (
+                <div className='grid gap-4 sm:grid-cols-2'>
+                    <Choice
+                        label={f.viaLink}
+                        value={value.via_link ?? 'reality'}
+                        options={VIA_LINKS}
+                        onChange={(via_link) => set({via_link: via_link ?? undefined})}
+                    />
+                    <Choice
+                        label={f.viaFingerprint}
+                        value={value.via_fingerprint ?? 'chrome'}
+                        options={FINGERPRINTS}
+                        onChange={(via_fingerprint) => set({via_fingerprint: via_fingerprint ?? undefined})}
+                    />
+                </div>
+            )}
+            <Where
+                value={value}
+                onChange={set}
+            />
+        </Fields>
+    )
+}
+
+function CanaryFields({value, onChange, choices}: {value: Canary} & Omit<Props, 'value'>) {
+    return (
+        <Choice
+            label={f.watches}
+            value={value.watches || null}
+            options={choices.watchable}
+            empty=''
+            onChange={(watches) => onChange({...value, watches: watches ?? ''})}
+        />
+    )
+}

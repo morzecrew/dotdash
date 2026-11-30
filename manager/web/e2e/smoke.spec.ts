@@ -9,6 +9,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await service.start()
         await virtualAuthenticator(page)
         await setUp(page, service)
+        await page.getByRole('link', {name: 'Machines', exact: true}).click()
         await expect(page.getByRole('heading', {name: 'Machines'})).toBeVisible()
         await expect(page.getByText('No machines yet')).toBeVisible()
         await page.getByRole('link', {name: 'Settings'}).click()
@@ -26,7 +27,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('button', {name: 'Unlock'}).click()
         await expect(page).toHaveURL(/\/sign-in$/)
         await page.getByRole('button', {name: 'Sign in with a passkey'}).click()
-        await expect(page).toHaveURL(/\/machines$/)
+        await expect(page).toHaveURL(/\/start$/)
         await page.getByRole('link', {name: 'Topology'}).click()
         await expect(page.getByText('Nothing to draw yet')).toBeVisible()
         await page.reload()
@@ -62,7 +63,8 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         const phone = page.getByRole('row', {name: /phone/})
         await expect(phone.getByText('Added')).toBeVisible()
         await phone.getByRole('button', {name: 'Links'}).click()
-        await expect(page.getByText('phone is not live yet')).toBeVisible()
+        // A toast, which Radix also reads out in a hidden live region: two matches, one seen.
+        await expect(page.getByText('phone is not live yet').first()).toBeVisible()
 
         // No machines and no authority before phase 4: Apply shows the draft and why Publish waits.
         await page.getByRole('link', {name: 'Apply'}).click()
