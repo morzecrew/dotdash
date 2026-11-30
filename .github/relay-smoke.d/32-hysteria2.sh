@@ -6,7 +6,7 @@
 #
 # - hysteria2 without own-site is refused: it has no certificate to serve;
 # - under own-site,hysteria2, relay-entry ends the line with hy2=443,<key>,
-#   the relay's hysteria2_key, says how a canary checks it, and the facts
+#   the relay's hysteria2_key, its canary line checks it, and the facts
 #   carry the port and key;
 # - a listed device logging in with its password, derived from its id under
 #   that key, trusting the site's CA, gets out through the relay and the
@@ -68,9 +68,8 @@ set_config installation.profile=own-site,hysteria2
 key=$(sudo cat /run/dotdash-relay/secrets/hysteria2_key)
 [[ $(entry) =~ \ hy2=443,${key}( |$) ]] || die "relay-entry printed no hy2=443,<its hysteria2_key> under own-site,hysteria2"
 out=$(sudo morzer task run relay-entry --output -- 127.0.0.1)
-grep -qxF 'sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=443' <<<"${out}" &&
-  grep -qxF 'sudo morzer secret set dotdash_hysteria2_auth' <<<"${out}" ||
-  die "relay-entry does not say how a canary checks the relay's Hysteria2"
+grep -qE '^canary/1 r1@<group> .* hy2=443,<password>,none( |$)' <<<"${out}" ||
+  die "relay-entry's canary line does not check the relay's Hysteria2"
 facts=$(sudo morzer task run facts --output 2>/dev/null)
 jq -e --arg key "${key}" '.hysteria2 == {port: 443, key: $key}' <<<"${facts}" >/dev/null || die "the facts do not carry the Hysteria2 port and key"
 echo "${0##*/}: hysteria2 needs own-site; under both, relay-entry and the facts carry hy2=443 and the key"
@@ -138,8 +137,8 @@ seed=/run/dotdash-relay/secrets/hysteria2_seed
 pin=$(sudo docker run --rm -v "${seed}:${seed}:ro" "${xray}" hysteria2-pin "${seed}" "${domain}") || die "the image's hysteria2-pin failed"
 [[ $(entry) =~ \ hy2=443,${key},${pin}( |$) ]] || die "relay-entry does not end hy2= with the pin of the certificate derived from hysteria2_seed"
 out=$(sudo morzer task run relay-entry --output -- 127.0.0.1)
-grep -qxF "sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=443 dotdash_hysteria2_pin=${pin}" <<<"${out}" ||
-  die "relay-entry does not say how a canary checks the relay's Hysteria2, pinned"
+grep -qE "^canary/1 r1@<group> .* hy2=443,<password>,${pin}( |\$)" <<<"${out}" ||
+  die "relay-entry's canary line does not check the relay's Hysteria2, pinned"
 facts=$(sudo morzer task run facts --output 2>/dev/null)
 jq -e --arg key "${key}" --arg pin "${pin}" '.hysteria2 == {port: 443, key: $key, pin: $pin}' <<<"${facts}" >/dev/null || die "the facts do not carry the Hysteria2 pin"
 pinned_device hy2-pin 18098 "${pw}" "${pin}"

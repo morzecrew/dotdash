@@ -449,7 +449,7 @@ tasks:
     command: ["sh", "/task/cdn-check.sh"]
     timeout: 2m
   canary-config:
-    description: "Print the init command and secrets for a dotdash-canary machine acting as the client named after -- (output is credentials)"
+    description: "Print the init command and the targets secret for a dotdash-canary machine checking this group's servers as the client named after -- (output is credentials)"
     service: client-config
     command: ["sh", "/task/canary-config.sh"]
     args: true

@@ -54,8 +54,8 @@ no one cut off. A prober meets the site through both, as before.
 
 1. **The next key, second.** Make a key pair and a short id, and set them as
    the second key. Devices keep working, and links still carry the current
-   key. Put a [canary](../canary/index.md) on the next key
-   (`dotdash_public_key` and `dotdash_short_id`) and check that it gets
+   key. Give a [canary](../canary/index.md) the next key, its public half and
+   short id in the server's line in `targets`, and check that it gets
    through:
 
     ```sh

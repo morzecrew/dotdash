@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # What a real canary machine has and this rig does not: a dotdash server to get
 # out through. A stand-in Xray serves REALITY on the rig's port 443, XHTTP
-# with REALITY on 8443 (30-xhttp-reality.sh), mKCP on 8447/udp
-# (31-mkcp.sh) and Hysteria2 on 443/udp (32-hysteria2.sh, under a self-signed
-# certificate it pins, and a password of its own, not the id, as a dotdash
-# server's), with keys made here, borrowing
-# www.gstatic.com's handshake, and lets the probe straight out, to its own
-# loopback too, where lib/sites.sh's stand-in sites listen, which Xray's
-# freedom refuses unless a final rule allows it; the canary reaches the server
-# on the rig's docker0 address. The workflows'
-# init-args gave init placeholders and smoke.sh random secrets; this sets the
-# real ones. It needs the internet, which a GitHub-hosted runner has.
+# with REALITY on 8443 (30-xhttp-reality.sh), mKCP on 8447/udp and Hysteria2
+# on 443/udp (under a self-signed certificate the canary pins, and a password
+# of its own, not the id, as a dotdash server's), with keys made here,
+# borrowing www.gstatic.com's handshake, and lets the probe straight out, to
+# its own loopback too, where lib/sites.sh's stand-in sites listen, which
+# Xray's freedom refuses unless a final rule allows it; the canary reaches the
+# server on the rig's docker0 address, a private one, where Xray takes VLESS
+# over mKCP without VLESS Encryption. The canary checks it as two targets,
+# kept in /rig/targets for the later hooks: rig@s1 on REALITY, mKCP and
+# Hysteria2, rig@s2 on REALITY alone, a second target's ports. It needs the
+# internet, which a GitHub-hosted runner has.
+#
+# smoke-update installs the published release first, which is the one before
+# targets until this one is published: it gets the server by its dotdash_*
+# values, as that release took them, and the targets secret beside them,
+# kept for the release it updates to.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -26,11 +32,9 @@ public=$(sed -n 's/^Password (PublicKey): //p' <<<"${keys}")
 id=$(cat /proc/sys/kernel/random/uuid)
 sid=$(openssl rand -hex 8)
 path=$(random)
+printf %s "${path}" >/rig/xhttp-path
 seed=$(openssl rand -hex 16)
-# Hysteria2's password, which 32-hysteria2.sh sets: a release from before
-# dotdash_hysteria2_auth, which smoke-update installs first, has no such secret.
 hy2_auth=$(openssl rand -hex 16)
-printf %s "${hy2_auth}" >/rig/hy2-auth
 
 mkdir -p /rig/server /rig/server-tls
 # Beside the config, not in it: the image reads every file in /etc/xray as JSON.
@@ -63,13 +67,18 @@ chmod -R a+rX /rig/server /rig/server-tls
 sudo docker run -d --name canary-rig-server -p 443:443 -p 8443:8443 -p 8447:8447/udp -p 443:8448/udp --sysctl net.ipv4.ip_unprivileged_port_start=0 \
   -v /rig/server:/etc/xray:ro -v /rig/server-tls:/tls:ro "${xray}" >/dev/null
 
-sudo morzer config set "dotdash_address=${host}"
-sudo morzer config set "dotdash_public_key=${public}"
-printf %s "${id}" | sudo morzer secret set dotdash_id >/dev/null
-printf none | sudo morzer secret set dotdash_encryption >/dev/null
-printf %s "${sid}" | sudo morzer secret set dotdash_short_id >/dev/null
-printf %s "${path}" | sudo morzer secret set dotdash_xhttp_path >/dev/null
-printf %s "${seed}" | sudo morzer secret set dotdash_kcp_seed >/dev/null
+head="www.gstatic.com ${host} 443 ${public} ${sid} none ${id}"
+printf 'canary/1 rig@s1 %s kcp=8447,dtls,none,%s hy2=443,%s,%s\ncanary/1 rig@s2 %s\n' \
+  "${head}" "${seed}" "${hy2_auth}" "$(cat /rig/hy2-pin)" "${head}" >/rig/targets
+chmod 0600 /rig/targets
+if sudo morzer config get dotdash_server >/dev/null 2>&1; then
+  sudo morzer config set "dotdash_address=${host}" "dotdash_public_key=${public}" >/dev/null
+  printf %s "${id}" | sudo morzer secret set dotdash_id >/dev/null
+  printf none | sudo morzer secret set dotdash_encryption >/dev/null
+  printf %s "${sid}" | sudo morzer secret set dotdash_short_id >/dev/null
+  printf %s "${path}" | sudo morzer secret set dotdash_xhttp_path >/dev/null
+fi
+sudo morzer secret set targets </rig/targets >/dev/null
 # smoke-update's pre-update backup would capture nothing: no volume, and no
 # identity without a recovery key, which the rig's init skips. A real canary
 # has a recovery key (canary-config prints it).

@@ -53,9 +53,11 @@ jobs:
   # site and name, and, for smoke-update's install of the published release
   # from before the gateway, the placeholders that release requires (smoke.sh
   # leaves out a --set the installed release doesn't declare); its pre-apply
-  # hook sets its servers line, or that release's secrets. The client's and
-  # canary's: placeholders their pre-apply hooks replace with the stand-in
-  # server's.
+  # hook sets its servers line, or that release's secrets. The client's: a
+  # placeholder its pre-apply hook replaces with the stand-in server's. The
+  # canary's: for smoke-update's install of the published release from before
+  # targets, the placeholders that release requires; its pre-apply hook sets
+  # the targets secret, and that release's secrets.
   bundle:
     permissions:
       contents: read
@@ -86,7 +88,7 @@ jobs:
         "server": "upstreams",
         "relay": "",
         "client": "subscription_url",
-        "canary": "dotdash_id dotdash_encryption dotdash_short_id dotdash_xhttp_path"
+        "canary": ""
         }')[inputs.bundle] }}
       init-args: >-
         ${{ fromJSON('{

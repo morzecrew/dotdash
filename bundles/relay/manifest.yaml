@@ -298,7 +298,7 @@ published:
 
 tasks:
   relay-entry:
-    description: "Print this relay's relay/1 line for each dotdash server group's relays secret, and how a dotdash-canary checks it; argument: the address devices reach this machine at, else entry_host"
+    description: "Print this relay's relay/1 line for each dotdash server group's relays secret, and a dotdash-canary's canary/1 line for it; argument: the address devices reach this machine at, else entry_host"
     service: relay-entry
     command: ["sh", "/task/relay-entry.sh"]
     args: true

@@ -19,34 +19,17 @@ runtimes:
   compose:
     files:
       - compose/compose.yaml
-    profiles:
-      # Also checks the XHTTP path, through dotdash's cover site.
-      xhttp: [compose/xhttp.yaml]
-      # XHTTP with REALITY instead, on its own port: the server's xhttp-reality
-      # profiles.
-      xhttp-reality: [compose/xhttp-reality.yaml]
-      # mKCP instead, on its own UDP port: the server's mkcp profile.
-      mkcp: [compose/mkcp.yaml]
-      # Hysteria2 instead, on its own UDP port: the server's hysteria2 profile.
-      hysteria2: [compose/hysteria2.yaml]
     options:
       project: dotdash-canary
 
+# Xray's config: its log, and every check of every target ($canary), each in
+# a file of its own.
 configuration:
-  - template: templates/reality.json.tmpl
-    target: /etc/dotdash-canary/reality.json
+  - template: templates/log.json.tmpl
+    target: /etc/dotdash-canary/log.json
     mode: "0644"
-  - template: templates/xhttp.json.tmpl
-    target: /etc/dotdash-canary/xhttp.json
-    mode: "0644"
-  - template: templates/xhttp-reality.json.tmpl
-    target: /etc/dotdash-canary/xhttp-reality.json
-    mode: "0644"
-  - template: templates/mkcp.json.tmpl
-    target: /etc/dotdash-canary/mkcp.json
-    mode: "0644"
-  - template: templates/hysteria2.json.tmpl
-    target: /etc/dotdash-canary/hysteria2.json
+  - template: templates/canary.json.tmpl
+    target: /etc/dotdash-canary/canary.json
     mode: "0644"
 
 secrets:
@@ -57,18 +40,11 @@ secrets:
 compatibility:
   # The manager this bundle is verified and rehearsed with.
   min_manager_version: "0.17.0"
-  # 0.7.0 alone declared false: it renamed every parameter and secret that
-  # names the target to dotdash_*, as the relay names them, and an update
-  # retires the old values, so 0.6.x would come back with none. Going back
-  # from a later release to 0.7.0 or after loses nothing. A canary on 0.6.x
-  # is set up again from canary-config rather than updated, since the new
-  # names have no default: upgrade_from refuses the update. Its floor is
-  # 0.6.1-0, not 0.7.0: main's dev builds of 0.7.0 were versioned 0.6.1-dev.N,
-  # and :main still holds one.
-  # ponytail: dev builds from before the rename (#90) pass too; only the dev
-  # channel ever ran them.
-  rollback_safe: true
-  upgrade_from: ">=0.6.1-0"
+  # This release drops every dotdash_* value the ones before require for the
+  # targets secret, so going back is a restore of the pre-update backup, never
+  # morzer rollback. Any release updates to it: nothing carries over, and
+  # targets is set before the update, or the health check fails it.
+  rollback_safe: false
   # No database, which an unattended update needs declared.
   database: none
 
@@ -80,78 +56,21 @@ requirements:
   memory: 128MiB
   disk: 512MiB
 
-# `morzer task run canary-config -- <client>` on the dotdash server prints the
-# init command and the secrets for this machine.
+# What it checks is the targets secret, a canary/1 line per target: the
+# authority's, or `morzer task run canary-config -- <client>` on a dotdash
+# server and `morzer task run relay-entry` on a relay print one. These
+# parameters are how it checks.
 parameters:
-  dotdash_server:
-    type: string
-    description: The dotdash server's domain, sent as the TLS server name
-    services: [reality, xhttp, xhttp-reality, mkcp, hysteria2]
-  dotdash_address:
-    type: string
-    description: Where to connect, normally the same domain; an IP or a CDN's name also works
-    services: [reality, xhttp, xhttp-reality, mkcp, hysteria2]
-  dotdash_port:
-    type: port
-    default: 443
-    description: The dotdash server's https_port
-    services: [reality, xhttp]
-  dotdash_xhttp_reality_port:
-    type: port
-    default: 8443
-    description: The dotdash server's xhttp_reality_port (the xhttp-reality profile)
-    services: [xhttp-reality]
-  dotdash_kcp_port:
-    type: port
-    default: 8447
-    description: The dotdash server's kcp_port (the mkcp profile)
-    services: [mkcp]
-  dotdash_kcp_header:
-    type: enum
-    values: [none, dtls, srtp, utp, wechat, wireguard]
-    default: dtls
-    description: The dotdash server's kcp_header (the mkcp profile)
-    services: [mkcp]
-  dotdash_kcp_open:
-    type: enum
-    values: [none, quic]
-    default: none
-    description: The dotdash server's kcp_open (the mkcp profile); quic adds the QUIC-Initial-shaped opener, so the canary measures the same flow a device sees
-    services: [mkcp]
-  dotdash_hysteria2_port:
-    type: port
-    default: 443
-    description: The dotdash server's hysteria2_port (the hysteria2 profile)
-    services: [hysteria2]
-  dotdash_hysteria2_pin:
-    type: string
-    default: none
-    description: "SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, hex as openssl prints it: the server's own, or a CA's in the chain it sends, for a server whose certificate no public CA signed; none checks it as devices do"
-    services: [hysteria2]
-  dotdash_public_key:
-    type: string
-    description: The REALITY public key, the pbk of a dotdash REALITY link
-    services: [reality, xhttp-reality]
-  dotdash_cdn_hosts:
-    type: string
-    default: none
-    description: "A relay's cdn_hosts, comma-separated: the names devices reach local CDNs in front of it at, each of which facts checks as a device's CDN link through it goes, on dotdash_cdn_xhttp_path, and gives under cdn; none for none"
-    services: [reality]
-  dotdash_origin_host:
-    type: string
-    default: none
-    description: "A relay's http_origin_host (origin= on its line), comma-separated <name>[/<path>]: a rented CDN at its door, each name checked as dotdash_cdn_hosts are, in the door's smaller uploads and on the path it gives, else dotdash_cdn_xhttp_path; none for none"
-    services: [reality]
   probe_url:
     type: string
     default: https://www.gstatic.com/generate_204
     description: What each check fetches through dotdash; any 2xx is healthy
-    services: [reality, xhttp, xhttp-reality, mkcp, hysteria2]
+    services: [canary]
   udp_target:
     type: string
     default: "1.1.1.1:53"
     description: "A DNS server, host:port, that facts asks over UDP through each transport, to tell whether the server carries devices' UDP (upstream_udp): without it, WebRTC on a device behind a TUN has no public address"
-    services: [reality, xhttp, xhttp-reality, mkcp, hysteria2]
+    services: [canary]
   # No services: only the measure task reads it, when it runs.
   download_url:
     type: string
@@ -165,7 +84,7 @@ parameters:
   control_url:
     type: string
     default: none
-    description: "A site this canary's network reaches without dotdash, which facts fetches directly, so an authority does not read the canary's own outage as its target blocked; none for none"
+    description: "Sites this canary's network reaches without dotdash, comma-separated, which facts fetches directly, so an authority does not read the canary's own outage as its targets blocked: internet is whether any answered; none for none"
   # No services: only the facts task reads it, when it runs.
   freeze_url:
     type: string
@@ -175,7 +94,7 @@ parameters:
   burst_check:
     type: bool
     default: true
-    description: "Whether facts ends with a burst through REALITY: six connections at once, then one more, for a network that freezes a device opening several connections to one address within a fraction of a second, which REALITY with Vision does on every page and a check of one connection never shows. Where it freezes REALITY, the path is down (blocked_by burst), and the server is out of the canary's reach for a couple of minutes after; false skips it"
+    description: "Whether facts ends with a burst through REALITY: six connections at once, then one more, for a network that freezes a device opening several connections to one address within a fraction of a second, which REALITY with Vision does on every page and a check of one connection never shows. Where it freezes REALITY, the path is down (blocked_by burst), and the target is out of the canary's reach for a couple of minutes after; false skips it"
   freeze_up_url:
     type: string
     default: https://speed.cloudflare.com/__up
@@ -184,30 +103,32 @@ parameters:
 images:
   # The measure task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a08229ff075845cbc1e68b156192ee6f6667d9dec9980537d4d13b9bc28e1f8f
+  # From platform-images #208 on: $canary.
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:b35fd663e2939ca8aa2388e695d31ea0c240c04ca9a218b12ec4ba816df9a4e0
 
 # What an authority's desired-state document may set here (morzer 0.16): the
-# server or relay this canary watches, from that machine's facts. None of
-# these reaches a command line or a hook.
+# targets this canary checks, from those machines' facts. It reaches no
+# command line or hook but as the file the image and the tasks read.
 managed:
-  parameters: [dotdash_server, dotdash_address, dotdash_port, dotdash_xhttp_reality_port, dotdash_kcp_port, dotdash_kcp_header, dotdash_kcp_open, dotdash_hysteria2_port, dotdash_hysteria2_pin, dotdash_public_key, dotdash_cdn_hosts, dotdash_origin_host]
-  secrets: [dotdash_id, dotdash_encryption, dotdash_short_id, dotdash_xhttp_path, dotdash_kcp_seed, dotdash_cdn_xhttp_path, dotdash_hysteria2_auth]
+  parameters: []
+  secrets: [targets]
 
 # What this machine tells the authority it follows when sync.recipient is set:
 # the facts task's JSON, run again before every fleet publish (morzer 0.17),
-# so its verdict on its target is the current one.
+# so its verdict on each target is the current one.
 published:
   task: facts
   refresh: publish
 
 tasks:
   facts:
-    description: "Print as JSON, for the authority this canary follows, whether each transport gets through (freeze_url too), and each CDN in front of a relay, and whether control_url answers without dotdash"
+    description: "Print as JSON, for the authority this canary follows, whether each target's transports get through (freeze_url too), and each CDN in front of a relay, and whether control_url answers without dotdash"
     service: measure
     command: ["sh", "/task/facts.sh"]
-    timeout: 6m
+    # Four targets at a time, a minute or so each, then a burst each.
+    timeout: 15m
   measure:
-    description: "Measure each transport through dotdash as JSON: N fetches (20 unless given) for success and latency, 3 downloads of download_url for Mbit/s; arguments: [count] [url] [timeout]"
+    description: "Measure each target's transports through dotdash as JSON: N fetches (20 unless given) for success and latency, 3 downloads of download_url for Mbit/s; arguments: [count] [url] [timeout]"
     service: measure
     command: ["sh", "/task/measure.sh"]
     args: true
@@ -215,9 +136,10 @@ tasks:
 
 health:
   checks:
-    # Each service fetches probe_url through dotdash, up to three tries.
-    # `doctor` runs it too, and fails, so a notify target at its default level
-    # hears when this machine cannot get out through dotdash.
+    # Each target fetches probe_url through dotdash on one of its paths, in
+    # three tries or more. `doctor` runs it too, and fails, so a notify target
+    # at its default level hears when this machine cannot get out through
+    # dotdash to one of them.
     - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m}
 
 retention:
