@@ -111,7 +111,9 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     """The script a ticket hands out, for the authority set up; Refused when
     the machine can't come up yet."""
     a = net.signer
-    recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials")
+    # The machine's own credential, or else the manager's, as the ticket warns:
+    # without one, morzer reaches the bucket anonymously and is refused.
+    recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials") or a.credentials
     if action == "takeover":
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds)
     if action == "release":

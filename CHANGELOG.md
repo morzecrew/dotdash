@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A manager's ticket for a machine with no credential of its own warned that the manager's would go into its script, but carried none: on an `s3://` bucket the takeover or install stopped with "the backup target … does not answer". It carries the manager's now.
+
 ## [0.22.0] - 2026-11-30
 
 ### Added
