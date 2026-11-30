@@ -1,0 +1,257 @@
+"""The service: FastAPI with forze's runtime and error envelope, the vault's
+routes, sign-in (api/auth.py), and a guard in front of all of it.
+
+It answers http://localhost:<port> only. It binds 127.0.0.1, with no flag for
+any other address. It refuses a request whose Host is anything else (421),
+which stops DNS rebinding: a hostile page whose name resolves to 127.0.0.1
+still sends its own name. It refuses any request but GET and HEAD whose Origin
+isn't http://localhost:<port> (403), which stops cross-site requests beside the
+cookies' SameSite=Strict, and it sends no CORS headers at all. A ticket's two
+routes alone (app.tickets) take requests with no Origin, from curl, and
+refuse any with one. While the service
+is locked, every /api route except the vault's answers 503 manager.locked. Every
+response carries a strict CSP and the other headers in HEADERS, and every /api
+response Cache-Control: no-store. Given the built web UI, it serves that at /,
+and its index.html for any other path outside /api, so the UI's own routes
+load on a reload.
+
+Each route's OpenAPI operation id is its function's name, which the frontend's
+generated types go by: keep them unique and stable.
+"""
+
+import argparse
+import fcntl
+import os
+import signal
+import sys
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+import uvicorn
+from fastapi import BackgroundTasks, FastAPI, Response
+from fastapi.responses import JSONResponse
+from forze import build_runtime
+from forze.application.contracts.crypto import KeyRef, KeyringDepKey, StaticKeyDirectory
+from forze.application.execution import CryptoDepsModule
+from forze.base.exceptions import exc
+from forze_fastapi import runtime_lifespan
+from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
+from forze_mock import MockDepsModule
+from pydantic import BaseModel, Field, SecretStr, model_validator
+from starlette.exceptions import HTTPException
+from starlette.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from ..adapters.sealed import KEY_ID, LockableKms, locked
+from ..app.backups import Backups, Snapshot
+from ..app.login import Login
+from ..app import tickets
+from ..app.observe import Observer
+from ..app.vault import State, Vault, load
+from . import auth as authn
+from . import machines, network
+
+HOST, PORT = "127.0.0.1", 8470
+# The UI as `npm run build` leaves it in a checkout.
+WEB = Path(__file__).parents[3] / "web" / "dist"
+VAULT_ROUTES = {"/api/status", "/api/setup", "/api/unlock", "/api/restore"}
+# The release, which the image stamps: the package itself is versioned 0.0.0.
+VERSION = os.environ.get("DOTDASH_MANAGER_VERSION") or version("dotdash-manager")
+HEADERS = [
+    # The web UI's own scripts and styles only, and never in a frame.
+    (b"content-security-policy", b"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"x-content-type-options", b"nosniff"),
+]
+
+
+class Status(BaseModel):
+    state: State
+    version: str
+
+
+class Setup(BaseModel):
+    code: SecretStr = Field(max_length=64)
+    # Four or more random words make a good one.
+    passphrase: SecretStr = Field(min_length=12, max_length=1024)
+
+
+class Unlock(BaseModel):
+    passphrase: SecretStr = Field(max_length=1024)
+
+
+class Restore(Setup):
+    """Setup from a snapshot, with its passphrase as it was then; or from a
+    recovery kit decrypted offline (the network's JSON), with a new one."""
+    snapshot: Snapshot | None = None
+    network: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "Restore":
+        if (self.snapshot is None) == (self.network is None):
+            raise ValueError("give a snapshot or a recovery kit's network, one of them")
+        return self
+
+
+class Guard:
+    """Refuses any Host but localhost:<port> with 421, and an unsafe request from
+    any Origin but http://localhost:<port> with 403. While locked, it refuses
+    every /api route except the vault's with 503 manager.locked. It adds the
+    security headers to every response, its own refusals included."""
+
+    def __init__(self, app: ASGIApp, port: int, vault: Vault) -> None:
+        self.app, self.vault = app, vault
+        self.host, self.origin = f"localhost:{port}".encode(), f"http://localhost:{port}".encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # ponytail: HTTP alone; guard websockets too once a route takes one.
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        api = scope["path"].startswith("/api")
+        headers = HEADERS + [(b"cache-control", b"no-store")] * api
+
+        async def secured(message: dict) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", ()), *headers]
+            await send(message)
+
+        def header(name: bytes) -> list[bytes]:
+            return [v for k, v in scope["headers"] if k == name]
+
+        if header(b"host") != [self.host]:
+            code = "manager.host"
+            misdirected = JSONResponse({"detail": f"Misdirected: browse to http://{self.host.decode()}", "code": code},
+                                       status_code=421, headers={ERROR_CODE_HEADER: code})
+            return await misdirected(scope, receive, secured)
+        # A ticket's routes are curl's, which sends no Origin, and a browser always sends one with a POST.
+        ticket = tickets.PATH.fullmatch(scope["path"]) is not None
+        if (header(b"origin") if ticket else
+                scope["method"] not in ("GET", "HEAD") and header(b"origin") != [self.origin]):
+            refused = exc.authorization("A ticket's routes are for curl, with no Origin" if ticket else
+                                        f"Cross-origin request: send it from {self.origin.decode()}",
+                                        code="manager.origin")
+            return await build_core_exception_response(refused)(scope, receive, secured)
+        if self.vault.network is None and api and scope["path"] not in VAULT_ROUTES:
+            return await build_core_exception_response(locked())(scope, receive, secured)
+        await self.app(scope, receive, secured)
+
+
+class Spa(StaticFiles):
+    """The built web UI: its files, and its index.html for a path that is none
+    of them, so a reload on /machines finds the UI. Never for /api, whose
+    unknown routes stay 404."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as e:
+            if e.status_code != 404 or path == "api" or path.startswith("api/"):
+                raise
+            response = await super().get_response("index.html", scope)
+        if response.media_type == "text/html":
+            # Never kept: the next release's index names new assets.
+            response.headers["cache-control"] = "no-cache"
+        return response
+
+
+def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI:
+    kms = LockableKms()
+    # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
+    runtime = build_runtime((MockDepsModule(), authn.deps(),
+                             CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))
+    vault = Vault(data, kms)
+    backups = Backups(vault, data)
+    observer = Observer(vault, backups=backups)
+
+    def keyring():
+        return runtime.get_context().deps.provide(KeyringDepKey)
+
+    async def save() -> None:
+        async with vault.changes:
+            await vault.save()
+
+    login = Login(lambda: vault.network, save, f"http://localhost:{port}")
+    auth = authn.Auth(runtime, vault, login)
+
+    def status() -> Status:
+        return Status(state=vault.state, version=VERSION)
+
+    app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
+                  docs_url=None, redoc_url=None, generate_unique_id_function=lambda route: route.name)
+    app.state.vault, app.state.auth, app.state.observer, app.state.backups = vault, auth, observer, backups
+    app.state.tickets = tickets.Tickets()
+    register_exception_handlers(app)
+    # Inside the guard: a session for every /api route but the vault's, sign-in's and a ticket's.
+    authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
+    app.add_middleware(Guard, port=port, vault=vault)
+
+    @app.get("/api/status")
+    async def get_status() -> Status:
+        return status()
+
+    @app.post("/api/setup")
+    async def setup(body: Setup, response: Response) -> Status:
+        await vault.setup(body.code.get_secret_value(), body.passphrase.get_secret_value(), keyring())
+        # Signed in, to enrol the first factor.
+        await auth.sign_in(response)
+        observer.start(runtime.get_context())
+        return status()
+
+    @app.post("/api/restore")
+    async def restore(body: Restore, response: Response) -> Status:
+        """The setup screen's Restore: a snapshot, or a recovery kit."""
+        code, passphrase = body.code.get_secret_value(), body.passphrase.get_secret_value()
+        if body.snapshot is not None:
+            await vault.restore(code, passphrase, keyring(), body.snapshot.key, body.snapshot.network)
+        else:
+            await vault.setup(code, passphrase, keyring(), load(body.network))
+        await auth.sign_in(response)
+        observer.start(runtime.get_context())
+        return status()
+
+    @app.post("/api/unlock")
+    async def unlock(body: Unlock) -> Status:
+        await vault.unlock(body.passphrase.get_secret_value(), keyring())
+        observer.start(runtime.get_context())
+        return status()
+
+    @app.post("/api/lock", status_code=202)
+    async def lock(background: BackgroundTasks) -> None:
+        # Locking means exiting, once this answer is out: the supervisor starts the service again, locked.
+        background.add_task(os.kill, os.getpid(), signal.SIGTERM)
+
+    app.include_router(network.router)
+    app.include_router(machines.router)
+    if web:
+        app.mount("/", Spa(directory=web, html=True))
+    return app
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="dotdash-manager")
+    commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help=f"serve http://localhost:{PORT}, bound to {HOST} alone")
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    serve.add_argument("--data", type=Path, default=data_home / "dotdash-manager",
+                       help="where manager.key and network.sealed live (default: %(default)s)")
+    serve.add_argument("--port", type=int, default=PORT, help="default: %(default)s")
+    serve.add_argument("--web", type=Path, default=WEB,
+                       help="the built web UI; without one, the API alone (default: %(default)s)")
+    args = parser.parse_args()
+
+    args.data.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # One process per data directory, held for the process's life.
+    lock = os.open(args.data / "lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"another dotdash-manager serves {args.data}")
+
+    web = args.web if (args.web / "index.html").is_file() else None
+    if web is None:
+        print(f"No web UI at {args.web}: serving the API alone", file=sys.stderr, flush=True)
+    app = create_app(args.data, args.port, web)
+    if code := app.state.vault.code:
+        print(f"Set up at http://localhost:{args.port} with this one-time code: {code}", file=sys.stderr, flush=True)
+    uvicorn.run(app, host=HOST, port=args.port)

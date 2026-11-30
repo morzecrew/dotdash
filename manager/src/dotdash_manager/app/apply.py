@@ -1,0 +1,284 @@
+"""Apply: what Publish would send, machine by machine, against the last
+document each machine was sent, or for a machine taken over and never sent
+one, against what it held (Observed.reported), with nothing secret in it; and
+a device's links as its servers serve them.
+
+A takeover's goal is an empty diff: the first document sets what the machine
+has already. What it can't keep shows with the reason the manager owns it
+(OWNED), and Publish waits while a machine taken over waits for facts: a
+server rendered without a relay's facts would leave its line out.
+
+Publish sends exactly the preview the operator saw: it names the draft's
+revision and the preview's digest, and is refused when either has moved (new
+facts can change a render between the preview and the click). The verdicts
+are judged as the last observe round judged them, for the roster rendered:
+judging again on a copy of the record changes nothing it read, as a reading
+counts once.
+
+The diff never carries a secret. A document's secrets section is what each
+bundle's secrets.schema.yaml declares, so every value there shows as a
+fingerprint, but for the lines named in KEYED, which show by device, relay or
+group name. Parameters show old → new.
+"""
+
+import copy
+import hashlib
+import json
+from typing import Literal
+
+from pydantic import BaseModel
+
+from ..adapters.morzer import KEEP
+from ..core import health
+from ..core.render import applied_keys, kept_pools, render, subscription_urls
+from ..core.roster import Machine, Network
+from .aggregate import Aggregate, Copy, Observed, Published
+
+# Lines of a document's value, by the word naming each: a device in
+# vless_clients, a relay in relays and via, a group in a relay's servers, a
+# relay in relay_flags, a pool in pools, a CDN in cdn_extra.
+KEYED = {"vless_clients": 1, "relays": 1, "via": 1, "servers": 1, "relay_flags": 0, "pools": 0, "cdn_extra": 0}
+# Those whose lines hold names, flags and hosts alone, shown whole.
+SHOWN = {"relay_flags", "pools", "cdn_extra"}
+
+
+def digest(doc: dict) -> str:
+    return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+
+def fingerprint(value: str) -> str:
+    """Eight characters that tell a secret from another and say nothing of it:
+    every secret a document carries is a key, an id or a token, too long to guess."""
+    return hashlib.sha256(value.encode()).hexdigest()[:8]
+
+
+# Why the first document changes what a machine taken over held: what the
+# manager makes each of these from.
+OWNED = {
+    ("parameters", "servers"): "self, then the group's other servers, by the domains their facts give",
+    ("parameters", "name"): "its group",
+    ("parameters", "relays"): "sent in the parameter as well as the secret until 0.22, for a server of 0.20",
+    ("secrets", "relays"): "a line for each relay serving its group, from the relay's facts, in the draft's order: "
+                           "a relay not taken over, or whose facts aren't in, has none",
+    ("parameters", "relay_flags"): "each relay's standby, off= and split, as taken over or as its canaries find, "
+                                   "and its via",
+    ("secrets", "vless_clients"): "its group's devices and canaries, each with its id",
+    ("parameters", "pools"): "the network's pools, as the first server taken over had them",
+    ("parameters", "subscription"): "the network's, as the first server taken over had it",
+    ("parameters", "direct"): "the network's, as the first server taken over had it",
+    ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
+    ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
+    ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
+}
+# A vless_clients line the draft holds no name for, by the name's prefix.
+LINES = {"relay-": "a relay's client of a release before relay ids: relays come in by the ids the servers derive",
+         "canary-": "a canary's: take the canary over to keep it"}
+
+
+class Change(BaseModel):
+    section: Literal["parameters", "secrets"]
+    # The document's name: subscription, reality_key, vless_clients.
+    name: str
+    # The device, relay, group, pool or CDN a line of it is about.
+    item: str | None = None
+    kind: Literal["added", "removed", "changed"]
+    summary: str
+    # Why the manager's value replaces what a machine taken over held.
+    reason: str | None = None
+
+
+class MachineChanges(BaseModel):
+    name: str
+    kind: str
+    # first: its first document; changed: one that differs from the last it
+    # was sent; unchanged: none to send; waiting: render waits for facts (see
+    # waiting); not joined; removed: in live and not the draft, it keeps what
+    # it applied and its document is no longer renewed.
+    state: Literal["first", "changed", "unchanged", "waiting", "not joined", "removed"]
+    # What changes shows against: the last document sent, or for a machine
+    # taken over and sent none, what it held, so its first changes nothing
+    # when nothing shows.
+    against: Literal["last", "reported"] | None = None
+    changes: list[Change] = []
+    # The document Publish sends it, as a digest.
+    digest: str | None = None
+
+
+class Preview(BaseModel):
+    revision: int
+    # What Publish names: every document it sends, by machine.
+    digest: str
+    # Whether the draft differs from live, documents or not.
+    edited: bool
+    machines: list[MachineChanges]
+    waiting: list[str]
+    verdicts: list[str]
+    # Why Publish would be refused now, whatever the preview.
+    blocked: list[str]
+
+
+class Sent(BaseModel):
+    """What publishing one machine's document came to: its serial, or why not."""
+    name: str
+    serial: int | None = None
+    error: str | None = None
+
+
+def facts(net: Aggregate) -> dict:
+    """The facts the last round rendered from: each machine's last good, no
+    older than KEEP, from the installation it has now (Morzer.gather)."""
+    o, ids = net.observed, {m.name: m.id for m in net.machines()}
+    return {n: k.facts for n, k in o.facts.items() if k.id == ids.get(n) and o.at - k.at <= KEEP}
+
+
+def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict, dict, set[str], list[str]]:
+    """The canaries' verdicts for roster as of the last round: the relays to
+    leave out (burnt, and spares held), the paths off, the spares standing in,
+    who gets the hello split, and what to say."""
+    h = copy.deepcopy(o.health)
+    burnt, said = health.judge(roster, facts, h, o.rows, o.at)
+    held, stands, more = health.spares(roster, facts, h, burnt)
+    said += more
+    off, more = health.blocked(roster, facts, h, burnt)
+    said += more
+    split, more = health.splits(roster, h, burnt)
+    return burnt | held, off, stands, split, said + more
+
+
+def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
+    out, off, stands, split, said = verdicts(c.roster, facts, o)
+    docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split)
+    return docs, waiting, said
+
+
+def last(o: Observed, m: Machine) -> Published | None:
+    """The last document published for m's installation."""
+    p = o.published.get(m.name)
+    return p if p and p.id == m.id else None
+
+
+def held(o: Observed, m: Machine) -> dict | None:
+    """What m's installation held when it was taken over, if it has been sent
+    no document since."""
+    r = o.reported.get(m.name)
+    return r.document if r and r.id == m.id and last(o, m) is None else None
+
+
+def from_report(old: dict, new: dict) -> list[Change]:
+    """What new changes of what a machine taken over held: the names new sets
+    or unsets alone, as one it leaves out keeps the machine's value, each
+    with why the manager owns it."""
+    sections = ("parameters", "secrets")
+    sent = {sec: {*new.get(sec, {}), *new.get("unset", {}).get(sec, [])} for sec in sections}
+    # What it lacks is as unset.
+    old = {**{sec: {k: v for k, v in old.get(sec, {}).items() if k in sent[sec]} for sec in sections},
+           "unset": {sec: [n for n in new.get("unset", {}).get(sec, []) if n not in old.get(sec, {})] for sec in sections}}
+    return [c.model_copy(update={"reason": next((why for pre, why in LINES.items() if (c.item or "").startswith(pre)),
+                                                OWNED.get((c.section, c.name), "a name its document manages"))})
+            for c in diff(old, new)]
+
+
+def changed(o: Observed, roster: Network, docs: dict) -> dict[str, dict]:
+    """The documents that would go out: each joined machine's that differs
+    from the last one published for it, or its first."""
+    return {m.name: docs[m.name] for m in roster.machines
+            if m.joined and m.name in docs and ((p := last(o, m)) is None or p.digest != digest(docs[m.name]))}
+
+
+def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
+    """The draft's documents against the last published, and those Publish
+    would send."""
+    o, draft = net.observed, net.draft
+    docs, waiting, said = documents(draft, facts(net), o)
+    send = changed(o, draft.roster, docs)
+    machines = []
+    for m in draft.roster.machines:
+        p, doc, report = last(o, m), send.get(m.name), held(o, m)
+        state = ("not joined" if not m.joined else "waiting" if m.name not in docs
+                 else "unchanged" if doc is None else "first" if p is None else "changed")
+        changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc)
+        machines.append(MachineChanges(name=m.name, kind=m.kind, state=state, changes=changes,
+                                       against="last" if p else "reported" if report is not None else None,
+                                       digest=doc and digest(doc)))
+    machines += [MachineChanges(name=m.name, kind=m.kind, state="removed")
+                 for m in net.live.roster.machines if draft.roster.find(m.name) is None]
+    blocked = (["no bucket and authority yet: set them up first"] if net.signer is None else []) + \
+              (["no recovery kit yet: make one first"] if net.settings.recovery is None else []) + \
+              [f"{m.name} was taken over and waits for its facts: the documents rendered without them would leave it "
+               "out" for m in machines if m.state == "waiting" and m.against == "reported"]
+    return Preview(revision=net.revision, digest=digest({n: digest(d) for n, d in send.items()}),
+                   edited=draft != net.live, machines=machines, waiting=waiting, verdicts=said,
+                   blocked=blocked), send
+
+
+def diff(old: dict | None, new: dict) -> list[Change]:
+    """What changes from old to new, a document's parameters and secrets by
+    name: a name left out of a document keeps the machine's value, an unset
+    one removes it."""
+    old = old or {}
+    out = []
+    for section in ("parameters", "secrets"):
+        a, b = old.get(section, {}), new.get(section, {})
+        was, unset = set(old.get("unset", {}).get(section, [])), set(new.get("unset", {}).get(section, []))
+        for name in sorted(a.keys() | b.keys() | (unset - was)):
+            x, y = a.get(name), b.get(name)
+            if x == y and name not in unset - was:
+                continue
+            if y is None:
+                out.append(Change(section=section, name=name, kind="removed",
+                                  summary="unset" if name in unset else "no longer sent: the machine keeps its value"))
+            # A server's servers parameter is one line of domains, not a relay's lines by group.
+            elif name in KEYED and (section, name) != ("parameters", "servers"):
+                out += lines(section, name, x, y)
+            elif section == "secrets":
+                out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
+                                  summary=fingerprint(y) if x is None else f"{fingerprint(x)} → {fingerprint(y)}"))
+            else:
+                out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
+                                  summary=y if x is None else f"{x} → {y}"))
+    return out
+
+
+def lines(section: str, name: str, old: str | None, new: str) -> list[Change]:
+    """A value of lines, line by line, by the word naming each (KEYED)."""
+    def keyed(value: str | None) -> dict[str, list[str]]:
+        return {w[KEYED[name]]: w for line in (value or "").splitlines() if len(w := line.split()) > KEYED[name]}
+
+    a, b = keyed(old), keyed(new)
+    out = []
+    for item in sorted(a.keys() | b.keys()):
+        x, y = a.get(item), b.get(item)
+        if x == y:
+            continue
+        kind = "added" if x is None else "removed" if y is None else "changed"
+        if name in SHOWN:
+            summary = " ".join(y or x) if kind != "changed" else f"{' '.join(x)} → {' '.join(y)}"
+        elif name == "vless_clients" and kind == "changed":
+            # id name [desktop]
+            summary = ", ".join([*(["a new id"] if x[0] != y[0] else []),
+                                 *([f"desktop {'on' if 'desktop' in y[2:] else 'off'}"] if x[2:] != y[2:] else [])])
+        else:
+            summary = kind
+        out.append(Change(section=section, name=name, item=item, kind=kind, summary=summary))
+    return out
+
+
+def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
+    """A device's subscription URLs as live's servers serve them, from the
+    last round's facts, relays left out and spares standing in, each with
+    whether it goes through a relay. ValueError says why there are none."""
+    live, o = net.live.roster, net.observed
+    if device not in live.devices:
+        raise ValueError(f"{device} is not live yet: its links come after Publish, once its servers applied it")
+    if not live.subscription:
+        raise ValueError("subscription is off: run client-config on a server for its links")
+    f, state = facts(net), net.live.state(o.split)
+    group = live.group_of(device)
+    lead = next((f[s.name] for s in applied_keys(live, state, f, group)), None)
+    if lead is None:
+        raise ValueError(f"no server of {group} has applied the manager's keys yet")
+    out = set(o.out)
+    urls = subscription_urls(live, state, f, device, lead, out, kept_pools(live, f, out, o.stands)[0])
+    if not urls:
+        raise ValueError(f"direct is off, which keeps the servers' URL out, and {device}'s pools give it no own-site relay")
+    return [(u, i > 0 or live.direct is False) for i, u in enumerate(urls)]

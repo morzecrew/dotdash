@@ -1,15 +1,10 @@
-from pathlib import Path
 
-from dotdash_manager import state
-from dotdash_manager.health import BURN_AFTER, CAUSES, FRESH, alive, blocked, judge, spares
-from dotdash_manager.render import relay_line, render
-from dotdash_manager.roster import loads
+from dotdash_manager.core import keys as state
+from dotdash_manager.core.health import BURN_AFTER, CAUSES, FRESH, alive, blocked, judge, spares
+from dotdash_manager.core.render import relay_line, render
+from dotdash_manager.core.roster import loads
 
 ROSTER = """
-target = "file:///tmp/t"
-key = "a.key"
-identity = "a.age"
-authority = "RWQ"
 pools = { a = ["phone", "203.0.113.5", "c.example.net"], b = ["203.0.113.5"] }
 [[group]]
 name = "g"
@@ -115,7 +110,7 @@ def test_a_burnt_relay_loses_every_path_and_the_pools_but_stays_in_relays():
     """Out of relays, it would be out of its id there, and its canaries could
     never get through again."""
     net = loads(ROSTER)
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     facts = {"s": {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
                    "encryption": "E"}, "r1": R1, "r2": R2}
     doc = render(net, st, facts, {"r1"})[0]["s"]
@@ -129,7 +124,7 @@ def test_a_burnt_relay_loses_every_path_and_the_pools_but_stays_in_relays():
 
 def test_a_burnt_relays_door_names_leave_the_pools_too():
     net = loads(ROSTER.replace('"c.example.net"]', '"c.example.net", "o.example.org", "alt.example.org"]'))
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     r1 = {**R1, "cdn_path": "y", "origin_host": "o.example.org,alt.example.org"}
     facts = {"s": {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
                    "encryption": "E"}, "r1": r1, "r2": R2}
@@ -138,7 +133,7 @@ def test_a_burnt_relays_door_names_leave_the_pools_too():
 
 def test_a_burnt_or_held_relay_claiming_anothers_host_moves_it_in_no_pool():
     net = loads(SPARES)
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     server = {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
               "encryption": "E"}
     # r2 burnt and r3, a spare held back, both name r1's address and CDN host.
@@ -227,7 +222,7 @@ def test_a_path_blocked_on_one_relay_goes_off_its_line_and_comes_back():
     for at in range(1, BURN_AFTER + 1):
         facts, (off, say) = paths_run(net, health, at, {"reality": False, "xhttp": True}, {"reality": True, "xhttp": True})
     assert off == {"r1": {"reality"}} and any(line.startswith("blocked: relay r1: reality") for line in say)
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     facts["s"] = {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
                   "encryption": "E"}
     assert render(net, st, facts, set(), off)[0]["s"]["parameters"]["relay_flags"] == "r1 off=reality"
@@ -297,7 +292,7 @@ def spare_run(net, health, at, r1_up=False, r4_up=True):
 
 def test_spares_wait_out_of_sight_then_the_watched_one_stands_in_for_a_burnt_relay():
     net, health = loads(SPARES), {}
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     server = {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
               "encryption": "E"}
     facts, burnt, (held, stands, say) = spare_run(net, health, 1)
@@ -339,17 +334,12 @@ def test_a_burnt_spare_stands_in_for_nothing_and_none_left_is_said():
 
 
 def test_a_server_blocked_by_sni_gets_its_hello_split():
-    from pathlib import Path
 
-    from dotdash_manager import state as state_mod
-    from dotdash_manager.health import splits
-    from dotdash_manager.render import render
+    from dotdash_manager.core import keys as state_mod
+    from dotdash_manager.core.health import splits
+    from dotdash_manager.core.render import render
 
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -358,7 +348,7 @@ name = "a"
 name = "c1"
 watches = "a"
 ''')
-    st = state_mod.load(Path("/nonexistent"), net)
+    st = state_mod.fill(net)
     server = {"domain": "a.example.net", "https_port": 443, "encryption": "E",
               "public_key": state_mod.public_key(st["keys"]["g"]["reality_key"])}
     health: dict = {}
@@ -391,17 +381,12 @@ watches = "a"
 
 
 def test_a_relay_blocked_by_sni_keeps_reality_split_in_devices_configs():
-    from pathlib import Path
 
-    from dotdash_manager import state as state_mod
-    from dotdash_manager.health import blocked, splits
-    from dotdash_manager.render import render
+    from dotdash_manager.core import keys as state_mod
+    from dotdash_manager.core.health import blocked, splits
+    from dotdash_manager.core.render import render
 
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -417,7 +402,7 @@ watches = "r1"
 name = "c2"
 watches = "r2"
 ''')
-    st = state_mod.load(Path("/nonexistent"), net)
+    st = state_mod.fill(net)
     server = {"domain": "a.example.net", "https_port": 443, "encryption": "E",
               "public_key": state_mod.public_key(st["keys"]["g"]["reality_key"])}
     relay = {"entry_host": "203.0.113.5", "site": "www.example.net", "public_key": "P", "short_id": "S", "encryption": "E",
@@ -440,7 +425,7 @@ watches = "r2"
 
 
 def test_a_reality_only_relay_through_only_split_is_split_not_burnt():
-    from dotdash_manager.health import splits
+    from dotdash_manager.core.health import splits
 
     net = loads(ROSTER)
     health: dict = {}
@@ -462,10 +447,6 @@ def test_a_reality_only_relay_through_only_split_is_split_not_burnt():
 
 def test_a_burnt_verdict_says_what_blocks_it():
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -495,10 +476,6 @@ watches = "r2"
 
 def test_a_burst_freeze_is_a_cause_and_takes_reality_alone_off():
     net = loads('''
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 [[server]]
@@ -519,7 +496,7 @@ watches = "r1"
 
 
 def test_a_certificate_running_out_is_said_and_one_unknown_is_not():
-    from dotdash_manager.health import CERT_DAYS, certs
+    from dotdash_manager.core.health import CERT_DAYS, certs
 
     net = loads(ROSTER)
     server = {"domain": "s.example.net", "https_port": 443, "public_key": "P", "encryption": "E", "cert_days": 3}
@@ -528,86 +505,3 @@ def test_a_certificate_running_out_is_said_and_one_unknown_is_not():
     assert certs(net, facts) == [f"certificate: server s: its site's certificate runs out in 3 day(s){check}",
                                  f"certificate: relay r1: its site's certificate ran out 2 day(s) ago{check}"]
     assert certs(net, {"s": {**server, "cert_days": None}, "r1": R1}) == []
-
-
-def test_report_says_the_certificates_running_out_from_the_kept_facts(tmp_path, monkeypatch):
-    from dotdash_manager import cli
-    from typer.testing import CliRunner
-
-    (tmp_path / "network.toml").write_text(ROSTER)
-    st = state.load(Path("/nonexistent"), loads(ROSTER))
-    st["facts"] = {"r1": {"id": "inst_R1", "at": 0, "facts": {**R1, "cert_days": 5}}}
-    state.save(tmp_path / "dotdash-state.json", st)
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(state, "lock", lambda path: 0)
-    r = CliRunner().invoke(cli.app, ["report"])
-    assert r.exit_code == 0 and r.output.splitlines()[-1].startswith("certificate: relay r1: its site's certificate runs out in 5")
-
-
-def sync_with(tmp_path, monkeypatch, roster: str, st: dict, facts: dict):
-    """sync in tmp_path against a stand-in morzer: run(code) answers every
-    publish with code, and returns sync's exit code, the documents it
-    published by name and the state it kept."""
-    import json
-    import subprocess
-
-    from dotdash_manager import cli
-    from typer.testing import CliRunner
-
-    (tmp_path / "network.toml").write_text(roster)
-    state.save(tmp_path / "dotdash-state.json", st)
-    sent, answer = {}, {"code": 0}
-
-    class Stand:
-        def __init__(self, *_):
-            pass
-
-        def gather(self, *_):
-            return facts
-
-        def rows(self):
-            return {}
-
-        def publish(self, m, doc, dry_run):
-            sent[m.name] = doc
-            return subprocess.CompletedProcess([], answer["code"], "", "target down")
-
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(state, "lock", lambda path: 0)
-    monkeypatch.setattr(cli, "Morzer", Stand)
-
-    def run(code: int = 0):
-        answer["code"] = code
-        sent.clear()
-        r = CliRunner().invoke(cli.app, ["sync"])
-        return r.exit_code, dict(sent), json.loads((tmp_path / "dotdash-state.json").read_text())
-    return run
-
-
-def test_a_server_whose_publish_failed_stays_split_for_the_next_sync(tmp_path, monkeypatch):
-    roster = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n[[group]]\nname = "g"\n[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n'
-    st = {**state.load(Path("/nonexistent"), loads(roster)), "split": ["a"]}
-    run = sync_with(tmp_path, monkeypatch, roster, st, {})
-    # No longer split: hello_split off, which a failed publish never delivered.
-    code, sent, kept = run(1)
-    assert code == 1 and sent["a"]["parameters"]["hello_split"] == "false" and kept["split"] == ["a"]
-    assert "inst_A" not in kept["published"]
-    code, sent, kept = run(0)
-    assert code == 0 and sent["a"]["parameters"]["hello_split"] == "false" and kept["split"] == []
-    assert "inst_A" in kept["published"]
-    assert "hello_split" not in run(0)[1]["a"]["parameters"]
-
-
-def test_via_goes_to_a_relay_the_roster_gives_it_and_is_unset_on_any_other(tmp_path, monkeypatch):
-    roster = ('target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n[[group]]\nname = "g"\n'
-              '[[server]]\nname = "s"\nid = "inst_S"\nkey = "RWs"\n'
-              '[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RW1"\n[[relay]]\nname = "r2"\nid = "inst_R2"\nkey = "RW2"\n')
-    st = state.load(Path("/nonexistent"), loads(roster))
-    server = {"domain": "s.example.net", "https_port": 443, "public_key": state.public_key(st["keys"]["g"]["reality_key"]),
-              "encryption": "E"}
-    run = sync_with(tmp_path, monkeypatch, roster + 'via = ["r1"]\n', st, {"s": server, "r1": R1, "r2": R2})
-    _, sent, kept = run(0)
-    assert sent["r2"]["secrets"]["via"] == relay_line(R1) and sent["r1"]["unset"]["secrets"] == ["via"]
-    assert "via" not in kept, "the manager owns via on every relay of this release: nothing to remember"
-    (tmp_path / "network.toml").write_text(roster)
-    assert run(0)[1]["r2"]["unset"] == {"secrets": ["via"], "parameters": ["tunnel_group"]}

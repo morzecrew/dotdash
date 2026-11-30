@@ -1,0 +1,286 @@
+import json
+
+import pytest
+from dotdash_manager.adapters import sealed
+from dotdash_manager.api.app import create_app
+from dotdash_manager.app.aggregate import Aggregate
+from fastapi.testclient import TestClient
+
+PASS = "correct horse battery staple"
+
+
+@pytest.fixture(autouse=True)
+def floor_kdf(monkeypatch):
+    monkeypatch.setattr(sealed, "KDF", sealed.FLOOR)
+
+
+class Idle:
+    """A morzer that reads nothing and publishes nothing, so a round the
+    observe loop runs meanwhile never runs the real one."""
+
+    def __call__(self, authority, machines):
+        return self
+
+    def gather(self, kept, now):
+        return {}, {}
+
+    rows = published = lambda self: {}
+
+    def reach(self):
+        return True, "the target answers"
+
+
+def started(data, port=8470, web=None) -> TestClient:
+    """The service started on data, as a browser at http://localhost:<port> reaches it.
+    The scheme is https only for httpx's cookie jar, which sends Secure cookies over
+    https alone; browsers send them to http://localhost too."""
+    data.mkdir(parents=True, exist_ok=True)
+    app = create_app(data, port, web)
+    app.state.observer.morzer = Idle()
+    return TestClient(app, base_url=f"https://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
+
+
+def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
+    with started(tmp_path) as c:
+        assert c.get("/api/status").json()["state"] == "setup"
+        # Any route but the vault's is locked, an unknown one included.
+        r = c.get("/api/network")
+        assert r.status_code == 503 and r.headers["x-error-code"] == r.json()["code"] == "manager.locked"
+        assert c.post("/api/unlock", json={"passphrase": PASS}).headers["x-error-code"] == "manager.setup"
+        code = c.app.state.vault.code
+        assert c.post("/api/setup", json={"code": "guess", "passphrase": PASS}).headers["x-error-code"] == "manager.setup_code"
+        assert c.post("/api/setup", json={"code": code, "passphrase": "eleven char"}).status_code == 422
+        assert c.post("/api/setup", json={"code": code, "passphrase": PASS}).json()["state"] == "unlocked"
+        # The code works once.
+        assert c.post("/api/setup", json={"code": code, "passphrase": PASS}).headers["x-error-code"] == "manager.set_up"
+        assert c.get("/api/later").status_code == 404, "past the lock, and signed in by setup: no such route"
+    assert {"manager.key", "network.sealed"} <= {p.name for p in tmp_path.iterdir()}
+
+    with started(tmp_path) as c:
+        assert c.get("/api/status").json()["state"] == "locked" and c.app.state.vault.code is None
+        assert c.get("/api/network").status_code == 503
+        assert c.post("/api/setup", json={"code": "x", "passphrase": PASS}).headers["x-error-code"] == "manager.set_up"
+        r = c.post("/api/unlock", json={"passphrase": PASS + "!"})
+        assert r.status_code == 401 and r.headers["x-error-code"] == "manager.passphrase"
+        # The back-off holds even the right passphrase off.
+        r = c.post("/api/unlock", json={"passphrase": PASS})
+        assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+
+    with started(tmp_path) as c:
+        assert c.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"
+        net = c.app.state.vault.network
+        assert net.model_dump(exclude={"login"}) == Aggregate().model_dump(exclude={"login"})
+        assert c.get("/api/network").status_code == 401, "past the lock, but the session died with the last process"
+        assert c.post("/api/unlock", json={"passphrase": PASS}).headers["x-error-code"] == "manager.unlocked"
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:8470", "localhost", "localhost:8471", "evil.example",
+                                  "evil.example:8470", "localhost:8470.evil.example", "LOCALHOST:8470"])
+def test_a_request_for_any_host_but_localhost_and_the_port_is_misdirected(tmp_path, host):
+    with started(tmp_path) as c:
+        assert c.get("/api/status").status_code == 200
+        for path in "/api/status", "/api/network", "/":
+            r = c.get(path, headers={"host": host})
+            assert r.status_code == 421 and r.headers["x-error-code"] == "manager.host", path
+
+
+def test_the_host_follows_the_port(tmp_path):
+    with started(tmp_path, 9001) as c:
+        assert c.get("/api/status").status_code == 200
+        assert c.get("/api/status", headers={"host": "localhost:8470"}).status_code == 421
+
+
+def test_the_read_routes_answer_once_unlocked_and_the_loop_starts_with_them(tmp_path):
+    with started(tmp_path) as c:
+        for path in "/api/machines", "/api/machines/a1", "/api/topology":
+            assert c.get(path).status_code == 503, path
+        assert not c.app.state.observer.control.running
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        assert c.app.state.observer.control.running, "observing from setup on"
+        assert c.get("/api/machines").json() == []
+        assert c.get("/api/topology").json() == {"groups": [], "servers": [], "relays": [], "canaries": {},
+                                                 "clients": {}, "pools": {}}
+        r = c.get("/api/machines/a1")
+        assert r.status_code == 404 and r.headers["x-error-code"] == "manager.no_machine"
+    with started(tmp_path) as c:
+        c.post("/api/unlock", json={"passphrase": PASS})
+        assert c.app.state.observer.control.running, "and from every unlock"
+        for path in "/api/machines", "/api/machines/a1", "/api/topology":
+            assert c.get(path).status_code == 401, f"{path}: unlocked, but no session"
+
+
+def test_the_web_ui_is_served_at_the_root_and_its_routes_reload(tmp_path, tmp_path_factory):
+    web = tmp_path_factory.mktemp("web")
+    (web / "assets").mkdir()
+    (web / "index.html").write_text("<!doctype html><title>ui</title>")
+    (web / "assets" / "app.js").write_text("export {}")
+    with started(tmp_path, web=web) as c:
+        for path in "/", "/machines", "/settings/login":
+            r = c.get(path)
+            assert r.status_code == 200 and "<title>ui</title>" in r.text, path
+            assert "frame-ancestors 'none'" in r.headers["content-security-policy"], path
+        assert c.get("/").headers["cache-control"] == c.get("/machines").headers["cache-control"] == "no-cache"
+        r = c.get("/assets/app.js")
+        assert r.text == "export {}" and "cache-control" not in r.headers
+        assert c.get("/", headers={"host": "evil.example"}).status_code == 421
+        assert c.get("/api/nope").status_code == 503, "the API's routes are the API's, locked or not"
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        r = c.get("/api/nope")
+        assert r.status_code == 404 and "<title>" not in r.text
+
+
+def test_no_read_route_returns_a_secret(tmp_path):
+    from test_views import FACTS, HEALTH, ROSTER
+
+    from dotdash_manager.adapters.morzer import Authority
+    from dotdash_manager.app import draft
+    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published, Reported
+    from dotdash_manager.app.login import Factors, Totp
+    from dotdash_manager.core.roster import loads
+
+    roster = ROSTER.replace('key = "RWa"\n', 'key = "RWa"\ncredentials = "kind: s3\\nsecret: own-a\\n"\n')
+    live = Copy(roster=loads(roster))
+    facts = {**FACTS, "r1": {**FACTS["r1"], "facts": {**FACTS["r1"]["facts"], "hysteria2": {"port": 443, "key": "f" * 64}}}}
+    net = Aggregate(authority=Authority(target="file:///t", credentials="secret: manager-cred", key="RWRTsecretkey",
+                                        identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
+                    observed=Observed(facts={n: Kept(**k) for n, k in facts.items()}, health=HEALTH,
+                                      published={"a": Published(id="inst_A", serial=1, at=0, expires_at=1, digest="d",
+                                                                document={"secrets": {"vless_seed": "doc-secret"}})},
+                                      # What r1 held when it was taken over.
+                                      reported={"r1": Reported(id="inst_R1", at=0, document={
+                                          "secrets": {"servers": "server/1 a held-host 443 held-key sid E held-id"}})}),
+                    login=Factors(totp=Totp(secret="JBSWY3DPEHPK3PXP"), recovery_codes=["c0de" * 16]))
+    # The draft renews a device and adds one, so Apply and the devices show them.
+    draft.renew_device(net, "phone")
+    draft.add_device(net, "pad", "a", False)
+    secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
+               "held-host", "held-key", "held-id",
+               "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
+               *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
+               *(v for keys in live.keys.values() for v in keys.values())]
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        c.app.state.vault.network = net
+        reads = [path for path, ops in c.app.openapi()["paths"].items() if "get" in ops and "{" not in path
+                 and path not in ("/api/status", "/api/auth/factors")]
+        assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
+                              "/api/pools", "/api/apply", "/api/backups", "/api/network/authority"}, \
+            "every read route is swept"
+        out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines)))
+        assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
+        assert not [s for s in secrets if s in out]
+
+
+def signed_up(c: TestClient) -> None:
+    assert c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS}).status_code == 200
+
+
+def test_operation_ids_are_the_route_functions_names(tmp_path):
+    with started(tmp_path) as c:
+        ops = [op["operationId"] for path in c.app.openapi()["paths"].values() for op in path.values()]
+        assert len(ops) == len(set(ops)) and {"publish", "get_apply", "add_device", "device_links", "restore"} <= set(ops)
+
+
+def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        assert c.post("/api/groups", json={"name": "a"}).json() == {"name": "a", "devices": [], "servers": [],
+                                                                    "relays": [], "live": False}
+        r = c.post("/api/groups", json={"name": "a"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.taken")
+        r = c.post("/api/devices", json={"name": "Phone"})
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid") and "lowercase" in r.json()["detail"]
+        assert c.post("/api/devices", json={"name": "phone", "desktop": True}).json() == {
+            "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "warnings": []}
+        assert c.patch("/api/devices/phone", json={"desktop": False}).json()["desktop"] is False
+        assert c.put("/api/pools", json={"p": ["phone"]}).json() == {"p": ["phone"]}
+        assert c.get("/api/devices").json()[0]["pools"] == ["p"]
+        body = {**c.get("/api/network").json(), "subscription": True, "auto_apply": False, "valid_days": 10}
+        net = c.put("/api/network", json={k: body[k] for k in ("subscription", "ipv6", "direct", "cdn_extra",
+                                                               "auto_apply", "valid_days")}).json()
+        assert (net["subscription"], net["auto_apply"], net["valid_days"], net["revision"]) == (True, False, 10, 5)
+        assert c.put("/api/network", json={**body, "valid_days": 0}).status_code == 422
+        assert c.get("/api/apply").json()["revision"] == 5 and c.app.state.vault.network.revision == 5
+        assert c.post("/api/devices/phone/renew").json()["state"] == "added", "not live: added still"
+        assert c.delete("/api/devices/phone").status_code == 204 and c.get("/api/devices").json() == []
+        assert c.delete("/api/devices/phone").headers["x-error-code"] == "manager.no_device"
+        assert c.delete("/api/draft").status_code == 204
+        assert c.get("/api/groups").json() == [] and c.get("/api/network").json()["subscription"] is False
+        assert c.get("/api/network").json()["auto_apply"] is False, "the manager's own settings are no draft"
+
+
+def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path):
+    from test_auth import STEP_UP, T, enrol_totp
+
+    with started(tmp_path) as c:
+        auth, now = c.app.state.auth, [0.0]
+        auth.clock = lambda: now[0]
+        auth.login.wall = lambda: T
+        signed_up(c)
+        enrol_totp(c, T)
+        now[0] = STEP_UP + 1
+        for method, path, body in (("GET", "/api/devices/x/links", None), ("POST", "/api/apply", {"revision": 0, "digest": "0" * 64}),
+                                   ("POST", "/api/recovery-kit", {"generate": True})):
+            r = c.request(method, path, json=body)
+            assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.step_up"), path
+        assert c.get("/api/apply").status_code == 200 and c.post("/api/groups", json={"name": "a"}).status_code == 201, \
+            "previews and edits ask for none"
+
+
+def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
+    from test_apply import network
+    from test_observe import Fake, facts
+
+    from dotdash_manager.adapters.morzer import Authority
+
+    with started(tmp_path / "data") as c:
+        signed_up(c)
+        net = network(_with_tablet())
+        net.authority = Authority(target=f"file://{tmp_path}/bucket", key="k", identity="i")
+        c.app.state.vault.network = net
+        c.app.state.observer.morzer = mz = Fake(facts(net))
+        assert c.post("/api/observe").status_code == 204 and c.app.state.vault.network.observed.facts
+        p = c.get("/api/apply").json()
+        assert [m["state"] for m in p["machines"]] == ["first"] * 4 and p["blocked"] == []
+        r = c.post("/api/apply", json={"revision": p["revision"] + 1, "digest": p["digest"]})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.stale")
+        sent = c.post("/api/apply", json={"revision": p["revision"], "digest": p["digest"]}).json()["sent"]
+        assert [s["name"] for s in sent] == ["a1", "r1", "r2", "c1"] and len(mz.sent) == 4
+        b = c.get("/api/backups").json()
+        assert len(b["local"]) == 1 and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
+        assert c.get("/api/devices").json()[1] == {"name": "tablet", "group": "a", "desktop": False, "pools": [],
+                                                   "state": "live", "warnings": []}
+        links = c.get("/api/devices/tablet/links").json()
+        assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
+        assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg"')
+        c.post("/api/devices/tablet/renew")
+        r = c.get("/api/devices/tablet/links").json()
+        assert r["links"] == links["links"] and r["pending"] == "renewed in the draft: Publish to change its links"
+        r = c.get("/api/devices/nobody/links")
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
+
+
+def _with_tablet() -> str:
+    from test_apply import SUB
+    return SUB.replace('["phone"]', '["phone", "tablet"]')
+
+
+def test_restore_from_a_snapshot_or_a_kit_at_setup_alone(tmp_path):
+    with started(tmp_path / "a") as c:
+        signed_up(c)
+        c.post("/api/groups", json={"name": "a"})
+        c.post("/api/devices", json={"name": "phone"})
+        c.post("/api/backups")
+        net = c.app.state.vault.network
+        snap = json.loads(next((tmp_path / "a/backups").iterdir()).read_text())
+    for name, body in (("b", {"snapshot": snap}), ("c", {"network": net.dump()})):
+        with started(tmp_path / name) as c:
+            code = c.app.state.vault.code
+            for wrong in ({}, {"snapshot": snap, "network": net.dump()}):
+                assert c.post("/api/restore", json={"code": code, "passphrase": PASS, **wrong}).status_code == 422
+            r = c.post("/api/restore", json={"code": "guess", "passphrase": PASS, **body})
+            assert r.headers["x-error-code"] == "manager.setup_code"
+            assert c.post("/api/restore", json={"code": code, "passphrase": PASS, **body}).json()["state"] == "unlocked"
+            assert c.app.state.vault.network == net and c.get("/api/devices").json()[0]["name"] == "phone", "signed in"
+            r = c.post("/api/restore", json={"code": code, "passphrase": PASS, **body})
+            assert r.headers["x-error-code"] == "manager.set_up"

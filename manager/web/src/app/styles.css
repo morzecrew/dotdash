@@ -1,0 +1,46 @@
+/* Layer order before the imports: the kit ships unlayered CSS, which beats layered CSS, so it goes into its own
+   layer under Tailwind's utilities, and a utility passed through className still wins over it. */
+@layer theme, base, components, morze-ui, xyflow, utilities;
+
+@import 'tailwindcss';
+@import '@morze/ui/styles.css' layer(morze-ui);
+/* Golos Text, self-hosted with the kit: nothing is fetched from another origin. */
+@import '@morze/ui/fonts.css' layer(morze-ui);
+@import '@xyflow/react/dist/style.css' layer(xyflow);
+
+@theme inline {
+    --font-mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+}
+
+@layer base {
+    body {
+        font-family: var(--mz-font-sans);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* The topology on the kit's surfaces, in both themes. */
+@layer xyflow {
+    .react-flow {
+        --xy-background-color: transparent;
+        --xy-edge-stroke: var(--mz-border-strong);
+        --xy-controls-button-background-color: var(--mz-elevated);
+        --xy-controls-button-background-color-hover: var(--mz-surface);
+        --xy-controls-button-color: var(--mz-text);
+        --xy-controls-button-border-color: var(--mz-border);
+        --xy-minimap-background-color: var(--mz-surface);
+        --xy-attribution-background-color: transparent;
+    }
+}
+
+/* A modal's scroll lock, by the attribute src/shared/ui/scrollLock.ts sets on <body>; the gutter keeps the page from
+   moving when its scrollbar goes. */
+@layer base {
+    html {
+        scrollbar-gutter: stable;
+    }
+    body[data-scroll-locked] {
+        overflow: hidden !important;
+        overscroll-behavior: contain;
+    }
+}

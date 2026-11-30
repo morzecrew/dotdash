@@ -41,7 +41,7 @@ Set one with `sudo morzer config set <name>=<value>`.
 
 The servers know the relay by its line in `relays`. After changing any of
 these, print it again with `relay-entry` and replace it on every server
-(under the [manager](../manager.md), its next sync does that from the
+(under the [manager](../manager.md), its next round does that from the
 relay's facts): `entry_host` (or the address after `--`), `site`, the relay's
 domain under `own-site`, the `own-site`, `mkcp`, `hysteria2` and
 `http-origin` profiles, `kcp_port`, `kcp_header`, `kcp_open`,

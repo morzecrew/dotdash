@@ -1,0 +1,44 @@
+import {expect, test} from '@playwright/test'
+
+import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
+
+test('add a device, publish the draft, and show its links', async ({page}) => {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        await page.getByRole('link', {name: 'Machines', exact: true}).click()
+        for (const name of ['a1', 'r1', 'r2', 'c1'])
+            await expect(page.getByRole('link', {name, exact: true})).toBeVisible()
+
+        await page.getByRole('link', {name: 'Devices'}).click()
+        await expect(page.getByRole('row', {name: /phone/}).getByText('Live')).toBeVisible()
+        await page.getByRole('button', {name: 'Add device'}).click()
+        await page.getByLabel('Name', {exact: true}).fill('tablet')
+        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await expect(page.getByRole('row', {name: /tablet/}).getByText('Added')).toBeVisible()
+
+        await page.getByRole('link', {name: 'Apply'}).click()
+        await expect(page.getByText('First document')).toHaveCount(4)
+        await expect(page.getByRole('cell', {name: 'vless_clients'}).first()).toBeVisible()
+        await page.getByRole('button', {name: 'Publish'}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
+        const published = page.getByRole('alert').filter({hasText: 'Published'})
+        await expect(published).toContainText('Applied by 0 of 4')
+        await expect(published).toContainText('a1: document 101')
+        await expect(page.getByRole('button', {name: 'Nothing to publish'})).toBeDisabled()
+
+        await page.getByRole('link', {name: 'Devices'}).click()
+        const tablet = page.getByRole('row', {name: /tablet/})
+        await expect(tablet.getByText('Live')).toBeVisible()
+        await tablet.getByRole('button', {name: 'Links'}).click()
+        const links = page.getByRole('dialog', {name: 'Links for tablet'})
+        await expect(links.getByRole('img', {name: 'QR code of link 1'}).locator('svg')).toBeVisible()
+        await expect(links.getByText(/^https:\/\/a1\.example\.net\//)).toBeVisible()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})

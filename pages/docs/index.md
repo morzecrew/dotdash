@@ -41,7 +41,7 @@ What a machine writes to disk is what a seized one gives away. Two habits keep
 your own address out of it:
 
 - **SSH through a jump host** (`ssh -J <jump> root@<machine>`), and run
-  `dotdash-manager join`'s `| ssh … sh` the same way, never from the manager's own
+  a manager ticket's `| ssh … sh` the same way, never from the manager's own
   address. Every login's source address goes into the machine's login records
   (`last`) and its auth log.
 - **`--volatile-logs`** keeps the system journal in memory alone, at most

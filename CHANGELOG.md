@@ -13,19 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `bootstrap.sh --volatile-logs` keeps the system journal in memory alone, so a machine powered off keeps none of it, SSH logins' addresses included. The docs also say to come in through a jump host, which keeps your address out of the login records.
 
-- The manager's roster takes a relay's own `off` paths, `split` and `ipv6` in its `[[relay]]`. The servers' `relay_flags` get the first two beside what canaries find, so a flag set by hand outlasts `sync`, and the relay's `ipv6` wins over the roster's.
-
 - Servers and relays take a `network_mtu` parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.
 
 - Hysteria2 on servers and relays can serve a self-signed certificate of its own, derived from a seed, which devices' links pin (`hysteria2_cert=own`): a key taken from another machine under the same wildcard no longer passes for it. Each server pins its group's too. Hiddify, which takes no pin there, loses that link.
 
 ### Changed
 
+- Breaking: the manager is a local service with a web UI on `localhost:8470`, run from `bundles/manager` or the `ghcr.io/morzecrew/dotdash-manager` image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and `network.toml` are gone: set it up anew.
+
 - A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.
 
 - A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.
-
-- The manager's `adopt` also reads a server's `servers`, `cdn_extra` and `relay_flags`, and names any that the first `sync` would change, such as an `off=` or `split` set by hand that the roster doesn't pin.
 
 ### Security
 

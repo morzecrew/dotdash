@@ -2,18 +2,26 @@
 name = "dotdash-manager"
 # Released from dotdash's own tags: install it at the tag your machines run.
 version = "0.0.0"
-description = "A dotdash network from one roster, through morzer's desired state"
+description = "A dotdash network run from a local service, through morzer's desired state"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.11"
+# forze's floor.
+requires-python = ">=3.13"
 dependencies = [
     "cryptography>=45",
+    # Exact: forze is before 1.0, and a minor release may break what the service uses.
+    "forze[authn,fastapi]==0.25.0",
     "pydantic>=2.11",
-    "typer>=0.16",
+    # The manager's credential document, for its snapshots in the bucket.
+    "pyyaml>=6",
+    # A device's links as QR codes, drawn here.
+    "segno>=1.6",
+    # Passkeys, until forze#986 brings its own.
+    "webauthn>=3.0,<4",
 ]
 
 [project.scripts]
-dotdash-manager = "dotdash_manager.cli:main"
+dotdash-manager = "dotdash_manager.api.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8.4"]

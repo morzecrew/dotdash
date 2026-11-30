@@ -5,17 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from dotdash_manager import Refused, state
-from dotdash_manager.render import flags_line, relay_id, relay_line, render
-from dotdash_manager.roster import loads
+from dotdash_manager import Refused
+from dotdash_manager.core import keys as state
+from dotdash_manager.core.render import flags_line, relay_id, relay_line, render
+from dotdash_manager.core.roster import loads
 
 VECTORS = Path(__file__).resolve().parents[2] / ".github" / "tests" / "relay-id.json"
 GOLDEN = Path(__file__).parent / "fixtures" / "render-two-groups.json"
 ROSTER = """
-target = "file:///tmp/t"
-key = "a.key"
-identity = "a.age"
-authority = "RWQ"
 subscription = true
 desktops = ["laptop"]
 pools = { p = ["laptop", "tablet", "203.0.113.5"] }
@@ -79,7 +76,7 @@ def fixed_state(net) -> dict:
             for g in ("a", "b")}
     ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone", "laptop", "tablet", "canary-c1",
                                                                          "canary-c2"], 1)}
-    return {**state.load(Path("/nonexistent"), net), "keys": keys, "ids": ids, "passwords": {"home": "pw"}}
+    return {**state.fill(net), "keys": keys, "ids": ids, "passwords": {"home": "pw"}}
 
 
 def server(st, group, domain, **more) -> dict:

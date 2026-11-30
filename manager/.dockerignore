@@ -1,0 +1,12 @@
+# The image's context is manager/: its sources alone.
+.venv
+**/__pycache__
+tests
+scripts
+web/node_modules
+web/dist
+web/playwright-report
+web/test-results
+web/.tanstack
+web/e2e
+Dockerfile

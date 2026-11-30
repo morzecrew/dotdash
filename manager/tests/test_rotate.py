@@ -1,16 +1,13 @@
-from pathlib import Path
 
 import pytest
 
-from dotdash_manager import Refused, rotate, state
-from dotdash_manager.render import render
-from dotdash_manager.roster import loads
+from dotdash_manager import Refused
+from dotdash_manager.core import rotate
+from dotdash_manager.core import keys as state
+from dotdash_manager.core.render import render
+from dotdash_manager.core.roster import loads
 
 ROSTER = """
-target = "t"
-key = "k"
-identity = "i"
-authority = "a"
 [[group]]
 name = "g"
 devices = ["phone"]
@@ -43,7 +40,7 @@ def test_a_rotation_from_start_to_finish():
     """Every group at once, each to a next key of its own, each proven by a
     canary watching one of its servers."""
     net = loads(ROSTER)
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     old = {g: dict(st["keys"][g]) for g in ("g", "h")}
     server = lambda name, keys: {"domain": f"{name}.example.net", "https_port": 443, "encryption": "E",
                                  "public_key": state.public_key(keys["reality_key"])}
@@ -104,7 +101,7 @@ def test_a_rotation_from_start_to_finish():
 
 def test_no_rotation_leaves_the_servers_as_they_were():
     net = loads(ROSTER)
-    st = state.load(Path("/nonexistent"), net)
+    st = state.fill(net)
     facts = {"a": {"domain": "a.example.net", "https_port": 443, "encryption": "E",
                    "public_key": state.public_key(st["keys"]["g"]["reality_key"])}, "r1": RELAY}
     docs, _ = render(net, st, facts)

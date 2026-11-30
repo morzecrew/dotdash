@@ -1,95 +1,166 @@
 #!/usr/bin/env bash
-# dotdash-manager against a real server, in the rig: an authority on a file://
-# target, the server following it. The server ran before the manager, with a
-# device of its own: adopt takes its keys and that device's id. The first sync
-# hands the server the manager's keys and devices, which are its own, so the
-# device's links stay as they were; once it applied them, its facts say so,
-# and the second sync has nothing to change.
+# dotdash-manager, the service, against a real server and a real relay in the
+# rig. Both run before the manager, set up by hand: the server with its
+# group's name, subscriptions on and a device of its own; the relay
+# (RELAY_ARCHIVE, the published :main, signed with DEV_PUBKEY) beside it on
+# port 9443, its relay/1 line in the server's relays and the server's server/1
+# line in its servers. The service, its image as the workflow built it, runs
+# on the rig's loopback beside them, and a file:// target all reach.
+#
+# Driven by its API with curl, as the UI drives it: set up, a recovery kit,
+# the bucket and the authority; then the relay and the server taken over by
+# their tickets, whose one-liners pipe the script to `sudo sh` where an
+# operator pipes it to ssh. Apply shows the relay's first document changing
+# nothing, and the server's only the relays parameter, which a server of 0.20
+# reads, with its reason. Publish sends them, both apply them, the server's
+# links and the relay's servers stay as they were, the service's link for the
+# device is the server's own, and the next preview is empty. Then a device
+# added through the API reaches the server.
 set -euo pipefail
-die() { echo "e2e: $*" >&2; exit 1; }
+die() {
+	echo "e2e: $*" >&2
+	sudo docker logs --tail 40 manager >&2 2>&1 || true
+	exit 1
+}
 
-apk add --no-cache --quiet python3 age
-python3 -m venv /rig/venv
-/rig/venv/bin/pip install --quiet --disable-pip-version-check -r /rig/manager-dist/requirements.txt /rig/manager-dist/*.whl ||
-  die "could not install the manager"
-m=/rig/manager t=/rig/state
-mkdir -p "${m}" "${t}"
-authority=$(morzer state key generate "${m}/authority.key")
-age-keygen -o "${m}/authority.age" 2>/dev/null
-recipient=$(age-keygen -y "${m}/authority.age")
+# The image the workflow's image job built, which it loaded into the rig.
+image=${MANAGER_IMAGE:-dotdash-manager:ci}
+base=http://localhost:8470 jar=/rig/manager.cookies
+mkdir -p /rig/state /rig/manager-data
+# Two products here: every morzer command names its own.
+server=(sudo morzer --product dotdash) relay=(sudo morzer --product dotdash-relay)
+on() { # <server|relay> <morzer args...>
+	local m=$1
+	shift
+	if [ "${m}" = server ]; then "${server[@]}" "$@"; else "${relay[@]}" "$@"; fi
+}
 
-sudo morzer config set sync.target="file://${t}" sync.authority="${authority}" sync.recipient="${recipient}" >/dev/null ||
-  die "could not point the server at the authority"
-sudo morzer backup target add "file://${t}" >/dev/null || die "could not add the target"
-sudo morzer fleet publish >/dev/null || die "the server could not publish its row"
-row=$(sudo morzer fleet publish --dry-run --json)
-id=$(jq -r .data.row.installation_id <<<"${row}")
-key=$(jq -r .data.row.signing_key <<<"${row}")
-
-cat >"${m}/network.toml" <<EOF
-target = "file://${t}"
-key = "${m}/authority.key"
-identity = "${m}/authority.age"
-authority = "${authority}"
-subscription = true
-
-[[group]]
-name = "g"
-devices = ["phone"]
-
-[[server]]
-name = "a"
-id = "${id}"
-key = "${key}"
-EOF
-mgr() { /rig/venv/bin/dotdash-manager --roster "${m}/network.toml" "$@"; }
-
+# The server, set up by hand.
+"${server[@]}" config set name=g subscription=true >/dev/null || die "could not name the server's group"
 phone=$(cat /proc/sys/kernel/random/uuid)
-printf '%s phone\n' "${phone}" | sudo morzer secret set vless_clients >/dev/null || die "could not give the server a device"
-sudo morzer apply >/dev/null || die "the server did not apply its own device"
-pbk_before=$(sudo morzer task run client-config --output -- --full | grep -o 'pbk=[^&]*' | sed -n 1p)
-[ -n "${pbk_before}" ] || die "the server printed no REALITY link before adopt"
-adopt=$(/rig/venv/bin/python -c 'from dotdash_manager.adopt import COMMAND; print(COMMAND)')
-out=$(sudo sh -c "${adopt}" | mgr adopt a) || die "adopt failed: ${out}"
-grep -q '^adopted: the server.s keys, as g.s; ids of 1 of g.s 1 names$' <<<"${out}" || die "adopt did not take the server's device: ${out}"
-seed=$(sudo cat /run/dotdash/secrets/relay_seed)
-grep -qF "\"relay_seed\": \"${seed}\"" "${m}/dotdash-state.json" || die "adopt did not take the server's relay_seed"
-hkey=$(sudo cat /run/dotdash/secrets/hysteria2_key)
-grep -qF "\"hysteria2_key\": \"${hkey}\"" "${m}/dotdash-state.json" || die "adopt did not take the server's hysteria2_key"
-echo "e2e: adopt took the server's keys, its relay_seed, hysteria2_key and its device's id"
+printf '%s phone\n' "${phone}" | "${server[@]}" secret set vless_clients >/dev/null || die "could not give the server a device"
+"${server[@]}" apply >/dev/null || die "the server did not apply its own settings"
+pbk_before=$("${server[@]}" task run client-config --output -- --full | grep -o 'pbk=[^&]*' | sed -n 1p)
+[ -n "${pbk_before}" ] || die "the server printed no REALITY link before the takeover"
+echo "e2e: the server runs by hand, group g, with its device phone"
 
-out=$(mgr sync) || die "the first sync failed: ${out}"
-grep -q '^a: published$' <<<"${out}" || die "the first sync published nothing for the server: ${out}"
-echo "e2e: the first sync published the server's document"
+# The relay beside it, by hand, as a relay set up before the manager is.
+host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
+sudo morzer init --mode dev --release "${RELAY_ARCHIVE:?the relay archive}" --require-signature \
+	--no-recovery-recipient --install-units=false --signing-key "${DEV_PUBKEY:?the dev channel key}" \
+	--set name=r1 --set site=www.gstatic.com --set "entry_host=${host}" --set https_port=9443 >/dev/null ||
+	die "could not install the relay"
+"${relay[@]}" apply >/dev/null || die "the relay did not come up"
+line=$("${relay[@]}" task run relay-entry --output | grep '^relay/1 ') || die "relay-entry printed no relay/1 line"
+printf '%s\n' "${line}" | "${server[@]}" secret set relays >/dev/null || die "could not give the server the relay's line"
+"${server[@]}" apply >/dev/null || die "the server did not apply the relay's line"
+servers=$("${server[@]}" task run relay-config --output -- r1 | grep '^server/1 ') || die "relay-config printed no server/1 line"
+printf '%s\n' "${servers}" | "${relay[@]}" secret set servers >/dev/null || die "could not give the relay the server's line"
+"${relay[@]}" apply >/dev/null || die "the relay did not apply the server's line"
+echo "e2e: the relay r1 runs by hand beside it, in the server's relays, the server in its servers"
 
-sudo morzer config set sync.enabled=true >/dev/null
-sudo morzer sync now || die "the server did not apply the document: $(sudo morzer sync status 2>&1)"
-sudo morzer fleet publish >/dev/null || die "the server could not publish its row and facts"
+# As the bundle runs it, but as root: the server's morzer, root, made the target.
+sudo docker run -d --name manager --network host --read-only --tmpfs /tmp --user 0:0 \
+	-v /rig/manager-data:/data -v /rig/state:/rig/state "${image}" >/dev/null || die "could not start the service"
+code=
+for _ in $(seq 120); do
+	code=$(sudo docker logs manager 2>&1 | sed -n 's/.*one-time code: //p')
+	[ -z "${code}" ] || break
+	sleep 2
+done
+[ -n "${code}" ] || die "the service printed no setup code"
 
-pbk=$(/rig/venv/bin/python -c "import json; from dotdash_manager.state import public_key; \
-print(public_key(json.load(open('${m}/dotdash-state.json'))['keys']['g']['reality_key']))")
-links=$(sudo morzer task run client-config --output -- --full)
-grep -q '^== phone ==$' <<<"${links}" || die "the server's devices are not the roster's: ${links}"
-grep 'security=reality' <<<"${links}" | grep -qF "pbk=${pbk}" || die "the server's links do not carry the manager's key"
-[ "pbk=${pbk}" = "${pbk_before}" ] || die "the manager's key is not the one the server had before adopt"
+# One API call: its body, or the reason it failed. A 401 refreshes the
+# session once: the access token lasts 10 minutes.
+call() {
+	local data=() out status try
+	[ $# -lt 3 ] || data=(--data "$3")
+	for try in 1 2; do
+		out=$(curl --noproxy '*' -sS -b "${jar}" -c "${jar}" -X "$1" -H "Origin: ${base}" \
+			-H 'Content-Type: application/json' ${data[@]+"${data[@]}"} -w '\n%{http_code}' "${base}$2") ||
+			die "$1 $2: no answer"
+		status=${out##*$'\n'} out=${out%$'\n'*}
+		if [ "${status}" = 401 ] && [ "${try}" = 1 ]; then
+			curl --noproxy '*' -sS -b "${jar}" -c "${jar}" -X POST -H "Origin: ${base}" "${base}/api/auth/refresh" >/dev/null
+			continue
+		fi
+		break
+	done
+	[[ ${status} == 2* ]] || die "$1 $2 answered ${status}: ${out}"
+	printf '%s' "${out}"
+}
+publish() {
+	local preview
+	preview=$(call GET /api/apply)
+	call POST /api/apply "$(jq -c '{revision, digest}' <<<"${preview}")" | jq -e '.sent | all(.serial)' >/dev/null ||
+		die "Publish did not send every document: ${preview}"
+	local m
+	for m in server relay; do
+		on "${m}" sync now >/dev/null || die "the ${m} did not apply its document: $(on "${m}" sync status 2>&1)"
+		on "${m}" fleet publish >/dev/null || die "the ${m} could not publish its row and facts"
+	done
+	call POST /api/observe >/dev/null
+}
+
+call POST /api/setup "$(jq -nc --arg code "${code}" '{code: $code, passphrase: "correct horse battery staple"}')" >/dev/null
+call POST /api/recovery-kit '{"generate": true}' >/dev/null
+call PUT /api/network/bucket '{"target": "file:///rig/state"}' >/dev/null
+call POST /api/network/bucket/test | jq -e .ok >/dev/null || die "the bucket's test failed"
+authority=$(call POST /api/network/authority '{}' | jq -r .public_key)
+echo "e2e: set up, with a recovery kit, the bucket and the authority ${authority}"
+
+# Relays first: the server's relays come from their facts.
+take_over() { # <name> <kind>
+	local command said
+	command=$(call POST "/api/machines/$1/tickets" "$(jq -nc --arg kind "$2" '{action: "takeover", kind: $kind}')" |
+		jq -r .command)
+	command=${command/ssh root@$1 sh/sudo sh}
+	said=$(eval "${command}") || die "$1's takeover one-liner failed: ${said}"
+	echo "${said}"
+	grep -q "^$1: taken over as inst_" <<<"${said}" || die "the service did not take $1 over"
+}
+take_over r1 relay
+take_over a server
+for m in server relay; do
+	[ "$(on "${m}" config get sync.authority)" = "${authority}" ] || die "the ${m} does not follow the authority"
+done
+
+call POST /api/observe >/dev/null
+preview=$(call GET /api/apply)
+jq -e '.waiting == []' <<<"${preview}" >/dev/null ||
+	die "the service has not read every machine's facts: ${preview}; $(call GET /api/machines | jq -c 'map({name, problems, health})')"
+jq -e '.blocked == [] and ([.machines[] | [.name, .state, .against]] == [["a", "first", "reported"], ["r1", "first", "reported"]])
+	and (.machines[1].changes == [])
+	and (.machines[0].changes | map([.section, .name, .item, .kind]) == [["parameters", "relays", "r1", "added"]])
+	and (.machines[0].changes[0].reason | test("0.20"))' <<<"${preview}" >/dev/null ||
+	die "the takeover's diff is not the one expected: ${preview}"
+echo "e2e: Apply shows the relay's first document changing nothing, the server's only the relays parameter, with its reason"
+
+publish
+# Each grep reads what a variable holds: a grep -q or -m1 that stops early in a
+# pipe from morzer would fail the pipe (pipefail) once the output outgrows it.
+links=$("${server[@]}" task run client-config --output -- --full)
+grep 'security=reality' <<<"${links}" | grep -cF "${pbk_before}" >/dev/null ||
+	die "the server's REALITY key changed under the manager: $(grep -o 'pbk=[^&]*' <<<"${links}" | sort -u | paste -sd' ') against ${pbk_before}"
 grep -qF "vless://${phone}@" <<<"${links}" || die "the device's id changed under the manager"
-name=$(sudo morzer config get name 2>&1) || true
-[ "${name}" = g ] || die "the server's name is not its group's: ${name}"
-[ "$(sudo cat /run/dotdash/secrets/relay_seed)" = "${seed}" ] || die "the server's relay_seed changed under the manager"
-[ "$(sudo cat /run/dotdash/secrets/hysteria2_key)" = "${hkey}" ] || die "the server's hysteria2_key changed under the manager"
-echo "e2e: the server applied it: the roster's device and the manager's keys, which are the ones it had, and its group's name"
+[ "$("${server[@]}" config get name)" = g ] || die "the server's group changed"
+[ "$(sudo cat /run/dotdash-relay/secrets/servers)" = "${servers}" ] || die "the relay's servers line changed under the manager"
+sudo grep -qxF "${line}" /run/dotdash/secrets/relays || die "the relay's line left the server's relays"
+preview=$(call GET /api/apply)
+jq -e '[.machines[] | [.state, .against]] == [["unchanged", "last"], ["unchanged", "last"]]' <<<"${preview}" >/dev/null ||
+	die "the next preview is not empty: ${preview}"
+call GET /api/machines | jq -e 'all(.joined and .document_state == "ok" and (.document | startswith("applied")))' \
+	>/dev/null || die "a machine's row does not show its document applied: $(call GET /api/machines)"
+out=$("${server[@]}" task run client-config --output -- phone) && url=$(grep -m1 '^https://' <<<"${out}") ||
+	die "client-config printed no URL"
+[ "$(call GET /api/devices/phone/links | jq -r '.links[0].url')" = "${url}" ] ||
+	die "the service's link for phone is not the server's ${url}"
+echo "e2e: both applied theirs, with keys, device, links and lines as they were, and the next preview is empty"
 
-out=$(mgr sync) || die "the second sync failed: ${out}"
-! grep -q '^waiting: a:' <<<"${out}" || die "the manager does not see the server's facts with its keys: ${out}"
-grep -q '^a: unchanged$' <<<"${out}" || die "the second sync changed the server's document: ${out}"
-echo "e2e: the server's facts show the keys applied, and the second sync has nothing to change"
-
-out=$(mgr status) || die "status says something is wrong: ${out}"
-grep -Eq '^a +server +[^ ]+ +applied [0-9]+ +[0-9]+/[0-9]+ up' <<<"${out}" || die "status does not show the server's document applied: ${out}"
-grep -q '^  server a (g): dotdash\.test:443: reality, xhttp' <<<"${out}" || die "status's topology lacks the server: ${out}"
-echo "e2e: status shows the server applied its newest document, from its real fleet row"
-
-url=$(sudo morzer task run client-config --output -- phone | grep -m1 '^https://') || die "client-config printed no subscription URL"
-got=$(mgr link phone) || die "link failed: ${got}"
-[ "${got}" = "${url}" ] || die "link printed ${got}, client-config ${url}"
-echo "e2e: link prints the subscription URL client-config does"
+call POST /api/devices '{"name": "tablet"}' >/dev/null
+call GET /api/apply | jq -e '[.machines[] | .changes | map([.name, .item, .kind])] == [[["vless_clients", "tablet", "added"]], []]' \
+	>/dev/null || die "Apply does not show the new device alone: $(call GET /api/apply)"
+publish
+out=$("${server[@]}" task run client-config --output -- --full)
+grep -q '^== tablet ==$' <<<"${out}" || die "the server does not list tablet"
+echo "e2e: a device added through the service reached the server"

@@ -1,12 +1,21 @@
 import json
+import os
 import subprocess
 import time
 
 import pytest
-from dotdash_manager.morzer import Morzer, check, to_yaml, write_roster
-from dotdash_manager.roster import loads
+from forze.base.exceptions import CoreException
+from dotdash_manager import Refused
+from dotdash_manager.adapters.morzer import Authority, Morzer, check, roster, to_yaml
+from dotdash_manager.core.roster import loads
 
-HEAD = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n[[group]]\nname = "g"\n'
+HEAD = '[[group]]\nname = "g"\n'
+AUTH = Authority(target="t", key="untrusted comment: minisign secret key\nRWRT...\n",
+                 identity="AGE-SECRET-KEY-1TEST\n", credentials="kind: s3\nsecret: hush\n")
+
+
+def adapter(text: str, binary: str = "morzer") -> Morzer:
+    return Morzer(AUTH, loads(HEAD + text).machines, binary)
 RELAY = {"entry_host": "203.0.113.5", "site": "www.example.net", "public_key": "P", "short_id": "S", "encryption": "E",
          "kcp": {"port": 8447, "header": "dtls", "open": "none", "seed": "K"}, "cdn_hosts": ["c.example.net"],
          "traffic": {"started": 1, "devices": {"phone@a": 10}}, "name": "edge-1", "nonce": "0123456789abcdef",
@@ -60,50 +69,45 @@ def test_facts_that_would_crash_a_sync_or_reach_devices_are_refused(kind, doc, s
     assert "\x1b" not in why and "evil" not in why, "the reason names keys, never a value"
 
 
-def test_a_failed_read_takes_the_last_good_facts_for_a_day(tmp_path, capsys):
-    net = loads(HEAD + '[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
-    mz = Morzer(net, tmp_path / "roster.yaml", "morzer")
+def test_a_failed_read_takes_the_last_good_facts_for_a_day():
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
     ok = lambda *args, stdin=None: subprocess.CompletedProcess(args, 0, json.dumps({"data": {"facts": json.dumps(RELAY)}}), "")
     fail = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "age: no identity matched\n")
     kept = {"gone": {"id": "inst_G", "at": 0, "facts": RELAY}}
     mz.run = ok
-    assert mz.gather(kept, 1000) == {"r1": RELAY}
+    assert mz.gather(kept, 1000) == ({"r1": RELAY}, {})
     assert kept == {"r1": {"id": "inst_R1", "at": 1000, "facts": RELAY}}, "a machine left the roster: its facts go"
     mz.run = fail
-    assert mz.gather(kept, 1000 + 5 * 3600) == {"r1": RELAY}
-    err = capsys.readouterr().err
-    assert "r1: no facts read: age: no identity matched; its facts of 5 h ago stand in, for 24 h at most" in err
+    assert mz.gather(kept, 1000 + 5 * 3600) == ({"r1": RELAY}, {
+        "r1": "no facts read: age: no identity matched; its facts of 5 h ago stand in, for 24 h at most"})
     assert kept["r1"]["at"] == 1000, "a stand-in is no new reading"
-    assert mz.gather(kept, 1000 + 25 * 3600) == {}
-    assert "its last facts are 25 h old, past 24 h: LEFT OUT of every document" in capsys.readouterr().err
+    facts, said = mz.gather(kept, 1000 + 25 * 3600)
+    assert facts == {} and "its last facts are 25 h old, past 24 h: LEFT OUT of every document" in said["r1"]
     # Another installation under the name: the old one's facts aren't its.
-    other = loads(HEAD + '[[relay]]\nname = "r1"\nid = "inst_NEW"\nkey = "RWr"\n')
-    mz = Morzer(other, tmp_path / "roster.yaml", "morzer")
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_NEW"\nkey = "RWr"\n')
     mz.run = fail
-    assert mz.gather(kept, 1001) == {}
+    assert mz.gather(kept, 1001)[0] == {}
 
 
 def test_a_morzer_call_that_hangs_fails_in_time(tmp_path, monkeypatch):
-    from dotdash_manager import morzer
+    from dotdash_manager.adapters import morzer
 
     monkeypatch.setattr(morzer, "TIMEOUT", 0.2)
     bin_ = tmp_path / "morzer"
     bin_.write_text("#!/bin/sh\nexec sleep 30\n")
     bin_.chmod(0o755)
-    mz = Morzer(loads(HEAD), tmp_path / "roster.yaml", str(bin_))
+    mz = adapter("", str(bin_))
     began = time.monotonic()
     r = mz.run("state", "facts", "--json")
     assert time.monotonic() - began < 5
     assert r.returncode == 124 and r.stderr == "morzer state facts gave no answer in 0.2 s: is the target reachable?"
 
 
-def test_gather_leaves_refused_facts_out_and_says_why(tmp_path, capsys):
-    net = loads(HEAD + '[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
-    mz = Morzer(net, tmp_path / "roster.yaml", "morzer")
+def test_gather_leaves_refused_facts_out_and_says_why():
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
     bad = {**RELAY, "kcp": {"header": "dtls", "seed": "K"}}
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 0, json.dumps({"data": {"facts": json.dumps(bad)}}), "")
-    assert mz.gather() == {}
-    assert "r1: its facts are refused: kcp.port: Field required; left out" in capsys.readouterr().err
+    assert mz.gather() == ({}, {"r1": "its facts are refused: kcp.port: Field required; left out"})
 
 
 def test_to_yaml():
@@ -111,18 +115,14 @@ def test_to_yaml():
         'secrets:\n  a: "x\\ny"\nunset:\n  parameters: ["relays"]\n'
 
 
-def test_morzer_roster_lists_who_joined(tmp_path):
-    path = tmp_path / "roster.yaml"
-    write_roster(path, loads(HEAD))
-    assert path.read_text().endswith("installations: []\n")
-    write_roster(path, loads(HEAD + '[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n[[relay]]\nname = "r1"\n'))
-    assert path.read_text().splitlines()[3:] == ["  - product: dotdash", "    id: inst_A", "    key: RWa"]
+def test_morzer_roster_lists_who_joined():
+    assert roster(loads(HEAD).machines) == "schema: 1\ninstallations: []\n"
+    net = loads(HEAD + '[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n[[relay]]\nname = "r1"\n')
+    assert roster(net.machines).splitlines()[2:] == ["  - product: dotdash", "    id: inst_A", "    key: RWa"]
 
 
-def test_rows_keeps_verified_rows_of_joined_machines(tmp_path):
-    net = loads(HEAD + '[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n'
-                       '[[relay]]\nname = "r2"\nid = "inst_R2"\nkey = "RWs"\n')
-    mz = Morzer(net, tmp_path / "roster.yaml", "morzer")
+def test_rows_keeps_verified_rows_of_joined_machines():
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n[[relay]]\nname = "r2"\nid = "inst_R2"\nkey = "RWs"\n')
     out = {"data": {"rows": [
         {"installation_id": "inst_R1", "signature": "verified", "age": "40m", "stale": False,
          "row": {"health": {"services": 5, "running": 4}}},
@@ -137,14 +137,16 @@ def test_rows_keeps_verified_rows_of_joined_machines(tmp_path):
     assert mz.rows()["r1"]["services"] is None
     out["data"]["rows"][0]["row"]["health"] = ["not", "an", "object"]
     assert mz.rows()["r1"]["running"] is None
-    assert seen[0][:3] == ("fleet", "ls", "t") and "--stale-after" in seen[0]
+    # Each machine at its own prefix, with a roster of it alone.
+    assert [a[:3] for a in seen[:2]] == [("fleet", "ls", "t/backups/r1"), ("fleet", "ls", "t/backups/r2")]
+    assert "--stale-after" in seen[0] and seen[0][seen[0].index("--expect") + 1] == roster(mz.machines[:1])
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert mz.rows() == {}
 
 
-def test_gather_reads_facts_side_by_side_and_keeps_who_answered(tmp_path):
+def test_gather_reads_facts_side_by_side_and_keeps_who_answered():
     machines = "".join(f'[[relay]]\nname = "r{i}"\nid = "inst_{i}"\nkey = "RW{i}"\n' for i in range(6))
-    mz = Morzer(loads(HEAD + machines + '[[relay]]\nname = "new"\n'), tmp_path / "roster.yaml", "morzer")
+    mz = adapter(machines + '[[relay]]\nname = "new"\n')
 
     def run(*args, stdin=None):
         time.sleep(0.5)
@@ -154,6 +156,105 @@ def test_gather_reads_facts_side_by_side_and_keeps_who_answered(tmp_path):
         return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"facts": json.dumps({**RELAY, "site": inst})}}), "")
     mz.run = run
     began = time.monotonic()
-    facts = mz.gather()
-    assert time.monotonic() - began < 2
+    facts, said = mz.gather()
+    assert time.monotonic() - began < 2 and said == {"r3": "no facts read: no facts yet; left out"}
     assert facts == {f"r{i}": {**RELAY, "site": f"inst_{i}"} for i in (0, 1, 2, 4, 5)}
+
+
+# A morzer that reads each file it is given by path, as morzer does (--key
+# twice, as a publish reads it), and prints what it read with the path.
+FAKE = """#!/usr/bin/env python3
+import json, os, sys
+args, read = sys.argv[1:], {}
+for flag in ("--key", "--identity", "--credentials-file", "--expect"):
+    if flag in args:
+        path = args[args.index(flag) + 1]
+        times = 2 if flag == "--key" else 1
+        read[flag] = [path] + [open(path).read() for _ in range(times)]
+print(json.dumps({"data": {"serial": 7, "read": read, "stdin": sys.stdin.read(), "args": args,
+                           "fds": sorted(os.listdir("/proc/self/fd"))}}))
+"""
+
+
+@pytest.mark.parametrize("libc", [False, True])
+def test_secrets_reach_morzer_as_in_memory_files_and_never_a_disk(tmp_path, monkeypatch, libc):
+    if libc:
+        monkeypatch.delattr(os, "memfd_create", raising=False)
+    elif not hasattr(os, "memfd_create"):
+        pytest.skip("this Python is built without os.memfd_create")
+    bin_ = tmp_path / "bin" / "morzer"
+    bin_.parent.mkdir()
+    bin_.write_text(FAKE)
+    bin_.chmod(0o755)
+    mz = adapter('[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n', str(bin_))
+    before = set(os.listdir("/proc/self/fd"))
+    r = mz.run("state", "publish", *mz.common(mz.machines[0]), "--key", mz.key, "--identity", mz.identity, "--file", "-",
+               stdin="doc")
+    out = json.loads(r.stdout)["data"]
+    assert out["read"]["--key"][1:] == [AUTH.key, AUTH.key], "read twice, from its start each time"
+    assert out["read"]["--identity"][1:] == [AUTH.identity]
+    assert out["read"]["--credentials-file"][1:] == [AUTH.credentials]
+    assert out["read"]["--expect"][1] == roster(mz.machines)
+    assert all(v[0].startswith("/dev/fd/") for v in out["read"].values())
+    assert out["stdin"] == "doc", "the document goes on stdin"
+    for secret in (AUTH.key, AUTH.identity, AUTH.credentials):
+        assert secret not in " ".join(out["args"]) and secret not in repr(mz.common(mz.machines[0]) + [mz.key])
+    assert set(os.listdir("/proc/self/fd")) == before, "each fd closes after the call"
+    assert [p.name for p in tmp_path.rglob("*")] == ["bin", "morzer"], "nothing written beside the binary"
+
+
+def test_publish_sends_the_document_valid_for_as_long_as_asked(tmp_path):
+    bin_ = tmp_path / "morzer"
+    bin_.write_text(FAKE)
+    bin_.chmod(0o755)
+    mz = adapter('[[server]]\nname = "a"\nid = "inst_A"\nkey = "RWa"\n', str(bin_))
+    seen = []
+    run = mz.run
+    mz.run = lambda *args, stdin=None: seen.append((args, stdin)) or run(*args, stdin=stdin)
+    assert mz.publish(mz.machines[0], {"parameters": {"name": "g"}}, 30 * 86400) == (7, "")
+    args, stdin = seen[0]
+    assert args[args.index("--valid-for") + 1] == "2592000s" and args[args.index("--installation") + 1] == "inst_A"
+    assert args[args.index("--key") + 1] is mz.key and stdin == 'parameters:\n  name: "g"\n'
+    assert args[args.index("--target") + 1] == "t/backups/a"
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "serial 5 is not newer\n")
+    assert mz.publish(mz.machines[0], {}, 60) == (0, "serial 5 is not newer")
+
+
+def test_reach_tells_a_target_that_answers_from_one_that_doesnt():
+    """fleet ls, with the manager's credential and no roster: before any
+    machine joins, state ls refuses an empty one."""
+    mz = Morzer(Authority(target="s3://b/net", credentials="secret: c"), [])
+    seen = []
+    answer = lambda code, out: lambda *args, stdin=None: seen.append(args) or subprocess.CompletedProcess(args, code, out, "")
+    mz.run = answer(0, json.dumps({"ok": True, "data": {"rows": [{}, {}]}}))
+    assert mz.reach() == (True, "s3://b/net answers to the manager's credential")
+    assert seen[0][:3] == ("fleet", "ls", "s3://b/net") and "--expect" not in seen[0] and "--credentials-file" in seen[0]
+    mz.run = answer(1, json.dumps({"ok": False, "error": {"message": "AccessDenied"}}))
+    assert mz.reach() == (False, "AccessDenied")
+    mz.run = answer(124, "")
+    assert mz.reach() == (False, "morzer fleet ls gave no answer")
+
+
+def test_published_reads_each_machine_at_its_prefix_and_keeps_who_answered():
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n[[relay]]\nname = "r2"\nid = "inst_R2"\nkey = "RWs"\n'
+                 '[[relay]]\nname = "r3"\n')
+
+    def run(*args, stdin=None):
+        target = args[args.index("--target") + 1]
+        if target.endswith("/r2"):
+            return subprocess.CompletedProcess(args, 1, "", "AccessDenied")
+        rows = [{"installation_id": "inst_R1", "published": 4}, {"installation_id": "inst_X", "published": 9}]
+        return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"rows": rows}}), "")
+    mz.run = run
+    assert mz.published() == {"r1": 4}
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
+    with pytest.raises(Refused, match="state ls gave no rows: no target"):
+        mz.published()
+
+
+def test_no_morzer_is_a_clear_error_not_a_crash(tmp_path):
+    """uv run on a laptop may lack morzer: every call says so, as 503."""
+    mz = Morzer(Authority(target="file:///t"), [], binary=str(tmp_path / "morzer"))
+    with pytest.raises(CoreException) as e:
+        mz.reach()
+    assert e.value.code == "manager.morzer_missing" and "morzer isn't installed" in str(e.value)
