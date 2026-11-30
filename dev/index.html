@@ -2157,7 +2157,7 @@ morzer's timers don't look in <code>~/.local/bin</code>.</p>
 your own address out of it:</p>
 <ul>
 <li><strong>SSH through a jump host</strong> (<code>ssh -J &lt;jump&gt; root@&lt;machine&gt;</code>), and run
-  <code>dotdash-manager join</code>'s <code>| ssh … sh</code> the same way, never from the manager's own
+  a manager ticket's <code>| ssh … sh</code> the same way, never from the manager's own
   address. Every login's source address goes into the machine's login records
   (<code>last</code>) and its auth log.</li>
 <li><strong><code>--volatile-logs</code></strong> keeps the system journal in memory alone, at most

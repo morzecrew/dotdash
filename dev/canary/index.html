@@ -2236,9 +2236,8 @@ canary's own outage isn't read as its target burnt:</p>
 <p><code>facts</code> also times things, to 10 ms. <code>latency_ms</code> gives each transport that
 gets through the time its <code>probe_url</code> fetch took on a new connection:
 this network's leg, the target's, and on to the site. <code>direct_ms</code> is
-<code>control_url</code>'s fetch without dotdash, this network's leg alone. The
-manager's <a href="../manager/#where-the-time-goes">report</a> sets one against the
-other.</p>
+<code>control_url</code>'s fetch without dotdash, this network's leg alone: the one less
+the other is what dotdash adds.</p>
 <p>When REALITY fails, <code>facts</code> says what stops it, from the canary's own network,
 as <code>blocked_by</code>:</p>
 <table>
