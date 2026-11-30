@@ -18,6 +18,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
+from forze.base.exceptions import exc
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import Refused
@@ -304,7 +305,9 @@ class Morzer:
     def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         """morzer's answer, each Secret among args passed as an in-memory file;
         one that never comes is a failure after TIMEOUT, which every caller
-        already handles as such."""
+        already handles as such. No morzer at all is no answer to handle: 503
+        manager.morzer_missing, for the route that asked, or the observe loop's
+        log."""
         fds: list[int] = []
         try:
             argv = [self.binary]
@@ -322,6 +325,10 @@ class Morzer:
                 return subprocess.CompletedProcess(argv, 124, "",
                                                    f"morzer {' '.join(args[:2])} gave no answer in {TIMEOUT} s: "
                                                    "is the target reachable?")
+            except FileNotFoundError:
+                raise exc.unavailable(f"morzer isn't installed: put it on PATH beside the manager ({self.binary} was "
+                                      "not found), or run the manager's image, which carries it",
+                                      code="manager.morzer_missing") from None
         finally:
             for fd in fds:
                 os.close(fd)

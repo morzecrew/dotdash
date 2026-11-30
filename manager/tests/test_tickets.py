@@ -290,3 +290,21 @@ def test_the_bucket_and_the_authority_at_first_run(tmp_path):
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.joined")
         assert c.post("/api/network/authority", json={}).headers["x-error-code"] == "manager.joined"
         assert c.put("/api/network/bucket", json={"target": target, "credentials": ""}).json()["credentials"] is False
+
+
+def test_a_route_that_runs_morzer_says_when_it_is_missing(tmp_path):
+    from dotdash_manager.adapters.morzer import Morzer
+
+    from dotdash_manager.app import draft
+
+    with started(tmp_path) as c:
+        ready(c, tmp_path)
+        c.app.state.observer.morzer = lambda authority, machines: Morzer(authority, machines, str(tmp_path / "none"))
+        # A joined machine, whose facts a round reads.
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server"}})
+        draft.join(c.app.state.vault.network, "a1", "server", ("inst_1", "RW1="), None)
+        for method, path in ("POST", "/api/network/bucket/test"), ("POST", "/api/observe"):
+            r = c.request(method, path)
+            assert (r.status_code, r.headers["x-error-code"]) == (503, "manager.morzer_missing"), path
+            assert "morzer isn't installed" in r.json()["detail"]
