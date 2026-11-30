@@ -58,7 +58,7 @@ R1 = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", 
       "groups": {"a": {"state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
                        "digest": "0123abcd", "list_age": 42}}}
 FACTS = {"a": {"id": "inst_A", "at": NOW - 600, "facts": {"domain": "a.example.net", "https_port": 443, "cert_days": 9,
-                                                            "exit": "\U0001F1E9\U0001F1EA 203.0.113.7"}},
+                                                            "exit": {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}}},
          "r1": {"id": "inst_R1", "at": NOW - 1200, "facts": R1},
          "c1": {"id": "inst_C1", "at": NOW - 1200, "facts": {"checked_at": NOW - 1800, "paths": {"reality": True},
                                                             "internet": True}}}

@@ -255,7 +255,9 @@ def test_a_passkey_answer_that_is_off_in_any_way_is_refused_alike(tmp_path):
 
         o = options()
         good = key.get(o["options"])
-        good["response"]["signature"] = b64(base64.urlsafe_b64decode(good["response"]["signature"] + "==")[:-1] + b"\0")
+        # Its last byte flipped: set to a fixed value instead, it was unchanged one run in 256.
+        sig = base64.urlsafe_b64decode(good["response"]["signature"] + "==")
+        good["response"]["signature"] = b64(sig[:-1] + bytes([sig[-1] ^ 1]))
         refused(answer(o["ceremony"], good))
         assert passkey_sign_in(c, key).status_code == 200
 
