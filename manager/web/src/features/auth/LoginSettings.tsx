@@ -1,13 +1,4 @@
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
     Badge,
     Button,
     Card,
@@ -22,40 +13,35 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    PageHeader,
     SectionHeader,
     toast,
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Copy, Download, KeyRound, ListChecks, Trash2} from 'lucide-react'
+import {Copy, Download, KeyRound, ListChecks} from 'lucide-react'
 import {useState} from 'react'
 
 import {ago, dateTime} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
+import {Confirm} from '@/shared/ui/Confirm'
 
 import {factorsQuery, makeRecoveryCodes, removePasskey, removeTotp, type Passkey} from './api'
 import {PasskeyEnrol, TotpEnrol} from './Enrol'
 import {notifyError, useStepUp} from './StepUp'
 
-export function SettingsPage() {
+/** Settings → Login: how the operator signs in. */
+export function LoginSettings() {
     return (
-        <div className='flex flex-col gap-6'>
-            <PageHeader
-                as='h1'
-                title={en.settings.title}
+        <section className='flex flex-col gap-4'>
+            <SectionHeader
+                title={en.settings.login}
+                description={en.settings.loginDescription}
             />
-            <section className='flex flex-col gap-4'>
-                <SectionHeader
-                    title={en.settings.login}
-                    description={en.settings.loginDescription}
-                />
-                <Passkeys />
-                <div className='grid gap-4 lg:grid-cols-2'>
-                    <Totp />
-                    <RecoveryCodes />
-                </div>
-            </section>
-        </div>
+            <Passkeys />
+            <div className='grid gap-4 lg:grid-cols-2'>
+                <Totp />
+                <RecoveryCodes />
+            </div>
+        </section>
     )
 }
 
@@ -71,48 +57,6 @@ function useRemoval(remove: () => Promise<unknown>, done: string) {
         },
         onError: notifyError,
     })
-}
-
-function Confirm({
-    title,
-    description,
-    action,
-    onConfirm,
-}: {
-    title: string
-    description: string
-    action: string
-    onConfirm: () => void
-}) {
-    return (
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button
-                    variant='ghost'
-                    size='sm'
-                    tone='danger'
-                >
-                    <Trash2 />
-                    {action}
-                </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
-                    <AlertDialogDescription>{description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{en.stepUp.cancel}</AlertDialogCancel>
-                    <AlertDialogAction
-                        tone='danger'
-                        onClick={onConfirm}
-                    >
-                        {action}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-    )
 }
 
 function Passkeys() {

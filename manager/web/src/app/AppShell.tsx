@@ -1,5 +1,4 @@
 import {
-    Badge,
     Sidebar,
     SidebarContent,
     SidebarFooter,
@@ -17,7 +16,7 @@ import {
     useMorzeTheme,
     useSidebar,
 } from '@morze/ui'
-import {useMutation, useQueryClient} from '@tanstack/react-query'
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {getRouteApi, Link, Outlet, useNavigate, useRouterState} from '@tanstack/react-router'
 import {
     FilePenLine,
@@ -33,6 +32,7 @@ import {
 } from 'lucide-react'
 import {useState} from 'react'
 
+import {applyQuery} from '@/features/apply/api'
 import {signOut} from '@/features/auth/api'
 import {notifyError} from '@/features/auth/StepUp'
 import {lock} from '@/features/vault/api'
@@ -40,16 +40,15 @@ import {LockedScreen} from '@/features/vault/LockedScreen'
 import {en} from '@/shared/i18n/en'
 import {Logo} from '@/shared/ui/Logo'
 
-type Item = {to: '/machines' | '/topology' | '/settings'; label: string; icon: LucideIcon}
+type Item = {to: '/machines' | '/topology' | '/devices' | '/apply' | '/settings'; label: string; icon: LucideIcon}
 
 const NETWORK: Item[] = [
     {to: '/machines', label: en.nav.machines, icon: Server},
     {to: '/topology', label: en.nav.topology, icon: Network},
 ]
-/** Phase 3's screens: here so the shape of the app shows, not yet a way anywhere. */
-const SOON = [
-    {label: en.nav.devices, icon: Smartphone},
-    {label: en.nav.apply, icon: FilePenLine},
+const DRAFT: Item[] = [
+    {to: '/devices', label: en.nav.devices, icon: Smartphone},
+    {to: '/apply', label: en.nav.apply, icon: FilePenLine},
 ]
 const SETTINGS: Item = {to: '/settings', label: en.nav.settings, icon: Settings}
 
@@ -66,6 +65,10 @@ export function AppShell() {
     const navigate = useNavigate()
     const queryClient = useQueryClient()
     const [locking, setLocking] = useState(false)
+    // Whether Publish has something to send: the draft differs from live, or a document would change.
+    const preview = useQuery(applyQuery).data
+    const drafted =
+        !!preview && (preview.edited || preview.machines.some((m) => m.state === 'first' || m.state === 'changed'))
     const doLock = useMutation({mutationFn: lock, onSuccess: () => setLocking(true), onError: notifyError})
     const leave = useMutation({
         mutationFn: signOut,
@@ -100,28 +103,11 @@ export function AppShell() {
                         </SidebarGroup>
                         <SidebarGroup>
                             <SidebarGroupLabel>{en.nav.draft}</SidebarGroupLabel>
-                            <SidebarMenu>
-                                {SOON.map((item) => (
-                                    <SidebarMenuItem key={item.label}>
-                                        <SidebarMenuButton
-                                            disabled
-                                            aria-disabled
-                                            tooltip={`${item.label} · ${en.nav.soon}`}
-                                        >
-                                            <item.icon />
-                                            <span>{item.label}</span>
-                                        </SidebarMenuButton>
-                                        <SidebarMenuBadge>
-                                            <Badge
-                                                variant='outline'
-                                                className='mz-sidebar-hide-collapsed'
-                                            >
-                                                {en.nav.soon}
-                                            </Badge>
-                                        </SidebarMenuBadge>
-                                    </SidebarMenuItem>
-                                ))}
-                            </SidebarMenu>
+                            <Menu
+                                items={DRAFT}
+                                pathname={pathname}
+                                marked={drafted ? '/apply' : undefined}
+                            />
                         </SidebarGroup>
                         <SidebarGroup className='mt-auto'>
                             <Menu
@@ -175,7 +161,8 @@ export function AppShell() {
     )
 }
 
-function Menu({items, pathname}: {items: Item[]; pathname: string}) {
+/** marked: the entry with something waiting there, as a dot. */
+function Menu({items, pathname, marked}: {items: Item[]; pathname: string; marked?: Item['to']}) {
     return (
         <SidebarMenu>
             {items.map((item) => (
@@ -190,6 +177,11 @@ function Menu({items, pathname}: {items: Item[]; pathname: string}) {
                             <span>{item.label}</span>
                         </Link>
                     </SidebarMenuButton>
+                    {marked === item.to && (
+                        <SidebarMenuBadge title={en.nav.drafted}>
+                            <span className='inline-block size-2 rounded-full bg-(--mz-warning) ring-3 ring-(--mz-warning)/25' />
+                        </SidebarMenuBadge>
+                    )}
                 </SidebarMenuItem>
             ))}
         </SidebarMenu>
