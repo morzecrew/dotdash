@@ -50,7 +50,7 @@ requirements:
 images:
   # ponytail: a placeholder until the bundle is published; its release pins
   # the image it built, as bundle-ci's pin.sh pins a component.
-  manager: ghcr.io/morzecrew/dotdash-manager:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  manager: ghcr.io/morzecrew/dotdash/images/manager:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
 
 health:
   checks:

@@ -39,9 +39,9 @@ docker compose -p dotdash-manager logs manager      # its one-time setup code
 Then browse to <http://localhost:8470>: `localhost`, not `127.0.0.1`, which
 passkeys refuse and the service answers with 421.
 
-- **The image** is `ghcr.io/morzecrew/dotdash-manager`, released with
+- **The image** is `ghcr.io/morzecrew/dotdash/images/manager`, released with
   dotdash: `:stable` by default, or a release's own tag with
-  `DOTDASH_MANAGER_IMAGE_MANAGER=ghcr.io/morzecrew/dotdash-manager:<version>`
+  `DOTDASH_MANAGER_IMAGE_MANAGER=ghcr.io/morzecrew/dotdash/images/manager:<version>`
   before `up`. It carries the morzer and age it needs. Run the release your
   machines run, or a later one: an older manager may not render what a newer
   machine takes.
