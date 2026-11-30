@@ -6,6 +6,7 @@ import {
     Button,
     Card,
     CardAction,
+    CardDescription,
     CardHeader,
     CardTitle,
     PageHeader,
@@ -74,8 +75,8 @@ export function ApplyPage() {
         onError: async (error) => {
             notifyError(error)
             if (isCode(error, 'manager.recovery_kit')) setNeedsKit(true)
-            // Publish sends only what was previewed: show what it would send now.
-            if (isCode(error, 'manager.stale')) await draftChanged(queryClient)
+            // Publish sends only what was previewed, and waits for a machine taken over: show the diff as it is now.
+            if (isCode(error, 'manager.stale') || isCode(error, 'manager.waiting')) await draftChanged(queryClient)
         },
     })
     const discard = useMutation({
@@ -278,6 +279,7 @@ function MachineCard({machine: m}: {machine: MachineChanges}) {
                     {m.name}
                     <span className='text-xs font-normal text-(--mz-text-dim)'>{m.kind}</span>
                 </CardTitle>
+                {m.against && <CardDescription>{t.against[m.against]}</CardDescription>}
                 <CardAction className='flex items-center gap-2'>
                     {m.digest && <code className='font-mono text-xs text-(--mz-text-dim)'>{m.digest.slice(0, 8)}</code>}
                     <Badge
@@ -313,7 +315,15 @@ function MachineCard({machine: m}: {machine: MachineChanges}) {
                                         {t.kinds[ch.kind]}
                                     </Badge>
                                 </TableCell>
-                                <TableCell className='font-mono text-xs break-all'>{ch.summary}</TableCell>
+                                <TableCell className='text-xs break-all'>
+                                    <span className='font-mono'>{ch.summary}</span>
+                                    {/* Why the manager's value replaces what a machine taken over held. */}
+                                    {ch.reason && (
+                                        <span className='mt-0.5 block font-sans text-(--mz-text-dim)'>
+                                            {t.columns.reason}: {ch.reason}
+                                        </span>
+                                    )}
+                                </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>

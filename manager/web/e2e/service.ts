@@ -11,6 +11,8 @@ import {expect, type Page} from '@playwright/test'
 const MANAGER = fileURLToPath(new URL('../..', import.meta.url))
 const WEB = fileURLToPath(new URL('../dist', import.meta.url))
 const SEEDED = fileURLToPath(new URL('./seeded.py', import.meta.url))
+// A stand-in morzer, first on the service's PATH: an empty fleet on any target (e2e/bin/morzer).
+const BIN = fileURLToPath(new URL('./bin', import.meta.url))
 
 function freePort(): Promise<number> {
     return new Promise((resolve, reject) => {
@@ -44,7 +46,11 @@ export class Service {
         const args = this.seeded
             ? ['python', SEEDED, this.data, String(this.port), WEB]
             : ['dotdash-manager', 'serve', '--data', this.data, '--port', String(this.port), '--web', WEB]
-        const child = spawn('uv', ['run', '--locked', ...args], {cwd: MANAGER, stdio: ['ignore', 'ignore', 'pipe']})
+        const child = spawn('uv', ['run', '--locked', ...args], {
+            cwd: MANAGER,
+            env: {...process.env, PATH: `${BIN}:${process.env.PATH ?? ''}`},
+            stdio: ['ignore', 'ignore', 'pipe'],
+        })
         this.process = child
         this.exit = new Promise((resolve) => child.once('exit', () => resolve()))
         const log = child.stderr
@@ -103,7 +109,7 @@ export function cspRefusals(page: Page): string[] {
     return refused
 }
 
-/** Setup with the code from the log, then a passkey as the first factor: signed in, on Machines. */
+/** Setup with the code from the log, then a passkey as the first factor: signed in, on Getting started. */
 export async function setUp(page: Page, service: Service) {
     await page.goto(service.url)
     await expect(page).toHaveURL(/\/setup$/)
@@ -116,5 +122,5 @@ export async function setUp(page: Page, service: Service) {
     await expect(page.getByText('Enrol a login factor')).toBeVisible()
     await page.getByLabel('Name').fill('Smoke key')
     await page.getByRole('button', {name: 'Create passkey'}).click()
-    await expect(page).toHaveURL(/\/machines$/)
+    await expect(page).toHaveURL(/\/start$/)
 }

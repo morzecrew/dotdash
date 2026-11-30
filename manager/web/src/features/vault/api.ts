@@ -14,6 +14,9 @@ export const fetchStatus = (queryClient: QueryClient) => queryClient.fetchQuery(
 
 export const setup = (code: string, passphrase: string) => unwrap(api.POST('/api/setup', {body: {code, passphrase}}))
 
+/** Setup from a snapshot and its passphrase then, or from a recovery kit's network and a new one. */
+export const restore = (body: Schemas['Restore']) => unwrap(api.POST('/api/restore', {body}))
+
 export const unlock = (passphrase: string) => unwrap(api.POST('/api/unlock', {body: {passphrase}}))
 
 /** The service exits once it has answered: its supervisor starts it again, locked. */

@@ -1,4 +1,16 @@
-import {Alert, AlertDescription, Badge, Button, Field, Input, Label, Separator, StepIndicator} from '@morze/ui'
+import {
+    Alert,
+    AlertDescription,
+    Badge,
+    Button,
+    Field,
+    Input,
+    Label,
+    Separator,
+    StepIndicator,
+    ToggleGroup,
+    ToggleGroupItem,
+} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {useNavigate, useRouter} from '@tanstack/react-router'
 import {Fingerprint, Smartphone} from 'lucide-react'
@@ -11,6 +23,7 @@ import {FormError} from '@/shared/ui/FormError'
 import {PassphraseField} from '@/shared/ui/PassphraseField'
 
 import {setup, statusQuery} from './api'
+import {RestoreForm} from './RestoreForm'
 
 const t = en.setup
 
@@ -29,8 +42,39 @@ export function SetupPage({step}: {step: 'vault' | 'factor'}) {
                 />
             }
         >
-            {step === 'vault' ? <Vault /> : <FirstFactor />}
+            {step === 'vault' ? <VaultOrRestore /> : <FirstFactor />}
         </AuthCard>
+    )
+}
+
+/** A new vault, or one restored from a snapshot or a recovery kit. */
+function VaultOrRestore() {
+    const [restoring, setRestoring] = useState(false)
+    return (
+        <>
+            <ToggleGroup
+                type='single'
+                appearance='segmented'
+                className='w-full'
+                aria-label={t.title}
+                value={restoring ? 'restore' : 'fresh'}
+                onValueChange={(v) => v && setRestoring(v === 'restore')}
+            >
+                <ToggleGroupItem
+                    className='flex-1'
+                    value='fresh'
+                >
+                    {t.fresh}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                    className='flex-1'
+                    value='restore'
+                >
+                    {t.restore}
+                </ToggleGroupItem>
+            </ToggleGroup>
+            {restoring ? <RestoreForm /> : <Vault />}
+        </>
     )
 }
 

@@ -1,0 +1,10 @@
+#!/bin/sh
+# morzer for the browser smoke: a target that answers, with an empty fleet, for
+# the bucket's test and each observe round. e2e/service.ts puts it first on PATH.
+case "$1 $2" in
+"fleet ls" | "state ls") printf '%s\n' '{"data":{"rows":[]}}' ;;
+*)
+    printf '%s\n' "{\"error\":{\"message\":\"the smoke's morzer has no $1 $2\"}}"
+    exit 1
+    ;;
+esac

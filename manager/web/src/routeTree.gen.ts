@@ -18,6 +18,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppApplyRouteImport } from './routes/_app/apply'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppStartRouteImport } from './routes/_app/start'
 import { Route as AppTopologyRouteImport } from './routes/_app/topology'
 import { Route as AppMachinesIndexRouteImport } from './routes/_app/machines.index'
 import { Route as AppMachinesNameRouteImport } from './routes/_app/machines.$name'
@@ -70,6 +71,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppStartRoute = AppStartRouteImport.update({
+  id: '/start',
+  path: '/start',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTopologyRoute = AppTopologyRouteImport.update({
   id: '/topology',
   path: '/topology',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/apply': typeof AppApplyRoute
   '/devices': typeof AppDevicesRoute
   '/settings': typeof AppSettingsRouteWithChildren
+  '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/machines/$name': typeof AppMachinesNameRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/unlock': typeof UnlockRoute
   '/apply': typeof AppApplyRoute
   '/devices': typeof AppDevicesRoute
+  '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/': typeof AppIndexRoute
   '/machines/$name': typeof AppMachinesNameRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/_app/apply': typeof AppApplyRoute
   '/_app/devices': typeof AppDevicesRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
+  '/_app/start': typeof AppStartRoute
   '/_app/topology': typeof AppTopologyRoute
   '/_app/': typeof AppIndexRoute
   '/_app/machines/$name': typeof AppMachinesNameRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/apply'
     | '/devices'
     | '/settings'
+    | '/start'
     | '/topology'
     | '/machines/$name'
     | '/settings/backups'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/apply'
     | '/devices'
+    | '/start'
     | '/topology'
     | '/'
     | '/machines/$name'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/_app/apply'
     | '/_app/devices'
     | '/_app/settings'
+    | '/_app/start'
     | '/_app/topology'
     | '/_app/'
     | '/_app/machines/$name'
@@ -285,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/start': {
+      id: '/_app/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof AppStartRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/topology': {
       id: '/_app/topology'
       path: '/topology'
@@ -359,6 +378,7 @@ interface AppRouteChildren {
   AppApplyRoute: typeof AppApplyRoute
   AppDevicesRoute: typeof AppDevicesRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
+  AppStartRoute: typeof AppStartRoute
   AppTopologyRoute: typeof AppTopologyRoute
   AppIndexRoute: typeof AppIndexRoute
   AppMachinesNameRoute: typeof AppMachinesNameRoute
@@ -369,6 +389,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApplyRoute: AppApplyRoute,
   AppDevicesRoute: AppDevicesRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
+  AppStartRoute: AppStartRoute,
   AppTopologyRoute: AppTopologyRoute,
   AppIndexRoute: AppIndexRoute,
   AppMachinesNameRoute: AppMachinesNameRoute,
