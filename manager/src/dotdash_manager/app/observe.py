@@ -2,7 +2,11 @@
 every joined machine's facts, fleet row and newest serial, judges what the
 canaries found (core.health), publishes what that changes (auto-apply), and
 signs again the documents nearing their expiry. And Publish, the operator's,
-which sends the draft as Apply previewed it and makes it live.
+which sends the draft as Apply previewed it and makes it live: then a round
+every FAST, until every machine sent a document says in its row that it
+applied or refused it, or HURRY passes. A machine fetches within its own
+sync.interval (15 minutes by default), which no document sets, so this is how
+soon Apply and Machines show it picked up.
 
 It reads outside the network's lock, as each read waits on the target, and
 applies what it read under it. Auto-apply renders from live alone, which only
@@ -52,6 +56,8 @@ from .vault import Vault
 log = logging.getLogger(__name__)
 
 INTERVAL = 600
+FAST = 30
+HURRY = 600
 DAY = 86400
 # An unchanged document is published again once it is this old, or half its
 # validity where that is shorter. A machine has weeks left on its document
@@ -65,6 +71,13 @@ def renew_after(valid_for: int) -> int:
 
 def when(t: int) -> str:
     return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def took(row: dict | None, serial: int) -> bool:
+    """Whether a machine's fleet row says it applied or refused the document
+    of serial, or a later one."""
+    sync = (row or {}).get("sync") or {}
+    return any((sync.get(k) or {}).get("serial", 0) >= serial for k in ("applied", "refused"))
 
 
 def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str], dict, dict, set[str], list[str]]:
@@ -97,6 +110,13 @@ class Observer:
         self.control = BackgroundLoopControl(name="observe")
         # One round at a time: the loop's, and a refresh asked for meanwhile.
         self.round = asyncio.Lock()
+        # The serial the last Publish sent each machine, until its row says
+        # it took it; and until when the loop rounds every FAST for them.
+        self.awaited: dict[str, int] = {}
+        self.hurry_until = 0.0
+
+    def hurrying(self) -> bool:
+        return bool(self.awaited) and self.clock() < self.hurry_until
 
     def start(self, ctx: ExecutionContext) -> None:
         """Starts the loop, at setup or unlock, with a round at once. The
@@ -113,8 +133,11 @@ class Observer:
                 await self.observe()
             except Exception:
                 log.exception("observe: the round failed")
-            if await self.control.sleep_or_stop(INTERVAL):
-                return
+            last = self.clock()
+            # Awake every FAST at most, so a Publish meanwhile hurries the next round.
+            while (left := last + (FAST if self.hurrying() else INTERVAL) - self.clock()) > 0:
+                if await self.control.sleep_or_stop(min(left, FAST)):
+                    return
 
     async def observe(self) -> None:
         """One round, then a snapshot when it published something or the
@@ -133,6 +156,7 @@ class Observer:
         kept = {n: k.model_dump() for n, k in net.observed.facts.items()}
         facts, problems = await asyncio.to_thread(mz.gather, kept, now)
         rows = await asyncio.to_thread(mz.rows)
+        self.awaited = {n: serial for n, serial in self.awaited.items() if not took(rows.get(n), serial)}
         try:
             serials, said = await asyncio.to_thread(mz.published), []
         except Refused as e:
@@ -214,6 +238,8 @@ class Observer:
                                    net.settings.valid_days * DAY, int(self.clock()))
             net.live, net.observed = net.draft.model_copy(deep=True), o
             await self.vault.save()
+        self.awaited = {s.name: s.serial for s in sent if s.serial}
+        self.hurry_until = self.clock() + HURRY
         if self.backups:
             await self.backups.snapshot("publish")
         return sent

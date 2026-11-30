@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 
 import pytest
 from dotdash_manager import Refused
@@ -8,6 +9,8 @@ from dotdash_manager.adapters.morzer import Authority
 from dotdash_manager.adapters.sealed import FLOOR, LockableKms
 from dotdash_manager.app import observe
 from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings
+from dotdash_manager.app.apply import preview
+from dotdash_manager.app.draft import add_device
 from dotdash_manager.app.observe import RENEW_AFTER, Observer, digest, renew_after
 from dotdash_manager.app.vault import Vault
 from dotdash_manager.core.keys import public_key
@@ -310,5 +313,50 @@ def test_a_failed_round_does_not_stop_the_loop(tmp_path, monkeypatch):
         o.start(ctx)
         await asyncio.sleep(0.2)
         assert mz.rounds >= 2
+        await ctx.drainables.stop_all(grace=2)
+    asyncio.run(main())
+
+
+def test_after_a_publish_rounds_come_every_fast_until_each_machine_took_it(tmp_path, monkeypatch):
+    """Every FAST while a machine sent a document hasn't said in its row that
+    it applied or refused it, for HURRY at most; else every INTERVAL."""
+    monkeypatch.setattr(observe, "INTERVAL", 3600)
+    monkeypatch.setattr(observe, "FAST", 0.02)
+    skew = [0]
+
+    async def rounds_in(mz, seconds: float) -> int:
+        before = mz.rounds
+        await asyncio.sleep(seconds)
+        return mz.rounds - before
+
+    async def publish(o, v):
+        p, _ = preview(v.network)
+        return await o.publish(p.revision, p.digest)
+
+    async def main():
+        net = network()
+        net.settings.recovery = "age1" + "q" * 58
+        v = await unlocked(tmp_path, net)
+        mz, ctx = Fake(facts(net)), Context()
+        o = Observer(v, mz, lambda: time.time() + skew[0])
+        o.start(ctx)
+        await asyncio.sleep(0.1)
+        assert mz.rounds == 1 and await rounds_in(mz, 0.1) == 0, "at once, then INTERVAL"
+        sent = await publish(o, v)
+        assert o.awaited == {s.name: s.serial for s in sent} and len(sent) == 4
+        assert await rounds_in(mz, 0.2) >= 3
+        row = {"age": "1m0s ago", "stale": False, "services": 1, "running": 1, "problem": ""}
+        took = lambda s, k: {**row, "sync": {"applied": None, "refused": None, k: {"serial": s.serial}}}
+        mz.rows_ = {s.name: took(s, "refused" if s.name == "c1" else "applied") for s in sent}
+        await asyncio.sleep(0.1)
+        assert o.awaited == {} and await rounds_in(mz, 0.1) == 0, "applied or refused, each took it"
+        # One that never says: every FAST for HURRY at most.
+        mz.rows_ = {}
+        add_device(v.network, "tablet", "a", False)
+        await publish(o, v)
+        assert await rounds_in(mz, 0.1) >= 2
+        skew[0] = observe.HURRY + 1
+        await asyncio.sleep(0.05)
+        assert o.awaited and await rounds_in(mz, 0.1) == 0
         await ctx.drainables.stop_all(grace=2)
     asyncio.run(main())

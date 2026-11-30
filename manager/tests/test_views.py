@@ -107,6 +107,54 @@ def test_each_machine_with_its_release_document_health_and_canaries():
     assert "9.9.9" not in str(views.machines(network())), "a row that doesn't verify says nothing"
 
 
+def test_each_machine_with_what_its_row_and_facts_say_besides():
+    """Times as Unix time, the interval in seconds, a server's and relay's own
+    as Topology draws them, a canary's reading, and the verdicts naming each."""
+    net = network()
+    net.observed.verdicts = ["burnt: relay r1: its canaries got through none of its paths in 3 readings",
+                             "phone: on relays r1, r2 at once at 2026-11-26 10:00 UTC: renew phone",
+                             "certificate: server a: its site's certificate runs out in 9 day(s)",
+                             "blocked: xhttp on every relay that has it (r1, r2); kept"]
+    by = {m.name: m for m in views.machines(net)}
+    at = views.epoch
+    a = by["a"]
+    assert (a.seen_at, a.services, a.running, a.drift) == (at("2026-11-26T09:58:01Z"), 5, 5, 0)
+    assert a.operation.model_dump() == {"kind": "apply", "outcome": "succeeded", "at": at("2026-11-26T09:58:00Z")}
+    assert a.backup.model_dump() == {"targets": 1, "last_at": at("2026-11-26T03:00:00Z"),
+                                     "pushed_at": at("2026-11-26T03:00:00Z"), "problem": None}
+    assert (a.serial, a.published_at, a.sync.applied.serial, a.sync.applied.at) == (
+        7, NOW - 86400, 7, at("2026-11-26T09:58:00Z"))
+    assert (a.sync.fetch, a.sync.fetch_at, a.sync.interval) == ("ok", at("2026-11-26T10:05:00Z"), 120)
+    assert (a.server.domain, a.server.exit, a.relay, a.reading) == (
+        "a.example.net", "\U0001F1E9\U0001F1EA 203.0.113.7", None, None)
+    assert a.warnings == ["certificate: server a: its site's certificate runs out in 9 day(s)"]
+    r1 = by["r1"]
+    assert (r1.sync.refused.serial, r1.sync.refused.why, r1.sync.refused.names, r1.sync.fetch) == (
+        4, "unmanageable", ["via_link"], "refused")
+    assert r1.relay.entry_host == "203.0.113.5" and [x.state for x in r1.relay.links] == ["live", "absent"]
+    assert r1.warnings == net.observed.verdicts[:2] and by["r2"].warnings == [net.observed.verdicts[1]]
+    assert (by["r2"].relay.facts, by["r2"].sync.interval, by["home"].server) == (False, None, None)
+    c1 = by["c1"]
+    assert (c1.reading.paths, c1.reading.latency_ms, c1.warnings) == ({"reality": True}, {}, [])
+    assert by["r3"].sync is None and by["r3"].seen_at is None
+
+
+def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
+    f = {"address": "203.0.113.5", "paths": {"reality": True, "xhttp": False, "mkcp": "yes"},
+         "latency_ms": {"reality": 412, "xhttp": True}, "direct_ms": 80, "blocked_by": "sni", "udp": {"reality": True},
+         "stalled": {"xhttp": 16384}, "stalled_up": ["mkcp", 3], "reality_split": True, "burst": None}
+    r = views.reading(f)
+    assert (r.paths, r.latency_ms, r.direct_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
+        {"reality": True, "xhttp": False}, {"reality": 412}, 80, "sni", {"xhttp": 16384}, ["mkcp"], None)
+    assert views.reading({"paths": "no", "stalled_up": "x"}).model_dump()["paths"] == {}
+    traffic = {"started": NOW, "devices": {"phone": 10, "laptop": 0, "relay-r1": 99, "x@a": 5}}
+    assert views.counted(traffic, "started").model_dump() == {"devices": 2, "at": NOW}
+    assert views.counted({"devices": {}}, "at") is None and views.counted(None, "at") is None
+    assert [views.seconds(d) for d in ("2m0s", "1h0m0s", "90s", "15m", "", None, "1.5s", "0s")] == [
+        120, 3600, 90, 900, None, None, None, None]
+    assert views.epoch("2026-11-26T09:58:00Z") == 1795687080 and views.epoch("soon") is None
+
+
 def test_a_machine_in_one_copy_alone_is_listed_with_which():
     """One added to the draft is listed, not live; one the draft dropped
     stays listed, live, until a publish takes it out."""
