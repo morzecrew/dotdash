@@ -2266,7 +2266,10 @@ included, or under none, is refused before any certificate, so a scan with a
 name taken from the logs finds no machine under the parent.
 <a href="../hysteria2/">Hysteria2</a> is the exception: Xray checks the name against the
 certificate alone, so under the wildcard it answers every name under the
-parent, though still none outside it.</p>
+parent, though still none outside it. With
+<a href="../hysteria2/#its-own-certificate">a certificate of its own</a> it answers the
+domain alone, and no machine under the parent outside its group can pass
+for this one there.</p>
 <p>A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
 that check to an <a href="https://github.com/joohoi/acme-dns">acme-dns</a> server through
 one CNAME, so it works wherever your DNS is hosted. The credential each machine

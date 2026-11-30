@@ -2501,7 +2501,9 @@ it; a device keeps the profile it has until it is removed in the app.
   shows one of them.
 - Hiddify reads XHTTP links with its own core, which takes <code>mode=auto</code> as
   <code>packet-up</code> and ignores a <code>mode</code> in the link: long uploads through them can
-  hang there. In Hiddify, use the REALITY or Hysteria2 link.
+  hang there. In Hiddify, use the REALITY or Hysteria2 link: not a Hysteria2
+  link pinned to <a href="../hysteria2/#its-own-certificate">its own certificate</a>,
+  which Hiddify can't check.
 - The same URL, asked with <code>Accept: application/json</code>, serves the device's
   Xray config: the <a href="../../client/">client bundle</a> runs Xray on it on a
   Linux machine for you. On its REALITY links, the device's UDP flows share

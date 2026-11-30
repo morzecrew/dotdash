@@ -2190,7 +2190,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 </tr>
 <tr>
 <td><code>--profile hysteria2</code></td>
-<td><a href="../server/hysteria2/">Hysteria2</a>, on its own UDP port, logging in as the canary's id</td>
+<td><a href="../server/hysteria2/">Hysteria2</a>, on its own UDP port, logging in with the canary's Hysteria2 password (<code>dotdash_hysteria2_auth</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -2293,8 +2293,11 @@ line in that group's <code>vless_clients</code>, so it checks the relay's entry 
 that group behind it (<a href="../relay/gateway/#health-per-group">Health per group</a>).
 A relay with Hysteria2 of its own prints the
 <code>hysteria2</code> profile and its port too, and the canary checks it under the
-relay's own site's certificate. A canary that follows the
-<a href="../manager/">manager</a> gets that port from it.</p>
+relay's own site's certificate, or under <code>hysteria2_cert=own</code> with its pin,
+logging in with its password through that relay, which its server prints in
+the canary's links (<code>client-config -- --full --relay &lt;relay&gt; &lt;canary&gt;</code>). A
+canary that follows the <a href="../manager/">manager</a> gets that port, password
+and pin from it.</p>
 <h3 id="a-relays-cdns">A relay's CDNs<a class="headerlink" href="#a-relays-cdns" title="Permanent link">&para;</a></h3>
 <p>A canary that follows the manager also checks each CDN in front of the relay
 it watches: its <a href="../server/cdn/#in-front-of-a-relay"><code>cdn_hosts</code></a> and the
@@ -2373,7 +2376,7 @@ devices.</p>
 <tr>
 <td><code>dotdash_hysteria2_pin</code></td>
 <td><code>none</code></td>
-<td>the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as <code>openssl x509 -fingerprint -sha256</code> prints it, for a server whose certificate no public CA signed; <code>none</code> checks it as devices do</td>
+<td>the SHA-256 of a certificate Hysteria2 trusts in place of the public CAs, as <code>openssl x509 -fingerprint -sha256</code> prints it, for a server or relay whose certificate no public CA signed, as under <a href="../server/hysteria2/#its-own-certificate"><code>hysteria2_cert=own</code></a>, which <code>canary-config</code> and <code>relay-entry</code> print; <code>none</code> checks it as devices do</td>
 </tr>
 <tr>
 <td><code>dotdash_public_key</code></td>
@@ -2463,6 +2466,10 @@ devices.</p>
 <tr>
 <td><code>dotdash_cdn_xhttp_path</code></td>
 <td>the <code>cdnpath=</code> value of a relay's line, for its <a href="#a-relays-cdns">CDNs</a></td>
+</tr>
+<tr>
+<td><code>dotdash_hysteria2_auth</code></td>
+<td>the password of a <code>hysteria2://</code> link, before the <code>@</code>, for <code>--profile hysteria2</code>: never the id, but one derived from it, which <code>canary-config</code> prints, or for a relay, its link through the relay</td>
 </tr>
 </tbody>
 </table>

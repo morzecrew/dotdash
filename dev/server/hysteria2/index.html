@@ -913,6 +913,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hysteria2
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -928,6 +945,37 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#its-own-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Its own certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1986,6 +2034,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1997,6 +2050,25 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#its-own-certificate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Its own certificate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2143,12 +2215,16 @@ provider's firewall, then:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>hysteria2<span class="w">   </span><span class="c1"># with the DNS tunnel: xdns,hysteria2</span>
 </code></pre></div>
 <p>Each device gets a <a href="../devices/#links-and-the-xray-config"><code>s1 · hy2</code></a> link and an outbound in the Xray config. Its
-login is the device's own UUID, so revoking a device in <code>vless_clients</code>
-revokes it here too.</p>
+login is a password of the device's own, derived from its UUID under the
+<code>hysteria2_key</code> secret, never the UUID itself: whoever reads it gets no
+VLESS link, and no Hysteria2 login beyond this group's servers. Revoking a
+device in <code>vless_clients</code> revokes it here too. A new key moves every
+device's password, and devices need their links or subscription again.</p>
 <ul>
 <li><strong>Clients:</strong> Happ, v2rayN, v2rayNG, Hiddify, Streisand, mihomo and the
   sing-box apps read <code>hysteria2://</code> links. dotdash-client takes it from its
-  subscription like any other outbound.</li>
+  subscription like any other outbound. Under
+  <a href="#its-own-certificate">its own certificate</a>, fewer of them.</li>
 <li><strong>One address, two families.</strong> Some networks block a server's whole
   address for minutes after they see UDP to it from abroad. That would take
   its TCP links with it, so give Hysteria2 a server, or an address, of its own
@@ -2171,7 +2247,8 @@ revokes it here too.</p>
   with Let's Encrypt.</li>
 <li><strong>A name it doesn't serve</strong> gets the handshake refused, as on TCP, unless
   the certificate covers it: under a <a href="../certificates/">wildcard</a>, every name
-  under the parent gets it, since Xray can't tell the domain from the rest.</li>
+  under the parent gets it, since Xray can't tell the domain from the rest.
+  <a href="#its-own-certificate">Its own certificate</a> names the domain alone.</li>
 </ul>
 <p>Off: set the previous profile (<code>xdns</code>) or
 <code>sudo morzer config unset installation.profile</code>, before any rollback to a
@@ -2181,6 +2258,57 @@ release without it.</p>
 <a href="../../relay/reference/#profiles">reference</a>): devices then get a
 <code>r1 · hy2</code> link through it, whether or not this server runs the
 profile.</p>
+<h2 id="its-own-certificate">Its own certificate<a class="headerlink" href="#its-own-certificate" title="Permanent link">&para;</a></h2>
+<p>Under the site's certificate, Hysteria2 trusts whatever a public CA signs for
+the name. Under a <a href="../certificates/">wildcard</a>, every machine under the parent
+holds a key valid for this one's name. Whoever takes one of them, a relay
+seized from its host most likely, can sit in the path, complete Hysteria2's
+TLS as this machine, and read the device's Hysteria2 password and every
+destination it visits over the link. The password opens nothing but
+Hysteria2 on this group's servers; the destinations are lost all the same.
+REALITY and XHTTP links lose nothing this way: REALITY checks a key of the
+machine's own, and XHTTP carries VLESS Encryption inside.</p>
+<p><code>hysteria2_cert=own</code> gives Hysteria2 a certificate of its own instead:
+self-signed, for the domain alone, and pinned in every device's link
+(<code>pinSHA256=</code>) and Xray config (<code>pinnedPeerCertSha256</code>). No CA signs it, no
+certificate log lists it, its key is on no machine outside the group, and a
+device takes no other, whoever signed it. It derives from the
+<code>hysteria2_seed</code> secret and the domain, the same on every start, so it never
+expires and the pin holds.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">hysteria2_cert</span><span class="o">=</span>own
+</code></pre></div>
+<ul>
+<li><strong>Which apps.</strong> Those that pin a <code>hysteria2://</code> link's certificate:
+  v2rayNG and v2rayN, Happ (reported, not checked here), mihomo, and
+  dotdash-client. Hiddify takes no pin from a Hysteria2 link, so it can't
+  check this certificate and loses the link to this server; its REALITY and
+  XHTTP links stay. Streisand and Shadowrocket are not known: check one link
+  on a device before turning it on for all.</li>
+<li><strong>Existing devices</strong> keep their link until they refresh their
+  subscription. Until then it fails, and the app moves to another link; one
+  without a subscription needs the new links by hand. Back to <code>site</code>, the old
+  link works again, and the pinned one fails.</li>
+<li><strong>What a prober sees.</strong> The handshake comes only for the domain itself: a
+  made-up name, or none, is refused. Asked for the domain, which a censor
+  reads in devices' QUIC handshakes, it shows a self-signed certificate on
+  UDP where TCP shows a public one. A browser would refuse it; a prober learns
+  the port is not a plain website.</li>
+<li><strong>Several servers.</strong> Each server in <code>servers</code> serves a certificate of its
+  own, and prints the others' pins from their names, as long as they share
+  <code>hysteria2_seed</code>, as they share the other keys
+  (<a href="../several-servers/">several servers</a>). Turn it on for all of
+  them alike. A server <code>servers</code> names by its address gets no Hysteria2
+  link: the certificate names a domain.</li>
+<li><strong>The seed</strong> is as secret as the certificates' keys: a new one
+  (<code>sudo morzer secret generate hysteria2_seed</code>, copied to the other
+  servers) is a new pin on every server, and devices need their subscription
+  again.</li>
+<li><strong>Canaries</strong> pin it too: <code>canary-config</code> prints the
+  <code>dotdash_hysteria2_pin</code> to set, and the <a href="../../manager/">manager</a> sets it
+  from the facts, on canaries of this release or later.</li>
+</ul>
+<p>A relay takes the same parameter, from a seed of its own; its pin goes in
+its <code>relay/1</code> line (<a href="../../relay/reference/#profiles">relay reference</a>).</p>
 
 
 

@@ -2399,6 +2399,13 @@ server's <code>relays</code> to cut it off. The ids of relays that went through 
 would still let its taker in: delete their lines too, or give each a new
 <code>nonce</code> and line (<a href="../operations/#keys">Keys</a>). A new <code>relay_seed</code> on a group
 cuts off every relay of that group.</p>
+<p>Under <code>cert_issuer=acme-dns</code> it also holds the key of the wildcard over its
+parent, valid for every other relay under it until it expires. Placed in the
+path, its taker can pass for those relays on Hysteria2 and read the
+destinations of devices that use it there, and their passwords on that relay,
+which open nothing else; REALITY and XHTTP check keys of each relay's own. A
+relay under <a href="../reference/#profiles"><code>hysteria2_cert=own</code></a> is out of it:
+devices pin its own certificate.</p>
 <h2 id="moving-from-018">Moving from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>
 <p>From 0.21 a server no longer reads the relay lines of 0.18, so it can't
 serve a relay of 0.18: <code>client-config</code> refuses such a line, and the <code>lists</code>

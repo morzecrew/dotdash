@@ -2401,6 +2401,11 @@
 <td><code>443</code></td>
 <td>with <code>hysteria2</code>, the UDP port devices reach the relay's Hysteria2 on</td>
 </tr>
+<tr>
+<td><code>hysteria2_cert</code></td>
+<td><code>site</code></td>
+<td>with <code>hysteria2</code>, its certificate: <code>site</code>, the site's; <code>own</code>, a self-signed one for its domain alone, derived from its <code>hysteria2_seed</code>, whose pin <code>relay-entry</code> adds to the line's <code>hy2=</code>, which devices' links pin, so no other relay's key passes for this one (<a href="#profiles">below</a>)</td>
+</tr>
 </tbody>
 </table>
 <h3 id="what-changes-the-relays-line">What changes the relay's line<a class="headerlink" href="#what-changes-the-relays-line" title="Permanent link">&para;</a></h3>
@@ -2410,9 +2415,10 @@ these, print it again with <code>relay-entry</code> and replace it on every serv
 relay's facts): <code>entry_host</code> (or the address after <code>--</code>), <code>site</code>, the relay's
 domain under <code>own-site</code>, the <code>own-site</code>, <code>mkcp</code>, <code>hysteria2</code> and
 <code>http-origin</code> profiles, <code>kcp_port</code>, <code>kcp_header</code>, <code>kcp_open</code>,
-<code>hysteria2_port</code>, <code>cdn_hosts</code>, <code>http_origin_host</code>, <code>cdn_only</code>, <code>name</code>, and a
+<code>hysteria2_port</code>, <code>hysteria2_cert</code>, <code>cdn_hosts</code>, <code>http_origin_host</code>, <code>cdn_only</code>, <code>name</code>, and a
 rotated <code>reality_key</code>, <code>reality_short_id</code>, <code>vless_seed</code>, <code>xhttp_path</code>,
-<code>cdn_xhttp_path</code>, <code>kcp_seed</code> or <code>nonce</code>. A new <code>name</code> or <code>nonce</code> is a new
+<code>cdn_xhttp_path</code>, <code>kcp_seed</code>, <code>nonce</code>, <code>hysteria2_key</code> or, under
+<code>hysteria2_cert=own</code>, <code>hysteria2_seed</code>. A new <code>name</code> or <code>nonce</code> is a new
 id on every server, so each server's <code>relay-config</code> line changes too. The
 rest change nothing on the servers: <code>http_origin_port</code> (the CDN needs it,
 the servers don't), <code>http_origin_from</code>, <code>cover</code>, <code>tunnel_host</code>,
@@ -2442,12 +2448,32 @@ subscription token the servers don't have gets the site's own answer, as any
 other path does.</p>
 <p><code>installation.profile=own-site,hysteria2</code>: the relay serves
 <a href="../../server/hysteria2/">Hysteria2</a> on UDP <code>hysteria2_port</code> too, under its own
-site's certificate, each device's UUID its login, and carries it on to the
-servers like REALITY. It needs <code>own-site</code>, whose certificate it serves:
-without it the profile is refused. <code>relay-entry</code> then ends the relay's line
-with <code>hy2=&lt;port&gt;</code>, from which the server gives each device a
-<code>r1 · hy2</code> link. Open the UDP port in the provider's firewall, and
-replace the relay's line on the server after turning it on.</p>
+site's certificate, and carries it on to the servers like REALITY. Each
+device's login is a password derived from its id under the relay's own
+<code>hysteria2_key</code>, so a login read here opens Hysteria2 on this relay alone,
+and no VLESS link. It needs <code>own-site</code>, whose certificate it serves: without
+it the profile is refused. <code>relay-entry</code> then ends the relay's line with
+<code>hy2=&lt;port&gt;,&lt;key&gt;</code>, from which the server gives each device a <code>r1 · hy2</code>
+link with its password here. The servers need 0.22 or later: an earlier one
+refuses the field, and the change with it; a line of an earlier relay,
+<code>hy2=&lt;port&gt;</code>, gives devices their id as the password, as that relay takes it.
+Open the UDP port in the provider's firewall, and replace the relay's line
+on the server after turning it on.</p>
+<p>Under <code>cert_issuer=acme-dns</code> that certificate is a wildcard over the parent,
+which every relay under it holds: whoever seizes one can pass for this one
+on Hysteria2, from a place in the path, and read devices' passwords here and
+their destinations. <code>hysteria2_cert=own</code> serves a certificate of the relay's
+own instead, self-signed, for its domain alone and derived from its
+<code>hysteria2_seed</code>, which devices pin
+(<a href="../../server/hysteria2/#its-own-certificate">Its own certificate</a>):</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">hysteria2_cert</span><span class="o">=</span>own
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output
+</code></pre></div>
+<p><code>relay-entry</code> then ends the line with <code>hy2=&lt;port&gt;,&lt;key&gt;,&lt;pin&gt;</code>, the pin the
+certificate's SHA-256, which every server needs, as for any change of the
+line (the manager does it from the facts). Devices pin it from their next
+subscription; until then their Hysteria2 link through the relay fails, and
+Hiddify, which pins nothing there, loses it for good.</p>
 <p><code>installation.profile=own-site,http-origin</code>: the relay's Caddy also listens
 in plain HTTP on <code>http_origin_port</code>, a door for a
 <a href="../../server/cdn/#a-cdn-that-fetches-in-plain-http">CDN that fetches in plain HTTP</a>.
@@ -2544,6 +2570,16 @@ give it.</p>
 <td><code>acme_dns</code></td>
 <td>no</td>
 <td>with <code>cert_issuer=acme-dns</code>, the <a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/">acme-dns</a> registration as JSON</td>
+</tr>
+<tr>
+<td><code>hysteria2_key</code></td>
+<td>yes</td>
+<td>with <code>hysteria2</code>, what each device's Hysteria2 password here derives from, with its id; <code>relay-entry</code> carries it in the line</td>
+</tr>
+<tr>
+<td><code>hysteria2_seed</code></td>
+<td>yes</td>
+<td>with <code>hysteria2_cert=own</code>, what the relay's own Hysteria2 certificate derives from, with its domain</td>
 </tr>
 </tbody>
 </table>
