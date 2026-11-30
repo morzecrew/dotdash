@@ -14,9 +14,9 @@ lines=$(awk -f "$(dirname "$0")/../tasks/targets.awk" "${DOTDASH_CANARY_SECRETS_
 [ -n "$lines" ] || { echo "no targets yet: set the targets secret, a line a server's canary-config or a relay's relay-entry prints, or follow the manager" >&2; exit 1; }
 docker compose -p "$project" ps --format '{{.Service}}' | grep -qx canary || { echo "canary is not running" >&2; exit 1; }
 
-through() { # <key> <check>=<port>...: one of the target's paths gets through
-  local key=$1 ports=() c t n
-  shift
+through() { # <i> <key> <check>=<port>...: prints "<i> <key>" unless one of the target's paths gets through
+  local i=$1 key=$2 ports=() c t n
+  shift 2
   for c in "$@"; do
     case ${c%=*} in reality | xhttp | xhttp-reality | mkcp | hysteria2) ports+=("${c#*=}") ;; esac
   done
@@ -27,17 +27,23 @@ through() { # <key> <check>=<port>...: one of the target's paths gets through
     docker compose -p "$project" exec -T -e "XRAY_HEALTHCHECK_PROXY=http://127.0.0.1:${ports[t % ${#ports[@]}]}" \
       canary /usr/local/bin/xray-entrypoint healthcheck >/dev/null 2>&1 && return 0
   done
-  echo "$key cannot reach the internet through dotdash on any of its paths" >&2
-  return 1
+  echo "$i $key"
 }
 
-failed=0 running=0 targets=0
-while read -r _ key _ _ _ _ _ checks; do
-  # shellcheck disable=SC2086 # the line's checks, a word each
-  through "$key" $checks &
-  running=$((running + 1)) targets=$((targets + 1))
-  [ "$running" -lt 4 ] || { wait -n || failed=1; running=$((running - 1)); }
-done <<<"$lines"
-for ((; running > 0; running--)); do wait -n || failed=1; done
-[ "$failed" = 0 ] || exit 1
-echo "each of the $targets target(s) gets through dotdash"
+# One line naming them all, in the file's order: doctor shows a failed
+# check's first line alone.
+failed=$(
+  running=0
+  while read -r i key _ _ _ _ _ checks; do
+    # shellcheck disable=SC2086 # the line's checks, a word each
+    through "$i" "$key" $checks &
+    running=$((running + 1))
+    [ "$running" -lt 4 ] || { wait -n || :; running=$((running - 1)); }
+  done <<<"$lines"
+  wait
+)
+if [ -n "$failed" ]; then
+  echo "$(sort -n <<<"$failed" | cut -d' ' -f2 | paste -sd, - | sed 's/,/, /g') cannot reach the internet through dotdash on any of its paths" >&2
+  exit 1
+fi
+echo "each of the $(wc -l <<<"$lines") target(s) gets through dotdash"

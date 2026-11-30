@@ -23,16 +23,15 @@ if out=$(sudo morzer doctor 2>&1); then
   die "doctor passes with the server stopped"
 fi
 sudo docker start canary-rig-server >/dev/null
-for key in rig@s1 rig@s2; do
-  grep -qF "${key} cannot reach the internet through dotdash" <<<"${out}" ||
-    die "doctor failed, but not naming ${key} on the canary's check: ${out}"
-done
+# doctor wraps long lines.
+tr -s '[:space:]' ' ' <<<"${out}" | grep -qF 'rig@s1, rig@s2 cannot reach the internet through dotdash' ||
+  die "doctor failed, but not naming both targets on the canary's check: ${out}"
 healthy || die "doctor still fails after the server came back: ${out}"
 echo "10-alert.sh: doctor fails naming both targets while the server is down and passes once it is back"
 
 printf '# none yet\n' | sudo morzer secret set targets >/dev/null 2>&1 || true
 out=$(sudo morzer doctor 2>&1) && { sudo morzer secret set targets </rig/targets >/dev/null; die "doctor passes with no target"; }
 sudo morzer secret set targets </rig/targets >/dev/null || die "could not put the targets back"
-grep -qF 'no targets yet' <<<"${out}" || die "doctor failed with no target, but not saying so: ${out}"
+tr -s '[:space:]' ' ' <<<"${out}" | grep -qF 'no targets yet' || die "doctor failed with no target, but not saying so: ${out}"
 healthy || die "doctor still fails with the targets back: ${out}"
 echo "10-alert.sh: with no target, doctor fails saying so"
