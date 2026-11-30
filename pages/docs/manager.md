@@ -194,7 +194,9 @@ relay from devices' links.
 ## Start a fresh network
 
 1. **A group**, under Devices: a name, its keys made at once.
-2. **Devices**, each in its group.
+2. **Devices**, each in its group. A name need be free in its group alone:
+   two groups may each have a `phone`, which the manager tells apart as
+   `phone@<group>`, the way relays do.
 3. **Machines**, each with its kind, its settings and its own bucket
    credential, then its install ticket:
     - **a server**: its domain, and its upstreams, one per line, which go into

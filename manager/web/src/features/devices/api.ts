@@ -38,11 +38,12 @@ export const addDevice = (body: Schemas['NewDevice']) => unwrap(api.POST('/api/d
 /** One edit to one device or several, made to every one or refused whole. */
 export const editDevices = (body: Schemas['DevicesEdit']) => unwrap(api.PATCH('/api/devices', {body}))
 
-export const revokeDevices = (names: string[]) => unwrap(api.POST('/api/devices/revoke', {body: {names}}))
+/** Devices go by id, <name>@<group>: two groups may each have a device of one name. */
+export const revokeDevices = (devices: string[]) => unwrap(api.POST('/api/devices/revoke', {body: {devices}}))
 
-export const renewDevice = (name: string) => unwrap(api.POST('/api/devices/{name}/renew', {params: {path: {name}}}))
+export const renewDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/renew', {params: {path: {key}}}))
 
 /** A device's links: credentials, fetched on demand and kept in no cache. */
-export const deviceLinks = (name: string) => unwrap(api.GET('/api/devices/{name}/links', {params: {path: {name}}}))
+export const deviceLinks = (key: string) => unwrap(api.GET('/api/devices/{key}/links', {params: {path: {key}}}))
 
 export const savePools = (pools: Pools) => unwrap(api.PUT('/api/pools', {body: pools}))

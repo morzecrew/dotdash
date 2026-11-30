@@ -147,9 +147,9 @@ def test_reported_writes_values_as_render_does():
 def test_a_fleet_taken_over_shows_an_empty_diff():
     net = fleet()
     r = net.draft.roster
-    assert [g.name for g in r.group] == ["g"] and r.group[0].devices == ["phone", "laptop"] and r.desktops == ["laptop"]
+    assert [g.name for g in r.group] == ["g"] and r.group[0].devices == ["phone", "laptop"] and r.desktops == ["laptop@g"]
     assert net.draft.keys["g"] == KEYS, "the server's keys, relay_seed and all, so relays keep their ids"
-    assert net.draft.ids == {"phone": PHONE, "laptop": LAPTOP, "canary-c1": CANARY}
+    assert net.draft.ids == {"phone@g": PHONE, "laptop@g": LAPTOP, "canary-c1": CANARY}
     assert (r.subscription, r.direct, r.cdn_extra, r.pools, r.ipv6) == (True, False, {}, {}, "allow")
     assert [x.name for x in r.relay] == ["r1", "r2"] and r.find("r2").standby and not r.find("r1").standby
     assert r.find("a1").cdn_hosts == ["cdn.example.net"] and r.find("a1").id == "inst_A1"
@@ -242,8 +242,12 @@ def test_a_server_into_another_group_and_the_networks_settings():
     with pytest.raises(Refused, match="name is none, which names no group"):
         taken(Aggregate(), "b1", "server", server_read(name="none"))
     read["secrets"]["vless_clients"] = f"{PHONE} phone\n"
-    with pytest.raises(Refused, match="lets in phone, a device of g"):
+    with pytest.raises(Refused, match="lets in phone by the id of phone@g, which a relay serving both refuses"):
         taken(net, "b2", "server", read, group="h")
+    # Its own phone, by an id of its own: another device of one name.
+    read["secrets"]["vless_clients"] = f"{PHONE[:-1]}9 phone\n"
+    taken(net, "b2", "server", read, group="h")
+    assert net.draft.ids["phone@h"] == f"{PHONE[:-1]}9" and net.draft.ids["phone@g"] == PHONE
 
 
 def test_a_canary_whose_id_was_a_device_takes_its_line():

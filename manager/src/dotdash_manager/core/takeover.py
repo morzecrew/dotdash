@@ -11,8 +11,8 @@ and canary() fill the draft's roster from it:
 
 - a server: its group (its name), the group's keys and relay_seed (so relays
   keep their ids there), its devices with their ids and desktops (so devices
-  keep their links), the network's settings from the first server taken
-  over, and each relay's standby, off= and split from its relay_flags, which
+  keep their links), its pools' members, the network's settings from the
+  first server taken over, and each relay's standby, off= and split from its relay_flags, which
   become the relay's own, and the relays' order from its relays;
 - a relay: the groups its servers lines name, server_link, ipv6,
   tunnel_group, via, via_link and via_fingerprint. Its own keys, name and
@@ -32,7 +32,7 @@ import uuid
 from .. import Refused
 from .keys import SHARED_KEYS, public_key, xray_id
 from .render import flags_line
-from .roster import PRODUCTS
+from .roster import PRODUCTS, device
 
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
@@ -248,15 +248,18 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
     for d, i in found.items():
         if d.startswith(("relay-", "canary-")):
             continue
-        if other := next((x["name"] for x in r["group"] if d in x["devices"] and x["name"] != group), None):
-            raise Refused(f"{name} lets in {d}, a device of {other}: a device is in one group, so rename one first")
-        if held and d in g["devices"] and ids.get(d) != i:
+        key = device(d, group)
+        if held and d in g["devices"] and ids.get(key) != i:
             raise Refused(f"{d} has one id on {name} and another where {group}'s keys came from: renew it on one first")
+        # One id twice would be one device twice to a relay serving both, which refuses it.
+        if twin := next((k for k, v in ids.items() if k != key and xray_id(v) == xray_id(i)), None):
+            raise Refused(f"{name} lets in {d} by the id of {twin}, which a relay serving both refuses: renew it on "
+                          "one first")
         if d not in g["devices"]:
             g["devices"].append(d)
-        ids[d] = i
-        if d in desktops and d not in r["desktops"]:
-            r["desktops"].append(d)
+        ids[key] = i
+        if d in desktops and key not in r["desktops"]:
+            r["desktops"].append(key)
     if new := [d for d in g["devices"] if d not in found]:
         said.append(f"new to {name}, so its links through it are new: {', '.join(new)}")
     if relays := [d for d in found if d.startswith("relay-")]:
@@ -269,11 +272,15 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
 
     # The network's settings, from the first server taken over.
     first = not any(x.get("id") for x in r["server"] if x["name"] != name)
-    pools = {f[0]: f[1:] for f in _words(p.get("pools", "")) if len(f) > 1}
+    # Its pools name its own devices, which are this group's: each group's
+    # servers' members join the network's pools.
+    if "pools" in p:
+        for f in _words(p["pools"]):
+            members = r["pools"].setdefault(f[0], [])
+            members += [m for m in (device(m, group) if m in found else m for m in f[1:]) if m not in members]
     for key, value in (("subscription", {"true": True, "false": False}.get(_text(p.get("subscription", "")))),
                        ("direct", {"true": True, "false": False}.get(_text(p.get("direct", "")))),
-                       ("cdn_extra", extras(p["cdn_extra"]) if "cdn_extra" in p else None),
-                       ("pools", pools if "pools" in p else None)):
+                       ("cdn_extra", extras(p["cdn_extra"]) if "cdn_extra" in p else None)):
         if value is None:
             continue
         if first:
@@ -336,10 +343,12 @@ def canary(r: dict, ids: dict, name: str, got: dict, watches: str | None) -> tup
     except ValueError:
         raise Refused(f"{name} holds no dotdash_id: is it a dotdash canary?") from None
     for g in r["group"]:
-        for d in [d for d in g["devices"] if d in ids and xray_id(ids[d]) == xray_id(i)]:
+        for d in list(g["devices"]):
+            if (k := device(d, g["name"])) not in ids or xray_id(ids[k]) != xray_id(i):
+                continue
             g["devices"].remove(d)
-            r["desktops"] = [x for x in r["desktops"] if x != d]
-            r["pools"] = {p: [m for m in ms if m != d] for p, ms in r["pools"].items()}
+            r["desktops"] = [x for x in r["desktops"] if x != k]
+            r["pools"] = {p: [m for m in ms if m != k] for p, ms in r["pools"].items()}
             said.append(f"{d}, a device of {g['name']}, has {name}'s id: it goes, and the servers know the id as "
                         f"canary-{name} from Publish on")
     ids[f"canary-{name}"] = i

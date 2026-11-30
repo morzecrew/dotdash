@@ -586,7 +586,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/devices/{name}": {
+    "/api/devices/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -604,7 +604,7 @@ export interface paths {
         patch: operations["edit_device"];
         trace?: never;
     };
-    "/api/devices/{name}/renew": {
+    "/api/devices/{key}/renew": {
         parameters: {
             query?: never;
             header?: never;
@@ -624,7 +624,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/devices/{name}/links": {
+    "/api/devices/{key}/links": {
         parameters: {
             query?: never;
             header?: never;
@@ -656,7 +656,7 @@ export interface paths {
         get: operations["get_pools"];
         /**
          * Put Pools
-         * @description Every pool, member by member (device names, relay hosts and CDN hosts), to the draft.
+         * @description Every pool, member by member (devices as <name>@<group>, relay hosts and CDN hosts), to the draft.
          */
         put: operations["put_pools"];
         post?: never;
@@ -1045,13 +1045,10 @@ export interface components {
              */
             leave?: string[];
         };
-        /** DeviceNames */
-        DeviceNames: {
-            /** Names */
-            names: string[];
-        };
         /** DeviceView */
         DeviceView: {
+            /** Id */
+            id: string;
             /** Name */
             name: string;
             /** Group */
@@ -1068,9 +1065,14 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** Devices */
+        Devices: {
+            /** Devices */
+            devices: string[];
+        };
         /**
          * DevicesEdit
-         * @description One edit to several devices, made to every one or refused whole.
+         * @description One edit to several devices (<name>@<group>), made to every one or refused whole.
          */
         DevicesEdit: {
             /** Group */
@@ -1087,8 +1089,8 @@ export interface components {
              * @default []
              */
             leave?: string[];
-            /** Names */
-            names: string[];
+            /** Devices */
+            devices: string[];
         };
         /**
          * ExitScore
@@ -1472,8 +1474,7 @@ export interface components {
         };
         /**
          * PoolHost
-         * @description A host the servers' pools parameter takes as a member, beside device
-         *     names: a relay's (its relay/1 line's host), or a CDN's in front of a relay
+         * @description A host the servers' pools parameter takes as a member, beside devices: a relay's (its relay/1 line's host), or a CDN's in front of a relay
          *     (its cdn_hosts and origin hosts) or of a server (its cdn_hosts).
          */
         PoolHost: {
@@ -3043,7 +3044,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeviceNames"];
+                "application/json": components["schemas"]["Devices"];
             };
         };
         responses: {
@@ -3070,7 +3071,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                key: string;
             };
             cookie?: never;
         };
@@ -3099,7 +3100,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                key: string;
             };
             cookie?: never;
         };
@@ -3134,7 +3135,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                key: string;
             };
             cookie?: never;
         };
@@ -3165,7 +3166,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                key: string;
             };
             cookie?: never;
         };

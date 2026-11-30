@@ -68,7 +68,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await phone.getByRole('button', {name: 'Actions for phone'}).click()
         await page.getByRole('menuitem', {name: 'Links…'}).click()
         // A toast, which Radix also reads out in a hidden live region: two matches, one seen.
-        await expect(page.getByText('phone is not live yet').first()).toBeVisible()
+        await expect(page.getByText('phone@a is not live yet').first()).toBeVisible()
 
         // A second group, and phone moved there from the selection's bar, which says what moving changes.
         await page.getByRole('button', {name: 'Add group'}).first().click()
@@ -94,6 +94,12 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await editor.getByRole('button', {name: 'Save'}).click()
         await expect(editor).toBeHidden()
         await expect(phone.getByText('family')).toBeVisible()
+
+        // Another phone, in a: a device's name is free in its group alone.
+        await page.getByRole('button', {name: 'Add device'}).click()
+        await page.getByLabel('Name', {exact: true}).fill('phone')
+        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await expect(page.getByRole('region', {name: 'a', exact: true}).getByRole('row', {name: /phone/})).toBeVisible()
 
         // No machines and no authority before phase 4: Apply shows the draft and why Publish waits.
         await page.getByRole('link', {name: 'Apply'}).click()

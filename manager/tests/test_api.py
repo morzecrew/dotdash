@@ -151,7 +151,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
                                           "secrets": {"servers": "server/1 a held-host 443 held-key sid E held-id"}})}),
                     login=Factors(totp=Totp(secret="JBSWY3DPEHPK3PXP"), recovery_codes=["c0de" * 16]))
     # The draft renews a device and adds one, so Apply and the devices show them.
-    draft.renew_device(net, "phone")
+    draft.renew_device(net, "phone@a")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
                "held-host", "held-key", "held-id",
@@ -192,9 +192,9 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         r = c.post("/api/devices", json={"name": "Phone"})
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid") and "lowercase" in r.json()["detail"]
         assert c.post("/api/devices", json={"name": "phone", "desktop": True}).json() == {
-            "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "warnings": []}
-        assert c.patch("/api/devices/phone", json={"desktop": False}).json()["desktop"] is False
-        assert c.put("/api/pools", json={"p": ["phone"]}).json() == {"p": ["phone"]}
+            "id": "phone@a", "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "warnings": []}
+        assert c.patch("/api/devices/phone@a", json={"desktop": False}).json()["desktop"] is False
+        assert c.put("/api/pools", json={"p": ["phone@a"]}).json() == {"p": ["phone@a"]}
         assert c.get("/api/devices").json()[0]["pools"] == ["p"]
         body = {**c.get("/api/network").json(), "subscription": True, "auto_apply": False, "valid_days": 10}
         assert body["subscription_refresh"] is None, "each server's own until set"
@@ -206,9 +206,9 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         assert c.put("/api/network", json={**body, "valid_days": 0}).status_code == 422
         assert c.put("/api/network", json={**body, "subscription_refresh": 25}).status_code == 422
         assert c.get("/api/apply").json()["revision"] == 5 and c.app.state.vault.network.revision == 5
-        assert c.post("/api/devices/phone/renew").json()["state"] == "added", "not live: added still"
-        assert c.delete("/api/devices/phone").status_code == 204 and c.get("/api/devices").json() == []
-        assert c.delete("/api/devices/phone").headers["x-error-code"] == "manager.no_device"
+        assert c.post("/api/devices/phone@a/renew").json()["state"] == "added", "not live: added still"
+        assert c.delete("/api/devices/phone@a").status_code == 204 and c.get("/api/devices").json() == []
+        assert c.delete("/api/devices/phone@a").headers["x-error-code"] == "manager.no_device"
         assert c.delete("/api/draft").status_code == 204
         assert c.get("/api/groups").json() == [] and c.get("/api/network").json()["subscription"] is False
         assert c.get("/api/network").json()["auto_apply"] is False, "the manager's own settings are no draft"
@@ -223,16 +223,18 @@ def test_several_devices_are_moved_pooled_or_revoked_in_one_edit(tmp_path):
         assert c.post("/api/devices", json={"name": "phone", "group": "a", "pools": ["p"]}).json()["pools"] == ["p"]
         c.post("/api/devices", json={"name": "pad", "group": "a"})
         revision = c.get("/api/network").json()["revision"]
-        moved = c.patch("/api/devices", json={"names": ["phone", "pad"], "group": "b", "join": ["q"], "leave": ["p"]})
-        assert [(d["name"], d["group"], d["pools"]) for d in moved.json()] == [("phone", "b", ["q"]), ("pad", "b", ["q"])]
+        moved = c.patch("/api/devices", json={"devices": ["phone@a", "pad@a"], "group": "b", "join": ["q"], "leave": ["p"]})
+        assert [(d["id"], d["pools"]) for d in moved.json()] == [("phone@b", ["q"]), ("pad@b", ["q"])]
         assert c.get("/api/network").json()["revision"] == revision + 1, "one edit"
-        assert c.patch("/api/devices/pad", json={"leave": ["q"]}).json()["pools"] == []
-        r = c.patch("/api/devices", json={"names": ["phone"], "join": ["nope"]})
+        assert c.patch("/api/devices/pad@b", json={"leave": ["q"]}).json()["pools"] == []
+        r = c.patch("/api/devices", json={"devices": ["phone@b"], "join": ["nope"]})
         assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_pool")
-        assert c.patch("/api/devices", json={"names": []}).status_code == 422
-        r = c.post("/api/devices/revoke", json={"names": ["phone", "nobody"]})
+        assert c.patch("/api/devices", json={"devices": []}).status_code == 422
+        # Another phone, of a, beside b's.
+        assert c.post("/api/devices", json={"name": "phone", "group": "a"}).json()["id"] == "phone@a"
+        r = c.post("/api/devices/revoke", json={"devices": ["phone@b", "nobody@b"]})
         assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
-        assert c.post("/api/devices/revoke", json={"names": ["phone", "pad"]}).status_code == 204
+        assert c.post("/api/devices/revoke", json={"devices": ["phone@a", "phone@b", "pad@b"]}).status_code == 204
         assert c.get("/api/devices").json() == [] and c.get("/api/pools").json() == {"p": [], "q": ["203.0.113.5"]}
 
 
@@ -275,16 +277,16 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
         assert [s["name"] for s in sent] == ["a1", "r1", "r2", "c1"] and len(mz.sent) == 4
         b = c.get("/api/backups").json()
         assert len(b["local"]) == 1 and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
-        assert c.get("/api/devices").json()[1] == {"name": "tablet", "group": "a", "desktop": False, "pools": [],
+        assert c.get("/api/devices").json()[1] == {"id": "tablet@a", "name": "tablet", "group": "a", "desktop": False, "pools": [],
                                                    "state": "live", "warnings": []}
-        links = c.get("/api/devices/tablet/links").json()
+        links = c.get("/api/devices/tablet@a/links").json()
         assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
         assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '), \
             "no width or height: the page sizes it"
-        c.post("/api/devices/tablet/renew")
-        r = c.get("/api/devices/tablet/links").json()
+        c.post("/api/devices/tablet@a/renew")
+        r = c.get("/api/devices/tablet@a/links").json()
         assert r["links"] == links["links"] and r["pending"] == "renewed in the draft: Publish to change its links"
-        r = c.get("/api/devices/nobody/links")
+        r = c.get("/api/devices/nobody@a/links")
         assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
 
 

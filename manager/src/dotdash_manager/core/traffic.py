@@ -21,9 +21,11 @@ def day(t: int) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(t))
 
 
-def record(t: dict, facts: dict, now: int, names: dict[str, str] | None = None) -> None:
+def record(t: dict, facts: dict, now: int, names: dict[str, str] | None = None,
+           groups: dict[str, str] | None = None) -> None:
     """Adds to today what each machine's counters moved since the last read,
-    a relay's by the name names maps each of its keys to. A machine's first
+    each device by <name>@<group>: a relay's by what names maps each of its
+    keys to, a server's (groups: each server's group) by its name there. A machine's first
     counts only set where it starts: what came before them, and since when,
     is unknown. A counter that started again (Xray restarted:
     its started moved) counts from zero. Nothing without counts in any facts."""
@@ -40,8 +42,7 @@ def record(t: dict, facts: dict, now: int, names: dict[str, str] | None = None) 
             continue
         again = abs(c.get("started", 0) - prev.get("started", 0)) > 60
         for key, n in c["devices"].items():
-            # A device's name holds no @, and is unique across groups.
-            d = (names or {}).get(key) or key.split("@")[0]
+            d = (names or {}).get(key) or (f"{key}@{groups[name]}" if name in (groups or {}) else key)
             if d.startswith(("relay-", "canary-")):
                 continue
             moved = n if again else n - prev["devices"].get(key, 0)

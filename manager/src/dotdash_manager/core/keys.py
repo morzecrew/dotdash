@@ -116,10 +116,10 @@ def pseudonym(seed: str, name: str) -> str:
 
 
 def pseudonyms(net: Network, state: dict) -> dict[str, str]:
-    """Each group's devices and canaries by what a relay counts them as in its
-    facts, <pseudonym>@<group>."""
-    return {f"{pseudonym(state['keys'][g.name]['relay_seed'], n)}@{g.name}": n
-            for g in net.group for n in net.clients_of(g.name)}
+    """Each group's devices (<name>@<group>) and canaries by what a relay
+    counts them as in its facts, <pseudonym>@<group>."""
+    return {f"{pseudonym(state['keys'][g.name]['relay_seed'], n)}@{g.name}": key
+            for g in net.group for n, key in net.clients_of(g.name)}
 
 
 def fill(net: Network, state: dict | None = None) -> dict:
@@ -134,7 +134,7 @@ def fill(net: Network, state: dict | None = None) -> dict:
     for g in net.group:
         for name, make in SHARED_KEYS.items():
             keys.setdefault(g.name, {}).setdefault(name, make())
-    names = [n for g in net.group for n in net.clients_of(g.name)]
+    names = [key for g in net.group for _, key in net.clients_of(g.name)]
     ids = state["ids"] = {n: i for n, i in state.get("ids", {}).items() if n in names}
     for name in names:
         if name not in ids:

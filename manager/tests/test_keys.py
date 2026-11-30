@@ -20,7 +20,7 @@ def test_fill_keeps_what_it_made():
     first = state.fill(net)
     assert set(first["keys"]) == {"g", "h"} and set(first["keys"]["g"]) == set(state.SHARED_KEYS)
     assert first["keys"]["g"]["relay_seed"] != first["keys"]["h"]["relay_seed"] and len(first["keys"]["g"]["relay_seed"]) == 64
-    assert set(first["ids"]) == {"phone"} and "home" in first["passwords"]
+    assert set(first["ids"]) == {"phone@g"} and "home" in first["passwords"]
     assert state.fill(net, first) == first
 
 
@@ -30,12 +30,12 @@ def test_one_taken_out_and_added_again_gets_a_new_id_and_password():
                  'watches = "r1"\n[[client]]\nname = "home"\ndevice = "phone"\n')
     first = state.fill(full)
     # A relay has no id here: each group's servers derive it.
-    assert set(first["ids"]) == {"phone", "tv", "canary-c1"}
+    assert set(first["ids"]) == {"phone@g", "tv@g", "canary-c1"}
     gone = state.fill(loads(head + '[[group]]\nname = "g"\ndevices = ["tv"]\n'), first)
-    assert set(gone["ids"]) == {"tv"} and gone["passwords"] == {}
-    assert gone["ids"]["tv"] == first["ids"]["tv"] and gone["keys"] == first["keys"]
+    assert set(gone["ids"]) == {"tv@g"} and gone["passwords"] == {}
+    assert gone["ids"]["tv@g"] == first["ids"]["tv@g"] and gone["keys"] == first["keys"]
     back = state.fill(full, gone)
-    for name in "phone", "canary-c1":
+    for name in "phone@g", "canary-c1":
         assert back["ids"][name] != first["ids"][name]
     assert back["passwords"]["home"] != first["passwords"]["home"]
 
@@ -60,7 +60,8 @@ def test_a_groups_keys_outlive_its_name():
     st = state.fill(loads(head + '[[group]]\nname = "a"\ndevices = ["phone"]\n'))
     renamed = state.fill(loads(head + '[[group]]\nname = "c"\ndevices = ["phone"]\n'), st)
     assert renamed["keys"]["a"] == st["keys"]["a"] and renamed["keys"]["c"]["reality_key"] != st["keys"]["a"]["reality_key"]
-    assert renamed["ids"] == st["ids"]
+    # Its devices are another group's: new keys, so new links anyway.
+    assert set(renamed["ids"]) == {"phone@c"}
 
 
 # A throwaway made for this test by `morzer state key generate` (0.19.1), which

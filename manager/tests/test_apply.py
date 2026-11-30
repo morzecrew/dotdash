@@ -85,7 +85,7 @@ def test_publish_sends_exactly_the_preview_and_makes_the_draft_live(tmp_path):
     # An edit after the preview: a new revision.
     draft.add_device(v.network, "pad", None, False)
     stale("manager.stale", ob.publish(p.revision, p.digest))
-    draft.revoke_devices(v.network, ["pad"])
+    draft.revoke_devices(v.network, ["pad@a"])
     # New facts after the preview: r2 moved, so a1's relays change.
     p, _ = apply.preview(v.network)
     mz.facts["r2"]["entry_host"] = "203.0.113.9"
@@ -99,7 +99,7 @@ def test_publish_sends_exactly_the_preview_and_makes_the_draft_live(tmp_path):
                                                            ("c1", 104, None)]
     assert [(n, doc) for n, doc, _ in mz.sent] == list(docs.items()) and "203.0.113.9" in docs["a1"]["secrets"]["relays"]
     net = v.network
-    assert net.live == net.draft and "tablet" in net.live.ids
+    assert net.live == net.draft and "tablet@a" in net.live.ids
     assert {n: p.document for n, p in net.observed.published.items()} == docs
     again, send = apply.preview(net)
     assert send == {} and not again.edited and {m.state for m in again.machines} == {"unchanged"}
@@ -132,16 +132,16 @@ def test_links_are_live_alone(tmp_path):
     p, _ = apply.preview(v.network)
     asyncio.run(ob.publish(p.revision, p.digest))
     net = v.network
-    [(url, relay)] = apply.links(net, "phone")
+    [(url, relay)] = apply.links(net, "phone@a")
     assert url.startswith("https://a1.example.net/") and len(url.rsplit("/", 1)[1]) == 32 and not relay
     draft.add_device(net, "pad", None, False)
     with pytest.raises(ValueError, match="not live yet"):
-        apply.links(net, "pad")
-    draft.renew_device(net, "phone")
-    assert apply.links(net, "phone") == [(url, False)], "a renewal goes nowhere until Publish"
+        apply.links(net, "pad@a")
+    draft.renew_device(net, "phone@a")
+    assert apply.links(net, "phone@a") == [(url, False)], "a renewal goes nowhere until Publish"
     net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"subscription": False})})
     with pytest.raises(ValueError, match="subscription is off"):
-        apply.links(net, "phone")
+        apply.links(net, "phone@a")
 
 
 def test_a_key_rotation_in_the_draft_goes_out_with_publish_alone(tmp_path):

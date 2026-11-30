@@ -44,24 +44,40 @@ device = "phone"
 def test_a_copy_makes_what_its_roster_needs_and_drops_who_left():
     c = Copy(roster=loads(ROSTER))
     assert set(c.keys) == {"a", "b"} and all(set(k) == set(SHARED_KEYS) for k in c.keys.values())
-    assert set(c.ids) == {"phone", "laptop", "tablet", "canary-c1"} and set(c.passwords) == {"home"}
+    assert set(c.ids) == {"phone@a", "laptop@a", "tablet@b", "canary-c1"} and set(c.passwords) == {"home"}
     # Validated again, as at every unlock: nothing new made.
     again = Copy.model_validate_json(c.model_dump_json())
     assert (again.keys, again.ids, again.passwords) == (c.keys, c.ids, c.passwords)
     # The tablet and group b leave: the tablet's id goes, b's keys stay, to name it back.
     smaller = Copy(roster=loads(ROSTER.replace('[[group]]\nname = "b"\ndevices = ["tablet"]\n', "")),
                    keys=c.keys, ids=c.ids, passwords=c.passwords)
-    assert "tablet" not in smaller.ids and smaller.keys["b"] == c.keys["b"] and smaller.ids["phone"] == c.ids["phone"]
+    assert "tablet@b" not in smaller.ids and smaller.keys["b"] == c.keys["b"] and smaller.ids["phone@a"] == c.ids["phone@a"]
     back = Copy(roster=loads(ROSTER), keys=smaller.keys, ids=smaller.ids, passwords=smaller.passwords)
-    assert back.ids["tablet"] != c.ids["tablet"], "added back, a new id: new links"
+    assert back.ids["tablet@b"] != c.ids["tablet@b"], "added back, a new id: new links"
+
+
+def test_a_network_from_before_device_keys_keeps_every_id():
+    """Kept by bare names, as before 0.23: each device's id, desktop, pools,
+    client machine and traffic come back under <name>@<group>, so no link
+    changes."""
+    c = Copy(roster=loads(ROSTER))
+    old = c.model_dump(mode="json")
+    old["ids"] = {k.split("@")[0]: i for k, i in old["ids"].items()}
+    old["roster"].update(desktops=["laptop"], pools={"p": ["phone", "203.0.113.5"]})
+    old["roster"]["client"][0]["device"] = "phone"
+    net = Aggregate.load({"live": old, "draft": old, "observed": {"traffic": {"days": {"2026-11-29": {"phone": 5}}}}})
+    assert net.live.ids == net.draft.ids == c.ids
+    r = net.live.roster
+    assert (r.desktops, r.pools, r.client[0].device) == (["laptop@a"], {"p": ["phone@a", "203.0.113.5"]}, "phone@a")
+    assert net.observed.traffic["days"]["2026-11-29"] == {"phone@a": 5}
 
 
 def test_a_copy_refuses_what_its_servers_would():
     c = Copy(roster=loads(ROSTER))
     # Two ids Xray takes for one: bytes 6 and 7 are ignored.
-    twin = c.ids["phone"][:14] + ("1111" if c.ids["phone"][14:18] != "1111" else "2222") + c.ids["phone"][18:]
+    twin = c.ids["phone@a"][:14] + ("1111" if c.ids["phone@a"][14:18] != "1111" else "2222") + c.ids["phone@a"][18:]
     with pytest.raises(ValidationError, match="differ only in bytes 6 and 7"):
-        Copy(roster=c.roster, keys=c.keys, ids={**c.ids, "laptop": twin})
+        Copy(roster=c.roster, keys=c.keys, ids={**c.ids, "laptop@a": twin})
     with pytest.raises(ValidationError, match="goes via a loop back to itself"):
         Copy.model_validate({"roster": {"group": [{"name": "a"}], "relay": [
             {"name": "x", "via": ["y"]}, {"name": "y", "via": ["x"]}]}})
@@ -103,7 +119,7 @@ def test_the_whole_aggregate_comes_back_through_the_sealed_store(tmp_path, monke
     keys = PassphraseKeyFile.create(tmp_path / "manager.key", PASS)
     asyncio.run(seal(keyring(keys), path, net.dump()))
     assert not any(s.encode() in path.read_bytes()
-                   for s in ("manager", "own-a1", "s3://bucket", net.live.ids["phone"], "JBSWY3DPEHPK3PXP"))
+                   for s in ("manager", "own-a1", "s3://bucket", net.live.ids["phone@a"], "JBSWY3DPEHPK3PXP"))
     # A restart: the key file opened again, the network read whole.
     back = Aggregate.load(asyncio.run(unseal(keyring(PassphraseKeyFile.unlock(tmp_path / "manager.key", PASS)), path)))
     assert back == net

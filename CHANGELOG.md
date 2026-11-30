@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Topology keeps a margin around the graph, so nodes no longer touch the frame, and draws a small network at life size; a server shows its domain without the port, as relays show their host.
 
+- Two server groups may each have a device of one name, such as a `phone` in each: the manager names a device `<name>@<group>` in its pools, desktops, warnings and API, as relays do. A network kept by an earlier manager opens with every device's id kept, so no link changes.
+
 ### Fixed
 
 - The manager sent every pool's relay and CDN hosts to every group's servers, so a server warned of a host that no relay serving its group has. A group's servers get only the hosts its own relays and servers have.

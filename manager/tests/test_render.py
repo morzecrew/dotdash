@@ -74,7 +74,7 @@ def fixed_state(net) -> dict:
                 "kcp_seed": hexes(g, "ks")[:32], "subscription_key": hexes(g, "sk"), "relay_seed": hexes(g, "rs"),
                 "hysteria2_key": hexes(g, "hk"), "hysteria2_seed": hexes(g, "hs")}
             for g in ("a", "b")}
-    ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone", "laptop", "tablet", "canary-c1",
+    ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone@a", "laptop@a", "tablet@b", "canary-c1",
                                                                          "canary-c2"], 1)}
     return {**state.fill(net), "keys": keys, "ids": ids, "passwords": {"home": "pw"}}
 
@@ -125,8 +125,8 @@ def test_each_client_is_mapped_from_its_groups_pseudonym_as_the_servers_derive_i
         assert state.pseudonym(v["seed"], v["name"]) == v["pseudonym"], v
     names = state.pseudonyms(net, st)
     p = lambda g, n: f"{state.pseudonym(st['keys'][g]['relay_seed'], n)}@{g}"
-    assert names == {p("a", "phone"): "phone", p("a", "laptop"): "laptop", p("a", "canary-c1"): "canary-c1",
-                     p("b", "tablet"): "tablet", p("b", "canary-c2"): "canary-c2"}
+    assert names == {p("a", "phone"): "phone@a", p("a", "laptop"): "laptop@a", p("a", "canary-c1"): "canary-c1",
+                     p("b", "tablet"): "tablet@b", p("b", "canary-c2"): "canary-c2"}
 
 
 def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it(net, st, facts):
@@ -146,7 +146,7 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
     # Another group's devices are no pool members here.
     assert a1["parameters"]["pools"] == "p laptop 203.0.113.5" and b1["parameters"]["pools"] == "p tablet 203.0.113.5"
     # Nor are the hosts of a relay that doesn't serve the group (r2 serves b alone), which no line here names.
-    docs = render(net.model_copy(update={"pools": {"p": ["laptop", "tablet", "203.0.113.5", "198.51.100.9"]}}), st, facts)[0]
+    docs = render(net.model_copy(update={"pools": {"p": ["laptop@a", "tablet@b", "203.0.113.5", "198.51.100.9"]}}), st, facts)[0]
     assert docs["a1"]["parameters"]["pools"] == "p laptop 203.0.113.5"
     assert docs["b1"]["parameters"]["pools"] == "p tablet 203.0.113.5 198.51.100.9"
     assert "relay_flags" not in a1["parameters"] and a1["unset"] == {"parameters": ["relay_flags"]}
@@ -270,21 +270,21 @@ def test_a_relay_waits_while_a_groups_servers_change_keys(net, st, facts):
 
 
 def test_ids_xray_takes_for_one_go_out_to_no_one_across_groups(net, st, facts):
-    phone = st["ids"]["phone"]
-    with pytest.raises(Refused, match="phone and tablet have ids that differ only in bytes 6 and 7"):
-        render(net, {**st, "ids": {**st["ids"], "tablet": phone[:14] + "ffff" + phone[18:]}}, facts)
+    phone = st["ids"]["phone@a"]
+    with pytest.raises(Refused, match="phone@a and tablet@b have ids that differ only in bytes 6 and 7"):
+        render(net, {**st, "ids": {**st["ids"], "tablet@b": phone[:14] + "ffff" + phone[18:]}}, facts)
 
 
 def test_a_client_machine_gets_its_groups_url(net, st, facts):
     docs, _ = render(net, st, facts)
-    token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone']}".encode()).hexdigest()[:32]
+    token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone@a']}".encode()).hexdigest()[:32]
     assert docs["home"]["secrets"]["subscription_url"] == f"https://a1.example.net/{token}"
 
 
 def test_direct_false_sends_client_machines_through_an_own_site_relay_of_their_group(st, facts):
     net = loads(ROSTER.replace("subscription = true", "subscription = true\ndirect = false"))
     docs, _ = render(net, st, facts)
-    token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone']}".encode()).hexdigest()[:32]
+    token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone@a']}".encode()).hexdigest()[:32]
     assert docs["a1"]["parameters"]["direct"] == "false"
     assert docs["home"]["secrets"]["subscription_url"] == f"https://r1.example.net/{token}"
     # r1 burnt: r2 serves b alone, so phone has no relay to fetch through.

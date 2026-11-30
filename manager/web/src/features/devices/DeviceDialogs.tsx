@@ -38,15 +38,18 @@ import {CheckChoice, CheckList, RadioList} from './Choices'
 
 const t = en.devices
 
-/** What a row's menu or the selection's bar asks for: each its dialog, over the devices it names. */
+/** What a row's menu or the selection's bar asks for: each its dialog, over the devices it names by id (<name>@<group>). */
 export type Action =
     | {kind: 'edit'; device: Device}
-    | {kind: 'move'; names: string[]; from: string}
+    | {kind: 'move'; ids: string[]; from: string}
     | {kind: 'pools'; device: Device}
-    | {kind: 'join'; names: string[]}
-    | {kind: 'leave'; names: string[]; pools: string[]}
+    | {kind: 'join'; ids: string[]}
+    | {kind: 'leave'; ids: string[]; pools: string[]}
     | {kind: 'renew'; device: Device}
-    | {kind: 'revoke'; names: string[]}
+    | {kind: 'revoke'; ids: string[]}
+
+/** A device's name, from its id: one group's selection names its devices so. */
+const nameOf = (id: string) => id.slice(0, id.lastIndexOf('@'))
 
 /** A draft edit: refreshes every read the draft feeds, says so, and calls done. */
 function useDraftEdit(run: () => Promise<unknown>, said: string, done: () => void) {
@@ -155,7 +158,7 @@ type Context = {groups: Group[]; pools: Pools; devices: Device[]}
 
 /** Each pool by name, with a line of what it holds: so many devices, so many hosts. */
 function poolOptions(names: string[], {pools, devices}: Context) {
-    const known = new Set(devices.map((d) => d.name))
+    const known = new Set(devices.map((d) => d.id))
     return names.map((p) => {
         const members = pools[p] ?? []
         const n = members.filter((m) => known.has(m)).length
@@ -169,20 +172,20 @@ export function DeviceAction({
     onClose,
     onDone,
     ...context
-}: Context & {action: Action | null; onClose: () => void; onDone: (names: string[]) => void}) {
+}: Context & {action: Action | null; onClose: () => void; onDone: (ids: string[]) => void}) {
     const queryClient = useQueryClient()
     const confirmed = useMutation({
-        mutationFn: (a: Action) => (a.kind === 'renew' ? renewDevice(a.device.name) : revokeDevices(names(a))),
+        mutationFn: (a: Action) => (a.kind === 'renew' ? renewDevice(a.device.id) : revokeDevices(ids(a))),
         onSuccess: async (_, a) => {
             await draftChanged(queryClient)
-            toast({title: a.kind === 'renew' ? t.renewed(a.device.name) : t.revoked(names(a).length), tone: 'success'})
-            onDone(names(a))
+            toast({title: a.kind === 'renew' ? t.renewed(a.device.name) : t.revoked(ids(a).length), tone: 'success'})
+            onDone(ids(a))
         },
         onError: notifyError,
     })
     if (!action) return null
     const done = () => {
-        onDone(names(action))
+        onDone(ids(action))
         onClose()
     }
     switch (action.kind) {
@@ -197,7 +200,7 @@ export function DeviceAction({
         case 'move':
             return (
                 <MoveDialog
-                    names={action.names}
+                    ids={action.ids}
                     from={action.from}
                     groups={context.groups}
                     onClose={onClose}
@@ -209,7 +212,7 @@ export function DeviceAction({
                 <PoolsDialog
                     title={t.poolsTitle(action.device.name)}
                     submit={t.save}
-                    names={[action.device.name]}
+                    ids={[action.device.id]}
                     offered={Object.keys(context.pools)}
                     initial={action.device.pools}
                     context={context}
@@ -220,9 +223,9 @@ export function DeviceAction({
         case 'join':
             return (
                 <PoolsDialog
-                    title={t.joinTitle(action.names.length)}
+                    title={t.joinTitle(action.ids.length)}
                     submit={t.joinAction}
-                    names={action.names}
+                    ids={action.ids}
                     offered={Object.keys(context.pools)}
                     initial={[]}
                     context={context}
@@ -233,10 +236,10 @@ export function DeviceAction({
         case 'leave':
             return (
                 <PoolsDialog
-                    title={t.leaveTitle(action.names.length)}
+                    title={t.leaveTitle(action.ids.length)}
                     submit={t.leaveAction}
                     leave
-                    names={action.names}
+                    ids={action.ids}
                     offered={action.pools}
                     initial={[]}
                     context={context}
@@ -258,8 +261,8 @@ export function DeviceAction({
         case 'revoke':
             return (
                 <ConfirmDialog
-                    title={t.revokeTitle(action.names)}
-                    description={t.revokeDescription(action.names)}
+                    title={t.revokeTitle(action.ids.map(nameOf))}
+                    description={t.revokeDescription(action.ids.map(nameOf))}
                     action={t.revokeAction}
                     tone='danger'
                     onConfirm={() => confirmed.mutate(action)}
@@ -269,13 +272,13 @@ export function DeviceAction({
     }
 }
 
-const names = (a: Action) => ('device' in a ? [a.device.name] : a.names)
+const ids = (a: Action) => ('device' in a ? [a.device.id] : a.ids)
 
 type DialogProps = {onClose: () => void; onDone: () => void}
 
 function EditDialog({device, onClose, onDone}: DialogProps & {device: Device}) {
     const [desktop, setDesktop] = useState(device.desktop)
-    const save = useDraftEdit(() => editDevices({names: [device.name], desktop}), t.saved, onDone)
+    const save = useDraftEdit(() => editDevices({devices: [device.id], desktop}), t.saved, onDone)
     return (
         <FormDialog
             title={t.editTitle(device.name)}
@@ -304,18 +307,18 @@ const groupOptions = (groups: Group[]) =>
     groups.map((g) => ({value: g.name, label: g.name, hint: t.groupSummary(g.servers, g.devices.length)}))
 
 function MoveDialog({
-    names,
+    ids,
     from,
     groups,
     onClose,
     onDone,
-}: DialogProps & {names: string[]; from: string; groups: Group[]}) {
+}: DialogProps & {ids: string[]; from: string; groups: Group[]}) {
     const others = groups.filter((g) => g.name !== from)
     const [to, setTo] = useState(others[0]?.name ?? '')
-    const move = useDraftEdit(() => editDevices({names, group: to}), t.moved(names.length, to), onDone)
+    const move = useDraftEdit(() => editDevices({devices: ids, group: to}), t.moved(ids.length, to), onDone)
     return (
         <FormDialog
-            title={t.moveTitle(names)}
+            title={t.moveTitle(ids.map(nameOf))}
             description={t.moveDescription}
             submit={t.moveAction}
             onSubmit={() => move.mutate()}
@@ -340,7 +343,7 @@ function MoveDialog({
 type PoolsProps = DialogProps & {
     title: string
     submit: string
-    names: string[]
+    ids: string[]
     /** The pools to tick, and those ticked at first: a device's own, edited whole. */
     offered: string[]
     initial: string[]
@@ -349,11 +352,11 @@ type PoolsProps = DialogProps & {
     context: Context
 }
 
-function PoolsDialog({title, submit, names, offered, initial, leave, context, onClose, onDone}: PoolsProps) {
+function PoolsDialog({title, submit, ids, offered, initial, leave, context, onClose, onDone}: PoolsProps) {
     const [picked, setPicked] = useState(initial)
     const join = leave ? [] : picked.filter((p) => !initial.includes(p))
     const left = leave ? picked : initial.filter((p) => !picked.includes(p))
-    const save = useDraftEdit(() => editDevices({names, join, leave: left}), en.pools.saved, onDone)
+    const save = useDraftEdit(() => editDevices({devices: ids, join, leave: left}), en.pools.saved, onDone)
     return (
         <FormDialog
             title={title}
