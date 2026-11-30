@@ -155,6 +155,10 @@ class ServerNode(BaseModel):
     # reality, xhttp, xhttp-reality <port>, mkcp <port>, hy2 <port>, cdn <names>.
     serves: list[str] = []
     burnt: bool
+    # Its upstream's exit as its subscriptions' title shows it, the country's
+    # flag and IPv4, from its facts: None until the server has found it, or
+    # with subscriptions off.
+    exit: str | None = None
 
 
 class Topology(BaseModel):
@@ -185,7 +189,13 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
     serves += [f"hy2 {f['hysteria2_port']}"] if "hysteria2_port" in f else []
     serves += [f"cdn {','.join(s.cdn_hosts)}"] if s.cdn_hosts else []
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
-                      serves=serves, burnt=burnt)
+                      serves=serves, burnt=burnt, exit=exit_of(f))
+
+
+def exit_of(f: dict) -> str | None:
+    """A server's exit as its subscriptions' title shows it: the flag, if any, and the IPv4."""
+    e = f.get("exit") or {}
+    return " ".join(x for x in (e.get("flag"), e.get("ipv4")) if x) or None
 
 
 def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str]) -> RelayNode:

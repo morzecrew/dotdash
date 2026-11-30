@@ -85,8 +85,11 @@ jobs:
           done
           status=$(curl --noproxy '*' -fsS http://localhost:8470/api/status)
           [ "$(jq -r .state <<<"${status}")" = setup ] || { echo "::error::not in setup: ${status}"; exit 1; }
-          docker compose -p dotdash-manager logs manager | grep -q 'one-time code: ' || { echo "::error::no setup code in its log"; exit 1; }
-          curl --noproxy '*' -fsS http://localhost:8470/ | grep -q '<div id="root">' || { echo "::error::no web UI at /"; exit 1; }
+          # Read whole before grep -q, which stops at the first match: under pipefail the writer's SIGPIPE failed the step.
+          logs=$(docker compose -p dotdash-manager logs manager)
+          grep -q 'one-time code: ' <<<"${logs}" || { echo "::error::no setup code in its log"; exit 1; }
+          page=$(curl --noproxy '*' -fsS http://localhost:8470/)
+          grep -q '<div id="root">' <<<"${page}" || { echo "::error::no web UI at /"; exit 1; }
           [ "$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8470/api/status)" = 421 ] ||
             { echo "::error::a request for another Host is answered"; exit 1; }
           ! curl --noproxy '*' -fsS --max-time 3 "http://$(hostname -I | cut -d' ' -f1):8470/api/status" 2>/dev/null ||

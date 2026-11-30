@@ -31,6 +31,8 @@ CANARY = {"server": "www.example.net", "address": "203.0.113.5", "public_key": "
 def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     assert check("relay", RELAY) == (RELAY, "")
     assert check("server", SERVER) == (SERVER, "")
+    exit_ = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}
+    assert check("server", {**SERVER, "exit": exit_}) == ({**SERVER, "exit": exit_}, "")
     f, why = check("canary", CANARY)
     assert why == "" and f == {k: v for k, v in CANARY.items() if v is not None}
     assert check("relay", {**RELAY, "kcp": None, "later": [1, {"x": True}]})[0] == {
@@ -56,6 +58,9 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     ("server", {**SERVER, "https_port": "443"}, "https_port: Input should be a valid integer"),
     ("server", {**SERVER, "https_port": True}, "https_port: Input should be a valid integer"),
     ("server", {**SERVER, "hysteria2_port": 70000}, "hysteria2_port"),
+    ("server", {**SERVER, "exit": "\U0001F1E9\U0001F1EA 203.0.113.7"}, "facts.exit holds whitespace"),
+    ("server", {**SERVER, "exit": {"ipv4": "evil.example"}}, "exit.ipv4: String should match"),
+    ("server", {**SERVER, "exit": {"ipv4": "203.0.113.7", "flag": "DE"}}, "exit.flag: String should match"),
     ("canary", {**CANARY, "paths": {"reality\x1b[2J": False}}, "facts.paths holds"),
     ("canary", {**CANARY, "paths": {"Reality,xhttp": False}}, "paths.Reality,xhttp.[key]"),
     ("canary", {**CANARY, "paths": {"reality": "true"}}, "paths.reality: Input should be a valid boolean"),

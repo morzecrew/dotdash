@@ -109,6 +109,14 @@ class TargetFacts(Facts):
     traffic: Traffic | None = None
 
 
+class Exit(BaseModel):
+    """A server's upstream's exit, as its subscriptions' title shows it."""
+    model_config = ConfigDict(strict=True)
+    ipv4: Annotated[str, Field(pattern=r"^[0-9]{1,3}(\.[0-9]{1,3}){3}$")]
+    # The country's flag: two regional indicator letters.
+    flag: Annotated[str, Field(pattern="^[\U0001F1E6-\U0001F1FF]{2}$")] | None = None
+
+
 class ServerFacts(TargetFacts):
     domain: Word
     https_port: Port
@@ -118,6 +126,7 @@ class ServerFacts(TargetFacts):
     kcp: Kcp | None = None
     hysteria2_port: Port | None = None
     hysteria2_pin: Hex64 | None = None
+    exit: Exit | None = None
 
 
 class RelayFacts(TargetFacts):

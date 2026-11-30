@@ -93,6 +93,10 @@ for _ in $(seq 30); do
 done
 [ "${title}" = "${want}" ] || die "Happ does not get the subscription named after its exit: $(headers "${url}" "${happ[@]}" | grep -i '^profile-title' || echo none)"
 echo "${0##*/}: Happ gets the subscription named after the exit, its country's flag and IPv4"
+exit_fact=$(sudo morzer task run facts --output | jq -r '[.exit.flag, .exit.ipv4] | map(select(.)) | join(" ")') ||
+  die "the facts task failed"
+[ "${exit_fact}" = "${want}" ] || die "the facts carry not the exit the title shows: ${exit_fact:-none}"
+echo "${0##*/}: the facts carry the exit as the title shows it, for the manager's topology"
 # Any other app gets it base64-encoded after "base64:": apps on Apple's
 # network stack read a header's plain bytes as Latin-1.
 title=$(headers "${url}" -A 'Anywhere/1.0 CFNetwork/3826 Darwin/25.0.0' | sed -n 's/^profile-title: //Ip')
