@@ -2530,8 +2530,9 @@ links.</p>
 <p>It never logs in to a machine, and nothing on a machine reaches it. Each
 machine follows it through morzer's
 <a href="https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/">desired state</a>:
-it pulls a signed, encrypted document from a bucket every 15 minutes and
-publishes its <a href="../server/operations/#managed-from-elsewhere">facts</a> there.</p>
+it pulls a signed, encrypted document from a bucket within its sync interval
+(15 min by default; <code>sudo morzer config set sync.interval=2m</code>) and publishes
+its <a href="../server/operations/#managed-from-elsewhere">facts</a> there.</p>
 <div class="highlight"><pre><span></span><code>the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine
 http://localhost:8470     ▲                                          │
                           └──────── servers' and relays' facts ◀─────┘
@@ -2653,7 +2654,10 @@ the manager's goes in. Versioning or Object Lock, where the bucket has them,
 still guards against a seized machine deleting its own.</p>
 <h2 id="tickets">Tickets<a class="headerlink" href="#tickets" title="Permanent link">&para;</a></h2>
 <p>Every machine is taken over, installed or released by a one-time ticket,
-which the manager shows as a one-liner for your terminal:</p>
+which the manager shows as a one-liner for your terminal. On a machine's page
+each is an action of its own, behind a dialog that says what it does: Install
+alone asks for a domain and upstreams, Take over again reads the machine anew,
+and Release asks once more.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;/script<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>root@&lt;host&gt;<span class="w"> </span>sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>--data-binary<span class="w"> </span>@-<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;
 </code></pre></div>
 <ul>
@@ -2760,8 +2764,13 @@ document each was sent. Nothing secret shows: keys as 8-character
 fingerprints, <code>vless_clients</code> by device, <code>relays</code>, <code>servers</code> and <code>via</code> by
 relay or group, the rest as old → new. <strong>Publish</strong> asks for a fresh sign-in,
 sends exactly what Apply showed, and is refused when the draft or the facts
-moved since. Each machine pulls its document within 15 minutes and applies it,
-or refuses it and says why, on Machines.</p>
+moved since. Each machine pulls its document within its sync interval (15 min
+by default; <code>sudo morzer config set sync.interval=2m</code>) and applies it, or
+refuses it and says why. Apply then shows each machine waiting to pick its
+document up, and the manager reads their rows every 30 seconds until each says
+it applied or refused it, for 10 minutes at most. No document sets the
+interval: it stays the machine's own. On a machine, <code>sudo morzer sync now</code>
+fetches and applies its document at once.</p>
 <p>While the manager runs unlocked, every 10 minutes it reads each machine's
 facts and fleet row and judges what the canaries found. Then it:</p>
 <ul>
