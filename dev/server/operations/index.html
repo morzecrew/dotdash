@@ -1215,6 +1215,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Managed from elsewhere">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-exits-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The exit's score
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2143,6 +2160,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Managed from elsewhere">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-exits-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The exit's score
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2400,8 +2434,8 @@ machine's own.</p>
 <tbody>
 <tr>
 <td>server</td>
-<td><code>vless_clients</code>, the shared keys (<code>reality_key</code>, <code>vless_seed</code>, <code>reality_short_id</code>, <code>xhttp_path</code>, <code>kcp_seed</code>, <code>subscription_key</code>, <code>relay_seed</code>), <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>pools</code>, <code>subscription</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code></td>
-<td>its domain and ports, its <code>name</code>, the REALITY public key, the VLESS encryption string, and the whole days left on the site's certificate (<code>cert_days</code>)</td>
+<td><code>vless_clients</code>, the shared keys (<code>reality_key</code>, <code>vless_seed</code>, <code>reality_short_id</code>, <code>xhttp_path</code>, <code>kcp_seed</code>, <code>subscription_key</code>, <code>relay_seed</code>), <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code></td>
+<td>its domain and ports, its <code>name</code>, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (<code>cert_days</code>), and with <code>subscription</code> its upstream's exit and <a href="#the-exits-score">the exit's score</a> (<code>exit</code>)</td>
 </tr>
 <tr>
 <td>relay</td>
@@ -2424,6 +2458,27 @@ machine's own.</p>
 with <code>own-site</code> or <code>mkcp</code> the XHTTP path or the mKCP seed: the credentials
 its devices' links carry anyway. <code>sudo morzer task run facts --output</code> prints
 them.</p>
+<h3 id="the-exits-score">The exit's score<a class="headerlink" href="#the-exits-score" title="Permanent link">&para;</a></h3>
+<p>With <code>subscription</code> on, the <code>exit-title</code> service finds the upstream's exit
+every ten minutes, for the subscriptions' name. Then it asks
+<code>exit_score_url</code>, by default proxycheck.io's v3 API
+(<code>http://proxycheck.io/v3/&lt;address&gt;</code>), what it makes of that address: its
+risk, 0 to 100, its network's type (<code>Residential</code>, <code>Business</code>, <code>Wireless</code>,
+<code>Hosting</code>) and whether it is listed as a proxy, a VPN or hosting. The facts
+carry these under <code>exit.score</code>, which the manager's Topology shows beside
+the exit.</p>
+<ul>
+<li><strong>Through the upstream.</strong> The question leaves as devices' traffic does, so
+  the service sees only the exit asking about itself, with no key or account
+  that would tie one server to another. Nothing asks it from this machine's
+  own address, and the manager never asks it.</li>
+<li><strong>How often.</strong> At a new exit, and otherwise once a day, never twice within
+  an hour: a few questions a day, below the 100 a day an address gets with
+  no key, even behind an exit that changes at every check. One that fails
+  keeps the last answer, which the facts carry only while it is the exit's.</li>
+<li><strong>Off.</strong> <code>sudo morzer config set exit_score_url=none</code> asks nothing, and the
+  facts carry no score.</li>
+</ul>
 <h2 id="pin-the-exit-ip">Pin the exit IP<a class="headerlink" href="#pin-the-exit-ip" title="Permanent link">&para;</a></h2>
 <p><code>doctor</code> fails when the provider moves you:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">probe_url</span><span class="o">=</span>https://api.ipify.org<span class="w"> </span><span class="s1">'probe_expect=^203\.0\.113\.7\s*$'</span>

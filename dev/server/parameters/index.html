@@ -2363,6 +2363,11 @@
 <td>a subscription URL per device</td>
 </tr>
 <tr>
+<td><code>subscription_refresh</code></td>
+<td><code>6</code></td>
+<td>with <code>subscription</code>, how often devices fetch it again, in whole hours, 1 to 24 (<code>Profile-Update-Interval</code>, which Happ and Hiddify follow)</td>
+</tr>
+<tr>
 <td><code>happ_routing</code></td>
 <td><code>none</code></td>
 <td>with <code>subscription</code>, a routing profile in Happ's own JSON, sent with every subscription (<a href="../devices/#subscriptions">Happ's routing</a>)</td>
@@ -2376,6 +2381,11 @@
 <td><code>exit_info_url</code></td>
 <td><code>http://ipinfo.io</code></td>
 <td>with <code>subscription</code>, where the name asks <code>&lt;url&gt;/&lt;address&gt;/country</code> for the exit's country, whose flag goes before the address</td>
+</tr>
+<tr>
+<td><code>exit_score_url</code></td>
+<td><code>http://proxycheck.io/v3</code></td>
+<td>with <code>subscription</code>, where the server asks <code>&lt;url&gt;/&lt;address&gt;</code>, through the upstreams, for the <a href="../operations/#the-exits-score">exit's score</a>: proxycheck.io's v3 API, plain HTTP; <code>none</code> asks nothing</td>
 </tr>
 <tr>
 <td><code>cert_issuer</code></td>

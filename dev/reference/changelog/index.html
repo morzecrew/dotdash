@@ -4572,6 +4572,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>After a Publish, Apply shows each machine waiting to pick its document up until its row says it applied or refused it, with how often it fetches and <code>sudo morzer sync now</code>, and the manager reads the rows every 30 s for up to 10 minutes instead of every 10.</p>
 </li>
+<li>
+<p>How often devices fetch their subscription again is a server parameter, <code>subscription_refresh</code>, in whole hours from 1 to 24, 6 by default. The manager sets it on every server from Settings, Network; left empty, each server keeps its own.</p>
+</li>
+<li>
+<p>A server's facts carry its exit's score from proxycheck.io: its risk from 0 to 100, its network's type and its proxy, VPN and hosting flags, asked through the upstream at a new exit and otherwise daily. The manager's Topology shows the risk beside the exit, the rest in its tooltip; <code>exit_score_url=none</code> asks nothing.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
