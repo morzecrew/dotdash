@@ -224,6 +224,8 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid")
         ticket = c.post("/api/machines/a1/tickets", json={"action": "install"}).json()
         assert ticket["warnings"][0].startswith("a1 has no credential of its own: the manager's goes into its script")
+        script = bare.get(urls(ticket)[0]).text
+        assert "secret: manager" in script and "--credentials sync_target" in script, "the manager's, as it warns"
 
         ticket = c.post("/api/machines/a1/tickets", json={"action": "release"}).json()
         script_url, result_url = urls(ticket)
