@@ -17,8 +17,9 @@
 # /rig/upstream.pass the password alone, for a release before it). It
 # shares a network with the healthcheck's target, which only it resolves; the
 # bundle's Xray reaches it on the rig's docker0 address. The target also stands in for the
-# IP-echo and network-lookup services exit-check asks, and serves /blob for
-# the benchmark. Both run images the bundle pins, already in the rig.
+# IP-echo and network-lookup services exit-check asks, and the exit-score
+# service exit-title asks, and serves /blob for the benchmark. Both run images
+# the bundle pins, already in the rig.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -50,6 +51,11 @@ cat >/rig/target/Caddyfile <<'EOF'
 	respond /info/203.0.113.7/country "ZZ"
 	respond /info/2001:db8::7/org "AS64501 Other Network"
 	respond /info/2001:db8::7/country "YY"
+	handle /score/203.0.113.7 {
+		root * /etc/caddy
+		rewrite * /score.json
+		file_server
+	}
 	handle /blob {
 		root * /etc/caddy
 		file_server
@@ -59,6 +65,16 @@ cat >/rig/target/Caddyfile <<'EOF'
 EOF
 # 1 MiB for the benchmark's transfers (.github/bench).
 head -c 1048576 /dev/urandom >/rig/target/blob
+# The exit's score, as proxycheck.io's v3 API answers for an address
+# (47-subscription.sh).
+jq -n '{status: "ok", "203.0.113.7": {
+  network: {asn: "AS64500", range: "203.0.113.0/24", hostname: null, provider: "Rig Network", organisation: null, type: "Hosting"},
+  location: {country_name: null, country_code: "ZZ"},
+  device_estimate: {address: 1, subnet: 3},
+  detections: {proxy: false, vpn: true, compromised: false, scraper: false, tor: false, hosting: true, anonymous: true,
+    risk: 66, confidence: 100, first_seen: null, last_seen: null, times_seen: null},
+  detection_history: null, attack_history: null, operator: null, last_updated: "2026-11-30T00:00:00Z"},
+  query_time: 5}' >/rig/target/score.json
 chmod -R a+rX /rig/upstream /rig/target
 chmod a+r /rig/upstream.conn /rig/upstream.pass
 sudo docker network create --subnet 11.99.0.0/24 dotdash-rig >/dev/null

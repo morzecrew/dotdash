@@ -7,7 +7,9 @@
 # gets one, each as soon as the secret is set; rotating subscription_key moves
 # every URL; and with it off, none answers. A request a CDN marks as passed on
 # gets the site's 404. Each answer names the subscription after the exit, its
-# country's flag and IPv4 (Profile-Title), asked of the rig's stand-ins.
+# country's flag and IPv4 (Profile-Title), asked of the rig's stand-ins, as
+# does the facts' exit score, and asks for a refresh every
+# subscription_refresh hours (Profile-Update-Interval).
 # After 45-revocation.sh, so the links served are those of its rotated keys.
 # No URL or link is printed: a failure names the step, not the credentials.
 # shellcheck source=/dev/null
@@ -40,8 +42,8 @@ restore() {
   sudo morzer config unset relays >/dev/null 2>&1 || true
   [ -z "${before:-}" ] || printf '%s\n' "${before}" | sudo morzer secret set vless_clients >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
-  sudo morzer config unset exit_ipv4_url exit_info_url >/dev/null 2>&1 || true
-  sudo morzer config unset happ_routing >/dev/null 2>&1 || true
+  sudo morzer config unset exit_ipv4_url exit_info_url exit_score_url >/dev/null 2>&1 || true
+  sudo morzer config unset happ_routing subscription_refresh >/dev/null 2>&1 || true
   sudo morzer config unset direct >/dev/null 2>&1 || true
 }
 trap restore EXIT
@@ -80,8 +82,8 @@ grep -q '^subscription: ' <(sudo docker logs --since "${since}" "$(service_conta
 rm -f "${codes}"
 echo "${0##*/}: a live URL keeps answering while the service writes the files again"
 
-sudo morzer config set exit_ipv4_url=http://11.99.0.10:8000/ip4 exit_info_url=http://11.99.0.10:8000/info >/dev/null ||
-  die "could not point the title at the rig's stand-ins"
+sudo morzer config set exit_ipv4_url=http://11.99.0.10:8000/ip4 exit_info_url=http://11.99.0.10:8000/info \
+  exit_score_url=http://11.99.0.10:8000/score >/dev/null || die "could not point the title at the rig's stand-ins"
 # The stand-in's exit, 203.0.113.7 in ZZ, whose flag is Z's regional indicator twice.
 want="$(printf '\360\237\207\277\360\237\207\277') 203.0.113.7"
 happ=(-A 'Happ/3.2.1')
@@ -97,6 +99,27 @@ exit_fact=$(sudo morzer task run facts --output | jq -r '[.exit.flag, .exit.ipv4
   die "the facts task failed"
 [ "${exit_fact}" = "${want}" ] || die "the facts carry not the exit the title shows: ${exit_fact:-none}"
 echo "${0##*/}: the facts carry the exit as the title shows it, for the manager's topology"
+# The exit's score, the fields the manager reads from the stand-in's
+# proxycheck.io v3 answer; exit_score_url=none drops it, and Xray's forward.
+score_fact() { sudo morzer task run facts --output | jq -cS '.exit.score // empty'; }
+want_score='{"hosting":true,"proxy":false,"risk":66,"type":"Hosting","vpn":true}'
+score=
+for _ in $(seq 30); do
+  score=$(score_fact) || die "the facts task failed"
+  [ "${score}" = "${want_score}" ] && break
+  sleep 2
+done
+[ "${score}" = "${want_score}" ] || die "the facts carry not the exit's score as the stand-in gives it: ${score:-none}"
+echo "${0##*/}: the facts carry the exit's score, its risk, network type and proxy, vpn and hosting flags"
+sudo morzer config set exit_score_url=none >/dev/null || die "could not turn the exit's score off"
+for _ in $(seq 30); do
+  score=$(score_fact) || die "the facts task failed"
+  [ -z "${score}" ] && break
+  sleep 2
+done
+[ -z "${score}" ] || die "exit_score_url=none leaves the exit's score in the facts: ${score}"
+! sudo grep -q '"title-score"' /etc/dotdash/application.yaml || die "exit_score_url=none leaves Xray's title-score forward"
+echo "${0##*/}: exit_score_url=none asks nothing, and the facts carry no score"
 # Any other app gets it base64-encoded after "base64:": apps on Apple's
 # network stack read a header's plain bytes as Latin-1.
 title=$(headers "${url}" -A 'Anywhere/1.0 CFNetwork/3826 Darwin/25.0.0' | sed -n 's/^profile-title: //Ip')
@@ -131,6 +154,20 @@ done
 [ "${got}" = "${want}" ] || die "the subscription's routing header is not happ_routing, base64-encoded: ${got:-none}"
 sudo morzer config unset happ_routing >/dev/null || die "could not unset happ_routing"
 echo "${0##*/}: happ_routing goes out in Happ's routing header, base64-encoded, and none sends none"
+
+# How often the apps that read it fetch the subscription again, in hours.
+refresh() { headers "${url}" | sed -n 's/^profile-update-interval: //Ip'; }
+[ "$(refresh)" = 6 ] || die "a subscription asks for a refresh other than every 6 hours by default: $(refresh)"
+! sudo morzer config set subscription_refresh=25 >/dev/null 2>&1 || die "subscription_refresh=25 was taken"
+sudo morzer config set subscription_refresh=12 >/dev/null || die "could not set subscription_refresh"
+for _ in $(seq 30); do
+  got=$(refresh)
+  [ "${got}" = 12 ] && break
+  sleep 2
+done
+[ "${got}" = 12 ] || die "a subscription's Profile-Update-Interval does not follow subscription_refresh: ${got:-none}"
+sudo morzer config unset subscription_refresh >/dev/null || die "could not unset subscription_refresh"
+echo "${0##*/}: a subscription asks for a refresh every subscription_refresh hours, 6 by default"
 
 locked() { sudo morzer task run client-config --output -- --local-auth | sed -n '/^{$/,/^}$/p'; }
 first=$(locked)

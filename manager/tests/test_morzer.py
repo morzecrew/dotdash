@@ -28,11 +28,19 @@ CANARY = {"server": "www.example.net", "address": "203.0.113.5", "public_key": "
           "latency_ms": {"reality": 120}, "direct_ms": None}
 
 
+def scored(score) -> dict:
+    """SERVER with its exit scored so."""
+    return {**SERVER, "exit": {"ipv4": "203.0.113.7", "score": score}}
+
+
 def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     assert check("relay", RELAY) == (RELAY, "")
     assert check("server", SERVER) == (SERVER, "")
     exit_ = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}
     assert check("server", {**SERVER, "exit": exit_}) == ({**SERVER, "exit": exit_}, "")
+    full = {**exit_, "score": {"risk": 66, "type": "Hosting", "proxy": False, "vpn": True, "hosting": True}}
+    assert check("server", {**SERVER, "exit": full}) == ({**SERVER, "exit": full}, "")
+    assert check("server", {**SERVER, "exit": {**exit_, "score": {"vpn": False}}})[1] == "", "each field as known"
     f, why = check("canary", CANARY)
     assert why == "" and f == {k: v for k, v in CANARY.items() if v is not None}
     assert check("relay", {**RELAY, "kcp": None, "later": [1, {"x": True}]})[0] == {
@@ -61,6 +69,14 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     ("server", {**SERVER, "exit": "\U0001F1E9\U0001F1EA 203.0.113.7"}, "facts.exit holds whitespace"),
     ("server", {**SERVER, "exit": {"ipv4": "evil.example"}}, "exit.ipv4: String should match"),
     ("server", {**SERVER, "exit": {"ipv4": "203.0.113.7", "flag": "DE"}}, "exit.flag: String should match"),
+    ("server", scored("risk 66"), "facts.exit.score holds whitespace"),
+    ("server", scored([66]), "exit.score: Input should be"),
+    ("server", scored({"risk": 101}), "exit.score.risk: Input should be less"),
+    ("server", scored({"risk": "66"}), "exit.score.risk: Input should be a valid integer"),
+    ("server", scored({"risk": True}), "exit.score.risk: Input should be a valid integer"),
+    ("server", scored({"type": "Hosting\u2028evil"}), "facts.exit.score.type holds"),
+    ("server", scored({"type": "evil.example"}), "exit.score.type: String should match"),
+    ("server", scored({"vpn": "false"}), "exit.score.vpn: Input should be a valid boolean"),
     ("canary", {**CANARY, "paths": {"reality\x1b[2J": False}}, "facts.paths holds"),
     ("canary", {**CANARY, "paths": {"Reality,xhttp": False}}, "paths.Reality,xhttp.[key]"),
     ("canary", {**CANARY, "paths": {"reality": "true"}}, "paths.reality: Input should be a valid boolean"),

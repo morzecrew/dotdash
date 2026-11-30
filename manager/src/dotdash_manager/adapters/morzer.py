@@ -109,12 +109,26 @@ class TargetFacts(Facts):
     traffic: Traffic | None = None
 
 
+class ExitScore(BaseModel):
+    """What the server's exit_score_url, proxycheck.io's v3 API, said of its
+    exit, asked through its upstream, in proxycheck's own names: each field
+    as it was known."""
+    model_config = ConfigDict(strict=True)
+    risk: Annotated[int, Field(ge=0, le=100)] | None = None
+    # Residential, Business, Wireless, Hosting; a later word passes.
+    type: Annotated[str, Field(pattern=r"^[A-Za-z]{1,32}$")] | None = None
+    proxy: bool | None = None
+    vpn: bool | None = None
+    hosting: bool | None = None
+
+
 class Exit(BaseModel):
     """A server's upstream's exit, as its subscriptions' title shows it."""
     model_config = ConfigDict(strict=True)
     ipv4: Annotated[str, Field(pattern=r"^[0-9]{1,3}(\.[0-9]{1,3}){3}$")]
     # The country's flag: two regional indicator letters.
     flag: Annotated[str, Field(pattern="^[\U0001F1E6-\U0001F1FF]{2}$")] | None = None
+    score: ExitScore | None = None
 
 
 class ServerFacts(TargetFacts):

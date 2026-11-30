@@ -139,6 +139,10 @@ class Network(Strict):
     ipv6: Literal["allow", "block"] = "allow"
     # None leaves each server's own setting: a server released before direct refuses it.
     direct: bool | None = None
+    # How often devices fetch their subscription again, in hours: every
+    # server's subscription_refresh. None leaves each server's own: one
+    # released before it refuses it.
+    subscription_refresh: Annotated[int, Field(ge=1, le=24)] | None = None
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[Name] = []

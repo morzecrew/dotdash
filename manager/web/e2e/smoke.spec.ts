@@ -49,8 +49,11 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
 
         await page.getByRole('link', {name: 'Network', exact: true}).click()
         await page.getByLabel('Subscription URLs').click()
+        await page.getByLabel('How often devices refresh subscriptions').fill('12')
         await page.getByRole('button', {name: 'Save'}).click()
         await expect(page.getByText('Saved', {exact: true})).toBeVisible()
+        await page.reload()
+        await expect(page.getByLabel('How often devices refresh subscriptions')).toHaveValue('12')
 
         // A group and a device, to the draft; their links wait for Publish.
         await page.getByRole('link', {name: 'Devices'}).click()

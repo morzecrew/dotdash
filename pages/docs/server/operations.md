@@ -45,7 +45,7 @@ machine's own.
 
 | Bundle | An authority may set | It tells the authority (`facts`) |
 | --- | --- | --- |
-| server | `vless_clients`, the shared keys (`reality_key`, `vless_seed`, `reality_short_id`, `xhttp_path`, `kcp_seed`, `subscription_key`, `relay_seed`), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `pools`, `subscription`, `direct`, `reality_second_key` and its keys, `hello_split` | its domain and ports, its `name`, the REALITY public key, the VLESS encryption string, and the whole days left on the site's certificate (`cert_days`) |
+| server | `vless_clients`, the shared keys (`reality_key`, `vless_seed`, `reality_short_id`, `xhttp_path`, `kcp_seed`, `subscription_key`, `relay_seed`), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split` | its domain and ports, its `name`, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (`cert_days`), and with `subscription` its upstream's exit and [the exit's score](#the-exits-score) (`exit`) |
 | relay | `servers`, `via`, `ipv6`, `server_link`, `via_link`, `via_fingerprint`, `tunnel_group` | its `relay/1` line's fields, at [`entry_host`](../relay/reference.md), its `name` and `nonce`, each server group's state (`groups`), and under `own-site` `cert_days` |
 | canary | every `dotdash_*` | which paths and CDNs got through, and whether the internet answered, which the manager's burnt and blocked judgements read |
 | client | `subscription_url`, `proxy_password` | nothing |
@@ -54,6 +54,28 @@ The upstreams stay each server's own. A relay's facts carry the short id, and
 with `own-site` or `mkcp` the XHTTP path or the mKCP seed: the credentials
 its devices' links carry anyway. `sudo morzer task run facts --output` prints
 them.
+
+### The exit's score
+
+With `subscription` on, the `exit-title` service finds the upstream's exit
+every ten minutes, for the subscriptions' name. Then it asks
+`exit_score_url`, by default proxycheck.io's v3 API
+(`http://proxycheck.io/v3/<address>`), what it makes of that address: its
+risk, 0 to 100, its network's type (`Residential`, `Business`, `Wireless`,
+`Hosting`) and whether it is listed as a proxy, a VPN or hosting. The facts
+carry these under `exit.score`, which the manager's Topology shows beside
+the exit.
+
+- **Through the upstream.** The question leaves as devices' traffic does, so
+  the service sees only the exit asking about itself, with no key or account
+  that would tie one server to another. Nothing asks it from this machine's
+  own address, and the manager never asks it.
+- **How often.** At a new exit, and otherwise once a day, never twice within
+  an hour: a few questions a day, below the 100 a day an address gets with
+  no key, even behind an exit that changes at every check. One that fails
+  keeps the last answer, which the facts carry only while it is the exit's.
+- **Off.** `sudo morzer config set exit_score_url=none` asks nothing, and the
+  facts carry no score.
 
 ## Pin the exit IP
 

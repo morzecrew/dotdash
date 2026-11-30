@@ -227,9 +227,12 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             },
             "secrets": {"vless_clients": vless(g), **keys},
         }
-        # Only when the roster says: a server released before direct refuses it.
+        # Only when the roster says: a server released before direct or
+        # subscription_refresh refuses it.
         if net.direct is not None:
             doc["parameters"]["direct"] = str(net.direct).lower()
+        if net.subscription_refresh is not None:
+            doc["parameters"]["subscription_refresh"] = str(net.subscription_refresh)
         if net.cdn_extra is not None:
             doc["parameters"]["cdn_extra"] = "\n".join(f"{h} {json.dumps(x)}" for h, x in net.cdn_extra.items()) or "none"
         # The relays in the relays secret and, the same lines, in the parameter

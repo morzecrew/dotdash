@@ -138,6 +138,8 @@ services:
       DOMAIN: ${DOTDASH_DOMAIN:?install with --domain}
       CERT_ISSUER: ${DOTDASH_PARAM_CERT_ISSUER:-acme}
       COVER: ${DOTDASH_PARAM_COVER:-pages}
+      # Hours between devices' fetches of their subscription (Caddyfile).
+      SUBSCRIPTION_REFRESH: ${DOTDASH_PARAM_SUBSCRIPTION_REFRESH:-6}
       # No Multipath TCP on its ports: Go 1.24+ listens with it by default,
       # and on an unpatched kernel an IPv4 MPTCP listener is a remote root
       # (October 2026). Xray turned it off itself in 26.10.31; Caddy hasn't.
@@ -264,11 +266,11 @@ services:
       start_period: 30s
 
   # The subscriptions' title (tasks/exit-title.sh): this server's exit with its
-  # country's flag, for the apps that show one in place of the domain. It asks
-  # through Xray's title inbound, on a network of their own, so through the
-  # upstream as client traffic leaves; it holds no secret. Not in Xray's
-  # namespace: a re-created Xray would leave it in the old one, and the next
-  # restart of Xray would fail on it.
+  # country's flag, for the apps that show one in place of the domain, and the
+  # exit's score, for the facts. It asks through Xray's title inbounds, on a
+  # network of their own, so through the upstream as client traffic leaves; it
+  # holds no secret. Not in Xray's namespace: a re-created Xray would leave it
+  # in the old one, and the next restart of Xray would fail on it.
   exit-title:
     <<: *hardened
     image: ${DOTDASH_IMAGE_CADDY:?set by morzer}
@@ -279,9 +281,14 @@ services:
       SUBSCRIPTION: ${DOTDASH_PARAM_SUBSCRIPTION:-false}
       EXIT_IPV4_URL: ${DOTDASH_PARAM_EXIT_IPV4_URL:-http://api4.ipify.org}
       EXIT_INFO_URL: ${DOTDASH_PARAM_EXIT_INFO_URL:-http://ipinfo.io}
+      EXIT_SCORE_URL: ${DOTDASH_PARAM_EXIT_SCORE_URL:-http://proxycheck.io/v3}
     volumes:
       - ${DOTDASH_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - exit:/exit
+      # jq, for the exit's score: the jq image whole, at /jq.
+      - type: image
+        source: ${DOTDASH_IMAGE_JQ:?set by morzer}
+        target: /jq
 
   # One-shot behind a profile, started only by `morzer task run exit-check`.
   # It shares Xray's network namespace, so it reaches the probe inbound on

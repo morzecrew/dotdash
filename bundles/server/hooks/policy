@@ -68,7 +68,7 @@ jq() { # <filter> <file>: the filter's output, or why the file does not parse
 violations=$(jq '
   [.outbounds[]?.tag] as $tags
   | ([.inbounds[]?.tag] - ["reality", "xhttp", "xhttp-cdn", "xhttp-reality", "kcp", "hysteria2", "xdns", "probe",
-      "reality-second", "xhttp-reality-second", "title-ip", "title-info", "openflux"]) as $extra
+      "reality-second", "xhttp-reality-second", "title-ip", "title-info", "title-score", "openflux"]) as $extra
   | check($tags == ["upstream", "block", "sub"] or $tags == ["upstream", "block", "upstream6", "sub"];
       "the outbounds are \($tags), not upstream, block (and upstream6) and sub"),
     (.outbounds[] | select(.tag == "upstream6") |
@@ -112,14 +112,14 @@ violations=$(jq '
     (.inbounds[]? | select(.protocol == "hysteria") |
       check(.settings.users != null; "inbound \(.tag) accepts no user list")),
     # For exit-title: each a forward to one fixed host, never a proxy.
-    (.inbounds[]? | select(.tag | IN("title-ip", "title-info")) |
+    (.inbounds[]? | select(.tag | IN("title-ip", "title-info", "title-score")) |
       check(.protocol == "dokodemo-door" and (.settings.address | type) == "string" and .settings.address != ""
         and (.settings.followRedirect // false) == false and .settings.network == "tcp";
         "inbound \(.tag) is not a forward to one fixed host")),
     # For the OpenFlux exits: a SOCKS hop into this routing, never a forward.
     (.inbounds[]? | select(.tag == "openflux") |
       check(.protocol == "socks"; "inbound openflux is not a SOCKS hop into Xray'"'"'s routing")),
-    (.inbounds[]? | select(.protocol != "vless" and .protocol != "hysteria" and (.tag | IN("title-ip", "title-info", "openflux") | not)) |
+    (.inbounds[]? | select(.protocol != "vless" and .protocol != "hysteria" and (.tag | IN("title-ip", "title-info", "title-score", "openflux") | not)) |
       check(.listen == "127.0.0.1"; "inbound \(.tag) (\(.protocol)) listens beyond loopback")),
     (.inbounds[]? | select(.tag | endswith("-second")) |
       check(.listen == "127.0.0.1"; "inbound \(.tag), the second key'"'"'s, listens beyond loopback"))

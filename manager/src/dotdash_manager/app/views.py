@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
+from ..adapters.morzer import ExitScore
 from ..core import status
 from ..core.health import BURN_AFTER, fronts
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
@@ -330,6 +331,9 @@ class ServerNode(BaseModel):
     # flag and IPv4, from its facts: None until the server has found it, or
     # with subscriptions off.
     exit: str | None = None
+    # What exit_score_url said of that exit, as its facts carry it: None until
+    # the server has asked, or with exit_score_url none.
+    exit_score: ExitScore | None = None
 
 
 class Topology(BaseModel):
@@ -360,7 +364,7 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
     serves += [f"hy2 {f['hysteria2_port']}"] if "hysteria2_port" in f else []
     serves += [f"cdn {','.join(s.cdn_hosts)}"] if s.cdn_hosts else []
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
-                      serves=serves, burnt=burnt, exit=exit_of(f))
+                      serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"))
 
 
 def exit_of(f: dict) -> str | None:
@@ -436,6 +440,8 @@ class Shared(BaseModel):
     ipv6: Literal["allow", "block"]
     # None leaves each server's own: one released before it refuses it.
     direct: bool | None
+    # Hours between devices' fetches of their subscription; None as direct.
+    subscription_refresh: Annotated[int, Field(ge=1, le=24)] | None
     cdn_extra: dict[str, dict[str, Any]] | None
 
 
@@ -456,7 +462,8 @@ class NetworkView(NetworkEdit):
 
 def network(net: Aggregate) -> NetworkView:
     r, s = net.draft.roster, net.settings
-    return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct, cdn_extra=r.cdn_extra,
+    return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
+                       subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra,
                        auto_apply=s.auto_apply, valid_days=s.valid_days,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 

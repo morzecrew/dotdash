@@ -13,7 +13,8 @@
 # that fails keeps the last title and is asked again in 15 s: Xray, restarted
 # with this, may not listen yet. With the subscription parameter off, it asks
 # nothing. direct=false leaves it be: the exit is what any site shows a
-# device anyway, so the title gives away nothing more.
+# device anyway, so the title gives away nothing more. Then the exit's score
+# (below), for the facts alone.
 set -u
 [ "${SUBSCRIPTION:-false}" = true ] || exec sleep 2147483647
 ipv4_url=${EXIT_IPV4_URL:-http://api4.ipify.org}
@@ -36,6 +37,42 @@ flag() { # <country code>: its flag, the two regional indicator letters, in UTF-
 	printf "\\360\\237\\207\\$(printf %o $(($1 + 101)))\\360\\237\\207\\$(printf %o $(($2 + 101)))"
 }
 
+# The exit's score, for the facts (facts.sh): what exit_score_url,
+# proxycheck.io's v3 API with no key, says of the exit, asked <url>/<address>
+# through Xray's title-score inbound, so the service sees only the exit asking
+# about itself, with no key or account to link this server to another. Its
+# risk (0 to 100), its network's type and its proxy, vpn and hosting flags,
+# each as proxycheck names it and left out when missing or malformed, as JSON
+# in /exit/score.json, and the exit it is of, with when, in /exit/score.at.
+# Asked at a new exit and otherwise once a day, never twice within an hour, so
+# a server stays far below the 100 queries a day an address with no key gets,
+# even behind an exit that changes at every check. One that fails keeps the
+# last score, which the facts carry only while it is the exit's. none asks
+# nothing, and drops the last score.
+score_url=${EXIT_SCORE_URL:-http://proxycheck.io/v3}
+[ "$score_url" != none ] || rm -f /exit/score.json /exit/score.at
+# shellcheck disable=SC2016 # jq's variables
+picked='def one(f): [f][0];
+  .[$ip] | objects | .detections as $d
+  | {risk: one($d.risk | numbers | select(. >= 0 and . <= 100) | floor),
+     type: one(.network.type | strings | select(test("^[A-Za-z]{1,32}$"))),
+     proxy: one($d.proxy | booleans), vpn: one($d.vpn | booleans), hosting: one($d.hosting | booleans)}
+  | with_entries(select(.value != null)) | select(length > 0)'
+asked=0
+score() { # <address>: its score, when one is due
+	[ "$score_url" != none ] || return 0
+	now=$(date +%s)
+	of='' at=0
+	[ ! -s /exit/score.at ] || read -r of at </exit/score.at
+	if [ "$of" = "$1" ] && [ $((now - at)) -lt 86400 ]; then return 0; fi
+	[ $((now - asked)) -ge 3600 ] || return 0
+	asked=$now
+	json=$(get "$score_url" 10814 "/$1" | /jq/jq -ce --arg ip "$1" "$picked") || return 0
+	printf '%s' "$json" >/exit/score.json.new && mv /exit/score.json.new /exit/score.json &&
+		printf '%s %s' "$1" "$now" >/exit/score.at
+	echo "exit-title: score ${json}"
+}
+
 while :; do
 	wait=15
 	ip=$(get "$ipv4_url" 10812 | tr -d ' \r\n')
@@ -52,6 +89,7 @@ while :; do
 			printf '%s' "$title" >/exit/title.new && mv /exit/title.new /exit/title
 			echo "exit-title: ${title}"
 		fi
+		score "$ip"
 	fi
 	sleep "$wait"
 done

@@ -20,7 +20,7 @@ export type GraphEdge = {id: string; source: string; target: string; state: Edge
 export type Positioned = GraphNode & {x: number; y: number; width: number; height: number}
 
 const WIDTH: Record<GraphNode['kind'], number> = {relay: 250, group: 190, server: 250}
-/** The heights of a node's lines as TopologyPage draws them: its padding, a title, a line, one row of chips. */
+/** The heights of a node's lines as TopologyPage draws them: its padding, a title, a line, one row of chips or a badge. */
 const PAD = 18
 const GAP = 6
 const TITLE = 24
@@ -37,7 +37,8 @@ function heightOf(n: GraphNode): number {
               ? [
                     TITLE,
                     LINE,
-                    ...some(n.server.exit ? [1] : [], LINE),
+                    // The exit, with its score as tall as a chip.
+                    ...some(n.server.exit ? [1] : [], n.server.exit_score ? CHIPS : LINE),
                     ...some(n.server.serves, CHIPS),
                     ...some(n.watchedBy, LINE),
                 ]

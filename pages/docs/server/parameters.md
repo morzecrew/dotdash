@@ -35,9 +35,11 @@
 | `ipv6` | `allow` | `allow`: IPv6 leaves like the rest; `separate`: through the [`group=ipv6` lines](upstreams.md#ipv6) alone; `block`: no IPv6 destination leaves, names resolve to IPv4 only, so dual-stack sites still work (with `resolve=upstream`, the upstream resolves names itself) |
 | `dns_resolver` | `https://1.1.1.1/dns-query` | DoH server for `resolve=gateway`; `https://` only |
 | `subscription` | `false` | a subscription URL per device |
+| `subscription_refresh` | `6` | with `subscription`, how often devices fetch it again, in whole hours, 1 to 24 (`Profile-Update-Interval`, which Happ and Hiddify follow) |
 | `happ_routing` | `none` | with `subscription`, a routing profile in Happ's own JSON, sent with every subscription ([Happ's routing](devices.md#subscriptions)) |
 | `exit_ipv4_url` | `http://api4.ipify.org` | with `subscription`, what the subscription's name asks, through the upstreams every ten minutes, for the exit's IPv4 address: plain HTTP answering with the caller's address alone |
 | `exit_info_url` | `http://ipinfo.io` | with `subscription`, where the name asks `<url>/<address>/country` for the exit's country, whose flag goes before the address |
+| `exit_score_url` | `http://proxycheck.io/v3` | with `subscription`, where the server asks `<url>/<address>`, through the upstreams, for the [exit's score](operations.md#the-exits-score): proxycheck.io's v3 API, plain HTTP; `none` asks nothing |
 | `cert_issuer` | `acme` | `acme` (Let's Encrypt), `acme-dns` (Let's Encrypt over a DNS-01 check handed to acme-dns, for a [wildcard](certificates.md) that keeps the name out of certificate logs) or `internal` (offline machines) |
 | `cover` | `pages` | what the [cover site](cover-site.md) serves past your own files in `/srv/dotdash`: `pages`, the bundled page, or your app's URL, such as `http://cover-app:8080` on the network `dotdash_edge` or `http://host.docker.internal:8080` for one published on the host |
 | `servers` | `self` | servers sharing these keys, comma-separated |
