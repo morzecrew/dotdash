@@ -95,7 +95,8 @@ export function AppShell() {
     return (
         <SidebarProvider>
             <Sidebar collapsible='icon'>
-                <SidebarHeader>
+                {/* Collapsed, the rail is narrower than the mark and the trigger side by side: one above the other. */}
+                <SidebarHeader className='in-data-[state=collapsed]:flex-col'>
                     <Logo version={version} />
                     <SidebarTrigger className='mz-sidebar-push' />
                 </SidebarHeader>
@@ -127,7 +128,8 @@ export function AppShell() {
                         </SidebarGroup>
                     </nav>
                 </SidebarContent>
-                <SidebarFooter>
+                {/* No inset of its own, so its items line up with the menu's above. */}
+                <SidebarFooter className='px-0'>
                     <SidebarMenu>
                         <SidebarMenuItem>
                             <SidebarMenuButton

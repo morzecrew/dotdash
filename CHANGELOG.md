@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manager sent a server's relays in the `relays` parameter as well as the secret whatever its release, so a server of 0.21 or later taken over showed the parameter added, and read it in the secret's place. Only a server of 0.20, or one of a release not known yet, gets it now.
+
+- The manager's Topology drew nothing until the first Publish. It draws the draft's machines until then, and says so.
+
 - A manager's ticket for a machine with no credential of its own warned that the manager's would go into its script, but carried none: on an `s3://` bucket the takeover or install stopped with "the backup target … does not answer". It carries the manager's now.
 
 ## [0.22.0] - 2026-11-30

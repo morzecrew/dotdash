@@ -262,7 +262,7 @@ export function TopologyPage() {
             <PageHeader
                 as='h1'
                 title={t.title}
-                description={t.description}
+                description={topology.draft ? `${t.description} ${t.draft}` : t.description}
             />
             {empty ? (
                 <Card>
