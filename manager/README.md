@@ -1,11 +1,14 @@
 # dotdash-manager
 
-Runs a dotdash network from one roster through morzer's desired state: server
-groups, each with its own keys, devices and exit, and the relays that carry
-each device to its own group. How to set it up and use it, groups included:
-[pages/docs/manager.md](../pages/docs/manager.md#server-groups).
+Runs a dotdash network from a local service: server groups with their own
+keys, devices and exits, and the relays that carry each device to its group.
+The service is being rebuilt. For now it sets up, locks and unlocks the store
+where it keeps the network sealed under your passphrase.
 
 ```sh
-uv run --locked pytest          # the tests
-uv run dotdash-manager --help
+uv run --locked pytest                          # the tests
+uv run dotdash-manager serve --data ./data      # then browse to http://localhost:8470
 ```
+
+On its first start, the service prints a one-time setup code to its log. It
+listens on 127.0.0.1 only, and answers requests for `localhost:8470` only.
