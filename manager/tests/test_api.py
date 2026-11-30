@@ -27,12 +27,12 @@ class Idle:
     rows = published = lambda self: {}
 
 
-def started(data, port=8470) -> TestClient:
+def started(data, port=8470, web=None) -> TestClient:
     """The service started on data, as a browser at http://localhost:<port> reaches it.
     The scheme is https only for httpx's cookie jar, which sends Secure cookies over
     https alone; browsers send them to http://localhost too."""
     data.mkdir(parents=True, exist_ok=True)
-    app = create_app(data, port)
+    app = create_app(data, port, web)
     app.state.observer.morzer = Idle()
     return TestClient(app, base_url=f"https://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
 
@@ -104,6 +104,26 @@ def test_the_read_routes_answer_once_unlocked_and_the_loop_starts_with_them(tmp_
         assert c.app.state.observer.control.running, "and from every unlock"
         for path in "/api/machines", "/api/machines/a1", "/api/topology":
             assert c.get(path).status_code == 401, f"{path}: unlocked, but no session"
+
+
+def test_the_web_ui_is_served_at_the_root_and_its_routes_reload(tmp_path, tmp_path_factory):
+    web = tmp_path_factory.mktemp("web")
+    (web / "assets").mkdir()
+    (web / "index.html").write_text("<!doctype html><title>ui</title>")
+    (web / "assets" / "app.js").write_text("export {}")
+    with started(tmp_path, web=web) as c:
+        for path in "/", "/machines", "/settings/login":
+            r = c.get(path)
+            assert r.status_code == 200 and "<title>ui</title>" in r.text, path
+            assert "frame-ancestors 'none'" in r.headers["content-security-policy"], path
+        assert c.get("/").headers["cache-control"] == c.get("/machines").headers["cache-control"] == "no-cache"
+        r = c.get("/assets/app.js")
+        assert r.text == "export {}" and "cache-control" not in r.headers
+        assert c.get("/", headers={"host": "evil.example"}).status_code == 421
+        assert c.get("/api/nope").status_code == 503, "the API's routes are the API's, locked or not"
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        r = c.get("/api/nope")
+        assert r.status_code == 404 and "<title>" not in r.text
 
 
 def test_no_read_route_returns_a_secret(tmp_path):

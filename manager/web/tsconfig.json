@@ -1,0 +1,26 @@
+{
+    "include": ["src", "e2e", "*.config.ts"],
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "jsx": "react-jsx",
+        // One program for the app, its tests and the Node-side configs.
+        "types": ["vite/client", "node"],
+        "noEmit": true,
+        "verbatimModuleSyntax": true,
+        "skipLibCheck": true,
+
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "noUncheckedSideEffectImports": true,
+
+        "paths": {
+            "@/*": ["./src/*"]
+        }
+    }
+}
