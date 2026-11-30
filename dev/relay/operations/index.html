@@ -2770,9 +2770,10 @@ arrives and their links hang. Check it as that page does, and set the MTU:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>
 </code></pre></div>
 <p><code>dotdash-relay_default</code>, Xray's, and under <code>own-site</code> <code>dotdash-relay_edge</code>,
-Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down,
-and fails while a container of another project is on one, such as a cover
-app: disconnect it first, as that page shows. Host MSS clamping is the
+Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
+while a container of another project is on one, such as a cover app, it
+fails and may leave Xray and Caddy stopped: disconnect it first, as that page
+shows. Host MSS clamping is the
 alternative there too, and Hysteria2 and mKCP keep their floors.</p>
 <h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
 <p>As for the server: <code>sudo morzer self-update</code> when a release needs a newer
