@@ -156,7 +156,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a08229ff075845cbc1e68b156192ee6f6667d9dec9980537d4d13b9bc28e1f8f
   # The openflux profile's client (platform-images, images/openflux).
-  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:5837e2efbf7212d87b32026dccaed3bd780bec782117a4dbe3cf4ba19ae26ec2
+  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:90140d0d5472bdbd604ff231ee8614b6e8a51c82e444719eb82da838143de45b
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # device's subscription, the password of its local proxy, and its OpenFlux
