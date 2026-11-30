@@ -319,9 +319,10 @@ sudo morzer config set network_mtu=1450
 ```
 
 `dotdash-relay_default`, Xray's, and under `own-site` `dotdash-relay_edge`,
-Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down,
-and fails while a container of another project is on one, such as a cover
-app: disconnect it first, as that page shows. Host MSS clamping is the
+Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
+while a container of another project is on one, such as a cover app, it
+fails and may leave Xray and Caddy stopped: disconnect it first, as that page
+shows. Host MSS clamping is the
 alternative there too, and Hysteria2 and mKCP keep their floors.
 
 ## Updates
