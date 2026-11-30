@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Breaking: the manager is a local service with a web UI on `localhost:8470`, run from `bundles/manager` or the `ghcr.io/morzecrew/dotdash-manager` image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and `network.toml` are gone: set it up anew.
+- Breaking: the manager is a local service with a web UI on `localhost:8470`, run from `bundles/manager` or the `ghcr.io/morzecrew/dotdash/images/manager` image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and `network.toml` are gone: set it up anew.
 
 - A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.
 
