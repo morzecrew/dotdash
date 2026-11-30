@@ -2,8 +2,8 @@
 # names; its web UI's gates: lint, types, unit tests, API types current with
 # the service's OpenAPI, the build, and a browser smoke against the real
 # service; its image (manager/Dockerfile), built and run as the bundle's
-# compose file runs it; and that image taking over a real server in a rig on a
-# GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
+# compose file runs it; and that image taking over a real relay and server in a
+# rig on a GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
 # rehearsal, as for the benchmark: the published :main with the smoke hooks'
 # stand-in upstream and target, and this tree's server bundle on top. Nothing
 # here publishes: manager-release.yml does, on a release tag.
@@ -155,12 +155,19 @@ jobs:
           name: manager-image
           path: ${{ runner.temp }}
 
-      # The image the image job built runs in the rig, beside the server.
-      - name: The service takes the server over
+      # The image the image job built runs in the rig, beside the server and a
+      # relay of the published :main, which the e2e installs there by hand.
+      - name: The service takes the relay and the server over
+        env:
+          DEV_PUBKEY: ${{ vars.MINISIGN_DEV_PUBKEY }}
         run: |
           zstd -dc "${RUNNER_TEMP}/image.tar.zst" | bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal docker load
+          oras pull ghcr.io/morzecrew/dotdash/relay:main -o "${RUNNER_TEMP}/relay" >/dev/null
+          archives=("${RUNNER_TEMP}"/relay/*.tar.zst)
+          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal "${archives[0]}" /rig/relay.tar.zst
           bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/manager/e2e.sh /rig/e2e.sh
-          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal bash /rig/e2e.sh
+          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal \
+            env RELAY_ARCHIVE=/rig/relay.tar.zst DEV_PUBKEY="${DEV_PUBKEY}" bash /rig/e2e.sh
 
       - name: Remove the rig
         if: always()
