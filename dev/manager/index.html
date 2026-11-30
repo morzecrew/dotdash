@@ -2736,7 +2736,9 @@ relay from devices' links.</p>
 <h2 id="start-a-fresh-network">Start a fresh network<a class="headerlink" href="#start-a-fresh-network" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>A group</strong>, under Devices: a name, its keys made at once.</li>
-<li><strong>Devices</strong>, each in its group.</li>
+<li><strong>Devices</strong>, each in its group. A name need be free in its group alone:
+   two groups may each have a <code>phone</code>, which the manager tells apart as
+   <code>phone@&lt;group&gt;</code>, the way relays do.</li>
 <li><strong>Machines</strong>, each with its kind, its settings and its own bucket
    credential, then its install ticket:<ul>
 <li><strong>a server</strong>: its domain, and its upstreams, one per line, which go into
