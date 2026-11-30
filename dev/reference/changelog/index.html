@@ -1985,7 +1985,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0220-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.22.0] - 2026-11-30
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.22.0] - 2026-11-30">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3183,7 +3194,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0220-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.22.0] - 2026-11-30
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.22.0] - 2026-11-30">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -4399,6 +4421,7 @@
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="0220-2026-11-30">[0.22.0] - 2026-11-30<a class="headerlink" href="#0220-2026-11-30" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
@@ -4417,10 +4440,13 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
-<p>Breaking: the manager is a local service with a web UI on <code>localhost:8470</code>, run from <code>bundles/manager</code> or the <code>ghcr.io/morzecrew/dotdash-manager</code> image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and <code>network.toml</code> are gone: set it up anew.</p>
+<p>Breaking: the manager is a local service with a web UI on <code>localhost:8470</code>, run from <code>bundles/manager</code> or the <code>ghcr.io/morzecrew/dotdash/images/manager</code> image, that keeps the network sealed under a passphrase and takes machines over by one-time tickets. Its CLI and <code>network.toml</code> are gone: set it up anew.</p>
 </li>
 <li>
 <p>A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.</p>
+</li>
+<li>
+<p>Breaking for a canary with the <code>hysteria2</code> profile: it logs in with a new secret, <code>dotdash_hysteria2_auth</code>, the password <code>canary-config</code> prints for it, no longer with <code>dotdash_id</code>, which servers and relays of 0.22 refuse there. Without it the canary fails its health check, so take the profile off for the update.</p>
 </li>
 <li>
 <p>A relay's Xray logs at the <code>log_level</code> parameter's level, <code>error</code> unless set, as a server's does; it was fixed at <code>warning</code>, which writes more to the relay's disk.</p>
