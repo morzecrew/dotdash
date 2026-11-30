@@ -17,21 +17,28 @@ import {
     FieldHint,
     Input,
     Label,
+    Sheet,
+    SheetBody,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
     toast,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Plus} from 'lucide-react'
+import {Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {groupsQuery} from '@/features/devices/api'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
-import {Confirm} from '@/shared/ui/Confirm'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, type Machine, type Settings} from './api'
+import {Fields, Row} from './badges'
 import {blank, MachineForm, type Choices, type Kind} from './MachineForm'
 
 const m = en.machine
@@ -49,7 +56,7 @@ export function useChoices(except?: string): Choices {
 }
 
 /** Refreshes what a machine edit changes: the draft's reads and the machines. */
-async function machinesChanged(queryClient: ReturnType<typeof useQueryClient>) {
+export async function machinesChanged(queryClient: ReturnType<typeof useQueryClient>) {
     await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
 }
 
@@ -155,79 +162,174 @@ export function AddMachineDialog() {
     )
 }
 
-/** A machine's settings and own credential, edited in the draft; and Remove. */
-export function MachineSettingsCard({machine}: {machine: Machine}) {
+const s = en.machines.settingNames
+/** A setting left unset, by what the service makes of it. */
+const UNSET: Record<string, string> = {
+    group: f.groupAuto,
+    groups: en.machines.every,
+    tunnel_group: f.tunnelGroupAuto,
+    ipv6: f.ipv6Network,
+}
+
+function shown(key: string, value: unknown): string {
+    if (typeof value === 'boolean') return value ? en.machines.yes : en.machines.no
+    if (Array.isArray(value)) return value.length ? value.join(', ') : (UNSET[key] ?? en.machines.none)
+    return value == null || value === '' ? (UNSET[key] ?? en.machines.none) : String(value)
+}
+
+/** A machine's settings as the draft has them, read; Edit settings opens them in a sheet. */
+export function SettingsCard({machine}: {machine: Machine}) {
+    const [open, setOpen] = useState(false)
+    const {kind, ...values} = machine.settings
+    const vias = 'via' in values && values.via?.length
+    const rows = Object.entries(values).filter(([k]) => vias || !k.startsWith('via_'))
+    return (
+        <Card className='lg:col-span-2'>
+            <CardHeader>
+                <CardTitle
+                    role='heading'
+                    aria-level={2}
+                >
+                    {m.settings}
+                </CardTitle>
+                <CardDescription>{m.settingsDescription}</CardDescription>
+                {kind !== 'client' && (
+                    <CardAction>
+                        <Button
+                            variant='secondary'
+                            size='sm'
+                            onClick={() => setOpen(true)}
+                        >
+                            <Pencil />
+                            {m.editSettings}
+                        </Button>
+                    </CardAction>
+                )}
+            </CardHeader>
+            <CardContent>
+                <Fields wide>
+                    {rows.map(([k, v]) => (
+                        <Row
+                            key={k}
+                            label={s[k] ?? k}
+                        >
+                            {shown(k, v)}
+                        </Row>
+                    ))}
+                    <Row label={s.credentials ?? f.credentials}>
+                        {machine.own_credentials ? en.machines.yes : en.machines.no}
+                    </Row>
+                </Fields>
+            </CardContent>
+            <EditSettings
+                machine={machine}
+                open={open}
+                onOpenChange={setOpen}
+            />
+        </Card>
+    )
+}
+
+/** A machine's settings and own credential, edited into the draft. Mounted while open, so each edit starts afresh. */
+function EditSettings({
+    machine,
+    open,
+    onOpenChange,
+}: {
+    machine: Machine
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}) {
+    return (
+        <Sheet
+            open={open}
+            onOpenChange={onOpenChange}
+        >
+            <SheetContent size='lg'>
+                <SheetHeader>
+                    <SheetTitle>{m.editTitle(machine.name)}</SheetTitle>
+                    <SheetDescription>{m.settingsDescription}</SheetDescription>
+                </SheetHeader>
+                {open && (
+                    <EditForm
+                        machine={machine}
+                        onDone={() => onOpenChange(false)}
+                    />
+                )}
+            </SheetContent>
+        </Sheet>
+    )
+}
+
+function EditForm({machine, onDone}: {machine: Machine; onDone: () => void}) {
     const [edited, setEdited] = useState<Settings | null>(null)
     const [credentials, setCredentials] = useState('')
     const choices = useChoices(machine.name)
     const queryClient = useQueryClient()
-    const navigate = useNavigate()
     const save = useMutation({
         mutationFn: (body: {settings?: Settings; credentials?: string}) => editMachine(machine.name, body),
         onSuccess: async () => {
             await machinesChanged(queryClient)
-            setEdited(null)
-            setCredentials('')
             toast({title: m.saved, tone: 'success'})
-        },
-    })
-    const remove = useMutation({
-        mutationFn: () => removeMachine(machine.name),
-        onSuccess: async () => {
-            await machinesChanged(queryClient)
-            toast({title: m.removed(machine.name)})
-            await navigate({to: '/machines'})
+            onDone()
         },
     })
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{m.settings}</CardTitle>
-                <CardDescription>{m.settingsDescription}</CardDescription>
-                <CardAction>
-                    <Confirm
-                        title={m.removeTitle(machine.name)}
-                        description={m.removeDescription}
-                        action={m.remove}
-                        onConfirm={() => remove.mutate()}
-                    />
-                </CardAction>
-            </CardHeader>
-            <CardContent>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
-                    }}
+        <form
+            className='contents'
+            onSubmit={(e) => {
+                e.preventDefault()
+                save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
+            }}
+        >
+            <SheetBody className='flex flex-col gap-5'>
+                <MachineForm
+                    value={edited ?? machine.settings}
+                    onChange={setEdited}
+                    choices={choices}
+                />
+                <CredentialField
+                    label={f.credentials}
+                    hint={f.credentialsHint}
+                    kept={machine.own_credentials}
+                    keptHint={f.credentialsKept}
+                    value={credentials}
+                    onChange={setCredentials}
+                    onDrop={() => save.mutate({credentials: ''})}
+                    dropLabel={f.dropCredentials}
+                />
+                <FormError error={save.error} />
+            </SheetBody>
+            <SheetFooter>
+                <Button
+                    type='button'
+                    variant='ghost'
+                    onClick={onDone}
                 >
-                    <MachineForm
-                        value={edited ?? machine.settings}
-                        onChange={setEdited}
-                        choices={choices}
-                    />
-                    <CredentialField
-                        label={f.credentials}
-                        hint={f.credentialsHint}
-                        kept={machine.own_credentials}
-                        keptHint={f.credentialsKept}
-                        value={credentials}
-                        onChange={setCredentials}
-                        onDrop={() => save.mutate({credentials: ''})}
-                        dropLabel={f.dropCredentials}
-                    />
-                    <FormError error={save.error ?? remove.error} />
-                    <div>
-                        <Button
-                            type='submit'
-                            disabled={!edited && !credentials}
-                            loading={save.isPending}
-                        >
-                            {en.common.save}
-                        </Button>
-                    </div>
-                </form>
-            </CardContent>
-        </Card>
+                    {en.common.cancel}
+                </Button>
+                <Button
+                    type='submit'
+                    disabled={!edited && !credentials}
+                    loading={save.isPending}
+                >
+                    {en.common.save}
+                </Button>
+            </SheetFooter>
+        </form>
     )
+}
+
+/** Remove from the draft, then back to the list. */
+export function useRemove(name: string) {
+    const queryClient = useQueryClient()
+    const navigate = useNavigate()
+    return useMutation({
+        mutationFn: () => removeMachine(name),
+        onSuccess: async () => {
+            await navigate({to: '/machines'})
+            await machinesChanged(queryClient)
+            toast({title: m.removed(name)})
+        },
+    })
 }

@@ -34,7 +34,13 @@ function heightOf(n: GraphNode): number {
         n.kind === 'group'
             ? [LINE, TITLE]
             : n.kind === 'server'
-              ? [TITLE, LINE, ...some(n.server.serves, CHIPS), ...some(n.watchedBy, LINE)]
+              ? [
+                    TITLE,
+                    LINE,
+                    ...some(n.server.exit ? [1] : [], LINE),
+                    ...some(n.server.serves, CHIPS),
+                    ...some(n.watchedBy, LINE),
+                ]
               : [
                     TITLE,
                     LINE,

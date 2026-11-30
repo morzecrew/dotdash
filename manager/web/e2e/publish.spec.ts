@@ -12,6 +12,23 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('link', {name: 'Machines', exact: true}).click()
         for (const name of ['a1', 'r1', 'r2', 'c1'])
             await expect(page.getByRole('link', {name, exact: true})).toBeVisible()
+        // A tab per kind, and a search by name.
+        await page.getByRole('tab', {name: /Relays/}).click()
+        await expect(page.getByRole('link', {name: 'r1', exact: true})).toBeVisible()
+        await expect(page.getByRole('link', {name: 'a1', exact: true})).toBeHidden()
+        await page.getByRole('searchbox', {name: 'Search by name'}).fill('r2')
+        await expect(page.getByRole('link', {name: 'r1', exact: true})).toBeHidden()
+        await page.getByRole('link', {name: 'r2', exact: true}).click()
+        // Read by default; each ticket behind its own dialog.
+        await expect(page.getByRole('heading', {name: 'Relay'})).toBeVisible()
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: 'Install…'}).click()
+        const install = page.getByRole('dialog', {name: 'Install r2'})
+        await expect(install.getByText('On a machine installed already, it only joins')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', {name: 'Edit settings'}).click()
+        await expect(page.getByRole('dialog', {name: 'Settings of r2'}).getByText('Groups it carries')).toBeVisible()
+        await page.keyboard.press('Escape')
 
         await page.getByRole('link', {name: 'Devices'}).click()
         await expect(page.getByRole('row', {name: /phone/}).getByText('Live')).toBeVisible()
@@ -25,9 +42,10 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(page.getByRole('cell', {name: 'vless_clients'}).first()).toBeVisible()
         await page.getByRole('button', {name: 'Publish'}).click()
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
-        const published = page.getByRole('alert').filter({hasText: 'Published'})
-        await expect(published).toContainText('Applied by 0 of 4')
-        await expect(published).toContainText('a1: document 101')
+        // Each machine picks it up within its sync interval: waiting until its row says it applied it.
+        await expect(page.getByText('Picked up by 0 of 4')).toBeVisible()
+        await expect(page.getByText('waiting for a1 to pick it up')).toBeVisible()
+        await expect(page.getByText('document 101')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Nothing to publish'})).toBeDisabled()
 
         await page.getByRole('link', {name: 'Devices'}).click()

@@ -10,8 +10,9 @@ links.
 It never logs in to a machine, and nothing on a machine reaches it. Each
 machine follows it through morzer's
 [desired state](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/):
-it pulls a signed, encrypted document from a bucket every 15 minutes and
-publishes its [facts](server/operations.md#managed-from-elsewhere) there.
+it pulls a signed, encrypted document from a bucket within its sync interval
+(15 min by default; `sudo morzer config set sync.interval=2m`) and publishes
+its [facts](server/operations.md#managed-from-elsewhere) there.
 
 ```text
 the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine
@@ -128,7 +129,10 @@ still guards against a seized machine deleting its own.
 ## Tickets
 
 Every machine is taken over, installed or released by a one-time ticket,
-which the manager shows as a one-liner for your terminal:
+which the manager shows as a one-liner for your terminal. On a machine's page
+each is an action of its own, behind a dialog that says what it does: Install
+alone asks for a domain and upstreams, Take over again reads the machine anew,
+and Release asks once more.
 
 ```sh
 curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- http://localhost:8470/api/t/<ticket>
@@ -245,8 +249,13 @@ document each was sent. Nothing secret shows: keys as 8-character
 fingerprints, `vless_clients` by device, `relays`, `servers` and `via` by
 relay or group, the rest as old → new. **Publish** asks for a fresh sign-in,
 sends exactly what Apply showed, and is refused when the draft or the facts
-moved since. Each machine pulls its document within 15 minutes and applies it,
-or refuses it and says why, on Machines.
+moved since. Each machine pulls its document within its sync interval (15 min
+by default; `sudo morzer config set sync.interval=2m`) and applies it, or
+refuses it and says why. Apply then shows each machine waiting to pick its
+document up, and the manager reads their rows every 30 seconds until each says
+it applied or refused it, for 10 minutes at most. No document sets the
+interval: it stays the machine's own. On a machine, `sudo morzer sync now`
+fetches and applies its document at once.
 
 While the manager runs unlocked, every 10 minutes it reads each machine's
 facts and fleet row and judges what the canaries found. Then it:

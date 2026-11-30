@@ -10,5 +10,6 @@ describe('ago', () => {
         expect(ago(now - 7200, now)).toBe('2 hours ago')
         expect(ago(now + 29 * 86400, now)).toBe('in 29 days')
         expect(ago(now, now)).toBe('now')
+        expect(ago(now - 180, now, true)).toBe('3m ago')
     })
 })

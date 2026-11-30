@@ -6,9 +6,14 @@ import {
     Button,
     Card,
     CardAction,
+    CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+    Spinner,
     PageHeader,
     Stat,
     StatGroup,
@@ -23,11 +28,13 @@ import {
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {KeyRound, RefreshCw, Send, Undo2} from 'lucide-react'
+import {ChevronDown, CircleAlert, CircleCheck, CircleX, KeyRound, RefreshCw, Send, Undo2} from 'lucide-react'
 import {useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {machinesQuery} from '@/features/machines/api'
+import {machinesQuery, type Machine} from '@/features/machines/api'
+import {pollsEvery} from '@/features/machines/health'
+import {Command, SYNC_NOW} from '@/features/machines/Tickets'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {isCode} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
@@ -47,6 +54,8 @@ const STATE_TONE: Record<MachineChanges['state'], Tone | undefined> = {
 }
 const KIND_TONE: Record<string, Tone> = {added: 'success', removed: 'danger', changed: 'warning'}
 const SENDS = new Set<MachineChanges['state']>(['first', 'changed'])
+/** What Apply shows a card for: a document to send, one waiting for facts, a machine leaving. The rest is one line. */
+const SHOWN = new Set<MachineChanges['state']>(['first', 'changed', 'waiting', 'removed'])
 
 export function ApplyPage() {
     const preview = useSuspenseQuery(applyQuery).data
@@ -57,7 +66,7 @@ export function ApplyPage() {
     const [needsKit, setNeedsKit] = useState(false)
 
     const send = preview.machines.filter((m) => SENDS.has(m.state))
-    const quiet = preview.machines.filter((m) => !SENDS.has(m.state) && m.state !== 'waiting')
+    const quiet = preview.machines.filter((m) => !SHOWN.has(m.state))
     const kitMissing = network.recovery === null || needsKit
     const canPublish = preview.blocked.length === 0 && (preview.edited || send.length > 0)
 
@@ -159,7 +168,7 @@ export function ApplyPage() {
                 }
             />
 
-            {sent && <Published sent={sent} />}
+            {sent && <PickUp sent={sent} />}
 
             {preview.blocked.length > 0 && (
                 <Alert tone='danger'>
@@ -228,29 +237,14 @@ export function ApplyPage() {
 
             {preview.machines.length === 0 && <p className='text-sm text-(--mz-text-dim)'>{t.none}</p>}
             {preview.machines
-                .filter((m) => SENDS.has(m.state) || m.state === 'waiting')
+                .filter((m) => SHOWN.has(m.state))
                 .map((m) => (
                     <MachineCard
                         key={m.name}
                         machine={m}
                     />
                 ))}
-            {quiet.length > 0 && (
-                <Card>
-                    <div className='flex flex-wrap items-center gap-2 text-sm'>
-                        {quiet.map((m) => (
-                            <Badge
-                                key={m.name}
-                                variant='soft'
-                                tone={STATE_TONE[m.state]}
-                                title={t.states[m.state]}
-                            >
-                                {m.name} · {t.states[m.state]}
-                            </Badge>
-                        ))}
-                    </div>
-                </Card>
-            )}
+            {quiet.length > 0 && <Quiet machines={quiet} />}
         </div>
     )
 }
@@ -274,7 +268,7 @@ function MachineCard({machine: m}: {machine: MachineChanges}) {
     const c = t.columns
     return (
         <Card className='p-0'>
-            <CardHeader className='px-5 pt-5'>
+            <CardHeader className={`px-5 pt-5 ${m.changes?.length ? '' : 'pb-5'}`}>
                 <CardTitle className='flex items-center gap-2'>
                     {m.name}
                     <span className='text-xs font-normal text-(--mz-text-dim)'>{m.kind}</span>
@@ -333,36 +327,131 @@ function MachineCard({machine: m}: {machine: MachineChanges}) {
     )
 }
 
-/** What Publish sent, then how many have applied it, as their fleet rows say, every 30 s. */
-function Published({sent}: {sent: Sent[]}) {
-    const machines = useQuery({...machinesQuery, refetchInterval: 30_000}).data ?? []
-    const ok = sent.filter((s) => s.serial != null)
-    const applied = ok.filter((s) =>
-        machines.some((m) => m.name === s.name && m.document.startsWith(`applied ${s.serial}`)),
-    ).length
+/** The machines with nothing to send, as one line that opens on their names: unchanged, not joined. */
+function Quiet({machines}: {machines: MachineChanges[]}) {
+    const states = [...new Set(machines.map((m) => m.state))]
+    const counts = states.map((state) =>
+        t.quietCount(machines.filter((m) => m.state === state).length, t.states[state] ?? state),
+    )
     return (
-        <Alert
-            tone='success'
-            live
-        >
-            <AlertTitle className='flex flex-wrap items-center gap-2'>
-                {t.published}
-                {ok.length > 0 && <Badge variant='soft'>{t.appliedBy(applied, ok.length)}</Badge>}
-            </AlertTitle>
-            <AlertDescription>
-                {sent.length === 0 ? (
-                    t.noMachinesSent
-                ) : (
-                    <ul className='flex flex-col gap-0.5'>
+        <Collapsible>
+            <CollapsibleTrigger asChild>
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    className='group w-fit text-(--mz-text-dim)'
+                >
+                    <ChevronDown className='transition-transform group-data-[state=open]:rotate-180' />
+                    {t.quiet(counts)}
+                </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className='flex flex-wrap gap-2 pt-2'>
+                {machines.map((m) => (
+                    <Badge
+                        key={m.name}
+                        variant='soft'
+                        tone={STATE_TONE[m.state]}
+                    >
+                        {m.name} · {t.states[m.state]}
+                    </Badge>
+                ))}
+            </CollapsibleContent>
+        </Collapsible>
+    )
+}
+
+type Took = 'applied' | 'refused' | 'waiting'
+
+/** Whether a machine's row says it took the document of serial: applied, refused, or not yet. */
+function took(m: Machine | undefined, serial: number): Took {
+    if ((m?.sync?.applied?.serial ?? 0) >= serial) return 'applied'
+    if ((m?.sync?.refused?.serial ?? 0) >= serial) return 'refused'
+    return 'waiting'
+}
+
+/**
+ * What Publish sent, then each machine picking it up as its row comes in. The manager reads their rows every 30 s
+ * for 10 minutes after a Publish, so this polls the machines more often meanwhile.
+ */
+function PickUp({sent}: {sent: Sent[]}) {
+    const machines = useQuery({...machinesQuery, refetchInterval: 10_000}).data ?? []
+    const by = new Map(machines.map((m) => [m.name, m]))
+    const ok = sent.filter((s) => s.serial != null)
+    const done = ok.filter((s) => took(by.get(s.name), s.serial ?? 0) !== 'waiting').length
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className='flex flex-wrap items-center gap-2'>
+                    <CircleCheck className='size-4 text-(--mz-success-text)' />
+                    {t.published}
+                    {ok.length > 0 && (
+                        <Badge
+                            variant='soft'
+                            tone={done === ok.length ? 'success' : 'warning'}
+                        >
+                            {t.pickedUpBy(done, ok.length)}
+                        </Badge>
+                    )}
+                </CardTitle>
+                <CardDescription>{sent.length === 0 ? t.noMachinesSent : t.pickup}</CardDescription>
+            </CardHeader>
+            {sent.length > 0 && (
+                <CardContent className='flex flex-col gap-4'>
+                    <ul
+                        aria-live='polite'
+                        className='flex flex-col divide-y divide-(--mz-border) text-sm'
+                    >
                         {sent.map((s) => (
-                            <li key={s.name}>
-                                <span className='font-medium'>{s.name}</span>:{' '}
-                                {s.serial != null ? t.serial(s.serial) : `${t.failed}: ${s.error}`}
-                            </li>
+                            <PickUpRow
+                                key={s.name}
+                                sent={s}
+                                machine={by.get(s.name)}
+                            />
                         ))}
                     </ul>
-                )}
-            </AlertDescription>
-        </Alert>
+                    {done < ok.length && (
+                        <div className='flex flex-col gap-1.5'>
+                            <span className='text-xs text-(--mz-text-dim)'>{t.pickupNow}</span>
+                            <Command text={SYNC_NOW} />
+                        </div>
+                    )}
+                </CardContent>
+            )}
+        </Card>
+    )
+}
+
+function PickUpRow({sent: s, machine}: {sent: Sent; machine?: Machine}) {
+    const state = s.serial != null ? took(machine, s.serial) : null
+    const why = machine?.sync?.refused?.why ?? machine?.sync?.refused?.step ?? ''
+    return (
+        <li className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'>
+            {state === 'applied' && <CircleCheck className='size-4 text-(--mz-success-text)' />}
+            {state === 'refused' && <CircleX className='size-4 text-(--mz-danger-text)' />}
+            {state === 'waiting' && <Spinner label={null} />}
+            {state === null && <CircleAlert className='size-4 text-(--mz-danger-text)' />}
+            <span className='font-medium'>{s.name}</span>
+            {s.serial != null && <span className='text-xs text-(--mz-text-dim)'>{t.serial(s.serial)}</span>}
+            <span
+                className={
+                    state === 'applied'
+                        ? 'text-(--mz-success-text)'
+                        : state === 'waiting'
+                          ? 'text-(--mz-text-dim)'
+                          : 'text-(--mz-danger-text)'
+                }
+            >
+                {state === 'applied'
+                    ? t.appliedIt
+                    : state === 'refused'
+                      ? t.refusedIt(why)
+                      : state === 'waiting'
+                        ? t.waitingFor(s.name)
+                        : `${t.failed}: ${s.error}`}
+            </span>
+            {state === 'waiting' && machine && (
+                <span className='ml-auto text-xs text-(--mz-text-dim)'>{pollsEvery(machine)}</span>
+            )}
+        </li>
     )
 }

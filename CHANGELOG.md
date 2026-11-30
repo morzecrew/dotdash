@@ -11,11 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's facts carry its upstream's exit as its subscriptions' title shows it, the country's flag and IPv4, and the manager's Topology shows it on each server. A server with subscriptions off asks for no exit, so it shows none.
 
+- The manager's Machines has a tab per kind with columns of its own (a server's group, domain, exit, transports and certificate; a relay's state in each group, its entry and entries; a canary's target, last reading and paths), a search by name, a group filter and a "Needs attention" filter, and sorts by any column.
+
+- A machine's page shows what its fleet row says: services, drift, last operation, backups, and its document published, applied or refused and when, with its last fetch and how often it fetches.
+
+- A machine's page shows what its facts say: a server's ports, transports, exit and the relays serving its group; a relay's entries, its state per group and its device counts; a canary's paths with their times, UDP, IPv6, freezes and what stops REALITY.
+
+- After a Publish, Apply shows each machine waiting to pick its document up until its row says it applied or refused it, with how often it fetches and `sudo morzer sync now`, and the manager reads the rows every 30 s for up to 10 minutes instead of every 10.
+
 ### Changed
 
 - The manager's Devices page reads first, its edits in each device's menu: links, desktop, moving, pools, renewing and revoking, the last two asked once more. Devices ticked in a group move, join or leave pools, or are revoked in one edit, and moving says a device keeps its id but gets new links.
 
 - The manager's pools are cards of their devices and hosts, whose members are picked, never typed: devices by group, each relay's own host and CDNs from its facts, and the servers' CDN hosts. A member the manager knows nothing of is flagged, and renaming a pool keeps its members.
+
+- The manager's Document column says what a machine did and when ("applied 4m ago", "pending: published 2m ago", "refused 1h ago: unmanageable"), the serial behind a tooltip.
+
+- A machine's page is read-only until Edit settings, which opens them in a panel. Its tickets are actions of their own, each behind a dialog: only Install asks for a domain and upstreams, and says that on a machine installed already it only joins; Take over again, Release and Apply now each say what they do.
+
+- Apply lists the machines with changes, waiting for facts or removed, and folds the rest into one line ("10 unchanged") that opens on their names.
+
+- Topology keeps a margin around the graph, so nodes no longer touch the frame, and draws a small network at life size; a server shows its domain without the port, as relays show their host.
 
 ### Fixed
 

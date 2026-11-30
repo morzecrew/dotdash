@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Machine} from './api'
-import {verdict} from './health'
+import {documentLine, pollsEvery, verdict} from './health'
 
 const base: Machine = {
     name: 'a1',
@@ -29,5 +29,29 @@ describe('verdict', () => {
         expect(verdict({...base, burnt: true, cert_days: 9})).toBe('bad')
         expect(verdict({...base, document_state: 'bad'})).toBe('bad')
         expect(verdict({...base, down: true})).toBe('bad')
+    })
+})
+
+describe('documentLine', () => {
+    const now = 1_800_000_000
+    const sync = {enabled: true, applied: {serial: 7, at: now - 240}, refused: null, fetch: 'ok'}
+    const m = {...base, serial: 7, sync, published_at: now - 600}
+    it('says when it applied, refused or was published, and the service’s word otherwise', () => {
+        expect(documentLine(m, now)).toBe('applied 4 minutes ago')
+        expect(documentLine({...m, serial: 8, published_at: now - 120}, now)).toBe('pending: published 2 minutes ago')
+        expect(documentLine({...m, serial: 8, sync: {...sync, fetch: 'unreachable'}}, now)).toBe(
+            'pending: published 10 minutes ago, last fetch unreachable',
+        )
+        const refused = {...sync, refused: {serial: 8, at: now - 3600, why: 'unmanageable'}}
+        expect(documentLine({...m, serial: 8, sync: refused}, now)).toBe('refused 1 hour ago: unmanageable')
+        expect(documentLine({...m, serial: null, document: 'none published'}, now)).toBe('none published')
+        expect(documentLine({...m, sync: {...sync, enabled: false}, document: 'sync off'}, now)).toBe('sync off')
+    })
+})
+
+describe('pollsEvery', () => {
+    it('reads the row’s interval where it says one', () => {
+        expect(pollsEvery({...base, sync: {enabled: true, interval: 120}})).toBe('polls every 2 min')
+        expect(pollsEvery(base)).toBe('polls every 15 min (default)')
     })
 })
