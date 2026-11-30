@@ -6,7 +6,7 @@ fails over between them. Add and revoke devices on each.
 
 ```sh
 # on the first server; sudo on b.example.com must not prompt
-for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key relay_seed relays; do
+for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key relay_seed relays hysteria2_key hysteria2_seed; do
   sudo test -s /run/dotdash/secrets/$s || continue   # relays, while it holds no line
   sudo cat /run/dotdash/secrets/$s | ssh b.example.com sudo morzer secret set $s
 done
@@ -23,6 +23,10 @@ sudo morzer config set servers=example.com,b.example.com name=s1
   another port, the first one's devices get dead links to the other.
 - **`kcp_seed`:** every server's mKCP links carry this server's seed, so
   with another seed there they are dead.
+- **`hysteria2_key` and `hysteria2_seed`:** every server's Hysteria2 links
+  carry the device's password under this server's key, and under
+  `hysteria2_cert=own` each server's pin derived from this server's seed, so
+  with others there they are dead.
 - **`subscription_key`:** a device's URL is the same token on every server.
   A relay fetches it from whichever server it reaches, so with another
   key there the URL gets a 404.

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The hysteria2 profile: the canary checks Hysteria2 beside REALITY, against
-# the stand-in server's 443/udp (pre-apply/10-server.sh), logging in as
-# dotdash_id. No public CA signed the stand-in's certificate, so getting
-# through means the canary pinned it (dotdash_hysteria2_pin). CI installs
-# no profile, and a published release that declares none of this, so this
-# switches to it at runtime and back.
+# the stand-in server's 443/udp (pre-apply/10-server.sh), logging in with
+# dotdash_hysteria2_auth, which the stand-in takes and not dotdash_id. No
+# public CA signed the stand-in's certificate, so getting through means the
+# canary pinned it (dotdash_hysteria2_pin). CI installs no profile, and a
+# published release that declares none of this, so this switches to it at
+# runtime and back.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -16,6 +17,7 @@ transports() { # <count>: the measure task's transports, each with how many got 
 }
 
 sudo morzer config set "dotdash_hysteria2_pin=$(cat /rig/hy2-pin)" >/dev/null || die "could not set the pin"
+sudo morzer secret set dotdash_hysteria2_auth </rig/hy2-auth >/dev/null || die "could not set the password"
 sudo morzer config set installation.profile=hysteria2 >/dev/null || die "could not switch to the hysteria2 profile"
 out=$(sudo morzer doctor 2>&1) || die "doctor fails under hysteria2: ${out}"
 got=$(transports 3)

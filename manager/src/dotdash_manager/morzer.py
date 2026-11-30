@@ -37,8 +37,10 @@ Word = Annotated[str, Field(min_length=1)]
 Port = Annotated[int, Field(ge=1, le=65535)]
 # A canary's path names, which go in a relay's relay_flags as off= and into verdicts.
 PathName = Annotated[str, Field(pattern=r"^[a-z0-9-]{1,32}$")]
-# A certificate's SHA-256, hex, as a Hysteria2 link pins it (hysteria2_cert=own).
-Pin = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+# 64 lowercase hex characters: a certificate's SHA-256, as a Hysteria2 link
+# pins it (hysteria2_cert=own), or the key a relay's Hysteria2 passwords
+# derive under.
+Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
 class Facts(BaseModel):
@@ -60,7 +62,8 @@ class RelayKcp(Kcp):
 
 class Hysteria2(Facts):
     port: Port
-    pin: Pin | None = None
+    key: Hex64 | None = None
+    pin: Hex64 | None = None
 
 
 class OwnSite(Facts):
@@ -104,7 +107,7 @@ class ServerFacts(TargetFacts):
     xhttp_reality_port: Port | None = None
     kcp: Kcp | None = None
     hysteria2_port: Port | None = None
-    hysteria2_pin: Pin | None = None
+    hysteria2_pin: Hex64 | None = None
 
 
 class RelayFacts(TargetFacts):
@@ -142,7 +145,7 @@ class CanaryFacts(Facts):
     cdn: dict[Word, bool] | None = None
     internet: bool | None = None
     # The pin its Hysteria2 checks with, or none: from the release that takes
-    # it from the authority, which sends it no earlier.
+    # it and a password from the authority, which sends them no earlier.
     hysteria2_pin: Word | None = None
 
 

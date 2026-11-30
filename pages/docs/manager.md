@@ -300,6 +300,16 @@ manager: a server of 0.20 with no 0.21 staged refuses a document with a
 `relays` secret, which it doesn't know, and morzer doesn't take a refused
 document again.
 
+From 0.22 a group's servers also share `hysteria2_key`, which devices'
+Hysteria2 passwords derive from, and `hysteria2_seed`, which their own
+certificates do. A manager of 0.22 makes them and sends them with the other
+keys, and `adopt` takes them from a server that has them. Update the servers
+first here too: a server of 0.21 refuses a document with them. A canary
+watching a Hysteria2 server or relay gets its password, derived under that
+key or the relay's own, and the pin, once its facts show its release takes
+them; `sync` says one of an earlier release waits for an update, as it finds
+Hysteria2 blocked meanwhile.
+
 ## A device's link
 
 Add the device's name to `devices`, then:

@@ -26,8 +26,8 @@ services:
         aliases: ["${DOTDASH_RELAY_DOMAIN:?the own-site profile needs a domain}"]
 
   # Set under this profile only: with it, relay-entry ends the line with the
-  # relay's Hysteria2 port, and under hysteria2_cert=own the pin of the
-  # certificate in hysteria2_tls.
+  # relay's Hysteria2 port and key, and under hysteria2_cert=own the pin of
+  # its certificate.
   relay-entry:
     environment: &hy2-env
       HYSTERIA2_PORT: ${DOTDASH_RELAY_PARAM_HYSTERIA2_PORT:-443}

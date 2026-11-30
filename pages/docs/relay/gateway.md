@@ -118,11 +118,11 @@ cuts off every relay of that group.
 
 Under `cert_issuer=acme-dns` it also holds the key of the wildcard over its
 parent, valid for every other relay under it until it expires. Placed in the
-path, its taker can pass for those relays on Hysteria2 and read the logins
-and destinations of devices that use it there; REALITY and XHTTP check keys
-of each relay's own. A relay under
-[`hysteria2_cert=own`](reference.md#profiles) is out of it: devices pin
-its own certificate.
+path, its taker can pass for those relays on Hysteria2 and read the
+destinations of devices that use it there, and their passwords on that relay,
+which open nothing else; REALITY and XHTTP check keys of each relay's own. A
+relay under [`hysteria2_cert=own`](reference.md#profiles) is out of it:
+devices pin its own certificate.
 
 ## Moving from 0.18
 

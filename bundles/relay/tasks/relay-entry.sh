@@ -6,7 +6,7 @@
 # --, or from entry_host (entry.sh).
 #
 #   relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption> [xhttp=<path>]
-#     [kcp=<port>,<header>,<seed>[,quic]] [hy2=<port>[,<pin>]] [cdn=<host>,...] [cdnpath=<path>]
+#     [kcp=<port>,<header>,<seed>[,quic]] [hy2=<port>,<key>[,<pin>]] [cdn=<host>,...] [cdnpath=<path>]
 #     [origin=<host>[/<path>],...] [cdn-only]
 #
 # The same line for every server: nothing in it depends on one. A server
@@ -18,8 +18,8 @@ set -eu
 cat <<EOF
 On each dotdash server group this relay is to carry devices to, add this
 line to the relays secret (sudo EDITOR=nano morzer secret edit relays; on a
-server before 0.21, sudo morzer config edit relays; with a pin after hy2=,
-the servers need 0.22 or later):
+server before 0.21, sudo morzer config edit relays; with hy2= in it, the
+servers need 0.22 or later):
 ${line}
 
 Then the server/1 line that server prints for this relay goes here, one line
@@ -38,13 +38,16 @@ sudo morzer secret set dotdash_short_id <<'END'
 ${sid}
 END
 EOF
-[ -z "$hy2_port" ] || [ -n "$hy2_pin" ] || cat <<EOF
-and Hysteria2 beside REALITY, through the relay's own site's certificate:
-sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=${hy2_port}
-EOF
-[ -z "$hy2_pin" ] || cat <<EOF
-and Hysteria2 beside REALITY, its own certificate pinned, as devices pin it:
-sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=${hy2_port} dotdash_hysteria2_pin=${hy2_pin}
+# Hysteria2: the device's password through this relay, which the server
+# prints in the device's link through it, and under hysteria2_cert=own the
+# pin, as devices pin it.
+[ -z "$hy2_port" ] || cat <<EOF
+and Hysteria2 beside REALITY, $([ -n "$hy2_pin" ] && echo "its own certificate pinned" || echo "through the relay's own site's certificate"):
+sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=${hy2_port}${hy2_pin:+ dotdash_hysteria2_pin=$hy2_pin}
+with that device's password here, the part of its hysteria2:// link through
+this relay before the @, which the server prints:
+sudo morzer task run client-config --output -- --full --relay ${name} <device>   # on the server
+sudo morzer secret set dotdash_hysteria2_auth
 EOF
 [ -z "${HTTP_ORIGIN_PORT:-}" ] || cat <<EOF
 

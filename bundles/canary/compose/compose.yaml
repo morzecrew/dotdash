@@ -77,7 +77,7 @@ services:
       DOTDASH_CDN_HOSTS: ${DOTDASH_CANARY_PARAM_DOTDASH_CDN_HOSTS:-none}
       DOTDASH_ORIGIN_HOST: ${DOTDASH_CANARY_PARAM_DOTDASH_ORIGIN_HOST:-none}
       # The pin the hysteria2 service checks with, in the facts, so the
-      # manager knows this release takes one.
+      # manager knows this release takes one, and a password.
       DOTDASH_HYSTERIA2_PIN: ${DOTDASH_CANARY_PARAM_DOTDASH_HYSTERIA2_PIN:-none}
     volumes:
       - ${DOTDASH_CANARY_RELEASE_DIR:?set by morzer}/tasks:/task:ro
@@ -100,3 +100,4 @@ secrets:
   dotdash_xhttp_path: {file: "${DOTDASH_CANARY_SECRETS_DIR:?set by morzer}/dotdash_xhttp_path"}
   dotdash_kcp_seed: {file: "${DOTDASH_CANARY_SECRETS_DIR:?set by morzer}/dotdash_kcp_seed"}
   dotdash_cdn_xhttp_path: {file: "${DOTDASH_CANARY_SECRETS_DIR:?set by morzer}/dotdash_cdn_xhttp_path"}
+  dotdash_hysteria2_auth: {file: "${DOTDASH_CANARY_SECRETS_DIR:?set by morzer}/dotdash_hysteria2_auth"}

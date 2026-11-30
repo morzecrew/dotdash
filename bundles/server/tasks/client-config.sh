@@ -83,22 +83,32 @@ kcp_open=${KCP_OPEN:-none}
 kcp_seed=
 [ -z "$kcp_port" ] || kcp_seed=$(cat /run/secrets/kcp_seed)
 # Set by the hysteria2 profile's overlay only: Hysteria2, on UDP, a link and
-# outbound per server after the others. Its login is the device's UUID, its
-# TLS the site's own certificate, so the link carries no key but the name.
-# hysteria2_cert=own: a certificate of its own instead, self-signed, which
-# the link and outbound pin (hy2_pin, common.sh), so a key for the site's
-# name, a parent's wildcard under acme-dns, passes for nothing. Only this
-# server's pin is here, so with several servers there is none.
+# outbound per server after the others. Its login is the device's password
+# under hysteria2_key (hy2_auth, common.sh), never its VLESS id, and its TLS
+# the site's own certificate, so the link carries no key but the name.
+# hysteria2_cert=own: each server's certificate of its own instead,
+# self-signed, which the image derives from the seed the servers share and
+# the server's name, so its pin is worked out here for each (hy2_pin), and
+# the link and outbound pin it: a key for the site's name, a parent's
+# wildcard under acme-dns, passes for nothing. hy2_pins: "<server>=<pin>"
+# each, space-separated; a server it has no pin for gets no Hysteria2.
 hy2_port=${HYSTERIA2_PORT:-}
+hy2_own=false hy2_pins=
 if [ -n "$hy2_port" ] && [ "${HYSTERIA2_CERT:-site}" = own ]; then
-  if [ -z "$hy2_pin" ]; then
-    echo "hysteria2_cert=own, but the hysteria2_tls secret holds no certificate: sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls; no Hysteria2 link to these servers" >&2
-    hy2_port=
-  elif [ "$count" -gt 1 ]; then
-    echo "hysteria2_cert=own pins this server's own certificate, which the others in servers don't serve: with several servers, keep hysteria2_cert=site; no Hysteria2 link to these servers" >&2
-    hy2_port=
-  fi
+  hy2_own=true
+  for s in $servers; do
+    if pin=$(hy2_pin "$s" 2>/dev/null); then hy2_pins="$hy2_pins $s=$pin"
+    else warn "servers: $s is no DNS name, which hysteria2_cert=own's certificate needs; no Hysteria2 link to it"; fi
+  done
 fi
+# hy2_to <server>: whether devices get Hysteria2 to it, with the pin it
+# serves, if any, in pin.
+hy2_to() {
+  pin=
+  [ -n "$hy2_port" ] || return 1
+  $hy2_own || return 0
+  case "$hy2_pins " in *" $1="*) pin=${hy2_pins#*" $1="} pin=${pin%% *} ;; *) return 1 ;; esac
+}
 # kcp_open=quic: a finalmask noise mask sends a QUIC-Initial-shaped packet
 # before the flow. headerType cannot carry it, so such a link gives the whole
 # mask list in fm= (url-encoded JSON) in place of seed and headerType, and the
@@ -126,7 +136,7 @@ pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
 # The dotdash-relay machines in front of this server (relays, as relays.sh
 # reads them), one per line, as its relay-entry prints it: "relay/1 <name>
 # <nonce> <host> <site> <public key> <short id> <encryption> [xhttp=<path>]
-# [kcp=<port>,<header>,<seed>[,<open>]] [hy2=<port>[,<pin>]] [cdn=<host>[,<host>]]
+# [kcp=<port>,<header>,<seed>[,<open>]] [hy2=<port>[,<key>[,<pin>]]] [cdn=<host>[,<host>]]
 # [cdnpath=<path>] [origin=<host>[/<path>][,<host>[/<path>]]] [cdn-only]".
 # Its name names its links; the nonce is the image's (xray.json.tmpl), with
 # which it derives the relay's id. Blank lines and "#" comments are not
@@ -134,9 +144,11 @@ pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
 # is the relay's own, which fetches subscriptions from here and routes XHTTP
 # on that path to the relay's Xray. kcp=: the relay serves mKCP on that UDP
 # port too, with the opener <open> (quic) if it names one. hy2=: an own-site
-# relay serves Hysteria2 on that UDP port, under its site's certificate, or
-# with <pin>, under its own (hysteria2_cert=own), whose SHA-256 that is, hex,
-# which links through it pin.
+# relay serves Hysteria2 on that UDP port, under its site's certificate, each
+# device's password derived from its id under <key>, the relay's own
+# (hy2_auth), or with none, a relay from before them, the id itself; with
+# <pin>, under a certificate of its own (hysteria2_cert=own), whose SHA-256
+# that is, hex, which links through it pin.
 # cdn=: local CDNs front the relay's own site, as cdn_hosts fronts this
 # server's; they need its XHTTP path. cdnpath=: the relay serves CDNs on a
 # path of its own, disguised for a CDN (its CDN inbound), which its CDN links
@@ -168,10 +180,11 @@ pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
 # ks and ko kcp='s port, header, seed and opener; d its CDN hosts, the
 # origin's among them, but those off= takes, comma-separated, which pick then
 # cuts down to a device's, and dall all of them; rn its name, which its links
-# are named by; or its origin hosts; hy its Hysteria2 port, and hp the pin.
+# are named by; or its origin hosts; hy its Hysteria2 port, hk its key and
+# hp its pin.
 # awk reads $2 the site, $6 own-site ("-" with every path off), $13
 # cdn-only, $17 the name, $19 standby and $21 all the CDN hosts.
-cols='h s k i e o p kp kh ks ko d only off sp hy rn cp sb or dall hp'
+cols='h s k i e o p kp kh ks ko d only off sp hy rn cp sb or dall hk hp'
 # fronts_ok <list>: whether it is "<host>[/<path>]", comma-separated.
 fronts_ok() {
   case $1 in '' | ,* | *, | *,,*) return 1 ;; esac
@@ -278,16 +291,17 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
   esac
   o=
   [ -z "$p" ] || o='own-site'
-  # hy2=<port>[,<pin>], whole, in its parts: the pin 64 lowercase hex digits.
-  hp=-
-  case $hy in *,*)
-    hp=${hy#*,} hy=${hy%%,*}
-    case $hp in *[!0-9a-f]*) hy=x ;; esac
-    [ ${#hp} = 64 ] || hy=x ;;
-  esac
+  # hy2=<port>[,<key>[,<pin>]], whole, in its parts: the key and the pin 64
+  # lowercase hex digits each.
+  hk=- hp=-
+  case $hy in *,*) hk=${hy#*,} hy=${hy%%,*} ;; esac
+  case $hk in *,*) hp=${hk#*,} hk=${hk%%,*} ;; esac
+  for v in "$hk" "$hp"; do
+    case $v in -) ;; *[!0-9a-f]*) hy=x ;; *) [ ${#v} = 64 ] || hy=x ;; esac
+  done
   case $hy in
     -) ;;
-    *) if ! port_ok "$hy"; then echo "relays: line $n: the hy2= field of $1 is not <port>[,<pin>]; no Hysteria2 link through it" >&2; hy=-
+    *) if ! port_ok "$hy"; then echo "relays: line $n: the hy2= field of $1 is not <port>[,<key>[,<pin>]]; no Hysteria2 link through it" >&2; hy=-
        elif [ -z "$o" ]; then echo "relays: line $n: $1 names hy2= but no site of its own, whose certificate Hysteria2 needs; no Hysteria2 link through it" >&2; hy=-; fi ;;
   esac
   case $d in
@@ -342,7 +356,7 @@ all_relays=$(set -f; n=0 seen=; printf '%s\n' "${RELAYS:-}" | while read -r line
   [ -z "$p" ] || case ,$x, in *,xhttp,*) ;; *) dark=false ;; esac
   [ "$hy$kp$d" = --- ] || dark=false
   ! $dark || o=
-  echo "$1 $2 $3 $4 $5 ${o:--} ${p:--} $kp $kh $ks $ko $d $only $x $sp $hy $nm $cp $sb $or $dall $hp"
+  echo "$1 $2 $3 $4 $5 ${o:--} ${p:--} $kp $kh $ks $ko $d $only $x $sp $hy $nm $cp $sb $or $dall $hk $hp"
 done)
 
 # The local CDNs in front of this server (the cdn_hosts parameter), each
@@ -382,7 +396,7 @@ pick() { # <device name> [<kind>]: the relays, CDN hosts and subscription relays
       d=$(for x in $(printf '%s' "$d" | tr ',' ' '); do if sees "${x%%/*}"; then printf '%s,' "$x"; fi; done)
       d=${d%,}
     fi
-    echo "$h $s $k $i $e $o $p $kp $kh $ks $ko ${d:--} $only $off $sp $hy $rn $cp $sb $or $dall $hp"
+    echo "$h $s $k $i $e $o $p $kp $kh $ks $ko ${d:--} $only $off $sp $hy $rn $cp $sb $or $dall $hk $hp"
   done)
   cdns=
   [ "${2:-}" = desktop ] || cdns=$(for h in $all_cdns; do if sees "$h"; then echo "$h"; fi; done)
@@ -562,7 +576,7 @@ vless://$1@$2:$3?encryption=$4&type=kcp&${kq}#$8${sep}kcp
 
 EOF
 }
-link_hy2() { # <id> <address> <port> <name> <route> <where> [pin]
+link_hy2() { # <password> <address> <port> <name> <route> <where> [pin]
   apps=' (Happ, v2rayN, v2rayNG, Hiddify, Streisand, mihomo, sing-box)' pin=
   [ -z "${7:-}" ] || apps=', its own certificate pinned (Happ, v2rayN, v2rayNG, mihomo; Hiddify takes no pin here)' pin="&pinSHA256=$7"
   cat <<EOF
@@ -592,11 +606,14 @@ vless://$1@$3:${xr_port}?encryption=${enc}&security=reality&sni=$3&fp=chrome&pbk
 EOF
   link_reality "$1" "$3" "$HTTPS_PORT" "$enc" "$3" "$pbk" "$sid" "$4" "via $3"
   [ -z "$kcp_port" ] || link_kcp "$1" "$3" "$kcp_port" "$enc" "$kcp_header" "$kcp_seed" "$kcp_open" "$4" "via $3"
-  [ -z "$hy2_port" ] || link_hy2 "$1" "$3" "$hy2_port" "$3" "$4" "via $3" "$hy2_pin"
+  ! hy2_to "$3" || link_hy2 "$(hy2_auth "$1")" "$3" "$hy2_port" "$3" "$4" "via $3" "$pin"
 }
 
 # blocked <off field> <path>: whether a relay's off= field names the path.
 blocked() { case ,$1, in *,"$2",*) ;; *) return 1 ;; esac; }
+# relay_auth <id> <key>: a device's Hysteria2 password through a relay, under
+# the key its hy2= carries, or with none ("-"), a relay from before them, its id.
+relay_auth() { if [ "$2" = - ]; then printf '%s' "$1"; else hy2_auth "$1" "$2"; fi; }
 
 # relay_cdn <cdn host[/path]>: a relay row's CDN host's address (xh), path
 # (xp) and shape (kind): through its door (origin=) plain in 4 KiB, by a path
@@ -632,7 +649,7 @@ relay_links() { # <id> <device> <normal|standby>: per relay of that group, "<rou
     done
     [ "$only" != cdn-only ] || continue
     blocked "$off" reality || link_reality "$1" "$h" 443 "$e" "$s" "$k" "$i" "$rn" "through the relay $h"
-    [ "$hy" = - ] || link_hy2 "$1" "$h" "$hy" "$s" "$rn" "through the relay $h" "${hp#-}"
+    [ "$hy" = - ] || link_hy2 "$(relay_auth "$1" "$hk")" "$h" "$hy" "$s" "$rn" "through the relay $h" "${hp#-}"
     [ "$kp" = - ] || link_kcp "$1" "$h" "$kp" "$e" "$kh" "$ks" "$ko" "$rn" "through the relay $h"
   done
 }
@@ -712,7 +729,7 @@ EOF
 }
 # Hysteria2 under the site's own name, keepalives every 10 s; with a pin, its
 # own certificate alone, whatever a CA signs.
-ob_hy2() { # <tag> <id> <address> <port> <name> [pin]
+ob_hy2() { # <tag> <password> <address> <port> <name> [pin]
   pin=
   [ -z "${6:-}" ] || pin=", \"pinnedPeerCertSha256\": \"$6\""
   cat <<EOF
@@ -752,7 +769,7 @@ relay_outbounds() { # <id> <own|cdn> <normal|standby>: that group's relays' own 
     [ "$only" = cdn-only ] || { blocked "$off" reality && [ "$sp" != split ]; } ||
       ob_reality "${pre}-relay-$n" "$1" "$h" 443 "$e" "$s" "$k" "$i" "$rhello"
     [ "$p" = - ] || [ "$only" = cdn-only ] || blocked "$off" xhttp || ob_xhttp "${pre}-relay-$n-xhttp" "$1" "$h" 443 "$e" "$s" "$p"
-    [ "$hy" = - ] || [ "$only" = cdn-only ] || ob_hy2 "${pre}-relay-$n-hy2" "$1" "$h" "$hy" "$s" "${hp#-}"
+    [ "$hy" = - ] || [ "$only" = cdn-only ] || ob_hy2 "${pre}-relay-$n-hy2" "$(relay_auth "$1" "$hk")" "$h" "$hy" "$s" "${hp#-}"
     [ "$kp" != - ] && [ "$only" != cdn-only ] || continue
     ob_kcp "${pre}-relay-$n-kcp" "$1" "$h" "$kp" "$e" "$kh" "$ks" "$ko"
   done
@@ -775,7 +792,7 @@ outbounds() { # <id>: the standby relays', then a REALITY and an XHTTP outbound 
        "xhttpSettings": {"path": "/${path}", "mode": "auto"}${uto}}},
 EOF
     [ -z "$kcp_port" ] || ob_kcp "dotdash-$n-kcp" "$1" "$s" "$kcp_port" "$enc" "$kcp_header" "$kcp_seed" "$kcp_open"
-    [ -z "$hy2_port" ] || ob_hy2 "dotdash-$n-hy2" "$1" "$s" "$hy2_port" "$s" "$hy2_pin"
+    ! hy2_to "$s" || ob_hy2 "dotdash-$n-hy2" "$(hy2_auth "$1")" "$s" "$hy2_port" "$s" "$pin"
   done; relay_outbounds "$1" own normal; cdn_outbounds "$1"; relay_outbounds "$1" cdn normal; } | sed '$ s/,$//'
 }
 

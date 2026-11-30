@@ -39,7 +39,8 @@
 # alone, null when it didn't answer or is none. To 10 ms (/proc/uptime).
 #
 # hysteria2_pin is the pin Hysteria2 is checked with (dotdash_hysteria2_pin),
-# or none: by it the authority knows this release takes one.
+# or none: by it the authority knows this release takes one, and the
+# password Hysteria2 logs in with (dotdash_hysteria2_auth).
 set -eu
 : "${DOTDASH_SERVER:?}" "${DOTDASH_ADDRESS:?}" "${PROBE_URL:?}"
 freeze_url=${FREEZE_URL:-none}

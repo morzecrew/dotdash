@@ -8,7 +8,8 @@
 # through it, on to that group's servers: REALITY; under own-site, XHTTP
 # through the site, its TLS pinned to the site's certificate; under mkcp,
 # mKCP; under hysteria2, Hysteria2, pinned to the site's certificate or under
-# hysteria2_cert=own to its own. First, each group's state, as the agent
+# hysteria2_cert=own to its own, with the checker's password under the
+# relay's key, as a device's. First, each group's state, as the agent
 # last found it: a group that is not live has its entries left unchecked, as
 # every one of them fails with it. Under http-origin, the door's own log
 # (caddy/Caddyfile) says what reached it in the last hour: nothing (a
@@ -108,7 +109,7 @@ entries() {
   fi
   [ -z "$hy2_port" ] || [ -z "${hy2_pin:-$pin}" ] ||
     entry "hy2@$g" "Hysteria2 answers on UDP ${hy2_port}, under $([ -n "$hy2_pin" ] && echo "its own certificate" || echo "the site's certificate")" \
-      "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 8448}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3 "$hy2_pin"), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"${id}\"}}"
+      "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 8448}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3 "$hy2_pin"), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"$(printf '%s:hysteria2:%s' "$hy2_key" "$id" | sha256sum | cut -c1-32)\"}}"
 }
 
 while read -r g state id legs; do

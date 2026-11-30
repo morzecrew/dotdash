@@ -18,8 +18,9 @@ from .state import SHARED_KEYS, check_ids, public_key
 # What the first sync sets on the server besides keys and devices. adopt reads
 # them as the server has them, since a difference reaches every device.
 SETTINGS = ("subscription", "cdn_hosts", "pools", "direct", "name", "servers", "cdn_extra", "relay_flags")
-# A server released before relay ids has no relay_seed: the manager's own goes.
-OPTIONAL = ("relay_seed",)
+# A server released before relay ids has no relay_seed, and one before
+# Hysteria2 passwords no hysteria2_key or hysteria2_seed: the manager's own go.
+OPTIONAL = ("relay_seed", "hysteria2_key", "hysteria2_seed")
 
 # Run as root on the server: each shared key it has and vless_clients, one
 # line each, as its name and its rendered file's base64; then each of SETTINGS

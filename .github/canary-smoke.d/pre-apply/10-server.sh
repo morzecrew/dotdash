@@ -3,7 +3,8 @@
 # out through. A stand-in Xray serves REALITY on the rig's port 443, XHTTP
 # with REALITY on 8443 (30-xhttp-reality.sh), mKCP on 8447/udp
 # (31-mkcp.sh) and Hysteria2 on 443/udp (32-hysteria2.sh, under a self-signed
-# certificate it pins), with keys made here, borrowing
+# certificate it pins, and a password of its own, not the id, as a dotdash
+# server's), with keys made here, borrowing
 # www.gstatic.com's handshake, and lets the probe straight out, to its own
 # loopback too, where lib/sites.sh's stand-in sites listen, which Xray's
 # freedom refuses unless a final rule allows it; the canary reaches the server
@@ -26,13 +27,17 @@ id=$(cat /proc/sys/kernel/random/uuid)
 sid=$(openssl rand -hex 8)
 path=$(random)
 seed=$(openssl rand -hex 16)
+# Hysteria2's password, which 32-hysteria2.sh sets: a release from before
+# dotdash_hysteria2_auth, which smoke-update installs first, has no such secret.
+hy2_auth=$(openssl rand -hex 16)
+printf %s "${hy2_auth}" >/rig/hy2-auth
 
 mkdir -p /rig/server /rig/server-tls
 # Beside the config, not in it: the image reads every file in /etc/xray as JSON.
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=www.gstatic.com \
   -addext subjectAltName=DNS:www.gstatic.com -keyout /rig/server-tls/hy2.key -out /rig/server-tls/hy2.crt 2>/dev/null
 openssl x509 -in /rig/server-tls/hy2.crt -noout -fingerprint -sha256 | sed 's/^.*=//' >/rig/hy2-pin
-jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg path "/${path}" --arg seed "${seed}" '
+jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg path "/${path}" --arg seed "${seed}" --arg auth "${hy2_auth}" '
   {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]} as $reality
   | {inbounds: [
       {listen: "0.0.0.0", port: 443, protocol: "vless",
@@ -47,7 +52,7 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg path "/${
        streamSettings: {network: "kcp", finalmask: {udp: [
          {type: "mkcp-legacy", settings: {value: $seed}}, {type: "mkcp-legacy", settings: {header: "dtls"}}]}}},
       {listen: "0.0.0.0", port: 8448, protocol: "hysteria",
-       settings: {version: 2, users: [{auth: $id}]},
+       settings: {version: 2, users: [{auth: $auth}]},
        streamSettings: {network: "hysteria", security: "tls",
          tlsSettings: {alpn: ["h3"], certificates: [{certificateFile: "/tls/hy2.crt", keyFile: "/tls/hy2.key"}]},
          hysteriaSettings: {version: 2}}}],

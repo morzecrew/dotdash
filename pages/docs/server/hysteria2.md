@@ -12,8 +12,11 @@ sudo morzer config set installation.profile=hysteria2   # with the DNS tunnel: x
 ```
 
 Each device gets a [`s1 · hy2`](devices.md#links-and-the-xray-config) link and an outbound in the Xray config. Its
-login is the device's own UUID, so revoking a device in `vless_clients`
-revokes it here too.
+login is a password of the device's own, derived from its UUID under the
+`hysteria2_key` secret, never the UUID itself: whoever reads it gets no
+VLESS link, and no Hysteria2 login beyond this group's servers. Revoking a
+device in `vless_clients` revokes it here too. A new key moves every
+device's password, and devices need their links or subscription again.
 
 - **Clients:** Happ, v2rayN, v2rayNG, Hiddify, Streisand, mihomo and the
   sing-box apps read `hysteria2://` links. dotdash-client takes it from its
@@ -57,29 +60,26 @@ profile.
 ## Its own certificate
 
 Under the site's certificate, Hysteria2 trusts whatever a public CA signs for
-the name, and the login it sends inside is the device's UUID, the one every
-link of the device uses. Under a [wildcard](certificates.md), every machine
-under the parent holds a key valid for this one's name. Whoever takes one of
-them, a relay seized from its host most likely, can sit in the path, complete
-Hysteria2's TLS as this machine, and read the device's UUID and every
-destination it visits over the link. REALITY and XHTTP links lose nothing
-this way: REALITY checks a key of the machine's own, and XHTTP carries VLESS
-Encryption inside.
+the name. Under a [wildcard](certificates.md), every machine under the parent
+holds a key valid for this one's name. Whoever takes one of them, a relay
+seized from its host most likely, can sit in the path, complete Hysteria2's
+TLS as this machine, and read the device's Hysteria2 password and every
+destination it visits over the link. The password opens nothing but
+Hysteria2 on this group's servers; the destinations are lost all the same.
+REALITY and XHTTP links lose nothing this way: REALITY checks a key of the
+machine's own, and XHTTP carries VLESS Encryption inside.
 
 `hysteria2_cert=own` gives Hysteria2 a certificate of its own instead:
 self-signed, for the domain alone, and pinned in every device's link
 (`pinSHA256=`) and Xray config (`pinnedPeerCertSha256`). No CA signs it, no
-certificate log lists it, its key is on no other machine, and a device takes
-no other, whoever signed it. It lasts ten years, so the pin holds.
+certificate log lists it, its key is on no machine outside the group, and a
+device takes no other, whoever signed it. It derives from the
+`hysteria2_seed` secret and the domain, the same on every start, so it never
+expires and the pin holds.
 
 ```sh
-sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls
 sudo morzer config set hysteria2_cert=own
 ```
-
-The `hysteria2-cert` task makes a certificate and its key, which go in the
-`hysteria2_tls` secret; then the parameter turns it on. Set in the other
-order, the change is refused, as Hysteria2 would have nothing to serve.
 
 - **Which apps.** Those that pin a `hysteria2://` link's certificate:
   v2rayNG and v2rayN, Happ (reported, not checked here), mihomo, and
@@ -96,15 +96,19 @@ order, the change is refused, as Hysteria2 would have nothing to serve.
   reads in devices' QUIC handshakes, it shows a self-signed certificate on
   UDP where TCP shows a public one. A browser would refuse it; a prober learns
   the port is not a plain website.
-- **One server.** Only this server's pin is known here, so with several in
-  `servers` it is refused: keep `site`, and give each group a parent of its
-  own ([Separate parents](certificates.md#separate-parents-for-servers-and-relays)),
-  so no other group's machine holds a key for this name.
-- **A new certificate** is a new pin: run the task again and set the secret,
-  and devices need their subscription again.
+- **Several servers.** Each server in `servers` serves a certificate of its
+  own, and prints the others' pins from their names, as long as they share
+  `hysteria2_seed`, as they share the other keys
+  ([several servers](several-servers.md)). Turn it on for all of
+  them alike. A server `servers` names by its address gets no Hysteria2
+  link: the certificate names a domain.
+- **The seed** is as secret as the certificates' keys: a new one
+  (`sudo morzer secret generate hysteria2_seed`, copied to the other
+  servers) is a new pin on every server, and devices need their subscription
+  again.
 - **Canaries** pin it too: `canary-config` prints the
   `dotdash_hysteria2_pin` to set, and the [manager](../manager.md) sets it
   from the facts, on canaries of this release or later.
 
-A relay takes the same parameter; its pin goes in its `relay/1` line
-([relay reference](../relay/reference.md#profiles)).
+A relay takes the same parameter, from a seed of its own; its pin goes in
+its `relay/1` line ([relay reference](../relay/reference.md#profiles)).

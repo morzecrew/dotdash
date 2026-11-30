@@ -16,16 +16,18 @@ replace a generated one with `sudo morzer secret rotate <name>`.
 | `cdn_xhttp_path` | yes | secret path the [CDNs](cdn.md) in front take to Xray's CDN inbound; this server's own, not shared |
 | `subscription_key` | yes | key the subscription URLs derive from |
 | `kcp_seed` | yes | key [mKCP](mkcp.md)'s packets are encrypted under |
+| `hysteria2_key` | yes | what each device's [Hysteria2](hysteria2.md) password derives from, with its id; shared within a group, as the keys |
+| `hysteria2_seed` | yes | what Hysteria2's [own certificate](hysteria2.md#its-own-certificate) derives from, with each server's domain; shared within a group, as the keys |
 | `relay_seed` | yes | what each [relay](../relay/install.md)'s id on these servers derives from, with its name and nonce, and the [pseudonyms](../relay/gateway.md#pseudonyms) relays know devices by; shared within a group, as the keys, and rotating it revokes every relay of the group ([A relay's server/1 line](parameters.md#a-relays-server1-line)) |
-| `relays` | no | one line per [relay](../relay/install.md), as its `relay-entry` prints it: `relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>`, then `xhttp=<path>`, `kcp=<port>,<header>,<seed>`, `hy2=<port>[,<pin>]`, `cdn=<name>[,<name>]`, `cdnpath=<path>`, `origin=…` and `cdn-only` where the relay has them. The relay comes in by an id these servers derive from `relay_seed` and its name and nonce, which [`relay-config -- <name>`](parameters.md#a-relays-server1-line) prints it; deleting its line revokes it. ([Moving relays into the secret](#moving-relays-into-the-secret)) |
+| `relays` | no | one line per [relay](../relay/install.md), as its `relay-entry` prints it: `relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>`, then `xhttp=<path>`, `kcp=<port>,<header>,<seed>`, `hy2=<port>[,<key>[,<pin>]]`, `cdn=<name>[,<name>]`, `cdnpath=<path>`, `origin=…` and `cdn-only` where the relay has them. The relay comes in by an id these servers derive from `relay_seed` and its name and nonce, which [`relay-config -- <name>`](parameters.md#a-relays-server1-line) prints it; deleting its line revokes it. ([Moving relays into the secret](#moving-relays-into-the-secret)) |
 | `reality_key_second` | no | with `reality_second_key`, a second REALITY private key ([Rotating the REALITY key](#rotating-the-reality-key)) |
 | `reality_short_id_second` | no | with `reality_second_key`, the short id that goes with it |
-| `hysteria2_tls` | no | with `hysteria2_cert=own`, Hysteria2's own certificate and its key, PEM, as the `hysteria2-cert` task prints them ([Its own certificate](hysteria2.md#its-own-certificate)); this server's own, not shared |
 | `call_token` | no | with the `openflux` profile and `call_provider=tm`, the provider's API token ([Calls made for you](openflux.md#calls-made-for-you)) |
 
 Rotating `vless_seed`, `reality_key`, `reality_short_id` or `xhttp_path`
-changes every link, `kcp_seed` the mKCP links and `cdn_xhttp_path` the CDN links: resend them, or let
-subscriptions pick it up.
+changes every link, `kcp_seed` the mKCP links, `hysteria2_key` (and under
+`hysteria2_cert=own`, `hysteria2_seed`) the Hysteria2 links and
+`cdn_xhttp_path` the CDN links: resend them, or let subscriptions pick it up.
 
 ## Moving relays into the secret
 

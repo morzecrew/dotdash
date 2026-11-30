@@ -43,7 +43,12 @@ The other servers carry the same secrets. A canary watching one of them runs
 the same commands with its name as dotdash_server and dotdash_address, or an
 existing canary moves to it:
 EOF
-  for s in $others; do echo "  sudo morzer config set dotdash_server=$s dotdash_address=$s"; done
+  # Under hysteria2_cert=own, each with the pin of its own certificate.
+  for s in $others; do
+    pin=
+    [ -z "${HYSTERIA2_PORT:-}" ] || [ "${HYSTERIA2_CERT:-site}" != own ] || pin=$(hy2_pin "$s" 2>/dev/null) || true
+    echo "  sudo morzer config set dotdash_server=$s dotdash_address=$s${pin:+ dotdash_hysteria2_pin=$pin}"
+  done
 fi
 # Set under the xhttp-reality profiles only, as for client-config.
 if [ -n "${XHTTP_REALITY_PORT:-}" ]; then
@@ -60,10 +65,15 @@ if [ -n "${HYSTERIA2_PORT:-}" ]; then
 
 This server also serves Hysteria2: init with --profile hysteria2
 --set dotdash_hysteria2_port=${HYSTERIA2_PORT}, in place of another profile, to
-check that path beside REALITY. It logs in as the same client.
+check that path beside REALITY. It logs in as the same client, with the
+password Hysteria2 gives it, set before the apply:
+sudo morzer secret set dotdash_hysteria2_auth <<'END'
+$(hy2_auth "$id")
+END
 EOF
   # hysteria2_cert=own: the canary pins the certificate, as devices do.
-  [ -z "$hy2_pin" ] || echo "Add --set dotdash_hysteria2_pin=${hy2_pin}: its certificate is its own, which devices pin."
+  [ "${HYSTERIA2_CERT:-site}" != own ] ||
+    echo "Add --set dotdash_hysteria2_pin=$(hy2_pin "$DOMAIN"): its certificate is its own, which devices pin."
 fi
 # Set under the mkcp profile only, as for client-config.
 [ -n "${KCP_PORT:-}" ] || exit 0

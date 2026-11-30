@@ -17,15 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Servers and relays take a `network_mtu` parameter for a host whose uplink carries less than 1500: the Docker networks that cross it take that MTU, so devices' links no longer hang where the cloud drops "fragmentation needed". A change re-creates those networks and their containers.
 
-- Hysteria2 on servers and relays can serve a self-signed certificate of its own, which devices' links pin (`hysteria2_cert=own`, made by the `hysteria2-cert` task), so a key taken from another machine under the same wildcard no longer passes for it. Hiddify, which takes no pin there, loses that link.
+- Hysteria2 on servers and relays can serve a self-signed certificate of its own, derived from a seed, which devices' links pin (`hysteria2_cert=own`): a key taken from another machine under the same wildcard no longer passes for it. Each server pins its group's too. Hiddify, which takes no pin there, loses that link.
 
 ### Changed
+
+- A relay with Hysteria2 carries the key its devices' passwords derive from in its line, after the port, which servers of 0.21 refuse along with the change: update the servers first. A relay's line from before it still works, its devices logging in by their id.
 
 - A relay's Xray logs at the `log_level` parameter's level, `error` unless set, as a server's does; it was fixed at `warning`, which writes more to the relay's disk.
 
 - The manager's `adopt` also reads a server's `servers`, `cdn_extra` and `relay_flags`, and names any that the first `sync` would change, such as an `off=` or `split` set by hand that the roster doesn't pin.
 
 ### Security
+
+- Hysteria2 logs each device in with a password derived from its id under a key of its servers', or its relay's, never the VLESS id, so a login read off Hysteria2 opens nothing else. Every Hysteria2 link changes on update: refresh subscriptions. Servers sharing keys by hand copy `hysteria2_key` and `hysteria2_seed` too.
 
 - The Xray image passes a REALITY target's TCP reset on to the client as the target sent it, through the server's gate too, so a connection handed to the site ends as the site ends it. Its Go programs also listen without Multipath TCP by default.
 

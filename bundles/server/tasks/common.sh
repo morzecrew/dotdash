@@ -30,17 +30,17 @@ server_list() {
     { warn "servers names no server: this one alone"; echo "$DOMAIN"; }
 }
 
-# hy2_pin: under the hysteria2 profile with hysteria2_cert=own, what devices'
-# Hysteria2 links pin: the SHA-256 of the first certificate in hysteria2_tls,
-# hex, as links take pinSHA256 and Xray pinnedPeerCertSha256. Empty with no
-# certificate there, or under site.
-hy2_pin=
-if [ -n "${HYSTERIA2_PORT:-}" ] && [ "${HYSTERIA2_CERT:-site}" = own ]; then
-  hy2_pin=$(awk '/-----END CERTIFICATE-----/ { exit } f; /-----BEGIN CERTIFICATE-----/ { f = 1 }' /run/secrets/hysteria2_tls 2>/dev/null |
-    base64 -d 2>/dev/null | sha256sum | cut -c1-64)
-  # The hash of nothing: no certificate.
-  [ "$hy2_pin" != e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ] || hy2_pin=
-fi
+# hy2_pin <name>: under hysteria2_cert=own, the pin of the certificate the
+# server of that name serves, which the image derives from hysteria2_seed,
+# shared by the servers, and that name ({"$selfSigned"}, xray.json.tmpl):
+# its SHA-256, hex, as links take pinSHA256 and Xray pinnedPeerCertSha256.
+# hy2_auth <id> [key]: the password a device of that id logs in to Hysteria2
+# with, as the image derives it ({"$hysteriaUsers"}, and a relay's
+# $gatewayClients under its own key): the first 32 hex digits of
+# sha256("<key>:hysteria2:<id>"), the id lowercased, under hysteria2_key or
+# the key given, a relay's.
+hy2_pin() { /opt/xray/xray-entrypoint hysteria2-pin /run/secrets/hysteria2_seed "$1"; }
+hy2_auth() { printf '%s:hysteria2:%s' "${2:-$(cat /run/secrets/hysteria2_key)}" "$1" | tr '[:upper:]' '[:lower:]' | sha256sum | cut -c1-32; }
 
 client_id() { # <name>: the id of the client of that name in vless_clients; else it says so and exits
   while read -r line_id name _ || [ -n "${line_id:-}" ]; do

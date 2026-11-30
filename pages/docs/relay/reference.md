@@ -35,7 +35,7 @@ Set one with `sudo morzer config set <name>=<value>`.
 | `kcp_header` | `dtls` | with `mkcp`, what its packets start with, as the server's [`kcp_header`](../server/mkcp.md) |
 | `kcp_open` | `none` | with `mkcp`, an opener in front of the flow, as the server's `kcp_open`: `quic` sends a packet shaped like a QUIC Initial first. `relay-entry` adds it to the relay's line, so devices' links through the relay match |
 | `hysteria2_port` | `443` | with `hysteria2`, the UDP port devices reach the relay's Hysteria2 on |
-| `hysteria2_cert` | `site` | with `hysteria2`, its certificate: `site`, the site's; `own`, a self-signed one in the `hysteria2_tls` secret, whose SHA-256 `relay-entry` adds to the line's `hy2=`, which devices' links pin, so no other relay's key passes for this one ([below](#profiles)) |
+| `hysteria2_cert` | `site` | with `hysteria2`, its certificate: `site`, the site's; `own`, a self-signed one for its domain alone, derived from its `hysteria2_seed`, whose pin `relay-entry` adds to the line's `hy2=`, which devices' links pin, so no other relay's key passes for this one ([below](#profiles)) |
 
 ### What changes the relay's line
 
@@ -47,8 +47,8 @@ domain under `own-site`, the `own-site`, `mkcp`, `hysteria2` and
 `http-origin` profiles, `kcp_port`, `kcp_header`, `kcp_open`,
 `hysteria2_port`, `hysteria2_cert`, `cdn_hosts`, `http_origin_host`, `cdn_only`, `name`, and a
 rotated `reality_key`, `reality_short_id`, `vless_seed`, `xhttp_path`,
-`cdn_xhttp_path`, `kcp_seed`, `nonce` or, under `hysteria2_cert=own`,
-`hysteria2_tls`. A new `name` or `nonce` is a new
+`cdn_xhttp_path`, `kcp_seed`, `nonce`, `hysteria2_key` or, under
+`hysteria2_cert=own`, `hysteria2_seed`. A new `name` or `nonce` is a new
 id on every server, so each server's `relay-config` line changes too. The
 rest change nothing on the servers: `http_origin_port` (the CDN needs it,
 the servers don't), `http_origin_from`, `cover`, `tunnel_host`,
@@ -82,34 +82,36 @@ other path does.
 
 `installation.profile=own-site,hysteria2`: the relay serves
 [Hysteria2](../server/hysteria2.md) on UDP `hysteria2_port` too, under its own
-site's certificate, each device's UUID its login, and carries it on to the
-servers like REALITY. It needs `own-site`, whose certificate it serves:
-without it the profile is refused. `relay-entry` then ends the relay's line
-with `hy2=<port>`, from which the server gives each device a
-`r1 · hy2` link. Open the UDP port in the provider's firewall, and
-replace the relay's line on the server after turning it on.
+site's certificate, and carries it on to the servers like REALITY. Each
+device's login is a password derived from its id under the relay's own
+`hysteria2_key`, so a login read here opens Hysteria2 on this relay alone,
+and no VLESS link. It needs `own-site`, whose certificate it serves: without
+it the profile is refused. `relay-entry` then ends the relay's line with
+`hy2=<port>,<key>`, from which the server gives each device a `r1 · hy2`
+link with its password here. The servers need 0.22 or later: an earlier one
+refuses the field, and the change with it; a line of an earlier relay,
+`hy2=<port>`, gives devices their id as the password, as that relay takes it.
+Open the UDP port in the provider's firewall, and replace the relay's line
+on the server after turning it on.
 
 Under `cert_issuer=acme-dns` that certificate is a wildcard over the parent,
 which every relay under it holds: whoever seizes one can pass for this one
-on Hysteria2, from a place in the path, and read devices' logins and
-destinations there. `hysteria2_cert=own` serves a certificate of the relay's
-own instead, self-signed, for its domain alone, which devices pin
+on Hysteria2, from a place in the path, and read devices' passwords here and
+their destinations. `hysteria2_cert=own` serves a certificate of the relay's
+own instead, self-signed, for its domain alone and derived from its
+`hysteria2_seed`, which devices pin
 ([Its own certificate](../server/hysteria2.md#its-own-certificate)):
 
 ```sh
-sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls
 sudo morzer config set hysteria2_cert=own
 sudo morzer task run relay-entry --output
 ```
 
-`relay-entry` then ends the line with `hy2=<port>,<pin>`, the certificate's
-SHA-256, which every server needs, as for any change of the line (the
-manager does it from the facts). The servers need 0.22 or later: an earlier
-one refuses the line's field, and the change with it. Devices pin it from
-their next subscription; until then their Hysteria2 link through the relay
-fails, and Hiddify, which pins nothing there, loses it for good. With no
-certificate in `hysteria2_tls`, `relay-entry` says so and leaves Hysteria2
-out of the line.
+`relay-entry` then ends the line with `hy2=<port>,<key>,<pin>`, the pin the
+certificate's SHA-256, which every server needs, as for any change of the
+line (the manager does it from the facts). Devices pin it from their next
+subscription; until then their Hysteria2 link through the relay fails, and
+Hiddify, which pins nothing there, loses it for good.
 
 `installation.profile=own-site,http-origin`: the relay's Caddy also listens
 in plain HTTP on `http_origin_port`, a door for a
@@ -167,7 +169,8 @@ give it.
 | `xhttp_path` | yes | with `own-site`, the secret path the site routes to Xray's XHTTP inbound |
 | `cdn_xhttp_path` | yes | with `own-site`, the secret path CDNs in front fetch XHTTP by, apart from `xhttp_path` |
 | `acme_dns` | no | with `cert_issuer=acme-dns`, the [acme-dns](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) registration as JSON |
-| `hysteria2_tls` | no | with `hysteria2_cert=own`, Hysteria2's own certificate and its key, PEM, as the `hysteria2-cert` task prints them |
+| `hysteria2_key` | yes | with `hysteria2`, what each device's Hysteria2 password here derives from, with its id; `relay-entry` carries it in the line |
+| `hysteria2_seed` | yes | with `hysteria2_cert=own`, what the relay's own Hysteria2 certificate derives from, with its domain |
 
 A `servers` line:
 

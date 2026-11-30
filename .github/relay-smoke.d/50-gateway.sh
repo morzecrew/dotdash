@@ -124,8 +124,10 @@ entry=$(sudo morzer task run relay-entry --output -- 127.0.0.1 | grep -m1 '^rela
 read -r _ _ _ _ site rpbk rsid renc _ <<<"${entry}"
 xpath=$(grep -o ' xhttp=[^ ]*' <<<"${entry}" | cut -d= -f2)
 kseed=$(grep -o ' kcp=[^ ]*' <<<"${entry}" | cut -d, -f3)
-[ "${site}" = "${domain}" ] && [ -n "${xpath}" ] && [ -n "${kseed}" ] && grep -q ' hy2=443' <<<"${entry}" ||
-  die "relay-entry's line lacks the site, xhttp=, kcp= or hy2=443"
+# The key a device's Hysteria2 password here derives under, with its id.
+hkey=$(grep -o ' hy2=443,[0-9a-f]*' <<<"${entry}" | cut -d, -f2)
+[ "${site}" = "${domain}" ] && [ -n "${xpath}" ] && [ -n "${kseed}" ] && [ ${#hkey} = 64 ] ||
+  die "relay-entry's line lacks the site, xhttp=, kcp= or hy2=443,<key>"
 data=$(sudo docker volume inspect -f '{{.Mountpoint}}' dotdash-relay_caddy_data)
 for _ in $(seq 30); do sudo test -f "${data}/caddy/pki/authorities/local/root.crt" && break; sleep 2; done
 mkdir -p "${W}/ca" "${W}/client"
@@ -144,7 +146,7 @@ tls() { printf '"security": "tls", "tlsSettings": {"serverName": "%s", "alpn": [
 reality() { way "$1" "$2" "\"protocol\": \"vless\", \"settings\": {\"address\": \"127.0.0.1\", \"port\": 443, \"id\": \"$3\", \"encryption\": \"${renc}\", \"flow\": \"xtls-rprx-vision\"}, \"streamSettings\": {\"network\": \"raw\", \"security\": \"reality\", \"realitySettings\": {\"serverName\": \"${domain}\", \"fingerprint\": \"chrome\", \"password\": \"${rpbk}\", \"shortId\": \"${rsid}\"}}"; }
 xhttp() { way "$1" "$2" "\"protocol\": \"vless\", \"settings\": {\"address\": \"127.0.0.1\", \"port\": 443, \"id\": \"$3\", \"encryption\": \"${renc}\"}, \"streamSettings\": {\"network\": \"xhttp\", $(tls h2), \"xhttpSettings\": {\"path\": \"/${xpath}\", \"host\": \"${domain}\", \"mode\": \"auto\"}}"; }
 kcp() { way "$1" "$2" "\"protocol\": \"vless\", \"settings\": {\"address\": \"127.0.0.1\", \"port\": 8447, \"id\": \"$3\", \"encryption\": \"${renc}\"}, \"streamSettings\": {\"network\": \"kcp\", \"finalmask\": {\"udp\": [{\"type\": \"mkcp-legacy\", \"settings\": {\"value\": \"${kseed}\"}}, {\"type\": \"mkcp-legacy\", \"settings\": {\"header\": \"dtls\"}}]}}"; }
-hy2() { way "$1" "$2" "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 443}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"$3\"}, \"finalmask\": {\"quicParams\": {\"keepAlivePeriod\": 10}}}"; }
+hy2() { way "$1" "$2" "\"protocol\": \"hysteria\", \"settings\": {\"version\": 2, \"address\": \"127.0.0.1\", \"port\": 443}, \"streamSettings\": {\"network\": \"hysteria\", $(tls h3), \"hysteriaSettings\": {\"version\": 2, \"auth\": \"$(printf '%s:hysteria2:%s' "${hkey}" "${3,,}" | sha256sum | cut -c1-32)\"}, \"finalmask\": {\"quicParams\": {\"keepAlivePeriod\": 10}}}"; }
 reality 18201 a-reality "${PHONE_A}"
 xhttp 18202 a-xhttp "${PHONE_A}"
 kcp 18203 a-kcp "${PHONE_A}"

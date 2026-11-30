@@ -32,36 +32,23 @@ printf subkey >"$work/secrets/subscription_key"
 printf 0011223344556677889900aa >"$work/secrets/cdn_xhttp_path"
 printf 0000000000000000000000000000000000000000000000000000000000000000 >"$work/secrets/relay_seed"
 printf '0593b52c-b345-41cb-96b8-134724f6ca65 phone\n1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b laptop mobile\n# a comment\n2c3d4e5f-6071-4829-9bac-1d2e3f4a5b6c desk desktop\n' >"$work/secrets/vless_clients"
+# hysteria2_key and hysteria2_seed: two of the image's test vectors' keys and
+# seeds (platform-images, images/xray/entrypoint/testdata/hysteria2.json).
+printf cfd1e43a16cc1f396e255bd80b0f79d33367ea0dda58e15236b1c5c183264a1a >"$work/secrets/hysteria2_key"
+printf 45d970499027a062c939533ab9e97f374fbbcf1f879add829a1483a121ea2ad5 >"$work/secrets/hysteria2_seed"
 chmod 644 "$work"/secrets/*
-# hysteria2_cert=own's certificate, as the hysteria2-cert task makes one
-# for s.example.com (its key left out: client-config never reads it), and
-# its SHA-256, which links pin.
-hy2_tls='-----BEGIN CERTIFICATE-----
-MIIBrDCCAVOgAwIBAgIQUcF+x2/42yxg+tj413L55TAKBggqhkjOPQQDAjAwMRYw
-FAYDVQQKEw1zLmV4YW1wbGUuY29tMRYwFAYDVQQDEw1zLmV4YW1wbGUuY29tMB4X
-DTI2MTEyOTE5NDYzNVoXDTM2MTEyNjIwNDYzNVowMDEWMBQGA1UEChMNcy5leGFt
-cGxlLmNvbTEWMBQGA1UEAxMNcy5leGFtcGxlLmNvbTBZMBMGByqGSM49AgEGCCqG
-SM49AwEHA0IABJToLm+mSV7zP0EC4Q0Ug9KM6ZxUQjh8ADyvFOdVfZP9rrpGnHWr
-WUyUkUXe9E59XUqI6ctYKIxvf128kqDPWsmjTzBNMA4GA1UdDwEB/wQEAwIFoDAT
-BgNVHSUEDDAKBggrBgEFBQcDATAMBgNVHRMBAf8EAjAAMBgGA1UdEQQRMA+CDXMu
-ZXhhbXBsZS5jb20wCgYIKoZIzj0EAwIDRwAwRAIgbyYH3bDxmgCLK/xVCuucCdKO
-5q/FJhqIXnazbfLv82oCIAoQDY60n0MWZVATy0U55SwpAk3IqI62+4fMn0og1IJs
------END CERTIFICATE-----'
-hy2_pin=ac9b39227d83af92b97975e8c083b96c225c2ccc42ee740fb052d35e0f88ff88
 # A relay's public key and encryption, in the shapes relay-entry prints.
 pbk=_nYApZTt3dznuqLOlXzr0UR_BxEvKRLTLv9dL3qt3Ww
 enc=mlkem768x25519plus.native.0rtt.c2VlZA
 
 failed=0
 fail() { echo "FAIL: $*" >&2; failed=1; }
-cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter; SECRET_HYSTERIA2_TLS=<PEM> in hysteria2_tls, $hy2_tls unless given
+cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter
   local envs=()
   rm -f "$work/secrets/relays"
-  printf '%s\n' "$hy2_tls" >"$work/secrets/hysteria2_tls"
   while [ "$1" != -- ]; do
     case $1 in
     SECRET_RELAYS=*) printf '%s\n' "${1#SECRET_RELAYS=}" >"$work/secrets/relays" ;;
-    SECRET_HYSTERIA2_TLS=*) printf '%s' "${1#SECRET_HYSTERIA2_TLS=}" >"$work/secrets/hysteria2_tls" ;;
     *) envs+=(-e "$1") ;;
     esac
     shift
@@ -72,6 +59,9 @@ cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its s
     ${envs[@]+"${envs[@]}"} "$caddy" sh /task/client-config.sh "$@" 2>"$work/err"
 }
 config() { sed -n '/^{$/,/^}$/p'; }
+xe() { # <xray-entrypoint arguments...>: the image's own answer, with the secrets at hand
+  docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" "$caddy" /opt/xray/xray-entrypoint "$@"
+}
 links() { grep -E '^(vless|hysteria2)://' || true; }
 
 echo "== plain: links and an Xray config that parses, two local inbounds"
@@ -441,31 +431,59 @@ out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=$relay" -- --ful
 ! grep -q '#rs%20' <<<"$out" || fail "relays: the secret read while the parameter holds a line"
 grep -qF 'the parameter is read for this release only' "$work/err" || fail "relays: the parameter in use, and not warned of"
 
-echo "== hysteria2_cert=own: this server's Hysteria2 link and outbound pin its certificate, and a relay's those of its hy2= pin"
-rp=$(printf '%064d' 7)
-own="relay/1 own 0123456789abcdef 203.0.113.40 own.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rp}
-relay/1 site 0123456789abcdef 203.0.113.41 site.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444
-relay/1 bad 0123456789abcdef 203.0.113.42 bad.example.com ${pbk} ab12 ${enc} xhttp=0e0f hy2=8445,ABCD"
-out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SECRET_RELAYS=$own" -- --full phone)
+echo "== Hysteria2: each device's password derived from its id, under hysteria2_key or a relay's key, as the image derives it"
+vec=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 \
+  "$caddy" sh -c '. /task/common.sh; hy2_auth 3F2C1F0E-8A4B-4C1D-9E2F-0A1B2C3D4E5F; hy2_auth 3f2c1f0e-8a4b-4c1d-9e2f-0a1b2c3d4e5f 45d970499027a062c939533ab9e97f374fbbcf1f879add829a1483a121ea2ad5')
+[ "$vec" = "6df141e65b482d93ce0947a55a898de0
+0ce0232c4255c6d45c1b493b2fe01806" ] || fail "hy2_auth: not the image's vectors: $vec"
+phone=0593b52c-b345-41cb-96b8-134724f6ca65
+pw=$(xe hysteria2-auth /run/secrets/hysteria2_key "$phone")
+rk=$(printf '%064d' 5) rp=$(printf '%064d' 7)
+printf %s "$rk" >"$work/rk" && chmod 644 "$work/rk"
+rpw=$(docker run --rm -v "$work/rk:/rk:ro" -v "$work/xray:/opt/xray:ro" "$caddy" /opt/xray/xray-entrypoint hysteria2-auth /rk "$phone")
+hy2_relays="relay/1 keyed 0123456789abcdef 203.0.113.40 keyed.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rk}
+relay/1 old 0123456789abcdef 203.0.113.41 old.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444"
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 "SECRET_RELAYS=$hy2_relays" -- --full phone)
 hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
-grep -q "@s\.example\.com:443/?sni=s\.example\.com&pinSHA256=${hy2_pin}#" <<<"$hy2" || fail "own: the server's link does not pin its certificate"
-grep -q "@203\.0\.113\.40:8443/?sni=own\.example\.com&pinSHA256=${rp}#" <<<"$hy2" || fail "own: a relay's link does not pin its hy2= pin"
+grep -q "^hysteria2://${pw}@s\.example\.com:443/?sni=s\.example\.com#" <<<"$hy2" || fail "hysteria2: the server's link does not log in with the device's password"
+grep -q "^hysteria2://${rpw}@203\.0\.113\.40:8443/?sni=keyed\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay's link does not log in with the password under its key"
+grep -q "^hysteria2://${phone}@203\.0\.113\.41:8444/?sni=old\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay from before keys does not take the id"
+[ "$(grep -c "^hysteria2://${phone}@" <<<"$hy2")" = 1 ] || fail "hysteria2: the id logs in somewhere but a relay from before keys"
+printf '%s\n' "$out" | config | jq -e --arg s "$pw" --arg r "$rpw" --arg id "$phone" '
+  [.outbounds[] | select(.protocol == "hysteria") | {(.tag): .streamSettings.hysteriaSettings.auth}] | add
+  == {"dotdash-1-hy2": $s, "dotdash-relay-1-hy2": $r, "dotdash-relay-2-hy2": $id}' >/dev/null ||
+  fail "hysteria2: the outbounds do not log in as their links do"
+
+echo "== hysteria2_cert=own: each server's link and outbound pin its own certificate, a relay's its hy2= pin"
+p1=$(xe hysteria2-pin /run/secrets/hysteria2_seed s.example.com)
+p2=$(xe hysteria2-pin /run/secrets/hysteria2_seed s2.example.com)
+[ "$p1" != "$p2" ] && [ ${#p1} = 64 ] || fail "own: the image gave no pins, or one for both: $p1 $p2"
+own="relay/1 own 0123456789abcdef 203.0.113.40 own.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rk},${rp}
+relay/1 site 0123456789abcdef 203.0.113.41 site.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444,${rk}
+relay/1 bad 0123456789abcdef 203.0.113.42 bad.example.com ${pbk} ab12 ${enc} xhttp=0e0f hy2=8445,ABCD
+relay/1 more 0123456789abcdef 203.0.113.43 more.example.com ${pbk} ab12 ${enc} xhttp=1a1b hy2=8446,${rk},${rp},${rp}"
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,s2.example.com,192.0.2.7" "SECRET_RELAYS=$own" -- --full phone)
+hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
+grep -q "@s\.example\.com:443/?sni=s\.example\.com&pinSHA256=${p1}#" <<<"$hy2" || fail "own: this server's link does not pin its certificate"
+grep -q "@s2\.example\.com:443/?sni=s2\.example\.com&pinSHA256=${p2}#" <<<"$hy2" || fail "own: another server's link does not pin its own certificate"
+grep -q '@192\.0\.2\.7:' <<<"$hy2" && fail "own: a server named by its address, which has no certificate of its own, got a Hysteria2 link"
+grep -qF 'servers: 192.0.2.7 is no DNS name' "$work/err" || fail "own: a server named by its address not said: $(cat "$work/err")"
+grep -q "^hysteria2://${rpw}@203\.0\.113\.40:8443/?sni=own\.example\.com&pinSHA256=${rp}#" <<<"$hy2" || fail "own: a relay's link does not pin its hy2= pin"
 grep -q "@203\.0\.113\.41:8444/?sni=site\.example\.com#" <<<"$hy2" || fail "own: a relay with no pin gets a pinned link, or none"
-grep -q '@203\.0\.113\.42:' <<<"$hy2" && fail "own: a relay with a malformed pin got a Hysteria2 link"
-grep -qF 'relays: line 3: the hy2= field of 203.0.113.42 is not <port>[,<pin>]; no Hysteria2 link through it' "$work/err" ||
-  fail "own: a malformed pin not said: $(cat "$work/err")"
-printf '%s\n' "$out" | config | jq -e --arg s "$hy2_pin" --arg r "$rp" '
-  [.outbounds[] | select(.protocol == "hysteria") | {(.tag): .streamSettings.tlsSettings.pinnedPeerCertSha256}] | add
-  == {"dotdash-1-hy2": $s, "dotdash-relay-1-hy2": $r, "dotdash-relay-2-hy2": null}' >/dev/null ||
-  fail "own: the Hysteria2 outbounds do not pin as their links do"
-out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=site -- --full phone)
-printf '%s\n' "$out" | grep -q 'pinSHA256\|pinnedPeerCertSha256' && fail "site: something pinned"
-for c in "SECRET_HYSTERIA2_TLS=" "SERVERS=self,s2.example.com"; do
-  out=$(cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "$c" -- --full phone)
-  printf '%s\n' "$out" | links | grep -q '^hysteria2://' && fail "own, $c: a Hysteria2 link to these servers"
-  cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "$c" -- --check >/dev/null || true
-  grep -q '^hysteria2_cert=own' "$work/err" || fail "own, $c: --check does not fail on it: $(cat "$work/err")"
+grep -q '@203\.0\.113\.4[23]:' <<<"$hy2" && fail "own: a relay with a malformed hy2= got a Hysteria2 link"
+for r in 203.0.113.42 203.0.113.43; do
+  grep -qF "the hy2= field of $r is not <port>[,<key>[,<pin>]]; no Hysteria2 link through it" "$work/err" ||
+    fail "own: the malformed hy2= of $r not said: $(cat "$work/err")"
 done
+printf '%s\n' "$out" | config | jq -e --arg s "$p1" --arg s2 "$p2" --arg r "$rp" '
+  [.outbounds[] | select(.protocol == "hysteria") | {(.tag): .streamSettings.tlsSettings.pinnedPeerCertSha256}] | add
+  == {"dotdash-1-hy2": $s, "dotdash-2-hy2": $s2, "dotdash-relay-1-hy2": $r, "dotdash-relay-2-hy2": null}' >/dev/null ||
+  fail "own: the Hysteria2 outbounds do not pin as their links do"
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=site "SERVERS=self,s2.example.com" -- --full phone)
+printf '%s\n' "$out" | grep -q 'pinSHA256\|pinnedPeerCertSha256' && fail "site: something pinned"
+cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,192.0.2.7" -- --check >/dev/null &&
+  grep -qxF 'warning: servers: 192.0.2.7 is no DNS name, which hysteria2_cert=own'"'"'s certificate needs; no Hysteria2 link to it' "$work/err" ||
+  fail "own: --check fails on a server named by its address, or doesn't warn of it: $(cat "$work/err")"
 
 echo "== the golden: every transport, profile and relays field, pools, cdn_extra, kinds, direct=false, several servers"
 gold() { # <case> <env assignments...> -- <client-config arguments...>: the case's exit code, stdout and stderr, appended to $work/golden
@@ -478,7 +496,7 @@ gold() { # <case> <env assignments...> -- <client-config arguments...>: the case
 nonce=0123456789abcdef
 relays="# relays: every field
 relay/1 a $nonce 203.0.113.1 a.example.com ${pbk} 0123456789abcdef ${enc}
-relay/1 edge $nonce 203.0.113.2 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,00112233445566778899aabbccddeeff hy2=8443 cdn=cdn-r1.example.net,cdn-r2.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o1.example.org,o2.example.org/e/tok/s/
+relay/1 edge $nonce 203.0.113.2 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,00112233445566778899aabbccddeeff hy2=8443,$(printf '%064d' 3) cdn=cdn-r1.example.net,cdn-r2.example.net cdnpath=cccc3333dddd4444eeee5555 origin=o1.example.org,o2.example.org/e/tok/s/
 
 relay/1 q $nonce 203.0.113.3 q.example.com ${pbk} 01 none kcp=9448,wireguard,abcdef,quic
 relay/1 p $nonce 203.0.113.4 p.example.com ${pbk} 02 ${enc} xhttp=0123abcd cdn=cdn-p.example.net kcp=9449,none,ff00
@@ -572,9 +590,8 @@ relay/1 r3 0011223344556677 2001:db8::30 r3.example.com ${pbk} 0a ${enc} xhttp=0
 r2 standby" -- --full
 gold "--relay r1, the URLs" SUBSCRIPTION=true NAME=s1 "RELAYS=$v1
 $v2" -- --relay r1
-gold "hysteria2_cert=own, relays' pins" SUBSCRIPTION=true HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SECRET_RELAYS=$own" -- --full phone
-gold "hysteria2_cert=own, no certificate" HYSTERIA2_PORT=443 HYSTERIA2_CERT=own SECRET_HYSTERIA2_TLS= -- --full phone
-gold "hysteria2_cert=own, several servers" HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,s2.example.com" -- --check
+gold "hysteria2_cert=own, several servers and relays' pins" SUBSCRIPTION=true HYSTERIA2_PORT=443 HYSTERIA2_CERT=own \
+  "SERVERS=self,s2.example.com,192.0.2.7" "SECRET_RELAYS=$own" -- --full phone
 golden=.github/tests/client-config.golden
 if [ "${UPDATE_GOLDEN:-}" = 1 ]; then
   cp "$work/golden" "$golden"

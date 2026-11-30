@@ -26,9 +26,11 @@ printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo tru
 [ -z "${KCP_PORT:-}" ] ||
   printf ', "kcp": {"port": %s, "header": %s, "open": %s}' "$KCP_PORT" "$(str "${KCP_HEADER:-dtls}")" "$(str "${KCP_OPEN:-none}")"
 [ -z "${HYSTERIA2_PORT:-}" ] || printf ', "hysteria2_port": %s' "$HYSTERIA2_PORT"
-# Under hysteria2_cert=own, the pin devices' Hysteria2 links carry (common.sh),
-# which a canary checks with.
-[ -z "$hy2_pin" ] || printf ', "hysteria2_pin": %s' "$(str "$hy2_pin")"
+# Under hysteria2_cert=own, the pin devices' Hysteria2 links to this server
+# carry (common.sh), which a canary checks with. Its password the authority
+# derives itself, from the key it made.
+[ -z "${HYSTERIA2_PORT:-}" ] || [ "${HYSTERIA2_CERT:-site}" != own ] ||
+  printf ', "hysteria2_pin": %s' "$(str "$(hy2_pin "$DOMAIN")")"
 # Whole days left on the certificate Caddy serves for the domain, so the
 # authority sees a renewal failing before XHTTP, Hysteria2 and the CDN paths
 # break: the one Caddy wrote last for the domain, or the wildcard over its

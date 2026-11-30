@@ -37,8 +37,8 @@ runtimes:
       # encrypted under kcp_seed and dressed in a kcp_header.
       mkcp: [compose/mkcp.yaml]
       # Hysteria2 on hysteria2_port (UDP, 443 by default): QUIC under the
-      # site's own certificate, each device's UUID its login, a probe
-      # answered by the cover site over HTTP/3.
+      # site's own certificate, each device's login a password derived from
+      # its UUID, a probe answered by the cover site over HTTP/3.
       hysteria2: [compose/hysteria2.yaml]
       # Traffic per inbound and outbound, and the gate's verdicts on its
       # upstreams, into the node exporter's textfile directory.
@@ -179,7 +179,7 @@ parameters:
     type: enum
     values: [site, own]
     default: site
-    description: "Hysteria2's certificate (the hysteria2 profile): site, the site's own from Caddy, which under acme-dns is the wildcard over the domain's parent, so the key of any machine under that parent passes for this one; own, a self-signed one of its own in the hysteria2_tls secret (sudo morzer task run hysteria2-cert --output | sudo morzer secret set hysteria2_tls, first), which devices' links pin, so no other key passes. Apps that take no pin, Hiddify among them, lose Hysteria2 to this server under own, and devices take a change from new links or their subscription. With one server in servers only: the others can't know its pin"
+    description: "Hysteria2's certificate (the hysteria2 profile): site, the site's own from Caddy, which under acme-dns is the wildcard over the domain's parent, so the key of any machine under that parent passes for this one; own, a self-signed one for the domain alone, derived from the hysteria2_seed secret the servers share, which devices' links pin, so no other key passes. Apps that take no pin, Hiddify among them, lose Hysteria2 to this server under own, and devices take a change from new links or their subscription"
     services: [xray, subscription]
   metrics_textfile:
     type: string
@@ -349,7 +349,7 @@ images:
   # hooks/policy reads the rendered config with it, run with no network, so
   # the host needs no jq of its own.
   jq: ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:54aa0013a06679cd755dc41aaaae3374c5572cc2d7befa8574f4a0a2e6282f47
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a08229ff075845cbc1e68b156192ee6f6667d9dec9980537d4d13b9bc28e1f8f
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:815c71833dda306f89ba14097b794ccd6aff49678dd0db47f852e1de584d8999
@@ -407,7 +407,7 @@ operations:
 # machine alone knows. None of these reaches a command line or a hook.
 managed:
   parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, pools, subscription, direct, reality_second_key, hello_split]
-  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second]
+  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed]
 
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.
@@ -471,11 +471,6 @@ tasks:
     description: "Print this server's facts as JSON, which morzer publishes to its authority: its domain and ports, REALITY public key, VLESS encryption and certificate's days left; no credentials"
     service: client-config
     command: ["sh", "/task/facts.sh"]
-    timeout: 1m
-  hysteria2-cert:
-    description: "Print a new self-signed certificate and key for the hysteria2_tls secret, which hysteria2_cert=own serves; pipe it into sudo morzer secret set hysteria2_tls (output is a private key)"
-    service: client-config
-    command: ["sh", "/task/hysteria2-cert.sh"]
     timeout: 1m
   relay-config:
     description: "Print the server/1 line for the relay/1 relay named after --, for its servers secret (output is credentials)"

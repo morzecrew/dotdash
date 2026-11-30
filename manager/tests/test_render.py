@@ -74,7 +74,8 @@ def fixed_state(net) -> dict:
     hexes = lambda g, n: hashlib.sha256(f"{g}{n}".encode()).hexdigest()
     keys = {g: {"reality_key": state.b64url(bytes.fromhex(hexes(g, "rk"))), "vless_seed": hexes(g, "vs") * 2,
                 "reality_short_id": hexes(g, "sid")[:16], "xhttp_path": hexes(g, "xp")[:32],
-                "kcp_seed": hexes(g, "ks")[:32], "subscription_key": hexes(g, "sk"), "relay_seed": hexes(g, "rs")}
+                "kcp_seed": hexes(g, "ks")[:32], "subscription_key": hexes(g, "sk"), "relay_seed": hexes(g, "rs"),
+                "hysteria2_key": hexes(g, "hk"), "hysteria2_seed": hexes(g, "hs")}
             for g in ("a", "b")}
     ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone", "laptop", "tablet", "canary-c1",
                                                                          "canary-c2"], 1)}
@@ -341,27 +342,41 @@ def test_a_canary_checks_a_relays_cdns_once_its_release_does(net, st, facts):
                for w in waiting)
 
 
-def test_a_canary_pins_its_targets_own_hysteria2_certificate_once_its_release_does(net, st, facts):
-    pin = "ab" * 32
-    r1 = {**RELAY, "hysteria2": {"port": 443, "pin": pin}}
-    # No facts yet: it installs a release that takes the pin.
+def test_a_canary_gets_its_hysteria2_password_and_pin_once_its_release_takes_them(net, st, facts):
+    pin, key = "ab" * 32, "cd" * 32
+    r1 = {**RELAY, "hysteria2": {"port": 443, "key": key, "pin": pin}}
+    # The vectors' derivation (platform-images, images/xray/entrypoint/testdata/hysteria2.json).
+    assert state.hysteria2_auth("cfd1e43a16cc1f396e255bd80b0f79d33367ea0dda58e15236b1c5c183264a1a",
+                                "3F2C1F0E-8A4B-4C1D-9E2F-0A1B2C3D4E5F") == "6df141e65b482d93ce0947a55a898de0"
+    # No facts yet: it installs a release that takes them. The password is
+    # derived under the relay's key, never the key itself.
     docs, _ = render(net, st, {**facts, "r1": r1})
-    assert docs["c1"]["parameters"]["dotdash_hysteria2_pin"] == pin
-    # One that takes it gets none back once the relay serves the site's again,
-    # and a server's own, from its facts.
+    c1 = docs["c1"]
+    assert c1["parameters"]["dotdash_hysteria2_pin"] == pin
+    assert c1["secrets"]["dotdash_hysteria2_auth"] == state.hysteria2_auth(key, st["ids"]["canary-c1"])
+    assert key not in json.dumps(c1)
+    # One that takes them: no pin once the relay serves the site's again; a
+    # server's own pin, from its facts, and a password under its group's key.
     new = {"server": "r1.example.net", "address": "203.0.113.5", "checked_at": 1, "paths": {"reality": True},
            "hysteria2_pin": pin}
-    docs, _ = render(net, st, {**facts, "c1": new, "c2": {**new, "server": "b1.example.net"},
+    docs, _ = render(net, st, {**facts, "r1": {**RELAY, "hysteria2": {"port": 443, "key": key}}, "c1": new,
+                               "c2": {**new, "server": "b1.example.net"},
                                "b1": {**facts["b1"], "hysteria2_port": 443, "hysteria2_pin": pin}})
     assert docs["c1"]["parameters"]["dotdash_hysteria2_pin"] == "none"
     assert docs["c2"]["parameters"]["dotdash_hysteria2_pin"] == pin
-    # A release from before it would refuse the document: none, and said.
+    assert docs["c2"]["secrets"]["dotdash_hysteria2_auth"] == state.hysteria2_auth(st["keys"]["b"]["hysteria2_key"],
+                                                                                 st["ids"]["canary-c2"])
+    # A relay from before keys: the id, as links through it carry.
+    docs, _ = render(net, st, {**facts, "c1": new})
+    assert docs["c1"]["secrets"]["dotdash_hysteria2_auth"] == st["ids"]["canary-c1"]
+    # A release from before them would refuse the document: neither, and said.
     old = {k: v for k, v in new.items() if k != "hysteria2_pin"}
     docs, waiting = render(net, st, {**facts, "r1": r1, "c1": old})
-    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"]
-    assert "c1: its release predates pinned Hysteria2: update it, or it finds r1's blocked" in waiting
-    # Nor to one with nothing to pin.
-    assert "dotdash_hysteria2_pin" not in render(net, st, {**facts, "c1": old})[0]["c1"]["parameters"]
+    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"] and "dotdash_hysteria2_auth" not in docs["c1"]["secrets"]
+    assert "c1: its release predates Hysteria2 passwords: update it, or it finds r1's blocked" in waiting
+    # Nor to one whose target takes its id and no pin, a relay from before them.
+    docs, waiting = render(net, st, {**facts, "c1": old})
+    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"] and not any(w.startswith("c1: its release") for w in waiting)
 
 
 def test_a_relay_goes_via_another_by_xhttp_through_its_own_site(st, facts):

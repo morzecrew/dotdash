@@ -54,7 +54,9 @@ out=$(sudo sh -c "${adopt}" | mgr adopt a) || die "adopt failed: ${out}"
 grep -q '^adopted: the server.s keys, as g.s; ids of 1 of g.s 1 names$' <<<"${out}" || die "adopt did not take the server's device: ${out}"
 seed=$(sudo cat /run/dotdash/secrets/relay_seed)
 grep -qF "\"relay_seed\": \"${seed}\"" "${m}/dotdash-state.json" || die "adopt did not take the server's relay_seed"
-echo "e2e: adopt took the server's keys, its relay_seed and its device's id"
+hkey=$(sudo cat /run/dotdash/secrets/hysteria2_key)
+grep -qF "\"hysteria2_key\": \"${hkey}\"" "${m}/dotdash-state.json" || die "adopt did not take the server's hysteria2_key"
+echo "e2e: adopt took the server's keys, its relay_seed, hysteria2_key and its device's id"
 
 out=$(mgr sync) || die "the first sync failed: ${out}"
 grep -q '^a: published$' <<<"${out}" || die "the first sync published nothing for the server: ${out}"
@@ -74,6 +76,7 @@ grep -qF "vless://${phone}@" <<<"${links}" || die "the device's id changed under
 name=$(sudo morzer config get name 2>&1) || true
 [ "${name}" = g ] || die "the server's name is not its group's: ${name}"
 [ "$(sudo cat /run/dotdash/secrets/relay_seed)" = "${seed}" ] || die "the server's relay_seed changed under the manager"
+[ "$(sudo cat /run/dotdash/secrets/hysteria2_key)" = "${hkey}" ] || die "the server's hysteria2_key changed under the manager"
 echo "e2e: the server applied it: the roster's device and the manager's keys, which are the ones it had, and its group's name"
 
 out=$(mgr sync) || die "the second sync failed: ${out}"

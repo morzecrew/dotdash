@@ -20,8 +20,8 @@ name taken from the logs finds no machine under the parent.
 certificate alone, so under the wildcard it answers every name under the
 parent, though still none outside it. With
 [a certificate of its own](hysteria2.md#its-own-certificate) it answers the
-domain alone, and no other machine under the parent can pass for this one
-there.
+domain alone, and no machine under the parent outside its group can pass
+for this one there.
 
 A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
 that check to an [acme-dns](https://github.com/joohoi/acme-dns) server through
