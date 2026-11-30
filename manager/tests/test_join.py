@@ -28,20 +28,23 @@ def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
     # It comes up idle under its name, and makes its nonce: its facts carry
     # both, and the next sync gives the servers its relay/1 line and it theirs.
     assert "--set name=r1 \\\n  --set site=site.example --set entry_host=203.0.113.7" in s
-    assert "--recovery-recipient age1me" in s and "morzer secret set" not in s.split("\nelse\n")[0]
-    assert "morzer secret set sync_target <<'DOTDASH_END'\nkind: s3\nsecret: x\nDOTDASH_END" in s
+    assert "--recovery-recipient age1me" in s and "secret set" not in s.split("\nelse\n")[0]
+    assert "morzer --product dotdash-relay secret set sync_target <<'DOTDASH_END'\nkind: s3\nsecret: x\nDOTDASH_END" in s
     assert "backup target add s3://b/net/backups/r1 --credentials sync_target" in s
-    assert "recipients list --json | grep -qF age1me || morzer secret recipients add age1me --kind recovery" in s
+    assert ("recipients list --json | grep -qF age1me || morzer --product dotdash-relay secret recipients add age1me "
+            "--kind recovery") in s
     assert "sync.target=s3://b/net sync.authority=RWauth sync.recipient=age1me sync.enabled=true" in s
-    assert s.index("sync.enabled=true") < s.index("morzer apply") < s.index("printf 'dotdash-joined")
+    assert s.index("sync.enabled=true") < s.index("dotdash-relay apply") < s.index("printf 'dotdash-joined")
+    # Its last line alone goes to stdout, to the manager; the rest to the terminal.
+    assert "exec 3>&1 >&2\n" in s and s.rstrip().endswith(">&3")
 
 
 def test_what_each_kind_needs():
     s = make("server", None, domain="a.example")
-    assert "installing it needs join --domain and --upstreams <file>' >&2\nexit 1\nelse" in s and "morzer init" not in s
+    assert "installing it needs a domain and upstreams'\nexit 1\nelse" in s and "morzer init" not in s
     s = make("server", None, domain="a.example", upstreams="socks5://u:p@h:1080\n")
-    assert "--domain a.example" in s and "morzer secret set upstreams <<'DOTDASH_END'\nsocks5://u:p@h:1080\nDOTDASH_END" in s
-    assert "or --site and --entry-host' >&2\nexit 1" in make(site="site.example")
+    assert "--domain a.example" in s and "secret set upstreams <<'DOTDASH_END'\nsocks5://u:p@h:1080\nDOTDASH_END" in s
+    assert "or a site and an entry host'\nexit 1" in make(site="site.example")
     assert "--domain own.example --profile own-site" in make(domain="own.example")
     with pytest.raises(Refused, match="ends the script"):
         make("server", None, domain="a.example", upstreams="x\nDOTDASH_END\n")
@@ -49,38 +52,40 @@ def test_what_each_kind_needs():
     canary = join.script(loads(ROSTER + '[[canary]]\nname = "c1"\nwatches = "r1"\n').find("c1"), "s3://b/net", "RWauth",
                          "age1me", "age1me", DOC)
     assert "--set dotdash_server=a.example \\\n  --set dotdash_port=443" in canary
-    assert "morzer secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
+    assert "dotdash-canary secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
+
+
+def stand_in(tmp_path, listing: str = "") -> None:
+    """A morzer that logs its calls without --product, says its row, and
+    lists the backup targets in listing."""
+    (tmp_path / "morzer").write_text(
+        f'#!/bin/sh\n[ "$1" != --product ] || shift 2\necho "$*" >>{tmp_path / "calls"}\n'
+        + (f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n' if listing else "")
+        + '[ "$1 $2" != "fleet publish" ] || [ "${3:-}" != --dry-run ] || '
+        'echo \'{"data": {"row": {"installation_id": "inst_7", "signing_key": "RW7="}}}\'\n')
+    (tmp_path / "morzer").chmod(0o755)
 
 
 def test_an_installed_machine_only_starts_following(tmp_path):
     """The script against a stand-in morzer, on a machine where the relay is
     installed already: no init, no secrets, no apply; sync on, the recovery
     recipient, and its row."""
-    log = tmp_path / "calls"
-    (tmp_path / "morzer").write_text(f'#!/bin/sh\necho "$*" >>{log}\n[ "$1 $2" != "fleet publish" ] || [ "${{3:-}}" != --dry-run ] || '
-                                     'echo \'{"data": {"row": {"installation_id": "inst_7", "signing_key": "RW7="}}}\'\n')
-    (tmp_path / "morzer").chmod(0o755)
+    stand_in(tmp_path)
     s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path))
-    out = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True).stdout
-    calls = log.read_text().splitlines()
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
     assert not any(c.startswith(("init", "secret set", "apply")) for c in calls), calls
     assert "secret recipients add age1me --kind recovery" in calls
     assert calls[0].startswith("config set sync.target=s3://b/net") and calls[-2:] == ["fleet publish", "fleet publish --dry-run --json"]
-    assert "installed here already" in out and join.marker(out.splitlines()[-1], "r1") == ("inst_7", "RW7=")
+    assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
 
 def test_backups_go_under_the_machines_own_prefix_and_the_root_target_goes(tmp_path):
     """morzer prunes every backup one level under a target's root, so machines
     sharing the root pruned each other's: each keeps its own prefix, and the
     root target an earlier join added is removed, its backups left in place."""
-    log = tmp_path / "calls"
-    listing = tmp_path / "targets"
-    (tmp_path / "morzer").write_text(
-        f'#!/bin/sh\necho "$*" >>{log}\n'
-        f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n'
-        f'[ "$1 $2" != "fleet publish" ] || [ "${{3:-}}" != --dry-run ] || '
-        'echo \'{"data": {"row": {"installation_id": "inst_7", "signing_key": "RW7="}}}\'\n')
-    (tmp_path / "morzer").chmod(0o755)
+    log, listing = tmp_path / "calls", tmp_path / "targets"
+    stand_in(tmp_path, str(listing))
     s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path))
     run = lambda: subprocess.run(["sh"], input=s, capture_output=True, text=True,
                                  env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
@@ -101,7 +106,7 @@ def test_the_script_prints_the_row_it_published(tmp_path):
     bin_ = tmp_path / "morzer"
     bin_.write_text('#!/bin/sh\nprintf \'{\\n  "data": {"row": {"installation_id": "inst_01ab",\\n "signing_key": "RWQabc+/="}}}\\n\'\n')
     bin_.chmod(0o755)
-    tail = "\n".join(make(domain="own.example").splitlines()[-3:])
+    tail = "\n".join(["exec 3>&1", *make(domain="own.example").splitlines()[-3:]])
     out = subprocess.run(["sh", "-c", tail], capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True).stdout
     assert join.marker(out, "r1") == ("inst_01ab", "RWQabc+/=")
 
@@ -112,3 +117,18 @@ def test_marker():
                        ("dotdash-joined r1  ", "incomplete"), ("dotdash-joined r1 nope RW1", "no installation id")]:
         with pytest.raises(Refused, match=says):
             join.marker(line, "r1")
+
+
+def test_a_release_turns_sync_off_and_says_so_on_stdout(tmp_path):
+    stand_in(tmp_path)
+    s = join.release("r1", "relay")
+    subprocess.run(["sh", "-n"], input=s, text=True, check=True)
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    assert (tmp_path / "calls").read_text() == "config set sync.enabled=false\n"
+    assert r.stdout == "dotdash-released r1\n" and "keeps what it applied" in r.stderr
+
+
+def test_joined_finds_the_marker_or_refuses():
+    assert join.joined("Applying…\ndotdash-joined r1 inst_1 RW1=\n", "r1") == ("inst_1", "RW1=")
+    with pytest.raises(Refused, match="stopped before its last line"):
+        join.joined("Applying…\nError: boom\n", "r1")

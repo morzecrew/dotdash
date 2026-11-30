@@ -6,10 +6,16 @@ The service is being rebuilt. For now it sets up, locks and unlocks the store
 where it keeps the network sealed under your passphrase, signs you in with a
 passkey, or a TOTP code and the passphrase, and while unlocked reads every
 machine's facts, judges its canaries' findings, publishes what they change and
-renews the documents nearing their expiry. Server groups, devices, pools and
-the shared settings are edited in a draft, which Apply previews and Publish
-sends. Snapshots of the store are kept locally and in the bucket, each with a
-recovery kit for the age recipient you set up before the first publish.
+renews the documents nearing their expiry. At first run it takes the bucket
+and makes (or takes) the authority's key and identity. Machines set up by hand
+are taken over, and new ones installed, each by a one-time ticket whose
+one-liner pipes a script to the machine over your own ssh and its output back:
+`curl … | ssh root@<host> sh | curl --data-binary @- …`. Server groups,
+devices, machines, pools and the shared settings are edited in a draft, which
+Apply previews (a machine taken over against what it held, so ideally nothing
+shows) and Publish sends. Snapshots of the store are kept locally and in the
+bucket, each with a recovery kit for the age recipient you set up before the
+first publish.
 
 ```sh
 uv run --locked pytest                          # the tests

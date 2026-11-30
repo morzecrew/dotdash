@@ -6,7 +6,9 @@ any other address. It refuses a request whose Host is anything else (421),
 which stops DNS rebinding: a hostile page whose name resolves to 127.0.0.1
 still sends its own name. It refuses any request but GET and HEAD whose Origin
 isn't http://localhost:<port> (403), which stops cross-site requests beside the
-cookies' SameSite=Strict, and it sends no CORS headers at all. While the service
+cookies' SameSite=Strict, and it sends no CORS headers at all. A ticket's two
+routes alone (app.tickets) take requests with no Origin, from curl, and
+refuse any with one. While the service
 is locked, every /api route except the vault's answers 503 manager.locked. Every
 response carries a strict CSP and the other headers in HEADERS, and every /api
 response Cache-Control: no-store. Given the built web UI, it serves that at /,
@@ -44,10 +46,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ..adapters.sealed import KEY_ID, LockableKms, locked
 from ..app.backups import Backups, Snapshot
 from ..app.login import Login
+from ..app import tickets
 from ..app.observe import Observer
 from ..app.vault import State, Vault, load
 from . import auth as authn
-from . import network
+from . import machines, network
 
 HOST, PORT = "127.0.0.1", 8470
 # The UI as `npm run build` leaves it in a checkout.
@@ -120,8 +123,12 @@ class Guard:
             misdirected = JSONResponse({"detail": f"Misdirected: browse to http://{self.host.decode()}", "code": code},
                                        status_code=421, headers={ERROR_CODE_HEADER: code})
             return await misdirected(scope, receive, secured)
-        if scope["method"] not in ("GET", "HEAD") and header(b"origin") != [self.origin]:
-            refused = exc.authorization(f"Cross-origin request: send it from {self.origin.decode()}",
+        # A ticket's routes are curl's, which sends no Origin, and a browser always sends one with a POST.
+        ticket = tickets.PATH.fullmatch(scope["path"]) is not None
+        if (header(b"origin") if ticket else
+                scope["method"] not in ("GET", "HEAD") and header(b"origin") != [self.origin]):
+            refused = exc.authorization("A ticket's routes are for curl, with no Origin" if ticket else
+                                        f"Cross-origin request: send it from {self.origin.decode()}",
                                         code="manager.origin")
             return await build_core_exception_response(refused)(scope, receive, secured)
         if self.vault.network is None and api and scope["path"] not in VAULT_ROUTES:
@@ -172,8 +179,9 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI
     app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
                   docs_url=None, redoc_url=None, generate_unique_id_function=lambda route: route.name)
     app.state.vault, app.state.auth, app.state.observer, app.state.backups = vault, auth, observer, backups
+    app.state.tickets = tickets.Tickets()
     register_exception_handlers(app)
-    # Inside the guard: a session for every /api route but the vault's and sign-in's.
+    # Inside the guard: a session for every /api route but the vault's, sign-in's and a ticket's.
     authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
     app.add_middleware(Guard, port=port, vault=vault)
 
@@ -213,6 +221,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI
         background.add_task(os.kill, os.getpid(), signal.SIGTERM)
 
     app.include_router(network.router)
+    app.include_router(machines.router)
     if web:
         app.mount("/", Spa(directory=web, html=True))
     return app

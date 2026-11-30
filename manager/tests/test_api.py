@@ -26,6 +26,9 @@ class Idle:
 
     rows = published = lambda self: {}
 
+    def reach(self):
+        return True, "0 machine(s) publish there"
+
 
 def started(data, port=8470, web=None) -> TestClient:
     """The service started on data, as a browser at http://localhost:<port> reaches it.
@@ -131,7 +134,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
 
     from dotdash_manager.adapters.morzer import Authority
     from dotdash_manager.app import draft
-    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published
+    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published, Reported
     from dotdash_manager.app.login import Factors, Totp
     from dotdash_manager.core.roster import loads
 
@@ -142,12 +145,16 @@ def test_no_read_route_returns_a_secret(tmp_path):
                                         identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
                     observed=Observed(facts={n: Kept(**k) for n, k in facts.items()}, health=HEALTH,
                                       published={"a": Published(id="inst_A", serial=1, at=0, expires_at=1, digest="d",
-                                                                document={"secrets": {"vless_seed": "doc-secret"}})}),
+                                                                document={"secrets": {"vless_seed": "doc-secret"}})},
+                                      # What r1 held when it was taken over.
+                                      reported={"r1": Reported(id="inst_R1", at=0, document={
+                                          "secrets": {"servers": "server/1 a held-host 443 held-key sid E held-id"}})}),
                     login=Factors(totp=Totp(secret="JBSWY3DPEHPK3PXP"), recovery_codes=["c0de" * 16]))
     # The draft renews a device and adds one, so Apply and the devices show them.
     draft.renew_device(net, "phone")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
+               "held-host", "held-key", "held-id",
                "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
@@ -157,7 +164,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
         reads = [path for path, ops in c.app.openapi()["paths"].items() if "get" in ops and "{" not in path
                  and path not in ("/api/status", "/api/auth/factors")]
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
-                              "/api/pools", "/api/apply", "/api/backups"}, "every read route is swept"
+                              "/api/pools", "/api/apply", "/api/backups", "/api/network/authority"}, \
+            "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines)))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
         assert not [s for s in secrets if s in out]

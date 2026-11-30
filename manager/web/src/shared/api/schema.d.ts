@@ -354,6 +354,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network/authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Authority
+         * @description The target, and the public halves every machine follows by.
+         */
+        get: operations["get_authority"];
+        put?: never;
+        /**
+         * Make Authority
+         * @description The authority's minisign key, which signs every document, and its age
+         *     identity, which facts are encrypted to: made here, or pasted. Each
+         *     machine pins them once it joins, so they stay then.
+         */
+        post: operations["make_authority"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/bucket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Bucket
+         * @description The target and the manager's credential for it. The target stays once
+         *     a machine follows it.
+         */
+        put: operations["set_bucket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/bucket/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Bucket
+         * @description morzer fleet ls against the target, with the manager's credential.
+         */
+        post: operations["check_bucket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machines": {
         parameters: {
             query?: never;
@@ -364,7 +431,11 @@ export interface paths {
         /** List Machines */
         get: operations["list_machines"];
         put?: never;
-        post?: never;
+        /**
+         * Add Machine
+         * @description A machine to install with its ticket, to the draft.
+         */
+        post: operations["add_machine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -382,10 +453,16 @@ export interface paths {
         get: operations["get_machine"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove Machine
+         * @description Out of the draft: once published, it keeps what it applied, and its
+         *     document is no longer renewed.
+         */
+        delete: operations["remove_machine"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit Machine */
+        patch: operations["edit_machine"];
         trace?: never;
     };
     "/api/topology": {
@@ -672,6 +749,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machines/{name}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Ticket
+         * @description A ticket for one machine and one action, and its one-liner.
+         */
+        post: operations["make_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{ticket}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ticket Script
+         * @description A ticket's script, once, for curl to pipe to ssh. No session: the
+         *     ticket is the credential.
+         */
+        get: operations["ticket_script"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{ticket}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ticket Result
+         * @description A script's output, from curl: the machine taken over, joined or
+         *     released, into the draft, and a round of observing to read its facts.
+         *     Answers for the terminal. No session: the ticket is the credential, and
+         *     it is spent here, whatever the output says.
+         */
+        post: operations["ticket_result"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -713,6 +854,17 @@ export interface components {
             /** @description Lifetime of the refresh token in seconds, when known. */
             refresh_expires_in?: number | null;
         };
+        /** AuthorityView */
+        AuthorityView: {
+            /** Target */
+            target: string | null;
+            /** Credentials */
+            credentials: boolean;
+            /** Public Key */
+            public_key: string | null;
+            /** Recipient */
+            recipient: string | null;
+        };
         /** BackupFile */
         BackupFile: {
             /** Name */
@@ -728,6 +880,30 @@ export interface components {
             last_bucket: components["schemas"]["Outcome"] | null;
             /** Recovery */
             recovery: string | null;
+        };
+        /** Bucket */
+        Bucket: {
+            /** Target */
+            target: string;
+            /** Credentials */
+            credentials?: string | null;
+        };
+        /** BucketTest */
+        BucketTest: {
+            /** Ok */
+            ok: boolean;
+            /** Said */
+            said: string;
+        };
+        /** CanarySettings */
+        CanarySettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "canary";
+            /** Watches */
+            watches: string;
         };
         /** Ceremony */
         Ceremony: {
@@ -756,6 +932,18 @@ export interface components {
             kind: "added" | "removed" | "changed";
             /** Summary */
             summary: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ClientSettings */
+        ClientSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "client";
+            /** Device */
+            device: string;
         };
         /** CodeSignIn */
         CodeSignIn: {
@@ -890,6 +1078,8 @@ export interface components {
              * @enum {string}
              */
             state: "first" | "changed" | "unchanged" | "waiting" | "not joined" | "removed";
+            /** Against */
+            against?: ("last" | "reported") | null;
             /**
              * Changes
              * @default []
@@ -898,12 +1088,23 @@ export interface components {
             /** Digest */
             digest?: string | null;
         };
+        /** MachineEdit */
+        MachineEdit: {
+            /** Settings */
+            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"]) | null;
+            /** Credentials */
+            credentials?: string | null;
+        };
         /** MachineView */
         MachineView: {
             /** Name */
             name: string;
             /** Kind */
             kind: string;
+            /** Settings */
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            /** Own Credentials */
+            own_credentials: boolean;
             /** Groups */
             groups: string[];
             /** Live */
@@ -1012,6 +1213,16 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /**
+         * NewAuthority
+         * @description Both pasted, as files hold them, or neither, to have them made here.
+         */
+        NewAuthority: {
+            /** Key */
+            key?: string | null;
+            /** Identity */
+            identity?: string | null;
+        };
         /** NewDevice */
         NewDevice: {
             /** Name */
@@ -1028,6 +1239,15 @@ export interface components {
         NewGroup: {
             /** Name */
             name: string;
+        };
+        /** NewMachine */
+        NewMachine: {
+            /** Name */
+            name: string;
+            /** Settings */
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            /** Credentials */
+            credentials?: string | null;
         };
         /** NewPasskey */
         NewPasskey: {
@@ -1164,6 +1384,67 @@ export interface components {
             /** Links */
             links: components["schemas"]["GroupLink"][];
         };
+        /** RelaySettings */
+        RelaySettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "relay";
+            /** Provider */
+            provider?: string | null;
+            /** Address Since */
+            address_since?: string | null;
+            /** Groups */
+            groups?: string[] | null;
+            /**
+             * Server Link
+             * @default xhttp-reality
+             * @enum {string}
+             */
+            server_link?: "reality" | "xhttp-reality";
+            /** Tunnel Group */
+            tunnel_group?: string | null;
+            /**
+             * Spare
+             * @default false
+             */
+            spare?: boolean;
+            /**
+             * Standby
+             * @default false
+             */
+            standby?: boolean;
+            /**
+             * Off
+             * @default []
+             */
+            off?: string[];
+            /**
+             * Split
+             * @default false
+             */
+            split?: boolean;
+            /** Ipv6 */
+            ipv6?: ("allow" | "block") | null;
+            /**
+             * Via
+             * @default []
+             */
+            via?: string[];
+            /**
+             * Via Link
+             * @default reality
+             * @enum {string}
+             */
+            via_link?: "reality" | "xhttp";
+            /**
+             * Via Fingerprint
+             * @default chrome
+             * @enum {string}
+             */
+            via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
+        };
         /**
          * Restore
          * @description Setup from a snapshot, with its passphrase as it was then; or from a
@@ -1218,6 +1499,25 @@ export interface components {
             /** Burnt */
             burnt: boolean;
         };
+        /** ServerSettings */
+        ServerSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "server";
+            /** Provider */
+            provider?: string | null;
+            /** Address Since */
+            address_since?: string | null;
+            /** Group */
+            group?: string | null;
+            /**
+             * Cdn Hosts
+             * @default []
+             */
+            cdn_hosts?: string[];
+        };
         /** Setup */
         Setup: {
             /**
@@ -1258,6 +1558,47 @@ export interface components {
             state: "setup" | "locked" | "unlocked";
             /** Version */
             version: string;
+        };
+        /**
+         * TicketRequest
+         * @description takeover: a machine set up by hand, read and joined, keeping what it
+         *     holds: its kind, unless the draft has it, what a canary watches, and a
+         *     server's group where its own name is none. install: a machine in the
+         *     draft, installed, or joined where it is installed already: a server's
+         *     domain and upstreams, a relay's domain (its own site's), or a site and
+         *     entry_host. release: a joined machine stops following the manager.
+         */
+        TicketRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "takeover" | "install" | "release";
+            /** Kind */
+            kind?: ("server" | "relay" | "canary") | null;
+            /** Group */
+            group?: string | null;
+            /** Watches */
+            watches?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Entry Host */
+            entry_host?: string | null;
+            /** Upstreams */
+            upstreams?: string | null;
+            /** Credentials */
+            credentials?: string | null;
+        };
+        /** TicketView */
+        TicketView: {
+            /** Command */
+            command: string;
+            /** Expires At */
+            expires_at: number;
+            /** Warnings */
+            warnings: string[];
         };
         /** Topology */
         Topology: {
@@ -1889,6 +2230,112 @@ export interface operations {
             };
         };
     };
+    get_authority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityView"];
+                };
+            };
+        };
+    };
+    make_authority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAuthority"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_bucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bucket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_bucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BucketTest"];
+                };
+            };
+        };
+    };
     list_machines: {
         parameters: {
             query?: never;
@@ -1909,6 +2356,39 @@ export interface operations {
             };
         };
     };
+    add_machine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMachine"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_machine: {
         parameters: {
             query?: never;
@@ -1919,6 +2399,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_machine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_machine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineEdit"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2482,6 +3026,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticket_script: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticket_result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description Validation Error */

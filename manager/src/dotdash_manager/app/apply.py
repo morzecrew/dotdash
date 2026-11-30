@@ -1,6 +1,12 @@
 """Apply: what Publish would send, machine by machine, against the last
-document each machine was sent, with nothing secret in it; and a device's
-links as its servers serve them.
+document each machine was sent, or for a machine taken over and never sent
+one, against what it held (Observed.reported), with nothing secret in it; and
+a device's links as its servers serve them.
+
+A takeover's goal is an empty diff: the first document sets what the machine
+has already. What it can't keep shows with the reason the manager owns it
+(OWNED), and Publish waits while a machine taken over waits for facts: a
+server rendered without a relay's facts would leave its line out.
 
 Publish sends exactly the preview the operator saw: it names the draft's
 revision and the preview's digest, and is refused when either has moved (new
@@ -46,6 +52,29 @@ def fingerprint(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()[:8]
 
 
+# Why the first document changes what a machine taken over held: what the
+# manager makes each of these from.
+OWNED = {
+    ("parameters", "servers"): "self, then the group's other servers, by the domains their facts give",
+    ("parameters", "name"): "its group",
+    ("parameters", "relays"): "sent in the parameter as well as the secret until 0.22, for a server of 0.20",
+    ("secrets", "relays"): "a line for each relay serving its group, from the relay's facts, in the draft's order: "
+                           "a relay not taken over, or whose facts aren't in, has none",
+    ("parameters", "relay_flags"): "each relay's standby, off= and split, as taken over or as its canaries find, "
+                                   "and its via",
+    ("secrets", "vless_clients"): "its group's devices and canaries, each with its id",
+    ("parameters", "pools"): "the network's pools, as the first server taken over had them",
+    ("parameters", "subscription"): "the network's, as the first server taken over had it",
+    ("parameters", "direct"): "the network's, as the first server taken over had it",
+    ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
+    ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
+    ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
+}
+# A vless_clients line the draft holds no name for, by the name's prefix.
+LINES = {"relay-": "a relay's client of a release before relay ids: relays come in by the ids the servers derive",
+         "canary-": "a canary's: take the canary over to keep it"}
+
+
 class Change(BaseModel):
     section: Literal["parameters", "secrets"]
     # The document's name: subscription, reality_key, vless_clients.
@@ -54,6 +83,8 @@ class Change(BaseModel):
     item: str | None = None
     kind: Literal["added", "removed", "changed"]
     summary: str
+    # Why the manager's value replaces what a machine taken over held.
+    reason: str | None = None
 
 
 class MachineChanges(BaseModel):
@@ -64,6 +95,10 @@ class MachineChanges(BaseModel):
     # waiting); not joined; removed: in live and not the draft, it keeps what
     # it applied and its document is no longer renewed.
     state: Literal["first", "changed", "unchanged", "waiting", "not joined", "removed"]
+    # What changes shows against: the last document sent, or for a machine
+    # taken over and sent none, what it held, so its first changes nothing
+    # when nothing shows.
+    against: Literal["last", "reported"] | None = None
     changes: list[Change] = []
     # The document Publish sends it, as a digest.
     digest: str | None = None
@@ -122,6 +157,27 @@ def last(o: Observed, m: Machine) -> Published | None:
     return p if p and p.id == m.id else None
 
 
+def held(o: Observed, m: Machine) -> dict | None:
+    """What m's installation held when it was taken over, if it has been sent
+    no document since."""
+    r = o.reported.get(m.name)
+    return r.document if r and r.id == m.id and last(o, m) is None else None
+
+
+def from_report(old: dict, new: dict) -> list[Change]:
+    """What new changes of what a machine taken over held: the names new sets
+    or unsets alone, as one it leaves out keeps the machine's value, each
+    with why the manager owns it."""
+    sections = ("parameters", "secrets")
+    sent = {sec: {*new.get(sec, {}), *new.get("unset", {}).get(sec, [])} for sec in sections}
+    # What it lacks is as unset.
+    old = {**{sec: {k: v for k, v in old.get(sec, {}).items() if k in sent[sec]} for sec in sections},
+           "unset": {sec: [n for n in new.get("unset", {}).get(sec, []) if n not in old.get(sec, {})] for sec in sections}}
+    return [c.model_copy(update={"reason": next((why for pre, why in LINES.items() if (c.item or "").startswith(pre)),
+                                                OWNED.get((c.section, c.name), "a name its document manages"))})
+            for c in diff(old, new)]
+
+
 def changed(o: Observed, roster: Network, docs: dict) -> dict[str, dict]:
     """The documents that would go out: each joined machine's that differs
     from the last one published for it, or its first."""
@@ -137,16 +193,19 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     send = changed(o, draft.roster, docs)
     machines = []
     for m in draft.roster.machines:
-        p, doc = last(o, m), send.get(m.name)
+        p, doc, report = last(o, m), send.get(m.name), held(o, m)
         state = ("not joined" if not m.joined else "waiting" if m.name not in docs
                  else "unchanged" if doc is None else "first" if p is None else "changed")
-        machines.append(MachineChanges(name=m.name, kind=m.kind, state=state,
-                                       changes=diff(p and p.document, doc) if doc else [],
+        changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc)
+        machines.append(MachineChanges(name=m.name, kind=m.kind, state=state, changes=changes,
+                                       against="last" if p else "reported" if report is not None else None,
                                        digest=doc and digest(doc)))
     machines += [MachineChanges(name=m.name, kind=m.kind, state="removed")
                  for m in net.live.roster.machines if draft.roster.find(m.name) is None]
-    blocked = (["no bucket and authority yet: set them up first"] if net.authority is None else []) + \
-              (["no recovery kit yet: make one first"] if net.settings.recovery is None else [])
+    blocked = (["no bucket and authority yet: set them up first"] if net.signer is None else []) + \
+              (["no recovery kit yet: make one first"] if net.settings.recovery is None else []) + \
+              [f"{m.name} was taken over and waits for its facts: the documents rendered without them would leave it "
+               "out" for m in machines if m.state == "waiting" and m.against == "reported"]
     return Preview(revision=net.revision, digest=digest({n: digest(d) for n, d in send.items()}),
                    edited=draft != net.live, machines=machines, waiting=waiting, verdicts=said,
                    blocked=blocked), send
@@ -168,7 +227,8 @@ def diff(old: dict | None, new: dict) -> list[Change]:
             if y is None:
                 out.append(Change(section=section, name=name, kind="removed",
                                   summary="unset" if name in unset else "no longer sent: the machine keeps its value"))
-            elif name in KEYED:
+            # A server's servers parameter is one line of domains, not a relay's lines by group.
+            elif name in KEYED and (section, name) != ("parameters", "servers"):
                 out += lines(section, name, x, y)
             elif section == "secrets":
                 out.append(Change(section=section, name=name, kind="added" if x is None else "changed",

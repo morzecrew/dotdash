@@ -256,17 +256,30 @@ class Authority(Strict):
     """What morzer needs of the authority, each as its file holds it: the
     target it publishes to, the manager's credential document for it, the
     minisign secret key that signs documents, and the age identity facts are
-    encrypted to. Sealed with the rest, and returned by no read endpoint."""
-    target: Annotated[str, Field(min_length=1)]
+    encrypted to; and the key's and identity's public halves, which every
+    machine pins (sync.authority) and encrypts its facts to (sync.recipient).
+    Set at first run, the bucket and the keys each on its own. Sealed with the
+    rest, and no read endpoint returns the target's credential, the key or
+    the identity."""
+    target: Annotated[str, Field(min_length=1)] | None = None
     credentials: str | None = None
-    key: Annotated[str, Field(min_length=1)]
-    identity: Annotated[str, Field(min_length=1)]
+    key: Annotated[str, Field(min_length=1)] | None = None
+    identity: Annotated[str, Field(min_length=1)] | None = None
+    public: str | None = None
+    recipient: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        """Whether it reads facts and publishes: a target, a key and an identity."""
+        return bool(self.target and self.key and self.identity)
 
 
 class Morzer:
     def __init__(self, authority: Authority, machines: list[Machine], binary: str = "morzer"):
         self.machines, self.binary = machines, binary
-        self.target, self.key, self.identity = authority.target, Secret(authority.key), Secret(authority.identity)
+        self.target = authority.target
+        # None until the authority is made: the bucket's test reads with neither.
+        self.key, self.identity = (authority.key and Secret(authority.key)), (authority.identity and Secret(authority.identity))
         self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
         self.common = ["--target", self.target, "--expect", Secret(roster(machines)), *self.creds]
 
@@ -369,6 +382,20 @@ class Morzer:
                              "staged": word(own.get("staged")), "facts_problem": word(own.get("facts_problem")),
                              "sync": _sync(own.get("sync"))}
         return out
+
+    def reach(self) -> tuple[bool, str]:
+        """Whether the target answers with the manager's credential: fleet ls,
+        which needs no roster, so it works before any machine joins. How many
+        rows it holds, or why it didn't answer."""
+        r = self.run("fleet", "ls", self.target, *self.creds, "--json")
+        try:
+            out = json.loads(r.stdout)
+            return True, f"{len(out['data']['rows'])} machine(s) publish there"
+        except (ValueError, KeyError, TypeError):
+            try:
+                return False, str(json.loads(r.stdout)["error"]["message"])
+            except (ValueError, KeyError, TypeError):
+                return False, (r.stderr or r.stdout).strip() or "morzer fleet ls gave no answer"
 
     def published(self) -> dict[str, int]:
         """The serial of the newest document on the target for each joined

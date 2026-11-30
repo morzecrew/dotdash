@@ -6,6 +6,8 @@ import {verdict} from './health'
 const base: Machine = {
     name: 'a1',
     kind: 'server',
+    settings: {kind: 'server'},
+    own_credentials: false,
     groups: ['a'],
     live: true,
     joined: true,

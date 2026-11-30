@@ -100,7 +100,7 @@ class Backups:
             self.local = Outcome(at=now, ok=True, said=f"kept {name}{more}")
         except OSError as e:
             self.local = Outcome(at=now, ok=False, said=f"not kept in {self.dir}: {e.strerror}")
-        if authority is None:
+        if authority is None or authority.target is None:
             self.bucket = Outcome(at=now, ok=False, said="skipped: no bucket set up yet")
             return
         try:

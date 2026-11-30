@@ -2,6 +2,7 @@ import base64
 import uuid
 
 import pytest
+from dotdash_manager import Refused
 from dotdash_manager.core import keys as state
 from dotdash_manager.core.roster import loads
 
@@ -60,3 +61,21 @@ def test_a_groups_keys_outlive_its_name():
     renamed = state.fill(loads(head + '[[group]]\nname = "c"\ndevices = ["phone"]\n'), st)
     assert renamed["keys"]["a"] == st["keys"]["a"] and renamed["keys"]["c"]["reality_key"] != st["keys"]["a"]["reality_key"]
     assert renamed["ids"] == st["ids"]
+
+
+# A throwaway made for this test by `morzer state key generate` (0.19.1), which
+# printed the public key beside it. It signs nothing anywhere.
+MORZER_KEY = "untrusted comment: morzer morzer desired-state authority installation signing key\nRWQAAEIykOkG1sCEYWpfFBwAr5YdKQQ+0c+phVaZSJB7RW5cvY8AAAAAAAAAAAAAAAAAAAAAzXN+AdhkV6RQrNlLM9nx46bcU99Evhl2KU7FpBV8mP25xfYYaR3/NgdgLMDjOi4IsaYeTOB1qNU0NPCqAqdPSNKvCXay9NJcV6dwuDXFOsWREqdzGzGFo/sH5+HJEYM0ssYtMYJWSDA=\n"
+MORZER_PUBLIC = "RWTNc34B2GRXpAdgLMDjOi4IsaYeTOB1qNU0NPCqAqdPSNKvCXay9NJc"
+
+
+def test_the_authority_key_is_minisigns_as_morzer_writes_it():
+    assert state.signing_public(MORZER_KEY) == MORZER_PUBLIC
+    made, public = state.signing_key()
+    assert state.signing_public(made) == public and public.startswith("RW") and made != state.signing_key()[0]
+    raw = base64.b64decode(made.splitlines()[1])
+    for bad, says in [("nope", "not a minisign secret key"),
+                      (base64.b64encode(raw[:2] + b"Sc" + raw[4:]).decode(), "has a password"),
+                      (base64.b64encode(raw[:-1] + bytes([raw[-1] ^ 1])).decode(), "damaged")]:
+        with pytest.raises(Refused, match=says):
+            state.signing_public(bad)

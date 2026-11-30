@@ -212,3 +212,18 @@ def test_publish_sends_the_document_valid_for_as_long_as_asked(tmp_path):
     assert args[args.index("--key") + 1] is mz.key and stdin == 'parameters:\n  name: "g"\n'
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "serial 5 is not newer\n")
     assert mz.publish(mz.machines[0], {}, 60) == (0, "serial 5 is not newer")
+
+
+def test_reach_tells_a_target_that_answers_from_one_that_doesnt():
+    """fleet ls, with the manager's credential and no roster: before any
+    machine joins, state ls refuses an empty one."""
+    mz = Morzer(Authority(target="s3://b/net", credentials="secret: c"), [])
+    seen = []
+    answer = lambda code, out: lambda *args, stdin=None: seen.append(args) or subprocess.CompletedProcess(args, code, out, "")
+    mz.run = answer(0, json.dumps({"ok": True, "data": {"rows": [{}, {}]}}))
+    assert mz.reach() == (True, "2 machine(s) publish there")
+    assert seen[0][:3] == ("fleet", "ls", "s3://b/net") and "--expect" not in seen[0] and "--credentials-file" in seen[0]
+    mz.run = answer(1, json.dumps({"ok": False, "error": {"message": "AccessDenied"}}))
+    assert mz.reach() == (False, "AccessDenied")
+    mz.run = answer(124, "")
+    assert mz.reach() == (False, "morzer fleet ls gave no answer")

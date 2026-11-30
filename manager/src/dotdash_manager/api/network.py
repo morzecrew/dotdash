@@ -1,13 +1,16 @@
-"""The network's routes: the machines and their health, the topology, the
-draft's settings, groups, devices and pools, a device's links, Apply and
-Publish, a round of observing on demand, the snapshots and the recovery kit.
+"""The network's routes: the bucket and the authority, the machines and their
+health, the topology, the draft's settings, groups, devices and pools, a
+device's links, Apply and Publish, a round of observing on demand, the
+snapshots and the recovery kit.
 
 The Guard answers 503 for them until the manager is unlocked, and each needs a
-session (api.auth). Showing a device's links, publishing and making a recovery
-kit also need a sign-in in the last 10 minutes (require_recent_auth). Edits
-go to the draft, which nothing renders out until Publish.
+session (api.auth). Showing a device's links, publishing, making a recovery
+kit and changing the bucket or the authority also need a sign-in in the last
+10 minutes (require_recent_auth). Edits go to the draft, which nothing renders
+out until Publish.
 """
 
+import asyncio
 import io
 from collections.abc import Callable
 from typing import Annotated
@@ -17,9 +20,13 @@ from fastapi import APIRouter, Depends, Request
 from forze.base.exceptions import exc
 from pydantic import BaseModel, Field, model_validator
 
+from .. import Refused
+from ..adapters import age
 from ..adapters.age import RECIPIENT
+from ..adapters.morzer import Authority
 from ..app import apply, draft, views
 from ..app.aggregate import Aggregate
+from ..core import keys
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome
 from .auth import require_recent_auth
@@ -40,6 +47,92 @@ async def edit(request: Request, change: Callable[[Aggregate], bool]) -> Aggrega
         if change(vault.network):
             await vault.save()
     return vault.network
+
+
+class Bucket(BaseModel):
+    # Where documents go and facts come back: s3://<bucket>/<prefix>, or file:// for a directory.
+    target: Annotated[str, Field(pattern=r"^[a-z0-9]+://\S+$", max_length=1024)]
+    # The manager's credential document for it (morzer's): unset keeps the
+    # one set before, "" drops it. Never shown.
+    credentials: Annotated[str, Field(max_length=16384)] | None = None
+
+
+class BucketTest(BaseModel):
+    ok: bool
+    said: str
+
+
+class NewAuthority(BaseModel):
+    """Both pasted, as files hold them, or neither, to have them made here."""
+    # A minisign secret key without a password, both its lines.
+    key: Annotated[str, Field(max_length=4096)] | None = None
+    # An age identity, AGE-SECRET-KEY-1…
+    identity: Annotated[str, Field(max_length=4096)] | None = None
+
+    @model_validator(mode="after")
+    def _both(self) -> "NewAuthority":
+        if (self.key is None) != (self.identity is None):
+            raise ValueError("paste the key and the identity both, or neither to have them made")
+        return self
+
+
+def joined(net: Aggregate) -> list[str]:
+    return [m.name for m in net.machines() if m.joined]
+
+
+@router.get("/network/authority")
+def get_authority(request: Request) -> views.AuthorityView:
+    """The target, and the public halves every machine follows by."""
+    return views.authority(network_of(request))
+
+
+@router.put("/network/bucket", dependencies=recent)
+async def set_bucket(body: Bucket, request: Request) -> views.AuthorityView:
+    """The target and the manager's credential for it. The target stays once
+    a machine follows it."""
+    def change(net: Aggregate) -> bool:
+        a = net.authority or Authority()
+        if (on := joined(net)) and a.target != body.target:
+            raise exc.conflict(f"{', '.join(on)} follow {a.target}: release them first", code="manager.joined")
+        creds = a.credentials if body.credentials is None else body.credentials or None
+        net.authority = a.model_copy(update={"target": body.target, "credentials": creds})
+        return net.authority != a
+
+    return views.authority(await edit(request, change))
+
+
+@router.post("/network/bucket/test")
+async def check_bucket(request: Request) -> BucketTest:
+    """morzer fleet ls against the target, with the manager's credential."""
+    net = network_of(request)
+    if net.authority is None or net.authority.target is None:
+        raise exc.conflict("No bucket set up yet", code="manager.no_authority")
+    ok, said = await asyncio.to_thread(request.app.state.observer.morzer(net.authority, []).reach)
+    return BucketTest(ok=ok, said=said)
+
+
+@router.post("/network/authority", dependencies=recent)
+async def make_authority(body: NewAuthority, request: Request) -> views.AuthorityView:
+    """The authority's minisign key, which signs every document, and its age
+    identity, which facts are encrypted to: made here, or pasted. Each
+    machine pins them once it joins, so they stay then."""
+    try:
+        key, public = (body.key, keys.signing_public(body.key)) if body.key else keys.signing_key()
+        identity, recipient = ((body.identity.strip(), await asyncio.to_thread(age.recipient, body.identity.strip()))
+                               if body.identity else await asyncio.to_thread(age.keygen))
+    except (Refused, age.Failed) as e:
+        raise exc.validation(f"No authority made: {e}", code="manager.authority") from None
+
+    def change(net: Aggregate) -> bool:
+        a = net.authority or Authority()
+        if (on := joined(net)) and (a.public, a.recipient) != (public, recipient):
+            raise exc.conflict(f"{', '.join(on)} follow the authority made before: release them first",
+                               code="manager.joined")
+        net.authority = a.model_copy(update={"key": key, "identity": identity, "public": public,
+                                             "recipient": recipient})
+        return net.authority != a
+
+    return views.authority(await edit(request, change))
 
 
 @router.get("/machines")

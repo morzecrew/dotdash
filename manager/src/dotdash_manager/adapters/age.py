@@ -1,5 +1,6 @@
 """age, for the recovery kit: the network encrypted to a recipient whose
-identity the operator keeps offline, the only way back from a lost passphrase.
+identity the operator keeps offline, the only way back from a lost passphrase;
+and for the identity machines encrypt their facts to.
 
 The age and age-keygen binaries, as the image carries them. Nothing touches a
 disk: a new identity comes on age-keygen's stdout, the network goes on age's
@@ -36,6 +37,14 @@ def keygen() -> tuple[str, str]:
     out = _run(["age-keygen"])
     identity = next(line for line in out.splitlines() if line.startswith("AGE-SECRET-KEY-"))
     return identity, re.search(r"^# public key: (age1\S+)$", out, re.M).group(1)
+
+
+def recipient(identity: str) -> str:
+    """An identity's recipient, from age-keygen -y on stdin."""
+    out = _run(["age-keygen", "-y"], identity.encode()).strip()
+    if not re.fullmatch(RECIPIENT, out):
+        raise Failed("not an age identity (AGE-SECRET-KEY-1…)")
+    return out
 
 
 def encrypt(recipient: str, data: bytes) -> str:

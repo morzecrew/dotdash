@@ -1,6 +1,6 @@
-"""The keys and ids the manager makes: each server group's shared keys, every
-device's id, the client machines' proxy passwords, and the rules Xray and the
-servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
+"""The keys and ids the manager makes: the authority's signing key, each server
+group's shared keys, every device's id, the client machines' proxy passwords,
+and the rules Xray and the servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
 and render reads them as a state dict of this shape (Copy.state)."""
 
 import base64
@@ -9,6 +9,7 @@ import hashlib
 import secrets
 import uuid
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from .. import Refused
@@ -26,6 +27,39 @@ SHARED_KEYS = {
     "hysteria2_key": lambda: secrets.token_hex(32),
     "hysteria2_seed": lambda: secrets.token_hex(32),
 }
+
+
+def signing_key() -> tuple[str, str]:
+    """A new minisign secret key without a password, as `morzer state key
+    generate` writes one, and its public key: made here, so it touches no
+    disk. Its body is "Ed", the KDF none, "B2", a zero salt and limits, then
+    the key id, the Ed25519 seed and public key, and BLAKE2b-256 over "Ed",
+    the id and both halves."""
+    k = Ed25519PrivateKey.generate()
+    kid, sk = secrets.token_bytes(8), k.private_bytes_raw() + k.public_key().public_bytes_raw()
+    raw = b"Ed\0\0B2" + bytes(48) + kid + sk + hashlib.blake2b(b"Ed" + kid + sk, digest_size=32).digest()
+    key = f"untrusted comment: dotdash-manager authority signing key\n{base64.b64encode(raw).decode()}\n"
+    return key, signing_public(key)
+
+
+def signing_public(key: str) -> str:
+    """The public key, its single base64 line, of a minisign secret key file
+    without a password, which morzer signs with; Refused for anything else."""
+    lines = key.strip().splitlines()
+    try:
+        raw = base64.b64decode(lines[-1], validate=True)
+    except (IndexError, ValueError):
+        raw = b""
+    if len(raw) != 158 or raw[:2] != b"Ed" or raw[4:6] != b"B2":
+        raise Refused("not a minisign secret key: paste the whole file, both lines")
+    if raw[2:4] != b"\0\0":
+        raise Refused("this minisign key has a password, and morzer signs without a prompt: make one with "
+                      "`minisign -G -W` or `morzer state key generate`")
+    kid, sk = raw[54:62], raw[62:126]
+    if hashlib.blake2b(b"Ed" + kid + sk, digest_size=32).digest() != raw[126:] or \
+            Ed25519PrivateKey.from_private_bytes(sk[:32]).public_key().public_bytes_raw() != sk[32:]:
+        raise Refused("this minisign secret key is damaged: its checksum or halves don't match")
+    return base64.b64encode(b"Ed" + kid + sk[32:]).decode()
 
 
 def b64url(raw: bytes) -> str:
