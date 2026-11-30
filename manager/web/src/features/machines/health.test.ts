@@ -38,9 +38,11 @@ describe('documentLine', () => {
     const m = {...base, serial: 7, sync, published_at: now - 600}
     it('says when it applied, refused or was published, and the service’s word otherwise', () => {
         expect(documentLine(m, now)).toBe('applied 4 minutes ago')
-        expect(documentLine({...m, serial: 8, published_at: now - 120}, now)).toBe('pending: published 2 minutes ago')
+        expect(documentLine({...m, serial: 8, published_at: now - 120}, now)).toBe(
+            'sent 2 minutes ago, not applied yet',
+        )
         expect(documentLine({...m, serial: 8, sync: {...sync, fetch: 'unreachable'}}, now)).toBe(
-            'pending: published 10 minutes ago, last fetch unreachable',
+            'sent 10 minutes ago, not applied yet, last fetch unreachable',
         )
         const refused = {...sync, refused: {serial: 8, at: now - 3600, why: 'unmanageable'}}
         expect(documentLine({...m, serial: 8, sync: refused}, now)).toBe('refused 1 hour ago: unmanageable')
