@@ -10,7 +10,7 @@ before it can't be published.
 """
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from forze.base.exceptions import exc
@@ -88,7 +88,13 @@ def remove_group(net: Aggregate, name: str) -> bool:
     return change(net, edit)
 
 
-def add_device(net: Aggregate, name: str, group: str | None, desktop: bool) -> bool:
+def _pool(roster: Roster, name: str) -> list[str]:
+    if name not in roster["pools"]:
+        raise exc.not_found(f"No pool {name} in the draft", code="manager.no_pool")
+    return roster["pools"][name]
+
+
+def add_device(net: Aggregate, name: str, group: str | None, desktop: bool, pools: Sequence[str] = ()) -> bool:
     def edit(r: Roster) -> None:
         if any(name in g["devices"] for g in r["group"]):
             raise exc.conflict(f"A device {name} is in the draft already", code="manager.taken")
@@ -97,32 +103,46 @@ def add_device(net: Aggregate, name: str, group: str | None, desktop: bool) -> b
         (r["group"][0] if group is None else _group(r, group))["devices"].append(name)
         if desktop:
             r["desktops"].append(name)
+        for p in pools:
+            _pool(r, p).append(name)
 
     return change(net, edit)
 
 
-def edit_device(net: Aggregate, name: str, group: str | None, desktop: bool | None) -> bool:
-    """Moves a device to another group, which keeps its id but not its
-    subscription URL (its group's subscription_key makes it), or turns its
-    desktop on or off."""
+def edit_devices(net: Aggregate, names: Sequence[str], group: str | None = None, desktop: bool | None = None,
+                 join: Sequence[str] = (), leave: Sequence[str] = ()) -> bool:
+    """Moves devices to another group, where each keeps its id but gets new
+    links and a new subscription URL (that group's servers, keys and
+    subscription_key make them), its old ones letting no one in once
+    published; turns their desktop on or off; puts them in pools (join) and
+    takes them out of others (leave). Every device or none."""
     def edit(r: Roster) -> None:
-        was = _device(r, name)
-        if group is not None and group != was["name"]:
-            _group(r, group)["devices"].append(name)
-            was["devices"].remove(name)
-        if desktop is not None:
-            r["desktops"] = [d for d in r["desktops"] if d != name] + ([name] if desktop else [])
+        for name in names:
+            was = _device(r, name)
+            if group is not None and group != was["name"]:
+                _group(r, group)["devices"].append(name)
+                was["devices"].remove(name)
+            if desktop is not None and desktop != (name in r["desktops"]):
+                r["desktops"] = [d for d in r["desktops"] if d != name] + ([name] if desktop else [])
+            for p in join:
+                if name not in (members := _pool(r, p)):
+                    members.append(name)
+            for p in leave:
+                if name in (members := _pool(r, p)):
+                    members.remove(name)
 
     return change(net, edit)
 
 
-def revoke_device(net: Aggregate, name: str) -> bool:
-    """Out of its group, the desktops and every pool: its id goes, so added
-    back later it gets new links."""
+def revoke_devices(net: Aggregate, names: Sequence[str]) -> bool:
+    """Out of their group, the desktops and every pool: their ids go, so added
+    back later they get new links. Every device or none."""
     def edit(r: Roster) -> None:
-        _device(r, name)["devices"].remove(name)
-        r["desktops"] = [d for d in r["desktops"] if d != name]
-        r["pools"] = {p: [m for m in ms if m != name] for p, ms in r["pools"].items()}
+        gone = set(names)
+        for name in gone:
+            _device(r, name)["devices"].remove(name)
+        r["desktops"] = [d for d in r["desktops"] if d not in gone]
+        r["pools"] = {p: [m for m in ms if m not in gone] for p, ms in r["pools"].items()}
 
     return change(net, edit)
 

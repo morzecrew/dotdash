@@ -196,11 +196,26 @@ class NewDevice(BaseModel):
     # Unset: the only group.
     group: str | None = None
     desktop: bool = False
+    # The pools it is in.
+    pools: list[str] = []
 
 
 class DeviceEdit(BaseModel):
+    # The group it moves to: it keeps its id, but gets new links and a new subscription URL.
     group: str | None = None
     desktop: bool | None = None
+    # Pools it joins, and pools it leaves.
+    join: list[str] = []
+    leave: list[str] = []
+
+
+class DevicesEdit(DeviceEdit):
+    """One edit to several devices, made to every one or refused whole."""
+    names: list[str] = Field(min_length=1)
+
+
+class DeviceNames(BaseModel):
+    names: list[str] = Field(min_length=1)
 
 
 def device(net: Aggregate, name: str) -> views.DeviceView:
@@ -215,17 +230,32 @@ def list_devices(request: Request) -> list[views.DeviceView]:
 @router.post("/devices", status_code=201)
 async def add_device(body: NewDevice, request: Request) -> views.DeviceView:
     """A device, with its id made at once."""
-    return device(await edit(request, lambda n: draft.add_device(n, body.name, body.group, body.desktop)), body.name)
+    net = await edit(request, lambda n: draft.add_device(n, body.name, body.group, body.desktop, body.pools))
+    return device(net, body.name)
+
+
+@router.patch("/devices")
+async def edit_devices(body: DevicesEdit, request: Request) -> list[views.DeviceView]:
+    """Moves devices, or puts them in pools and takes them out, in one edit."""
+    net = await edit(request, lambda n: draft.edit_devices(n, body.names, body.group, body.desktop, body.join, body.leave))
+    return [d for d in views.devices(net) if d.name in body.names]
+
+
+@router.post("/devices/revoke", status_code=204)
+async def revoke_devices(body: DeviceNames, request: Request) -> None:
+    """Revokes devices in one edit."""
+    await edit(request, lambda n: draft.revoke_devices(n, body.names))
 
 
 @router.patch("/devices/{name}")
 async def edit_device(name: str, body: DeviceEdit, request: Request) -> views.DeviceView:
-    return device(await edit(request, lambda n: draft.edit_device(n, name, body.group, body.desktop)), name)
+    return device(await edit(request, lambda n: draft.edit_devices(n, [name], body.group, body.desktop, body.join,
+                                                                   body.leave)), name)
 
 
 @router.delete("/devices/{name}", status_code=204)
 async def revoke_device(name: str, request: Request) -> None:
-    await edit(request, lambda n: draft.revoke_device(n, name))
+    await edit(request, lambda n: draft.revoke_devices(n, [name]))
 
 
 @router.post("/devices/{name}/renew")
@@ -251,7 +281,8 @@ class Links(BaseModel):
 
 def qr(url: str) -> str:
     out = io.BytesIO()
-    segno.make(url, error="m").save(out, kind="svg", scale=4, border=2, xmldecl=False, nl=False)
+    # A viewBox in place of a width and height, so the page sizes it.
+    segno.make(url, error="m").save(out, kind="svg", scale=4, border=2, xmldecl=False, nl=False, omitsize=True)
     return out.getvalue().decode()
 
 
@@ -278,8 +309,14 @@ def get_pools(request: Request) -> dict[str, list[str]]:
 
 @router.put("/pools")
 async def put_pools(body: dict[str, list[str]], request: Request) -> dict[str, list[str]]:
-    """Every pool, member by member (devices or relay hosts), to the draft."""
+    """Every pool, member by member (device names, relay hosts and CDN hosts), to the draft."""
     return (await edit(request, lambda n: draft.set_pools(n, body))).draft.roster.pools
+
+
+@router.get("/pools/hosts")
+def pool_hosts(request: Request) -> list[views.PoolHost]:
+    """The hosts a pool can name, as the manager knows them."""
+    return views.pool_hosts(network_of(request))
 
 
 @router.delete("/draft", status_code=204)

@@ -164,7 +164,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
         reads = [path for path, ops in c.app.openapi()["paths"].items() if "get" in ops and "{" not in path
                  and path not in ("/api/status", "/api/auth/factors")]
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
-                              "/api/pools", "/api/apply", "/api/backups", "/api/network/authority"}, \
+                              "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
+                              "/api/network/authority"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines)))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
@@ -207,6 +208,28 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         assert c.delete("/api/draft").status_code == 204
         assert c.get("/api/groups").json() == [] and c.get("/api/network").json()["subscription"] is False
         assert c.get("/api/network").json()["auto_apply"] is False, "the manager's own settings are no draft"
+
+
+def test_several_devices_are_moved_pooled_or_revoked_in_one_edit(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        for g in ("a", "b"):
+            c.post("/api/groups", json={"name": g})
+        c.put("/api/pools", json={"p": [], "q": ["203.0.113.5"]})
+        assert c.post("/api/devices", json={"name": "phone", "group": "a", "pools": ["p"]}).json()["pools"] == ["p"]
+        c.post("/api/devices", json={"name": "pad", "group": "a"})
+        revision = c.get("/api/network").json()["revision"]
+        moved = c.patch("/api/devices", json={"names": ["phone", "pad"], "group": "b", "join": ["q"], "leave": ["p"]})
+        assert [(d["name"], d["group"], d["pools"]) for d in moved.json()] == [("phone", "b", ["q"]), ("pad", "b", ["q"])]
+        assert c.get("/api/network").json()["revision"] == revision + 1, "one edit"
+        assert c.patch("/api/devices/pad", json={"leave": ["q"]}).json()["pools"] == []
+        r = c.patch("/api/devices", json={"names": ["phone"], "join": ["nope"]})
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_pool")
+        assert c.patch("/api/devices", json={"names": []}).status_code == 422
+        r = c.post("/api/devices/revoke", json={"names": ["phone", "nobody"]})
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
+        assert c.post("/api/devices/revoke", json={"names": ["phone", "pad"]}).status_code == 204
+        assert c.get("/api/devices").json() == [] and c.get("/api/pools").json() == {"p": [], "q": ["203.0.113.5"]}
 
 
 def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path):
@@ -252,7 +275,8 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
                                                    "state": "live", "warnings": []}
         links = c.get("/api/devices/tablet/links").json()
         assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
-        assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg"')
+        assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '), \
+            "no width or height: the page sizes it"
         c.post("/api/devices/tablet/renew")
         r = c.get("/api/devices/tablet/links").json()
         assert r["links"] == links["links"] and r["pending"] == "renewed in the draft: Publish to change its links"
