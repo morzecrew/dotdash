@@ -155,7 +155,7 @@ call GET /api/machines | jq -e 'all(.joined and .document_state == "ok" and (.do
 	>/dev/null || die "a machine's row does not show its document applied: $(call GET /api/machines)"
 out=$("${server[@]}" task run client-config --output -- phone) && url=$(grep -m1 '^https://' <<<"${out}") ||
 	die "client-config printed no URL"
-[ "$(call GET /api/devices/phone/links | jq -r '.links[0].url')" = "${url}" ] ||
+[ "$(call GET /api/devices/phone@g/links | jq -r '.links[0].url')" = "${url}" ] ||
 	die "the service's link for phone is not the server's ${url}"
 echo "e2e: both applied theirs, with keys, device, links and lines as they were, and the next preview is empty"
 
