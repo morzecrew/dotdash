@@ -165,8 +165,9 @@ sudo morzer config set network_mtu=1450
 A change re-creates both networks and every container on them: seconds
 down, and devices reconnect. It fails while a container of another project
 is on one of them, such as a [cover app](cover-site.md) on `dotdash_edge`,
-and morzer puts the old value back. Disconnect such a container first, and
-connect it again after, by the name `cover` gives it:
+and may leave the gate and Caddy stopped, which `sudo morzer status` then
+says. Disconnect such a container first, and connect it again after, by the
+name `cover` gives it:
 
 ```sh
 docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' dotdash_edge
