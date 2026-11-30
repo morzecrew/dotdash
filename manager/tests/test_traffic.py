@@ -1,4 +1,4 @@
-from dotdash_manager.traffic import FLOOR, MIN_DAYS, day, record, unusual
+from dotdash_manager.core.traffic import FLOOR, MIN_DAYS, day, record, unusual
 
 MIDNIGHT = 1_699_920_000  # 2023-11-14 00:00 UTC
 

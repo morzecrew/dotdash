@@ -9,8 +9,8 @@ from collections.abc import Sequence
 
 from . import rotate
 from .health import fronts
+from .keys import check_ids, hysteria2_auth, public_key
 from .roster import Network
-from .state import check_ids, hysteria2_auth, public_key
 
 # What a server's facts say that client-config takes for every server alike.
 SHARED = ("https_port", "xhttp_reality_port", "kcp", "hysteria2_port")

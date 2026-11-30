@@ -10,10 +10,10 @@ import json
 import re
 import uuid
 
-from . import Refused
+from .. import Refused
+from .keys import SHARED_KEYS, check_ids, public_key
 from .render import PATHS, flags_line
 from .roster import Network
-from .state import SHARED_KEYS, check_ids, public_key
 
 # What the first sync sets on the server besides keys and devices. adopt reads
 # them as the server has them, since a difference reaches every device.

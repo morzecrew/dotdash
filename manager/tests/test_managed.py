@@ -4,9 +4,10 @@ change at all."""
 
 from pathlib import Path
 
-from dotdash_manager import rotate, state
-from dotdash_manager.render import render
-from dotdash_manager.roster import loads
+from dotdash_manager.core import keys as state
+from dotdash_manager.core import rotate
+from dotdash_manager.core.render import render
+from dotdash_manager.core.roster import loads
 
 BUNDLES = Path(__file__).resolve().parents[2] / "bundles"
 ROSTER = """
@@ -74,7 +75,7 @@ def managed(kind: str) -> dict[str, set[str]]:
 
 def test_every_name_a_document_carries_is_managed_by_its_bundle():
     net = loads(ROSTER)
-    st = {**state.load(Path("/nonexistent"), net), "split": ["a"]}
+    st = {**state.fill(net), "split": ["a"]}
     server = lambda g: {"domain": f"{g}.example.net", "https_port": 443, "public_key": state.public_key(st["keys"][g]["reality_key"]),
                         "encryption": "E", "xhttp_reality_port": 8443, "kcp": {"port": 8447, "header": "dtls", "open": "quic"},
                         "hysteria2_port": 443}

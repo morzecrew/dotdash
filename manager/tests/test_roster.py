@@ -1,7 +1,7 @@
 import pytest
 
 from dotdash_manager import Refused
-from dotdash_manager.roster import loads
+from dotdash_manager.core.roster import loads
 
 HEAD = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n'
 

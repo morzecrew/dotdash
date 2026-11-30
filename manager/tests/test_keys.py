@@ -1,0 +1,62 @@
+import base64
+import uuid
+
+import pytest
+from dotdash_manager.core import keys as state
+from dotdash_manager.core.roster import loads
+
+
+def test_public_key_is_x25519():
+    # RFC 7748 §6.1, Alice.
+    private = bytes.fromhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+    public = state.public_key(state.b64url(private))
+    assert base64.urlsafe_b64decode(public + "=").hex() == "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+
+
+def test_fill_keeps_what_it_made():
+    net = loads('target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
+                '[[group]]\nname = "g"\ndevices = ["phone"]\n[[group]]\nname = "h"\n[[client]]\nname = "home"\ndevice = "phone"\n')
+    first = state.fill(net)
+    assert set(first["keys"]) == {"g", "h"} and set(first["keys"]["g"]) == set(state.SHARED_KEYS)
+    assert first["keys"]["g"]["relay_seed"] != first["keys"]["h"]["relay_seed"] and len(first["keys"]["g"]["relay_seed"]) == 64
+    assert set(first["ids"]) == {"phone"} and "home" in first["passwords"]
+    assert state.fill(net, first) == first
+
+
+def test_one_taken_out_and_added_again_gets_a_new_id_and_password():
+    head = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\nsubscription = true\n'
+    full = loads(head + '[[group]]\nname = "g"\ndevices = ["phone", "tv"]\n[[relay]]\nname = "r1"\n[[canary]]\nname = "c1"\n'
+                 'watches = "r1"\n[[client]]\nname = "home"\ndevice = "phone"\n')
+    first = state.fill(full)
+    # A relay has no id here: each group's servers derive it.
+    assert set(first["ids"]) == {"phone", "tv", "canary-c1"}
+    gone = state.fill(loads(head + '[[group]]\nname = "g"\ndevices = ["tv"]\n'), first)
+    assert set(gone["ids"]) == {"tv"} and gone["passwords"] == {}
+    assert gone["ids"]["tv"] == first["ids"]["tv"] and gone["keys"] == first["keys"]
+    back = state.fill(full, gone)
+    for name in "phone", "canary-c1":
+        assert back["ids"][name] != first["ids"][name]
+    assert back["passwords"]["home"] != first["passwords"]["home"]
+
+
+def test_ids_that_differ_only_in_bytes_6_and_7_are_one_to_xray(monkeypatch):
+    from dotdash_manager import Refused
+    a = "3f2c1f0e-8a4b-4c1d-9e2f-0a1b2c3d4e5f"
+    a67, fresh = a[:14] + "ffff" + a[18:], "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+    for other in a, a67, a67.upper():
+        with pytest.raises(Refused, match="phone and tv have ids that differ only in bytes 6 and 7"):
+            state.check_ids({"phone": a, "tv": other})
+    state.check_ids({"phone": a, "tv": a[:12] + "0" + a[13:], "pc": a[:19] + "0" + a[20:]})
+    # A new one is drawn again until Xray tells it from the others.
+    made = iter([uuid.UUID(a67), uuid.UUID(fresh)])
+    monkeypatch.setattr(state.uuid, "uuid4", lambda: next(made))
+    assert state.new_id({"phone": a}) == fresh
+
+
+def test_a_groups_keys_outlive_its_name():
+    """One renamed gets new keys, and its old ones are kept to name it back."""
+    head = 'target = "t"\nkey = "k"\nidentity = "i"\nauthority = "a"\n'
+    st = state.fill(loads(head + '[[group]]\nname = "a"\ndevices = ["phone"]\n'))
+    renamed = state.fill(loads(head + '[[group]]\nname = "c"\ndevices = ["phone"]\n'), st)
+    assert renamed["keys"]["a"] == st["keys"]["a"] and renamed["keys"]["c"]["reality_key"] != st["keys"]["a"]["reality_key"]
+    assert renamed["ids"] == st["ids"]

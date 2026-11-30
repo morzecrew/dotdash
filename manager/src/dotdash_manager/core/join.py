@@ -7,7 +7,7 @@ import shlex
 
 from pydantic import TypeAdapter, ValidationError
 
-from . import Refused
+from .. import Refused
 from .roster import IMAGES, PRODUCTS, InstallationId, Machine, SigningKey
 
 MARKER = "dotdash-joined"

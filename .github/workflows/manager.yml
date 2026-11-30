@@ -1,24 +1,16 @@
-# dotdash-manager: its tests, then a real server following it in a rig on
-# a GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
-# rehearsal, as for the benchmark: the published :main with the smoke hooks'
-# stand-in upstream and target, and this tree's server bundle on top.
+# dotdash-manager: the service's tests, on the Python manager/.python-version
+# names. An end-to-end run against a real server comes back with the takeover.
 name: manager
 
 on:
   pull_request:
     paths:
       - manager/**
-      - bundles/server/**
-      - .github/manager/**
-      - .github/smoke.d/pre-apply/**
       - .github/workflows/manager.yml
   push:
     branches: [main]
     paths:
       - manager/**
-      - bundles/server/**
-      - .github/manager/**
-      - .github/smoke.d/pre-apply/**
       - .github/workflows/manager.yml
   workflow_dispatch:
 
@@ -31,10 +23,9 @@ concurrency:
 jobs:
   manager:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,55 +38,3 @@ jobs:
       - name: Tests
         working-directory: manager
         run: uv run --locked pytest
-
-      # The rig is Alpine: its python3 installs the wheel and the locked
-      # dependencies, which have musl wheels.
-      - name: Build the manager
-        working-directory: manager
-        run: |
-          uv build --wheel --out-dir dist
-          uv export --locked --no-dev --no-emit-project --no-hashes -o dist/requirements.txt
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: morzecrew/bundle-ci
-          ref: 26526964fefb8d0b1d5dc71ba46eb411b8e47e01 # v0.13.0
-          path: .bundle-ci
-          persist-credentials: false
-
-      - name: Install oras
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          BIN_DIR="${RUNNER_TEMP}/bin" bash .bundle-ci/scripts/tools.sh oras
-          echo "${RUNNER_TEMP}/bin" >>"${GITHUB_PATH}"
-
-      - name: Install dotdash in a rig
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REHEARSE_PUBKEY: ${{ vars.MINISIGN_DEV_PUBKEY }}
-          REHEARSE_MORZER_VERSION: "0.19.1"
-          REHEARSE_BUNDLE_DIR: bundles/server
-          # The smoke hooks' pre-apply alone, for the stand-in upstream and target.
-          REHEARSE_HOOKS: .manager-hooks
-          REHEARSE_PROBE_PATHS: ""
-          REHEARSE_OPERATOR_SECRETS: upstreams
-          REHEARSE_INIT_ARGS: >-
-            --domain dotdash.test --set probe_url=http://11.99.0.10:8000/
-            --set cert_issuer=internal
-        run: |
-          mkdir -p .manager-hooks && cp -R .github/smoke.d/pre-apply .manager-hooks/
-          from=ghcr.io/morzecrew/dotdash/server:main
-          bash .bundle-ci/scripts/rehearse.sh --from "${from}" --keep
-          GITHUB_TOKEN='' bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal \
-            sh -c 'bash /rig/smoke.sh update "$(ls /rig/dist/*.tar.zst | head -1)"'
-
-      - name: A server follows the manager
-        run: |
-          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal manager/dist /rig/manager-dist
-          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/manager/e2e.sh /rig/e2e.sh
-          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal bash /rig/e2e.sh
-
-      - name: Remove the rig
-        if: always()
-        run: bash .bundle-ci/scripts/rig.sh stop dotdash-rehearsal || true
