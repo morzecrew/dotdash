@@ -2002,6 +2002,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#burnt-for-a-pool" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Burnt for a pool
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#spare-relays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2443,6 +2454,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Burnt relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#burnt-for-a-pool" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Burnt for a pool
       </span>
     </span>
   </a>
@@ -2902,7 +2924,9 @@ gets its pools' and those in no pool, as the servers'
 <a href="../server/devices/#pools"><code>pools</code></a> takes them. Their members are picked, never
 typed: the devices, each relay's own host and the CDNs in front of it, which
 the manager knows from the relay's facts, so a relay shows there once its
-facts are read, and each server's CDN hosts.</p>
+facts are read, and each server's CDN hosts. A pool also shows the relays held
+from it: <a href="#burnt-for-a-pool">burnt for that pool</a> by the canaries speaking
+for it.</p>
 <h2 id="apply-and-publish">Apply and Publish<a class="headerlink" href="#apply-and-publish" title="Permanent link">&para;</a></h2>
 <p>Every edit goes to a draft: groups, devices, machines, pools, and the settings
 every document shares (Settings, Network). Live is what was last published,
@@ -2926,7 +2950,8 @@ facts and fleet row and judges what the canaries found. Then it:</p>
 <li><strong>renews</strong> each document every 3 days: a document is valid for 30
   (Settings, Network);</li>
 <li><strong>publishes what the canaries change</strong>, with auto-apply on: a relay burnt or
-  back, a path off or on, the hello split, a spare standing in. Your own edits
+  back (for every device, or for a pool), a path off or on, the hello split,
+  a spare standing in. Your own edits
   always wait for Publish.</li>
 </ul>
 <h2 id="burnt-relays">Burnt relays<a class="headerlink" href="#burnt-relays" title="Permanent link">&para;</a></h2>
@@ -2973,6 +2998,34 @@ to fix it first.</p>
 <li><strong>A <a href="../server/cdn/#the-cdns-origin-only">CDN-only relay</a> is judged by its
   CDNs alone</strong>, which its canaries <a href="../canary/#a-relays-cdns">check</a>.</li>
 </ul>
+<h2 id="burnt-for-a-pool">Burnt for a pool<a class="headerlink" href="#burnt-for-a-pool" title="Permanent link">&para;</a></h2>
+<p>One verdict per relay suits one canary network. With canaries on two, a home
+line and a mobile network say, tick in each canary's settings the pools whose
+devices are on its network. Every canary still counts toward the verdict
+above; one with pools also counts, apart, toward each of its pools'. When
+every canary speaking for a pool got through none of a relay's paths three
+readings in a row, while the relay isn't burnt for every canary, the devices
+in that pool stop getting it, and no one else's change. The manager does it
+through the servers' <code>pools</code> alone:</p>
+<ul>
+<li>the relay's hosts leave the pool;</li>
+<li>where they were in no pool, so every device got them, they join every other
+  pool, and <code>held</code>, a pool of hosts alone, so they are no longer in no pool
+  for this one; devices in no pool still get every relay.</li>
+</ul>
+<p>A reading of the pool's canaries that gets through brings it back for them.</p>
+<ul>
+<li><strong>Its paths stay on</strong>, as <code>relay_flags</code> has no <code>off=</code> per pool: a path
+  <a href="#blocked-paths">blocked</a> is taken off for every device.</li>
+<li><strong>Burnt for every canary wins</strong>: the relay is burnt as above, whatever its
+  pools' canaries say.</li>
+<li><strong>Every relay a pool's devices get at once is kept</strong>, and the verdict says
+  to check the network of that pool's canaries; with one relay, that leaving
+  it out gains them nothing.</li>
+<li><strong>A device in two pools gets what either of them gets.</strong></li>
+<li><strong>A pool deleted, or renamed, leaves its canaries</strong>, which count for every
+  device again. No canary can speak for a pool named <code>held</code>.</li>
+</ul>
 <h2 id="spare-relays">Spare relays<a class="headerlink" href="#spare-relays" title="Permanent link">&para;</a></h2>
 <p>A spare takes a burnt relay's place by itself. Add a relay with <code>spare</code> on and
 a canary watching it. It gets its document and runs like any relay, but
@@ -2981,6 +3034,10 @@ and it is out of their <code>pools</code>. When a relay burns, the first spare t
 burnt itself stands in for it, taking its place in the pools; spares a canary
 has got through to go first. A spare stands in only while the relay it
 replaces is burnt, and each burnt relay takes one.</p>
+<p>A relay <a href="#burnt-for-a-pool">burnt for a pool</a> takes one of the spares left,
+which that pool's canaries don't find burnt too. It joins that pool alone and
+its paths come on: the pool's devices get it, and those in no pool, while
+other pools' don't, as it is listed in one.</p>
 <h2 id="blocked-paths">Blocked paths<a class="headerlink" href="#blocked-paths" title="Permanent link">&para;</a></h2>
 <p>Short of burnt, a relay can lose one path while its others get through: its
 REALITY port cut while XHTTP through its own site still answers, mKCP dropped,

@@ -4669,6 +4669,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>The manager is a morzer bundle too, <code>ghcr.io/morzecrew/dotdash/manager</code>, released with dotdash on the image of the same release: <code>morzer init</code> installs it on a server or VM, its data volume in morzer's backups. Docker Compose still runs it on a laptop.</p>
 </li>
+<li>
+<p>A canary in the manager may speak for device pools: a relay every canary of a pool fails, while others get through it, leaves that pool's devices alone through the servers' <code>pools</code>, and a spare may stand in there. Machines and Pools show where a relay is burnt for a pool.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
