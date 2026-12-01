@@ -2006,6 +2006,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sync-hint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sync hint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#burnt-relays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2480,6 +2491,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Apply and Publish
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sync-hint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sync hint
       </span>
     </span>
   </a>
@@ -3052,6 +3074,34 @@ bucket per machine. Then it:</p>
   back (for every device, or for a pool), a path off or on, the hello split,
   a spare standing in. Your own edits
   always wait for Publish.</li>
+</ul>
+<h2 id="sync-hint">Sync hint<a class="headerlink" href="#sync-hint" title="Permanent link">&para;</a></h2>
+<p>Machines fetch their document every 2 minutes. With a sync hint, they ask a
+DNS name instead, every minute, and fetch only when it changed, plus an
+hourly listing to be safe: a document still arrives within about a minute
+and a half, and the bucket sees a request per machine per hour, not every
+2 minutes. It needs morzer 0.21 on the machine.</p>
+<p>The name lives in your <a href="https://github.com/morzecrew/dotdash-utils">acme-dns</a>
+zone, as a registration of its own, so nothing goes into any zone at your
+DNS host, and the manager talks to acme-dns's API alone:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># on the acme-dns machine</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">true</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>register<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--hint
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">false</span>
+</code></pre></div>
+<p>Paste the line it prints under Settings, Network, <strong>Sync hint</strong>. After each
+publish that sent a document, the operator's or auto-apply's, the manager
+sets a new random value there. <strong>Change it now</strong> sets one at once and says
+whether acme-dns took it. A machine's ticket then has it read the name:
+Take over again for one joined before.</p>
+<ul>
+<li><strong>The hint says nothing:</strong> a random value, and a machine verifies its
+  document as always, so a forged or stale hint costs a listing at most,
+  and one that can't be read costs latency, never a wrong document.</li>
+<li><strong>A failed change fails nothing:</strong> the documents are in the bucket, and
+  machines get them at their hourly listing. Its card says why.</li>
+<li><strong>Who sees the lookups:</strong> the resolvers machines use, a lookup a minute
+  each, of one name in your acme-dns zone.</li>
 </ul>
 <h2 id="burnt-relays">Burnt relays<a class="headerlink" href="#burnt-relays" title="Permanent link">&para;</a></h2>
 <p>Before every fleet publish, each minute, each canary reports whether each
