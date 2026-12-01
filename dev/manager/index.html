@@ -1951,6 +1951,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#take-over-a-running-network" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2421,6 +2432,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#take-over-a-running-network" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2869,6 +2891,42 @@ and Release asks once more.</p>
   command stops before its output is posted, the manager never hears:
   <strong>Cancel the ticket</strong> spends it, so its script can't be fetched again.</li>
 </ul>
+<h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
+<p>Every machine a ticket installs or takes over follows its bundle's <code>:stable</code>
+channel and installs, by itself, each release that declares it may: one
+that can be rolled back, with no database to restore. Its ticket sets the
+hour by kind, so a night's release reaches the machines in order:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Installs at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>server</td>
+<td>02:00 UTC</td>
+</tr>
+<tr>
+<td>relay</td>
+<td>04:00 UTC</td>
+</tr>
+<tr>
+<td>canary</td>
+<td>06:00 UTC</td>
+</tr>
+</tbody>
+</table>
+<p>Each machine waits a fixed offset of up to 30 minutes past its hour. The
+manager itself updates by hand, as every start leaves it locked: update it
+before the night after a release.</p>
+<p>A release that needs you first, as its notes say, declares it may not, and
+waits staged. Its machine's page then shows <strong>staged</strong> beside its release,
+and <strong>Actions → Update to …</strong> makes a ticket that installs it as
+<code>morzer update</code> does: a backup first, rolled back if it fails. Do what the
+notes ask before running it. A machine joined before this release takes the
+hours with <strong>Take over again</strong>.</p>
 <h2 id="take-over-a-running-network">Take over a running network<a class="headerlink" href="#take-over-a-running-network" title="Permanent link">&para;</a></h2>
 <p>The machines were set up by hand, so the manager reads them rather than you
 typing them in. Take each over by its ticket, relays first, then servers, then
