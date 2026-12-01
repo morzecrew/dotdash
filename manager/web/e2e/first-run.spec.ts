@@ -61,7 +61,7 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await page.goto(`${service.url}/settings/backups`)
         await page.getByLabel('Mirror target').fill(`file://${service.data}/mirror`)
         await page.getByRole('button', {name: 'Save', exact: true}).click()
-        await expect(page.getByText('Mirror saved')).toBeVisible()
+        await expect(page.getByText('Mirror saved').first()).toBeVisible()
         await page.getByRole('button', {name: 'Test'}).click()
         await expect(page.getByText(`file://${service.data}/mirror answers to the manager's credential`)).toBeVisible()
 
