@@ -1989,7 +1989,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0240-2026-12-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.24.0] - 2026-12-01
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.24.0] - 2026-12-01">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3315,7 +3326,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0240-2026-12-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.24.0] - 2026-12-01
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.24.0] - 2026-12-01">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -4659,6 +4681,7 @@
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="0240-2026-12-01">[0.24.0] - 2026-12-01<a class="headerlink" href="#0240-2026-12-01" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
@@ -4701,7 +4724,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A device's subscription comes from every server of its group that applied the keys, then its own-site relays: the manager's Links and <code>client-config</code> list each one's URL, a burnt or quiet server's last. A client machine takes them all, one a line, and its fetch tries each in turn.</p>
 </li>
 <li>
-<p>Breaking for canaries: the manager sends a canary one <code>targets</code> secret, a <code>canary/1</code> line per target, in place of its <code>dotdash_*</code> values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.</p>
+<p>The manager sends a canary one <code>targets</code> secret, a <code>canary/1</code> line per target, in place of its <code>dotdash_*</code> values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.</p>
 </li>
 <li>
 <p><strong>Breaking for canaries:</strong> a canary checks several servers and relays, each as one group's device, from a <code>targets</code> secret of <code>canary/1</code> lines, with a reading per target in its facts. Its profiles and <code>dotdash_*</code> settings are gone. Update the manager first; on a canary set up by hand, set <code>targets</code> before updating it.</p>
