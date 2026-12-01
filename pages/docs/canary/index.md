@@ -195,7 +195,10 @@ it: a line for each server it watches, in its group, and for each relay in
 every group it serves that has a server, by an id of the canary's own in
 each. Before every fleet publish it tells the manager, in `facts`, whether
 each target's transports get through, and the manager leaves a relay its
-canaries can't get through out of devices' links.
+canaries can't get through out of devices' links. A canary that speaks for
+device pools, the ones on its network, judges for them too: a relay only it
+and the other canaries of those pools can't get through leaves those pools'
+devices alone ([per pool](../manager.md#burnt-for-a-pool)).
 
 A canary set up before targets checked one server or relay, by `dotdash_*`
 settings and profiles that are gone. Update the manager first. Then, on each
@@ -212,7 +215,8 @@ mobile modem on the network you care about, with mobile data as its only way
 out, and give it the relays phones use. One for each network and region that
 matters. A canary that fails there while the relay's `servers` task shows
 the canary's group `live` means the relay's address no longer gets through
-for devices.
+for devices. With the manager, tick the pools of the devices on that network
+in the canary's settings, so a relay it loses leaves those devices alone.
 
 ## Reference
 

@@ -26,6 +26,8 @@ describe('verdict', () => {
         expect(verdict({...base, stale: true})).toBe('warn')
         expect(verdict({...base, problems: ['facts: unreadable']})).toBe('warn')
         expect(verdict({...base, document_state: 'pending'})).toBe('warn')
+        const relay = {name: 'r1', facts: true, via: [], via_link: 'reality', spare: false, standby: false, links: []}
+        expect(verdict({...base, relay: {...relay, burnt: false, burnt_for: ['mobile']}})).toBe('warn')
         expect(verdict({...base, burnt: true, cert_days: 9})).toBe('bad')
         expect(verdict({...base, document_state: 'bad'})).toBe('bad')
         expect(verdict({...base, down: true})).toBe('bad')

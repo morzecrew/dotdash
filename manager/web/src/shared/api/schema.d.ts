@@ -964,6 +964,11 @@ export interface components {
             kind: "canary";
             /** Watches */
             watches: string[];
+            /**
+             * Pools
+             * @default []
+             */
+            pools?: string[];
         };
         /** Ceremony */
         Ceremony: {
@@ -1508,6 +1513,11 @@ export interface components {
             of: string;
             /** Groups */
             groups: string[];
+            /**
+             * Held
+             * @default []
+             */
+            held?: string[];
         };
         /** Preview */
         Preview: {
@@ -1648,10 +1658,20 @@ export interface components {
             spare: boolean;
             /** Standing In For */
             standing_in_for?: string | null;
+            /**
+             * Standing In Pools
+             * @default []
+             */
+            standing_in_pools?: string[];
             /** Standby */
             standby: boolean | string[];
             /** Burnt */
             burnt: boolean;
+            /**
+             * Burnt For
+             * @default []
+             */
+            burnt_for?: string[];
             /**
              * Off
              * @default []

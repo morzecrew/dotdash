@@ -114,12 +114,17 @@ def relay_lines(net: Network, facts: dict) -> tuple[dict[str, str], list[str]]:
     return lines, say
 
 
-def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str],
-               stands: dict[str, str]) -> tuple[dict[str, list[str]], list[str]]:
+def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str], stands: dict[str, str],
+               hidden: dict[str, list[str]] | None = None) -> tuple[dict[str, list[str]], list[str]]:
     """The pools as the servers get them, each with its members kept, and
     what to say: a burnt or held relay's hosts out, a spare standing in for
-    one (stands: spare, its burnt relay) in its place. A pool left with no
-    member is left out."""
+    one (stands: spare, its burnt relay) in its place. A relay burnt for some
+    pools alone (hidden: relay, its pools; health.pooled) leaves theirs, and
+    where its hosts were in no pool, which every device gets, they join every
+    other; held, a pool of hosts alone, holds them too, so they are in one
+    whatever pools are left. A spare standing in for it joins those pools.
+    A pool left with no member is left out."""
+    hidden = hidden or {}
     # A pool naming a relay left out would name nothing: the server warns.
     hosts = lambda name: [facts[name]["entry_host"], *fronts(facts[name])]
     # A host counts as a relay's only while no other relay's facts name it: a
@@ -134,11 +139,25 @@ def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str],
     def members(ms: list[str]) -> list[str]:
         kept = [m for m in ms if m not in gone]
         for s, r in stands.items():
-            if r in facts and s in facts and set(own(r)) & set(ms):
+            if r in burnt and r in facts and s in facts and set(own(r)) & set(ms):
                 kept += [h for h in own(s) if h not in kept]
         return kept
 
-    return {p: kept for p, ms in net.pools.items() if (kept := members(ms))}, say
+    pools = {p: members(ms) for p, ms in net.pools.items()}
+    for s, r in stands.items():
+        for p in hidden.get(r, []) if s in facts else []:
+            pools[p] += [h for h in own(s) if h not in pools[p]]
+    listed = {m for ms in pools.values() for m in ms}
+    for r, ps in hidden.items():
+        for h in own(r) if r in facts else []:
+            # In no pool, every device got it: now every other pool's do.
+            joins = [p for p in pools if p not in ps] if h not in listed else []
+            for p in [*joins, "held"]:
+                if h not in pools.setdefault(p, []):
+                    pools[p].append(h)
+            for p in ps:
+                pools[p] = [m for m in pools[p] if m != h]
+    return {p: kept for p, kept in pools.items() if kept}, say
 
 
 def subscription_urls(net: Network, state: dict, facts: dict, device: str, servers: list[dict],
@@ -217,7 +236,8 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
 def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[str] = frozenset(),
            off: dict[str, set[str]] | None = None, stands: dict[str, str] | None = None,
            split: set[str] | frozenset[str] = frozenset(),
-           failing: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
+           failing: set[str] | frozenset[str] = frozenset(),
+           hidden: dict[str, list[str]] | None = None) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -227,7 +247,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     relays: a relay out of them is out of its id there, and its canaries could
     never get through again. They and their canaries keep their documents. A
     spare standing in for a burnt relay (stands: spare, its burnt relay) takes
-    that relay's place in the pools. A relay's blocked paths (health.blocked)
+    that relay's place in the pools. A relay burnt for some pools alone
+    (hidden: relay, its pools; health.pooled) leaves those pools' devices by
+    the pools alone (kept_pools), its paths on, as a spare standing in for it
+    there joins them with its own. A relay's blocked paths (health.blocked)
     go in relay_flags as off=, beside the roster's own. The servers in split
     (health.splits) get hello_split, and those split at the last sync
     (state's split) and no longer, hello_split off; others none, as a server
@@ -242,7 +265,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 if s.name in facts and s not in ready[net.group_of(s)]]
     lines, more = relay_lines(net, facts)
     waiting += more
-    pools_kept, more = kept_pools(net, facts, burnt, stands or {})
+    pools_kept, more = kept_pools(net, facts, burnt, stands or {}, hidden)
     waiting += more
 
     def vless(group: str) -> str:

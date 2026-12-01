@@ -80,18 +80,19 @@ def took(row: dict | None, serial: int) -> bool:
     return any((sync.get(k) or {}).get("serial", 0) >= serial for k in ("applied", "refused"))
 
 
-def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str], dict, dict, set[str], list[str]]:
+def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str], dict, dict, set[str], dict, list[str]]:
     """The canaries' new readings into o: health, events, stands, the relays
-    devices don't get (out), traffic and addresses, judged against live.
-    Returns the relays to leave out, the paths off, the spares standing in,
-    who gets the hello split, and the warnings."""
+    devices don't get (out) and those some pools' don't (hidden), traffic and
+    addresses, judged against live. Returns the relays to leave out, the
+    paths off, the spares standing in, who gets the hello split, the relays
+    hidden from some pools, and the warnings."""
     live = net.live.roster
     before = copy.deepcopy(o.health)
     health.judge(live, facts, o.health, o.rows, now)
-    out, off, stands, split, said = apply.verdicts(live, facts, o)
+    out, off, stands, split, hidden, said = apply.verdicts(live, facts, o)
     o.events += health.events(before, o.health, o.stands, stands, now, {t.name for t in [*live.server, *live.relay]})
     del o.events[:-health.EVENTS]
-    o.stands, o.out = stands, sorted(out)
+    o.stands, o.out, o.hidden = stands, sorted(out), hidden
     # Relays count devices by pseudonym, which names maps back.
     names = keys.pseudonyms(live, net.live.state())
     traffic.record(o.traffic, facts, now, names, {s.name: live.group_of(s) for s in live.server})
@@ -100,7 +101,7 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     addresses.record(o.addresses, facts, now, names)
     said += addresses.seen(o.addresses, since=now - 86400)
     said += health.certs(live, facts)
-    return out, off, stands, split, said
+    return out, off, stands, split, hidden, said
 
 
 class Observer:
@@ -173,8 +174,8 @@ class Observer:
             o.published = {n: p for n, p in o.published.items() if n in names}
             o.reported = {n: r for n, r in o.reported.items() if n in names}
             live, valid = net.live.roster, net.settings.valid_days * DAY
-            out, off, stands, split, more = judge(net, o, facts, now)
-            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split)
+            out, off, stands, split, hidden, more = judge(net, o, facts, now)
+            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split, hidden=hidden)
             sent = await self.send(mz, live, o, apply.changed(o, live, docs) if net.settings.auto_apply else {},
                                    valid, now)
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]

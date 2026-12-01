@@ -134,24 +134,27 @@ def facts(net: Aggregate) -> dict:
     return {n: k.facts for n, k in o.facts.items() if k.id == ids.get(n) and o.at - k.at <= KEEP}
 
 
-def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict, dict, set[str], list[str]]:
+def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict, dict, set[str], dict, list[str]]:
     """The canaries' verdicts for roster as of the last round: the relays to
     leave out (burnt, and spares held), the paths off, the spares standing in,
-    who gets the hello split, and what to say."""
+    who gets the hello split, the relays hidden from some pools alone (each
+    with its pools), and what to say."""
     h = copy.deepcopy(o.health)
     burnt, said = health.judge(roster, facts, h, o.rows, o.at)
-    held, stands, more = health.spares(roster, facts, h, burnt)
+    hidden, more = health.pooled(roster, facts, h, burnt)
+    said += more
+    held, stands, more = health.spares(roster, facts, h, burnt, hidden)
     said += more
     off, more = health.blocked(roster, facts, h, burnt)
     said += more
     split, more = health.splits(roster, h, burnt)
-    return burnt | held, off, stands, split, said + more
+    return burnt | held, off, stands, split, hidden, said + more
 
 
 def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
-    out, off, stands, split, said = verdicts(c.roster, facts, o)
+    out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
-                           health.failing(c.roster, o.health, o.rows))
+                           health.failing(c.roster, o.health, o.rows), hidden)
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -295,7 +298,7 @@ def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
     if not servers:
         raise ValueError(f"no server of {group} has applied the manager's keys yet")
     out = set(o.out)
-    urls = subscription_urls(live, state, f, device, servers, out, kept_pools(live, f, out, o.stands)[0])
+    urls = subscription_urls(live, state, f, device, servers, out, kept_pools(live, f, out, o.stands, o.hidden)[0])
     if not urls:
         raise ValueError(f"direct is off, which keeps the servers' URL out, and {device}'s pools give it no own-site relay")
     return urls

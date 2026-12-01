@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..adapters.morzer import ExitScore
 from ..core import status
-from ..core.health import BURN_AFTER, fronts, readings
+from ..core.health import BURN_AFTER, burnt_for, fronts, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
 from .aggregate import Aggregate
 
@@ -283,7 +283,7 @@ def machines(net: Aggregate) -> list[MachineView]:
             direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
             readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
             server=server(roster, m, kept and f, burnt) if isinstance(m, Server) else None,
-            relay=relay(roster, m, kept and f, h, o.stands) if isinstance(m, Relay) else None,
+            relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m)))
     return out
@@ -316,8 +316,13 @@ class RelayNode(BaseModel):
     via_link: str
     spare: bool
     standing_in_for: str | None = None
+    # The pools it stands in there for, where that relay is burnt for some
+    # pools alone; empty, in every pool.
+    standing_in_pools: list[str] = []
     standby: bool | list[str]
     burnt: bool
+    # The pools whose canaries find it burnt, while it isn't for every canary.
+    burnt_for: list[str] = []
     off: list[str] = []
     links: list[GroupLink]
 
@@ -377,10 +382,13 @@ def exit_of(f: dict) -> str | None:
     return " ".join(x for x in (e.get("flag"), e.get("ipv4")) if x) or None
 
 
-def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str]) -> RelayNode:
+def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str],
+          hidden: dict[str, list[str]]) -> RelayNode:
     burnt = h.get("fails", 0) >= BURN_AFTER
     node = RelayNode(name=r.name, facts=bool(f), via=r.via, via_link=r.via_link, spare=r.spare,
-                     standing_in_for=stands.get(r.name), standby=r.standby, burnt=burnt,
+                     standing_in_for=stands.get(r.name), standing_in_pools=hidden.get(stands.get(r.name, ""), []),
+                     standby=r.standby, burnt=burnt,
+                     burnt_for=[p for p in h.get("pools", {}) if burnt_for(h, p)],
                      off=[] if burnt else sorted(p for p, n in h.get("paths", {}).items() if n >= BURN_AFTER),
                      links=links(net, r, f or {}))
     if not f:
@@ -412,7 +420,7 @@ def topology(net: Aggregate) -> Topology:
     return Topology(
         groups=[g.name for g in live.group],
         servers=[server(live, s, facts.get(s.name), burnt(s.name)) for s in live.server],
-        relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands) for r in live.relay],
+        relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands, o.hidden) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
         pools=live.pools, draft=draft)
@@ -532,6 +540,8 @@ class PoolHost(BaseModel):
     # The relay or server it leads to, and the groups whose devices get it.
     of: str
     groups: list[str]
+    # The pools whose devices don't get it now: its relay burnt for them (health.pooled).
+    held: list[str] = []
 
 
 def pool_hosts(net: Aggregate) -> list[PoolHost]:
@@ -543,7 +553,8 @@ def pool_hosts(net: Aggregate) -> list[PoolHost]:
         f = facts.get(x.name) or {}
         hosts = [("relay", f["entry_host"])] if "entry_host" in f else []
         for kind, h in [*hosts, *(("cdn", h) for h in fronts(f))]:
-            out.setdefault(h, PoolHost(host=h, kind=kind, of=x.name, groups=r.groups_of(x)))
+            out.setdefault(h, PoolHost(host=h, kind=kind, of=x.name, groups=r.groups_of(x),
+                                       held=net.observed.hidden.get(x.name, [])))
     for s in r.server:
         for h in s.cdn_hosts:
             out.setdefault(h, PoolHost(host=h, kind="cdn", of=s.name, groups=[r.group_of(s)]))

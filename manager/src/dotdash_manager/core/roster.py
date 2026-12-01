@@ -159,6 +159,10 @@ class Canary(Machine):
     kind: ClassVar[str] = "canary"
     # The servers and relays it watches; a bare name, as before 0.24, is one.
     watches: Annotated[list[Name], BeforeValidator(lambda v: [v] if isinstance(v, str) else v), Field(min_length=1)]
+    # The device pools whose network it speaks for: a relay their canaries
+    # find burnt, while it is not burnt for every canary, leaves those pools'
+    # devices alone (health.pooled). Empty: every device, as before.
+    pools: list[Name] = []
 
 
 class Client(Machine):
@@ -326,6 +330,14 @@ class Network(Strict):
             # The xray image's $canary refuses a targets secret of more lines.
             if len(self.targets_of(c)) > 50:
                 raise ValueError(f"canary {c.name} checks {len(self.targets_of(c))} targets, of 50 at most: watch fewer")
+            if bad := [p for p in c.pools if p not in self.pools]:
+                raise ValueError(f"canary {c.name} speaks for pool {bad[0]!r}, which is no pool here")
+            # held is where render keeps the hosts it hides from some pools
+            # (render.kept_pools): a roster's own pool of that name is one
+            # more pool that keeps getting them, so none can be hidden from it.
+            if "held" in c.pools:
+                raise ValueError(f"canary {c.name} speaks for pool held, whose name the manager's own pool of hidden "
+                                 "hosts takes: rename the pool")
         for d in self.desktops:
             if d not in self.devices:
                 raise ValueError(f"desktop {d!r} is not in a group's devices")

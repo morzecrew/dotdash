@@ -31,7 +31,7 @@ import {useNavigate} from '@tanstack/react-router'
 import {Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
-import {groupsQuery} from '@/features/devices/api'
+import {groupsQuery, poolsQuery} from '@/features/devices/api'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {CredentialField} from '@/shared/ui/CredentialField'
@@ -44,14 +44,16 @@ import {blank, MachineForm, type Choices, type Kind} from './MachineForm'
 const m = en.machine
 const f = en.forms
 
-/** What a machine's settings can name: the draft's groups, its relays, and what a canary may watch. */
+/** What a machine's settings can name: the draft's groups, its relays, what a canary may watch, and its pools. */
 export function useChoices(except?: string): Choices {
     const groups = useQuery(groupsQuery).data ?? []
     const machines = useQuery(machinesQuery).data ?? []
+    const pools = useQuery(poolsQuery).data ?? {}
     return {
         groups: groups.map((g) => g.name),
         relays: machines.filter((x) => x.kind === 'relay' && x.name !== except).map((x) => x.name),
         watchable: machines.filter((x) => x.kind === 'server' || x.kind === 'relay').map((x) => x.name),
+        pools: Object.keys(pools),
     }
 }
 
@@ -169,6 +171,7 @@ const UNSET: Record<string, string> = {
     groups: en.machines.every,
     tunnel_group: f.tunnelGroupAuto,
     ipv6: f.ipv6Network,
+    pools: en.machines.everyDevice,
 }
 
 function shown(key: string, value: unknown): string {

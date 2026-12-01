@@ -17,8 +17,8 @@ export type Kind = 'server' | 'relay' | 'canary'
 export const blank = (kind: Kind, watches?: string): Settings =>
     kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches: watches ? [watches] : []}
 
-/** The names a machine's settings can point at: the draft's groups, relays and the machines a canary may watch. */
-export type Choices = {groups: string[]; relays: string[]; watchable: string[]}
+/** The names a machine's settings can point at: the draft's groups, relays, what a canary may watch and its pools. */
+export type Choices = {groups: string[]; relays: string[]; watchable: string[]; pools: string[]}
 
 type Props = {value: Settings; onChange: (value: Settings) => void; choices: Choices}
 
@@ -347,12 +347,21 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
 
 function CanaryFields({value, onChange, choices}: {value: Canary} & Omit<Props, 'value'>) {
     return (
-        <Ticks
-            label={f.watches}
-            hint={f.watchesHint}
-            options={choices.watchable}
-            value={value.watches ?? []}
-            onChange={(watches) => onChange({...value, watches})}
-        />
+        <Fields>
+            <Ticks
+                label={f.watches}
+                hint={f.watchesHint}
+                options={choices.watchable}
+                value={value.watches ?? []}
+                onChange={(watches) => onChange({...value, watches})}
+            />
+            <Ticks
+                label={f.pools}
+                hint={f.poolsHint}
+                options={choices.pools}
+                value={value.pools ?? []}
+                onChange={(pools) => onChange({...value, pools})}
+            />
+        </Fields>
     )
 }

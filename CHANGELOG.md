@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager is a morzer bundle too, `ghcr.io/morzecrew/dotdash/manager`, released with dotdash on the image of the same release: `morzer init` installs it on a server or VM, its data volume in morzer's backups. Docker Compose still runs it on a laptop.
 
+- A canary in the manager may speak for device pools: a relay every canary of a pool fails, while others get through it, leaves that pool's devices alone through the servers' `pools`, and a spare may stand in there. Machines and Pools show where a relay is burnt for a pool.
+
 ### Changed
 
 - The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.
