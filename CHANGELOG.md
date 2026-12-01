@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager reports a relay whose canaries get through in one group but fail every path in another while it says it reaches both: its leg to that group's servers is likely down.
 
+- The manager is a morzer bundle too, `ghcr.io/morzecrew/dotdash/manager`, released with dotdash on the image of the same release: `morzer init` installs it on a server or VM, its data volume in morzer's backups. Docker Compose still runs it on a laptop.
+
 ### Changed
 
 - The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.
