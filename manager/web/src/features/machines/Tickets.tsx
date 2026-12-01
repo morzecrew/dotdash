@@ -41,7 +41,16 @@ import {en} from '@/shared/i18n/en'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
-import {machineQuery, makeTicket, type Machine, type Ticket, type TicketRequest} from './api'
+import {
+    cancelTicket,
+    machineQuery,
+    makeTicket,
+    ticketCommand,
+    ticketQuery,
+    type Machine,
+    type Ticket,
+    type TicketRequest,
+} from './api'
 import {pollsEvery} from './health'
 import {useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
@@ -80,25 +89,53 @@ function useNow() {
 export const settled = (action: TicketRequest['action'], machine: Machine | undefined) =>
     action === 'release' ? machine !== undefined && !machine.joined : !!machine?.joined && machine.facts_at != null
 
+/** The states after which a ticket's dialog stops polling it. */
+const ENDED = new Set(['done', 'failed', 'expired', 'cancelled'])
+
 /**
- * A ticket's one-liner, its expiry counting down and its warnings; then, while the operator runs it, the machine
- * polled until it has joined and its facts are in (or it is released), for Apply to show its diff.
+ * A ticket's one-liner, its expiry counting down and its warnings; then, while the operator runs it, the ticket and
+ * the machine polled: the script's failure, as its post said, or the machine joined with its facts in (or released),
+ * for Apply to show its diff. Cancel spends it unused.
  */
 export function TicketDialog({issued, onClose}: {issued: Issued | null; onClose: () => void}) {
+    return issued ? (
+        <IssuedTicket
+            key={issued.ticket.ref}
+            issued={issued}
+            onClose={onClose}
+        />
+    ) : null
+}
+
+function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) {
+    const id = useId()
     const now = useNow()
     const queryClient = useQueryClient()
+    const [via, setVia] = useState(`ssh root@${issued.name} sh`)
+    const ticket = useQuery({
+        ...ticketQuery(issued.ticket.ref),
+        refetchInterval: (q) => (ENDED.has(q.state.data?.state ?? '') ? false : 2000),
+        retry: false,
+    }).data
+    const state = ticket?.state ?? 'open'
+    const ended = state === 'failed' || state === 'expired' || state === 'cancelled'
     // A machine taken over is in the draft only once its script's output is in: 404 until then.
     const machine = useQuery({
-        ...machineQuery(issued?.name ?? ''),
-        enabled: issued !== null,
+        ...machineQuery(issued.name),
+        enabled: !ended,
         refetchInterval: 3000,
         retry: false,
     }).data
-    const done = issued !== null && settled(issued.action, machine)
+    const done = settled(issued.action, machine)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
     }, [done, queryClient])
-    if (!issued) return null
+    const cancel = useMutation({
+        mutationFn: () => cancelTicket(issued.ticket.ref),
+        onSuccess: onClose,
+        onError: notifyError,
+    })
+    const command = ticketCommand(issued.ticket.url, via || `ssh root@${issued.name} sh`)
     const left = Math.max(0, Math.round(issued.ticket.expires_at - now / 1000))
     return (
         <Dialog
@@ -110,25 +147,35 @@ export function TicketDialog({issued, onClose}: {issued: Issued | null; onClose:
                     <DialogTitle>{t.title(t.actions[issued.action] ?? issued.action, issued.name)}</DialogTitle>
                     <DialogDescription>{t.description}</DialogDescription>
                 </DialogHeader>
+                <Field>
+                    <Label htmlFor={`${id}-via`}>{t.via}</Label>
+                    <Input
+                        id={`${id}-via`}
+                        className='font-mono text-xs'
+                        value={via}
+                        spellCheck={false}
+                        autoComplete='off'
+                        onChange={(e) => setVia(e.target.value)}
+                    />
+                    <FieldHint>{t.viaHint}</FieldHint>
+                </Field>
                 <pre
                     data-testid='ticket-command'
                     className='rounded-lg bg-(--mz-well) p-3 font-mono text-xs break-all whitespace-pre-wrap'
                 >
-                    {issued.ticket.command}
+                    {command}
                 </pre>
                 <div className='flex flex-wrap items-center justify-between gap-3'>
                     <span
-                        className={`text-sm tabular-nums ${left < 60 ? 'text-(--mz-warning-text)' : 'text-(--mz-text-dim)'}`}
+                        className={`text-sm tabular-nums ${state === 'open' && left < 60 ? 'text-(--mz-warning-text)' : 'text-(--mz-text-dim)'}`}
                     >
-                        {t.expiresIn(left)}
+                        {state === 'open' ? t.expiresIn(left) : state === 'running' ? t.running : null}
                     </span>
                     <Button
                         variant='secondary'
                         size='sm'
                         onClick={() =>
-                            void navigator.clipboard
-                                .writeText(issued.ticket.command)
-                                .then(() => toast({title: en.common.copied}))
+                            void navigator.clipboard.writeText(command).then(() => toast({title: en.common.copied}))
                         }
                     >
                         <Copy />
@@ -143,25 +190,50 @@ export function TicketDialog({issued, onClose}: {issued: Issued | null; onClose:
                         <AlertDescription>{w}</AlertDescription>
                     </Alert>
                 ))}
-                <div className='flex items-center gap-2 text-sm'>
-                    {done ? (
-                        <>
-                            <CircleCheck className='size-4 text-(--mz-success-text)' />
-                            {issued.action === 'release' ? t.released : t.joined}
-                        </>
-                    ) : (
-                        <>
-                            <Spinner label={null} />
-                            <span className='text-(--mz-text-dim)'>
-                                {issued.action === 'release' ? t.waitingRelease : t.waiting}
-                            </span>
-                        </>
-                    )}
-                </div>
+                {state === 'failed' && (
+                    <Alert tone='danger'>
+                        <AlertDescription className='whitespace-pre-wrap'>
+                            {ticket?.said ?? t.failed}
+                            {'\n'}
+                            {t.failedHint}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {state === 'expired' && (
+                    <Alert tone='warning'>
+                        <AlertDescription>{t.expired}</AlertDescription>
+                    </Alert>
+                )}
+                {!ended && (
+                    <div className='flex items-center gap-2 text-sm'>
+                        {done ? (
+                            <>
+                                <CircleCheck className='size-4 text-(--mz-success-text)' />
+                                {issued.action === 'release' ? t.released : t.joined}
+                            </>
+                        ) : (
+                            <>
+                                <Spinner label={null} />
+                                <span className='text-(--mz-text-dim)'>
+                                    {issued.action === 'release' ? t.waitingRelease : t.waiting}
+                                </span>
+                            </>
+                        )}
+                    </div>
+                )}
                 <DialogFooter>
                     {done && issued.action !== 'release' && (
                         <Button asChild>
                             <Link to='/apply'>{t.openApply}</Link>
+                        </Button>
+                    )}
+                    {(state === 'open' || state === 'running') && (
+                        <Button
+                            variant='ghost'
+                            loading={cancel.isPending}
+                            onClick={() => cancel.mutate()}
+                        >
+                            {t.cancel}
                         </Button>
                     )}
                     <Button

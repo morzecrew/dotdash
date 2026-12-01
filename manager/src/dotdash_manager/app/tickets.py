@@ -12,6 +12,10 @@ once, within RUN of the fetch (an install pulls images); nothing else. Only a
 digest of it is kept, compared in constant time. Tickets live in memory, so
 they die with the process. A wrong, spent or expired ticket counts against a
 limit of FAILS in WINDOW seconds, after which every ticket request waits.
+
+The session that made a ticket follows it by its ref, the head of that digest,
+which opens nothing: open, running (fetched, its output not in yet), done,
+failed with what stopped it, expired, or cancelled, which spends it unused.
 """
 
 import hashlib
@@ -51,10 +55,17 @@ class Ticket:
     fields: dict
     made: float
     fetched: float | None = None
+    # Its name for the session that made it (ref()).
+    ref: str = ""
 
 
 def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
+
+
+def ref(token: str) -> str:
+    """A ticket's name for its dialog: the head of its digest, no credential."""
+    return _digest(token).hex()[:16]
 
 
 class Tickets:
@@ -62,14 +73,41 @@ class Tickets:
         self.clock = clock
         self.open: dict[bytes, Ticket] = {}
         self.fails: deque[float] = deque()
+        # How each spent ticket ended, by ref, kept RUN seconds for its dialog:
+        # (done, failed or cancelled, what its result said, when).
+        self.ended: dict[str, tuple[str, str | None, float]] = {}
 
     def issue(self, machine: str, action: str, kind: str, script: str, fields: dict) -> tuple[str, float]:
         """A new ticket, and how many seconds it has to be fetched in."""
         now = self.clock()
         self.open = {d: t for d, t in self.open.items() if now <= (t.fetched + RUN if t.fetched else t.made + TTL)}
+        self.ended = {r: e for r, e in self.ended.items() if now <= e[2] + RUN}
         token = secrets.token_urlsafe(16)
-        self.open[_digest(token)] = Ticket(machine, action, kind, script, fields, now)
+        self.open[_digest(token)] = Ticket(machine, action, kind, script, fields, now, ref=ref(token))
         return token, TTL
+
+    def status(self, r: str) -> tuple[str, str | None]:
+        """Where the ticket named r is, and what its result said."""
+        if r in self.ended:
+            return self.ended[r][:2]
+        now = self.clock()
+        for t in self.open.values():
+            if t.ref == r:
+                if t.fetched is None:
+                    return ("open" if now <= t.made + TTL else "expired"), None
+                return ("running" if now <= t.fetched + RUN else "expired"), None
+        raise exc.not_found("No such ticket, or it ended a while ago", code="manager.ticket")
+
+    def cancel(self, r: str) -> None:
+        """The ticket named r spent unused, whether or not its script was fetched."""
+        state, _ = self.status(r)
+        if state in ("open", "running"):
+            self.open = {d: t for d, t in self.open.items() if t.ref != r}
+            self.ended[r] = ("cancelled", None, self.clock())
+
+    def end(self, t: Ticket, ok: bool, said: str) -> None:
+        """How a spent ticket's result went, for its dialog."""
+        self.ended[t.ref] = ("done" if ok else "failed", said, self.clock())
 
     def _find(self, token: str) -> tuple[bytes, Ticket]:
         now = self.clock()

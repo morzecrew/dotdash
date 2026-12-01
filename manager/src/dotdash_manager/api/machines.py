@@ -100,6 +100,11 @@ class TicketView(BaseModel):
     # sh` where root can't log in. It prints what the script does, then what
     # the manager made of it.
     command: str
+    # The ticket's URL, which command fetches the script from (/script) and
+    # posts its output to, for a command with another way to the machine.
+    url: str
+    # Its name for GET and DELETE /api/tickets/{ref}: no credential.
+    ref: str
     # When its script can no longer be fetched, as Unix time. It works once.
     expires_at: int
     warnings: list[str]
@@ -144,7 +149,30 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     url = f"http://{request.headers['host']}/api/t/{token}"
     return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
                               f"curl -sS --fail-with-body --data-binary @- {url}",
-                      expires_at=int(time.time() + ttl), warnings=warnings)
+                      url=url, ref=tickets.ref(token), expires_at=int(time.time() + ttl), warnings=warnings)
+
+
+class TicketState(BaseModel):
+    # open: its script not fetched yet; running: fetched, its output not in
+    # yet; done or failed: its output in, said being what the terminal got;
+    # expired: not fetched, or not posted, in time; cancelled: spent unused.
+    state: Literal["open", "running", "done", "failed", "expired", "cancelled"]
+    said: str | None
+
+
+@router.get("/tickets/{ref}")
+async def ticket_state(ref: str, request: Request) -> TicketState:
+    """Where a ticket made here is: the manager hears of a script only
+    once its output is posted, or of its failure where the post says so."""
+    state, said = request.app.state.tickets.status(ref)
+    return TicketState(state=state, said=said)
+
+
+@router.delete("/tickets/{ref}", status_code=204)
+async def cancel_ticket(ref: str, request: Request) -> None:
+    """A ticket spent unused: its script can't be fetched, nor its output
+    posted, from now on."""
+    request.app.state.tickets.cancel(ref)
 
 
 @router.get("/t/{ticket}/script", response_class=PlainTextResponse)
@@ -160,19 +188,23 @@ async def ticket_result(ticket: str, request: Request, background: BackgroundTas
     released, into the draft, and a round of observing to read its facts.
     Answers for the terminal. No session: the ticket is the credential, and
     it is spent here, whatever the output says."""
-    t = request.app.state.tickets.result(ticket)
+    store = request.app.state.tickets
+    t = store.result(ticket)
     output = bytearray()
     async for chunk in request.stream():
         output += chunk
         if len(output) > OUTPUT:
-            raise exc.validation("The script's output is too long to be one", code="manager.ticket_result")
+            store.end(t, False, said := "The script's output is too long to be one")
+            raise exc.validation(said, code="manager.ticket_result")
     vault = request.app.state.vault
     try:
         async with vault.changes:
             said = tickets.settle(vault.network, t, output.decode(errors="replace"), int(time.time()))
             await vault.save()
     except Refused as e:
+        store.end(t, False, str(e))
         raise exc.validation(str(e), code="manager.ticket_result") from None
+    store.end(t, True, "\n".join(said))
     if t.action != "release":
         background.add_task(request.app.state.observer.observe)
     return "\n".join(said) + "\n"

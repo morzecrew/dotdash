@@ -249,7 +249,16 @@ export const en = {
     ticket: {
         title: (action: string, name: string) => `${action}: ${name}`,
         description:
-            'Run it in your terminal. Its host is the machine’s name here: edit it to the address, or use ssh <host> sudo sh where root can’t log in.',
+            'Run it in your terminal. It reaches the machine through the command below, which you can change first.',
+        via: 'Through',
+        viaHint:
+            'How your terminal runs a shell as root on the machine: its address in place of its name here, a port with -p, or ssh <user>@<host> sudo sh where root can’t log in.',
+        running:
+            'Its script was fetched. The manager hears back when the script posts its output, or not at all if the command stopped before: cancel the ticket then.',
+        failed: 'Its script stopped before its last line.',
+        failedHint: 'Nothing was kept. Fix what it said, then make a new ticket.',
+        expired: 'The ticket expired before its script was fetched, or before its output came back. Make a new one.',
+        cancel: 'Cancel the ticket',
         expiresIn: (seconds: number) =>
             seconds > 0 ? `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Expired',
         waiting: 'Waiting for the machine to join and its facts to come in…',

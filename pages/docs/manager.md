@@ -187,10 +187,14 @@ and Release asks once more.
 curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- http://localhost:8470/api/t/<ticket>
 ```
 
-- **ssh is yours**: your keys, known hosts and prompts. Edit the host, use
-  `ssh <host> sudo sh` where root can't log in, and come in through a jump
-  host (`ssh -J <jump> root@<host> sh`), so your own address stays out of the
+- **ssh is yours**: your keys, known hosts and prompts. The dialog's
+  **Through** field holds the `ssh` part, the machine's name to start with:
+  give its address, a port (`ssh -p 2222 root@<host> sh`),
+  `ssh <host> sudo sh` where root can't log in, or a jump host
+  (`ssh -J <jump> root@<host> sh`), so your own address stays out of the
   machine's login records.
+- **What the machine needs**: the script finds morzer, sops, age and Docker
+  there, or runs [`bootstrap.sh`](index.md#what-every-machine-needs) first.
 - **The script holds credentials**, the machine's bucket credential and for a
   canary its first document, so it goes through the pipe alone. It prints what
   it does on the terminal; what it reads of the machine goes back to the
@@ -199,6 +203,10 @@ curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | cur
   its output posted once, within 30 minutes of that. To run a script again,
   make a new ticket: every script is safe to run twice. Tickets live in the
   service's memory, so a restart ends them.
+- **The dialog follows it**: running once its script is fetched, then what
+  its output came to, or why it stopped, as your terminal shows it. If the
+  command stops before its output is posted, the manager never hears:
+  **Cancel the ticket** spends it, so its script can't be fetched again.
 
 ## Take over a running network
 

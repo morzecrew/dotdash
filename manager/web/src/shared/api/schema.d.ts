@@ -876,6 +876,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ticket State
+         * @description Where a ticket made here is: the manager hears of a script only
+         *     once its output is posted, or of its failure where the post says so.
+         */
+        get: operations["ticket_state"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Ticket
+         * @description A ticket spent unused: its script can't be fetched, nor its output
+         *     posted, from now on.
+         */
+        delete: operations["cancel_ticket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/t/{ticket}/script": {
         parameters: {
             query?: never;
@@ -2045,10 +2071,24 @@ export interface components {
             /** Credentials */
             credentials?: string | null;
         };
+        /** TicketState */
+        TicketState: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "running" | "done" | "failed" | "expired" | "cancelled";
+            /** Said */
+            said: string | null;
+        };
         /** TicketView */
         TicketView: {
             /** Command */
             command: string;
+            /** Url */
+            url: string;
+            /** Ref */
+            ref: string;
             /** Expires At */
             expires_at: number;
             /** Warnings */
@@ -3737,6 +3777,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TicketView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticket_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

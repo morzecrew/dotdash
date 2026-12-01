@@ -37,3 +37,19 @@ export const removeMachine = (name: string) => unwrap(api.DELETE('/api/machines/
 /** A ticket's one-liner: needs a recent sign-in, as its script carries a credential. */
 export const makeTicket = (name: string, body: TicketRequest) =>
     unwrap(api.POST('/api/machines/{name}/tickets', {params: {path: {name}}, body}))
+
+export type TicketState = Schemas['TicketState']
+
+/** Where a ticket is: the dialog polls it until its output is in, it expires, or it is cancelled. */
+export const ticketQuery = (ref: string) =>
+    queryOptions({
+        queryKey: ['tickets', ref],
+        queryFn: () => unwrap(api.GET('/api/tickets/{ref}', {params: {path: {ref}}})),
+    })
+
+/** A ticket spent unused: its script can no longer be fetched, nor its output posted. */
+export const cancelTicket = (ref: string) => unwrap(api.DELETE('/api/tickets/{ref}', {params: {path: {ref}}}))
+
+/** The one-liner for a ticket's URL, through how the operator's terminal reaches the machine as root. */
+export const ticketCommand = (url: string, via: string) =>
+    `curl -fsS ${url}/script | ${via.trim()} | curl -sS --fail-with-body --data-binary @- ${url}`
