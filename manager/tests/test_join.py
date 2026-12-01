@@ -56,11 +56,18 @@ def test_what_each_kind_needs():
     assert "dotdash-canary secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
 
 
-def stand_in(tmp_path, listing: str = "", refuse: str = "") -> None:
+def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = True) -> None:
     """A morzer that logs its calls without --product, says its row, lists
-    the backup targets in listing, and fails a call starting with refuse."""
+    the backup targets in listing, fails a call starting with refuse, and
+    describes an installation where installed; and sops, age and docker, so
+    the script finds what bootstrap.sh installs."""
+    for tool in ("sops", "age", "docker"):
+        (tmp_path / tool).write_text("#!/bin/sh\n")
+        (tmp_path / tool).chmod(0o755)
     (tmp_path / "morzer").write_text(
-        f'#!/bin/sh\n[ "$1" != --product ] || shift 2\necho "$*" >>{tmp_path / "calls"}\n'
+        f'#!/bin/sh\n[ "$1" != --product ] || shift 2\n'
+        + ('' if installed else '[ "$1 $2" != "installation describe" ] || exit 1\n')
+        + f'[ "$1 $2" = "installation describe" ] || echo "$*" >>{tmp_path / "calls"}\n'
         + (f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n' if listing else "")
         + (f'case "$*" in "{refuse}"*) exit 1;; esac\n' if refuse else "")
         + '[ "$1 $2" != "fleet publish" ] || [ "${3:-}" != --dry-run ] || '
@@ -73,7 +80,7 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     installed already: no init, no secrets, no apply; sync on, the recovery
     recipient, and its row."""
     stand_in(tmp_path)
-    s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path))
+    s = make(site="site.example", entry_host="203.0.113.7")
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     calls = (tmp_path / "calls").read_text().splitlines()
     assert not any(c.startswith(("init", "secret set", "apply")) for c in calls), calls
@@ -82,13 +89,39 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
 
+def test_a_machine_morzer_has_no_installation_on_is_installed_whatever_a_failed_init_left(tmp_path):
+    """morzer's own record says whether it is installed: a failed init leaves
+    /etc/<product> with no installation in it, which is no reason to skip
+    init. A machine lacking a tool bootstrap.sh installs gets bootstrap.sh."""
+    stand_in(tmp_path, installed=False)
+    (tmp_path / "etc").mkdir()
+    s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path / "etc"))
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[0].startswith("init --release oci://ghcr.io/morzecrew/dotdash/relay:stable") and "apply" in calls
+    assert "installed here already" not in r.stderr
+
+    # No sops on a PATH of the script's own utilities alone.
+    (tmp_path / "sops").unlink()
+    (tmp_path / "curl").write_text(f'#!/bin/sh\necho "$*" >>{tmp_path / "fetched"}\n')
+    (tmp_path / "curl").chmod(0o755)
+    utils = tmp_path / "utils"
+    utils.mkdir()
+    for u in ("grep", "cut", "cat", "bash"):
+        (utils / u).symlink_to(shutil.which(u))
+    r = subprocess.run([shutil.which("sh")], input=s, capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:{utils}"}, check=True)
+    assert "join: no sops here: bootstrap.sh installs what a machine needs" in r.stderr
+    assert (tmp_path / "fetched").read_text() == f"-fsSL {join.BOOTSTRAP}\n"
+
+
 def test_backups_go_under_the_machines_own_prefix_and_the_root_target_goes(tmp_path):
     """morzer prunes every backup one level under a target's root, so machines
     sharing the root pruned each other's: each keeps its own prefix, and the
     root target an earlier join added is removed, its backups left in place."""
     log, listing = tmp_path / "calls", tmp_path / "targets"
     stand_in(tmp_path, str(listing))
-    s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path))
+    s = make(site="site.example", entry_host="203.0.113.7")
     run = lambda: subprocess.run(["sh"], input=s, capture_output=True, text=True,
                                  env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     targets = lambda: [c for c in log.read_text().splitlines() if c.startswith("backup target ") and "list" not in c]
@@ -110,7 +143,7 @@ def test_the_mirror_is_a_second_backup_target_added_once_and_never_in_the_way(tm
     log, listing = tmp_path / "calls", tmp_path / "targets"
     stand_in(tmp_path, str(listing))
     s = make(site="site.example", entry_host="203.0.113.7", credentials="secret: first\n", mirror="s3://m/net",
-             mirror_credentials="secret: second\n").replace("/etc/dotdash-relay", str(tmp_path))
+             mirror_credentials="secret: second\n")
     assert "secret set sync_target <<'DOTDASH_END'\nsecret: first\n" in s
     assert "secret set backup_mirror <<'DOTDASH_END'\nsecret: second\n" in s
     assert "sync.target=s3://b/net/backups/r1 " in s and "sync.target=s3://m" not in s

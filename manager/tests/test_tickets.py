@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets
+from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets, ref
 from dotdash_manager.core import keys
 from fastapi.testclient import TestClient
 from forze.base.exceptions import CoreException
@@ -52,6 +52,40 @@ def test_a_ticket_is_fetched_once_then_posted_once_each_in_time():
     with pytest.raises(CoreException):
         t.result(token)
     assert t.open == {}
+
+
+def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
+    now = [0.0]
+    t = Tickets(clock=lambda: now[0])
+    token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
+    r = ref(token)
+    assert len(r) == 16 and r not in token and t.status(r) == ("open", None)
+    t.script(token)
+    assert t.status(r) == ("running", None), "fetched: the manager hears of it at its post"
+    t.end(t.result(token), False, "a1's script stopped before its last line")
+    assert t.status(r) == ("failed", "a1's script stopped before its last line")
+    t.cancel(r)
+    assert t.status(r)[0] == "failed", "an ended ticket stays as it ended"
+
+    token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
+    t.cancel(r := ref(token))
+    assert t.status(r) == ("cancelled", None) and t.open == {}
+    with pytest.raises(CoreException):
+        t.script(token)
+    token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
+    t.script(token)
+    t.cancel(ref(token))
+    with pytest.raises(CoreException):
+        t.result(token)
+
+    token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
+    now[0] += TTL + 1
+    assert t.status(ref(token)) == ("expired", None)
+    now[0] += RUN
+    t.issue("a2", "install", "server", "SCRIPT", {})
+    with pytest.raises(CoreException) as e:
+        t.status(r)
+    assert code(e) == "manager.ticket", "kept RUN seconds after it ended, then forgotten"
 
 
 def test_wrong_tickets_make_every_ticket_wait():
@@ -207,6 +241,8 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert "secret: own-a1" in script and "secret: manager" not in script
         r = bare.post(result_url, content="Applying…\ndotdash-joined a1 inst_9 RW9=\n")
         assert r.text == "a1: joined as inst_9. Apply shows its first document once its facts are in\n"
+        assert c.get(f"/api/tickets/{ticket['ref']}").json() == {
+            "state": "done", "said": "a1: joined as inst_9. Apply shows its first document once its facts are in"}
         assert c.get("/api/machines/a1").json()["joined"]
 
         # The script run on another machine: refused, and the ticket spent.
@@ -216,6 +252,16 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         r = bare.post(result_url, content="dotdash-joined b1 inst_8 RW8=\n")
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.ticket_result")
         assert "another machine" in r.json()["detail"] and bare.post(result_url, content="").status_code == 404
+        state = c.get(f"/api/tickets/{ticket['ref']}").json()
+        assert state["state"] == "failed" and "another machine" in state["said"]
+        assert bare.get(f"/api/tickets/{ticket['ref']}").status_code == 401, "a session's, not curl's"
+        assert ticket["url"] == "http://localhost:8470" + result_url
+
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install"}).json()
+        assert c.get(f"/api/tickets/{ticket['ref']}").json() == {"state": "open", "said": None}
+        assert c.delete(f"/api/tickets/{ticket['ref']}").status_code == 204
+        assert c.get(f"/api/tickets/{ticket['ref']}").json()["state"] == "cancelled"
+        assert bare.get(urls(ticket)[0]).status_code == 404, "a cancelled ticket's script is gone"
 
         r = c.patch("/api/machines/a1", json={"settings": {"kind": "server", "group": "g", "cdn_hosts": ["c.example"]},
                                               "credentials": ""})

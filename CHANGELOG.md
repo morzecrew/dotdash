@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
+
+### Fixed
+
+- A ticket's script on a machine that had morzer but not sops, age or Docker ran `morzer init` anyway, which failed at the recovery recipient. It now runs `bootstrap.sh` first, as it does without morzer.
+
+- After a failed install, the next ticket took the leftover directories for an installation, skipped `morzer init`, and failed at its first secret. It now asks morzer whether the product is installed.
+
 ## [0.24.0] - 2026-12-01
 
 ### Added

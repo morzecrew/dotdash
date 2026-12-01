@@ -28,6 +28,17 @@ END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
 # stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
 HEAD = ["#!/bin/sh", "set -eu", "exec 3>&1 >&2"]
+# What every machine needs, as bootstrap.sh installs it: morzer alone is not
+# enough, since a missing sops fails morzer init half-way, at the recovery
+# recipient, with a hint about the recipients.
+TOOLS = ("for t in morzer sops age docker; do command -v \"$t\" >/dev/null || { echo \"join: no $t here: "
+         f"bootstrap.sh installs what a machine needs\"; curl -fsSL {BOOTSTRAP} | bash; break; }}; done")
+
+
+def _installed(mz: str) -> str:
+    """Whether the product is installed, as morzer itself records it: a
+    failed init leaves its directories, with no installation in them."""
+    return f"{mz} installation describe >/dev/null 2>&1"
 
 
 def home(target: str, name: str) -> str:
@@ -138,8 +149,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         HEAD[0],
         f"# dotdash-manager join {m.name}: this {m.kind}, following the manager. As root.",
         *HEAD[1:],
-        f"command -v morzer >/dev/null || curl -fsSL {BOOTSTRAP} | bash",
-        f"fresh=1; [ ! -e /etc/{product} ] || fresh=0",
+        TOOLS,
+        f"fresh=1; ! {_installed(mz)} || fresh=0",
         'if [ "$fresh" = 1 ]; then',
         *fresh,
         "else",
@@ -165,7 +176,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         f"# dotdash-manager takeover {name}: this {kind}, set up by hand, keeps what it holds and follows the "
         "manager. As root.",
         *HEAD[1:],
-        f"command -v morzer >/dev/null && [ -e /etc/{product} ] || "
+        f"command -v morzer >/dev/null && {_installed(mz)} || "
         f"{{ echo {shlex.quote(f'takeover: {product} is not installed here: is this {name}, a {kind}?')}; exit 1; }}",
         f"echo {shlex.quote(f'takeover: reading what {name} holds, for the manager alone')}",
         f"{{\n{read}\n}} >&3",
