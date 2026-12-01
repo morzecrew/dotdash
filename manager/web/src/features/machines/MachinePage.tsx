@@ -393,6 +393,8 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
                 <TableBody>
                     {r.links.map((l) => {
                         const servers = Object.entries(l.servers ?? {})
+                        // The fastest leg that answered: the one the relay's balancer takes.
+                        const fastest = Math.min(...Object.values(l.ms ?? {}))
                         return (
                             <TableRow key={l.group}>
                                 <TableCell className='font-medium'>{l.group}</TableCell>
@@ -408,10 +410,16 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
                                     {servers.length ? (
                                         <Hint
                                             hint={servers
-                                                .map(([host, ok]) => `${host}: ${ok ? t.through : t.down}`)
+                                                .map(
+                                                    ([host, ok]) =>
+                                                        `${host}: ${ok ? t.through : t.down}${l.ms?.[host] != null ? `, ${t.ms(l.ms[host])}` : ''}`,
+                                                )
                                                 .join(', ')}
                                         >
                                             {t.servers(servers.filter(([, ok]) => ok).length, servers.length)}
+                                            {Number.isFinite(fastest) && (
+                                                <span className='text-(--mz-text-dim)'> · {t.ms(fastest)}</span>
+                                            )}
                                         </Hint>
                                     ) : (
                                         t.none

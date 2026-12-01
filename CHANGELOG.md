@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A relay's facts carry each leg's latency through its tunnel, to each server of a group or the next relay on the way, as its gateway measures it every minute. The manager shows the fastest beside each group on the relay's page, and every leg's in its tooltip.
+
 - Machines update themselves: a ticket that installs or takes one over has it follow its bundle's `:stable` channel and install, at an hour by kind, each release that may install unattended, servers at 02:00 UTC, relays at 04:00 and canaries at 06:00. A machine joined before takes it with Take over again.
 
 - A release a machine leaves staged gets an **Update to …** action on its page in the manager, a ticket that installs it with a backup first and rolls back if it fails.
