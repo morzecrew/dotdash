@@ -208,6 +208,30 @@ curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | cur
   command stops before its output is posted, the manager never hears:
   **Cancel the ticket** spends it, so its script can't be fetched again.
 
+## Updates
+
+Every machine a ticket installs or takes over follows its bundle's `:stable`
+channel and installs, by itself, each release that declares it may: one
+that can be rolled back, with no database to restore. Its ticket sets the
+hour by kind, so a night's release reaches the machines in order:
+
+| Kind | Installs at |
+| --- | --- |
+| server | 02:00 UTC |
+| relay | 04:00 UTC |
+| canary | 06:00 UTC |
+
+Each machine waits a fixed offset of up to 30 minutes past its hour. The
+manager itself updates by hand, as every start leaves it locked: update it
+before the night after a release.
+
+A release that needs you first, as its notes say, declares it may not, and
+waits staged. Its machine's page then shows **staged** beside its release,
+and **Actions → Update to …** makes a ticket that installs it as
+`morzer update` does: a backup first, rolled back if it fails. Do what the
+notes ask before running it. A machine joined before this release takes the
+hours with **Take over again**.
+
 ## Take over a running network
 
 The machines were set up by hand, so the manager reads them rather than you

@@ -5,7 +5,9 @@
   manager, and joins it;
 - takeover: reads what a machine set up by hand holds (core.takeover), then
   joins it as script does an installed one;
-- release: stops a machine following the manager; it keeps what it applied.
+- release: stops a machine following the manager; it keeps what it applied;
+- update: installs the release its channel staged, for one that doesn't
+  install itself.
 
 What goes back to the manager goes to stdout alone: the read section, and the
 last line (MARKER) with the machine's installation id and signing key, or
@@ -24,6 +26,12 @@ from .roster import IMAGES, PRODUCTS, InstallationId, Machine, SigningKey
 
 MARKER = "dotdash-joined"
 RELEASED = "dotdash-released"
+UPDATED = "dotdash-updated"
+# When each kind's update timer installs what its channel staged (morzer's
+# update.schedule, an OnCalendar expression, each machine a fixed offset of up
+# to 30 minutes past it): servers first, then the relays that reach them, then
+# the canaries that check both, so a night's releases land in that order.
+SCHEDULES = {"server": "*-*-* 02:00:00 UTC", "relay": "*-*-* 04:00:00 UTC", "canary": "*-*-* 06:00:00 UTC"}
 END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
 # stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
@@ -98,6 +106,18 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
     ]
 
 
+def _updates(kind: str, mz: str) -> list[str]:
+    """Unattended updates: the machine follows its bundle's stable channel and
+    installs, at its kind's hour, each release that declares it may
+    (rollback_safe, no database to restore); one that doesn't stays staged for
+    an update ticket. morzer refuses auto_apply without a signature required:
+    the machine then goes on as before, staging alone, and says so."""
+    off = "join: unattended updates stay off, as morzer said above; its channel's releases wait for an update ticket"
+    return [f"{mz} config set update.check=true update.channel=oci://ghcr.io/morzecrew/{IMAGES[kind]}:stable "
+            f"update.schedule={shlex.quote(SCHEDULES[kind])}",
+            f"{mz} config set update.auto_apply=true || echo {shlex.quote(off)}"]
+
+
 def _tail(name: str, mz: str) -> list[str]:
     """Publishes its row and facts, and prints MARKER with its id and key."""
     return [
@@ -157,6 +177,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         f"echo {shlex.quote(f'join: {product} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
         "fi",
         *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
+        *_updates(m.kind, mz),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -181,9 +202,26 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         f"echo {shlex.quote(f'takeover: reading what {name} holds, for the manager alone')}",
         f"{{\n{read}\n}} >&3",
         *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
+        *_updates(kind, mz),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"
+
+
+def update(name: str, kind: str, version: str) -> str:
+    """The update script: the release its channel staged, installed as
+    `morzer update` does (a backup first, rolled back on failure), then its row
+    published, so the manager reads the new release at its next round."""
+    mz = f"morzer --product {PRODUCTS[kind]}"
+    return "\n".join([
+        HEAD[0],
+        f"# dotdash-manager update {name}: this {kind} to {version}, as its channel staged it. As root.",
+        *HEAD[1:],
+        f"{mz} update --stage",
+        f"{mz} update --to {shlex.quote(version)}",
+        f"{mz} fleet publish",
+        f"printf '{UPDATED} %s %s\\n' {shlex.quote(name)} {shlex.quote(version)} >&3",
+    ]) + "\n"
 
 
 def release(name: str, kind: str) -> str:

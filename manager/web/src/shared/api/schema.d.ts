@@ -2054,13 +2054,15 @@ export interface components {
          *     draft, installed, or joined where it is installed already: a server's
          *     domain and upstreams, a relay's domain (its own site's), or a site and
          *     entry_host. release: a joined machine stops following the manager.
+         *     update: a joined machine installs version, the release its channel
+         *     staged, for one its update timer doesn't install by itself.
          */
         TicketRequest: {
             /**
              * Action
              * @enum {string}
              */
-            action: "takeover" | "install" | "release";
+            action: "takeover" | "install" | "release" | "update";
             /** Kind */
             kind?: ("server" | "relay" | "canary") | null;
             /** Group */
@@ -2077,6 +2079,8 @@ export interface components {
             upstreams?: string | null;
             /** Credentials */
             credentials?: string | null;
+            /** Version */
+            version?: string | null;
         };
         /** TicketState */
         TicketState: {
