@@ -96,6 +96,10 @@ class Settings(Model):
     # Off, documents change only by Publish, and the last ones published are
     # signed again before they expire.
     auto_apply: bool = True
+    # How often the observe loop reads every machine's row and facts, in
+    # seconds: machines publish theirs every minute (their tickets'
+    # fleet.schedule), so a block shows here a minute or two after it starts.
+    observe_every: int = Field(60, ge=30, le=3600)
     # The recovery kit's age recipient, whose identity the operator keeps
     # offline. Publish waits for one; every snapshot carries a kit made to it.
     recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None

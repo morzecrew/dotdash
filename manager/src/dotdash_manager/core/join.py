@@ -106,6 +106,23 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
     ]
 
 
+# How often each kind publishes its row and facts (fleet.schedule, an
+# OnCalendar expression, morzer 0.20 and later) and fetches its document
+# (sync.interval): every machine reports each minute, so the manager, which
+# reads each minute, sees a block a minute or two after it starts; servers and
+# relays fetch what that changes within two minutes, canaries, whose targets
+# change rarely, within five.
+CADENCE = {"server": ("*-*-* *:*:00", "2m"), "relay": ("*-*-* *:*:00", "2m"), "canary": ("*-*-* *:*:00", "5m")}
+
+
+def _cadence(kind: str, mz: str) -> list[str]:
+    """The machine's report and fetch intervals (CADENCE); a morzer before
+    0.20, which has no fleet.schedule, refuses them and keeps its own."""
+    schedule, interval = CADENCE[kind]
+    off = "join: morzer kept its own intervals, as it said above: it reports hourly until it is updated"
+    return [f"{mz} config set fleet.schedule={shlex.quote(schedule)} sync.interval={interval} || echo {shlex.quote(off)}"]
+
+
 def _updates(kind: str, mz: str) -> list[str]:
     """Unattended updates: the machine follows its bundle's stable channel and
     installs, at its kind's hour, each release that declares it may
@@ -178,6 +195,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         "fi",
         *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         *_updates(m.kind, mz),
+        *_cadence(m.kind, mz),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -203,6 +221,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         f"{{\n{read}\n}} >&3",
         *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         *_updates(kind, mz),
+        *_cadence(kind, mz),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"
