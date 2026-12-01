@@ -29,18 +29,23 @@ report when a way in stops working.
 
 | Bundle | Runs on | What it does |
 | --- | --- | --- |
-| [`dotdash-server`](https://morzecrew.github.io/dotdash/latest/server/) | a server outside the restricted network | Xray in front of a cover site; devices' links and subscriptions; everything out through your upstream proxy |
-| [`dotdash-relay`](https://morzecrew.github.io/dotdash/latest/relay/) | a machine inside it | carries devices on to their own server group while only some addresses get through |
-| [`dotdash-client`](https://morzecrew.github.io/dotdash/latest/client/) | a Linux machine | a proxy port, the whole machine, or a whole LAN through dotdash, with a kill switch |
-| [`dotdash-canary`](https://morzecrew.github.io/dotdash/latest/canary/) | a machine inside it | connects as a device would, and alerts when it can't get through |
+| [`dotdash/server`](https://morzecrew.github.io/dotdash/latest/server/) | a server outside the restricted network | Xray in front of a cover site; devices' links and subscriptions; everything out through your upstream proxy |
+| [`dotdash/relay`](https://morzecrew.github.io/dotdash/latest/relay/) | a machine inside it | carries devices on to their own server group while only some addresses get through |
+| [`dotdash/client`](https://morzecrew.github.io/dotdash/latest/client/) | a Linux machine | a proxy port, the whole machine, or a whole LAN through dotdash, with a kill switch |
+| [`dotdash/canary`](https://morzecrew.github.io/dotdash/latest/canary/) | a machine inside it | connects as a device would, and reports which servers and relays it gets through to |
+| [`dotdash/manager`](https://morzecrew.github.io/dotdash/latest/manager/) | a server or VM of yours, or a laptop | runs the whole network from one roster, below |
 
 An acme-dns server for the wildcard certificates, and stock cover apps for the
 sites, are bundles of [dotdash-utils](https://github.com/morzecrew/dotdash-utils).
 
-[`dotdash-manager`](https://morzecrew.github.io/dotdash/latest/manager/) runs
-them all from one roster: it makes each group's keys, hands each machine what
-it should hold through morzer's signed desired state, and reads back what each
-reports. It never logs in to a machine.
+[The manager](https://morzecrew.github.io/dotdash/latest/manager/) runs them
+all from one roster, as a local web UI behind a passphrase and a passkey: it
+makes each group's keys, hands each machine what it should hold through
+morzer's signed desired state, and reads back what each reports. From the
+canaries' readings it takes a blocked relay out of devices' links and puts a
+spare in its place. It never logs in to a machine: a one-time ticket you run
+in your terminal installs or takes one over, and from then on the machine
+follows it, updating itself in order, servers first.
 
 ## Where to start
 
@@ -54,9 +59,10 @@ reports. It never logs in to a machine.
 
 ## Releases
 
-Every bundle is `ghcr.io/morzecrew/<bundle>`: `:stable` and `:X.Y.Z` are
-releases, signed with the release key; `:main` follows `main`, signed with the
-dev key. `morzer init` trusts the key a release ships; `--signing-key <key>`
+Every bundle is `ghcr.io/morzecrew/dotdash/<bundle>`, and the manager's image
+`ghcr.io/morzecrew/dotdash/images/manager`: `:stable` and `:X.Y.Z` are
+releases, bundles signed with the release key; `:main` follows `main`,
+signed with the dev key. `morzer init` trusts the key a release ships; `--signing-key <key>`
 checks even the first release against one of these minisign public keys:
 
 | Key | Public key |

@@ -468,6 +468,8 @@ class NetworkEdit(Shared):
     # The manager's own, which change at once.
     auto_apply: bool
     valid_days: int = Field(ge=1, le=365)
+    # Seconds between the observe loop's reads of every machine.
+    observe_every: int = Field(60, ge=30, le=3600)
 
 
 class NetworkView(NetworkEdit):
@@ -483,7 +485,7 @@ def network(net: Aggregate) -> NetworkView:
     r, s = net.draft.roster, net.settings
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra,
-                       auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       auto_apply=s.auto_apply, valid_days=s.valid_days, observe_every=s.observe_every,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 
 

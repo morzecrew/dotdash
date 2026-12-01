@@ -85,6 +85,18 @@ class Copy(Model):
                 "rotation": self.rotation}
 
 
+class Hint(Model):
+    """The sync hint's acme-dns registration (app.hint), as dotdash-utils'
+    `register --hint` prints it: the name machines read, and the credential
+    that changes its TXT, which no read endpoint returns."""
+    username: Annotated[str, Field(pattern=r"^[0-9a-f-]{36}$")]
+    password: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{20,128}$")]
+    subdomain: Annotated[str, Field(pattern=r"^[0-9a-f-]{36}$")]
+    fulldomain: Annotated[str, Field(pattern=r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", max_length=253)]
+    # acme-dns's API: https, or http with its api_tls=none (on a rig).
+    server_url: Annotated[str, Field(pattern=r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$", max_length=300)]
+
+
 class Settings(Model):
     # How long a published document stays valid: long, as the manager runs on
     # a laptop that may be off for days. The observe loop renews an unchanged
@@ -96,6 +108,10 @@ class Settings(Model):
     # Off, documents change only by Publish, and the last ones published are
     # signed again before they expire.
     auto_apply: bool = True
+    # How often the observe loop reads every machine's row and facts, in
+    # seconds: machines publish theirs every minute (their tickets'
+    # fleet.schedule), so a block shows here a minute or two after it starts.
+    observe_every: int = Field(60, ge=30, le=3600)
     # The recovery kit's age recipient, whose identity the operator keeps
     # offline. Publish waits for one; every snapshot carries a kit made to it.
     recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None
@@ -107,6 +123,9 @@ class Settings(Model):
     # machine's script, and no read endpoint returns it.
     mirror: Annotated[str, Field(pattern=r"^[a-z0-9]+://\S+$", max_length=1024)] | None = None
     mirror_credentials: str | None = None
+    # The sync hint's registration (app.hint): None, no hint, and machines
+    # fetch on their own interval.
+    hint: Hint | None = None
 
 
 class Kept(Model):
