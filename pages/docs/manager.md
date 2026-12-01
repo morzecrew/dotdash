@@ -29,8 +29,12 @@ key.
 
 ## Run it
 
-With Docker Compose, from a checkout of this repository at the tag your
-machines run:
+On your own machine with Docker Compose, or on a server or VM of yours with
+morzer. Either way it answers on that machine alone.
+
+### On a laptop, with Docker Compose
+
+From a checkout of this repository at the tag your machines run:
 
 ```sh
 docker compose -f bundles/manager/compose/compose.yaml up -d
@@ -59,7 +63,47 @@ passkeys refuse and the service answers with 421.
   every capability dropped, no core dumps, and 1 GiB of memory, which
   unlocking needs (Argon2id at 256 MiB).
 
-For development, from `manager/`, with morzer and age on your `PATH`:
+### On a server or VM, with morzer
+
+The bundle `ghcr.io/morzecrew/dotdash/manager` runs the same compose file,
+on a machine of its own: never one it manages. With Docker, sops, age and
+morzer on it ([`bootstrap.sh`](index.md#what-every-machine-needs)), and the
+public half of a recovery key kept off it, as a
+[server's](server/install.md):
+
+```sh
+sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/manager:stable \
+  --recovery-recipient age1…
+sudo morzer apply
+sudo morzer logs manager      # its one-time setup code
+```
+
+From your own machine, forward your `localhost:8470` to it over SSH, then
+browse to <http://localhost:8470> there. Tickets' one-liners run there too,
+through the same tunnel:
+
+```sh
+ssh -N -L 8470:127.0.0.1:8470 <the VM>
+```
+
+- **The image** is the release's own, pinned by digest: the bundle's `X.Y.Z`
+  runs `images/manager:X.Y.Z`.
+- **To update**, `sudo morzer update --stage`, then
+  `sudo morzer update --to <version>`. It starts locked, as every start does,
+  so unlock it afterwards. Unattended updates
+  (`update.channel=oci://ghcr.io/morzecrew/dotdash/manager:stable`) would
+  leave it locked, renewing nothing, until you do.
+- **Backups**: `sudo morzer backup`, which every update takes first, copies
+  its data volume while it runs; `sudo morzer backup target add` keeps them
+  off the machine. `sudo morzer restore --force --confirm <installation id>`
+  puts one back, locked, under the passphrase as it was then. Its own
+  [snapshots and recovery kit](#backups-and-the-recovery-kit) work as on a
+  laptop.
+- **`sudo morzer doctor`** passes while the service answers, locked or not.
+
+### For development
+
+From `manager/`, with morzer and age on your `PATH`:
 
 ```sh
 (cd web && npm ci && npm run build)             # the web UI, which the service serves at /
@@ -167,9 +211,10 @@ canaries: a server's `relays` come from its relays' facts, and its
   names, where it has none), with its keys and `relay_seed`, so relays keep
   their ids there, and its devices with their ids and `desktop`, so devices
   keep their links and subscription URLs. The first server taken over gives
-  the network its `subscription`, `direct`, `cdn_extra` and `pools`. Its
-  `relay_flags` give each relay its own `standby`, `off=` and `split`, and its
-  `relays` the order devices' links come in. A second server of a group must
+  the network its `subscription`, `direct`, `cdn_extra` and `pools`; a later
+  one whose `direct` differs gives its group a `direct` of its own. Its
+  `relay_flags` give each relay its own `off=` and `split`, and `standby` in
+  that group, and its `relays` the order devices' links come in. A second server of a group must
   hold the same keys and ids, or its takeover is refused.
 - **A canary** of 0.24 or later needs what it watches named in its ticket.
   The id of its first `targets` line is kept, in that machine's group, so the
@@ -237,6 +282,12 @@ changes them: each server's of its group that applied the keys, one burnt or
 whose row says down last, then each own-site relay's. Every one serves the
 same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, `client-config` on a server prints its
 links.
+
+**Direct links** are the network's setting (Settings, Network) unless a
+group sets its own, beside its name on Devices: so one group's devices may
+reach their servers straight while another's go through relays alone. A
+relay may likewise be **standby** in some of its groups and a regular relay
+in the rest (its settings, on Machines).
 
 **Pools** limit which relays and CDN hosts a device gets: a device in a pool
 gets its pools' and those in no pool, as the servers'
@@ -438,8 +489,9 @@ and encrypted swap on its machine: unlocked, everything is in its memory.
   Login. Recovery codes made there sign in with the passphrase too, each once.
 - **Every factor lost**: "Lost access?" on the sign-in screen prints a
   one-time code to the service's log (`docker compose -p dotdash-manager logs
-  manager`). That code, within 10 minutes, and the passphrase reset every
-  login factor and session, and you enrol a new one.
+  manager`, or `sudo morzer logs manager`). That code, within 10 minutes,
+  and the passphrase reset every login factor and session, and you enrol a
+  new one.
 - **The passphrase lost**: only the recovery kit, on the setup screen of a new
   manager. Without it, every machine needs a new authority, and devices lose
   their links.

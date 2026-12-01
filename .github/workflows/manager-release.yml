@@ -1,12 +1,14 @@
-# The manager's image, released with dotdash: the same tag vX.Y.Z on main
-# builds manager/ (its Dockerfile) and publishes
-# ghcr.io/morzecrew/dotdash/images/manager as :X.Y.Z, moves :stable, and
-# attests its provenance. It shares no job with the bundles' release
+# The manager, released with dotdash: the same tag vX.Y.Z on main builds
+# manager/ (its Dockerfile), publishes ghcr.io/morzecrew/dotdash/images/manager
+# as :X.Y.Z, moves :stable and attests its provenance; then builds, signs and
+# smoke-tests bundles/manager pinned to that image by digest, publishes it as
+# dotdash/manager:X.Y.Z, moves :stable and attaches the archive to the tag's
+# GitHub release, whichever release workflow creates it. The bundle's jobs
+# are bundle-ci's. It shares no job with the other bundles' release
 # workflows, so it neither waits for them nor holds them up, and bundle-ci's
 # guard refuses any tag not on main, so nothing publishes from another branch.
 # Images built here go under dotdash/images/, which leaves dotdash/<bundle>
-# to the bundles, dotdash/manager among them once it is published as the
-# others are.
+# to the bundles.
 name: manager-release
 
 on:
@@ -37,6 +39,8 @@ jobs:
       # The provenance attested for the image.
       id-token: write
       attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     env:
       IMAGE: ghcr.io/morzecrew/dotdash/images/manager
     steps:
@@ -69,3 +73,104 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  # bundle-ci builds a commit, and the bundle must pin the image just built,
+  # by digest: a commit on the tag's pins it, on a branch of its own, which
+  # the bundle job builds and unpin deletes once it has passed. Failed jobs
+  # tried again find it there; the whole run tried again pins anew over it.
+  pin:
+    needs: [guard, image]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: pin
+        env:
+          TOKEN: ${{ github.token }}
+          PIN: ghcr.io/morzecrew/dotdash/images/manager:${{ needs.guard.outputs.version }}@${{ needs.image.outputs.digest }}
+          BRANCH: manager-bundle/v${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          manifest=bundles/manager/manifest.yaml
+          sed -i "s|^  manager: ghcr\.io/morzecrew/dotdash/images/manager:.*|  manager: ${PIN}|" "${manifest}"
+          grep -qxF "  manager: ${PIN}" "${manifest}" || { echo "::error::${manifest} has no images.manager line to pin"; exit 1; }
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "pin images.manager for ${GITHUB_REF_NAME}" "${manifest}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+          echo "sha=$(git rev-parse HEAD)" >>"${GITHUB_OUTPUT}"
+          echo "images.manager: ${PIN}"
+
+  bundle:
+    needs: [guard, pin]
+    permissions:
+      contents: read
+      packages: read
+    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@26526964fefb8d0b1d5dc71ba46eb411b8e47e01 # v0.13.0
+    with:
+      morzer-version: "0.19.1"
+      ref: ${{ needs.pin.outputs.sha }}
+      version: ${{ needs.guard.outputs.version }}
+      channel: stable
+      signing: release
+      # The key that signs, shipped as minisign.pub: init trusts it on first use.
+      ship-pubkey: true
+      runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
+      bundle-dir: bundles/manager
+      version-paths: bundles/manager
+      package: dotdash/manager
+      smoke-hooks: .github/manager-smoke.d
+      components: ""
+      probe-paths: ""
+      # As _bundle.yml's: it takes no parameter and no secret.
+      operator-secrets: ""
+      init-args: ""
+      release-pubkey: ${{ vars.MINISIGN_RELEASE_PUBKEY }}
+    secrets:
+      minisign-key: ${{ secrets.MINISIGN_RELEASE_KEY }}
+
+  unpin:
+    needs: [guard, bundle]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the pin's branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: manager-bundle/v${{ needs.guard.outputs.version }}
+        run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}"
+
+  publish:
+    needs: bundle
+    if: needs.bundle.outputs.proceed == 'true'
+    permissions:
+      contents: read
+      packages: write
+      # The provenance publish.yml attests for the bundle.
+      id-token: write
+      attestations: write
+    uses: morzecrew/bundle-ci/.github/workflows/publish.yml@26526964fefb8d0b1d5dc71ba46eb411b8e47e01 # v0.13.0
+    with:
+      version: ${{ needs.bundle.outputs.version }}
+      archive: ${{ needs.bundle.outputs.archive }}
+      channel: stable
+      package: dotdash/manager
+      runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
+
+  github-release:
+    needs: [bundle, publish]
+    permissions:
+      contents: write
+    uses: morzecrew/bundle-ci/.github/workflows/github-release.yml@26526964fefb8d0b1d5dc71ba46eb411b8e47e01 # v0.13.0
+    with:
+      version: ${{ needs.bundle.outputs.version }}
+      archive: ${{ needs.bundle.outputs.archive }}
+      runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}

@@ -234,11 +234,15 @@ def test_a_second_server_must_hold_its_groups_keys_and_ids():
 
 def test_a_server_into_another_group_and_the_networks_settings():
     net = fleet()
-    read = server_read(name="none", subscription="false")
+    read = server_read(name="none", subscription="false", direct="true", relay_flags="")
     read["secrets"] = {**{k: make() for k, make in SHARED_KEYS.items()}, "vless_clients": f"{LAPTOP[:-1]}0 tv\n"}
     said = taken(net, "b1", "server", read, group="h")
-    assert [g.name for g in net.draft.roster.group] == ["g", "h"] and net.draft.roster.find("a1").group == "g"
-    assert said[0].startswith("subscription: b1's differs from the network's") and net.draft.roster.subscription
+    r = net.draft.roster
+    assert [g.name for g in r.group] == ["g", "h"] and r.find("a1").group == "g"
+    assert said[0].startswith("subscription: b1's differs from the network's") and r.subscription
+    # direct is its group's own where it differs. r2 serves g alone, so b1 leaves it standby there.
+    assert (r.direct, r.group[1].direct) == (False, True) and not any(w.startswith("direct") for w in said)
+    assert r.find("r2").standby is True
     with pytest.raises(Refused, match="name is none, which names no group"):
         taken(Aggregate(), "b1", "server", server_read(name="none"))
     read["secrets"]["vless_clients"] = f"{PHONE} phone\n"

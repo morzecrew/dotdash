@@ -79,6 +79,11 @@ def add_group(net: Aggregate, name: str) -> bool:
     return change(net, edit)
 
 
+def edit_group(net: Aggregate, name: str, direct: bool | None) -> bool:
+    """Its servers' direct, in place of the network's; None: the network's."""
+    return change(net, lambda r: _group(r, name).update(direct=direct))
+
+
 def remove_group(net: Aggregate, name: str) -> bool:
     """Its keys stay, by its name, to name it back (keys.fill)."""
     def edit(r: Roster) -> None:

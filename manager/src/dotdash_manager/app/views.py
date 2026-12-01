@@ -316,7 +316,7 @@ class RelayNode(BaseModel):
     via_link: str
     spare: bool
     standing_in_for: str | None = None
-    standby: bool
+    standby: bool | list[str]
     burnt: bool
     off: list[str] = []
     links: list[GroupLink]
@@ -483,12 +483,15 @@ class GroupView(BaseModel):
     # The relays that carry its devices.
     relays: list[str]
     live: bool
+    # Its servers' direct, in place of the network's; None: the network's.
+    direct: bool | None = None
 
 
 def groups(net: Aggregate) -> list[GroupView]:
     r, live = net.draft.roster, {g.name for g in net.live.roster.group}
     return [GroupView(name=g.name, devices=g.devices, servers=[s.name for s in r.servers_of(g.name)],
-                      relays=[x.name for x in r.relay if g.name in r.groups_of(x)], live=g.name in live)
+                      relays=[x.name for x in r.relay if g.name in r.groups_of(x)], live=g.name in live,
+                      direct=g.direct)
             for g in r.group]
 
 

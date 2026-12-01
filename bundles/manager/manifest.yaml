@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://morzecrew.github.io/morzer/schemas/selfhost-v1alpha1-manifest.json
-# dotdash-manager as a morzer bundle, for the day it is installed from a
-# channel. Until then it isn't built or published: run its compose file with
-# Docker Compose (pages/docs/manager.md), and the image's pin below waits for
-# the first release that publishes the bundle.
+# dotdash-manager as a morzer bundle, ghcr.io/morzecrew/dotdash/manager, for a
+# server or VM of the operator's: released with dotdash, on the image of the
+# same release (manager-release.yml). Its compose file runs under plain Docker
+# Compose too, on a laptop (pages/docs/manager.md).
 api_version: selfhost/v1alpha1
 kind: application-release
 
@@ -48,14 +48,23 @@ requirements:
   disk: 1GiB
 
 images:
-  # ponytail: a placeholder until the bundle is published; its release pins
-  # the image it built, as bundle-ci's pin.sh pins a component.
-  manager: ghcr.io/morzecrew/dotdash/images/manager:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  # A release's bundle pins the image its own run built, by digest
+  # (manager-release.yml rewrites this line). Committed, it names the last
+  # release's, which Renovate moves on: what a pull request's and the dev
+  # channel's bundles install.
+  manager: ghcr.io/morzecrew/dotdash/images/manager:0.23.0@sha256:1ade2229db688dd9aa2808db1242a2f1e8bae3192b071cba3cdc7b9ed2f0bc5b
 
 health:
   checks:
     # The service answers, locked or not: every start leaves it locked.
     - {name: status, type: command, command: ["hooks/healthy"], timeout: 15s}
+
+backup:
+  volumes:
+    # manager.key, network.sealed and backups/: each file written whole, to a
+    # file beside it moved over it, so a live copy is a whole one. Copied
+    # cold, the service would be stopped, and come back locked.
+    data: {consistency: hot}
 
 retention:
   releases: 3

@@ -426,3 +426,19 @@ def test_a_burnt_relays_origin_names_leave_the_pools_without_their_paths(st, fac
     docs, _ = render(net, st, {**facts, "r1": r1}, burnt={"r1"})
     assert docs["a1"]["parameters"]["pools"] == "p laptop"
     assert "cdn:alt.example.org,cdn:c.example.net,cdn:o.example.org," in docs["a1"]["parameters"]["relay_flags"]
+
+
+def test_a_group_may_set_direct_and_a_relay_be_standby_in_some_groups(st, facts):
+    """b's own direct = false beside the network's true, and r1 standby in b
+    alone: a's servers keep it a regular relay."""
+    net = loads(ROSTER.replace("subscription = true", "subscription = true\ndirect = true")
+                .replace('name = "b"\ndevices = ["tablet"]', 'name = "b"\ndevices = ["tablet"]\ndirect = false')
+                .replace('name = "r1"\nid = "inst_R1"', 'name = "r1"\nid = "inst_R1"\nstandby = ["b"]'))
+    docs, _ = render(net, st, facts)
+    assert docs["a1"]["parameters"]["direct"] == "true" and docs["b1"]["parameters"]["direct"] == "false"
+    flags = lambda s: [line for line in docs[s]["parameters"].get("relay_flags", "").splitlines() if line.startswith("r1")]
+    assert not any("standby" in line for line in flags("a1")) and any("standby" in line for line in flags("b1"))
+    # A group a relay doesn't serve can't take it as standby.
+    with pytest.raises(Refused, match="standby in c, a group it doesn't serve"):
+        loads(ROSTER.replace('name = "r1"\nid = "inst_R1"', 'name = "r1"\nid = "inst_R1"\nstandby = ["c"]'))
+
