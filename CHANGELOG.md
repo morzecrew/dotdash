@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-01
+
 ### Added
 
 - A server group may set `direct` of its own in the manager, in place of the network's, and a relay may be standby in some of its groups alone: one group's devices can reach their servers straight while another's go through relays.
@@ -35,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A device's subscription comes from every server of its group that applied the keys, then its own-site relays: the manager's Links and `client-config` list each one's URL, a burnt or quiet server's last. A client machine takes them all, one a line, and its fetch tries each in turn.
 
-- Breaking for canaries: the manager sends a canary one `targets` secret, a `canary/1` line per target, in place of its `dotdash_*` values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.
+- The manager sends a canary one `targets` secret, a `canary/1` line per target, in place of its `dotdash_*` values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.
 
 - **Breaking for canaries:** a canary checks several servers and relays, each as one group's device, from a `targets` secret of `canary/1` lines, with a reading per target in its facts. Its profiles and `dotdash_*` settings are gone. Update the manager first; on a canary set up by hand, set `targets` before updating it.
 
