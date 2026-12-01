@@ -2848,10 +2848,14 @@ and Release asks once more.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;/script<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>root@&lt;host&gt;<span class="w"> </span>sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>--data-binary<span class="w"> </span>@-<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;
 </code></pre></div>
 <ul>
-<li><strong>ssh is yours</strong>: your keys, known hosts and prompts. Edit the host, use
-  <code>ssh &lt;host&gt; sudo sh</code> where root can't log in, and come in through a jump
-  host (<code>ssh -J &lt;jump&gt; root@&lt;host&gt; sh</code>), so your own address stays out of the
+<li><strong>ssh is yours</strong>: your keys, known hosts and prompts. The dialog's
+  <strong>Through</strong> field holds the <code>ssh</code> part, the machine's name to start with:
+  give its address, a port (<code>ssh -p 2222 root@&lt;host&gt; sh</code>),
+  <code>ssh &lt;host&gt; sudo sh</code> where root can't log in, or a jump host
+  (<code>ssh -J &lt;jump&gt; root@&lt;host&gt; sh</code>), so your own address stays out of the
   machine's login records.</li>
+<li><strong>What the machine needs</strong>: the script finds morzer, sops, age and Docker
+  there, or runs <a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a> first.</li>
 <li><strong>The script holds credentials</strong>, the machine's bucket credential and for a
   canary its first document, so it goes through the pipe alone. It prints what
   it does on the terminal; what it reads of the machine goes back to the
@@ -2860,6 +2864,10 @@ and Release asks once more.</p>
   its output posted once, within 30 minutes of that. To run a script again,
   make a new ticket: every script is safe to run twice. Tickets live in the
   service's memory, so a restart ends them.</li>
+<li><strong>The dialog follows it</strong>: running once its script is fetched, then what
+  its output came to, or why it stopped, as your terminal shows it. If the
+  command stops before its output is posted, the manager never hears:
+  <strong>Cancel the ticket</strong> spends it, so its script can't be fetched again.</li>
 </ul>
 <h2 id="take-over-a-running-network">Take over a running network<a class="headerlink" href="#take-over-a-running-network" title="Permanent link">&para;</a></h2>
 <p>The machines were set up by hand, so the manager reads them rather than you
