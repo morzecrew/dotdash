@@ -2583,11 +2583,10 @@ both ways. The internal networks never leave the machine and stay at 1500.</p>
 </code></pre></div>
 <p><code>sudo morzer config unset network_mtu</code> goes back to Docker's default.
 A change re-creates both networks and every container on them: seconds
-down, and devices reconnect. It fails while a container of another project
-is on one of them, such as a <a href="../cover-site/">cover app</a> on <code>dotdash_edge</code>,
-and may leave the gate and Caddy stopped, which <code>sudo morzer status</code> then
-says. Disconnect such a container first, and connect it again after, by the
-name <code>cover</code> gives it:</p>
+down, and devices reconnect. morzer refuses it while a container of another
+project is on one of them, such as a <a href="../cover-site/">cover app</a> on
+<code>dotdash_edge</code>, before it touches anything. Disconnect such a container
+first, and connect it again after, by the name <code>cover</code> gives it:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>network<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">'{{range .Containers}}{{.Name}} {{end}}'</span><span class="w"> </span>dotdash_edge
 docker<span class="w"> </span>network<span class="w"> </span>disconnect<span class="w"> </span>dotdash_edge<span class="w"> </span>cover-app
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>

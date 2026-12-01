@@ -4692,6 +4692,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><code>bootstrap.sh</code> installs morzer 0.20.0, and the manager's image carries it. Update the manager before a machine's morzer: a machine on 0.20.0 publishes fleet rows the manager's older morzer can't read. A <code>network_mtu</code> change with a cover app on the network is refused before anything stops.</p>
+</li>
+<li>
 <p>The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.</p>
 </li>
 <li>
