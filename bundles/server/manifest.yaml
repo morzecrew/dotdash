@@ -366,7 +366,7 @@ images:
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:8e2bf2bb1a25207ad7c5cdb9596b7fa3292171337bccc724ed13684140418eea
   # The openvpn profile's OpenVPN client, whose kill switch drops the default
   # routes before anything runs (platform-images, images/openvpn).
-  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:9f171e0784842d60b8a66e4b291ab2a5656b63456520f60e60259dc38e9dd173
+  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:c8e6790126d7e1b02af01ac464403f492a39df86f6f9cc49232ba388f4e580a7
   # The warm profile's keeper of ready connections to the upstreams' proxies
   # (platform-images, images/proxy-warm).
   warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:110147f03460ddd2e02ee1ff38c4b855bd66e677ad92d415385e7c1c6e452a07
