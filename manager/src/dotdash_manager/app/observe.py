@@ -175,7 +175,9 @@ class Observer:
             o.reported = {n: r for n, r in o.reported.items() if n in names}
             live, valid = net.live.roster, net.settings.valid_days * DAY
             out, off, stands, split, hidden, more = judge(net, o, facts, now)
-            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split, hidden=hidden)
+            # As apply.documents renders the preview: a failing server leads no group here either.
+            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
+                                     health.failing(live, o.health, o.rows), hidden=hidden)
             sent = await self.send(mz, live, o, apply.changed(o, live, docs) if net.settings.auto_apply else {},
                                    valid, now)
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]

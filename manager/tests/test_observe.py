@@ -211,6 +211,21 @@ def test_auto_apply_publishes_what_the_canaries_change_and_never_the_draft(tmp_p
     asyncio.run(main())
 
 
+def test_auto_apply_renders_as_the_preview_does_a_failing_server_last(tmp_path, monkeypatch):
+    from dotdash_manager.app import observe as observe_mod
+    seen, real = [], observe_mod.render
+    monkeypatch.setattr(observe_mod, "render", lambda *a, **k: (seen.append(a[7]), real(*a, **k))[1])
+
+    async def main():
+        net = network(auto_apply=True)
+        # Burnt by its canaries long ago: health.failing names it, and none watches it now.
+        net.observed.health["a1"] = {"fails": 99, "at": NOW}
+        v = await unlocked(tmp_path, net)
+        await Observer(v, Fake(facts(v.network)), lambda: NOW).observe()
+    asyncio.run(main())
+    assert seen == [{"a1"}]
+
+
 def test_with_auto_apply_off_what_the_canaries_change_waits(tmp_path):
     async def main():
         v = await unlocked(tmp_path, network())
