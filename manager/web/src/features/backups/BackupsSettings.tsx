@@ -24,15 +24,18 @@ import {
     toast,
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Archive, Copy, Download, KeyRound, Sparkles} from 'lucide-react'
+import {Archive, Copy, Download, KeyRound, PlugZap, Sparkles} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
+import {Command} from '@/features/machines/Tickets'
 import type {Schemas} from '@/shared/api/client'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
+import {CredentialField} from '@/shared/ui/CredentialField'
+import {FormError} from '@/shared/ui/FormError'
 
-import {backupsQuery, makeKit, takeSnapshot, type RecoveryKit} from './api'
+import {backupsQuery, makeKit, setMirror, takeSnapshot, testMirror, type RecoveryKit} from './api'
 
 const t = en.backups
 const RECIPIENT = '^age1[02-9ac-hj-np-z]{58}$'
@@ -51,7 +54,131 @@ export function BackupsSettings() {
         <div className='flex flex-col gap-4'>
             <RecoveryKitCard />
             <SnapshotsCard />
+            <MirrorCard />
         </div>
+    )
+}
+
+/**
+ * The mirror: a second target every machine's backups and the snapshots go to. Scripts add it and never remove one,
+ * so clearing or replacing it shows the command that takes the old one off each joined machine.
+ */
+function MirrorCard() {
+    const id = useId()
+    const backups = useSuspenseQuery(backupsQuery).data
+    const [target, setTarget] = useState(backups.mirror ?? '')
+    const [credentials, setCredentials] = useState('')
+    const [remove, setRemove] = useState<Record<string, string>>({})
+    const queryClient = useQueryClient()
+    const stepUp = useStepUp()
+    const test = useMutation({mutationFn: testMirror, onError: notifyError})
+    const save = useMutation({
+        mutationFn: (body: {target: string | null; credentials?: string}) => stepUp(() => setMirror(body)),
+        onSuccess: ({remove: commands, ...view}) => {
+            queryClient.setQueryData(backupsQuery.queryKey, view)
+            setRemove(commands)
+            setTarget(view.mirror ?? '')
+            setCredentials('')
+            test.reset()
+            toast({title: view.mirror ? t.mirrorSaved : t.mirrorCleared, tone: 'success'})
+        },
+    })
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{t.mirror}</CardTitle>
+                <CardDescription>{t.mirrorDescription}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <form
+                    className='flex flex-col gap-4'
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        save.mutate({target: target.trim(), credentials: credentials || undefined})
+                    }}
+                >
+                    <Field>
+                        <Label htmlFor={id}>{t.mirrorTarget}</Label>
+                        <Input
+                            id={id}
+                            className='font-mono text-xs'
+                            value={target}
+                            placeholder={t.mirrorPlaceholder}
+                            pattern='[a-z0-9]+://\S+'
+                            required
+                            onChange={(e) => setTarget(e.target.value)}
+                        />
+                    </Field>
+                    <CredentialField
+                        label={t.mirrorCredential}
+                        hint={t.mirrorCredentialHint}
+                        kept={backups.mirror_credentials}
+                        keptHint={en.start.credentialKept}
+                        value={credentials}
+                        onChange={setCredentials}
+                        onDrop={() => save.mutate({target: backups.mirror ?? null, credentials: ''})}
+                        dropLabel={en.start.dropCredential}
+                    />
+                    <FormError error={save.error} />
+                    <div className='flex flex-wrap gap-2'>
+                        <Button
+                            type='submit'
+                            loading={save.isPending}
+                        >
+                            {en.start.save}
+                        </Button>
+                        <Button
+                            type='button'
+                            variant='secondary'
+                            disabled={!backups.mirror}
+                            loading={test.isPending}
+                            onClick={() => test.mutate()}
+                        >
+                            <PlugZap />
+                            {en.start.test}
+                        </Button>
+                        {backups.mirror && (
+                            <Button
+                                type='button'
+                                variant='ghost'
+                                onClick={() => save.mutate({target: null})}
+                            >
+                                {t.clearMirror}
+                            </Button>
+                        )}
+                    </div>
+                    {test.data && (
+                        <Alert
+                            tone={test.data.ok ? 'success' : 'warning'}
+                            live
+                        >
+                            <AlertDescription>{test.data.said}</AlertDescription>
+                        </Alert>
+                    )}
+                    {backups.mirror && (
+                        <Alert tone='info'>
+                            <AlertDescription>{t.mirrorJoined}</AlertDescription>
+                        </Alert>
+                    )}
+                    {Object.keys(remove).length > 0 && (
+                        <Alert tone='warning'>
+                            <AlertDescription className='flex flex-col gap-2'>
+                                {t.mirrorRemove}
+                                {Object.entries(remove).map(([name, command]) => (
+                                    <span
+                                        key={name}
+                                        className='flex flex-col gap-1'
+                                    >
+                                        <span className='text-xs'>{name}</span>
+                                        <Command text={command} />
+                                    </span>
+                                ))}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </form>
+            </CardContent>
+        </Card>
     )
 }
 
@@ -112,6 +239,12 @@ function SnapshotsCard() {
                     label={t.bucket}
                     outcome={backups.last_bucket}
                 />
+                {backups.mirror && (
+                    <OutcomeLine
+                        label={t.mirror}
+                        outcome={backups.last_mirror}
+                    />
+                )}
                 <Separator />
                 {backups.local.length === 0 ? (
                     <p className='text-sm text-(--mz-text-dim)'>{t.none}</p>

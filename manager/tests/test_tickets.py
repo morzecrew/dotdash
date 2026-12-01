@@ -294,6 +294,35 @@ def test_the_bucket_and_the_authority_at_first_run(tmp_path):
         assert c.put("/api/network/bucket", json={"target": target, "credentials": ""}).json()["credentials"] is False
 
 
+def test_the_mirror_reaches_every_script_and_snapshot_and_says_how_to_take_it_off(tmp_path):
+    from dotdash_manager.app import draft
+
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        assert c.post("/api/network/mirror/test").headers["x-error-code"] == "manager.no_mirror"
+        r = c.put("/api/network/mirror", json={"target": (tmp_path / "bucket").as_uri()})
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid"), "not the bucket itself"
+        mirror = (tmp_path / "mirror").as_uri()
+        r = c.put("/api/network/mirror", json={"target": mirror, "credentials": "secret: mirror-cred\n"}).json()
+        assert (r["mirror"], r["mirror_credentials"], r["remove"]) == (mirror, True, {})
+        assert c.post("/api/network/mirror/test").json()["ok"] and "mirror-cred" not in c.get("/api/backups").text
+
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"}})
+        script = bare.get(urls(c.post("/api/machines/a1/tickets", json={"action": "takeover"}).json())[0]).text
+        assert "secret set backup_mirror <<'DOTDASH_END'\nsecret: mirror-cred\n" in script
+        assert f"backup target add {mirror}/backups/a1 --credentials backup_mirror" in script
+        assert c.post("/api/backups").json()["last_mirror"]["ok"] and (tmp_path / "mirror/backups/manager").is_dir()
+
+        # Cleared once a1 took it: the command that takes it off a1, as scripts never do.
+        draft.join(c.app.state.vault.network, "a1", "server", ("inst_1", "RW1="), None)
+        r = c.put("/api/network/mirror", json={"target": None}).json()
+        assert (r["mirror"], r["mirror_credentials"]) == (None, False)
+        assert r["remove"] == {"a1": f"sudo morzer --product dotdash backup target remove {mirror}/backups/a1"}
+        assert c.post("/api/backups").json()["last_mirror"] is None
+
+
 def test_a_route_that_runs_morzer_says_when_it_is_missing(tmp_path):
     from dotdash_manager.adapters.morzer import Morzer
 

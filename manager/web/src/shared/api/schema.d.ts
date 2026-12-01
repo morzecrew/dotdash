@@ -773,6 +773,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Mirror
+         * @description The mirror and its credential. Machines joined before take it with
+         *     their next takeover or install script.
+         */
+        put: operations["set_mirror"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/mirror/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Mirror
+         * @description morzer fleet ls against the mirror, with its credential.
+         */
+        post: operations["check_mirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recovery-kit": {
         parameters: {
             query?: never;
@@ -938,8 +979,13 @@ export interface components {
             local: components["schemas"]["BackupFile"][];
             last_local: components["schemas"]["Outcome"] | null;
             last_bucket: components["schemas"]["Outcome"] | null;
+            last_mirror: components["schemas"]["Outcome"] | null;
             /** Recovery */
             recovery: string | null;
+            /** Mirror */
+            mirror: string | null;
+            /** Mirror Credentials */
+            mirror_credentials: boolean;
         };
         /** Bucket */
         Bucket: {
@@ -1338,6 +1384,31 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+        };
+        /** Mirror */
+        Mirror: {
+            /** Target */
+            target: string | null;
+            /** Credentials */
+            credentials?: string | null;
+        };
+        /** MirrorSet */
+        MirrorSet: {
+            /** Local */
+            local: components["schemas"]["BackupFile"][];
+            last_local: components["schemas"]["Outcome"] | null;
+            last_bucket: components["schemas"]["Outcome"] | null;
+            last_mirror: components["schemas"]["Outcome"] | null;
+            /** Recovery */
+            recovery: string | null;
+            /** Mirror */
+            mirror: string | null;
+            /** Mirror Credentials */
+            mirror_credentials: boolean;
+            /** Remove */
+            remove: {
+                [key: string]: string;
+            };
         };
         /** NetworkEdit */
         NetworkEdit: {
@@ -3468,6 +3539,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupsView"];
+                };
+            };
+        };
+    };
+    set_mirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mirror"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_mirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BucketTest"];
                 };
             };
         };

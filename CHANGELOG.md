@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A canary in the manager may speak for device pools: a relay every canary of a pool fails, while others get through it, leaves that pool's devices alone through the servers' `pools`, and a spare may stand in there. Machines and Pools show where a relay is burnt for a pool.
 
+- The manager takes an optional mirror, a second bucket at another provider: its snapshots go there too, and each machine's script adds it as a second backup target under the same prefix. Documents stay on the first bucket, where the manager reads facts; a machine joined before takes it with Take over again.
+
 ### Changed
 
 - The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.

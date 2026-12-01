@@ -114,8 +114,11 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     # The machine's own credential, or else the manager's, as the ticket warns:
     # without one, morzer reaches the bucket anonymously and is refused.
     recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials") or a.credentials
+    # The mirror, one credential for every machine: their backups go there, documents never.
+    mirror = net.settings.mirror, net.settings.mirror_credentials
     if action == "takeover":
-        return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds)
+        return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
+                             *mirror)
     if action == "release":
         return join.release(name, kind)
     doc = None
@@ -126,7 +129,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         if (doc := docs.get(name)) is None:
             raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
-                       fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds)
+                       fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
+                       *mirror)
 
 
 def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:

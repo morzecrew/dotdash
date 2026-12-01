@@ -47,15 +47,16 @@ def _secret(mz: str, name: str, value: str) -> str:
 
 
 def _follow(name: str, mz: str, target: str, authority: str, recipient: str, recovery: str,
-            credentials: str | None) -> list[str]:
+            credentials: str | None, mirror: str | None = None, mirror_credentials: str | None = None) -> list[str]:
     """Points the installation at the manager, under its own prefix (home),
-    and names the recovery recipient."""
+    backs it up to the mirror too where there is one, and names the recovery
+    recipient."""
     cred, lines = "", []
     backups = home(target, name)
     if credentials is not None:
         lines += [_secret(mz, "sync_target", credentials), f"{mz} config set sync.credentials=sync_target"]
         cred = " --credentials sync_target"
-    return lines + [
+    lines += [
         f"{mz} config set sync.target={shlex.quote(backups)} sync.authority={shlex.quote(authority)} "
         f"sync.recipient={shlex.quote(recipient)} sync.enabled=true",
         # One joined before kept its backups at the root: that target goes,
@@ -64,6 +65,21 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
         f"{mz} backup target add {shlex.quote(backups)}{cred}",
         f"! {mz} backup target list --json | grep -qF {shlex.quote(json.dumps(target))} || "
         f"{mz} backup target remove {shlex.quote(target)}",
+    ]
+    if mirror:
+        # A second backup target under the same prefix, which morzer pushes
+        # each backup to as well (its row and facts too; the manager reads
+        # the first's). Its credential is a secret of its own, so the first's
+        # stays. One that doesn't answer the add is said and skipped, so
+        # another provider's outage doesn't stop a join.
+        copy, cred = home(mirror, name), ""
+        if mirror_credentials is not None:
+            lines.append(_secret(mz, "backup_mirror", mirror_credentials))
+            cred = " --credentials backup_mirror"
+        skipped = f"join: the mirror {copy} did not answer, so it is no backup target yet: take {name} over again later"
+        lines.append(f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(copy))} || "
+                     f"{mz} backup target add {shlex.quote(copy)}{cred} || echo {shlex.quote(skipped)}")
+    return lines + [
         # init names it on a fresh machine; one installed before joining may
         # have none, and its backups would then die with it.
         (f"{mz} secret recipients list --json | grep -qF {shlex.quote(recovery)} || "
@@ -83,7 +99,8 @@ def _tail(name: str, mz: str) -> list[str]:
 
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, site: str | None = None, entry_host: str | None = None,
-           upstreams: str | None = None, credentials: str | None = None) -> str:
+           upstreams: str | None = None, credentials: str | None = None, mirror: str | None = None,
+           mirror_credentials: str | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
     domain and upstreams, a relay its domain (of its own site) or a
     neighbour's site and its address, and comes up idle under its roster
@@ -128,7 +145,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         "else",
         f"echo {shlex.quote(f'join: {product} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
         "fi",
-        *_follow(m.name, mz, target, authority, recipient, recovery, credentials),
+        *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -137,7 +154,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
 
 
 def takeover(name: str, kind: str, read: str, target: str, authority: str, recipient: str, recovery: str,
-             credentials: str | None = None) -> str:
+             credentials: str | None = None, mirror: str | None = None, mirror_credentials: str | None = None) -> str:
     """The takeover script: read prints what the machine holds (to stdout,
     core.takeover.command), then it joins as an installed machine does. No
     document exists for it yet, so nothing changes on it."""
@@ -152,7 +169,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         f"{{ echo {shlex.quote(f'takeover: {product} is not installed here: is this {name}, a {kind}?')}; exit 1; }}",
         f"echo {shlex.quote(f'takeover: reading what {name} holds, for the manager alone')}",
         f"{{\n{read}\n}} >&3",
-        *_follow(name, mz, target, authority, recipient, recovery, credentials),
+        *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"
@@ -170,6 +187,12 @@ def release(name: str, kind: str) -> str:
         f"echo {shlex.quote(f'release: {name} keeps what it applied; morzer config set works on it again')}",
         f"printf '{RELEASED} %s\\n' {shlex.quote(name)} >&3",
     ]) + "\n"
+
+
+def unmirror(name: str, kind: str, mirror: str) -> str:
+    """What takes a mirror the manager no longer has off a machine, run on it:
+    scripts add the mirror, and never remove one. The backups there stay."""
+    return f"sudo morzer --product {PRODUCTS[kind]} backup target remove {shlex.quote(home(mirror, name))}"
 
 
 def marker(line: str, name: str) -> tuple[str, str] | None:

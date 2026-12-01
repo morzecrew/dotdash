@@ -1,13 +1,13 @@
 """The network's routes: the bucket and the authority, the machines and their
 health, the topology, the draft's settings, groups, devices and pools, a
 device's links, Apply and Publish, a round of observing on demand, the
-snapshots and the recovery kit.
+snapshots, the mirror and the recovery kit.
 
 The Guard answers 503 for them until the manager is unlocked, and each needs a
 session (api.auth). Showing a device's links, publishing, making a recovery
-kit and changing the bucket or the authority also need a sign-in in the last
-10 minutes (require_recent_auth). Edits go to the draft, which nothing renders
-out until Publish.
+kit and changing the bucket, the mirror or the authority also need a sign-in
+in the last 10 minutes (require_recent_auth). Edits go to the draft, which
+nothing renders out until Publish.
 """
 
 import asyncio
@@ -26,7 +26,7 @@ from ..adapters.age import RECIPIENT
 from ..adapters.morzer import Authority
 from ..app import apply, draft, views
 from ..app.aggregate import Aggregate
-from ..core import keys
+from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome
@@ -380,17 +380,23 @@ class BackupFile(BaseModel):
 class BackupsView(BaseModel):
     # Kept in the data directory, newest first.
     local: list[BackupFile]
-    # How the last snapshot went, here and in the bucket.
+    # How the last snapshot went, here, in the bucket and in the mirror.
     last_local: Outcome | None
     last_bucket: Outcome | None
+    last_mirror: Outcome | None
     # The recovery kit's age recipient, which every snapshot carries a kit to.
     recovery: str | None
+    # The second target machines' backups and snapshots also go to, and
+    # whether its credential document is set. Never shown.
+    mirror: str | None
+    mirror_credentials: bool
 
 
 def backups_view(request: Request) -> BackupsView:
-    b = request.app.state.backups
+    b, s = request.app.state.backups, network_of(request).settings
     return BackupsView(local=[BackupFile(name=f.name, size=f.stat().st_size) for f in b.files()],
-                       last_local=b.local, last_bucket=b.bucket, recovery=network_of(request).settings.recovery)
+                       last_local=b.local, last_bucket=b.bucket, last_mirror=b.mirror, recovery=s.recovery,
+                       mirror=s.mirror, mirror_credentials=s.mirror_credentials is not None)
 
 
 @router.get("/backups")
@@ -403,6 +409,53 @@ async def take_backup(request: Request) -> BackupsView:
     """A snapshot now."""
     await request.app.state.backups.snapshot("asked")
     return backups_view(request)
+
+
+class Mirror(BaseModel):
+    # Another provider's or jurisdiction's s3://<bucket>/<prefix>, or file://;
+    # null clears it, and its credential with it.
+    target: Annotated[str, Field(pattern=r"^[a-z0-9]+://\S+$", max_length=1024)] | None
+    # The credential document for it (morzer's), the manager's and every
+    # machine's: unset keeps the one set before, "" drops it. Never shown.
+    credentials: Annotated[str, Field(max_length=16384)] | None = None
+
+
+class MirrorSet(BackupsView):
+    # Where a mirror was cleared or replaced, the command that takes it off
+    # each joined machine, by name: scripts add a mirror, never remove one.
+    remove: dict[str, str]
+
+
+@router.put("/network/mirror", dependencies=recent)
+async def set_mirror(body: Mirror, request: Request) -> MirrorSet:
+    """The mirror and its credential. Machines joined before take it with
+    their next takeover or install script."""
+    old = None
+
+    def change(net: Aggregate) -> bool:
+        nonlocal old
+        s, old = net.settings, net.settings.mirror
+        if body.target and net.authority and body.target.rstrip("/") == (net.authority.target or "").rstrip("/"):
+            raise exc.validation("The mirror is the bucket itself: give another provider's", code="manager.invalid")
+        creds = s.mirror_credentials if body.credentials is None else body.credentials or None
+        net.settings = s.model_copy(update={"mirror": body.target, "mirror_credentials": creds if body.target else None})
+        return net.settings != s
+
+    net = await edit(request, change)
+    gone = old if old != body.target else None
+    return MirrorSet(**backups_view(request).model_dump(),
+                     remove={m.name: join.unmirror(m.name, m.kind, gone) for m in net.machines() if gone and m.joined})
+
+
+@router.post("/network/mirror/test")
+async def check_mirror(request: Request) -> BucketTest:
+    """morzer fleet ls against the mirror, with its credential."""
+    s = network_of(request).settings
+    if s.mirror is None:
+        raise exc.conflict("No mirror set up", code="manager.no_mirror")
+    mirror = Authority(target=s.mirror, credentials=s.mirror_credentials)
+    ok, said = await asyncio.to_thread(request.app.state.observer.morzer(mirror, []).reach)
+    return BucketTest(ok=ok, said=said)
 
 
 class KitRequest(BaseModel):

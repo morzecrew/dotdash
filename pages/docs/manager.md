@@ -170,6 +170,11 @@ ticket, and its script carries that one; without one, the ticket warns that
 the manager's goes in. Versioning or Object Lock, where the bucket has them,
 still guards against a seized machine deleting its own.
 
+The [mirror](#backups-and-the-recovery-kit) has one credential for the
+manager and every machine, so a seized machine reaches every machine's
+backups there: scope it to `backups/` (list the target, read, write and
+delete under `backups/`), and turn on versioning or Object Lock there too.
+
 ## Tickets
 
 Every machine is taken over, installed or released by a one-time ticket,
@@ -490,6 +495,21 @@ asks no such service itself; it reads the servers' facts.
   and kept in the data volume's `backups/` (the newest 30) and in the bucket
   under `backups/manager/` (the newest 30), when the manager's credential may
   write there. Each opens with the passphrase as it was when it was taken.
+- **A mirror**, under Settings, Backups and recovery kit: a second bucket, at
+  another provider or in another jurisdiction, so one bucket lost loses no
+  backup. The snapshots go there too, and each machine's script adds it as a
+  second backup target under the same `backups/<name>/`, its credential in a
+  secret of its own (`backup_mirror`), so morzer pushes every backup to both.
+  A mirror that refuses a snapshot is reported beside it, and one that doesn't
+  answer a script is skipped with a word on your terminal. Documents stay on
+  the first bucket alone: every `sync.target` names it, and the manager
+  publishes there and reads rows and facts there alone, though morzer copies
+  each machine's row and facts beside its backups on the mirror too. A
+  machine joined before the mirror
+  takes it with Take over again; Apply now doesn't run the script. Scripts
+  add a mirror and never remove one: clearing or replacing it shows the
+  `morzer backup target remove` to run on each machine, and the backups there
+  stay.
 - **The recovery kit** is the network encrypted to an age identity you keep
   offline: the only way back from a lost passphrase. Publish waits for one.
   Have an identity made, which shows once, or give the recipient of one you
@@ -555,7 +575,8 @@ points at the new address.
 ## Leaving the manager
 
 A machine's release ticket turns its sync off: it keeps what its last document
-set, and `morzer config set` works on those values again. Then remove it on
+set, and `morzer config set` works on those values again. Its backup targets
+stay, the mirror's too, until `morzer backup target remove`. Then remove it on
 Machines. Read `relay_flags` and `hello_split` on the servers afterwards: what
 the manager set there stays until you edit it. The recovery kit holds every
 key and id.
