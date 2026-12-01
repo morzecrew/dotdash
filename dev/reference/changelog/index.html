@@ -4744,6 +4744,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A canary failed its health check, and so its install and every update, while any one of its targets was blocked, which is what a canary watches for. It passes now while any target gets through, naming the blocked ones, and <code>doctor</code> fails, as before, when none does.</p>
+</li>
+<li>
+<p>A canary's install ticket was made while its targets didn't know its id yet: they refused it, and the install waited on its health check until it gave up. The manager makes the ticket once each target has applied a document naming the canary, and says which one it waits for.</p>
+</li>
+<li>
 <p>A ticket's script on a machine that had morzer but not sops, age or Docker ran <code>morzer init</code> anyway, which failed at the recovery recipient. It now runs <code>bootstrap.sh</code> first, as it does without morzer.</p>
 </li>
 <li>

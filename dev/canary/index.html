@@ -2157,14 +2157,18 @@
 <h1 id="canary">Canary<a class="headerlink" href="#canary" title="Permanent link">&para;</a></h1>
 <p>The <code>dotdash-canary</code> bundle (<code>ghcr.io/morzecrew/dotdash/canary</code>) runs on a
 machine inside the network you worry about. It connects to dotdash servers
-and <a href="../relay/">relays</a> as a device would, and fails <code>doctor</code> when one
-of them can't be reached: you hear about a block before your users do. It
+and <a href="../relay/">relays</a> as a device would. Its facts say which of
+them it gets through to, for a <a href="#with-the-manager">manager</a> to judge, and it
+fails <code>doctor</code> when it gets through to none: you hear about a block before
+your users do. One target blocked while others get through is what it
+watches for, not a fault of its own: it installs, updates and passes its
+health check all the same, and <code>doctor</code> names the blocked one. It
 needs Docker, sops, age and morzer
 (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and no open port.</p>
 <p>One canary checks several <strong>targets</strong>. A target is one server or relay,
 checked as a device of one server group, and named <code>&lt;machine&gt;@&lt;group&gt;</code>: a
-server in its own group, <code>lv-1@lv</code>, a relay in each group it serves,
-<code>spb@lv</code> and <code>spb@ge</code>. The <code>targets</code> secret holds a <code>canary/1</code> line for each.</p>
+server in its own group, <code>a-1@a</code>, a relay in each group it serves,
+<code>r1@a</code> and <code>r1@b</code>. The <code>targets</code> secret holds a <code>canary/1</code> line for each.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -2370,7 +2374,11 @@ relay's address and keys it already holds.</p>
 <p>A canary that follows the <a href="../manager/">manager</a> gets its <code>targets</code> from
 it: a line for each server it watches, in its group, and for each relay in
 every group it serves that has a server, by an id of the canary's own in
-each. Before every fleet publish it tells the manager, in <code>facts</code>, whether
+each. Each target knows that id only from a document of its own, so the
+manager makes the canary's install ticket once every target has applied one
+naming it: Publish after adding the canary, and let them sync (or
+<code>sudo morzer sync now</code> on them). Until then the ticket says which one it
+waits for. Before every fleet publish it tells the manager, in <code>facts</code>, whether
 each target's transports get through, and the manager leaves a relay its
 canaries can't get through out of devices' links. A canary that speaks for
 device pools, the ones on its network, judges for them too: a relay only it
