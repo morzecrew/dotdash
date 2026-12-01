@@ -30,7 +30,7 @@ Profiles (`installation.profile`): `tun`, the [whole machine](tun.md);
 
 | Name | Generated | |
 | --- | --- | --- |
-| `subscription_url` | no | the device's subscription URL, as the server's `client-config` prints it |
+| `subscription_url` | no | the device's subscription URLs, as the server's `client-config` prints them, one a line: each fetch tries them in turn and takes the first that answers, so a server or relay down or blocked leaves the others |
 | `proxy_password` | yes | the password devices give beyond `127.0.0.1` |
 | `openflux_link` | no | under the `openflux` profile, this device's OpenFlux link, as the server's `openflux-link` task prints it ([OpenFlux](openflux.md)) |
 

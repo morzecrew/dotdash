@@ -276,10 +276,14 @@ def test_ids_xray_takes_for_one_go_out_to_no_one_across_groups(net, st, facts):
         render(net, {**st, "ids": {**st["ids"], "tablet@b": phone[:14] + "ffff" + phone[18:]}}, facts)
 
 
-def test_a_client_machine_gets_its_groups_url(net, st, facts):
+def test_a_client_machine_gets_every_url_of_its_device(net, st, facts):
     docs, _ = render(net, st, facts)
     token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone@a']}".encode()).hexdigest()[:32]
-    assert docs["home"]["secrets"]["subscription_url"] == f"https://a1.example.net/{token}"
+    urls = [f"https://{h}/{token}" for h in ("a1.example.net", "a2.example.net", "r1.example.net")]
+    assert docs["home"]["secrets"]["subscription_url"].splitlines() == urls
+    # A server likelier down than up goes last, so it never leads.
+    docs, _ = render(net, st, facts, failing={"a1"})
+    assert docs["home"]["secrets"]["subscription_url"].splitlines() == [urls[1], urls[0], urls[2]]
 
 
 def test_direct_false_sends_client_machines_through_an_own_site_relay_of_their_group(st, facts):

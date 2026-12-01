@@ -85,7 +85,7 @@
   "home": {
    "secrets": {
     "proxy_password": "pw",
-    "subscription_url": "https://a1.example.net/fa43ba4edc05851e7a73707ffe69658b"
+    "subscription_url": "https://a1.example.net/fa43ba4edc05851e7a73707ffe69658b\nhttps://a2.example.net/fa43ba4edc05851e7a73707ffe69658b"
    }
   },
   "r1": {
