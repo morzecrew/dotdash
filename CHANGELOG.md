@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Machines update themselves: a ticket that installs or takes one over has it follow its bundle's `:stable` channel and install, at an hour by kind, each release that may install unattended, servers at 02:00 UTC, relays at 04:00 and canaries at 06:00. A machine joined before takes it with Take over again.
+
+- A release a machine leaves staged gets an **Update to …** action on its page in the manager, a ticket that installs it with a backup first and rolls back if it fails.
+
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
+
+### Changed
+
+- A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
 
 ### Fixed
 

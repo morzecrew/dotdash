@@ -254,6 +254,8 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
             "manager.taken"
         r = c.post("/api/machines/a1/tickets", json={"action": "release"})
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.not_joined")
+        r = c.post("/api/machines/a1/tickets", json={"action": "update", "version": "0.25.0"})
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.not_joined")
 
         ticket = c.post("/api/machines/a1/tickets", json={"action": "install", "domain": "a1.example.net",
                                                           "upstreams": "socks5://u:p@h:1080"}).json()
@@ -295,6 +297,18 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert ticket["warnings"][0].startswith("a1 has no credential of its own: the manager's goes into its script")
         script = bare.get(urls(ticket)[0]).text
         assert "secret: manager" in script and "--credentials sync_target" in script, "the manager's, as it warns"
+
+        assert c.post("/api/machines/a1/tickets", json={"action": "update"}).headers["x-error-code"] == "manager.invalid"
+        assert c.post("/api/machines/a1/tickets", json={"action": "update", "version": "0.25"}).status_code == 422
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "update", "version": "0.25.0"}).json()
+        script_url, result_url = urls(ticket)
+        assert "--product dotdash update --to 0.25.0" in bare.get(script_url).text and ticket["warnings"] == []
+        r = bare.post(result_url, content="dotdash-updated a1 0.24.0\n")
+        assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.ticket_result")
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "update", "version": "0.25.0"}).json()
+        script_url, result_url = urls(ticket)
+        bare.get(script_url)
+        assert bare.post(result_url, content="dotdash-updated a1 0.25.0\n").text.startswith("a1: updated to 0.25.0.")
 
         ticket = c.post("/api/machines/a1/tickets", json={"action": "release"}).json()
         script_url, result_url = urls(ticket)
