@@ -112,7 +112,13 @@ services:
     # passes this domain's connections through from 443.
     ports:
       - "${DOTDASH_PARAM_LISTEN-}:${DOTDASH_PARAM_HTTPS_PORT:-443}:443/tcp"
-    networks: [inside, egress]
+    networks:
+      inside: {}
+      egress: {}
+      # Its metrics listen under this name, which it has here alone
+      # (gate.json.tmpl), for the observatory service, which keeps its
+      # verdicts on the upstreams for the facts.
+      observatory: {aliases: [gate-metrics]}
     # After Xray, not before: an update from a release where Xray published
     # https_port itself recreates Xray first, freeing the port the gate binds.
     # Xray's healthcheck, which goes out through the gate, passes once it runs.
@@ -230,6 +236,9 @@ services:
       - caddy_data:/caddy-data:ro
       # The exit, as the exit-title service last found it, for the facts.
       - exit:/exit:ro
+      # The gate's verdicts on the upstreams, as the observatory service last
+      # read them, for the facts.
+      - observatory:/observatory:ro
     # relay_seed for relay-config, which prints a relay its id here.
     secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
 
@@ -289,6 +298,27 @@ services:
       - type: image
         source: ${DOTDASH_IMAGE_JQ:?set by morzer}
         target: /jq
+
+  # The gate's verdicts on the upstreams, for the facts (tasks/observatory.sh):
+  # read from its metrics every minute, on the observatory network alone,
+  # which reaches nothing but the gate, and kept, each line by its tag, in a
+  # volume client-config reads, so the facts need no network. It holds no
+  # secret.
+  observatory:
+    <<: *hardened
+    image: ${DOTDASH_IMAGE_CADDY:?set by morzer}
+    networks: [observatory]
+    init: true
+    command: ["sh", "/task/observatory.sh"]
+    volumes:
+      - ${DOTDASH_RELEASE_DIR:?set by morzer}/tasks:/task:ro
+      - observatory:/observatory
+      # jq, for the verdicts: the jq image whole, at /jq.
+      - type: image
+        source: ${DOTDASH_IMAGE_JQ:?set by morzer}
+        target: /jq
+    pids_limit: 16
+    mem_limit: 64m
 
   # One-shot behind a profile, started only by `morzer task run exit-check`.
   # It shares Xray's network namespace, so it reaches the probe inbound on
@@ -357,6 +387,10 @@ networks:
   # Xray and the exit-title service to each other only; no route out.
   title:
     internal: true
+  # The gate's metrics to the observatory service and the metrics profile's
+  # exporter only; no route out.
+  observatory:
+    internal: true
 
 volumes:
   caddy_data: {}
@@ -369,6 +403,8 @@ volumes:
   subscriptions:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=512m,uid=65532,gid=65532,mode=0700"}
   exit:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}
+  observatory:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}
   # The openflux profile's state: each device's key, rooms and link.
   openflux: {}

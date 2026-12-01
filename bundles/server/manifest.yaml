@@ -479,7 +479,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON, which morzer publishes to its authority: its domain, ports, REALITY public key, VLESS encryption, certificate's days left, and its exit and score; no credentials"
+    description: "Print this server's facts as JSON for its authority: domain, ports, REALITY public key, VLESS encryption, certificate's days left, exit and score, and each upstreams line's state; no credentials"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

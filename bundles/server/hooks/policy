@@ -18,9 +18,11 @@
 #     and the OpenFlux exits' SOCKS hop, on Xray's internal networks;
 #   - the gate forwards its public inbounds to Xray only, carries Xray's hops
 #     to the upstreams lines alone, through balancers that pick among those
-#     lines and nothing else, and blocks everything else; its upstreams file
-#     is the release's own, and the list holds what its settings need, with
-#     no more OpenVPN lines than the tunnels' SOCKS hop carries;
+#     lines and nothing else, and blocks everything else; its metrics listen
+#     on the observatory network alone, which has no route out; its
+#     upstreams file is the release's own, and the list holds what its
+#     settings need, with no more OpenVPN lines than the tunnels' SOCKS hop
+#     carries;
 #   - Xray is on internal networks only, so it has no route out at all, and
 #     publishes nothing; the hops beside the gate (vpn, warm), which reach
 #     the tunnels and proxies, and the OpenFlux exits (openflux), which reach
@@ -30,6 +32,9 @@
 #     forwards them, 53 for the DNS tunnel, xhttp_reality_port, kcp_port and
 #     hysteria2_port,
 #     and Caddy only http_port;
+#   - client-config, which holds every secret, has no network, but Xray's
+#     namespace under device-traffic; the observatory service, which reads
+#     the gate's metrics for the facts, holds no secret;
 #   - every container runs unprivileged: no added capability, read-only, uid
 #     65532, not on the host's network.
 #
@@ -158,7 +163,10 @@ violations+=$'\n'$(jq '
       "the gate routes straight to \([.routing.rules[]? | .outboundTag // empty] - ["inside", "inside-udp", "block"])"),
     check(($inward - $public) == []; "the gate sends \($inward - $public) out directly"),
     check(.routing.rules[-1] == {network: "tcp,udp", outboundTag: "block"}; "the gate does not block what its rules leave"),
-    check(has("dns") | not; "the gate has a DNS section of its own")
+    check(has("dns") | not; "the gate has a DNS section of its own"),
+    # Under a name it has on the observatory network alone (compose.yaml).
+    check(.metrics == null or .metrics == {listen: "gate-metrics:11111"};
+      "the gate'"'"'s metrics are \(.metrics | tojson), not gate-metrics:11111 alone")
   ' "${gate}")
 want='{"outbounds": {"$upstreams": "/run/secrets/upstreams"}}'
 [ "$(cat "${release}/gate/upstreams.json" 2>/dev/null)" = "${want}" ] ||
@@ -250,6 +258,26 @@ if [ -n "${xray}" ]; then
       violations+=$'\n'"xray is on ${net}, a network with a route out"
   done
 fi
+
+# Where the gate's metrics listen.
+internal=$(docker network inspect -f '{{.Internal}}' "${project}_observatory" 2>/dev/null || true)
+[ -z "${internal}" ] || [ "${internal}" = true ] ||
+  violations+=$'\n'"${project}_observatory, where the gate's metrics listen, has a route out"
+# The service that reads them, on a network with the gate's ways out.
+mounts=$(docker ps -q --filter "label=com.docker.compose.project=${project}" --filter label=com.docker.compose.service=observatory |
+  xargs -r docker inspect -f '{{range .Mounts}}{{.Source}} {{.Destination}} {{end}}')
+! grep -qF -e /run/secrets -e "${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}" <<<"${mounts}" ||
+  violations+=$'\n'"the observatory service, on a network with the gate, holds a secret"
+# client-config runs only as a task, so the release's own files say where:
+# no network in compose.yaml, and Xray's namespace in device-traffic.yaml,
+# which has no route out, and nowhere else.
+for f in "${release}"/compose/*.yaml; do
+  mode=$(awk '/^  client-config:/ { p = 1; next } /^[^ #]/ || /^  [^ #]/ { p = 0 } p && /^    (network_mode|networks):/' "${f}")
+  case ${f##*/}:${mode} in
+  "compose.yaml:    network_mode: none" | "device-traffic.yaml:    network_mode: service:xray") ;;
+  compose.yaml:* | *:?*) violations+=$'\n'"${f##*/} puts client-config, which holds every secret, on a network" ;;
+  esac
+done
 
 for service in vpn warm openflux; do
   hop=$(docker ps -q --filter "label=com.docker.compose.project=${project}" --filter "label=com.docker.compose.service=${service}")

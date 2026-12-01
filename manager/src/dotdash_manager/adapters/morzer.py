@@ -131,6 +131,14 @@ class Exit(BaseModel):
     score: ExitScore | None = None
 
 
+class Upstream(BaseModel):
+    """An upstreams line as the server's gate last probed it: whether it
+    answered, and in how many milliseconds while it does."""
+    model_config = ConfigDict(strict=True)
+    alive: bool
+    delay_ms: Annotated[int, Field(ge=0)] | None = None
+
+
 class ServerFacts(TargetFacts):
     domain: Word
     https_port: Port
@@ -141,6 +149,9 @@ class ServerFacts(TargetFacts):
     hysteria2_port: Port | None = None
     hysteria2_pin: Hex64 | None = None
     exit: Exit | None = None
+    # Each upstreams line by the tag the gate gives it, its group's name and
+    # its place (upstream-0, upstream-b1): never its address.
+    upstreams: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,15}-(0|b[0-9]{1,3})$")], Upstream] | None = None
 
 
 class RelayFacts(TargetFacts):

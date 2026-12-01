@@ -3,7 +3,7 @@ from relays to server groups, the authority's public halves, and the draft's
 settings, groups and devices. From the aggregate's copies and what the observe
 loop last read. Names, addresses, counts and words: never a key, an id, a
 password, a credential or a path. The upstreams are no tier yet: a server's
-facts carry none of them."""
+facts carry only whether each of its lines answers, by its tag."""
 
 import re
 from datetime import datetime
@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from ..adapters.morzer import ExitScore
+from ..adapters.morzer import ExitScore, Upstream
 from ..core import status
 from ..core.health import BURN_AFTER, burnt_for, fronts, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Server
@@ -343,6 +343,9 @@ class ServerNode(BaseModel):
     # What exit_score_url said of that exit, as its facts carry it: None until
     # the server has asked, or with exit_score_url none.
     exit_score: ExitScore | None = None
+    # Each of its upstreams lines by its tag (upstream-0, upstream-b1), as its
+    # gate last probed it: empty until its facts carry them.
+    upstreams: dict[str, Upstream] = {}
 
 
 class Topology(BaseModel):
@@ -373,7 +376,8 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
     serves += [f"hy2 {f['hysteria2_port']}"] if "hysteria2_port" in f else []
     serves += [f"cdn {','.join(s.cdn_hosts)}"] if s.cdn_hosts else []
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
-                      serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"))
+                      serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"),
+                      upstreams=f.get("upstreams") or {})
 
 
 def exit_of(f: dict) -> str | None:

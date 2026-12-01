@@ -39,6 +39,8 @@ function heightOf(n: GraphNode): number {
                     LINE,
                     // The exit, with its score as tall as a chip.
                     ...some(n.server.exit ? [1] : [], n.server.exit_score ? CHIPS : LINE),
+                    // How many of its upstreams lines answer.
+                    ...some(Object.keys(n.server.upstreams ?? {}), LINE),
                     ...some(n.server.serves, CHIPS),
                     ...some(n.watchedBy, LINE),
                 ]

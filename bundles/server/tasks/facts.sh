@@ -52,6 +52,23 @@ if [ -s /exit/title ]; then
   fi
   printf '}'
 fi
+# Each upstreams line as the gate's observatory last probed it, by the tag
+# the gate gives it: upstream-0 the first, after upstream_pin, upstream-b<n>
+# the rest in order, ipv6-0 and ipv6-b<n> under ipv6=separate. A tag is a
+# group's name and a place, never a line's address or login. delay_ms is the
+# last probe's time while the line answers, null while it doesn't; a line
+# not probed since the gate started is left out. As the observatory service
+# last read them from the gate (observatory.sh), every minute; left out,
+# with a word on stderr, when it has not for 5 minutes, or what it wrote is
+# not that shape, so the rest still goes out.
+ups=/observatory/upstreams.json
+line='"[a-z][a-z0-9]{0,15}-(0|b[0-9]{1,3})":\{"alive":(true|false),"delay_ms":([0-9]{1,9}|null)\}'
+if [ -s "$ups" ] && [ $(($(date +%s) - $(stat -c %Y "$ups"))) -lt 300 ] &&
+  grep -Eqx "\\{${line}(,${line})*\\}" "$ups"; then
+  printf ', "upstreams": %s' "$(cat "$ups")"
+else
+  echo "facts: no fresh word from the gate on its upstreams: none this time" >&2
+fi
 # Whole days left on the certificate Caddy serves for the domain, so the
 # authority sees a renewal failing before XHTTP, Hysteria2 and the CDN paths
 # break: the one Caddy wrote last for the domain, or the wildcard over its
