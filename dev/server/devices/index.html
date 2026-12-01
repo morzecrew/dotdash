@@ -2519,9 +2519,11 @@ it; a device keeps the profile it has until it is removed in the app.
   moves every URL; any other path gets the site's 404.
 - A <a href="../../relay/install/#8-devices">relay</a> with a site of its own serves the
   same subscription inside the restricted network: <code>client-config</code> adds a
-  <code>through the relay …</code> URL under the server's. An app takes one URL, so give
-  a device inside the restricted network the relay's, and have it
-  <a href="#refreshing-through-the-tunnel">refresh through the tunnel</a>.
+  <code>through the relay …</code> URL under the servers'. Each server of the group
+  serves it too, and <code>client-config</code> prints each one's. An app takes one URL,
+  so give a device inside the restricted network a relay's, and have it
+  <a href="#refreshing-through-the-tunnel">refresh through the tunnel</a>; a
+  <a href="../../client/">client machine</a> takes them all, and tries each in turn.
 - Never give a device its subscription through a <a href="../cdn/">CDN</a>: the CDN
   would read every link.</p>
 </li>

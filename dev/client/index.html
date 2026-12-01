@@ -2154,7 +2154,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/client-recovery.key<span class="w">   </span><span class="c1"># keep it off the machine</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/client:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…
-sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>subscription_url<span class="w">    </span><span class="c1"># the URL from step 1</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>subscription_url<span class="w">    </span><span class="c1"># the URLs from step 1, one a line</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
 </li>
