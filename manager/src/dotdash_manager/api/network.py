@@ -24,7 +24,7 @@ from .. import Refused
 from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.morzer import Authority
-from ..app import apply, draft, views
+from ..app import apply, draft, hint, views
 from ..app.aggregate import CHAT, TOKEN, Aggregate
 from ..core import join, keys
 from ..core.roster import device
@@ -162,10 +162,11 @@ def get_network(request: Request) -> views.NetworkView:
 
 @router.put("/network")
 async def put_network(body: views.NetworkEdit, request: Request) -> views.NetworkView:
-    """The shared settings to the draft; auto_apply and valid_days at once."""
+    """The shared settings to the draft; auto_apply, valid_days and observe_every at once."""
     def change(net: Aggregate) -> bool:
         edited = draft.set_shared(net, body.model_dump(include=set(views.Shared.model_fields)))
-        settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days})
+        settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days,
+                                                   "observe_every": body.observe_every})
         edited, net.settings = edited or settings != net.settings, settings
         return edited
 
@@ -514,6 +515,65 @@ async def check_alerts(request: Request) -> BucketTest:
     except telegram.Failed as e:
         return BucketTest(ok=False, said=str(e))
     return BucketTest(ok=True, said="Sent: look in the chat")
+class HintView(BaseModel):
+    """The sync hint: the name machines read, acme-dns's API, and how its
+    last change went. Never its credential."""
+    name: str | None
+    server_url: str | None
+    last: Outcome | None
+
+
+class HintSet(BaseModel):
+    # The line dotdash-utils' `register --hint` prints, as it printed it.
+    account: Annotated[str, Field(max_length=4096)]
+
+
+def hint_view(request: Request) -> HintView:
+    h = network_of(request).settings.hint
+    return HintView(name=h and h.fulldomain, server_url=h and h.server_url, last=request.app.state.observer.hinted)
+
+
+@router.get("/network/hint")
+def get_hint(request: Request) -> HintView:
+    return hint_view(request)
+
+
+@router.put("/network/hint", dependencies=recent)
+async def set_hint(body: HintSet, request: Request) -> HintView:
+    """The hint's registration. Machines joined before read it once Take over
+    again sets it on them."""
+    try:
+        h = hint.parse(body.account)
+    except Refused as e:
+        raise exc.validation(str(e), code="manager.invalid") from None
+
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        net.settings = s.model_copy(update={"hint": h})
+        return net.settings != s
+
+    await edit(request, change)
+    return hint_view(request)
+
+
+@router.delete("/network/hint", status_code=204)
+async def clear_hint(request: Request) -> None:
+    """No hint: machines that read it keep their hourly safety listing until
+    Take over again sets their 2-minute interval back."""
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        net.settings = s.model_copy(update={"hint": None})
+        return net.settings != s
+
+    await edit(request, change)
+
+
+@router.post("/network/hint/test")
+async def test_hint(request: Request) -> Outcome:
+    """Changes the hint now, as a publish does, and says how it went."""
+    if network_of(request).settings.hint is None:
+        raise exc.conflict("No sync hint set up", code="manager.no_hint")
+    return await request.app.state.observer.nudge()
 
 
 class KitRequest(BaseModel):

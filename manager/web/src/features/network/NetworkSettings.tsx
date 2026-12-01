@@ -38,6 +38,7 @@ const form = (n: NetworkView): Form => ({
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
+    observe_every: n.observe_every,
 })
 
 /** cdn_extra as typed: null when empty, the object when it is one of objects, undefined when it is not. */
@@ -252,6 +253,23 @@ export function NetworkSettings() {
                             value={f.valid_days}
                             end={<span className='text-xs text-(--mz-text-dim)'>{t.days}</span>}
                             onChange={(e) => set({valid_days: Number(e.target.value)})}
+                        />
+                    </Setting>
+                    <Setting
+                        label={t.observeEvery}
+                        hint={t.observeEveryHint}
+                        htmlFor={`${id}-every`}
+                    >
+                        <Input
+                            id={`${id}-every`}
+                            className='w-32'
+                            type='number'
+                            min={30}
+                            max={3600}
+                            required
+                            value={f.observe_every}
+                            end={<span className='text-xs text-(--mz-text-dim)'>{t.seconds}</span>}
+                            onChange={(e) => set({observe_every: Number(e.target.value)})}
                         />
                     </Setting>
                 </CardContent>

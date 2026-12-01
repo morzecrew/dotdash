@@ -24,7 +24,7 @@ domain alone, and no machine under the parent outside its group can pass
 for this one there.
 
 A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
-that check to an [acme-dns](https://github.com/joohoi/acme-dns) server through
+that check to an [acme-dns](https://github.com/acme-dns/acme-dns) server through
 one CNAME, so it works wherever your DNS is hosted. The credential each machine
 holds can answer only that one check.
 

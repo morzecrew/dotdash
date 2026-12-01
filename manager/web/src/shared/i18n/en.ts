@@ -250,6 +250,23 @@ export const en = {
         ownCredential: 'Has its own credential',
     },
 
+    hint: {
+        title: 'Sync hint',
+        description:
+            'A name in your acme-dns zone whose TXT the manager changes after each publish. Machines that read it (morzer 0.21 and later, set by their ticket) fetch within a minute of a change, and otherwise ask the bucket only hourly.',
+        name: 'Machines read',
+        last: 'Last change',
+        never: 'Not yet',
+        account: 'Registration',
+        replace: 'Replace the registration',
+        accountHint:
+            'The line `sudo morzer task run register --output -- --hint` prints on your acme-dns machine (dotdash-utils), with registration=true. Never shown again. Machines joined before take it with Take over again.',
+        save: 'Save the registration',
+        saved: 'Sync hint saved',
+        test: 'Change it now',
+        clear: 'Remove',
+    },
+
     ticket: {
         title: (action: string, name: string) => `${action}: ${name}`,
         description:
@@ -428,6 +445,10 @@ export const en = {
         validDays: 'Documents valid for',
         validDaysHint: 'Days. Renewed long before they expire, while the manager runs unlocked.',
         days: 'days',
+        observeEvery: 'Read machines every',
+        observeEveryHint:
+            'Seconds between reads of every machine’s row and facts, 30 to 3600. Machines report each minute, so 60 shows a block a minute or two after it starts; each read is a few requests to the bucket per machine.',
+        seconds: 's',
         target: 'Bucket',
         noTarget: 'Not set up yet',
         revision: (n: number) => `Draft revision ${n}`,

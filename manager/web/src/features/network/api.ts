@@ -17,3 +17,17 @@ export const saveNetwork = (body: NetworkEdit) => unwrap(api.PUT('/api/network',
  * one key, so an edit refreshes them all.
  */
 export const draftChanged = (queryClient: QueryClient) => queryClient.invalidateQueries({queryKey: ['draft']})
+
+export type HintView = Schemas['HintView']
+
+export const hintQuery = queryOptions({
+    queryKey: ['hint'],
+    queryFn: () => unwrap(api.GET('/api/network/hint')),
+})
+
+/** The line dotdash-utils' `register --hint` printed: needs a recent sign-in, as it is a credential. */
+export const setHint = (account: string) => unwrap(api.PUT('/api/network/hint', {body: {account}}))
+
+export const clearHint = () => unwrap(api.DELETE('/api/network/hint'))
+
+export const testHint = () => unwrap(api.POST('/api/network/hint/test'))

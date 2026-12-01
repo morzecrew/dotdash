@@ -134,7 +134,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
 
     from dotdash_manager.adapters.morzer import Authority
     from dotdash_manager.app import draft
-    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published, Reported, Settings
+    from dotdash_manager.app.aggregate import Copy, Hint, Kept, Observed, Published, Reported, Settings
     from dotdash_manager.app.login import Factors, Totp
     from dotdash_manager.core.roster import loads
 
@@ -144,7 +144,12 @@ def test_no_read_route_returns_a_secret(tmp_path):
     net = Aggregate(authority=Authority(target="file:///t", credentials="secret: manager-cred", key="RWRTsecretkey",
                                         identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
                     settings=Settings(mirror="file:///m", mirror_credentials="secret: mirror-cred",
-                                      telegram_token="123456:" + "T" * 35, telegram_chat="-100123"),
+                                      telegram_token="123456:" + "T" * 35, telegram_chat="-100123",
+                                      hint=Hint(username="5d26a340-2e1d-4b6b-af1a-4aab569897b7",
+                                                password="hintpasswordhintpasswordhintpassword1234",
+                                                subdomain="37c51280-79ca-435f-af32-c775eb67e2ab",
+                                                fulldomain="37c51280-79ca-435f-af32-c775eb67e2ab.auth.example.org",
+                                                server_url="https://auth.example.org")),
                     observed=Observed(facts={n: Kept(**k) for n, k in facts.items()}, health=HEALTH,
                                       published={"a": Published(id="inst_A", serial=1, at=0, expires_at=1, digest="d",
                                                                 document={"secrets": {"vless_seed": "doc-secret"}})},
@@ -156,7 +161,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.renew_device(net, "phone@a")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
-               "mirror-cred", "held-host", "held-key", "held-id", "T" * 35,
+               "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "held-host", "held-key", "held-id", "T" * 35,
                "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
@@ -167,7 +172,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
                  and path not in ("/api/status", "/api/auth/factors")]
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
-                              "/api/network/authority", "/api/alerts"}, \
+                              "/api/network/authority", "/api/network/hint", "/api/alerts"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines)))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
