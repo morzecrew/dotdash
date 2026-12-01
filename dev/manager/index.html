@@ -1872,6 +1872,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-laptop-with-docker-compose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a laptop, with Docker Compose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-a-server-or-vm-with-morzer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a server or VM, with morzer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#for-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For development
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2281,6 +2320,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-laptop-with-docker-compose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a laptop, with Docker Compose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-a-server-or-vm-with-morzer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a server or VM, with morzer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#for-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For development
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2566,8 +2644,10 @@ credentials) sealed on disk under a passphrase. Run it where you keep the
 authority, never on a managed machine: whoever holds it sets every device and
 key.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
-<p>With Docker Compose, from a checkout of this repository at the tag your
-machines run:</p>
+<p>On your own machine with Docker Compose, or on a server or VM of yours with
+morzer. Either way it answers on that machine alone.</p>
+<h3 id="on-a-laptop-with-docker-compose">On a laptop, with Docker Compose<a class="headerlink" href="#on-a-laptop-with-docker-compose" title="Permanent link">&para;</a></h3>
+<p>From a checkout of this repository at the tag your machines run:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>bundles/manager/compose/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
 docker<span class="w"> </span>compose<span class="w"> </span>-p<span class="w"> </span>dotdash-manager<span class="w"> </span>logs<span class="w"> </span>manager<span class="w">      </span><span class="c1"># its one-time setup code</span>
 </code></pre></div>
@@ -2593,7 +2673,40 @@ passkeys refuse and the service answers with 421.</p>
   every capability dropped, no core dumps, and 1 GiB of memory, which
   unlocking needs (Argon2id at 256 MiB).</li>
 </ul>
-<p>For development, from <code>manager/</code>, with morzer and age on your <code>PATH</code>:</p>
+<h3 id="on-a-server-or-vm-with-morzer">On a server or VM, with morzer<a class="headerlink" href="#on-a-server-or-vm-with-morzer" title="Permanent link">&para;</a></h3>
+<p>The bundle <code>ghcr.io/morzecrew/dotdash/manager</code> runs the same compose file,
+on a machine of its own: never one it manages. With Docker, sops, age and
+morzer on it (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and the
+public half of a recovery key kept off it, as a
+<a href="../server/install/">server's</a>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/manager:stable<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…
+sudo<span class="w"> </span>morzer<span class="w"> </span>apply
+sudo<span class="w"> </span>morzer<span class="w"> </span>logs<span class="w"> </span>manager<span class="w">      </span><span class="c1"># its one-time setup code</span>
+</code></pre></div>
+<p>From your own machine, forward your <code>localhost:8470</code> to it over SSH, then
+browse to <a href="http://localhost:8470">http://localhost:8470</a> there. Tickets' one-liners run there too,
+through the same tunnel:</p>
+<div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">8470</span>:127.0.0.1:8470<span class="w"> </span>&lt;the<span class="w"> </span>VM&gt;
+</code></pre></div>
+<ul>
+<li><strong>The image</strong> is the release's own, pinned by digest: the bundle's <code>X.Y.Z</code>
+  runs <code>images/manager:X.Y.Z</code>.</li>
+<li><strong>To update</strong>, <code>sudo morzer update --stage</code>, then
+  <code>sudo morzer update --to &lt;version&gt;</code>. It starts locked, as every start does,
+  so unlock it afterwards. Unattended updates
+  (<code>update.channel=oci://ghcr.io/morzecrew/dotdash/manager:stable</code>) would
+  leave it locked, renewing nothing, until you do.</li>
+<li><strong>Backups</strong>: <code>sudo morzer backup</code>, which every update takes first, copies
+  its data volume while it runs; <code>sudo morzer backup target add</code> keeps them
+  off the machine. <code>sudo morzer restore --force --confirm &lt;installation id&gt;</code>
+  puts one back, locked, under the passphrase as it was then. Its own
+  <a href="#backups-and-the-recovery-kit">snapshots and recovery kit</a> work as on a
+  laptop.</li>
+<li><strong><code>sudo morzer doctor</code></strong> passes while the service answers, locked or not.</li>
+</ul>
+<h3 id="for-development">For development<a class="headerlink" href="#for-development" title="Permanent link">&para;</a></h3>
+<p>From <code>manager/</code>, with morzer and age on your <code>PATH</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>web<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>ci<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>build<span class="o">)</span><span class="w">             </span><span class="c1"># the web UI, which the service serves at /</span>
 uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class="w"> </span>serve<span class="w"> </span>--data<span class="w"> </span>./data<span class="w">      </span><span class="c1"># http://localhost:8470</span>
 </code></pre></div>
@@ -2958,8 +3071,9 @@ and encrypted swap on its machine: unlocked, everything is in its memory.</p>
   Login. Recovery codes made there sign in with the passphrase too, each once.</li>
 <li><strong>Every factor lost</strong>: "Lost access?" on the sign-in screen prints a
   one-time code to the service's log (<code>docker compose -p dotdash-manager logs
-  manager</code>). That code, within 10 minutes, and the passphrase reset every
-  login factor and session, and you enrol a new one.</li>
+  manager</code>, or <code>sudo morzer logs manager</code>). That code, within 10 minutes,
+  and the passphrase reset every login factor and session, and you enrol a
+  new one.</li>
 <li><strong>The passphrase lost</strong>: only the recovery kit, on the setup screen of a new
   manager. Without it, every machine needs a new authority, and devices lose
   their links.</li>
