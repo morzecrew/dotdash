@@ -112,7 +112,12 @@ services:
     # passes this domain's connections through from 443.
     ports:
       - "${DOTDASH_PARAM_LISTEN-}:${DOTDASH_PARAM_HTTPS_PORT:-443}:443/tcp"
-    networks: [inside, egress]
+    networks:
+      inside: {}
+      egress: {}
+      # Its metrics listen under this name, which it has here alone
+      # (gate.json.tmpl), for the facts' verdicts on the upstreams.
+      observatory: {aliases: [gate-metrics]}
     # After Xray, not before: an update from a release where Xray published
     # https_port itself recreates Xray first, freeing the port the gate binds.
     # Xray's healthcheck, which goes out through the gate, passes once it runs.
@@ -196,13 +201,15 @@ services:
 
   # One-shot behind a profile, started only by `morzer task run client-config`.
   # The Caddy image for its shell, the Xray image mounted for the binaries that
-  # derive the client keys; no network at all.
+  # derive the client keys. On the observatory network alone, which has no
+  # route out, where the facts task asks the gate's metrics for its verdicts
+  # on the upstreams.
   client-config:
     <<: *hardened
     restart: "no"
     image: ${DOTDASH_IMAGE_CADDY:?set by morzer}
     profiles: [tasks]
-    network_mode: none
+    networks: [observatory]
     environment: &client-env
       DOMAIN: ${DOTDASH_DOMAIN:?install with --domain}
       HTTPS_PORT: ${DOTDASH_PARAM_HTTPS_PORT:-443}
@@ -230,6 +237,10 @@ services:
       - caddy_data:/caddy-data:ro
       # The exit, as the exit-title service last found it, for the facts.
       - exit:/exit:ro
+      # jq, for the gate's verdicts (facts): the jq image whole, at /jq.
+      - type: image
+        source: ${DOTDASH_IMAGE_JQ:?set by morzer}
+        target: /jq
     # relay_seed for relay-config, which prints a relay its id here.
     secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
 
@@ -356,6 +367,11 @@ networks:
     internal: true
   # Xray and the exit-title service to each other only; no route out.
   title:
+    internal: true
+  # The gate's metrics to client-config's facts task and the metrics
+  # profile's exporter, and under device-traffic to Xray, whose namespace
+  # the facts task joins there; no route out.
+  observatory:
     internal: true
 
 volumes:

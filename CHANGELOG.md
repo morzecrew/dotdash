@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager reports a relay whose canaries get through in one group but fail every path in another while it says it reaches both: its leg to that group's servers is likely down.
 
+- A server's facts carry whether each upstreams line answers and how fast, by its tag alone, from the gate's probes, so a dead backup shows before the first line fails. The manager shows each on the server's page, and Topology how many are up.
+
 ### Changed
 
 - The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.

@@ -58,8 +58,10 @@ R1 = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", 
       "groups": {"a": {"state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
                        "digest": "0123abcd", "list_age": 42}}}
 EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk": 66, "type": "Hosting", "vpn": True}}
+# As morzer.check keeps them: the dead line's null delay left out.
+UPSTREAMS = {"upstream-0": {"alive": True, "delay_ms": 120}, "upstream-b1": {"alive": False}}
 FACTS = {"a": {"id": "inst_A", "at": NOW - 600, "facts": {"domain": "a.example.net", "https_port": 443, "cert_days": 9,
-                                                            "exit": EXIT}},
+                                                            "exit": EXIT, "upstreams": UPSTREAMS}},
          "r1": {"id": "inst_R1", "at": NOW - 1200, "facts": R1},
          "c1": {"id": "inst_C1", "at": NOW - 1200, "facts": {"checked_at": NOW - 1800, "internet": True, "direct_ms": 41,
                                                             "targets": {"r1@a": {"paths": {"reality": True}}}}}}
@@ -129,6 +131,8 @@ def test_each_machine_with_what_its_row_and_facts_say_besides():
     assert (a.sync.fetch, a.sync.fetch_at, a.sync.interval) == ("ok", at("2026-11-26T10:05:00Z"), 120)
     assert (a.server.domain, a.server.exit, a.relay, a.readings, a.watches) == (
         "a.example.net", "\U0001F1E9\U0001F1EA 203.0.113.7", None, {}, [])
+    assert [(t, u.alive, u.delay_ms) for t, u in a.server.upstreams.items()] == [
+        ("upstream-0", True, 120), ("upstream-b1", False, None)]
     assert a.warnings == ["certificate: server a: its site's certificate runs out in 9 day(s)"]
     r1 = by["r1"]
     assert (r1.sync.refused.serial, r1.sync.refused.why, r1.sync.refused.names, r1.sync.fetch) == (
@@ -189,7 +193,9 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
                                          "serves": ["reality", "xhttp", "cdn cdn.example.net"], "burnt": False,
                                          "exit": "\U0001F1E9\U0001F1EA 203.0.113.7",
                                          "exit_score": {"risk": 66, "type": "Hosting", "proxy": None, "vpn": True,
-                                                        "hosting": None}}
+                                                        "hosting": None},
+                                         "upstreams": {"upstream-0": {"alive": True, "delay_ms": 120},
+                                                       "upstream-b1": {"alive": False, "delay_ms": None}}}
     r1, r2, r3 = t.relays
     assert (r1.entry_host, r1.site, r1.off, r1.via, r1.burnt) == ("203.0.113.5", "r1.example.net", ["reality"], [], False)
     assert r1.entries == ["reality", "xhttp", "mkcp 8447", "hy2 443", "cdn c.example.net", "origin o.example.net"]

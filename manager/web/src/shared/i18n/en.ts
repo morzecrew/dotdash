@@ -720,6 +720,7 @@ export const en = {
             port: 'HTTPS port',
             transports: 'Transports',
             exit: 'Exit',
+            upstreams: 'Upstreams',
             cert: 'Certificate',
             group: 'Group',
             relays: 'Relays to it',
@@ -768,6 +769,8 @@ export const en = {
             burst: 'a burst of connections',
         } as Record<string, string>,
         ms: (n: number) => `${n} ms`,
+        upstreamsHint:
+            'Each upstreams line as the server’s gate last probed it, by its place: upstream-0 the first, upstream-b1 the next, ipv6-… the IPv6 lines',
         settingNames: {
             group: 'Server group',
             groups: 'Groups it carries',
@@ -819,6 +822,7 @@ export const en = {
         listed: (flags: string) => `Listed as ${flags}`,
         unlisted: 'Not listed as a proxy, a VPN or hosting',
         flags: {proxy: 'a proxy', vpn: 'a VPN', hosting: 'hosting'},
+        upstreams: (up: number, of: number) => `${up}/${of} upstreams up`,
         spare: 'Spare',
         standby: 'Standby',
         standsIn: (name: string) => `stands in for ${name}`,

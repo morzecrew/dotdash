@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The device-traffic profile, beside CI's xdns: Xray counts each device's
 # bytes, and the facts task, run in Xray's namespace, carries them by device
-# name with when Xray started. A fetch through a REALITY client of this
-# hook's own raises its device's count, and the policy hook still holds
-# (doctor). Back on xdns, the facts carry no counts. Xray counts a device by
-# its name: the rig's devices have none (vless_clients' generator writes a
-# bare UUID), so the client's line gets one here, taken off after.
+# name with when Xray started, and still the gate's verdicts on the
+# upstreams. A fetch through a REALITY client of this hook's own raises its
+# device's count, and the policy hook still holds (doctor). Back on xdns,
+# the facts carry no counts. Xray counts a device by its name: the rig's
+# devices have none (vless_clients' generator writes a bare UUID), so the
+# client's line gets one here, taken off after.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -45,6 +46,9 @@ counted() { # the client's device's bytes in the facts' counts
   facts=$(sudo morzer task run facts --output) || die "the facts task failed under device-traffic"
   jq -e '.domain and (.traffic.started | type == "number") and (.traffic.devices | type == "object")' \
     >/dev/null <<<"${facts}" || die "the facts carry no counts under device-traffic: ${facts}"
+  # From Xray's namespace, which joins the observatory network for it.
+  jq -e '.upstreams["upstream-0"].alive == true' >/dev/null <<<"${facts}" ||
+    die "the facts carry no verdict on the upstreams under device-traffic: ${facts}"
   jq '.traffic.devices.counted // 0' <<<"${facts}"
 }
 

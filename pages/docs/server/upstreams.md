@@ -96,6 +96,12 @@ a line that is really down fails them itself. `upstream_mode` decides how the li
 - `sudo morzer config set upstream_pin=isp-b` puts that line first whatever its
   place, the others behind it as the mode has them; `none` (the default)
   keeps the file's order.
+- **Each line's state** is in the server's `facts` under `upstreams`, by its
+  tag: `upstream-0` the first line after any pin, `upstream-b1` and on the
+  rest in order, `ipv6-0` and on under `ipv6=separate`. Each says whether
+  the line answered its last probe and how many milliseconds it took, so a
+  dead backup shows before the first line fails; the
+  [manager](../manager.md#exits) shows them on the server's page.
 - `doctor` passes while any line carries. `exit-check` shows the exit in use.
   If you [pin the exit IP](operations.md#pin-the-exit-ip), match every line's
   address to stay quiet when another carries, such as

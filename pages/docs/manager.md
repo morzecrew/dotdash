@@ -396,6 +396,11 @@ green to 25, amber to 50, red above. Its tooltip names the network's type
 and whether the exit is listed as a proxy, a VPN or hosting. The manager
 asks no such service itself; it reads the servers' facts.
 
+A server's page shows each of its
+[upstreams lines](server/upstreams.md#order-and-modes) by its tag, up with
+its last probe's time or down, and Topology how many of them are up. A
+backup line gone dead shows there before the first one fails.
+
 ## Backups and the recovery kit
 
 - **Snapshots** of the sealed store are taken after every publish and daily,

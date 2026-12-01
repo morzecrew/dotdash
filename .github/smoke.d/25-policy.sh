@@ -60,6 +60,7 @@ caught '.routing.rules |= .[:-1]' "does not block what its rules leave" gate
 caught '.routing.balancers[0].selector = ["inside"]' "not upstreams lines" gate
 caught '.routing.balancers[0].fallbackTag = "inside"' "falls back to inside" gate
 caught '.routing.rules = [{network: "tcp,udp", balancerTag: "egress"}] + .routing.rules' "through a balancer" gate
+caught '.metrics.listen = "0.0.0.0:11111"' "not gate-metrics:11111 alone" gate
 echo "25-policy.sh: each injected violation is named"
 
 # The rig's upstreams line is an HTTP proxy, which drops UDP: upstream_udp=true

@@ -41,6 +41,10 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     full = {**exit_, "score": {"risk": 66, "type": "Hosting", "proxy": False, "vpn": True, "hosting": True}}
     assert check("server", {**SERVER, "exit": full}) == ({**SERVER, "exit": full}, "")
     assert check("server", {**SERVER, "exit": {**exit_, "score": {"vpn": False}}})[1] == "", "each field as known"
+    ups = {"upstream-0": {"alive": True, "delay_ms": 120}, "upstream-b1": {"alive": False, "delay_ms": None},
+           "ipv6-0": {"alive": True, "delay_ms": 0}}
+    assert check("server", {**SERVER, "upstreams": ups}) == (
+        {**SERVER, "upstreams": {**ups, "upstream-b1": {"alive": False}}}, ""), "a dead line's null delay left out"
     f, why = check("canary", CANARY)
     assert why == "" and f == {k: v for k, v in CANARY.items() if v is not None}
     assert check("relay", {**RELAY, "kcp": None, "later": [1, {"x": True}]})[0] == {
@@ -77,6 +81,10 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     ("server", scored({"type": "Hosting\u2028evil"}), "facts.exit.score.type holds"),
     ("server", scored({"type": "evil.example"}), "exit.score.type: String should match"),
     ("server", scored({"vpn": "false"}), "exit.score.vpn: Input should be a valid boolean"),
+    ("server", {**SERVER, "upstreams": {"203.0.113.9:1080": {"alive": True}}}, "upstreams.203.0.113.9:1080.[key]"),
+    ("server", {**SERVER, "upstreams": {"upstream-0": {"alive": "true"}}}, "upstreams.upstream-0.alive: Input should be"),
+    ("server", {**SERVER, "upstreams": {"upstream-0": {"delay_ms": 5}}}, "upstreams.upstream-0.alive: Field required"),
+    ("server", {**SERVER, "upstreams": {"upstream-0": {"alive": True, "delay_ms": -1}}}, "delay_ms: Input should be"),
     ("canary", {**CANARY, "paths": {"reality\x1b[2J": False}}, "facts.paths holds"),
     ("canary", {**CANARY, "paths": {"Reality,xhttp": False}}, "paths.Reality,xhttp.[key]"),
     ("canary", {**CANARY, "paths": {"reality": "true"}}, "paths.reality: Input should be a valid boolean"),

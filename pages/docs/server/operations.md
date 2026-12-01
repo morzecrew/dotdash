@@ -45,12 +45,14 @@ machine's own.
 
 | Bundle | An authority may set | It tells the authority (`facts`) |
 | --- | --- | --- |
-| server | `vless_clients`, the shared keys (`reality_key`, `vless_seed`, `reality_short_id`, `xhttp_path`, `kcp_seed`, `subscription_key`, `relay_seed`), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split` | its domain and ports, its `name`, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (`cert_days`), and with `subscription` its upstream's exit and [the exit's score](#the-exits-score) (`exit`) |
+| server | `vless_clients`, the shared keys (`reality_key`, `vless_seed`, `reality_short_id`, `xhttp_path`, `kcp_seed`, `subscription_key`, `relay_seed`), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split` | its domain and ports, its `name`, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (`cert_days`), whether each upstreams line answers and how fast (`upstreams`), and with `subscription` its upstream's exit and [the exit's score](#the-exits-score) (`exit`) |
 | relay | `servers`, `via`, `ipv6`, `server_link`, `via_link`, `via_fingerprint`, `tunnel_group` | its `relay/1` line's fields, at [`entry_host`](../relay/reference.md), its `name` and `nonce`, each server group's state (`groups`), and under `own-site` `cert_days` |
 | canary | `targets` | per target, which paths and CDNs got through; and whether the internet answered, which the manager's burnt and blocked judgements read |
 | client | `subscription_url`, `proxy_password` | nothing |
 
-The upstreams stay each server's own. A relay's facts carry the short id, and
+The upstreams stay each server's own: the facts name each line by the tag
+the gate gives it, `upstream-0` the first and `upstream-b1` the next, never
+by its address or login. A relay's facts carry the short id, and
 with `own-site` or `mkcp` the XHTTP path or the mKCP seed: the credentials
 its devices' links carry anyway. `sudo morzer task run facts --output` prints
 them.
@@ -127,7 +129,8 @@ sudo morzer config set installation.profile=xdns,device-traffic    # beside the 
 To read the counts, the facts task runs in Xray's namespace. It shares
 client-config's service, so under this profile client-config's tasks too
 reach Xray's internal networks, which have no route out, and start Xray if it
-is down. Devices behind a relay reach this server under the relay's id, so
+is down. Xray joins the network where the gate's metrics listen, so the facts
+still carry the upstreams' state. Devices behind a relay reach this server under the relay's id, so
 turn the profile on at the relays too. They count each device by its
 pseudonym, which `device-pseudonyms` maps back
 ([Pseudonyms](../relay/gateway.md#pseudonyms)).

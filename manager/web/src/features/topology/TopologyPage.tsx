@@ -175,6 +175,8 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
         )
     if (data.kind === 'server') {
         const s = data.server
+        const ups = Object.values(s.upstreams ?? {})
+        const up = ups.filter((u) => u.alive).length
         return (
             <Frame
                 accent='border-l-(--mz-info)'
@@ -201,6 +203,13 @@ function TopologyNodeView({data}: NodeProps<TopologyNode>) {
                             {t.exit(s.exit)}
                         </span>
                         {s.exit_score && <ScoreBadge score={s.exit_score} />}
+                    </span>
+                )}
+                {ups.length > 0 && (
+                    <span
+                        className={`text-[11px] leading-4 ${up < ups.length ? 'text-(--mz-danger-text)' : 'text-(--mz-text-dim)'}`}
+                    >
+                        {t.upstreams(up, ups.length)}
                     </span>
                 )}
                 <Chips items={s.serves ?? []} />

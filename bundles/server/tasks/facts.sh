@@ -52,6 +52,23 @@ if [ -s /exit/title ]; then
   fi
   printf '}'
 fi
+# Each upstreams line as the gate's observatory last probed it, by the tag
+# the gate gives it: upstream-0 the first, after upstream_pin, upstream-b<n>
+# the rest in order, ipv6-0 and ipv6-b<n> under ipv6=separate. A tag is a
+# group's name, lowercase letters and digits, and a place, so never a line's
+# address or login; the probe's error, which may name the address, stays
+# behind. delay_ms is the last probe's time while the line answers, null
+# while it doesn't; a line not probed since the gate started is left out.
+# From the gate's metrics, on the observatory network (compose.yaml). Left
+# out, with a word on stderr, when the gate does not answer within 5 s, so
+# the rest still goes out; braced, so the shell's own word on a wget timed
+# out goes with wget's.
+vars=$({ timeout 5 wget -q -O - http://gate-metrics:11111/debug/vars; } 2>/dev/null) &&
+  printf '%s' "$vars" | /jq/jq -j '.observatory // {}
+    | with_entries(select((.key | test("^[a-z][a-z0-9]{0,15}-(0|b[0-9]{1,3})$")) and (.value | type) == "object")
+      | .value |= {alive: (.alive == true), delay_ms: (if .alive == true then .delay // 0 else null end)})
+    | if length > 0 then ", \"upstreams\": \(tojson)" else empty end' 2>/dev/null ||
+  echo "facts: the gate's observatory did not answer: no upstreams this time" >&2
 # Whole days left on the certificate Caddy serves for the domain, so the
 # authority sees a renewal failing before XHTTP, Hysteria2 and the CDN paths
 # break: the one Caddy wrote last for the domain, or the wildcard over its

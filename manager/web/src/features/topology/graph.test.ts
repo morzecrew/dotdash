@@ -46,7 +46,7 @@ describe('buildGraph', () => {
         expect(nodes.find((n) => n.id === 'server:a1')).toMatchObject({watchedBy: ['c1']})
     })
 
-    it('makes a server room for its exit, and for its score beside it', () => {
+    it('makes a server room for its exit, for its score beside it, and for its upstreams', () => {
         const height = (over: object) =>
             buildGraph({
                 ...topology,
@@ -54,6 +54,7 @@ describe('buildGraph', () => {
             }).nodes.find((n) => n.id === 'server:a1')?.height ?? NaN
         expect(height({exit: '203.0.113.7'})).toBe(height({}) + 16 + 6)
         expect(height({exit: '203.0.113.7', exit_score: {risk: 66}})).toBe(height({}) + 18 + 6)
+        expect(height({upstreams: {'upstream-0': {alive: true, delay_ms: 120}}})).toBe(height({}) + 16 + 6)
     })
 
     it('draws no edge to a node it does not have', () => {

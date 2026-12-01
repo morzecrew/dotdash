@@ -2,7 +2,9 @@
 # What the server tells an authority it follows (manifest `published`): the
 # facts task's JSON names this server as its devices' links do, carries the
 # public key they carry, the days left on the site's certificate, and none of
-# their credentials.
+# their credentials; and each upstreams line's verdict by its tag, the rig's
+# line alive with its time, a line added at a port nothing listens on down
+# with none, and neither line's address or login.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -23,3 +25,23 @@ sid=$(param sid)
 [ -n "${sid}" ] || die "the REALITY link has no sid to look for"
 ! grep -qF "${sid}" <<<"${facts}" || die "the facts carry the short id, a credential"
 echo "${0##*/}: facts name the server, carry its public key, encryption and certificate's days, and no short id"
+
+dead=$(random)
+before=$(sudo cat /run/dotdash/secrets/upstreams)
+restore() { printf '%s\n' "${before}" | sudo morzer secret set upstreams >/dev/null 2>&1 || true; }
+trap restore EXIT
+printf '%s\nname=dead | http://rigdead:%s@127.0.0.1:9\n' "${before}" "${dead}" | sudo morzer secret set upstreams >/dev/null ||
+  die "could not add a dead line to upstreams"
+for _ in $(seq 20); do
+  facts=$(sudo morzer task run facts --output) || die "the facts task failed with two upstreams lines"
+  jq -e '.upstreams | has("upstream-0") and has("upstream-b1")' >/dev/null 2>&1 <<<"${facts}" && break
+  sleep 3
+done
+jq -e '.upstreams["upstream-0"] | .alive == true and (.delay_ms | type == "number")' >/dev/null <<<"${facts}" ||
+  die "the facts carry no live verdict with a time on the rig's line: ${facts}"
+jq -e '.upstreams["upstream-b1"] == {alive: false, delay_ms: null}' >/dev/null <<<"${facts}" ||
+  die "the facts carry no dead verdict on the line nothing answers: ${facts}"
+for word in rigdead "${dead}" 127.0.0.1:9 "$(sed 's/.*@//' /rig/upstream.conn)" "$(cat /rig/upstream.pass)"; do
+  ! grep -qF -- "${word}" <<<"${facts}" || die "the facts carry an upstreams line's address or login"
+done
+echo "${0##*/}: facts carry each upstreams line's verdict by its tag, the dead line's too, and no address or login"

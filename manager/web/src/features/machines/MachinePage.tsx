@@ -268,6 +268,25 @@ function ServerSection({machine: m, all}: {machine: Machine; all: Machine[]}) {
                             </Hint>
                         )}
                     </Row>
+                    <Row label={f.upstreams}>
+                        {Object.keys(s.upstreams ?? {}).length > 0 && (
+                            <Hint
+                                hint={t.upstreamsHint}
+                                className='flex flex-wrap gap-1'
+                            >
+                                {Object.entries(s.upstreams ?? {}).map(([tag, u]) => (
+                                    <Badge
+                                        key={tag}
+                                        variant='soft'
+                                        tone={u.alive ? 'success' : 'danger'}
+                                        className='font-mono text-[11px]'
+                                    >
+                                        {tag} {u.alive ? t.ms(u.delay_ms ?? 0) : t.down}
+                                    </Badge>
+                                ))}
+                            </Hint>
+                        )}
+                    </Row>
                     <Row label={f.cert}>
                         <CertDays days={m.cert_days} />
                     </Row>

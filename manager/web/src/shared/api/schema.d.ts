@@ -1789,6 +1789,13 @@ export interface components {
             /** Exit */
             exit?: string | null;
             exit_score?: components["schemas"]["ExitScore"] | null;
+            /**
+             * Upstreams
+             * @default {}
+             */
+            upstreams?: {
+                [key: string]: components["schemas"]["Upstream"];
+            };
         };
         /** ServerSettings */
         ServerSettings: {
@@ -1973,6 +1980,17 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /**
+         * Upstream
+         * @description An upstreams line as the server's gate last probed it: whether it
+         *     answered, and in how many milliseconds while it does.
+         */
+        Upstream: {
+            /** Alive */
+            alive: boolean;
+            /** Delay Ms */
+            delay_ms?: number | null;
         };
         /** ValidationError */
         ValidationError: {
