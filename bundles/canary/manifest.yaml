@@ -138,7 +138,7 @@ published:
 
 tasks:
   facts:
-    description: "Print as JSON, for the authority this canary follows, the probe's latest reading of each target and when it began: whether its transports get through (freeze_url too), and each CDN in front of a relay; and whether control_url answers without dotdash"
+    description: "Print as JSON, for the authority this canary follows, the probe's latest reading of each target: whether its transports and CDNs get through, and whether control_url answers without dotdash"
     service: measure
     command: ["sh", "/task/facts.sh"]
     # It reads the probe's readings, and checks nothing itself.
