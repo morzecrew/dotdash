@@ -2157,7 +2157,8 @@ provider's firewall, then:</p>
   packet before the flow, so a network that lets QUIC out sees the start as
   QUIC. Both ends must match: devices take it from new links (as <code>fm=</code>) or
   their subscription. The packet is one fixed shape, so measure it on a
-  <a href="../../canary/">canary</a> (<code>dotdash_kcp_open</code>) before relying on it.</li>
+  <a href="../../canary/">canary</a> (<code>quic</code> in its line's <code>kcp=</code>) before relying
+  on it.</li>
 <li><strong>Bandwidth:</strong> mKCP resends lost packets eagerly, so on a lossy line it
   uses more than TCP would. The Xray config picks it, as any other link,
   whenever it answers fastest.</li>

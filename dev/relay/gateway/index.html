@@ -2358,9 +2358,10 @@ relay's <code>servers</code> line for the group is out of date. The state is in 
 <code>dotdash_group_live{group}</code>, <code>dotdash_group_devices{group}</code> and
 <code>dotdash_group_list_age_seconds{group}</code>. morzer's <code>notify</code> fires only on a
 failed health check, so alert on <code>dotdash_group_live == 0</code> for a group.</p>
-<p>A canary is a device of one group: its verdict covers the relay's entry from
-the device's network and that one group behind it. A canary that passes
-while <code>servers</code> says <code>b down</code> means the entry is fine and <code>b</code> is down.</p>
+<p>A canary checks a relay as a device of one group, a target per group: each
+verdict covers the relay's entry from the device's network and that one group
+behind it. <code>r1@a</code> passing while <code>r1@b</code> fails and <code>servers</code> says <code>b down</code>
+means the entry is fine and <code>b</code> is down.</p>
 <h2 id="pseudonyms">Pseudonyms<a class="headerlink" href="#pseudonyms" title="Permanent link">&para;</a></h2>
 <p>A relay never learns a device's name. Its group's servers name each device
 in the list by a pseudonym: the first 12 hex characters of

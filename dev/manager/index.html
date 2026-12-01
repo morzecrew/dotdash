@@ -2715,8 +2715,9 @@ canaries: a server's <code>relays</code> come from its relays' facts, and its
   <code>relay_flags</code> give each relay its own <code>standby</code>, <code>off=</code> and <code>split</code>, and its
   <code>relays</code> the order devices' links come in. A second server of a group must
   hold the same keys and ids, or its takeover is refused.</li>
-<li><strong>A canary</strong> needs what it watches named in its ticket. Its id is kept, so
-  the servers go on letting it in; a device line with its id becomes
+<li><strong>A canary</strong> of 0.24 or later needs what it watches named in its ticket.
+  The id of its first <code>targets</code> line is kept, in that machine's group, so the
+  servers there go on letting it in; a device line with its id becomes
   <code>canary-&lt;name&gt;</code>.</li>
 <li><strong>Client machines</strong> stay run by hand for now.</li>
 </ul>
@@ -2748,8 +2749,11 @@ relay from devices' links.</p>
 <li><strong>a relay</strong>: a neighbour's site and the address devices reach it at, or
   a domain of its own site. It comes up idle under its name, with a nonce
   it makes, which its facts carry;</li>
-<li><strong>a canary</strong>: nothing more, once what it watches has facts, as its first
-  document comes in its script.</li>
+<li><strong>a canary</strong>: the servers and relays it watches. It checks each server
+  in its group, and each relay in every group it serves that has a
+  server, as that group's device, by an id of its own there. Its first
+  document, a <code>targets</code> line per target, comes in its script once one of
+  them has facts.</li>
 </ul>
 </li>
 <li><strong>Apply</strong>, then <strong>Publish</strong>.</li>
@@ -2805,15 +2809,17 @@ facts and fleet row and judges what the canaries found. Then it:</p>
   always wait for Publish.</li>
 </ul>
 <h2 id="burnt-relays">Burnt relays<a class="headerlink" href="#burnt-relays" title="Permanent link">&para;</a></h2>
-<p>Before every fleet publish, about hourly, each canary reports whether each of
-its paths to the server or relay it watches gets through. When every canary
-watching a relay got through none of its paths three readings in a row, the
-manager takes every path of that relay off in the servers' <code>relay_flags</code>, and
-the relay out of their <code>pools</code>, and says so. It stays in their <code>relays</code>: out
-of them, the servers would no longer know its id, and its canaries could
-never get through it again. A reading counts only beside the newest of the
-other canaries watching the same relay within 90 minutes, so a canary gone
-quiet can't hold the relay up with an old success.</p>
+<p>Before every fleet publish, about hourly, each canary reports whether each
+path to each of its targets gets through: a server it watches, or a relay it
+watches in one group. A relay's readings are those of it in every group.
+When every canary's every reading of a relay got through none of its paths
+three readings in a row, the manager takes every path of that relay off in
+the servers' <code>relay_flags</code>, and the relay out of their <code>pools</code>, and says so.
+It stays in their <code>relays</code>: out of them, the servers would no longer know its
+id, and its canaries could never get through it again. A reading counts
+only beside the newest of the other canaries watching the same relay within
+90 minutes, so a canary gone quiet can't hold the relay up with an old
+success.</p>
 <p>Devices stop getting its links at their next subscription refresh. The relay
 keeps its own document and its canaries keep watching it, so a single reading
 that gets through brings it back. To replace it, add a relay on a fresh
@@ -2835,6 +2841,14 @@ to fix it first.</p>
   out would cut them off.</li>
 <li><strong>A relay no canary watches is never judged.</strong> Run canaries where devices
   are: <a href="../canary/#on-a-mobile-line">on a mobile line</a>.</li>
+<li><strong>A group a relay reaches no server of says nothing of the relay.</strong> While
+  its own facts don't say it reaches a group, its canaries' readings there
+  neither burn it nor take a path off; the verdicts say so. One group failing while another
+  gets through, with the relay saying it reaches both, is reported only: its
+  leg to that group's servers is down.</li>
+<li><strong>A canary of an earlier release gets no document</strong> from this manager, which
+  sends a <code>targets</code> secret it would refuse, and says to update it. Its readings
+  count meanwhile, as of its first target.</li>
 <li><strong>A <a href="../server/cdn/#the-cdns-origin-only">CDN-only relay</a> is judged by its
   CDNs alone</strong>, which its canaries <a href="../canary/#a-relays-cdns">check</a>.</li>
 </ul>

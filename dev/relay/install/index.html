@@ -2375,8 +2375,8 @@ the domain: links then name it, and <a href="../operations/#move-a-relay">moving
 needs only a DNS change. Without one, give the relay's public IP:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>relay.example.net<span class="w">   </span><span class="c1"># or 198.51.100.7</span>
 </code></pre></div>
-<p>It prints one line, the same for every server, and the commands a
-<a href="../../canary/">canary</a> needs to check this relay:</p>
+<p>It prints one line, the same for every server, and further down the line a
+<a href="../../canary/">canary</a> checks this relay by. The first:</p>
 <div class="highlight"><pre><span></span><code>relay/1 r1 &lt;nonce&gt; relay.example.net relay.example.net &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; xhttp=&lt;path&gt;
 </code></pre></div>
 <p>The fields after the encryption are the relay's transports: <code>xhttp=</code> under

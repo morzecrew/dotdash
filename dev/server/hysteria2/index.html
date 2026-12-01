@@ -2228,8 +2228,8 @@ device's password, and devices need their links or subscription again.</p>
 <li><strong>One address, two families.</strong> Some networks block a server's whole
   address for minutes after they see UDP to it from abroad. That would take
   its TCP links with it, so give Hysteria2 a server, or an address, of its own
-  where you can, and measure it on a <a href="../../canary/">canary</a> (<code>--profile
-  hysteria2</code>) before relying on it.</li>
+  where you can, and measure it on a <a href="../../canary/">canary</a> (its line's
+  <code>hy2=</code>) before relying on it.</li>
 <li><strong><code>hysteria2_up</code>:</strong> <code>0</code> by default: Hysteria2 runs BBR, which backs off on
   loss as TCP does. Set it to the Mbit/s each device may get, and a device
   that asks for a rate gets Brutal: a steady send at that rate whatever is
@@ -2303,9 +2303,8 @@ expires and the pin holds.</p>
   (<code>sudo morzer secret generate hysteria2_seed</code>, copied to the other
   servers) is a new pin on every server, and devices need their subscription
   again.</li>
-<li><strong>Canaries</strong> pin it too: <code>canary-config</code> prints the
-  <code>dotdash_hysteria2_pin</code> to set, and the <a href="../../manager/">manager</a> sets it
-  from the facts, on canaries of this release or later.</li>
+<li><strong>Canaries</strong> pin it too: <code>canary-config</code> prints it at the end of each
+  line's <code>hy2=</code>, and the <a href="../../manager/">manager</a> sends it from the facts.</li>
 </ul>
 <p>A relay takes the same parameter, from a seed of its own; its pin goes in
 its <code>relay/1</code> line (<a href="../../relay/reference/#profiles">relay reference</a>).</p>
