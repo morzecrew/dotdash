@@ -261,7 +261,7 @@ export const en = {
         replace: 'Replace the registration',
         accountHint:
             'The line `sudo morzer task run register --output -- --hint` prints on your acme-dns machine (dotdash-utils), with registration=true. Never shown again. Machines joined before take it with Take over again.',
-        save: 'Save',
+        save: 'Save the registration',
         saved: 'Sync hint saved',
         test: 'Change it now',
         clear: 'Remove',
