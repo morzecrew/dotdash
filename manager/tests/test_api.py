@@ -166,9 +166,10 @@ def test_no_read_route_returns_a_secret(tmp_path):
                  and path not in ("/api/status", "/api/auth/factors")]
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
-                              "/api/network/authority"}, \
+                              "/api/network/authority", "/api/history"}, \
             "every read route is swept"
-        out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines)))
+        out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
+                                                     *(f"/api/history?machine={m.name}" for m in live.roster.machines)))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
         assert not [s for s in secrets if s in out]
 

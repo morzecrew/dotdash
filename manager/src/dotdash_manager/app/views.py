@@ -6,6 +6,7 @@ password, a credential or a path. The upstreams are no tier yet: a server's
 facts carry only whether each of its lines answers, by its tag."""
 
 import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal, Union
 
@@ -563,3 +564,49 @@ def pool_hosts(net: Aggregate) -> list[PoolHost]:
         for h in s.cdn_hosts:
             out.setdefault(h, PoolHost(host=h, kind="cdn", of=s.name, groups=[r.group_of(s)]))
     return list(out.values())
+
+
+class HistoryPoint(BaseModel):
+    """One step of a series, from at: how many points, their mean (the share
+    up, of a 1-or-0 series), median, p90 and max. A step of hours merges them:
+    its median and p90 are theirs weighted by count."""
+    at: int
+    n: int
+    mean: float
+    p50: float
+    p90: float
+    max: float
+
+
+class HistoryView(BaseModel):
+    start: int
+    end: int
+    step: int
+    # By name: path/<path>, 1 through and 0 not, as its canaries' readings
+    # found it, and path/<path>/ms, their latency; cdn/<name>, 1 or 0;
+    # upstream/<tag>, 1 up and 0 down, and upstream/<tag>/ms; a relay's
+    # leg/<group>/<host>, 1 live and 0 not, and leg/<group>/<host>/ms; fresh,
+    # 1 while its own fleet row is fresh. Steps with no points are left out.
+    series: dict[str, list[HistoryPoint]]
+
+
+def history_name(machine: str, group: str | None = None) -> Callable[[str], str | None]:
+    """A history key's series name on machine's page (HistoryView), from the
+    keys observe.points makes; None for another machine's, or another
+    group's where group is given."""
+    def name(key: str) -> str | None:
+        kind, _, rest = key.partition("/")
+        if kind == "canary":
+            target, _, rest = rest.partition("/")
+            m, _, g = target.partition("@")
+            what, _, x = rest.partition("/")[2].partition("/")
+            if m != machine or group not in (None, g):
+                return None
+            return {"path": f"path/{x}", "ms": f"path/{x}/ms", "cdn": f"cdn/{x}"}.get(what)
+        m, _, rest = rest.partition("/")
+        if m != machine:
+            return None
+        if kind == "relay":
+            return f"leg/{rest}" if group in (None, rest.partition("/")[0]) else None
+        return {"upstream": f"upstream/{rest}", "row": rest}.get(kind)
+    return name

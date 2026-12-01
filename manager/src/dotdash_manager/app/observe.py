@@ -29,6 +29,8 @@ alone and notifies sync.expired once (recordFetch, :573), and doctor's
 sync.authority warns (internal/lifecycle/ops/doctor.go:853). Only a new
 document that has already expired is refused (:325). So documents are valid
 for Settings.valid_days, 30 by default, and renewed every RENEW_AFTER.
+
+Each round also adds what it read to the history (points, adapters.history).
 """
 
 import asyncio
@@ -102,6 +104,48 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     said += addresses.seen(o.addresses, since=now - 86400)
     said += health.certs(live, facts)
     return out, off, stands, split, hidden, said
+
+
+def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[str, str],
+           rows: dict) -> dict[str, int]:
+    """What a round adds to the history, by key:
+
+    - canary/<target>/<canary>/path/<path>: 1 through, 0 not; .../ms/<path>,
+      its latency; .../cdn/<name>, 1 or 0: once per reading (its checked_at
+      new since the last round), of a canary whose own network was up;
+    - upstream/<server>/<tag>: 1 up, 0 down, and .../ms, its delay; and
+      relay/<relay>/<group>/<host>: its leg to that server (or relay, with
+      via) 1 live, 0 not, and .../ms, its time: while its facts were read
+      this round;
+    - row/<machine>/fresh: 1 while its own fleet row reads and isn't stale,
+      every round, for every joined machine."""
+    out = {}
+    for c, key, r in health.readings(net.live.roster, facts):
+        last = before.get(c)
+        if r.get("internet") is False or (last and last.facts.get("checked_at") == r.get("checked_at")):
+            continue
+        at = f"canary/{key}/{c}"
+        paths, ms, cdn = (r.get(k) if isinstance(r.get(k), dict) else {} for k in ("paths", "latency_ms", "cdn"))
+        out |= {f"{at}/path/{p}": int(v) for p, v in paths.items() if type(v) is bool}
+        out |= {f"{at}/ms/{p}": v for p, v in ms.items() if type(v) is int and v >= 0}
+        out |= {f"{at}/cdn/{h}": int(v) for h, v in cdn.items() if type(v) is bool}
+    for m in net.machines():
+        if not m.joined:
+            continue
+        row = rows.get(m.name)
+        out[f"row/{m.name}/fresh"] = int(bool(row) and not row.get("stale"))
+        f = facts.get(m.name) if m.name not in problems else None
+        for tag, u in ((f or {}).get("upstreams") or {}).items():
+            out[f"upstream/{m.name}/{tag}"] = int(u["alive"])
+            if u.get("delay_ms") is not None:
+                out[f"upstream/{m.name}/{tag}/ms"] = u["delay_ms"]
+        for g, state in ((f or {}).get("groups") or {}).items():
+            ms = state.get("ms") if isinstance(state.get("ms"), dict) else {}
+            for host, ok in (state.get("servers") or {}).items():
+                out[f"relay/{m.name}/{g}/{host}"] = int(ok)
+                if type(ms.get(host)) is int and ms[host] >= 0:
+                    out[f"relay/{m.name}/{g}/{host}/ms"] = ms[host]
+    return out
 
 
 class Observer:
@@ -182,8 +226,13 @@ class Observer:
                                    valid, now)
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
             o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
+            kept = points(net, facts, net.observed.facts, problems, rows)
             net.observed = o
             await self.vault.save()
+            try:
+                await self.vault.history.append(now, kept)
+            except Exception:
+                log.exception("observe: the round's history was not kept")
         return any(s.serial for s in sent)
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
