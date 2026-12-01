@@ -7,7 +7,10 @@ import subprocess
 
 import pytest
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets, ref
+from dotdash_manager.app.aggregate import Observed, Published
+from dotdash_manager.app.apply import digest
+from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets, ref, unready
+from dotdash_manager.core.roster import loads
 from dotdash_manager.core import keys
 from fastapi.testclient import TestClient
 from forze.base.exceptions import CoreException
@@ -86,6 +89,26 @@ def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
     with pytest.raises(CoreException) as e:
         t.status(r)
     assert code(e) == "manager.ticket", "kept RUN seconds after it ended, then forgotten"
+
+
+def test_a_canary_waits_until_its_targets_have_applied_a_document_naming_it():
+    """Its targets know its id only from their own documents: one still to
+    publish, then one not applied yet, keeps its install ticket back."""
+    roster = loads('[[group]]\nname = "g"\n[[server]]\nname = "a"\ngroup = "g"\nid = "inst_1"\nkey = "RW1"\n'
+                   '[[relay]]\nname = "r1"\nid = "inst_2"\nkey = "RW2"\n')
+    docs = {"a": {"parameters": {"x": "with c1"}}, "r1": {"parameters": {"y": "with c1"}}}
+    doc = {"secrets": {"targets": "canary/1 a@g site a.example 443 k s none id1\ncanary/1 r1@g site r.example 443 k s none id2\n"}}
+    o = Observed()
+    assert unready(o, roster, docs, doc) == "a, r1 must know it first: publish"
+    for n, i in ("a", "inst_1"), ("r1", "inst_2"):
+        o.published[n] = Published(id=i, serial=7, at=0, expires_at=1, digest=digest(docs[n]), document=docs[n])
+        o.serials[n] = 7
+    o.rows["a"] = {"sync": {"applied": {"serial": 7}}}
+    o.rows["r1"] = {"sync": {"applied": {"serial": 6}}}
+    assert unready(o, roster, docs, doc).startswith("r1 have not applied the document that names it yet")
+    o.rows["r1"] = {"sync": {"applied": {"serial": 7}}}
+    assert unready(o, roster, docs, doc) is None
+    assert unready(o, roster, docs, {"parameters": {"dotdash_server": "a.example"}}) is None, "a canary from before targets"
 
 
 def test_wrong_tickets_make_every_ticket_wait():
