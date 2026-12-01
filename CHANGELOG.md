@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.
+
 - Breaking for canaries: the manager sends a canary one `targets` secret, a `canary/1` line per target, in place of its `dotdash_*` values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.
 
 - **Breaking for canaries:** a canary checks several servers and relays, each as one group's device, from a `targets` secret of `canary/1` lines, with a reading per target in its facts. Its profiles and `dotdash_*` settings are gone. Update the manager first; on a canary set up by hand, set `targets` before updating it.
@@ -24,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A canary's `control_url` takes several sites, comma-separated: `internet` is true when any of them answers, and `direct_ms` is the first one's that did.
 
 ### Fixed
+
+- A spare could stand in for a burnt relay of groups it doesn't serve, leaving those groups' devices with nothing. A spare that serves every group the relay did goes first; one that serves only some stands in where none does, and says which groups go without.
+
+- A canary's `targets` were refused whole when a relay's CDN at its door had a path ending in `/`. The manager sends that path without it, as XHTTP adds one anyway.
 
 - One group's dead server could burn a relay for every group, as its canaries' failed readings through that group counted against it. A reading through a group the relay's own facts don't say it reaches no longer counts, and the verdicts say why.
 

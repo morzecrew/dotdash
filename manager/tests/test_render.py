@@ -352,7 +352,7 @@ def test_a_canarys_relay_line_carries_its_hysteria2_password_and_its_cdns(net, s
     a, b = render(net, st, {**facts, "r1": r1})[0]["c1"]["secrets"]["targets"].splitlines()
     i = st["ids"]["canary-c1@a"]
     assert a.split()[11:] == [f"hy2=443,{state.hysteria2_auth(key, i)},{pin}", "cdn=c.example.net",
-                              "door=o.example.org,alt.example.org/e/t/s/", "cdnpath=y"]
+                              "door=o.example.org,alt.example.org/e/t/s", "cdnpath=y"]
     assert key not in a and b.split()[1] == "r1@b" and state.hysteria2_auth(key, st["ids"]["canary-c1@b"]) in b
     # Without a CDN path, no CDN: devices get none through it either.
     assert "cdn" not in render(net, st, facts)[0]["c1"]["secrets"]["targets"]
@@ -362,7 +362,7 @@ def test_a_canarys_relay_line_carries_its_hysteria2_password_and_its_cdns(net, s
     docs, waiting = render(net, st, {**facts, "r1": r1})
     assert " door=o.example.org cdnpath=y" in docs["c1"]["secrets"]["targets"].splitlines()[0]
     assert [w for w in waiting if w.startswith("c1:")] == [
-        "c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org/e/t/s/): it doesn't carry their settings"]
+        "c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org/e/t/s): it doesn't carry their settings"]
 
 
 def test_a_canary_from_before_targets_gets_no_document_and_is_told_to_update(net, st, facts):
