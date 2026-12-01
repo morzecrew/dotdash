@@ -233,6 +233,11 @@ def test_a_relays_own_ipv6_wins_over_the_rosters(st, facts):
     assert docs["r1"]["parameters"]["ipv6"] == "allow" and docs["r2"]["parameters"]["ipv6"] == "block"
 
 
+def test_a_relays_tunnel_groups_go_out_comma_separated_in_its_order(st, facts):
+    net = loads(ROSTER.replace('key = "RWr"\n', 'key = "RWr"\ntunnel_group = ["b", "a"]\n'))
+    assert render(net, st, facts)[0]["r1"]["parameters"]["tunnel_group"] == "b,a"
+
+
 def test_a_relay_from_before_relay_lines_waits_out_of_relays(net, st, facts):
     old = {k: v for k, v in RELAY.items() if k != "nonce"}
     docs, waiting = render(net, st, {**facts, "r1": old})

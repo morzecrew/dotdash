@@ -123,8 +123,11 @@ class Relay(Target):
     # How it reaches the servers: REALITY, or XHTTP with REALITY where a
     # group's servers serve it (their xhttp-reality profile).
     server_link: Literal["reality", "xhttp-reality"] = "xhttp-reality"
-    # The group a cover app's tunnel_host goes through; unset, its first.
-    tunnel_group: GroupName | None = None
+    # The groups a cover app's tunnel_host goes through, to whichever answers
+    # first, falling back to the first listed; unset, its first group. A
+    # roster before 0.24 names one group, a string, read as a list of one.
+    tunnel_group: Annotated[list[GroupName] | None,
+                            BeforeValidator(lambda v: [g for g in v.split(",") if g] or None if isinstance(v, str) else v)] = None
     # A spare: installed, given its document and watched by its canaries like
     # any relay, but kept out of what devices get until a burnt relay's place
     # needs it (health.spares).
@@ -302,8 +305,10 @@ class Network(Strict):
                 raise ValueError(f"relay {r.name} serves {self.groups_of(r)}: name one [[group]] at least, and only those")
             if isinstance(r.standby, list) and (stray := [g for g in r.standby if g not in self.groups_of(r)]):
                 raise ValueError(f"relay {r.name} is standby in {', '.join(stray)}, a group it doesn't serve")
-            if r.tunnel_group is not None and r.tunnel_group not in self.groups_of(r):
-                raise ValueError(f"relay {r.name} has tunnel_group {r.tunnel_group!r}, a group it doesn't serve")
+            if stray := [g for g in r.tunnel_group or [] if g not in self.groups_of(r)]:
+                raise ValueError(f"relay {r.name} has tunnel_group {', '.join(stray)}, a group it doesn't serve")
+            if r.tunnel_group and len(set(r.tunnel_group)) < len(r.tunnel_group):
+                raise ValueError(f"relay {r.name} names a group twice in tunnel_group")
             for v in r.via:
                 if v not in relays or v == r.name:
                     raise ValueError(f"relay {r.name} goes via {v!r}, which is no other relay here")

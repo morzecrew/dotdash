@@ -17,7 +17,9 @@
 # - a device deleted while its download runs is cut: Xray restarts;
 # - with b's server down, b's devices get nothing on any transport, and its
 #   subscriptions the site, while a's are unaffected; the same after a
-#   restart with b down, before the first round.
+#   restart with b down, before the first round;
+# - a cover app's tunnel, with tunnel_group b,a, goes on to a's exit while
+#   b's server is down.
 #
 # No id, token or list is printed: a failure names the step.
 # shellcheck source=/dev/null
@@ -34,6 +36,8 @@ restore() {
   [ -z "${slow:-}" ] || kill "${slow}" 2>/dev/null || true
   printf '%s\n' "$(cat /rig/relay/server-line)" | sudo morzer secret set servers >/dev/null 2>&1 || true
   sudo morzer config unset installation.profile >/dev/null 2>&1 || true
+  sudo morzer config unset tunnel_group >/dev/null 2>&1 || true
+  sudo morzer config unset probe_url >/dev/null 2>&1 || true
   for c in client srv-a srv-b exit-a exit-b web-a web-b; do sudo docker rm -f "relay-rig-gw-${c}" >/dev/null 2>&1 || true; done
   sudo docker network rm relay-rig-gw-a relay-rig-gw-b >/dev/null 2>&1 || true
 }
@@ -106,6 +110,10 @@ list b "${PHONE_B} phone ${TOK_B:0:12}"
 
 set_config "installation.domains=${domain}"
 set_config cert_issuer=internal
+set_config tunnel_group=b,a
+# Every stand-in server sends whatever it carries to its exit, so the
+# relay's probe of each server gets the exit's 200 and picks among them.
+set_config probe_url=http://exit.test/
 set_config installation.profile=own-site,mkcp,hysteria2
 printf '%s' "${lines}" | sudo morzer secret set servers >/dev/null || die "could not set the two groups' lines"
 servers() { sudo morzer task run servers --output 2>&1 || true; }
@@ -194,6 +202,12 @@ port_of() { # <group> <transport>
   [ "$1" = a ] || base=18211
   case $2 in reality) echo "${base}" ;; xhttp) echo $((base + 1)) ;; kcp) echo $((base + 2)) ;; hy2) echo $((base + 3)) ;; esac
 }
+# tunnel: what a request through Xray's tunnel inbound gets, sent from
+# Caddy's network as it sends tunnel_host's.
+tunnel() {
+  sudo docker run --rm --network "container:$(service_container caddy)" -e http_proxy=http://xray:10811 "${busybox}" \
+    wget -qO- -T 8 http://exit.test/ 2>/dev/null || true
+}
 site() { curl -sk --max-time 20 -w '\n%{http_code}' --resolve "${domain}:443:127.0.0.1" "https://${domain}$1" || true; }
 starts() { sudo docker logs "$(service_container xray)" 2>&1 | grep -c 'core: Xray .* started' || true; }
 
@@ -262,6 +276,9 @@ for t in ${transports}; do refused "phone@b by ${t}, b down" "$(port_of b "${t}"
 [ "$(site "/${TOK_B}")" = "${cover}" ] || die "with b down, phone@b's subscription did not get the site"
 for t in ${transports}; do gets "phone@a by ${t}, b down" "$(port_of a "${t}")" exit-a; done
 echo "${0##*/}: with b's server down, b gets nothing, its subscriptions the site, and a is unaffected"
+for _ in $(seq 20); do [ "$(tunnel)" = exit-a ] && break; sleep 2; done
+[ "$(tunnel)" = exit-a ] || die "with tunnel_group b,a and b down, the tunnel did not go on to a's exit"
+echo "${0##*/}: with tunnel_group b,a and b's server down, a cover app's tunnel goes on to a"
 
 # The same from a start with b down, before the first round.
 sudo morzer restart xray >/dev/null || die "morzer restart xray failed"

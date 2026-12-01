@@ -49,6 +49,13 @@ def test_a_canary_checks_each_server_in_its_group_and_each_relay_in_every_group_
         loads(roster + 'watches = []\n')
 
 
+def test_a_relays_tunnel_group_is_a_list_and_one_name_from_before_is_one_of_them():
+    two = '[[group]]\nname = "a"\n[[group]]\nname = "b"\n[[relay]]\nname = "r"\n'
+    assert loads(HEAD + two + 'tunnel_group = ["b", "a"]').relay[0].tunnel_group == ["b", "a"]
+    assert loads(HEAD + two + 'tunnel_group = "b"').relay[0].tunnel_group == ["b"]
+    assert loads(HEAD + two + 'tunnel_group = ""').relay[0].tunnel_group is None
+
+
 def test_two_groups_may_each_have_a_device_of_one_name():
     """Each is its own device, <name>@<group>; a bare name stands for the one
     group holding it, as rosters before 0.23 wrote it."""
@@ -94,6 +101,8 @@ def test_two_groups_may_each_have_a_device_of_one_name():
         G + '[[relay]]\nname = "r"\ngroups = []',
         G + '[[relay]]\nname = "r"\ngroups = ["h"]',
         G + '[[relay]]\nname = "r"\ntunnel_group = "h"',
+        G + '[[relay]]\nname = "r"\ntunnel_group = ["g", "h"]',
+        G + '[[relay]]\nname = "r"\ntunnel_group = ["g", "g"]',
         G + '[[relay]]\nname = "r"\nserver_link = "xhttp"',
         G + '[[relay]]\nname = "abcdefghijklmnopqrstuvwxy"',  # past the relay's 24
         G + '[[relay]]\nname = "r"\noff = ["quic"]',  # no path relay_flags' off= takes
