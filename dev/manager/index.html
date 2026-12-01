@@ -2809,6 +2809,10 @@ machine's own credential, scoped as above, when you add it or make its
 ticket, and its script carries that one; without one, the ticket warns that
 the manager's goes in. Versioning or Object Lock, where the bucket has them,
 still guards against a seized machine deleting its own.</p>
+<p>The <a href="#backups-and-the-recovery-kit">mirror</a> has one credential for the
+manager and every machine, so a seized machine reaches every machine's
+backups there: scope it to <code>backups/</code> (list the target, read, write and
+delete under <code>backups/</code>), and turn on versioning or Object Lock there too.</p>
 <h2 id="tickets">Tickets<a class="headerlink" href="#tickets" title="Permanent link">&para;</a></h2>
 <p>Every machine is taken over, installed or released by a one-time ticket,
 which the manager shows as a one-liner for your terminal. On a machine's page
@@ -3104,6 +3108,21 @@ backup line gone dead shows there before the first one fails.</p>
   and kept in the data volume's <code>backups/</code> (the newest 30) and in the bucket
   under <code>backups/manager/</code> (the newest 30), when the manager's credential may
   write there. Each opens with the passphrase as it was when it was taken.</li>
+<li><strong>A mirror</strong>, under Settings, Backups and recovery kit: a second bucket, at
+  another provider or in another jurisdiction, so one bucket lost loses no
+  backup. The snapshots go there too, and each machine's script adds it as a
+  second backup target under the same <code>backups/&lt;name&gt;/</code>, its credential in a
+  secret of its own (<code>backup_mirror</code>), so morzer pushes every backup to both.
+  A mirror that refuses a snapshot is reported beside it, and one that doesn't
+  answer a script is skipped with a word on your terminal. Documents stay on
+  the first bucket alone: every <code>sync.target</code> names it, and the manager
+  publishes there and reads rows and facts there alone, though morzer copies
+  each machine's row and facts beside its backups on the mirror too. A
+  machine joined before the mirror
+  takes it with Take over again; Apply now doesn't run the script. Scripts
+  add a mirror and never remove one: clearing or replacing it shows the
+  <code>morzer backup target remove</code> to run on each machine, and the backups there
+  stay.</li>
 <li><strong>The recovery kit</strong> is the network encrypted to an age identity you keep
   offline: the only way back from a lost passphrase. Publish waits for one.
   Have an identity made, which shows once, or give the recipient of one you
@@ -3162,7 +3181,8 @@ server's name, with its domain and upstreams. Relays reconnect once its DNS
 points at the new address.</p>
 <h2 id="leaving-the-manager">Leaving the manager<a class="headerlink" href="#leaving-the-manager" title="Permanent link">&para;</a></h2>
 <p>A machine's release ticket turns its sync off: it keeps what its last document
-set, and <code>morzer config set</code> works on those values again. Then remove it on
+set, and <code>morzer config set</code> works on those values again. Its backup targets
+stay, the mirror's too, until <code>morzer backup target remove</code>. Then remove it on
 Machines. Read <code>relay_flags</code> and <code>hello_split</code> on the servers afterwards: what
 the manager set there stays until you edit it. The recovery kit holds every
 key and id.</p>

@@ -4675,6 +4675,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>A canary in the manager may speak for device pools: a relay every canary of a pool fails, while others get through it, leaves that pool's devices alone through the servers' <code>pools</code>, and a spare may stand in there. Machines and Pools show where a relay is burnt for a pool.</p>
 </li>
+<li>
+<p>The manager takes an optional mirror, a second bucket at another provider: its snapshots go there too, and each machine's script adds it as a second backup target under the same prefix. Documents stay on the first bucket, where the manager reads facts; a machine joined before takes it with Take over again.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
