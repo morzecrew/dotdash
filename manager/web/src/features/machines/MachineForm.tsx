@@ -265,19 +265,19 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
                 value={value.groups ?? []}
                 onChange={(groups) => set({groups: groups.length ? groups : null})}
             />
-            <div className='grid gap-4 sm:grid-cols-3'>
+            <Ticks
+                label={f.tunnelGroup}
+                hint={f.tunnelGroupHint}
+                options={value.groups ?? choices.groups}
+                value={value.tunnel_group ?? []}
+                onChange={(groups) => set({tunnel_group: groups.length ? groups : null})}
+            />
+            <div className='grid gap-4 sm:grid-cols-2'>
                 <Choice
                     label={f.serverLink}
                     value={value.server_link ?? 'xhttp-reality'}
                     options={SERVER_LINKS}
                     onChange={(server_link) => set({server_link: server_link ?? undefined})}
-                />
-                <Choice
-                    label={f.tunnelGroup}
-                    value={value.tunnel_group}
-                    options={choices.groups}
-                    empty={f.tunnelGroupAuto}
-                    onChange={(tunnel_group) => set({tunnel_group})}
                 />
                 <Choice
                     label={f.ipv6}

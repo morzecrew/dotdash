@@ -404,7 +404,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         else:
             doc["unset"] = {"secrets": ["via"]}
         if r.tunnel_group:
-            doc["parameters"]["tunnel_group"] = r.tunnel_group
+            doc["parameters"]["tunnel_group"] = ",".join(r.tunnel_group)
         else:
             doc.setdefault("unset", {})["parameters"] = ["tunnel_group"]
 

@@ -209,9 +209,10 @@ def test_a_server_pins_its_relays_flags_and_order():
                     "relays not taken over yet, which leave g's relays and relay_flags at Publish: r9: take them "
                     "over first, then a1 again"]
     # Taken over again, a relay keeps its pins and its place.
-    taken(net, "r1", "relay", relay_read(R1, server_link="reality"))
+    taken(net, "r1", "relay", relay_read(R1, server_link="reality", tunnel_group="g"))
     r = net.draft.roster
     assert [x.name for x in r.relay] == ["r1", "r2"] and (r.find("r1").off, r.find("r1").server_link) == (["mkcp"], "reality")
+    assert r.find("r1").tunnel_group == ["g"] and r.find("r2").tunnel_group is None
 
 
 def test_a_second_server_must_hold_its_groups_keys_and_ids():

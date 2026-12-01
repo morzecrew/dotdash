@@ -332,7 +332,7 @@ def relay(r: dict, name: str, got: dict) -> tuple[dict, list[str]]:
     if not any(x.get("id") for x in r["relay"] if x["name"] != name):
         r["ipv6"] = ipv6
     return {"name": name, "groups": groups or None, "server_link": _text(p.get("server_link", "")) or "xhttp-reality",
-            "tunnel_group": _text(p.get("tunnel_group", "")) or None, "ipv6": None if ipv6 == r["ipv6"] else ipv6,
+            "tunnel_group": [g for g in _text(p.get("tunnel_group", "")).split(",") if g] or None, "ipv6": None if ipv6 == r["ipv6"] else ipv6,
             "via": [v for v in via if v in names], "via_link": _text(p.get("via_link", "")) or "reality",
             "via_fingerprint": _text(p.get("via_fingerprint", "")) or "chrome"}, said
 

@@ -248,7 +248,7 @@ parameters:
   tunnel_group:
     type: string
     default: ""
-    description: "The server group, by the name its servers line gives, whose servers a cover app's tunnel_host is reached through; empty: the first line's group"
+    description: "The server groups, by the names their servers lines give and comma-separated, such as b,a, whose servers a cover app's tunnel_host is reached through: whichever answers the probe fastest, or the first named's first server when none does; empty: the first line's group"
     services: [xray]
   ipv6:
     type: enum
@@ -269,7 +269,7 @@ images:
   # The relay-entry task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:1499202451890445516d30baea0433ce988fb83bbec49bc10295465adc936d18
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:44ffaf7b568670a24212732f48108762e7525fc67c81179ea6660cdd09f04c21
   # The own-site profile's site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:bb2f5a77714067c66ff6fa6a2f0872464116717d785f0738c433db09f66d9f8b

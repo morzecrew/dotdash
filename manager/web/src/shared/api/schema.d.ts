@@ -1771,7 +1771,7 @@ export interface components {
              */
             server_link?: "reality" | "xhttp-reality";
             /** Tunnel Group */
-            tunnel_group?: string | null;
+            tunnel_group?: string[] | null;
             /**
              * Spare
              * @default false
