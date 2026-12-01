@@ -14,6 +14,7 @@ one tag:
 | **[dotdash-relay](relay/index.md)** | a machine inside the restricted network | carries phones, clients and canaries on to their own server group while only some addresses get through |
 | **[dotdash-client](client/index.md)** | a Linux machine on the client side | a proxy port, the whole machine, or a whole LAN through dotdash |
 | **[dotdash-canary](canary/index.md)** | a machine inside the restricted network | connects as a device would, and alerts when it can't get through |
+| **[dotdash-manager](manager.md)** | your own machine, or a server or VM of yours | runs the network from a web UI: groups, devices, servers, relays and canaries |
 
 An [acme-dns server](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) for the [wildcard certificates](server/certificates.md),
 and stock cover apps for the sites, come from

@@ -43,7 +43,7 @@ jobs:
       - id: changes
         run: |
           set -euo pipefail
-          all="server relay client canary"
+          all="server relay client canary manager"
           # The merge commit's first parent is the base branch.
           names=$(git diff --name-only HEAD^1 HEAD | while read -r f; do
             case ${f} in

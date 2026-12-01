@@ -2,8 +2,9 @@
 
 [bundle-ci](https://github.com/morzecrew/bundle-ci) builds, signs and
 smoke-tests every pull request and push. A push to `main` publishes `:main`;
-a `vX.Y.Z` tag publishes all four bundles as `:X.Y.Z` and `:stable`, with a
-GitHub release. Each bundle carries signed build provenance:
+a `vX.Y.Z` tag publishes all five bundles as `:X.Y.Z` and `:stable`, with a
+GitHub release, and the manager's image, which its bundle pins. Each bundle
+carries signed build provenance:
 
 ```sh
 gh attestation verify oci://ghcr.io/morzecrew/dotdash/server:<version> --owner morzecrew
