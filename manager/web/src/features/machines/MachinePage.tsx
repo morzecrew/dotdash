@@ -26,6 +26,7 @@ import {en} from '@/shared/i18n/en'
 import {machineQuery, machinesQuery, type Machine, type Reading} from './api'
 import {CertDays, Chips, DocumentStatus, Fields, Hint, linkTone, PathChips, Row, StatusDot, TEXT} from './badges'
 import {healthWord, pollsEvery} from './health'
+import {MachineHistory} from './History'
 import {SettingsCard} from './MachineEdit'
 import {MachineActions} from './Tickets'
 
@@ -126,6 +127,14 @@ export function MachinePage({name}: {name: string}) {
                     />
                 )}
                 {m.kind === 'canary' && <CanarySection machine={m} />}
+                {(m.server || m.relay) && (
+                    <Section
+                        title={t.sections.history}
+                        wide
+                    >
+                        <MachineHistory machine={m} />
+                    </Section>
+                )}
                 <SettingsCard machine={m} />
             </div>
         </div>
