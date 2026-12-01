@@ -2116,6 +2116,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sharing-it-and-taking-someone-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sharing it, and taking someone off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-rebuilt-machine" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2568,6 +2579,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Lost access
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharing-it-and-taking-someone-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sharing it, and taking someone off
       </span>
     </span>
   </a>
@@ -3162,6 +3184,20 @@ and encrypted swap on its machine: unlocked, everything is in its memory.</p>
   manager. Without it, every machine needs a new authority, and devices lose
   their links.</li>
 </ul>
+<h2 id="sharing-it-and-taking-someone-off">Sharing it, and taking someone off<a class="headerlink" href="#sharing-it-and-taking-someone-off" title="Permanent link">&para;</a></h2>
+<p>The manager has one operator: whoever holds the passphrase and a login
+factor. To run it with someone else, give them the passphrase and a TOTP
+code once (a shared password-manager vault holds both), and have them enrol a
+passkey of their own under Settings, Login, from their own browser. Each
+passkey revokes on its own.</p>
+<p>To take someone off, revoke their passkey, turn TOTP off and enrol it again,
+make new recovery codes, then <strong>Change passphrase</strong> under Settings, Login. A
+new passphrase comes with a new master key, so a snapshot from before, which
+the old passphrase still opens, opens nothing sealed after it. The manager
+then restarts locked, ending every session, theirs too. What they saw while
+signed in stays seen: the bucket's credential is one to rotate, and the
+authority's signing key, which every machine pins, one only a new authority
+replaces.</p>
 <h2 id="a-rebuilt-machine">A rebuilt machine<a class="headerlink" href="#a-rebuilt-machine" title="Permanent link">&para;</a></h2>
 <p>A machine installed afresh has a new installation id, signing key and age
 identity; one brought back from its backup (<code>installation import</code>) keeps its
