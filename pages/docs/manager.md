@@ -55,7 +55,7 @@ passkeys refuse and the service answers with 421.
   on macOS and Windows runs containers in a VM, whose loopback isn't yours:
   there, run it with uv, below.
 - **Its data** is the `dotdash-manager_data` volume: `manager.key`,
-  `network.sealed` and `backups/`, sealed under the passphrase. Nothing outside
+  `network.sealed`, [`history.db`](#history) and `backups/`, sealed under the passphrase. Nothing outside
   them names a server, relay, bucket or device.
 - **To update**, `docker compose -f bundles/manager/compose/compose.yaml pull`,
   then `up -d` again. It starts locked, as every start does.
@@ -501,6 +501,32 @@ A server's page shows each of its
 [upstreams lines](server/upstreams.md#order-and-modes) by its tag, up with
 its last probe's time or down, and Topology how many of them are up. A
 backup line gone dead shows there before the first one fails.
+
+## History
+
+Each round of reading adds what it read to `history.db`, beside
+`network.sealed`: each canary's reading of each path and CDN, through or not
+and how long it took, once per reading; each server's upstream lines, up or
+down and their delay; each relay's legs to its servers (to the next relay,
+with `via`), live or not and their time; and whether each machine's own row
+is fresh.
+
+A server's or relay's page charts it over 24 hours or 7 days: the share of
+readings through each path, the latency through each, a server's upstream
+lines, and a relay's legs, with a gap where a leg was down. Latencies show
+by median, p90 or max, so a few slow requests stand out; **Table** shows the
+numbers.
+
+- **How long**: every round for 7 days, then each hour's count, mean,
+  median, p90 and max for 90 days. Older is dropped. Ten canaries reading
+  every minute keep a few MB a day.
+- **Sealed** under the master key, as `network.sealed` is: only when each
+  round ran is in clear, never a machine, an address or a number. It opens
+  once the manager is unlocked, and a new passphrase seals it again.
+- **One that doesn't open**, damaged or sealed by another manager, is set
+  aside as `history.db.unreadable-<time>` and a new one started: delete the
+  old one when you like. Snapshots and the recovery kit don't carry it, so a
+  restored manager starts its history anew.
 
 ## Backups and the recovery kit
 

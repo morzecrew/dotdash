@@ -8,7 +8,7 @@
 # nothing else. Docker Desktop on macOS and Windows runs containers in a VM,
 # whose loopback isn't the machine's: there, run it with uv instead.
 #
-# Its data (manager.key, network.sealed, backups/) is the data volume, sealed
+# Its data (manager.key, network.sealed, history.db, backups/) is the data volume, sealed
 # under the passphrase. Every start, Lock included (the process exits and
 # Compose starts it again), leaves it locked until the passphrase unlocks it
 # in the browser; the first prints its one-time setup code to the log:

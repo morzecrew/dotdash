@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
 
+- The manager keeps a history of what canaries, servers' upstream lines and relays' legs to their servers report, sealed under the passphrase: each round for 7 days, by the hour for 90. A server's or relay's page charts its paths, lines and legs over 24 h or 7 d.
+
 ### Fixed
 
 - A canary failed its health check, and so its install and every update, while any one of its targets was blocked, which is what a canary watches for. It passes now while any target gets through, naming the blocked ones, and `doctor` fails, as before, when none does.
