@@ -47,6 +47,19 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await expect(save).toBeHidden()
         await expect(page.getByText(/^age1/)).toBeVisible()
 
+        // Telegram alerts: the token is write-only, and dropping it turns them off. No Test: it would reach Telegram.
+        await page.getByRole('link', {name: 'Alerts', exact: true}).click()
+        await page.getByLabel('Bot token').fill(`123456:${'A'.repeat(35)}`)
+        await page.getByLabel('Chat', {exact: true}).fill('-100123')
+        await page.getByRole('button', {name: 'Save'}).click()
+        await expect(page.getByText('Alerts on', {exact: true}).first()).toBeVisible()
+        await page.reload()
+        await expect(page.getByLabel('Bot token')).toHaveValue('')
+        await expect(page.getByText('Kept. Paste a new one to replace it.')).toBeVisible()
+        await expect(page.getByLabel('Chat', {exact: true})).toHaveValue('-100123')
+        await page.getByRole('button', {name: 'Drop the token: no alerts'}).click()
+        await expect(page.getByRole('button', {name: 'Test'})).toBeDisabled()
+
         await page.getByRole('link', {name: 'Network', exact: true}).click()
         await page.getByLabel('Subscription URLs').click()
         await page.getByLabel('How often devices refresh subscriptions').fill('12')

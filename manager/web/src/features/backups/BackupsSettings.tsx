@@ -182,7 +182,7 @@ function MirrorCard() {
     )
 }
 
-function OutcomeLine({label, outcome}: {label: string; outcome: Schemas['Outcome'] | null | undefined}) {
+export function OutcomeLine({label, outcome}: {label: string; outcome: Schemas['Outcome'] | null | undefined}) {
     return (
         <div className='flex flex-wrap items-baseline gap-2 text-sm'>
             <span className='w-16 text-(--mz-text-dim)'>{label}</span>

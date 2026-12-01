@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
 
+- The manager sends Telegram alerts once a bot token and a chat are set under Settings, Alerts: one message per round, each change once, for a relay burnt or back, a path off, a machine down or refusing its document, a canary cut off, a certificate running out. Telegram sees machine names and verdicts alone.
+
 ### Changed
 
 - A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.

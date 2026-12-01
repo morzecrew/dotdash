@@ -29,13 +29,18 @@ alone and notifies sync.expired once (recordFetch, :573), and doctor's
 sync.authority warns (internal/lifecycle/ops/doctor.go:853). Only a new
 document that has already expired is refused (:325). So documents are valid
 for Settings.valid_days, 30 by default, and renewed every RENEW_AFTER.
+
+With a Telegram bot's token and a chat set, each round ends by sending what
+changed since the last alert (core.alerts) as one message, outside the lock.
+A message that fails is logged and kept for Settings, and the next round
+sends what still differs: never failing the round.
 """
 
 import asyncio
 import copy
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from forze.application.execution import ExecutionContext
@@ -43,14 +48,15 @@ from forze.application.execution.background import BackgroundLoopControl
 from forze.base.exceptions import exc
 
 from .. import Refused
+from ..adapters import telegram
 from ..adapters.morzer import Morzer
-from ..core import addresses, health, keys, traffic
+from ..core import addresses, alerts, health, keys, traffic
 from ..core.render import render
 from ..core.roster import Network
 from . import apply
 from .aggregate import Aggregate, Kept, Observed, Published
 from .apply import Sent, digest
-from .backups import Backups
+from .backups import Backups, Outcome
 from .vault import Vault
 
 log = logging.getLogger(__name__)
@@ -104,10 +110,27 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     return out, off, stands, split, hidden, said
 
 
+def alerting(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple | None:
+    """What a round alerts, under the lock: the token, the chat, the message
+    and the changes it says. With alerts off, none, and what was alerted is
+    forgotten, so turning them on says what is bad then."""
+    s, live = net.settings, net.live.roster
+    if not (s.telegram_token and s.telegram_chat):
+        o.alerts = {}
+        return None
+    alerts.mark(o.alerts, [], {m.name for m in live.machines}, now)
+    if not (changes := alerts.due(alerts.states(live, o, facts, o.alerts), o.alerts, now)):
+        return None
+    return s.telegram_token, s.telegram_chat, "\n".join([when(now), *alerts.lines(live, changes)]), changes
+
+
 class Observer:
     def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time,
-                 backups: Backups | None = None):
-        self.vault, self.morzer, self.clock, self.backups = vault, morzer, clock, backups
+                 backups: Backups | None = None, notify: Callable[..., Awaitable[None]] = telegram.send):
+        self.vault, self.morzer, self.clock, self.backups, self.notify = vault, morzer, clock, backups, notify
+        # The last alert sent, and the last that failed since: Settings shows them.
+        self.alert_sent: Outcome | None = None
+        self.alert_failed: Outcome | None = None
         self.control = BackgroundLoopControl(name="observe")
         # One round at a time: the loop's, and a refresh asked for meanwhile.
         self.round = asyncio.Lock()
@@ -182,9 +205,27 @@ class Observer:
                                    valid, now)
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
             o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
+            due = alerting(net, o, facts, now)
             net.observed = o
             await self.vault.save()
+        if due:
+            await self.alert(*due, now)
         return any(s.serial for s in sent)
+
+    async def alert(self, token: str, chat: str, text: str, changes: list[tuple], now: int) -> None:
+        """Sends the round's message, then marks its changes alerted. One
+        that fails marks nothing, so the next round tries again."""
+        try:
+            await self.notify(token, chat, text)
+        except telegram.Failed as e:
+            log.warning("alerts: not sent: %s", e)
+            self.alert_failed = Outcome(at=now, ok=False, said=str(e))
+            return
+        self.alert_sent, self.alert_failed = Outcome(at=now, ok=True, said=f"{len(changes)} change(s)"), None
+        async with self.vault.changes:
+            net = self.vault.network
+            alerts.mark(net.observed.alerts, changes, {m.name for m in net.live.roster.machines}, now)
+            await self.vault.save()
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
                    now: int) -> list[Sent]:
