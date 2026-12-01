@@ -124,7 +124,7 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		*) transports="$transports $(rand):$c" ;;
 		esac
 	done
-	paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' next=
+	paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' cdn_why='' next=
 	# shellcheck disable=SC2086 # one transport per word
 	for c in $(printf '%s\n' $transports | sort -n | cut -d: -f2-); do
 		[ -z "$next" ] || sleep $(($(rand) % 4))
@@ -154,18 +154,23 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		fi
 	done
 	# Each CDN, before the burst, which may freeze what follows it.
+	# A CDN that fails says why (cdn_why): no fetch got through (unreachable),
+	# or a download or an upload stopped partway (stalled, stalled_up).
 	for c in $cdns; do
-		port=${c#*=}
-		if up "$port" >/dev/null && { [ -z "$freeze_url" ] || ! frozen "$port" >/dev/null; } &&
-			{ [ -z "$freeze_up_url" ] || ! frozen_up "$port"; }; then ok=true; else ok=false; fi
+		port=${c#*=} ok=false why=
+		if ! up "$port" >/dev/null; then why=unreachable
+		elif [ -n "$freeze_url" ] && frozen "$port" >/dev/null; then why=stalled
+		elif [ -n "$freeze_up_url" ] && frozen_up "$port"; then why=stalled_up
+		else ok=true; fi
 		h=${c%=*}
 		cdn="${cdn:+$cdn, }\"${h#cdn:}\": $ok"
+		[ -z "$why" ] || cdn_why="${cdn_why:+$cdn_why, }\"${h#cdn:}\": \"$why\""
 	done
 	# REALITY with its ClientHello split into TLS records: getting through when
 	# REALITY itself doesn't is a block on the server's name.
 	if up "$split" >/dev/null; then reality_split=true; else reality_split=false; fi
-	printf "paths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\nreality_split=%s\n" \
-		"$paths" "$stalled" "$stalled_up" "$latency" "$udp" "$ipv6" "$cdn" "$reality_split" >"/tmp/$i"
+	printf "paths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\n" \
+		"$paths" "$stalled" "$stalled_up" "$latency" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" >"/tmp/$i"
 }
 
 # busybox wget checks no certificate: this asks only whether anything answers.
@@ -247,8 +252,8 @@ while read -r i key server address port pbk pin checks; do
 			else blocked_by='"tls"'; fi ;;
 		esac ;;
 	esac
-	objs="${objs:+$objs, }$(printf '"%s": {"server": %s, "address": %s, "public_key": %s, "paths": {%s}, "cdn": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "hysteria2_pin": %s}' \
-		"$key" "$(str "$server")" "$(str "$address")" "$(str "$pbk")" "$paths" "$cdn" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" \
+	objs="${objs:+$objs, }$(printf '"%s": {"server": %s, "address": %s, "public_key": %s, "paths": {%s}, "cdn": {%s}, "cdn_why": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "hysteria2_pin": %s}' \
+		"$key" "$(str "$server")" "$(str "$address")" "$(str "$pbk")" "$paths" "$cdn" "$cdn_why" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" \
 		"$stalled" "$stalled_up" "$latency" "$(str "$pin")")"
 done <<EOF
 $lines

@@ -158,6 +158,9 @@ def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
     assert (r.paths, r.latency_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
         {"reality": True, "xhttp": False}, {"reality": 412}, "sni", {"xhttp": 16384}, ["mkcp"], None)
     assert views.reading({"paths": "no", "stalled_up": "x"}).model_dump()["paths"] == {}
+    r = views.reading({"cdn": {"c.example": False, "d.example": False, "e.example": True},
+                       "cdn_why": {"c.example": "stalled_up", "d.example": "<b>made up</b>", "e.example": 1}})
+    assert r.cdn_why == {"c.example": "stalled_up"}, "a word it knows, of a CDN that failed"
     traffic = {"started": NOW, "devices": {"phone": 10, "laptop": 0, "relay-r1": 99, "x@a": 5}}
     assert views.counted(traffic, "started").model_dump() == {"devices": 2, "at": NOW}
     assert views.counted({"devices": {}}, "at") is None and views.counted(None, "at") is None

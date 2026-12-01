@@ -552,8 +552,11 @@ function TargetReading({target, reading: r}: {target: string; reading: Reading})
                     <Row label={f.cdn}>
                         {cdn.length > 0 && (
                             <Chips
-                                items={cdn.map(([name]) => name)}
-                                tone={(name) => (r.cdn?.[name] ? 'success' : 'danger')}
+                                items={cdn.map(([name]) => {
+                                    const why = r.cdn_why?.[name]
+                                    return why ? `${name}: ${t.cdnWhy[why]}` : name
+                                })}
+                                tone={(item) => (r.cdn?.[item.split(': ')[0] ?? item] ? 'success' : 'danger')}
                             />
                         )}
                     </Row>
