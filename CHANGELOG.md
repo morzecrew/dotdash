@@ -17,13 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A release a machine leaves staged gets an **Update to …** action on its page in the manager, a ticket that installs it with a backup first and rolls back if it fails.
 
+- The manager keeps a history of what canaries, servers' upstream lines and relays' legs to their servers report, sealed under the passphrase: each round for 7 days, by the hour for 90. A server's or relay's page charts its paths, lines and legs over 24 h or 7 d.
+
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
 
 ### Changed
 
 - A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
-
-- The manager keeps a history of what canaries, servers' upstream lines and relays' legs to their servers report, sealed under the passphrase: each round for 7 days, by the hour for 90. A server's or relay's page charts its paths, lines and legs over 24 h or 7 d.
 
 ### Fixed
 
