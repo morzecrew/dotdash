@@ -43,7 +43,13 @@ fetch() { # through this hook's REALITY client
 }
 counted() { # the client's device's bytes in the facts' counts
   local facts
-  facts=$(sudo morzer task run facts --output) || die "the facts task failed under device-traffic"
+  # The switch re-created the observatory service, whose volume starts
+  # empty: its first verdicts come 15 s after it starts.
+  for _ in $(seq 30); do
+    facts=$(sudo morzer task run facts --output) || die "the facts task failed under device-traffic"
+    jq -e '.upstreams["upstream-0"]' >/dev/null 2>&1 <<<"${facts}" && break
+    sleep 5
+  done
   jq -e '.domain and (.traffic.started | type == "number") and (.traffic.devices | type == "object")' \
     >/dev/null <<<"${facts}" || die "the facts carry no counts under device-traffic: ${facts}"
   # In Xray's namespace too, from the observatory service's volume.
