@@ -161,10 +161,11 @@ def get_network(request: Request) -> views.NetworkView:
 
 @router.put("/network")
 async def put_network(body: views.NetworkEdit, request: Request) -> views.NetworkView:
-    """The shared settings to the draft; auto_apply and valid_days at once."""
+    """The shared settings to the draft; auto_apply, valid_days and observe_every at once."""
     def change(net: Aggregate) -> bool:
         edited = draft.set_shared(net, body.model_dump(include=set(views.Shared.model_fields)))
-        settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days})
+        settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days,
+                                                   "observe_every": body.observe_every})
         edited, net.settings = edited or settings != net.settings, settings
         return edited
 

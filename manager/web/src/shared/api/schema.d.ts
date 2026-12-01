@@ -514,7 +514,7 @@ export interface paths {
         get: operations["get_network"];
         /**
          * Put Network
-         * @description The shared settings to the draft; auto_apply and valid_days at once.
+         * @description The shared settings to the draft; auto_apply, valid_days and observe_every at once.
          */
         put: operations["put_network"];
         post?: never;
@@ -1480,6 +1480,11 @@ export interface components {
             auto_apply: boolean;
             /** Valid Days */
             valid_days: number;
+            /**
+             * Observe Every
+             * @default 60
+             */
+            observe_every?: number;
         };
         /** NetworkView */
         NetworkView: {
@@ -1504,6 +1509,11 @@ export interface components {
             auto_apply: boolean;
             /** Valid Days */
             valid_days: number;
+            /**
+             * Observe Every
+             * @default 60
+             */
+            observe_every?: number;
             /** Target */
             target: string | null;
             /** Recovery */

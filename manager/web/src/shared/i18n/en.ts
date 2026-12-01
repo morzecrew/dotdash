@@ -427,6 +427,10 @@ export const en = {
         validDays: 'Documents valid for',
         validDaysHint: 'Days. Renewed long before they expire, while the manager runs unlocked.',
         days: 'days',
+        observeEvery: 'Read machines every',
+        observeEveryHint:
+            'Seconds between reads of every machine’s row and facts, 30 to 3600. Machines report each minute, so 60 shows a block a minute or two after it starts; each read is a few requests to the bucket per machine.',
+        seconds: 's',
         target: 'Bucket',
         noTarget: 'Not set up yet',
         revision: (n: number) => `Draft revision ${n}`,
