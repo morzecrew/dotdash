@@ -57,10 +57,18 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await page.keyboard.press('Escape')
         await expect(ticket).toBeHidden()
 
-        // A snapshot of all that, restored into a new manager on its setup screen.
+        // A mirror, which the snapshots go to as well.
         await page.goto(`${service.url}/settings/backups`)
+        await page.getByLabel('Mirror target').fill(`file://${service.data}/mirror`)
+        await page.getByRole('button', {name: 'Save', exact: true}).click()
+        await expect(page.getByText('Mirror saved').first()).toBeVisible()
+        await page.getByRole('button', {name: 'Test'}).click()
+        await expect(page.getByText(`file://${service.data}/mirror answers to the manager's credential`)).toBeVisible()
+
+        // A snapshot of all that, restored into a new manager on its setup screen.
         await page.getByRole('button', {name: 'Take a snapshot'}).click()
         await expect(page.getByText('Snapshot taken').first()).toBeVisible()
+        await expect(page.getByText(/^kept snapshot-\S+ in the mirror$/)).toBeVisible()
         const backups = join(service.data, 'backups')
         const snapshot = join(backups, readdirSync(backups).sort().at(-1) ?? '')
 

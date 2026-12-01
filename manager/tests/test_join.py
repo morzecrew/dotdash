@@ -56,12 +56,13 @@ def test_what_each_kind_needs():
     assert "dotdash-canary secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
 
 
-def stand_in(tmp_path, listing: str = "") -> None:
-    """A morzer that logs its calls without --product, says its row, and
-    lists the backup targets in listing."""
+def stand_in(tmp_path, listing: str = "", refuse: str = "") -> None:
+    """A morzer that logs its calls without --product, says its row, lists
+    the backup targets in listing, and fails a call starting with refuse."""
     (tmp_path / "morzer").write_text(
         f'#!/bin/sh\n[ "$1" != --product ] || shift 2\necho "$*" >>{tmp_path / "calls"}\n'
         + (f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n' if listing else "")
+        + (f'case "$*" in "{refuse}"*) exit 1;; esac\n' if refuse else "")
         + '[ "$1 $2" != "fleet publish" ] || [ "${3:-}" != --dry-run ] || '
         'echo \'{"data": {"row": {"installation_id": "inst_7", "signing_key": "RW7="}}}\'\n')
     (tmp_path / "morzer").chmod(0o755)
@@ -100,6 +101,39 @@ def test_backups_go_under_the_machines_own_prefix_and_the_root_target_goes(tmp_p
     listing.write_text(json.dumps({"data": [{"url": "s3://b/net/backups/r1", "reachable": True}]}, indent=2))
     run()
     assert targets() == [], "run again, it adds nor removes anything"
+
+
+def test_the_mirror_is_a_second_backup_target_added_once_and_never_in_the_way(tmp_path):
+    """Under the same prefix, with a credential secret of its own, so the
+    first's stays; sync stays on the first. A mirror that doesn't answer is
+    said, and the machine joins all the same."""
+    log, listing = tmp_path / "calls", tmp_path / "targets"
+    stand_in(tmp_path, str(listing))
+    s = make(site="site.example", entry_host="203.0.113.7", credentials="secret: first\n", mirror="s3://m/net",
+             mirror_credentials="secret: second\n").replace("/etc/dotdash-relay", str(tmp_path))
+    assert "secret set sync_target <<'DOTDASH_END'\nsecret: first\n" in s
+    assert "secret set backup_mirror <<'DOTDASH_END'\nsecret: second\n" in s
+    assert "sync.target=s3://b/net/backups/r1 " in s and "sync.target=s3://m" not in s
+    run = lambda: subprocess.run(["sh"], input=s, capture_output=True, text=True,
+                                 env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    targets = lambda: [c for c in log.read_text().splitlines() if c.startswith("backup target ") and "list" not in c]
+
+    listing.write_text(json.dumps({"data": [{"url": "s3://b/net/backups/r1"}]}))
+    run()
+    assert targets() == ["backup target add s3://m/net/backups/r1 --credentials backup_mirror"]
+
+    log.unlink()
+    listing.write_text(json.dumps({"data": [{"url": "s3://b/net/backups/r1"}, {"url": "s3://m/net/backups/r1"}]}))
+    run()
+    assert targets() == [], "run again, it adds it once"
+
+    stand_in(tmp_path, str(listing), refuse="backup target add s3://m/")
+    listing.write_text(json.dumps({"data": [{"url": "s3://b/net/backups/r1"}]}))
+    r = run()
+    assert "the mirror s3://m/net/backups/r1 did not answer" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+    assert "backup_mirror" not in make(site="site.example", entry_host="203.0.113.7"), "no mirror, no second target"
+    assert join.unmirror("r1", "relay", "s3://m/net") == \
+        "sudo morzer --product dotdash-relay backup target remove s3://m/net/backups/r1"
 
 
 def test_the_script_prints_the_row_it_published(tmp_path):

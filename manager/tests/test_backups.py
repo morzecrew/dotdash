@@ -160,6 +160,28 @@ def test_a_bucket_that_refuses_skips_and_says_so_while_here_keeps_it(tmp_path):
     assert b.bucket.said == "skipped: no bucket set up yet"
 
 
+def test_a_snapshot_goes_to_the_mirror_too_whose_refusal_is_said_alone(tmp_path):
+    v = setup_vault(tmp_path, network(f"file://{tmp_path}/bucket"))
+    net = v.network
+    net.settings = net.settings.model_copy(update={"mirror": f"file://{tmp_path}/mirror"})
+    b = Backups(v, tmp_path)
+    asyncio.run(b.snapshot("asked"))
+    name = b.files()[0].name
+    assert (tmp_path / "mirror/backups/manager" / name).is_file() and (tmp_path / "bucket/backups/manager" / name).is_file()
+    assert (b.bucket.said, b.mirror.said) == (f"kept {name} in the bucket", f"kept {name} in the mirror")
+
+    def keep(target, credentials, name, data, count, where):
+        if where == "the mirror":
+            raise bucket.Failed("not kept in the mirror under backups/manager/: PUT refused: AccessDenied (HTTP 403)")
+        return "kept"
+    b.keep = keep
+    asyncio.run(b.snapshot("asked"))
+    assert b.local.ok and b.bucket.ok and not b.mirror.ok and b.mirror.said.startswith("skipped: not kept in the mirror")
+    net.settings = net.settings.model_copy(update={"mirror": None})
+    asyncio.run(b.snapshot("asked"))
+    assert b.mirror is None
+
+
 def restore(path, passphrase: str, snap: Snapshot) -> Vault:
     async def main():
         kms = LockableKms()

@@ -10,7 +10,9 @@ after each publish (the operator's or auto-apply's) and daily, and kept:
 - locally, in backups/ in the data directory, the newest KEEP;
 - in the bucket, under backups/manager/ on the target, the newest KEEP, when
   the manager's credential can write there; when it can't, the snapshot is
-  kept locally all the same, and the status says why the bucket's isn't.
+  kept locally all the same, and the status says why the bucket's isn't;
+- in the mirror, where there is one, likewise and on its own: one that
+  refuses is said, and changes nothing of the others.
 
 Restore (the setup screen's) takes a snapshot and its passphrase, or a kit
 decrypted offline (`age -d -i <identity>`, or `jq -r .kit <snapshot> | age -d
@@ -62,9 +64,10 @@ class Backups:
     def __init__(self, vault: Vault, data: Path, keep: Callable[..., str] = bucket.keep,
                  clock: Callable[[], float] = time.time):
         self.vault, self.dir, self.keep, self.clock = vault, data / "backups", keep, clock
-        # How the last snapshot went, here and in the bucket.
+        # How the last snapshot went, here, in the bucket and in the mirror.
         self.local: Outcome | None = None
         self.bucket: Outcome | None = None
+        self.mirror: Outcome | None = None
 
     def files(self) -> list[Path]:
         """The snapshots kept here, newest first."""
@@ -82,6 +85,7 @@ class Backups:
             net = self.vault.network
             key, sealed = self.vault.key.read_bytes(), self.vault.sealed.read_bytes()
             recipient, authority = net.settings.recovery, net.authority
+            mirror = net.settings.mirror, net.settings.mirror_credentials
             plain = json.dumps(net.dump()).encode() if recipient else None
         kit, more = None, "" if recipient else "; no recovery kit in it: none is set up"
         if plain:
@@ -102,12 +106,16 @@ class Backups:
             self.local = Outcome(at=now, ok=False, said=f"not kept in {self.dir}: {e.strerror}")
         if authority is None or authority.target is None:
             self.bucket = Outcome(at=now, ok=False, said="skipped: no bucket set up yet")
-            return
+        else:
+            self.bucket = await self.put(now, name, data, authority.target, authority.credentials, "the bucket")
+        self.mirror = await self.put(now, name, data, *mirror, "the mirror") if mirror[0] else None
+
+    async def put(self, now: int, name: str, data: bytes, target: str, credentials: str | None, where: str) -> Outcome:
         try:
-            said = await asyncio.to_thread(self.keep, authority.target, authority.credentials, name, data, KEEP)
-            self.bucket = Outcome(at=now, ok=True, said=said)
+            said = await asyncio.to_thread(self.keep, target, credentials, name, data, KEEP, where)
+            return Outcome(at=now, ok=True, said=said)
         except bucket.Failed as e:
-            self.bucket = Outcome(at=now, ok=False, said=f"skipped: {e}")
+            return Outcome(at=now, ok=False, said=f"skipped: {e}")
 
     async def recovery_kit(self, recipient: str | None, generate: bool) -> tuple[str, str | None, str]:
         """A recovery kit of the network as it is now, made to recipient, or

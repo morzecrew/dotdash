@@ -99,6 +99,14 @@ class Settings(Model):
     # The recovery kit's age recipient, whose identity the operator keeps
     # offline. Publish waits for one; every snapshot carries a kit made to it.
     recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None
+    # A second target, at another provider or in another jurisdiction, that
+    # every machine's backups (a second backup target, under the same
+    # backups/<name>/) and the manager's snapshots also go to: one bucket
+    # lost loses none of them. Documents stay on the first, where alone the
+    # manager reads facts. Its credential document (morzer's) goes into every
+    # machine's script, and no read endpoint returns it.
+    mirror: Annotated[str, Field(pattern=r"^[a-z0-9]+://\S+$", max_length=1024)] | None = None
+    mirror_credentials: str | None = None
 
 
 class Kept(Model):

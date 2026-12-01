@@ -26,7 +26,7 @@ die() {
 # The image the workflow's image job built, which it loaded into the rig.
 image=${MANAGER_IMAGE:-dotdash-manager:ci}
 base=http://localhost:8470 jar=/rig/manager.cookies
-mkdir -p /rig/state /rig/manager-data
+mkdir -p /rig/state /rig/mirror /rig/manager-data
 # Two products here: every morzer command names its own.
 server=(sudo morzer --product dotdash) relay=(sudo morzer --product dotdash-relay)
 on() { # <server|relay> <morzer args...>
@@ -61,7 +61,7 @@ echo "e2e: the relay r1 runs by hand beside it, in the server's relays, the serv
 
 # As the bundle runs it, but as root: the server's morzer, root, made the target.
 sudo docker run -d --name manager --network host --read-only --tmpfs /tmp --user 0:0 \
-	-v /rig/manager-data:/data -v /rig/state:/rig/state "${image}" >/dev/null || die "could not start the service"
+	-v /rig/manager-data:/data -v /rig/state:/rig/state -v /rig/mirror:/rig/mirror "${image}" >/dev/null || die "could not start the service"
 # The code is printed before uvicorn listens: wait for both.
 code=
 for _ in $(seq 120); do
@@ -108,8 +108,10 @@ call POST /api/setup "$(jq -nc --arg code "${code}" '{code: $code, passphrase: "
 call POST /api/recovery-kit '{"generate": true}' >/dev/null
 call PUT /api/network/bucket '{"target": "file:///rig/state"}' >/dev/null
 call POST /api/network/bucket/test | jq -e .ok >/dev/null || die "the bucket's test failed"
+call PUT /api/network/mirror '{"target": "file:///rig/mirror"}' >/dev/null
+call POST /api/network/mirror/test | jq -e .ok >/dev/null || die "the mirror's test failed"
 authority=$(call POST /api/network/authority '{}' | jq -r .public_key)
-echo "e2e: set up, with a recovery kit, the bucket and the authority ${authority}"
+echo "e2e: set up, with a recovery kit, the bucket, a mirror and the authority ${authority}"
 
 # Relays first: the server's relays come from their facts.
 take_over() { # <name> <kind>
@@ -126,6 +128,12 @@ take_over a server
 for m in server relay; do
 	[ "$(on "${m}" config get sync.authority)" = "${authority}" ] || die "the ${m} does not follow the authority"
 done
+# The mirror, each machine's second backup target under its own prefix.
+for m in server:a relay:r1; do
+	targets=$(on "${m%%:*}" backup target list --json)
+	grep -qF "\"file:///rig/mirror/backups/${m#*:}\"" <<<"${targets}" ||
+		die "the ${m%%:*} does not back up to the mirror: ${targets}"
+done
 
 call POST /api/observe >/dev/null
 preview=$(call GET /api/apply)
@@ -139,6 +147,8 @@ jq -e '.blocked == [] and ([.machines[] | [.name, .state, .against]] == [["a", "
 echo "e2e: Apply shows the relay's first document changing nothing, the server's only the relays parameter, with its reason"
 
 publish
+call GET /api/backups | jq -e '.last_bucket.ok and .last_mirror.ok' >/dev/null ||
+	die "Publish's snapshot did not reach the bucket and the mirror: $(call GET /api/backups)"
 # Each grep reads what a variable holds: a grep -q or -m1 that stops early in a
 # pipe from morzer would fail the pipe (pipefail) once the output outgrows it.
 links=$("${server[@]}" task run client-config --output -- --full)

@@ -134,7 +134,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
 
     from dotdash_manager.adapters.morzer import Authority
     from dotdash_manager.app import draft
-    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published, Reported
+    from dotdash_manager.app.aggregate import Copy, Kept, Observed, Published, Reported, Settings
     from dotdash_manager.app.login import Factors, Totp
     from dotdash_manager.core.roster import loads
 
@@ -143,6 +143,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     facts = {**FACTS, "r1": {**FACTS["r1"], "facts": {**FACTS["r1"]["facts"], "hysteria2": {"port": 443, "key": "f" * 64}}}}
     net = Aggregate(authority=Authority(target="file:///t", credentials="secret: manager-cred", key="RWRTsecretkey",
                                         identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
+                    settings=Settings(mirror="file:///m", mirror_credentials="secret: mirror-cred"),
                     observed=Observed(facts={n: Kept(**k) for n, k in facts.items()}, health=HEALTH,
                                       published={"a": Published(id="inst_A", serial=1, at=0, expires_at=1, digest="d",
                                                                 document={"secrets": {"vless_seed": "doc-secret"}})},
@@ -154,7 +155,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.renew_device(net, "phone@a")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
-               "held-host", "held-key", "held-id",
+               "mirror-cred", "held-host", "held-key", "held-id",
                "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]

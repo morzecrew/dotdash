@@ -608,12 +608,27 @@ export const en = {
     backups: {
         snapshots: 'Snapshots',
         snapshotsDescription:
-            'The sealed store, after each publish and daily: here, the newest 30, and in the bucket under backups/manager/. Each opens with the passphrase as it was then.',
+            'The sealed store, after each publish and daily: here, the newest 30, and in the bucket (and the mirror) under backups/manager/. Each opens with the passphrase as it was then.',
         take: 'Take a snapshot',
         taken: 'Snapshot taken',
         here: 'Here',
         bucket: 'Bucket',
         never: 'None yet',
+        mirror: 'Mirror',
+        mirrorDescription:
+            'A second bucket, at another provider or in another jurisdiction: every machine’s backups and these snapshots go there too, under the same prefixes. Documents stay on the first bucket, where alone the manager reads facts.',
+        mirrorTarget: 'Mirror target',
+        mirrorPlaceholder: 's3://dotdash-mirror/net',
+        mirrorCredential: 'The mirror’s credential document',
+        mirrorCredentialHint:
+            'morzer’s credential document for it. It goes into every machine’s script, so scope it to backups/. Empty: none.',
+        mirrorSaved: 'Mirror saved',
+        mirrorCleared: 'Mirror cleared',
+        clearMirror: 'Clear the mirror',
+        mirrorJoined:
+            'New machines take it in their script. One joined already takes it with Take over again, on its page: Apply now doesn’t.',
+        mirrorRemove:
+            'Each machine keeps the old mirror as a backup target until this runs on it; the backups there stay.',
         none: 'No snapshots here yet.',
         size: (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`,
         kit: 'Recovery kit',

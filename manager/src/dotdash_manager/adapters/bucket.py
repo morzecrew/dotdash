@@ -1,5 +1,6 @@
-"""The bucket, for the manager's own snapshots: under backups/manager/ on the
-target, beside each machine's backups/<name>/, the newest few kept.
+"""The bucket, and the mirror where there is one, for the manager's own
+snapshots: under backups/manager/ on each target, beside each machine's
+backups/<name>/, the newest few kept.
 
 morzer carries documents and facts, but has no command that puts a file of
 the manager's on the target, so this reaches the target itself, with the
@@ -138,18 +139,19 @@ def store(target: str, credentials: str | None) -> S3 | Directory:
     raise Failed(f"a {u.scheme}:// target takes no manager snapshots yet: only s3:// and file:// do")
 
 
-def keep(target: str, credentials: str | None, name: str, data: bytes, count: int) -> str:
-    """Puts data as name under backups/manager/ on the target, then deletes
-    all but the newest count of the snapshots there (their names sort by
-    time). Returns what to say; Failed when data didn't go."""
+def keep(target: str, credentials: str | None, name: str, data: bytes, count: int, where: str = "the bucket") -> str:
+    """Puts data as name under backups/manager/ on the target (where: the
+    bucket or the mirror), then deletes all but the newest count of the
+    snapshots there (their names sort by time). Returns what to say; Failed
+    when data didn't go."""
     s = store(target, credentials)
     try:
         s.put(name, data)
     except Failed as e:
-        raise Failed(f"not kept in the bucket under {PREFIX}: {e}; the manager's credential needs to write there") from None
+        raise Failed(f"not kept in {where} under {PREFIX}: {e}; the manager's credential needs to write there") from None
     try:
         for old in sorted((n for n in s.list() if n.startswith("snapshot-")), reverse=True)[count:]:
             s.delete(old)
     except Failed as e:
-        return f"kept {name} in the bucket, but the older ones were not pruned: {e}"
-    return f"kept {name} in the bucket"
+        return f"kept {name} in {where}, but the older ones were not pruned: {e}"
+    return f"kept {name} in {where}"
