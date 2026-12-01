@@ -57,7 +57,7 @@ str() {
 	case $1 in *[[:cntrl:]]*) echo "facts: a value holds a control character" >&2; exit 1 ;; esac
 	printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"
 }
-fresh=$((5 * ${CHECK_INTERVAL:-60}))
+fresh=$((5 * ${CHECK_INTERVAL:-300}))
 [ "$fresh" -ge 600 ] || fresh=600
 now=$(date +%s)
 

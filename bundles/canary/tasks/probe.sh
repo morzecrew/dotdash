@@ -2,7 +2,7 @@
 # The canary's checks of every target it checks, round after round, in the
 # probe service, for the facts task (facts.sh): it reads the latest of each
 # from the probe volume in a moment, rather than running them for a minute.
-# A round starts every check_interval seconds (60), or once the last one
+# A round starts every check_interval seconds (300), or once the last one
 # ends, when that ran longer, with the targets secret read again: targets
 # four at a time, each one's transports in a random order with up to 3
 # seconds between them, so no two rounds look alike on the wire. A round with
@@ -12,7 +12,7 @@
 # A path is up when a fetch of probe_url through it succeeds in up to three
 # tries, as hooks/healthy checks, and the freeze checks did not find it
 # frozen. Those cost far more, so they run on a target's paths that are up
-# every freeze_interval seconds (600), and in its first round. A network's
+# every freeze_interval seconds (3600), and in its first round. A network's
 # DPI may freeze a connection to a hosting address abroad after its first
 # 16-20 KB, leaving it open and silent; probe_url's fetch is too small to
 # reach that, so a frozen path would still read as up. freeze_url is past it
@@ -48,8 +48,8 @@
 # or the targets changing, starts every reading over.
 set -uf
 : "${PROBE_URL:?}"
-every=${CHECK_INTERVAL:-60}
-freeze_every=${FREEZE_INTERVAL:-600}
+every=${CHECK_INTERVAL:-300}
+freeze_every=${FREEZE_INTERVAL:-3600}
 freeze_url=${FREEZE_URL:-none}
 [ "$freeze_url" != none ] || freeze_url=
 case $freeze_url in '' | http://* | https://*) ;; *) echo "freeze_url must be http:// or https://, not '$freeze_url'" >&2; exit 2 ;; esac

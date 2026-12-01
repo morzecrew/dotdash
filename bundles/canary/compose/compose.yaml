@@ -72,8 +72,8 @@ services:
       options: {max-size: 10m, max-file: "3"}
     environment:
       PROBE_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
-      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-60}
-      FREEZE_INTERVAL: ${DOTDASH_CANARY_PARAM_FREEZE_INTERVAL:-600}
+      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-300}
+      FREEZE_INTERVAL: ${DOTDASH_CANARY_PARAM_FREEZE_INTERVAL:-3600}
       # An IPv6-only address fetched through each transport; none for none.
       IPV6_URL: ${DOTDASH_CANARY_PARAM_IPV6_URL:-none}
       # Fetched without dotdash, each round.
@@ -115,7 +115,7 @@ services:
       PROBE_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
       DOWNLOAD_URL: ${DOTDASH_CANARY_PARAM_DOWNLOAD_URL:-https://speed.cloudflare.com/__down?bytes=1000000}
       # For how long facts takes a reading as current.
-      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-60}
+      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-300}
     volumes:
       - ${DOTDASH_CANARY_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - probe:/probe:ro

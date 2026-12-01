@@ -77,13 +77,13 @@ parameters:
     services: [canary]
   check_interval:
     type: int
-    default: 60
-    description: "Seconds from the start of one round of the probe's checks to the next: probe_url, udp_target and ipv6_url through each transport of each target, the split hello, each CDN and control_url. A target with REALITY and one more transport costs about 50 KB a round; raise it on a metered line"
+    default: 300
+    description: "Seconds from the start of one round of the probe's checks to the next: probe_url, udp_target and ipv6_url through each transport of each target, the split hello, each CDN and control_url. About 50 KB a round for a target on REALITY and one more transport; 60 on an unmetered line reports blocks five times sooner"
     services: [probe]
   freeze_interval:
     type: int
-    default: 600
-    description: "Seconds between a target's freeze checks (freeze_url, freeze_up_url) and burst, which cost about 150 KB a transport and 80 KB a burst; what they found holds meanwhile. Raise it on a metered line"
+    default: 3600
+    description: "Seconds between a target's freeze checks (freeze_url, freeze_up_url) and burst, about 150 KB a transport and 80 KB a burst; what they found holds meanwhile. 600 on an unmetered line"
     services: [probe]
   # No services: only the measure task reads it, when it runs.
   download_url:

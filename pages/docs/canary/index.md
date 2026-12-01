@@ -102,7 +102,7 @@ sudo morzer task run measure --output -- 50
 ```
 
 The `probe` service checks every target all the time, in rounds: one every
-`check_interval` seconds (60), or as soon as the last one ends if it ran
+`check_interval` seconds (300), or as soon as the last one ends if it ran
 longer, four targets at a time, each one's transports in a random order with
 up to 3 seconds between them. `facts`, what a [manager](#with-the-manager)
 reads, checks nothing itself. It gives the probe's latest reading of each
@@ -119,7 +119,7 @@ freeze a connection to a hosting address abroad after its first 16-20 KB,
 leaving it open and silent, and a fetch that small never reaches the mark.
 So the probe also downloads `freeze_url` (64 KB) through each transport that
 got through. These freeze checks cost far more than a round, so they run
-every `freeze_interval` seconds (600), and in the probe's first round; what
+every `freeze_interval` seconds (3600), and in the probe's first round; what
 they found holds for the rounds between. A download that stops partway, with
 no byte for 8 seconds, cut, or not done in 40 seconds, twice running, counts
 the transport as not getting through, and `facts` gives the bytes it got
@@ -202,14 +202,14 @@ hello. Each CDN adds about 20 KB, and `ipv6_url` another fetch per
 transport. The freeze checks cost about 150 KB per transport, and the burst
 about 80 KB.
 
-At the defaults that target costs about 3 MB an hour in rounds and 2.5 MB in
-freeze checks, some 4 GB a month. On a metered line, raise both:
-`check_interval=300` and `freeze_interval=3600` bring it to about 1 MB an
-hour, and a block takes five times as long to reach the manager, which waits
-for a few readings in a row:
+At the defaults, made for a metered line, that target costs about 1 MB an
+hour, some 0.7 GB a month, and a block reaches the manager, which waits for
+a few readings in a row, within about 15 minutes. On an unmetered line,
+`check_interval=60` and `freeze_interval=600` report it five times sooner,
+at about 5.5 MB an hour, some 4 GB a month:
 
 ```sh
-sudo morzer config set check_interval=300 freeze_interval=3600
+sudo morzer config set check_interval=60 freeze_interval=600
 ```
 
 ### A relay's CDNs
@@ -273,8 +273,8 @@ in the canary's settings, so a relay it loses leaves those devices alone.
 | Parameter | Default | |
 | --- | --- | --- |
 | `probe_url` | `https://www.gstatic.com/generate_204` | what each check fetches through dotdash; any 2xx is healthy |
-| `check_interval` | `60` | seconds from the start of one round of the probe's checks to the next ([what they cost](#what-the-checks-cost)) |
-| `freeze_interval` | `600` | seconds between a target's freeze checks and burst; what they found holds meanwhile |
+| `check_interval` | `300` | seconds from the start of one round of the probe's checks to the next ([what they cost](#what-the-checks-cost)) |
+| `freeze_interval` | `3600` | seconds between a target's freeze checks and burst; what they found holds meanwhile |
 | `download_url` | `https://speed.cloudflare.com/__down?bytes=1000000` | what `measure` downloads for its Mbit/s, `http://` or `https://`; `none` skips the downloads |
 | `control_url` | `none` | sites this canary's network reaches without dotdash, comma-separated, which the probe fetches directly each round; `none` for no such check |
 | `freeze_url` | `https://speed.cloudflare.com/__down?bytes=65536` | what the freeze checks download through each transport after `probe_url`, past the 16-20 KB a freeze lets through, `http://` or `https://`; `none` skips it |
