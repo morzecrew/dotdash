@@ -32,7 +32,17 @@ import {
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {ChevronDown, CircleCheck, Copy, Download, LogOut, RefreshCw, Terminal, Trash2} from 'lucide-react'
+import {
+    ArrowUpCircle,
+    ChevronDown,
+    CircleCheck,
+    Copy,
+    Download,
+    LogOut,
+    RefreshCw,
+    Terminal,
+    Trash2,
+} from 'lucide-react'
 import {useEffect, useId, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
@@ -126,7 +136,8 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         refetchInterval: 3000,
         retry: false,
     }).data
-    const done = settled(issued.action, machine)
+    // An update is done once its script says so: the row shows the release at the manager's next round.
+    const done = issued.action === 'update' ? state === 'done' : settled(issued.action, machine)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
     }, [done, queryClient])
@@ -209,20 +220,28 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                         {done ? (
                             <>
                                 <CircleCheck className='size-4 text-(--mz-success-text)' />
-                                {issued.action === 'release' ? t.released : t.joined}
+                                {issued.action === 'release'
+                                    ? t.released
+                                    : issued.action === 'update'
+                                      ? (ticket?.said ?? t.updated)
+                                      : t.joined}
                             </>
                         ) : (
                             <>
                                 <Spinner label={null} />
                                 <span className='text-(--mz-text-dim)'>
-                                    {issued.action === 'release' ? t.waitingRelease : t.waiting}
+                                    {issued.action === 'release'
+                                        ? t.waitingRelease
+                                        : issued.action === 'update'
+                                          ? t.waitingUpdate
+                                          : t.waiting}
                                 </span>
                             </>
                         )}
                     </div>
                 )}
                 <DialogFooter>
-                    {done && issued.action !== 'release' && (
+                    {done && issued.action !== 'release' && issued.action !== 'update' && (
                         <Button asChild>
                             <Link to='/apply'>{t.openApply}</Link>
                         </Button>
@@ -417,7 +436,7 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'release' | 'sync' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove'
 
 /**
  * A machine's actions, each behind a dialog that says what it does: install (the only one that asks for a domain
@@ -432,6 +451,9 @@ export function MachineActions({machine}: {machine: Machine}) {
         make.mutate({name: machine.name, body}, {onSuccess: () => setOpen(null), onError: notifyError})
     const shut = (o: boolean) => !o && setOpen(null)
     const client = machine.kind === 'client'
+    // The release its channel staged and its update timer left: one that doesn't install by itself.
+    const staged =
+        machine.joined && !client && machine.staged && machine.staged !== machine.release ? machine.staged : null
     return (
         <>
             {!machine.joined && !client && (
@@ -458,6 +480,12 @@ export function MachineActions({machine}: {machine: Machine}) {
                         <DropdownMenuItem onSelect={() => setOpen('takeover')}>
                             <Download />
                             {m.takeOverAgain}…
+                        </DropdownMenuItem>
+                    )}
+                    {staged && (
+                        <DropdownMenuItem onSelect={() => setOpen('update')}>
+                            <ArrowUpCircle />
+                            {m.updateTo(staged)}…
                         </DropdownMenuItem>
                     )}
                     {machine.joined && (
@@ -502,6 +530,15 @@ export function MachineActions({machine}: {machine: Machine}) {
                 action={m.makeTicket}
                 tone='primary'
                 onConfirm={() => ticket({action: 'takeover'})}
+            />
+            <Ask
+                open={open === 'update'}
+                onOpenChange={shut}
+                title={m.updateTitle(machine.name, staged ?? '')}
+                description={m.updateDescription}
+                action={m.makeTicket}
+                tone='primary'
+                onConfirm={() => staged && ticket({action: 'update', version: staged})}
             />
             <Ask
                 open={open === 'release'}

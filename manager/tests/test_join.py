@@ -87,6 +87,30 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     assert "secret recipients add age1me --kind recovery" in calls
     assert calls[0].startswith("config set sync.target=s3://b/net/backups/r1 ") and calls[-2:] == ["fleet publish", "fleet publish --dry-run --json"]
     assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+    assert "config set update.check=true update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable " \
+           "update.schedule=*-*-* 04:00:00 UTC" in calls and "config set update.auto_apply=true" in calls
+    assert "config set fleet.schedule=*-*-* *:*:00 sync.interval=2m" in calls, "it reports each minute"
+
+
+def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(tmp_path):
+    """auto_apply needs a signature required, which a machine installed from
+    a file may not: it says so and joins all the same."""
+    stand_in(tmp_path, refuse="config set update.auto_apply")
+    r = subprocess.run(["sh"], input=make(site="site.example", entry_host="203.0.113.7"), capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    assert "unattended updates stay off" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+
+
+def test_an_update_installs_the_staged_release_and_says_so_on_stdout(tmp_path):
+    stand_in(tmp_path)
+    s = join.update("r1", "relay", "0.25.0")
+    subprocess.run(["sh", "-n"], input=s, text=True, check=True)
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[:2] == ["update --stage", "update --to 0.25.0"] and r.stdout == "dotdash-updated r1 0.25.0\n"
+    stand_in(tmp_path, refuse="update --to")
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"})
+    assert r.returncode != 0 and r.stdout == "", "a failed update prints no marker"
 
 
 def test_a_machine_morzer_has_no_installation_on_is_installed_whatever_a_failed_init_left(tmp_path):

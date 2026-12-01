@@ -80,8 +80,10 @@ class TicketRequest(BaseModel):
     server's group where its own name is none. install: a machine in the
     draft, installed, or joined where it is installed already: a server's
     domain and upstreams, a relay's domain (its own site's), or a site and
-    entry_host. release: a joined machine stops following the manager."""
-    action: Literal["takeover", "install", "release"]
+    entry_host. release: a joined machine stops following the manager.
+    update: a joined machine installs version, the release its channel
+    staged, for one its update timer doesn't install by itself."""
+    action: Literal["takeover", "install", "release", "update"]
     kind: Literal["server", "relay", "canary"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
     watches: Annotated[str, Field(max_length=32)] | None = None
@@ -92,6 +94,8 @@ class TicketRequest(BaseModel):
     upstreams: Annotated[str, Field(max_length=65536)] | None = None
     # Its own credential document for the target, kept with it once joined.
     credentials: Credential | None = None
+    # update: the release to install, as its fleet row's staged names it.
+    version: Annotated[str, Field(pattern=r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", max_length=64)] | None = None
 
 
 class TicketView(BaseModel):
@@ -130,8 +134,10 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
             raise exc.validation("A client machine is not taken over yet: it stays run by hand", code="manager.invalid")
     elif m is None:
         raise exc.not_found(f"No machine {name} in the draft: add it first", code="manager.no_machine")
-    elif body.action == "release" and not m.joined:
-        raise exc.conflict(f"{name} is not joined: there is nothing to release", code="manager.not_joined")
+    elif body.action in ("release", "update") and not m.joined:
+        raise exc.conflict(f"{name} is not joined: there is nothing to {body.action}", code="manager.not_joined")
+    elif body.action == "update" and not body.version:
+        raise exc.validation(f"Give the release to update {name} to", code="manager.invalid")
     else:
         kind = m.kind
     fields = body.model_dump(exclude={"action", "kind"})
@@ -141,11 +147,11 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
         script = tickets.script(net, name, kind, body.action, fields)
     except Refused as e:
         raise exc.conflict(str(e), code="manager.cannot_join") from None
-    warnings = [] if fields["credentials"] or body.action == "release" or not a.credentials else [
+    warnings = [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
         f"{name} has no credential of its own: the manager's goes into its script, and reaches every machine's "
         "objects in the bucket"]
     token, ttl = request.app.state.tickets.issue(name, body.action, kind, script,
-                                                 {k: fields[k] for k in ("group", "watches", "credentials")})
+                                                 {k: fields[k] for k in ("group", "watches", "credentials", "version")})
     url = f"http://{request.headers['host']}/api/t/{token}"
     return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
                               f"curl -sS --fail-with-body --data-binary @- {url}",

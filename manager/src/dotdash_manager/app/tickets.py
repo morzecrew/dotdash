@@ -159,6 +159,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
                              *mirror)
     if action == "release":
         return join.release(name, kind)
+    if action == "update":
+        return join.update(name, kind, fields["version"])
     doc = None
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
@@ -195,6 +197,12 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
     """A script's output into the draft: the machine taken over, joined or
     released. Under the network's lock. Returns what to say, for the terminal."""
     name = t.machine
+    if t.action == "update":
+        version = t.fields["version"]
+        if f"{join.UPDATED} {name} {version}" not in output.splitlines():
+            raise Refused(f"{name}'s update stopped before its last line: morzer said why above, and rolled back what it "
+                          "had begun. Fix that, and run it again with a new ticket")
+        return [f"{name}: updated to {version}. Its row says so at the manager's next round"]
     if t.action == "release":
         if f"{join.RELEASED} {name}" not in output.splitlines():
             raise Refused(f"{name}'s script stopped before its last line: it may still follow the manager. Fix what "

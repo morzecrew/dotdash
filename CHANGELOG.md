@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A machine's ticket has it report its row and facts every minute and fetch its document every 2 minutes, a canary every 5, and the manager reads every minute, which Settings, Network changes. A block shows a minute or two after it starts, not up to an hour after.
+
+- Machines update themselves: a ticket that installs or takes one over has it follow its bundle's `:stable` channel and install, at an hour by kind, each release that may install unattended, servers at 02:00 UTC, relays at 04:00 and canaries at 06:00. A machine joined before takes it with Take over again.
+
+- A release a machine leaves staged gets an **Update to …** action on its page in the manager, a ticket that installs it with a backup first and rolls back if it fails.
+
 - A canary checks its targets all the time, in a `probe` service: every minute, its freeze checks and burst every 10 (`check_interval`, `freeze_interval`). `facts` answers in seconds with each target's latest reading and when it began, `measured_at`. The canary page says what the checks cost on a metered line.
 
 - A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.
@@ -16,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
 
 ### Changed
+
+- A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
 
 - The manager counts a canary's reading once, by its `measured_at`, however often it is published, and a target the canary has not read yet neither for nor against it. Machines shows that target's chip plain, not red.
 
