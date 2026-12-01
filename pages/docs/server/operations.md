@@ -29,6 +29,10 @@ sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:sta
 sudo morzer config set update.auto_apply=true
 ```
 
+A machine joined or taken over by the [manager](../manager.md#updates) has
+these set by its ticket, at an hour by kind, so servers update before the
+relays and canaries.
+
 A machine installed before 0.20 follows the bundle's old name,
 `dotdash-server` (`dotdash-relay`, `dotdash-client`, `dotdash-canary`), where
 0.20 is the last release: it sees no later one until the `update.channel`

@@ -40,11 +40,14 @@ secrets:
 compatibility:
   # The manager this bundle is verified and rehearsed with.
   min_manager_version: "0.17.0"
-  # This release drops every dotdash_* value the ones before require for the
-  # targets secret, so going back is a restore of the pre-update backup, never
-  # morzer rollback. Any release updates to it: nothing carries over, and
-  # targets is set before the update, or the health check fails it.
-  rollback_safe: false
+  # 0.24.0 dropped every dotdash_* value the releases before it require for
+  # the targets secret, so a canary before it takes 0.24.0 by hand, targets
+  # set first, and going back past it is a restore of the pre-update backup.
+  # From 0.24.0 on, going back loses nothing, and an unattended update may
+  # install this release.
+  rollback_safe: true
+  # -0: a prerelease of 0.24.0 or later too, as CI's smoke-update installs from :main.
+  upgrade_from: ">=0.24.0-0"
   # No database, which an unattended update needs declared.
   database: none
 
