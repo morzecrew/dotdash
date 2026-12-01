@@ -16,8 +16,9 @@ keeps where it stands, as rotation = {phase, since, second}: phase "next" or
 but for the clock it is handed."""
 
 from .. import Refused
+from .health import readings
 from .keys import SHARED_KEYS, public_key
-from .roster import Network
+from .roster import Network, Server
 
 WINDOW = 7 * 86400
 KEYS = ("reality_key", "reality_short_id")
@@ -52,15 +53,17 @@ def start(state: dict, net: Network, now: int) -> str:
 
 def proven(net: Network, facts: dict, state: dict) -> dict[str, list[str]]:
     """The canaries watching each group's servers that got REALITY through on
-    its next key since start: facts naming it, a reading after start, reality up."""
+    its next key since start: a reading of a server naming it, after start,
+    reality up."""
     r = state["rotation"]
     out: dict[str, list[str]] = {}
-    for c in net.canary:
-        target, f = net.find(c.watches), facts.get(c.name)
-        nxt = r["second"].get(net.group_of(target)) if target.kind == "server" else None
-        if (nxt and f and f.get("public_key") == public_key(nxt["reality_key"]) and isinstance(f.get("checked_at"), int)
-                and f["checked_at"] >= r["since"] and (f.get("paths") or {}).get("reality") is True):
-            out.setdefault(net.group_of(target), []).append(c.name)
+    for c, key, f in readings(net, facts):
+        target, _, g = key.rpartition("@")
+        nxt = r["second"].get(g) if isinstance(net.find(target), Server) else None
+        if (nxt and f.get("public_key") == public_key(nxt["reality_key"]) and isinstance(f.get("checked_at"), int)
+                and f["checked_at"] >= r["since"] and (f.get("paths") or {}).get("reality") is True
+                and c not in out.get(g, [])):
+            out.setdefault(g, []).append(c)
     return out
 
 

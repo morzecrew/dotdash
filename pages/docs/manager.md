@@ -171,8 +171,9 @@ canaries: a server's `relays` come from its relays' facts, and its
   `relay_flags` give each relay its own `standby`, `off=` and `split`, and its
   `relays` the order devices' links come in. A second server of a group must
   hold the same keys and ids, or its takeover is refused.
-- **A canary** needs what it watches named in its ticket. Its id is kept, so
-  the servers go on letting it in; a device line with its id becomes
+- **A canary** of 0.24 or later needs what it watches named in its ticket.
+  The id of its first `targets` line is kept, in that machine's group, so the
+  servers there go on letting it in; a device line with its id becomes
   `canary-<name>`.
 - **Client machines** stay run by hand for now.
 
@@ -206,8 +207,11 @@ relay from devices' links.
     - **a relay**: a neighbour's site and the address devices reach it at, or
       a domain of its own site. It comes up idle under its name, with a nonce
       it makes, which its facts carry;
-    - **a canary**: nothing more, once what it watches has facts, as its first
-      document comes in its script.
+    - **a canary**: the servers and relays it watches. It checks each server
+      in its group, and each relay in every group it serves that has a
+      server, as that group's device, by an id of its own there. Its first
+      document, a `targets` line per target, comes in its script once one of
+      them has facts.
 4. **Apply**, then **Publish**.
 
 The script installs what the machine lacks (`scripts/bootstrap.sh`, on a fresh
@@ -270,15 +274,17 @@ facts and fleet row and judges what the canaries found. Then it:
 
 ## Burnt relays
 
-Before every fleet publish, about hourly, each canary reports whether each of
-its paths to the server or relay it watches gets through. When every canary
-watching a relay got through none of its paths three readings in a row, the
-manager takes every path of that relay off in the servers' `relay_flags`, and
-the relay out of their `pools`, and says so. It stays in their `relays`: out
-of them, the servers would no longer know its id, and its canaries could
-never get through it again. A reading counts only beside the newest of the
-other canaries watching the same relay within 90 minutes, so a canary gone
-quiet can't hold the relay up with an old success.
+Before every fleet publish, about hourly, each canary reports whether each
+path to each of its targets gets through: a server it watches, or a relay it
+watches in one group. A relay's readings are those of it in every group.
+When every canary's every reading of a relay got through none of its paths
+three readings in a row, the manager takes every path of that relay off in
+the servers' `relay_flags`, and the relay out of their `pools`, and says so.
+It stays in their `relays`: out of them, the servers would no longer know its
+id, and its canaries could never get through it again. A reading counts
+only beside the newest of the other canaries watching the same relay within
+90 minutes, so a canary gone quiet can't hold the relay up with an old
+success.
 
 Devices stop getting its links at their next subscription refresh. The relay
 keeps its own document and its canaries keep watching it, so a single reading
@@ -302,6 +308,14 @@ to fix it first.
   out would cut them off.
 - **A relay no canary watches is never judged.** Run canaries where devices
   are: [on a mobile line](canary/index.md#on-a-mobile-line).
+- **A group a relay reaches no server of says nothing of the relay.** While
+  its own facts don't say it reaches a group, its canaries' readings there
+  neither burn it nor take a path off; the verdicts say so. One group failing while another
+  gets through, with the relay saying it reaches both, is reported only: its
+  leg to that group's servers is down.
+- **A canary of an earlier release gets no document** from this manager, which
+  sends a `targets` secret it would refuse, and says to update it. Its readings
+  count meanwhile, as of its first target.
 - **A [CDN-only relay](server/cdn.md#the-cdns-origin-only) is judged by its
   CDNs alone**, which its canaries [check](canary/index.md#a-relays-cdns).
 

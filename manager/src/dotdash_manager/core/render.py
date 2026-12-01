@@ -160,6 +160,53 @@ def subscription_urls(net: Network, state: dict, facts: dict, device: str, lead:
     return server + [f"https://{site}/{token}" for site in sites]
 
 
+def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, group: str,
+                ready: list) -> tuple[str | None, list[str]]:
+    """A canary's canary/1 line for one target, a machine checked as one of
+    group's devices, and what to say: none while the machine has no facts, or
+    a server hasn't applied the keys. Each value as devices' links through it
+    carry it: a server's domain, port and its group's keys (between a
+    rotation's start and swap, the next REALITY key, which the canary proves
+    first); a relay's site, entry host and own keys."""
+    m, f = net.find(name), facts.get(name)
+    if not f or (m.kind == "server" and m not in ready):
+        return None, [f"{canary}: waits for {name}"]
+    keys, cid, say = state["keys"][group], state["ids"][f"canary-{canary}@{group}"], []
+    if m.kind == "server":
+        checks = rotate.canary_key(state, group) or keys
+        words = [f["domain"], f["domain"], f["https_port"], public_key(checks["reality_key"]), checks["reality_short_id"]]
+        tokens = {"xhttp": keys["xhttp_path"], "xr": f.get("xhttp_reality_port")}
+        kcp_seed, hy2, pin, key = keys["kcp_seed"], f.get("hysteria2_port"), f.get("hysteria2_pin"), keys["hysteria2_key"]
+    else:
+        words = [f["site"], f["entry_host"], 443, f["public_key"], f["short_id"]]
+        tokens = {"xhttp": f.get("own_site", {}).get("xhttp_path")}
+        kcp_seed, h = f.get("kcp", {}).get("seed"), f.get("hysteria2", {})
+        hy2, pin, key = h.get("port"), h.get("pin"), h.get("key")
+    if "kcp" in f:
+        k = f["kcp"]
+        tokens["kcp"] = f"{k['port']},{k['header']},{k.get('open', 'none')},{kcp_seed}"
+    # Hysteria2: the canary's password there, as its links carry it, derived
+    # under the group's hysteria2_key or a relay's own, never the key itself;
+    # through a relay whose facts carry none, one from before them, its id.
+    # And under hysteria2_cert=own the pin devices' links carry.
+    if hy2:
+        tokens["hy2"] = f"{hy2},{hysteria2_auth(key, cid) if key else cid},{pin or 'none'}"
+    # A relay's CDNs, each checked as devices' links through it go, on its CDN
+    # path: its cdn_hosts and its door's (origin_host), none on a server. Not
+    # one the roster gives a cdn_extra, whose settings the canary doesn't carry.
+    path, extra = f.get("cdn_path"), net.cdn_extra or {}
+    cdn = {"cdn": f.get("cdn_hosts", []) if path else [],
+           "door": [o for o in f.get("origin_host", "").split(",") if o] if path else []}
+    if skipped := [h for hs in cdn.values() for h in hs if h.split("/")[0] in extra]:
+        say.append(f"{canary}: checks none of {name}'s CDNs with a cdn_extra in the roster ({', '.join(skipped)}): "
+                   "it doesn't carry their settings")
+    tokens |= {k: ",".join(kept) for k, hs in cdn.items() if (kept := [h for h in hs if h not in skipped])}
+    if "cdn" in tokens or "door" in tokens:
+        tokens["cdnpath"] = path
+    return " ".join(["canary/1", f"{name}@{group}", *map(str, words), f["encryption"], cid,
+                     *(f"{k}={v}" for k, v in tokens.items() if v)]), say
+
+
 def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[str] = frozenset(),
            off: dict[str, set[str]] | None = None, stands: dict[str, str] | None = None,
            split: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
@@ -329,77 +376,22 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc.setdefault("unset", {})["parameters"] = ["tunnel_group"]
 
     for c in net.canary:
-        target = net.find(c.watches)
-        f = facts.get(target.name)
-        group = net.group_of(c)
-        if not f or (target.kind == "server" and target not in ready[group]):
-            waiting.append(f"{c.name}: waits for {target.name}")
+        # A canary before 0.24 checks one target, by dotdash_* names this
+        # manager no longer sends: it would refuse targets, and judging goes
+        # on from its facts (health.readings) until it is updated.
+        if c.name in facts and "targets" not in facts[c.name]:
+            waiting.append(f"{c.name}: its release predates targets, so it gets no document from this manager: update it")
             continue
-        keys = state["keys"][group]
-        if target.kind == "server":
-            # Between rotate start and swap, the next key, which the canary proves first.
-            checks = rotate.canary_key(state, group) or keys
-            params = {"dotdash_server": f["domain"], "dotdash_address": f["domain"], "dotdash_port": str(f["https_port"]),
-                      "dotdash_public_key": public_key(checks["reality_key"])}
-            sec = {"dotdash_encryption": f["encryption"], "dotdash_short_id": checks["reality_short_id"],
-                   "dotdash_xhttp_path": keys["xhttp_path"], "dotdash_kcp_seed": keys["kcp_seed"]}
-            if "xhttp_reality_port" in f:
-                params["dotdash_xhttp_reality_port"] = str(f["xhttp_reality_port"])
-            if "hysteria2_port" in f:
-                params["dotdash_hysteria2_port"] = str(f["hysteria2_port"])
-        else:
-            params = {"dotdash_server": f["site"], "dotdash_address": f["entry_host"], "dotdash_port": "443", "dotdash_public_key": f["public_key"]}
-            sec = {"dotdash_encryption": f["encryption"], "dotdash_short_id": f["short_id"]}
-            if "own_site" in f:
-                sec["dotdash_xhttp_path"] = f["own_site"]["xhttp_path"]
-            if "kcp" in f:
-                sec["dotdash_kcp_seed"] = f["kcp"]["seed"]
-            # A relay with Hysteria2 (its own site's): the canary's hysteria2
-            # profile checks it as it checks a server's.
-            if "hysteria2" in f:
-                params["dotdash_hysteria2_port"] = str(f["hysteria2"]["port"])
-        if "kcp" in f:
-            params.update(dotdash_kcp_port=str(f["kcp"]["port"]), dotdash_kcp_header=f["kcp"]["header"], dotdash_kcp_open=f["kcp"].get("open", "none"))
-        # Hysteria2: the canary's password, as its links carry it, derived
-        # under the group's hysteria2_key, or a relay's own, never the key
-        # itself; through a relay whose facts carry none, one from before them,
-        # its id. And under hysteria2_cert=own the pin devices' links carry,
-        # which the canary checks with, as they do. Only to a release that
-        # takes them, whose facts say hysteria2_pin, or one with no facts yet:
-        # an earlier one refuses the whole document over them, and logs in by
-        # its id, so finds Hysteria2 blocked.
-        cid = ids[f"canary-{c.name}"]
-        if target.kind == "server":
-            hy2, pin, key = "hysteria2_port" in f, f.get("hysteria2_pin"), keys["hysteria2_key"]
-        else:
-            hy2, pin, key = "hysteria2" in f, f.get("hysteria2", {}).get("pin"), f.get("hysteria2", {}).get("key")
-        auth = hysteria2_auth(key, cid) if key else cid
-        if "hysteria2_pin" in facts.get(c.name, {}) or (c.name not in facts and hy2):
-            params["dotdash_hysteria2_pin"] = pin or "none"
-            if hy2:
-                sec["dotdash_hysteria2_auth"] = auth
-        elif hy2 and (pin or auth != cid):
-            waiting.append(f"{c.name}: its release predates Hysteria2 passwords: update it, or it finds {target.name}'s blocked")
-        # A relay's CDNs, each checked as devices' links through it go, on its
-        # CDN path: its cdn_hosts and its door's (origin_host), none on a server.
-        # Not one the roster gives a cdn_extra, whose settings the canary
-        # doesn't carry. Only to a release that checks them, whose facts say
-        # cdn, or one with no facts yet: an earlier one refuses the whole
-        # document over them.
-        path, extra = f.get("cdn_path"), net.cdn_extra or {}
-        cdn = {"dotdash_cdn_hosts": f.get("cdn_hosts", []) if path else [],
-               "dotdash_origin_host": [o for o in f.get("origin_host", "").split(",") if o] if path else []}
-        if skipped := [h for hs in cdn.values() for h in hs if h.split("/")[0] in extra]:
-            waiting.append(f"{c.name}: checks none of {target.name}'s CDNs with a cdn_extra in the roster "
-                           f"({', '.join(skipped)}): it doesn't carry their settings")
-        cdn = {k: [h for h in hs if h not in skipped] for k, hs in cdn.items()}
-        if "cdn" in facts.get(c.name, {}) or (c.name not in facts and any(cdn.values())):
-            params.update({k: ",".join(hs) or "none" for k, hs in cdn.items()})
-            if any(cdn.values()):
-                sec["dotdash_cdn_xhttp_path"] = path
-        elif any(cdn.values()):
-            waiting.append(f"{c.name}: its release predates CDN checks: update it to check {target.name}'s CDNs")
-        docs[c.name] = {"parameters": params, "secrets": {"dotdash_id": cid, **sec}}
+        lines, says = [], []
+        for name, group in net.targets_of(c):
+            line, say = canary_line(net, state, facts, c.name, name, group, ready[group])
+            lines += [line] if line else []
+            says += say
+        waiting += dict.fromkeys(says)
+        if lines:
+            docs[c.name] = {"secrets": {"targets": "\n".join(lines)}}
+        elif not net.targets_of(c):
+            waiting.append(f"{c.name}: watches nothing in a group with a server yet")
 
     # direct = false keeps the servers' domains out of what devices hold, so a
     # client machine fetches through an own-site relay, as a phone does: the

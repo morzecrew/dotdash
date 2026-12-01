@@ -1,25 +1,23 @@
 #!/usr/bin/env bash
 # The CDN checks: facts checks each CDN in front of a relay through it, as
-# devices' CDN links go, and gives each by name under cdn. The CDN stand-in
-# is Caddy, under a certificate of its own for cdn.test, door.test and
-# gw.door.test, on the canary's network, where those names are its. It passes
-# cdn.test on to an Xray standing in for a relay's CDN inbound, disguised on
-# the CDN path, and the door's names to a plain XHTTP inbound on that path,
-# where a relay's door sends them; gw.door.test gives that path as its own
-# (<name>/<path>). Each gets through while the stand-in answers, carrying the
-# disguise's X-Part uploads to cdn.test, and none once it stops, with REALITY
-# up all along: the checks go through the CDN. No public CA signed the
-# stand-in's certificate, so the rendered reality.json gets it to verify by,
-# as the relay smoke's devices do, and the reality service restarts on it;
-# facts renders that file again but restarts nothing.
+# devices' CDN links go, and gives each by name under the target's cdn. Set
+# on rig@s2 here, cdn= and door= in its line, and taken off again. The CDN
+# stand-in is Caddy, under a certificate of its own for cdn.test, door.test
+# and gw.door.test, on the canary's network, where those names are its. It
+# passes cdn.test on to an Xray standing in for a relay's CDN inbound,
+# disguised on the CDN path, and the door's names to a plain XHTTP inbound on
+# that path, where a relay's door sends them; gw.door.test gives that path as
+# its own (<name>/<path>). Each gets through while the stand-in answers,
+# carrying the disguise's X-Part uploads to cdn.test, and none once it stops,
+# with REALITY up all along: the checks go through the CDN. No public CA
+# signed the stand-in's certificate, and Xray verifies it against roots of its
+# own, so the config the image resolves from the targets (a run of it with its
+# runtime directory on disk) gets the certificate to verify by on each CDN
+# outbound, as the relay smoke's devices do, and a copy of the canary service
+# on that config stands in for the service meanwhile, on its network name.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
-
-if ! sudo grep -qF '  dotdash_cdn_hosts:' /opt/dotdash-canary/current/manifest.yaml; then
-  echo "${0##*/}: skipped, the installed release predates it"
-  exit 0
-fi
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 [ -n "${xray}" ] || die "the bundle's pinned xray image is not in the rig"
@@ -27,12 +25,12 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:dc79ea2911cef94863e8f70d84aa5d1f5df9522e4e7ef09e5a7d5bf6561e1953
 id=$(sudo jq -r '.inbounds[0].settings.clients[0].id' /rig/server/config.json)
 path=$(openssl rand -hex 12)
-network=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(service_container reality)")
+network=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(service_container canary)")
 
 restore() {
-  sudo docker rm -f canary-rig-cdn canary-rig-cdn-origin >/dev/null 2>&1 || true
-  sudo morzer config unset dotdash_cdn_hosts >/dev/null 2>&1 || true
-  sudo morzer config unset dotdash_origin_host >/dev/null 2>&1 || true
+  sudo docker rm -f canary-rig-cdn canary-rig-cdn-origin canary-rig-cdn-resolve canary-rig-cdn-canary >/dev/null 2>&1 || true
+  sudo docker start "${canary:-}" >/dev/null 2>&1 || true
+  sudo morzer secret set targets </rig/targets >/dev/null 2>&1 || true
 }
 trap restore EXIT
 
@@ -86,29 +84,47 @@ sudo docker run -d --name canary-rig-cdn --network "${network}" \
 sudo docker run -d --name canary-rig-cdn-origin --network container:canary-rig-cdn \
   -v /rig/cdn-origin:/etc/xray:ro "${xray}" >/dev/null
 
-printf %s "${path}" | sudo morzer secret set dotdash_cdn_xhttp_path >/dev/null
-sudo morzer config set dotdash_cdn_hosts=cdn.test "dotdash_origin_host=door.test,gw.door.test/${path}" >/dev/null ||
-  die "could not set the CDN names"
-jq --rawfile pem /rig/cdn/cdn.crt '.outbounds |= map(if (.tag | test("^dotdash-(cdn|door)-")) then
+sed "2s|\$| cdn=cdn.test door=door.test,gw.door.test/${path} cdnpath=${path}|" /rig/targets | sudo morzer secret set targets >/dev/null ||
+  die "could not add cdn=, door= and cdnpath= to rig@s2"
+canary=$(service_container canary)
+sudo docker stop "${canary}" >/dev/null
+started() { # <container>: Xray in it has started, within 10 s
+  for _ in $(seq 20); do
+    ! sudo docker logs "$1" 2>&1 | grep -q ' started' || return 0
+    sleep 0.5
+  done
+  die "Xray did not start in $1: $(sudo docker logs "$1" 2>&1 | tail -n 3)"
+}
+sudo rm -rf /rig/cdn-canary
+sudo mkdir -p /rig/cdn-canary/run /rig/cdn-canary/etc
+sudo chown 65532:65532 /rig/cdn-canary/run
+sudo docker run -d --name canary-rig-cdn-resolve --network none --volumes-from "${canary}" --user 65532:65532 --read-only \
+  -v /rig/cdn-canary/run:/run/xray "${xray}" >/dev/null
+started canary-rig-cdn-resolve
+sudo docker rm -f canary-rig-cdn-resolve >/dev/null
+sudo jq --rawfile pem /rig/cdn/cdn.crt '.outbounds |= map(if (.tag | test("/(cdn|door)/")) then
     .streamSettings.tlsSettings.certificates = [{usage: "verify", certificate: ($pem | rtrimstr("\n") | split("\n"))}]
-  else . end)' /etc/dotdash-canary/reality.json >/rig/cdn/reality.json
-[ "$(jq '[.outbounds[] | select(.streamSettings.tlsSettings.certificates)] | length' /rig/cdn/reality.json)" = 3 ] ||
-  die "the rendered reality.json has no outbound for each of the 3 CDN names: $(jq -c '[.outbounds[].tag]' /rig/cdn/reality.json)"
-sudo tee /etc/dotdash-canary/reality.json </rig/cdn/reality.json >/dev/null
-sudo docker restart "$(service_container reality)" >/dev/null
+  else . end)' /rig/cdn-canary/run/canary.json | sudo tee /rig/cdn-canary/etc/canary.json >/dev/null
+[ "$(sudo jq '[.outbounds[] | select(.streamSettings.tlsSettings.certificates)] | length' /rig/cdn-canary/etc/canary.json)" = 3 ] ||
+  die "the resolved config has no outbound for each of the 3 CDN names: $(sudo jq -c '[.outbounds[].tag]' /rig/cdn-canary/etc/canary.json)"
+sudo cp /rig/cdn-canary/run/log.json /rig/cdn-canary/etc/
+sudo chown -R 65532:65532 /rig/cdn-canary/etc
+sudo docker run -d --name canary-rig-cdn-canary --network "${network}" --network-alias canary --user 65532:65532 --read-only \
+  --tmpfs /run/xray:uid=65532,gid=65532,mode=0700 -v /rig/cdn-canary/etc:/etc/xray:ro "${xray}" >/dev/null
+started canary-rig-cdn-canary
 
 got=$(facts)
-jq -e '.paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}' <<<"${got}" >/dev/null ||
+jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in up: ${got}"
 # The disguise, as a CDN's log shows it: one path, the session in a cookie,
 # the upload in X-Part headers.
 log=$(sudo docker logs canary-rig-cdn 2>&1)
 grep -qE "\"host\":\"cdn\\.test\",\"uri\":\"/${path}\",.*\"X-Part-0\"" <<<"${log}" ||
   die "no request to cdn.test on the bare CDN path carried an X-Part upload: $(grep -F '"host":"cdn.test"' <<<"${log}" | tail -n 1 | cut -c1-600)"
-echo "${0##*/}: each CDN name gets through the stand-in: $(jq -c .cdn <<<"${got}")"
+echo "${0##*/}: each CDN name gets through the stand-in: $(jq -c '.targets["rig@s2"].cdn' <<<"${got}")"
 
 sudo docker stop canary-rig-cdn >/dev/null
 got=$(facts)
-jq -e '.paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}' <<<"${got}" >/dev/null ||
+jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in stopped: ${got}"
 echo "${0##*/}: with the stand-in stopped, no CDN name gets through and REALITY still does"

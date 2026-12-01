@@ -14,6 +14,14 @@
 set -eu
 # shellcheck source=entry.sh
 . /task/entry.sh
+# A canary's line for this relay: the same transports, keyed by the relay's
+# name as a canary key takes it, lowercase with dashes; the group, the
+# canary's id there and its Hysteria2 password left for the operator.
+machine=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr '._' '--')
+canary="canary/1 ${machine}@<group> ${SITE} ${host} 443 ${pbk} ${sid} ${enc} <id>${path:+ xhttp=$path}"
+[ -z "$kcp_seed" ] || canary="${canary} kcp=${KCP_PORT},${KCP_HEADER:-dtls},${KCP_OPEN:-none},${kcp_seed}"
+[ -z "$hy2_port" ] || canary="${canary} hy2=${hy2_port},<password>,${hy2_pin:-none}"
+[ -z "$cdn$origin" ] || canary="${canary}${cdn:+ cdn=$cdn}${origin:+ door=$origin} cdnpath=${cdn_path}"
 
 cat <<EOF
 On each dotdash server group this relay is to carry devices to, add this
@@ -28,26 +36,19 @@ sudo morzer task run relay-config --output -- ${name}   # on the server
 sudo EDITOR=nano morzer secret edit servers               # here
 sudo morzer task run servers --output                     # here, within a minute
 
-A dotdash-canary checks this relay as it checks a server, without the xhttp
-profiles, as a device of one server group behind it, with that device's id:
-sudo morzer config set dotdash_server=${SITE} dotdash_address=${host} dotdash_port=443 dotdash_public_key=${pbk}
-sudo morzer secret set dotdash_encryption <<'END'
-${enc}
-END
-sudo morzer secret set dotdash_short_id <<'END'
-${sid}
-END
+A dotdash-canary checks this relay as a device of a server group behind it,
+on every transport devices' links through it take: this line in its targets
+secret (sudo EDITOR=nano morzer secret edit targets), once for each group to
+check it in, with that group's name and the canary's id there, as that
+group's canary-config prints them in its line for the canary:
+${canary}
 EOF
-# Hysteria2: the device's password through this relay, which the server
-# prints in the device's link through it, and under hysteria2_cert=own the
-# pin, as devices pin it.
+# Hysteria2: the canary's password through this relay, which the server
+# prints in its link through it.
 [ -z "$hy2_port" ] || cat <<EOF
-and Hysteria2 beside REALITY, $([ -n "$hy2_pin" ] && echo "its own certificate pinned" || echo "through the relay's own site's certificate"):
-sudo morzer config set installation.profile=hysteria2 dotdash_hysteria2_port=${hy2_port}${hy2_pin:+ dotdash_hysteria2_pin=$hy2_pin}
-with that device's password here, the part of its hysteria2:// link through
-this relay before the @, which the server prints:
-sudo morzer task run client-config --output -- --full --relay ${name} <device>   # on the server
-sudo morzer secret set dotdash_hysteria2_auth
+and for <password>, the part of the canary's hysteria2:// link through this
+relay before the @, which the server prints:
+sudo morzer task run client-config --output -- --full --relay ${name} <canary>   # on the server
 EOF
 [ -z "${HTTP_ORIGIN_PORT:-}" ] || cat <<EOF
 

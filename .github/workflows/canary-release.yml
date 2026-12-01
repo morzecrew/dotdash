@@ -47,7 +47,10 @@ jobs:
       smoke-hooks: .github/canary-smoke.d
       components: ""
       probe-paths: ""
-      operator-secrets: dotdash_id dotdash_encryption dotdash_short_id dotdash_xhttp_path
+      # As _bundle.yml's: the dotdash_* placeholders are for smoke-update's
+      # install of the published release from before targets, whose secrets
+      # the pre-apply hook sets.
+      operator-secrets: ""
       init-args: >-
         --set dotdash_server=www.gstatic.com --set dotdash_address=rig.invalid
         --set dotdash_public_key=set-by-the-rig

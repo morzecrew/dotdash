@@ -74,8 +74,8 @@ def fixed_state(net) -> dict:
                 "kcp_seed": hexes(g, "ks")[:32], "subscription_key": hexes(g, "sk"), "relay_seed": hexes(g, "rs"),
                 "hysteria2_key": hexes(g, "hk"), "hysteria2_seed": hexes(g, "hs")}
             for g in ("a", "b")}
-    ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone@a", "laptop@a", "tablet@b", "canary-c1",
-                                                                         "canary-c2"], 1)}
+    ids = {n: f"{i:08x}-0000-4000-8000-{i:012x}" for i, n in enumerate(["phone@a", "laptop@a", "tablet@b", "canary-c1@a",
+                                                                         "canary-c2@b", "canary-c1@b"], 1)}
     return {**state.fill(net), "keys": keys, "ids": ids, "passwords": {"home": "pw"}}
 
 
@@ -125,8 +125,8 @@ def test_each_client_is_mapped_from_its_groups_pseudonym_as_the_servers_derive_i
         assert state.pseudonym(v["seed"], v["name"]) == v["pseudonym"], v
     names = state.pseudonyms(net, st)
     p = lambda g, n: f"{state.pseudonym(st['keys'][g]['relay_seed'], n)}@{g}"
-    assert names == {p("a", "phone"): "phone@a", p("a", "laptop"): "laptop@a", p("a", "canary-c1"): "canary-c1",
-                     p("b", "tablet"): "tablet@b", p("b", "canary-c2"): "canary-c2"}
+    assert names == {p("a", "phone"): "phone@a", p("a", "laptop"): "laptop@a", p("a", "canary-c1"): "canary-c1@a",
+                     p("b", "tablet"): "tablet@b", p("b", "canary-c1"): "canary-c1@b", p("b", "canary-c2"): "canary-c2@b"}
 
 
 def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it(net, st, facts):
@@ -138,7 +138,8 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
     assert b1["secrets"]["reality_key"] == st["keys"]["b"]["reality_key"] != a1["secrets"]["reality_key"]
     # No relay in vless_clients: each comes in by the id its servers derive.
     names = lambda doc: [line.split()[1] for line in doc["secrets"]["vless_clients"].splitlines()]
-    assert names(a1) == ["phone", "laptop", "canary-c1"] and names(b1) == ["tablet", "canary-c2"]
+    # c1 watches r1, which serves both groups: a device of each, by an id of its own there.
+    assert names(a1) == ["phone", "laptop", "canary-c1"] and names(b1) == ["tablet", "canary-c1", "canary-c2"]
     assert a1["secrets"]["relays"] == a1["parameters"]["relays"] == relay_line(RELAY)
     assert b1["secrets"]["relays"] == f"{relay_line(RELAY)}\n{relay_line(R2)}"
     assert relay_line(RELAY) == ("relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic "
@@ -197,7 +198,7 @@ def test_a_relay_narrowed_to_some_groups_is_in_their_relays_alone(st, facts):
     docs, _ = render(net, st, facts)
     assert docs["a1"]["secrets"]["relays"] == relay_line(RELAY) and docs["b1"]["secrets"]["relays"] == relay_line(R2)
     assert [line.split()[1] for line in docs["r1"]["secrets"]["servers"].splitlines()] == ["a"]
-    # The canary watching r1 is a device of r1's first group, a.
+    # The canary watching r1 is a device of the one group r1 serves, a.
     assert "canary-c1" in docs["a1"]["secrets"]["vless_clients"] and "canary-c1" not in docs["b1"]["secrets"]["vless_clients"]
 
 
@@ -307,77 +308,70 @@ def test_nothing_applied_yet(net, st):
     assert "r1: no facts yet" in waiting and any(w.startswith("home: waits") for w in waiting)
 
 
-def test_a_canary_on_a_server_checks_its_groups_keys(net, st, facts):
-    docs, _ = render(net, st, {**facts, "b1": {**facts["b1"], "hysteria2_port": 8443}})
-    c2 = docs["c2"]
-    assert c2["parameters"]["dotdash_public_key"] == state.public_key(st["keys"]["b"]["reality_key"])
-    assert c2["secrets"]["dotdash_xhttp_path"] == st["keys"]["b"]["xhttp_path"] and c2["secrets"]["dotdash_id"] == st["ids"]["canary-c2"]
-    assert c2["parameters"]["dotdash_hysteria2_port"] == "8443"
+def test_a_canary_checks_a_relay_in_each_group_it_serves_and_a_server_in_its_own(st, facts):
+    """Its targets secret: a canary/1 line per target, a relay as each group's
+    device, by the canary's id there, a server under its group's keys, each
+    value from the machine's facts as devices' links carry it."""
+    net = loads(ROSTER.replace('name = "c1"\nwatches = "r1"', 'name = "c1"\nwatches = ["r1", "b1"]'))
+    docs, waiting = render(net, st, facts)
+    a, b, kb = st["ids"]["canary-c1@a"], st["ids"]["canary-c1@b"], st["keys"]["b"]
+    assert docs["c1"] == {"secrets": {"targets": "\n".join([
+        f"canary/1 r1@a r1.example.net 203.0.113.5 443 P S E {a} xhttp=x kcp=8447,dtls,quic,K hy2=443,{a},none",
+        f"canary/1 r1@b r1.example.net 203.0.113.5 443 P S E {b} xhttp=x kcp=8447,dtls,quic,K hy2=443,{b},none",
+        f"canary/1 b1@b b1.example.net b1.example.net 443 {state.public_key(kb['reality_key'])} {kb['reality_short_id']} "
+        f"enc-b {b} xhttp={kb['xhttp_path']}"])}}
+    assert waiting == []
+    # A target waiting for its machine is said, and the rest go without it.
+    docs, waiting = render(net, st, {k: v for k, v in facts.items() if k != "b1"})
+    assert [line.split()[1] for line in docs["c1"]["secrets"]["targets"].splitlines()] == ["r1@a", "r1@b"]
+    assert "c1: waits for b1" in waiting and "c2: waits for b1" in waiting and "c2" not in docs
+    # Nothing to send while none is there: r1 without facts, b1 without the keys.
+    docs, waiting = render(net, st, {**{k: v for k, v in facts.items() if k != "r1"}, "b1": {**facts["b1"], "public_key": "old"}})
+    assert "c1" not in docs and waiting.count("c1: waits for r1") == 1 and "c1: waits for b1" in waiting
 
 
-def test_a_canary_on_a_relay_gets_its_paths(net, st, facts):
-    c1 = render(net, st, facts)[0]["c1"]
-    assert c1["parameters"]["dotdash_address"] == "203.0.113.5" and c1["parameters"]["dotdash_kcp_open"] == "quic"
-    assert c1["parameters"]["dotdash_hysteria2_port"] == "443" and c1["secrets"]["dotdash_kcp_seed"] == "K"
-    assert c1["secrets"]["dotdash_xhttp_path"] == "x"
+def test_a_canarys_server_line_names_each_transport_the_server_serves(net, st, facts):
+    pin = "ab" * 32
+    b1 = {**facts["b1"], "xhttp_reality_port": 8443, "kcp": {"port": 8447, "header": "srtp"}, "hysteria2_port": 9443,
+          "hysteria2_pin": pin}
+    line = render(net, st, {**facts, "b1": b1})[0]["c2"]["secrets"]["targets"]
+    kb, i = st["keys"]["b"], st["ids"]["canary-c2@b"]
+    # The password is derived under the group's hysteria2_key, never the key itself.
+    assert line.split()[9:] == [f"xhttp={kb['xhttp_path']}", "xr=8443", f"kcp=8447,srtp,none,{kb['kcp_seed']}",
+                                f"hy2=9443,{state.hysteria2_auth(kb['hysteria2_key'], i)},{pin}"]
+    assert kb["hysteria2_key"] not in line
 
 
-def test_a_canary_checks_a_relays_cdns_once_its_release_does(net, st, facts):
-    r1 = {**RELAY, "cdn_path": "y", "origin_host": "o.example.org,alt.example.org/e/t/s/"}
-    # No facts yet: it installs a release that checks them.
-    docs, _ = render(net, st, {**facts, "r1": r1})
-    assert docs["c1"]["parameters"]["dotdash_cdn_hosts"] == "c.example.net"
-    assert docs["c1"]["parameters"]["dotdash_origin_host"] == "o.example.org,alt.example.org/e/t/s/"
-    assert docs["c1"]["secrets"]["dotdash_cdn_xhttp_path"] == "y"
-    # A release from before them would refuse the document: none, and said.
-    old = {"server": "r1.example.net", "address": "203.0.113.5", "checked_at": 1, "paths": {"reality": True}}
-    docs, waiting = render(net, st, {**facts, "r1": r1, "c1": old})
-    assert "dotdash_cdn_hosts" not in docs["c1"]["parameters"] and "dotdash_cdn_xhttp_path" not in docs["c1"]["secrets"]
-    assert "c1: its release predates CDN checks: update it to check r1's CDNs" in waiting
-    # A CDN the roster gives a cdn_extra is left out, and said.
-    net = loads(ROSTER.replace("subscription = true",
-                               'subscription = true\ncdn_extra = { "alt.example.org" = { uplinkHTTPMethod = "GET" } }'))
-    docs, waiting = render(net, st, {**facts, "r1": r1})
-    assert docs["c1"]["parameters"]["dotdash_origin_host"] == "o.example.org"
-    assert any(w.startswith("c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org/e/t/s/)")
-               for w in waiting)
-
-
-def test_a_canary_gets_its_hysteria2_password_and_pin_once_its_release_takes_them(net, st, facts):
+def test_a_canarys_relay_line_carries_its_hysteria2_password_and_its_cdns(net, st, facts):
     pin, key = "ab" * 32, "cd" * 32
-    r1 = {**RELAY, "hysteria2": {"port": 443, "key": key, "pin": pin}}
     # The vectors' derivation (platform-images, images/xray/entrypoint/testdata/hysteria2.json).
     assert state.hysteria2_auth("cfd1e43a16cc1f396e255bd80b0f79d33367ea0dda58e15236b1c5c183264a1a",
                                 "3F2C1F0E-8A4B-4C1D-9E2F-0A1B2C3D4E5F") == "6df141e65b482d93ce0947a55a898de0"
-    # No facts yet: it installs a release that takes them. The password is
-    # derived under the relay's key, never the key itself.
-    docs, _ = render(net, st, {**facts, "r1": r1})
-    c1 = docs["c1"]
-    assert c1["parameters"]["dotdash_hysteria2_pin"] == pin
-    assert c1["secrets"]["dotdash_hysteria2_auth"] == state.hysteria2_auth(key, st["ids"]["canary-c1"])
-    assert key not in json.dumps(c1)
-    # One that takes them: no pin once the relay serves the site's again; a
-    # server's own pin, from its facts, and a password under its group's key.
-    new = {"server": "r1.example.net", "address": "203.0.113.5", "checked_at": 1, "paths": {"reality": True},
-           "hysteria2_pin": pin}
-    docs, _ = render(net, st, {**facts, "r1": {**RELAY, "hysteria2": {"port": 443, "key": key}}, "c1": new,
-                               "c2": {**new, "server": "b1.example.net"},
-                               "b1": {**facts["b1"], "hysteria2_port": 443, "hysteria2_pin": pin}})
-    assert docs["c1"]["parameters"]["dotdash_hysteria2_pin"] == "none"
-    assert docs["c2"]["parameters"]["dotdash_hysteria2_pin"] == pin
-    assert docs["c2"]["secrets"]["dotdash_hysteria2_auth"] == state.hysteria2_auth(st["keys"]["b"]["hysteria2_key"],
-                                                                                 st["ids"]["canary-c2"])
-    # A relay from before keys: the id, as links through it carry.
-    docs, _ = render(net, st, {**facts, "c1": new})
-    assert docs["c1"]["secrets"]["dotdash_hysteria2_auth"] == st["ids"]["canary-c1"]
-    # A release from before them would refuse the document: neither, and said.
-    old = {k: v for k, v in new.items() if k != "hysteria2_pin"}
-    docs, waiting = render(net, st, {**facts, "r1": r1, "c1": old})
-    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"] and "dotdash_hysteria2_auth" not in docs["c1"]["secrets"]
-    assert "c1: its release predates Hysteria2 passwords: update it, or it finds r1's blocked" in waiting
-    # Nor to one whose target takes its id and no pin, a relay from before them.
-    docs, waiting = render(net, st, {**facts, "c1": old})
-    assert "dotdash_hysteria2_pin" not in docs["c1"]["parameters"] and not any(w.startswith("c1: its release") for w in waiting)
+    r1 = {**RELAY, "hysteria2": {"port": 443, "key": key, "pin": pin}, "cdn_path": "y",
+          "origin_host": "o.example.org,alt.example.org/e/t/s/"}
+    a, b = render(net, st, {**facts, "r1": r1})[0]["c1"]["secrets"]["targets"].splitlines()
+    i = st["ids"]["canary-c1@a"]
+    assert a.split()[11:] == [f"hy2=443,{state.hysteria2_auth(key, i)},{pin}", "cdn=c.example.net",
+                              "door=o.example.org,alt.example.org/e/t/s/", "cdnpath=y"]
+    assert key not in a and b.split()[1] == "r1@b" and state.hysteria2_auth(key, st["ids"]["canary-c1@b"]) in b
+    # Without a CDN path, no CDN: devices get none through it either.
+    assert "cdn" not in render(net, st, facts)[0]["c1"]["secrets"]["targets"]
+    # A CDN the roster gives a cdn_extra is left out, and said once.
+    net = loads(ROSTER.replace("subscription = true",
+                               'subscription = true\ncdn_extra = { "alt.example.org" = { uplinkHTTPMethod = "GET" } }'))
+    docs, waiting = render(net, st, {**facts, "r1": r1})
+    assert " door=o.example.org cdnpath=y" in docs["c1"]["secrets"]["targets"].splitlines()[0]
+    assert [w for w in waiting if w.startswith("c1:")] == [
+        "c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org/e/t/s/): it doesn't carry their settings"]
+
+
+def test_a_canary_from_before_targets_gets_no_document_and_is_told_to_update(net, st, facts):
+    """It would refuse targets: until its facts say targets, nothing, and
+    said; one with no facts yet installs a release that takes them."""
+    old = {"server": "r1.example.net", "address": "203.0.113.5", "checked_at": 1, "paths": {"reality": True}}
+    docs, waiting = render(net, st, {**facts, "c1": old, "c2": {"checked_at": 1, "targets": {}}})
+    assert "c1" not in docs and "c2" in docs
+    assert "c1: its release predates targets, so it gets no document from this manager: update it" in waiting
 
 
 def test_a_relay_goes_via_another_by_xhttp_through_its_own_site(st, facts):

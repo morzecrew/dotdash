@@ -26,7 +26,8 @@ Each device gets a [`s1 · kcp`](devices.md#links-and-the-xray-config) link and 
   packet before the flow, so a network that lets QUIC out sees the start as
   QUIC. Both ends must match: devices take it from new links (as `fm=`) or
   their subscription. The packet is one fixed shape, so measure it on a
-  [canary](../canary/index.md) (`dotdash_kcp_open`) before relying on it.
+  [canary](../canary/index.md) (`quic` in its line's `kcp=`) before relying
+  on it.
 - **Bandwidth:** mKCP resends lost packets eagerly, so on a lossy line it
   uses more than TCP would. The Xray config picks it, as any other link,
   whenever it answers fastest.

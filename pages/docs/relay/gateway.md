@@ -65,9 +65,10 @@ relay's `servers` line for the group is out of date. The state is in the
 `dotdash_group_list_age_seconds{group}`. morzer's `notify` fires only on a
 failed health check, so alert on `dotdash_group_live == 0` for a group.
 
-A canary is a device of one group: its verdict covers the relay's entry from
-the device's network and that one group behind it. A canary that passes
-while `servers` says `b down` means the entry is fine and `b` is down.
+A canary checks a relay as a device of one group, a target per group: each
+verdict covers the relay's entry from the device's network and that one group
+behind it. `r1@a` passing while `r1@b` fails and `servers` says `b down`
+means the entry is fine and `b` is down.
 
 ## Pseudonyms
 

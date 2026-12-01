@@ -250,7 +250,7 @@ def test_a_ticket_says_what_stops_its_machine_coming_up(tmp_path):
         c.post("/api/machines", json={"name": "c1", "settings": {"kind": "canary", "watches": "r1"}})
         r = c.post("/api/machines/c1/tickets", json={"action": "install"})
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.cannot_join")
-        assert r.json()["detail"] == "c1 can't come up yet: c1: waits for r1"
+        assert r.json()["detail"] == "c1 can't come up yet: c1: watches nothing in a group with a server yet"
         r = c.post("/api/machines/r1/tickets", json={"action": "takeover", "kind": "server"})
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.taken")
 

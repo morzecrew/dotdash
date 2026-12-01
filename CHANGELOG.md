@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A canary in the manager watches several servers and relays, ticked in its settings: each server in its group, each relay in every group it serves that has a server, by an id of its own there. Its page shows a reading per target, and a canary from before keeps its id in its old group.
+
+- The manager reports a relay whose canaries get through in one group but fail every path in another while it says it reaches both: its leg to that group's servers is likely down.
+
+### Changed
+
+- Breaking for canaries: the manager sends a canary one `targets` secret, a `canary/1` line per target, in place of its `dotdash_*` values. A canary of an earlier release gets no document from it until it is updated, and Apply says so; its readings still count meanwhile.
+
+- **Breaking for canaries:** a canary checks several servers and relays, each as one group's device, from a `targets` secret of `canary/1` lines, with a reading per target in its facts. Its profiles and `dotdash_*` settings are gone. Update the manager first; on a canary set up by hand, set `targets` before updating it.
+
+- `canary-config` prints a canary's `targets` line for each server of the group, on every transport it serves, and `relay-entry` one for the relay, where the group, the canary's id and its Hysteria2 password are left to fill in.
+
+- A canary's `control_url` takes several sites, comma-separated: `internet` is true when any of them answers, and `direct_ms` is the first one's that did.
+
+### Fixed
+
+- One group's dead server could burn a relay for every group, as its canaries' failed readings through that group counted against it. A reading through a group the relay's own facts don't say it reaches no longer counts, and the verdicts say why.
+
 ## [0.23.0] - 2026-11-30
 
 ### Added

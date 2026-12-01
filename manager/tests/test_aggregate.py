@@ -44,7 +44,7 @@ device = "phone"
 def test_a_copy_makes_what_its_roster_needs_and_drops_who_left():
     c = Copy(roster=loads(ROSTER))
     assert set(c.keys) == {"a", "b"} and all(set(k) == set(SHARED_KEYS) for k in c.keys.values())
-    assert set(c.ids) == {"phone@a", "laptop@a", "tablet@b", "canary-c1"} and set(c.passwords) == {"home"}
+    assert set(c.ids) == {"phone@a", "laptop@a", "tablet@b", "canary-c1@a"} and set(c.passwords) == {"home"}
     # Validated again, as at every unlock: nothing new made.
     again = Copy.model_validate_json(c.model_dump_json())
     assert (again.keys, again.ids, again.passwords) == (c.keys, c.ids, c.passwords)
@@ -59,17 +59,34 @@ def test_a_copy_makes_what_its_roster_needs_and_drops_who_left():
 def test_a_network_from_before_device_keys_keeps_every_id():
     """Kept by bare names, as before 0.23: each device's id, desktop, pools,
     client machine and traffic come back under <name>@<group>, so no link
-    changes."""
+    changes; and the canary's, as before 0.24, watching one machine."""
     c = Copy(roster=loads(ROSTER))
     old = c.model_dump(mode="json")
     old["ids"] = {k.split("@")[0]: i for k, i in old["ids"].items()}
     old["roster"].update(desktops=["laptop"], pools={"p": ["phone", "203.0.113.5"]})
     old["roster"]["client"][0]["device"] = "phone"
+    old["roster"]["canary"][0]["watches"] = "a1"
     net = Aggregate.load({"live": old, "draft": old, "observed": {"traffic": {"days": {"2026-11-29": {"phone": 5}}}}})
     assert net.live.ids == net.draft.ids == c.ids
     r = net.live.roster
     assert (r.desktops, r.pools, r.client[0].device) == (["laptop@a"], {"p": ["phone@a", "203.0.113.5"]}, "phone@a")
     assert net.observed.traffic["days"]["2026-11-29"] == {"phone@a": 5}
+
+
+def test_a_canary_from_before_targets_keeps_its_id_in_the_group_it_was_a_device_of():
+    """canary-<name>, as before 0.24, a device of its relay's first group with
+    a server: canary-<name>@<that group> from then on, so the servers there
+    let it in as before; a new id in each other group it is checked in."""
+    roster = ROSTER.replace('name = "c1"\nwatches = "a1"', 'name = "c1"\nwatches = "r1"') + \
+        '[[server]]\nname = "b1"\ngroup = "b"\n'
+    kept = "11111111-1111-4111-8111-111111111111"
+    c = Copy(roster=loads(roster))
+    old = c.model_dump(mode="json")
+    old["ids"] = {k: i for k, i in old["ids"].items() if not k.startswith("canary-")} | {"canary-c1": kept}
+    old["roster"]["canary"][0]["watches"] = "r1"
+    net = Aggregate.load({"live": old, "draft": old})
+    assert net.live.ids["canary-c1@a"] == net.draft.ids["canary-c1@a"] == kept
+    assert net.live.ids["canary-c1@b"] != kept and "canary-c1" not in net.live.ids
 
 
 def test_a_copy_refuses_what_its_servers_would():

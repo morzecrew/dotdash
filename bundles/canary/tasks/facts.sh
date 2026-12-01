@@ -1,10 +1,18 @@
 #!/bin/sh
-# This canary's verdict on the server or relay it watches, as JSON, for an
-# authority managing several machines: morzer runs it before every fleet
-# publish (manifest `published`, refresh: publish), so the authority reads it
-# fresh, not as it was at the last change. dotdash-manager leaves a relay out
-# of devices' links once its canaries get through none of its paths a few
+# This canary's verdict on each target it checks, as JSON, for an authority
+# managing several machines: morzer runs it before every fleet publish
+# (manifest `published`, refresh: publish), so the authority reads it fresh,
+# not as it was at the last change. dotdash-manager leaves a relay out of
+# devices' links once its canaries get through none of its paths a few
 # readings in a row.
+#
+# A target is one machine checked as one group's device, <machine>@<group>:
+# a canary/1 line of the targets secret, as the authority renders it, or a
+# server's canary-config or a relay's relay-entry prints it. Each one's
+# reading goes under targets, by that key; what holds for the canary as a
+# whole, checked_at, internet and direct_ms, goes beside. Targets are
+# checked four at a time, each one's transports in a random order with up to
+# 3 seconds between them, so no two readings look alike on the wire.
 #
 # A path is up when a fetch of probe_url through it succeeds in up to three
 # tries, as hooks/healthy checks, and then a download of freeze_url through
@@ -22,27 +30,27 @@
 # through the path's probe inbound by the Xray image's fetch, which checks an
 # https URL's certificate.
 #
-# cdn gives each CDN in front of a relay (dotdash_cdn_hosts, then
-# dotdash_origin_host), by its name, a gateway's path left off: up by the
-# same checks as a path, through the reality service's inbound for it, which
-# goes out through the CDN as a device's CDN link does. Devices reach a
-# cdn-only relay by these alone, and a path's freeze checks say whether a
-# CDN carries more than a fetch of a few hundred bytes either way.
+# cdn gives each CDN in front of a relay (its line's cdn=, then door=), by
+# its name, a door's path left off: up by the same checks as a path, through
+# the probe inbound for it, which goes out through the CDN as a device's CDN
+# link does. Devices reach a cdn-only relay by these alone, and a path's
+# freeze checks say whether a CDN carries more than a fetch of a few hundred
+# bytes either way.
 #
-# internet is whether control_url answers without dotdash, so a canary whose
-# own network is down is not read as its target blocked; null when
-# control_url is none.
+# internet is whether any of control_url's sites answers without dotdash, so
+# a canary whose own network is down is not read as its targets blocked;
+# null when control_url is none.
 #
 # latency_ms gives each path that is up the time its probe_url fetch took, a
 # new connection's worth: this network's leg, the target's, and on to the
-# site. direct_ms is control_url's fetch without dotdash, this network's leg
-# alone, null when it didn't answer or is none. To 10 ms (/proc/uptime).
+# site. direct_ms is the fetch of control_url's first site that answered,
+# without dotdash, this network's leg alone, null when none answered or
+# control_url is none. To 10 ms (/proc/uptime).
 #
-# hysteria2_pin is the pin Hysteria2 is checked with (dotdash_hysteria2_pin),
-# or none: by it the authority knows this release takes one, and the
-# password Hysteria2 logs in with (dotdash_hysteria2_auth).
-set -eu
-: "${DOTDASH_SERVER:?}" "${DOTDASH_ADDRESS:?}" "${PROBE_URL:?}"
+# hysteria2_pin is the pin Hysteria2 is checked with (the line's hy2=), or
+# none: by it the authority knows this release takes one.
+set -euf
+: "${PROBE_URL:?}"
 freeze_url=${FREEZE_URL:-none}
 [ "$freeze_url" != none ] || freeze_url=
 case $freeze_url in '' | http://* | https://*) ;; *) echo "freeze_url must be http:// or https://, not '$freeze_url'" >&2; exit 2 ;; esac
@@ -56,10 +64,13 @@ str() {
 # %.0f, not %d: busybox awk's %d is 32 bits, which uptime in milliseconds
 # outgrows after 25 days.
 now_ms() { awk '{ printf "%.0f\n", $1 * 1000 }' /proc/uptime; }
-up() { # <service> [port] [url]: prints the milliseconds of the fetch that succeeded
+rand() { od -An -N2 -tu2 /dev/urandom | tr -d ' '; }
+# Each check goes through the canary service's inbound for it, by its port
+# (targets.awk), on the project's network.
+up() { # <port> [url]: prints the milliseconds of the fetch that succeeded
 	for try in 1 2 3; do
 		start=$(now_ms)
-		if XRAY_HEALTHCHECK_PROXY="http://$1:${2:-10809}" XRAY_HEALTHCHECK_URL="${3:-$PROBE_URL}" XRAY_HEALTHCHECK_TIMEOUT=7s \
+		if XRAY_HEALTHCHECK_PROXY="http://canary:$1" XRAY_HEALTHCHECK_URL="${2:-$PROBE_URL}" XRAY_HEALTHCHECK_TIMEOUT=7s \
 			/opt/xray/xray-entrypoint healthcheck >/dev/null 2>&1; then
 			echo $(($(now_ms) - start))
 			return 0
@@ -70,146 +81,177 @@ up() { # <service> [port] [url]: prints the milliseconds of the fetch that succe
 }
 # fetch prints "<bytes> <ms>" and exits 0 for a whole body, 1 for no byte of
 # one, 3 for some bytes, then cut, nothing for -read-timeout, or -timeout.
-frozen() { # <service> [port]: prints the bytes and succeeds when freeze_url stops partway twice
+frozen() { # <port>: prints the bytes and succeeds when freeze_url stops partway twice
 	for try in 1 2; do
 		rc=0
-		got=$(/opt/xray/xray-entrypoint fetch -proxy "http://$1:${2:-10809}" -read-timeout 8s -timeout 40s "$freeze_url" 2>/dev/null) || rc=$?
+		got=$(/opt/xray/xray-entrypoint fetch -proxy "http://canary:$1" -read-timeout 8s -timeout 40s "$freeze_url" 2>/dev/null) || rc=$?
 		[ "$rc" = 3 ] || return 1
 		[ "$try" = 2 ] || sleep 1
 	done
 	echo "${got% *}"
 }
-udp_ok() { # <service>: a DNS question sent over UDP through it (its udp inbound, to udp_target) gets an answer
+udp_ok() { # <port>: a DNS question sent over UDP to it (a transport's UDP inbound, to udp_target) gets an answer
 	for try in 1 2; do
 		# example.com, type A, with recursion: 29 bytes, in octal for busybox's printf.
 		n=$(printf '\022\064\001\000\000\001\000\000\000\000\000\000\007example\003com\000\000\001\000\001' |
-			nc -u -w 5 "$1" 10811 2>/dev/null | wc -c)
+			nc -u -w 5 canary "$1" 2>/dev/null | wc -c)
 		[ "$(echo "$n" | tr -d ' ')" -le 12 ] || return 0
 		[ "$try" = 2 ] || sleep 1
 	done
 	return 1
 }
-frozen_up() { # <service> [port]: succeeds when a 64 KB upload to freeze_up_url gets no answer for 8 seconds, twice
+frozen_up() { # <port>: succeeds when a 64 KB upload to freeze_up_url gets no answer for 8 seconds, twice
 	for try in 1 2; do
 		# -read-timeout times a write that blocks as well as the wait for the answer.
-		out=$(/opt/xray/xray-entrypoint fetch -proxy "http://$1:${2:-10809}" -upload 65536 -read-timeout 8s -timeout 40s \
+		out=$(/opt/xray/xray-entrypoint fetch -proxy "http://canary:$1" -upload 65536 -read-timeout 8s -timeout 40s \
 			"$freeze_up_url" 2>/dev/null) && return 1
 		[ "${out#* }" -ge 8000 ] || return 1
 		[ "$try" = 2 ] || sleep 1
 	done
 }
 
-# busybox wget checks no certificate: this asks only whether anything answers.
-direct=null
-case ${CONTROL_URL:-none} in
-none) internet=null ;;
-*)
-	start=$(now_ms)
-	if wget -q -T 10 -O /dev/null "$CONTROL_URL" 2>/dev/null; then
-		internet=true direct=$(($(now_ms) - start))
-	else
-		internet=false
-	fi
-	;;
-esac
-
-paths='' stalled='' stalled_up='' latency='' udp='' ipv6=''
-for svc in reality xhttp xhttp-reality mkcp hysteria2; do
-	nc -z -w 2 "$svc" 10809 2>/dev/null || continue
-	if ! ms=$(up "$svc"); then
-		ok=false
-	elif [ -n "$freeze_url" ] && got=$(frozen "$svc"); then
-		ok=false
-		stalled="${stalled:+$stalled, }\"$svc\": $got"
-	elif [ -n "$freeze_up_url" ] && frozen_up "$svc"; then
-		ok=false
-		stalled_up="${stalled_up:+$stalled_up, }\"$svc\""
-	else
-		ok=true
-		latency="${latency:+$latency, }\"$svc\": $ms"
-	fi
-	paths="${paths:+$paths, }\"$svc\": $ok"
-	# Whether the server carries UDP through this transport (upstream_udp).
-	if udp_ok "$svc"; then u=true; else u=false; fi
-	udp="${udp:+$udp, }\"$svc\": $u"
-	# Whether the server carries IPv6 through this transport (ipv6_url).
-	if [ "${IPV6_URL:-none}" != none ]; then
-		if up "$svc" 10809 "$IPV6_URL" >/dev/null; then v=true; else v=false; fi
-		ipv6="${ipv6:+$ipv6, }\"$svc\": $v"
-	fi
-done
-[ -n "$paths" ] || { echo "no transport answers: is the canary running?" >&2; exit 1; }
-# Each CDN through the reality service's inbound for it: 20000 + its place
-# among dotdash_cdn_hosts, 30000 + among dotdash_origin_host, as
-# templates/reality.json.tmpl numbers them. Before the burst, which may
-# freeze what follows it.
-cdn=''
-cdn_check() { # <name> <port>
-	if up reality "$2" >/dev/null && { [ -z "$freeze_url" ] || ! frozen reality "$2" >/dev/null; } &&
-		{ [ -z "$freeze_up_url" ] || ! frozen_up reality "$2"; }; then ok=true; else ok=false; fi
-	cdn="${cdn:+$cdn, }$(str "${1%%/*}"): $ok"
-}
-i=0
-for h in $(printf '%s' "${DOTDASH_CDN_HOSTS:-none}" | sed 's/^none$//' | tr ',' ' '); do
-	cdn_check "$h" $((20000 + i))
-	i=$((i + 1))
-done
-i=0
-for o in $(printf '%s' "${DOTDASH_ORIGIN_HOST:-none}" | sed 's/^none$//' | tr ',' ' '); do
-	cdn_check "$o" $((30000 + i))
-	i=$((i + 1))
-done
-# REALITY with its ClientHello split into TLS records (templates/reality.json.tmpl):
-# getting through when REALITY itself doesn't is a block on the server's name.
-reality_split=null
-if nc -z -w 2 reality 10810 2>/dev/null; then
-	if up reality 10810 >/dev/null; then reality_split=true; else reality_split=false; fi
-fi
-# A burst through REALITY: six connections at once, as a page's parallel
-# requests make with Vision, which opens one outer connection to the server
-# for each, then one more. A network that freezes a device opening more than
-# a few connections to one address within a fraction of a second freezes it
-# for minutes (dotdash-lab #65), which a check of one connection at a time
-# never sets off: REALITY then passes alone and stalls pages. Last of the
-# checks, since it freezes every one after it, and only while REALITY gets
-# through, which it then no longer does.
-burst=null
-case "${BURST_CHECK:-true}:$paths" in
-true:*'"reality": true'*)
-	for _ in 1 2 3 4 5 6; do
-		XRAY_HEALTHCHECK_PROXY=http://reality:10809 XRAY_HEALTHCHECK_URL="$PROBE_URL" XRAY_HEALTHCHECK_TIMEOUT=7s \
-			/opt/xray/xray-entrypoint healthcheck >/dev/null 2>&1 &
+# One target's checks but the burst, into /tmp/<i> as shell assignments: each
+# value is built here, of the check names and numbers alone (targets.awk holds
+# a CDN's name to letters, digits, dots and dashes), never a quote of its own.
+target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<port>...
+	i=$1
+	shift 7
+	transports='' cdns='' split=
+	for c in "$@"; do
+		case ${c%=*} in
+		reality_split) split=${c#*=} ;;
+		cdn:*) cdns="$cdns $c" ;;
+		*) transports="$transports $(rand):$c" ;;
+		esac
 	done
-	wait
-	sleep 2
-	if up reality >/dev/null; then
-		burst=false
-	else
-		burst=true
-		paths=$(printf '%s' "$paths" | sed 's/"reality": true/"reality": false/')
-		# Its time, first in the list as REALITY is in the loop, goes too.
-		latency=$(printf '%s' "$latency" | sed 's/^"reality": [0-9]*\(, \)\{0,1\}//')
-	fi
-	;;
-esac
-# With REALITY failing, what stops it, from this network: its connections
-# frozen partway (freeze_url, freeze_up_url: freeze); no TCP connection to the
-# server's port at all, a block on its address (ip); a connection, with the
-# split hello getting through, a block on its name by SNI (sni); a connection,
-# with the split failing too, a block on the TLS or on REALITY itself (tls);
-# alone through, frozen by a burst (burst). Null while REALITY gets through.
-blocked_by=null
-case $paths in *'"reality": false'*)
-	case "$burst $stalled $stalled_up" in
-	true*) blocked_by='"burst"' ;;
-	*'"reality"'*) blocked_by='"freeze"' ;;
-	*)
-		if ! nc -z -w 5 "$DOTDASH_ADDRESS" "${DOTDASH_PORT:-443}" 2>/dev/null; then blocked_by='"ip"'
-		elif [ "$reality_split" = true ]; then blocked_by='"sni"'
-		else blocked_by='"tls"'; fi ;;
-	esac ;;
-esac
+	paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' next=
+	# shellcheck disable=SC2086 # one transport per word
+	for c in $(printf '%s\n' $transports | sort -n | cut -d: -f2-); do
+		[ -z "$next" ] || sleep $(($(rand) % 4))
+		next=1
+		svc=${c%=*} port=${c#*=}
+		if ! ms=$(up "$port"); then
+			ok=false
+		elif [ -n "$freeze_url" ] && got=$(frozen "$port"); then
+			ok=false
+			stalled="${stalled:+$stalled, }\"$svc\": $got"
+		elif [ -n "$freeze_up_url" ] && frozen_up "$port"; then
+			ok=false
+			stalled_up="${stalled_up:+$stalled_up, }\"$svc\""
+		else
+			ok=true
+			latency="${latency:+$latency, }\"$svc\": $ms"
+		fi
+		paths="${paths:+$paths, }\"$svc\": $ok"
+		# Whether the server carries UDP through this transport (upstream_udp),
+		# by its UDP inbound, 10 above its probe.
+		if udp_ok $((port + 10)); then u=true; else u=false; fi
+		udp="${udp:+$udp, }\"$svc\": $u"
+		# Whether the server carries IPv6 through this transport (ipv6_url).
+		if [ "${IPV6_URL:-none}" != none ]; then
+			if up "$port" "$IPV6_URL" >/dev/null; then v=true; else v=false; fi
+			ipv6="${ipv6:+$ipv6, }\"$svc\": $v"
+		fi
+	done
+	# Each CDN, before the burst, which may freeze what follows it.
+	for c in $cdns; do
+		port=${c#*=}
+		if up "$port" >/dev/null && { [ -z "$freeze_url" ] || ! frozen "$port" >/dev/null; } &&
+			{ [ -z "$freeze_up_url" ] || ! frozen_up "$port"; }; then ok=true; else ok=false; fi
+		h=${c%=*}
+		cdn="${cdn:+$cdn, }\"${h#cdn:}\": $ok"
+	done
+	# REALITY with its ClientHello split into TLS records: getting through when
+	# REALITY itself doesn't is a block on the server's name.
+	if up "$split" >/dev/null; then reality_split=true; else reality_split=false; fi
+	printf "paths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\nreality_split=%s\n" \
+		"$paths" "$stalled" "$stalled_up" "$latency" "$udp" "$ipv6" "$cdn" "$reality_split" >"/tmp/$i"
+}
 
-printf '{"server": %s, "address": %s, "public_key": %s, "checked_at": %s, "internet": %s, "paths": {%s}, "cdn": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "direct_ms": %s, "hysteria2_pin": %s}\n' \
-	"$(str "$DOTDASH_SERVER")" "$(str "$DOTDASH_ADDRESS")" "$(str "${DOTDASH_PUBLIC_KEY:-}")" "$(date +%s)" "$internet" "$paths" "$cdn" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" "$stalled" "$stalled_up" \
-	"$latency" "$direct" "$(str "${DOTDASH_HYSTERIA2_PIN:-none}")"
+# busybox wget checks no certificate: this asks only whether anything answers.
+direct=null internet=null
+for u in $(printf '%s' "${CONTROL_URL:-none}" | tr ',' ' '); do
+	[ "$u" != none ] || continue
+	internet=false start=$(now_ms)
+	if wget -q -T 10 -O /dev/null "$u" 2>/dev/null; then
+		internet=true direct=$(($(now_ms) - start))
+		break
+	fi
+done
+
+lines=$(awk -f /task/targets.awk /run/secrets/targets)
+[ -z "$lines" ] || nc -z -w 2 canary 11000 2>/dev/null || { echo "the canary does not answer: is it running?" >&2; exit 1; }
+running=0
+while read -r i key rest; do
+	[ -n "$key" ] || continue
+	# shellcheck disable=SC2086 # the line's words, split on purpose
+	target "$i" "$key" $rest &
+	running=$((running + 1))
+	# shellcheck disable=SC3045 # busybox's ash has it
+	[ "$running" -lt 4 ] || { wait -n || :; running=$((running - 1)); }
+done <<EOF
+$lines
+EOF
+wait
+
+# Then, a target at a time, a burst through REALITY: six connections at once,
+# as a page's parallel requests make with Vision, which opens one outer
+# connection to the server for each, then one more. A network that freezes a
+# device opening more than a few connections to one address within a
+# fraction of a second freezes it for minutes (dotdash-lab #65), which a
+# check of one connection at a time never sets off: REALITY then passes alone
+# and stalls pages. After every other check of every target, since it freezes
+# what follows it to that address, which a relay checked in two groups
+# shares, and only while REALITY gets through, which it then no longer does.
+objs=''
+while read -r i key server address port pbk pin checks; do
+	[ -n "$key" ] || continue
+	# shellcheck source=/dev/null # target's, above
+	. "/tmp/$i"
+	reality=${checks%% *}
+	reality=${reality#*=}
+	burst=null
+	case "${BURST_CHECK:-true}:$paths" in
+	true:*'"reality": true'*)
+		for _ in 1 2 3 4 5 6; do
+			XRAY_HEALTHCHECK_PROXY="http://canary:$reality" XRAY_HEALTHCHECK_URL="$PROBE_URL" XRAY_HEALTHCHECK_TIMEOUT=7s \
+				/opt/xray/xray-entrypoint healthcheck >/dev/null 2>&1 &
+		done
+		wait
+		sleep 2
+		if up "$reality" >/dev/null; then
+			burst=false
+		else
+			burst=true
+			paths=$(printf '%s' "$paths" | sed 's/"reality": true/"reality": false/')
+			# Its time goes too.
+			latency=$(printf '%s' "$latency" | sed 's/"reality": [0-9]*\(, \)\{0,1\}//; s/, $//')
+		fi
+		;;
+	esac
+	# With REALITY failing, what stops it, from this network: its connections
+	# frozen partway (freeze_url, freeze_up_url: freeze); no TCP connection to
+	# the server's port at all, a block on its address (ip); a connection, with
+	# the split hello getting through, a block on its name by SNI (sni); a
+	# connection, with the split failing too, a block on the TLS or on REALITY
+	# itself (tls); alone through, frozen by a burst (burst). Null while
+	# REALITY gets through.
+	blocked_by=null
+	case $paths in *'"reality": false'*)
+		case "$burst $stalled $stalled_up" in
+		true*) blocked_by='"burst"' ;;
+		*'"reality"'*) blocked_by='"freeze"' ;;
+		*)
+			if ! nc -z -w 5 "$address" "$port" </dev/null 2>/dev/null; then blocked_by='"ip"'
+			elif [ "$reality_split" = true ]; then blocked_by='"sni"'
+			else blocked_by='"tls"'; fi ;;
+		esac ;;
+	esac
+	objs="${objs:+$objs, }$(printf '"%s": {"server": %s, "address": %s, "public_key": %s, "paths": {%s}, "cdn": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "hysteria2_pin": %s}' \
+		"$key" "$(str "$server")" "$(str "$address")" "$(str "$pbk")" "$paths" "$cdn" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" \
+		"$stalled" "$stalled_up" "$latency" "$(str "$pin")")"
+done <<EOF
+$lines
+EOF
+
+printf '{"checked_at": %s, "internet": %s, "direct_ms": %s, "targets": {%s}}\n' "$(date +%s)" "$internet" "$direct" "$objs"

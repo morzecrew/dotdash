@@ -1,0 +1,16 @@
+{{- /* Every check of every target: the image's $canary, which builds from the
+targets secret (a canary/1 line per target, as the authority renders it, or a
+server's canary-config or a relay's relay-entry prints one) a probe inbound
+per target and transport, a UDP one to udp_target beside it where the
+transport carries UDP, and an outbound for each, shaped as devices' links
+are, at ports fixed by the target's place in the file (tasks/targets.awk).
+Its rules that fail closed are the image's own: the default outbound is a
+blackhole, and the last rule blocks what no check took. Alone in a file of
+its own, as the image takes it: no other file may hold outbounds or routing.
+udp_target is written into this JSON, so one holding a quote, backslash,
+brace or whitespace, which would end its string, is refused. */ -}}
+{{- $u := .Parameters.udp_target }}
+{{- if or (contains $u "\"") (contains $u "\\") (contains $u "{") (contains $u "}") (contains $u " ") (contains $u "\t") (contains $u "\n") (contains $u "\r") }}
+{{- required "udp_target takes no quote, backslash, brace or whitespace" "" }}
+{{- end -}}
+{"$canary": {"targets": "/run/secrets/targets", "udp_target": "{{ $u }}"}}

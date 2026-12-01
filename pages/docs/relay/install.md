@@ -96,8 +96,8 @@ needs only a DNS change. Without one, give the relay's public IP:
 sudo morzer task run relay-entry --output -- relay.example.net   # or 198.51.100.7
 ```
 
-It prints one line, the same for every server, and the commands a
-[canary](../canary/index.md) needs to check this relay:
+It prints one line, the same for every server, and further down the line a
+[canary](../canary/index.md) checks this relay by. The first:
 
 ```text
 relay/1 r1 <nonce> relay.example.net relay.example.net <public key> <short id> <encryption> xhttp=<path>

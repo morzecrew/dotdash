@@ -29,6 +29,16 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('button', {name: 'Edit settings'}).click()
         await expect(page.getByRole('dialog', {name: 'Settings of r2'}).getByText('Groups it carries')).toBeVisible()
         await page.keyboard.press('Escape')
+        // A canary: a reading per target, and what it watches ticked from the servers and relays.
+        await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Machines'}).click()
+        await page.getByRole('searchbox', {name: 'Search by name'}).fill('c1')
+        await page.getByRole('link', {name: 'c1', exact: true}).click()
+        await expect(page.getByRole('region', {name: 'r1@a'})).toBeVisible()
+        await page.getByRole('button', {name: 'Edit settings'}).click()
+        const watches = page.getByRole('dialog', {name: 'Settings of c1'})
+        await expect(watches.getByRole('checkbox', {name: 'r1'})).toBeChecked()
+        await expect(watches.getByRole('checkbox', {name: 'a1'})).not.toBeChecked()
+        await page.keyboard.press('Escape')
 
         await page.getByRole('link', {name: 'Devices'}).click()
         await expect(page.getByRole('row', {name: /phone/}).getByText('Live')).toBeVisible()
