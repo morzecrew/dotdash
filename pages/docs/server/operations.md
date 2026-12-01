@@ -168,11 +168,10 @@ sudo morzer config set network_mtu=1450
 
 `sudo morzer config unset network_mtu` goes back to Docker's default.
 A change re-creates both networks and every container on them: seconds
-down, and devices reconnect. It fails while a container of another project
-is on one of them, such as a [cover app](cover-site.md) on `dotdash_edge`,
-and may leave the gate and Caddy stopped, which `sudo morzer status` then
-says. Disconnect such a container first, and connect it again after, by the
-name `cover` gives it:
+down, and devices reconnect. morzer refuses it while a container of another
+project is on one of them, such as a [cover app](cover-site.md) on
+`dotdash_edge`, before it touches anything. Disconnect such a container
+first, and connect it again after, by the name `cover` gives it:
 
 ```sh
 docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' dotdash_edge
