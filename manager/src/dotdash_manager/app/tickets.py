@@ -154,9 +154,11 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials") or a.credentials
     # The mirror, one credential for every machine: their backups go there, documents never.
     mirror = net.settings.mirror, net.settings.mirror_credentials
+    # The name machines read for the sync hint, where the manager keeps one.
+    hint = net.settings.hint and net.settings.hint.fulldomain
     if action == "takeover":
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror)
+                             *mirror, hint=hint)
     if action == "release":
         return join.release(name, kind)
     if action == "update":
@@ -172,7 +174,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
-                       *mirror)
+                       *mirror, hint=hint)
 
 
 def unready(o, roster, docs: dict, doc: dict) -> str | None:
