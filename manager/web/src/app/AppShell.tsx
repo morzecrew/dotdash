@@ -38,7 +38,7 @@ import {signOut} from '@/features/auth/api'
 import {notifyError} from '@/features/auth/StepUp'
 import {published} from '@/features/firstrun/api'
 import {machinesQuery} from '@/features/machines/api'
-import {lock} from '@/features/vault/api'
+import {lock, Locking} from '@/features/vault/api'
 import {LockedScreen} from '@/features/vault/LockedScreen'
 import {en} from '@/shared/i18n/en'
 import {Logo} from '@/shared/ui/Logo'
@@ -93,83 +93,85 @@ export function AppShell() {
     if (locking) return <LockedScreen />
 
     return (
-        <SidebarProvider>
-            <Sidebar collapsible='icon'>
-                {/* Collapsed, the rail is narrower than the mark and the trigger side by side: one above the other. */}
-                <SidebarHeader className='in-data-[state=collapsed]:flex-col'>
-                    <Logo version={version} />
-                    <SidebarTrigger className='mz-sidebar-push' />
-                </SidebarHeader>
-                <SidebarContent>
-                    <nav
-                        aria-label={en.nav.label}
-                        className='flex flex-1 flex-col'
-                    >
-                        <SidebarGroup>
-                            <SidebarGroupLabel>{en.nav.network}</SidebarGroupLabel>
-                            <Menu
-                                items={started ? NETWORK : [START, ...NETWORK]}
-                                pathname={pathname}
-                            />
-                        </SidebarGroup>
-                        <SidebarGroup>
-                            <SidebarGroupLabel>{en.nav.draft}</SidebarGroupLabel>
-                            <Menu
-                                items={DRAFT}
-                                pathname={pathname}
-                                marked={drafted ? '/apply' : undefined}
-                            />
-                        </SidebarGroup>
-                        <SidebarGroup className='mt-auto'>
-                            <Menu
-                                items={[SETTINGS]}
-                                pathname={pathname}
-                            />
-                        </SidebarGroup>
-                    </nav>
-                </SidebarContent>
-                {/* No inset of its own, so its items line up with the menu's above. */}
-                <SidebarFooter className='px-0'>
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                tooltip={en.nav.theme}
-                                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                            >
-                                {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
-                                <span>{en.nav.theme}</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                tooltip={en.nav.signOut}
-                                onClick={() => leave.mutate()}
-                            >
-                                <LogOut />
-                                <span>{en.nav.signOut}</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                tooltip={en.nav.lock}
-                                onClick={() => doLock.mutate()}
-                            >
-                                <Lock />
-                                <span>{en.nav.lock}</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                </SidebarFooter>
-            </Sidebar>
-            <SidebarInset>
-                <header className='flex h-12 shrink-0 items-center gap-3 px-2 md:hidden'>
-                    <MobileTrigger />
-                </header>
-                <SidebarPanel>
-                    <Outlet />
-                </SidebarPanel>
-            </SidebarInset>
-        </SidebarProvider>
+        <Locking value={() => setLocking(true)}>
+            <SidebarProvider>
+                <Sidebar collapsible='icon'>
+                    {/* Collapsed, the rail is narrower than the mark and the trigger side by side: one above the other. */}
+                    <SidebarHeader className='in-data-[state=collapsed]:flex-col'>
+                        <Logo version={version} />
+                        <SidebarTrigger className='mz-sidebar-push' />
+                    </SidebarHeader>
+                    <SidebarContent>
+                        <nav
+                            aria-label={en.nav.label}
+                            className='flex flex-1 flex-col'
+                        >
+                            <SidebarGroup>
+                                <SidebarGroupLabel>{en.nav.network}</SidebarGroupLabel>
+                                <Menu
+                                    items={started ? NETWORK : [START, ...NETWORK]}
+                                    pathname={pathname}
+                                />
+                            </SidebarGroup>
+                            <SidebarGroup>
+                                <SidebarGroupLabel>{en.nav.draft}</SidebarGroupLabel>
+                                <Menu
+                                    items={DRAFT}
+                                    pathname={pathname}
+                                    marked={drafted ? '/apply' : undefined}
+                                />
+                            </SidebarGroup>
+                            <SidebarGroup className='mt-auto'>
+                                <Menu
+                                    items={[SETTINGS]}
+                                    pathname={pathname}
+                                />
+                            </SidebarGroup>
+                        </nav>
+                    </SidebarContent>
+                    {/* No inset of its own, so its items line up with the menu's above. */}
+                    <SidebarFooter className='px-0'>
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    tooltip={en.nav.theme}
+                                    onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                                >
+                                    {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+                                    <span>{en.nav.theme}</span>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    tooltip={en.nav.signOut}
+                                    onClick={() => leave.mutate()}
+                                >
+                                    <LogOut />
+                                    <span>{en.nav.signOut}</span>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    tooltip={en.nav.lock}
+                                    onClick={() => doLock.mutate()}
+                                >
+                                    <Lock />
+                                    <span>{en.nav.lock}</span>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </SidebarFooter>
+                </Sidebar>
+                <SidebarInset>
+                    <header className='flex h-12 shrink-0 items-center gap-3 px-2 md:hidden'>
+                        <MobileTrigger />
+                    </header>
+                    <SidebarPanel>
+                        <Outlet />
+                    </SidebarPanel>
+                </SidebarInset>
+            </SidebarProvider>
+        </Locking>
     )
 }
 

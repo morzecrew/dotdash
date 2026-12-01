@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay's `tunnel_group` takes several groups, comma-separated, such as `b,a`: a cover app's `tunnel_host` goes through whichever of their servers answers the relay's probe fastest, so it still works while one group's servers are down. In the manager, tick them in the relay's settings.
 
+- The manager's passphrase can be changed, under Settings, Login. It comes with a new master key, so a snapshot from before opens nothing sealed after it, and the manager restarts locked, ending every session. With each person's own passkey, that is how someone who shared the manager is taken off.
+
 - The manager takes an optional mirror, a second bucket at another provider: its snapshots go there too, and each machine's script adds it as a second backup target under the same prefix. Documents stay on the first bucket, where the manager reads facts; a machine joined before takes it with Take over again.
 
 ### Changed

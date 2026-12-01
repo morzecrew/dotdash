@@ -354,6 +354,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/passphrase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Passphrase
+         * @description A new passphrase, then the service exits as Lock does: it comes back
+         *     locked, with every session gone, to unlock with the new one.
+         */
+        post: operations["change_passphrase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network/authority": {
         parameters: {
             query?: never;
@@ -1519,6 +1540,19 @@ export interface components {
              */
             label?: string;
         };
+        /** NewPassphrase */
+        NewPassphrase: {
+            /**
+             * Current
+             * Format: password
+             */
+            current: string;
+            /**
+             * Passphrase
+             * Format: password
+             */
+            passphrase: string;
+        };
         /**
          * Operation
          * @description What it last did (apply, update, backup, …), how that went, and when.
@@ -2662,6 +2696,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    change_passphrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassphrase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

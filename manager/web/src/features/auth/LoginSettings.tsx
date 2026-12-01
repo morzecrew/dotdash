@@ -18,11 +18,15 @@ import {
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {Copy, Download, KeyRound, ListChecks} from 'lucide-react'
-import {useState} from 'react'
+import {useContext, useState} from 'react'
 
 import {ago, dateTime} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {Confirm} from '@/shared/ui/Confirm'
+import {FormError} from '@/shared/ui/FormError'
+import {PassphraseField} from '@/shared/ui/PassphraseField'
+
+import {changePassphrase, Locking} from '../vault/api'
 
 import {factorsQuery, makeRecoveryCodes, removePasskey, removeTotp, type Passkey} from './api'
 import {PasskeyEnrol, TotpEnrol} from './Enrol'
@@ -41,6 +45,7 @@ export function LoginSettings() {
                 <Totp />
                 <RecoveryCodes />
             </div>
+            <Passphrase />
         </section>
     )
 }
@@ -246,5 +251,91 @@ function RecoveryCodes() {
                 </DialogContent>
             </Dialog>
         </Card>
+    )
+}
+
+function Passphrase() {
+    const [open, setOpen] = useState(false)
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{en.newPassphrase.title}</CardTitle>
+                <CardDescription>{en.newPassphrase.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button
+                    variant='secondary'
+                    onClick={() => setOpen(true)}
+                >
+                    <KeyRound />
+                    {en.newPassphrase.change}
+                </Button>
+            </CardContent>
+            <Dialog
+                open={open}
+                onOpenChange={setOpen}
+            >
+                {/* Mounted only while open, so closing it drops what was typed. */}
+                <DialogContent>{open && <PassphraseForm />}</DialogContent>
+            </Dialog>
+        </Card>
+    )
+}
+
+function PassphraseForm() {
+    const [current, setCurrent] = useState('')
+    const [passphrase, setPassphrase] = useState('')
+    const [again, setAgain] = useState('')
+    const stepUp = useStepUp()
+    const locking = useContext(Locking)
+    const change = useMutation({
+        mutationFn: () => stepUp(() => changePassphrase(current, passphrase)),
+        onSuccess: locking,
+    })
+    const mismatch = again.length > 0 && again !== passphrase
+    return (
+        <form
+            className='flex flex-col gap-4'
+            onSubmit={(e) => {
+                e.preventDefault()
+                if (!mismatch) change.mutate()
+            }}
+        >
+            <DialogHeader>
+                <DialogTitle>{en.newPassphrase.change}</DialogTitle>
+                <DialogDescription>{en.newPassphrase.dialog}</DialogDescription>
+            </DialogHeader>
+            <PassphraseField
+                name='current'
+                label={en.newPassphrase.current}
+                value={current}
+                onChange={setCurrent}
+                autoFocus
+            />
+            <PassphraseField
+                name='new'
+                label={en.newPassphrase.new}
+                value={passphrase}
+                onChange={setPassphrase}
+                choosing
+            />
+            <PassphraseField
+                name='again'
+                label={en.passphrase.confirm}
+                value={again}
+                onChange={setAgain}
+            />
+            {mismatch && <p className='text-sm text-(--mz-danger-text)'>{en.passphrase.mismatch}</p>}
+            <FormError error={change.error} />
+            <DialogFooter>
+                <Button
+                    type='submit'
+                    loading={change.isPending}
+                    disabled={!current || mismatch || passphrase.length < 12}
+                >
+                    {en.newPassphrase.submit}
+                </Button>
+            </DialogFooter>
+        </form>
     )
 }

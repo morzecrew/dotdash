@@ -411,3 +411,38 @@ def test_lock_needs_a_session_then_exits(tmp_path, monkeypatch):
         assert kills == [(os.getpid(), signal.SIGTERM)]
         c.cookies.clear()
         assert c.post("/api/lock").status_code == 401 and len(kills) == 1
+
+
+def test_a_new_passphrase_comes_with_a_new_master_key_and_the_service_exits(tmp_path, monkeypatch):
+    kills, new = [], PASS + " again"
+    monkeypatch.setattr(app_module.os, "kill", lambda pid, sig: kills.append((pid, sig)))
+    key, net, nxt = tmp_path / "manager.key", tmp_path / "network.sealed", tmp_path / "network.sealed.next"
+    with started(tmp_path) as c:
+        set_up(c)
+        old = key.read_bytes(), net.read_bytes()
+        refused(c.post("/api/passphrase", json={"current": PASS + "!", "passphrase": new}), 422, "manager.passphrase")
+        assert c.post("/api/passphrase", json={"current": PASS, "passphrase": new}).status_code == 202
+        assert kills == [(os.getpid(), signal.SIGTERM)] and not nxt.exists()
+        c.cookies.clear()
+        assert c.post("/api/passphrase", json={"current": new, "passphrase": PASS}).status_code == 401
+    changed = key.read_bytes(), net.read_bytes()
+    # A snapshot from before still opens with the old passphrase, to a key that opens nothing sealed after.
+    (tmp_path / "old.key").write_bytes(old[0])
+    (tmp_path / "old.key").chmod(0o600)
+    assert sealed.PassphraseKeyFile.unlock(tmp_path / "old.key", PASS) != sealed.PassphraseKeyFile.unlock(key, new)
+
+    def unlock(passphrase):
+        with started(tmp_path) as c:
+            return c.post("/api/unlock", json={"passphrase": passphrase})
+
+    refused(unlock(PASS), 401, sealed.WRONG_PASSPHRASE)
+    assert unlock(new).status_code == 200
+    # Cut short after manager.key was written: the unlock finishes the change.
+    net.write_bytes(old[1])
+    nxt.write_bytes(changed[1])
+    assert unlock(new).status_code == 200 and net.read_bytes() == changed[1] and not nxt.exists()
+    # Cut short before: manager.key is the old one, and the unlock drops what it can't open.
+    key.write_bytes(old[0])
+    net.write_bytes(old[1])
+    nxt.write_bytes(changed[1])
+    assert unlock(PASS).status_code == 200 and net.read_bytes() == old[1] and not nxt.exists()
