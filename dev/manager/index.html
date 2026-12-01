@@ -2711,9 +2711,10 @@ canaries: a server's <code>relays</code> come from its relays' facts, and its
   names, where it has none), with its keys and <code>relay_seed</code>, so relays keep
   their ids there, and its devices with their ids and <code>desktop</code>, so devices
   keep their links and subscription URLs. The first server taken over gives
-  the network its <code>subscription</code>, <code>direct</code>, <code>cdn_extra</code> and <code>pools</code>. Its
-  <code>relay_flags</code> give each relay its own <code>standby</code>, <code>off=</code> and <code>split</code>, and its
-  <code>relays</code> the order devices' links come in. A second server of a group must
+  the network its <code>subscription</code>, <code>direct</code>, <code>cdn_extra</code> and <code>pools</code>; a later
+  one whose <code>direct</code> differs gives its group a <code>direct</code> of its own. Its
+  <code>relay_flags</code> give each relay its own <code>off=</code> and <code>split</code>, and <code>standby</code> in
+  that group, and its <code>relays</code> the order devices' links come in. A second server of a group must
   hold the same keys and ids, or its takeover is refused.</li>
 <li><strong>A canary</strong> of 0.24 or later needs what it watches named in its ticket.
   The id of its first <code>targets</code> line is kept, in that machine's group, so the
@@ -2778,6 +2779,11 @@ changes them: each server's of its group that applied the keys, one burnt or
 whose row says down last, then each own-site relay's. Every one serves the
 same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, <code>client-config</code> on a server prints its
 links.</p>
+<p><strong>Direct links</strong> are the network's setting (Settings, Network) unless a
+group sets its own, beside its name on Devices: so one group's devices may
+reach their servers straight while another's go through relays alone. A
+relay may likewise be <strong>standby</strong> in some of its groups and a regular relay
+in the rest (its settings, on Machines).</p>
 <p><strong>Pools</strong> limit which relays and CDN hosts a device gets: a device in a pool
 gets its pools' and those in no pool, as the servers'
 <a href="../server/devices/#pools"><code>pools</code></a> takes them. Their members are picked, never

@@ -4658,6 +4658,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A server group may set <code>direct</code> of its own in the manager, in place of the network's, and a relay may be standby in some of its groups alone: one group's devices can reach their servers straight while another's go through relays.</p>
+</li>
+<li>
 <p>A canary in the manager watches several servers and relays, ticked in its settings: each server in its group, each relay in every group it serves that has a server, by an id of its own there. Its page shows a reading per target, and a canary from before keeps its id in its old group.</p>
 </li>
 <li>
