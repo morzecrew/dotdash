@@ -282,6 +282,9 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
             continue
         if first:
             r[key] = value
+        elif key == "direct":
+            # A group may differ: its own, or none where it matches.
+            g["direct"] = None if value == r["direct"] else value
         elif r[key] != value:
             said.append(f"{key}: {name}'s differs from the network's, which the first server taken over gave and "
                         "Publish sets on it")
@@ -292,7 +295,13 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
     mine = {x["name"]: x for x in r["relay"]}
     for n in {*order, *flags} & set(mine):
         ws = flags.get(n, [])
-        mine[n].update(standby="standby" in ws, split="split" in ws,
+        # Standby per group, as each group's servers have it: true where it is
+        # in every group the relay serves.
+        served = set(mine[n].get("groups") or [x["name"] for x in r["group"]])
+        was = mine[n].get("standby", False)
+        standby = set(served) if was is True else set(was or ())
+        (standby.add if "standby" in ws else standby.discard)(group)
+        mine[n].update(standby=True if standby >= served else sorted(standby) or False, split="split" in ws,
                        off=sorted(w[4:] for w in ws if w.startswith("off=")))
     if missing := [n for n in dict.fromkeys([*order, *flags]) if n not in mine]:
         said.append(f"relays not taken over yet, which leave {group}'s relays and relay_flags at Publish: "

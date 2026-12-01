@@ -167,9 +167,10 @@ canaries: a server's `relays` come from its relays' facts, and its
   names, where it has none), with its keys and `relay_seed`, so relays keep
   their ids there, and its devices with their ids and `desktop`, so devices
   keep their links and subscription URLs. The first server taken over gives
-  the network its `subscription`, `direct`, `cdn_extra` and `pools`. Its
-  `relay_flags` give each relay its own `standby`, `off=` and `split`, and its
-  `relays` the order devices' links come in. A second server of a group must
+  the network its `subscription`, `direct`, `cdn_extra` and `pools`; a later
+  one whose `direct` differs gives its group a `direct` of its own. Its
+  `relay_flags` give each relay its own `off=` and `split`, and `standby` in
+  that group, and its `relays` the order devices' links come in. A second server of a group must
   hold the same keys and ids, or its takeover is refused.
 - **A canary** of 0.24 or later needs what it watches named in its ticket.
   The id of its first `targets` line is kept, in that machine's group, so the
@@ -237,6 +238,12 @@ changes them: each server's of its group that applied the keys, one burnt or
 whose row says down last, then each own-site relay's. Every one serves the
 same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, `client-config` on a server prints its
 links.
+
+**Direct links** are the network's setting (Settings, Network) unless a
+group sets its own, beside its name on Devices: so one group's devices may
+reach their servers straight while another's go through relays alone. A
+relay may likewise be **standby** in some of its groups and a regular relay
+in the rest (its settings, on Machines).
 
 **Pools** limit which relays and CDN hosts a device gets: a device in a pool
 gets its pools' and those in no pool, as the servers'

@@ -538,7 +538,8 @@ export interface paths {
         delete: operations["remove_group"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit Group */
+        patch: operations["edit_group"];
         trace?: never;
     };
     "/api/devices": {
@@ -1119,6 +1120,11 @@ export interface components {
             /** Recovery Codes */
             recovery_codes: number;
         };
+        /** GroupEdit */
+        GroupEdit: {
+            /** Direct */
+            direct?: boolean | null;
+        };
         /**
          * GroupLink
          * @description A relay's link to a server group, as its gateway last found it: live
@@ -1156,6 +1162,8 @@ export interface components {
             relays: string[];
             /** Live */
             live: boolean;
+            /** Direct */
+            direct?: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1641,7 +1649,7 @@ export interface components {
             /** Standing In For */
             standing_in_for?: string | null;
             /** Standby */
-            standby: boolean;
+            standby: boolean | string[];
             /** Burnt */
             burnt: boolean;
             /**
@@ -1682,7 +1690,7 @@ export interface components {
              * Standby
              * @default false
              */
-            standby?: boolean;
+            standby?: boolean | string[];
             /**
              * Off
              * @default []
@@ -2946,6 +2954,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
             };
             /** @description Validation Error */
             422: {

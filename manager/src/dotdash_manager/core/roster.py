@@ -79,6 +79,8 @@ class Group(Strict):
     and the state name it <name>@<group> (device)."""
     name: GroupName
     devices: list[Name] = []
+    # Its servers' direct, in place of the network's: unset, the network's.
+    direct: bool | None = None
 
 
 def device(name: str, group: str) -> str:
@@ -128,8 +130,9 @@ class Relay(Target):
     # needs it (health.spares).
     spare: bool = False
     # Standby: in what devices get, but last, unchecked, and used only once
-    # every other link fails (standby in the servers' relay_flags).
-    standby: bool = False
+    # every other link fails (standby in the servers' relay_flags): true in
+    # every group it serves, or in those listed alone.
+    standby: bool | list[GroupName] = False
     # The operator's own off= and split in the servers' relay_flags, beside
     # what its canaries find (health.blocked, health.splits): a relay no
     # canary watches keeps them, as the manager writes relay_flags whole.
@@ -216,6 +219,15 @@ class Network(Strict):
     def groups_of(self, r: Relay) -> list[str]:
         return r.groups if r.groups is not None else [g.name for g in self.group]
 
+    def direct_of(self, group: str) -> bool | None:
+        """Its servers' direct: the group's own, or the network's."""
+        own = next(g.direct for g in self.group if g.name == group)
+        return self.direct if own is None else own
+
+    @staticmethod
+    def standby_in(r: Relay, group: str) -> bool:
+        return r.standby is True or (isinstance(r.standby, list) and group in r.standby)
+
     def servers_of(self, group: str) -> list[Server]:
         return [s for s in self.server if self.group_of(s) == group]
 
@@ -284,6 +296,8 @@ class Network(Strict):
         for r in self.relay:
             if not self.groups_of(r) or any(g not in groups for g in self.groups_of(r)):
                 raise ValueError(f"relay {r.name} serves {self.groups_of(r)}: name one [[group]] at least, and only those")
+            if isinstance(r.standby, list) and (stray := [g for g in r.standby if g not in self.groups_of(r)]):
+                raise ValueError(f"relay {r.name} is standby in {', '.join(stray)}, a group it doesn't serve")
             if r.tunnel_group is not None and r.tunnel_group not in self.groups_of(r):
                 raise ValueError(f"relay {r.name} has tunnel_group {r.tunnel_group!r}, a group it doesn't serve")
             for v in r.via:

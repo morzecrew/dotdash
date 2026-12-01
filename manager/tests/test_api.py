@@ -186,7 +186,8 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
     with started(tmp_path) as c:
         signed_up(c)
         assert c.post("/api/groups", json={"name": "a"}).json() == {"name": "a", "devices": [], "servers": [],
-                                                                    "relays": [], "live": False}
+                                                                    "relays": [], "live": False, "direct": None}
+        assert c.patch("/api/groups/a", json={"direct": False}).json()["direct"] is False
         r = c.post("/api/groups", json={"name": "a"})
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.taken")
         r = c.post("/api/devices", json={"name": "Phone"})
@@ -202,10 +203,10 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         net = c.put("/api/network", json={k: body[k] for k in ("subscription", "ipv6", "direct", "subscription_refresh",
                                                                "cdn_extra", "auto_apply", "valid_days")}).json()
         assert (net["subscription"], net["subscription_refresh"], net["auto_apply"], net["valid_days"],
-                net["revision"]) == (True, 12, False, 10, 5)
+                net["revision"]) == (True, 12, False, 10, 6)
         assert c.put("/api/network", json={**body, "valid_days": 0}).status_code == 422
         assert c.put("/api/network", json={**body, "subscription_refresh": 25}).status_code == 422
-        assert c.get("/api/apply").json()["revision"] == 5 and c.app.state.vault.network.revision == 5
+        assert c.get("/api/apply").json()["revision"] == 6 and c.app.state.vault.network.revision == 6
         assert c.post("/api/devices/phone@a/renew").json()["state"] == "added", "not live: added still"
         assert c.delete("/api/devices/phone@a").status_code == 204 and c.get("/api/devices").json() == []
         assert c.delete("/api/devices/phone@a").headers["x-error-code"] == "manager.no_device"
