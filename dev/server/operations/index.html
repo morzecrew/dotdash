@@ -2435,7 +2435,7 @@ machine's own.</p>
 <tr>
 <td>server</td>
 <td><code>vless_clients</code>, the shared keys (<code>reality_key</code>, <code>vless_seed</code>, <code>reality_short_id</code>, <code>xhttp_path</code>, <code>kcp_seed</code>, <code>subscription_key</code>, <code>relay_seed</code>), <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code></td>
-<td>its domain and ports, its <code>name</code>, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (<code>cert_days</code>), and with <code>subscription</code> its upstream's exit and <a href="#the-exits-score">the exit's score</a> (<code>exit</code>)</td>
+<td>its domain and ports, its <code>name</code>, the REALITY public key, the VLESS encryption string, the whole days left on the site's certificate (<code>cert_days</code>), whether each upstreams line answers and how fast (<code>upstreams</code>), and with <code>subscription</code> its upstream's exit and <a href="#the-exits-score">the exit's score</a> (<code>exit</code>)</td>
 </tr>
 <tr>
 <td>relay</td>
@@ -2454,10 +2454,14 @@ machine's own.</p>
 </tr>
 </tbody>
 </table>
-<p>The upstreams stay each server's own. A relay's facts carry the short id, and
-with <code>own-site</code> or <code>mkcp</code> the XHTTP path or the mKCP seed: the credentials
-its devices' links carry anyway. <code>sudo morzer task run facts --output</code> prints
-them.</p>
+<p>The upstreams stay each server's own: the facts name each line by the tag
+the gate gives it, <code>upstream-0</code> the first and <code>upstream-b1</code> the next, never
+by its address or login. The <code>observatory</code> service, which holds no secret,
+reads the gate's verdicts every minute on a network it shares with the gate
+alone, and the facts task, with no network of its own, reads its file.</p>
+<p>A relay's facts carry the short id, and with <code>own-site</code> or <code>mkcp</code> the XHTTP
+path or the mKCP seed: the credentials its devices' links carry anyway.
+<code>sudo morzer task run facts --output</code> prints them.</p>
 <h3 id="the-exits-score">The exit's score<a class="headerlink" href="#the-exits-score" title="Permanent link">&para;</a></h3>
 <p>With <code>subscription</code> on, the <code>exit-title</code> service finds the upstream's exit
 every ten minutes, for the subscriptions' name. Then it asks

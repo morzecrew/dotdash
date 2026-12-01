@@ -3094,6 +3094,10 @@ the server last <a href="../server/operations/#the-exits-score">asked for it thr
 green to 25, amber to 50, red above. Its tooltip names the network's type
 and whether the exit is listed as a proxy, a VPN or hosting. The manager
 asks no such service itself; it reads the servers' facts.</p>
+<p>A server's page shows each of its
+<a href="../server/upstreams/#order-and-modes">upstreams lines</a> by its tag, up with
+its last probe's time or down, and Topology how many of them are up. A
+backup line gone dead shows there before the first one fails.</p>
 <h2 id="backups-and-the-recovery-kit">Backups and the recovery kit<a class="headerlink" href="#backups-and-the-recovery-kit" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Snapshots</strong> of the sealed store are taken after every publish and daily,
