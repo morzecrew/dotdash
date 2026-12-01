@@ -1,4 +1,5 @@
-"""The observe loop. While the manager is unlocked, every INTERVAL, it reads
+"""The observe loop. While the manager is unlocked, every
+Settings.observe_every seconds (INTERVAL before setup), it reads
 every joined machine's facts, fleet row and newest serial, judges what the
 canaries found (core.health), publishes what that changes (auto-apply), and
 signs again the documents nearing their expiry. And Publish, the operator's,
@@ -47,15 +48,15 @@ from ..adapters.morzer import Morzer
 from ..core import addresses, health, keys, traffic
 from ..core.render import render
 from ..core.roster import Network
-from . import apply
+from . import apply, hint
 from .aggregate import Aggregate, Kept, Observed, Published
 from .apply import Sent, digest
-from .backups import Backups
+from .backups import Backups, Outcome
 from .vault import Vault
 
 log = logging.getLogger(__name__)
 
-INTERVAL = 600
+INTERVAL = 60
 FAST = 30
 HURRY = 600
 DAY = 86400
@@ -114,10 +115,17 @@ class Observer:
         # The serial the last Publish sent each machine, until its row says
         # it took it; and until when the loop rounds every FAST for them.
         self.awaited: dict[str, int] = {}
+        # How the sync hint's last change went (app.hint), for its card.
+        self.hinted: Outcome | None = None
         self.hurry_until = 0.0
 
     def hurrying(self) -> bool:
         return bool(self.awaited) and self.clock() < self.hurry_until
+
+    def every(self) -> int:
+        """Seconds between rounds: the operator's setting, once unlocked."""
+        net = self.vault.network
+        return net.settings.observe_every if net is not None else INTERVAL
 
     def start(self, ctx: ExecutionContext) -> None:
         """Starts the loop, at setup or unlock, with a round at once. The
@@ -136,7 +144,7 @@ class Observer:
                 log.exception("observe: the round failed")
             last = self.clock()
             # Awake every FAST at most, so a Publish meanwhile hurries the next round.
-            while (left := last + (FAST if self.hurrying() else INTERVAL) - self.clock()) > 0:
+            while (left := last + (FAST if self.hurrying() else self.every()) - self.clock()) > 0:
                 if await self.control.sleep_or_stop(min(left, FAST)):
                     return
 
@@ -145,6 +153,8 @@ class Observer:
         newest is a day old. Nothing before the authority is set."""
         async with self.round:
             sent = await self._observe()
+        if sent:
+            await self.nudge()
         if sent is not None and self.backups and (sent or self.backups.due(int(self.clock()))):
             await self.backups.snapshot("auto-apply" if sent else "daily")
 
@@ -185,6 +195,22 @@ class Observer:
             net.observed = o
             await self.vault.save()
         return any(s.serial for s in sent)
+
+    async def nudge(self) -> Outcome | None:
+        """The sync hint changed, after documents went out, so machines that
+        read it fetch now. A failure is kept for the card, never raised: the
+        documents are in the bucket, and machines get them at their safety
+        listing."""
+        net = self.vault.network
+        if net is None or (h := net.settings.hint) is None:
+            return None
+        try:
+            ok, said = True, await asyncio.to_thread(hint.update, h)
+        except Refused as e:
+            ok, said = False, str(e)
+            log.warning("sync hint: %s", said)
+        self.hinted = Outcome(at=int(self.clock()), ok=ok, said=said)
+        return self.hinted
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
                    now: int) -> list[Sent]:
@@ -243,6 +269,8 @@ class Observer:
             await self.vault.save()
         self.awaited = {s.name: s.serial for s in sent if s.serial}
         self.hurry_until = self.clock() + HURRY
+        if self.awaited:
+            await self.nudge()
         if self.backups:
             await self.backups.snapshot("publish")
         return sent
