@@ -33,6 +33,10 @@ export const addGroup = (name: string) => unwrap(api.POST('/api/groups', {body: 
 
 export const removeGroup = (name: string) => unwrap(api.DELETE('/api/groups/{name}', {params: {path: {name}}}))
 
+/** Its servers' direct, in place of the network's; null: the network's. */
+export const editGroup = (name: string, direct: boolean | null) =>
+    unwrap(api.PATCH('/api/groups/{name}', {params: {path: {name}}, body: {direct}}))
+
 export const addDevice = (body: Schemas['NewDevice']) => unwrap(api.POST('/api/devices', {body}))
 
 /** One edit to one device or several, made to every one or refused whole. */

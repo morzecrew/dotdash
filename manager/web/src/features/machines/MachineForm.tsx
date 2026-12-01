@@ -250,6 +250,10 @@ const VIA_LINKS = ['reality', 'xhttp'] as const
 const FINGERPRINTS = ['chrome', 'firefox', 'safari', 'edge', 'ios', 'android', 'random', 'none'] as const
 const IPV6 = ['allow', 'block'] as const
 
+/** The groups a relay is standby in: true is every group it serves. */
+const standbyIn = (r: Relay, all: string[]) =>
+    r.standby === true ? (r.groups ?? all) : Array.isArray(r.standby) ? r.standby : []
+
 function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'value'>) {
     const set = (change: Partial<Relay>) => onChange({...value, ...change})
     return (
@@ -289,11 +293,15 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
                 checked={!!value.spare}
                 onChange={(spare) => set({spare})}
             />
-            <Toggle
+            <Ticks
                 label={f.standby}
                 hint={f.standbyHint}
-                checked={!!value.standby}
-                onChange={(standby) => set({standby})}
+                options={value.groups ?? choices.groups}
+                value={standbyIn(value, choices.groups)}
+                onChange={(groups) => {
+                    const served = value.groups ?? choices.groups
+                    set({standby: !groups.length ? false : groups.length === served.length ? true : groups})
+                }}
             />
             <Toggle
                 label={f.split}

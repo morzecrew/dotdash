@@ -187,6 +187,17 @@ async def add_group(body: NewGroup, request: Request) -> views.GroupView:
     return next(g for g in views.groups(net) if g.name == body.name)
 
 
+class GroupEdit(BaseModel):
+    # Its servers' direct, in place of the network's; null: the network's.
+    direct: bool | None = None
+
+
+@router.patch("/groups/{name}")
+async def edit_group(name: str, body: GroupEdit, request: Request) -> views.GroupView:
+    net = await edit(request, lambda n: draft.edit_group(n, name, body.direct))
+    return next(g for g in views.groups(net) if g.name == name)
+
+
 @router.delete("/groups/{name}", status_code=204)
 async def remove_group(name: str, request: Request) -> None:
     await edit(request, lambda n: draft.remove_group(n, name))

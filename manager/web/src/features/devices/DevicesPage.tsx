@@ -58,6 +58,7 @@ import {
     devicesQuery,
     groupsQuery,
     poolsQuery,
+    editGroup,
     removeGroup,
     type Device,
     type Group,
@@ -217,6 +218,11 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
         onSuccess: () => draftChanged(queryClient),
         onError: notifyError,
     })
+    const direct = useMutation({
+        mutationFn: (value: boolean | null) => editGroup(group.name, value),
+        onSuccess: () => draftChanged(queryClient),
+        onError: notifyError,
+    })
     const selectable = devices.filter((d) => d.state !== 'revoked').map((d) => d.id)
     const mine = selectable.filter((n) => selected.includes(n))
     const others = selected.filter((n) => !selectable.includes(n))
@@ -253,6 +259,22 @@ function GroupSection({group, devices, selected, onSelect, onAction, onLinks, ca
                             {t.relays}
                             <Machines names={group.relays} />
                         </span>
+                        <label className='flex items-center gap-2'>
+                            {t.groupDirect}
+                            <select
+                                className='mz-input h-7 w-auto py-0 text-sm'
+                                title={t.groupDirectHint}
+                                value={group.direct == null ? '' : String(group.direct)}
+                                disabled={direct.isPending}
+                                onChange={(e) =>
+                                    direct.mutate(e.target.value === '' ? null : e.target.value === 'true')
+                                }
+                            >
+                                <option value=''>{t.groupDirectNetwork}</option>
+                                <option value='true'>{t.groupDirectOn}</option>
+                                <option value='false'>{t.groupDirectOff}</option>
+                            </select>
+                        </label>
                     </span>
                 </CardDescription>
                 {group.devices.length === 0 && (

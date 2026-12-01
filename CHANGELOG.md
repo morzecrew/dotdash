@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A server group may set `direct` of its own in the manager, in place of the network's, and a relay may be standby in some of its groups alone: one group's devices can reach their servers straight while another's go through relays.
+
 - A canary in the manager watches several servers and relays, ticked in its settings: each server in its group, each relay in every group it serves that has a server, by an id of its own there. Its page shows a reading per target, and a canary from before keeps its id in its old group.
 
 - The manager reports a relay whose canaries get through in one group but fail every path in another while it says it reaches both: its leg to that group's servers is likely down.

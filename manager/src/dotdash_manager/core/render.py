@@ -162,7 +162,7 @@ def subscription_urls(net: Network, state: dict, facts: dict, device: str, serve
              and "own_site" in (f := facts[r.name]) and not f.get("cdn_only")
              and (not mine or f["entry_host"] in mine or f["entry_host"] not in listed)]
     at = lambda f: "" if f["https_port"] == 443 else f":{f['https_port']}"
-    direct = [] if net.direct is False else [(f"https://{f['domain']}{at(f)}/{token}", False) for f in servers]
+    direct = [] if net.direct_of(group) is False else [(f"https://{f['domain']}{at(f)}/{token}", False) for f in servers]
     return direct + [(f"https://{site}/{token}", True) for site in sites]
 
 
@@ -249,7 +249,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         return "\n".join(f"{ids[key]} {n}" + (" desktop" if key in net.desktops else "")
                          for n, key in net.clients_of(group))
 
-    def flags_of(r) -> str | None:
+    def flags_of(r, group: str) -> str | None:
         # What its canaries find, and the roster's own off= and split beside
         # it. A relay kept from devices gets every path off and no split, with
         # which their Xray configs would keep REALITY through it. via=: the
@@ -258,8 +258,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         # yet is left out, as its document waits for it.
         via = [facts[v]["name"] for v in r.via if v in lines]
         if r.name in burnt:
-            return flags_line(facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name])), *r.off}, False, r.standby, via)
-        return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split, r.standby, via)
+            return flags_line(facts[r.name], {*PATHS, *(f"cdn:{h}" for h in fronts(facts[r.name])), *r.off}, False,
+                              net.standby_in(r, group), via)
+        return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split,
+                          net.standby_in(r, group), via)
 
     docs = {}
     for s in net.server:
@@ -268,7 +270,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         others = [facts[o.name]["domain"] for o in net.servers_of(g) if o.name in facts and o is not s]
         listed = [r for r in net.relay if r.name in lines and g in net.groups_of(r)]
         relays = "\n".join(lines[r.name] for r in listed)
-        flags = "\n".join(line for r in listed if (line := flags_of(r)))
+        flags = "\n".join(line for r in listed if (line := flags_of(r, g)))
         # This group's devices by their names in vless_clients. Another
         # group's are no members here, and the server would warn of each; a
         # pool left with hosts alone keeps them from this group's devices, as
@@ -294,8 +296,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         }
         # Only when the roster says: a server released before direct or
         # subscription_refresh refuses it.
-        if net.direct is not None:
-            doc["parameters"]["direct"] = str(net.direct).lower()
+        if (direct := net.direct_of(g)) is not None:
+            doc["parameters"]["direct"] = str(direct).lower()
         if net.subscription_refresh is not None:
             doc["parameters"]["subscription_refresh"] = str(net.subscription_refresh)
         if net.cdn_extra is not None:
