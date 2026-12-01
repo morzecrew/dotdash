@@ -141,13 +141,25 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
     """Read the canaries' new verdicts into health, the state's record per
     machine, and return the burnt relays to leave out and what to say. rows,
     the machines' own fleet rows (Morzer.rows), say whether each looks
-    blocked or down. A reading from more than AHEAD past now is dropped."""
+    blocked or down. A reading from more than AHEAD past now is dropped.
+    A relay's record keeps a count per pool beside its own (pools: fails,
+    at), of the canaries speaking for that pool alone (pooled)."""
     rows = rows or {}
     now = time.time() if now is None else now
     targets = [*net.server, *net.relay]
     for gone in set(health) - {t.name for t in targets}:
         del health[gone]
+    # A pool's counters go with the last canary speaking for it there: one
+    # left behind would keep the relay from that pool's devices for good.
+    for t in targets:
+        if h := health.get(t.name):
+            speak = {p for c in net.canary if t.name in c.watches for p in c.pools}
+            if pools := {p: n for p, n in h.get("pools", {}).items() if p in speak}:
+                h["pools"] = pools
+            else:
+                h.pop("pools", None)
     heard, legs = readings(net, facts), []
+    pools_of = {c.name: c.pools for c in net.canary}
     for t in targets:
         if t.name not in facts:
             continue
@@ -156,39 +168,49 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
         expect = _watched(tf, t.kind)
         # Every canary's readings keyed <its name>@<any group>. Those about
         # another address are from before the canary was pointed here.
-        watching = [(key.rpartition("@")[2], r) for _, key, r in heard if key.rpartition("@")[0] == t.name
+        watching = [(c, key.rpartition("@")[2], r) for c, key, r in heard if key.rpartition("@")[0] == t.name
                     and (r.get("server"), r.get("address")) == expect and isinstance(r.get("paths"), dict) and got(r, tf)]
         # A cdn-only relay none of whose canaries checks its CDNs is not judged.
         if only and not watching:
             health.pop(t.name, None)
             continue
         # A canary offline itself says nothing about its target.
-        seen = [(g, r) for g, r in watching if r.get("internet") is not False
+        seen = [(c, g, r) for c, g, r in watching if r.get("internet") is not False
                 and isinstance(r.get("checked_at"), int) and r["checked_at"] <= now + AHEAD]
         if not seen:
             continue
-        at = max(r["checked_at"] for _, r in seen)
-        seen = [(g, r) for g, r in seen if at - r["checked_at"] <= FRESH]
+        at = max(r["checked_at"] for _, _, r in seen)
+        seen = [(c, g, r) for c, g, r in seen if at - r["checked_at"] <= FRESH]
         # Through a relay to a group it says it reaches no server of, a
         # reading tells of that group's servers or the relay's leg to them,
         # not of the relay: it neither burns it nor takes a path off, and is
         # said instead. A group it says it reaches where nothing got through,
         # while another got through, is said too: the relay answers, so its
         # leg there is down.
-        down = sorted({g for g, _ in seen if t.kind == "relay" and not leg(tf, g)})
-        seen = [(g, r) for g, r in seen if g not in down]
-        through = {g for g, r in seen if any(got(r, tf).values())}
-        failed = sorted({g for g, _ in seen} - through)
+        down = sorted({g for _, g, _ in seen if t.kind == "relay" and not leg(tf, g)})
+        seen = [(c, g, r) for c, g, r in seen if g not in down]
+        through = {g for _, g, r in seen if any(got(r, tf).values())}
+        failed = sorted({g for _, g, _ in seen} - through)
         legs += [f"leg: relay {t.name}: reaches no server of {g} (its own facts say so): its canaries' readings there "
                  "are not held against it" for g in down]
         if through and failed:
             legs.append(f"leg: relay {t.name}: gets its canaries through in {', '.join(sorted(through))} but not in "
                         f"{', '.join(failed)}, though its own facts don't say it reaches no server there: its leg to "
                         "those servers is likely down; reported only")
-        seen = [r for _, r in seen]
+        by, seen = seen, [r for _, _, r in seen]
         if not seen:
             continue
         h = health.setdefault(t.name, {"fails": 0, "at": 0})
+        # A relay's per pool too, beside every canary's count: from the
+        # readings of the canaries speaking for it alone, the newest of
+        # theirs once. A server's burnt is reported only, so it has none.
+        for p in sorted({p for c, _, _ in by for p in pools_of[c]} if t.kind == "relay" else ()):
+            theirs = [r for c, _, r in by if p in pools_of[c]]
+            hp = h.setdefault("pools", {}).setdefault(p, {"fails": 0, "at": 0})
+            if (newest := max(r["checked_at"] for r in theirs)) > hp["at"]:
+                hp["at"] = newest
+                ok = any(any(got(r, tf).values()) or (not only and r.get("reality_split") is True) for r in theirs)
+                hp["fails"] = 0 if ok else hp["fails"] + 1
         if at <= h["at"]:
             continue
         h["at"] = at
@@ -255,7 +277,56 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
     return out, say
 
 
-def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[set[str], dict[str, str], list[str]]:
+def burnt_for(h: dict, pool: str) -> bool:
+    """Whether a relay's record (health's) says it is burnt for a pool alone:
+    every canary speaking for it got through none of its paths in BURN_AFTER
+    readings in a row, while the relay is not burnt for every canary, which
+    wins."""
+    return h.get("fails", 0) < BURN_AFTER <= h.get("pools", {}).get(pool, {}).get("fails", 0)
+
+
+def pooled(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """The relays burnt for a pool alone (burnt_for), each with the pools
+    whose devices stop getting it, and what to say. Those of other pools,
+    and devices in none, keep it: render moves its hosts in the servers'
+    pools (kept_pools), and its paths stay on. One that pool's devices
+    don't get anyway changes nothing, and isn't said. Every relay a pool's
+    devices get burnt for it at once, with no spare to stand in, is likelier
+    that network down than every relay lost to it in the same hour: they
+    keep them all, as every device does for judge's."""
+    held, stands, _ = spares(net, facts, health, burnt)
+    out, listed = burnt | held, {m for ms in net.pools.values() for m in ms}
+    hidden: dict[str, list[str]] = {}
+    say = []
+    for p, ms in net.pools.items():
+        groups = {net.group_of(m) for m in ms if "@" in m}
+        # What its devices get, as the servers' pools give it: a relay of
+        # their groups in this pool or in none, a spare standing in where its
+        # burnt relay is; and the spares that could stand in for one.
+        where = lambda r: facts.get(stands.get(r.name, r.name), {}).get("entry_host")
+        get = [r.name for r in net.relay if r.name in facts and r.name not in out and groups & set(net.groups_of(r))
+               and (where(r) in ms or where(r) not in listed)
+               and (not facts[r.name].get("cdn_only") or r.name in health)]
+        could = [r.name for r in net.relay if r.name in held and not facts[r.name].get("cdn_only")
+                 and groups & set(net.groups_of(r))]
+        lost = [r for r in get if burnt_for(health.get(r, {}), p)]
+        if lost and all(burnt_for(health.get(r, {}), p) for r in get + could):
+            say.append(f"burnt: relay {lost[0]}, the only one {p}'s devices get, for pool {p}: kept, as leaving it out "
+                       f"gains them nothing; it is blocked on their network, or the network of {p}'s canaries is down; "
+                       "add a relay or a spare, so one can stand in" if len(get + could) == 1 else
+                       f"burnt: every relay {p}'s devices get ({', '.join(sorted(lost))}), for pool {p}, at once; all "
+                       f"kept, check the network of {p}'s canaries")
+            continue
+        for r in lost:
+            hidden.setdefault(r, []).append(p)
+            say.append(f"burnt: relay {r}, for pool {p}: the canaries speaking for {p} got through none of its paths "
+                       f"in {health[r]['pools'][p]['fails']} readings; devices in {p} stop getting it, until a canary "
+                       f"of {p} gets through again")
+    return hidden, say
+
+
+def spares(net: Network, facts: dict, health: dict, burnt: set[str],
+           hidden: dict[str, list[str]] | None = None) -> tuple[set[str], dict[str, str], list[str]]:
     """Spare relays (spare = true) stand in for burnt ones at the next sync,
     rather than when someone notices. Each burnt relay, in roster order, gets
     the first spare not burnt itself that serves every group it served, those
@@ -263,8 +334,13 @@ def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[se
     pools. One that serves only some of them stands in where none covers them
     all, and says which groups go without. A spare stands in only while
     the relay it replaces is burnt: one that comes back sends it back to
-    waiting. Returns the spares held back (kept from devices, as burnt relays are), each
-    standing spare's burnt relay, and what to say."""
+    waiting. Then, from the spares left, each relay burnt for some pools
+    alone (hidden: relay, its pools; pooled) gets one the canaries of those
+    pools don't find burnt too, which joins those pools alone. Returns the
+    spares held back (kept from devices, as burnt relays are), each standing
+    spare's relay, and what to say."""
+    hidden = hidden or {}
+
     def warm(name: str) -> bool:
         h = health.get(name, {})
         return bool(h.get("at")) and h.get("fails", 0) == 0
@@ -274,11 +350,18 @@ def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[se
     ready.sort(key=lambda name: not warm(name))
     stands, say = {}, []
     groups = {r.name: set(net.groups_of(r)) for r in net.relay}
-    for r in [r.name for r in net.relay if not r.spare and r.name in burnt]:
-        # One serving none of its groups would take its place in pools whose devices it can't carry.
-        fits = [s for s in ready if groups[s] & groups[r]]
+    for r in [*(r.name for r in net.relay if not r.spare and r.name in burnt),
+              *(r.name for r in net.relay if not r.spare and r.name in hidden)]:
+        ps = ", ".join(hidden.get(r, []))
+        # One serving none of its groups would take its place in pools whose
+        # devices it can't carry; one those pools' canaries find burnt too
+        # would give them nothing.
+        fits = [s for s in ready if groups[s] & groups[r]
+                and not any(burnt_for(health.get(s, {}), p) for p in hidden.get(r, []))]
         if not fits:
-            say.append(f"spare: none left for burnt relay {r} that serves its groups; add a relay with spare = true, "
+            say.append(f"spare: none left for relay {r}, burnt for pool {ps}, that serves its groups; add a relay with "
+                       "spare = true" if ps else
+                       f"spare: none left for burnt relay {r} that serves its groups; add a relay with spare = true, "
                        f"or replace {r}")
             continue
         s = next((s for s in fits if groups[s] >= groups[r]), fits[0])
@@ -287,7 +370,9 @@ def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[se
         unchecked = "" if warm(s) else " (no canary has got through to it yet: check it)"
         short = sorted(groups[r] - groups[s])
         without = f"; {', '.join(short)} go without, as {s} doesn't serve them" if short else ""
-        say.append(f"spare: {s} stands in for burnt relay {r}, in its pools{unchecked}{without}; replace {r}, "
+        say.append(f"spare: {s} stands in for relay {r}, for pool {ps}: its devices get {s} until a canary of it gets "
+                   f"through {r} again{unchecked}{without}" if ps else
+                   f"spare: {s} stands in for burnt relay {r}, in its pools{unchecked}{without}; replace {r}, "
                    f"then make {s} a regular relay (spare = false) and add a new spare")
     # Every spare not standing in waits, a cdn-only one too, which never stands in.
     held = {r.name for r in net.relay if r.spare and r.name in facts} - set(stands) - burnt

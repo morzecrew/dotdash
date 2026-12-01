@@ -182,6 +182,9 @@ export const en = {
         viaFingerprint: 'Via fingerprint',
         watches: 'Watches',
         watchesHint: 'Each server is checked in its group, each relay in every group it serves that has a server.',
+        pools: 'Speaks for pools',
+        poolsHint:
+            'Pools on its network: a relay it and their other canaries find burnt, while it isn’t for every canary, leaves those pools’ devices alone. None ticked: every device.',
         credentials: 'Its own credential document',
         credentialsHint:
             'morzer’s credential reaching only its own prefixes, carried by its scripts in place of the manager’s. Write-only.',
@@ -523,6 +526,9 @@ export const en = {
         hosts: 'Relays and CDN hosts',
         noDevices: 'No devices.',
         noHosts: 'None: its devices get only the relays and CDN hosts in no pool.',
+        held: 'Held from it',
+        heldHint:
+            'Burnt for this pool: the canaries speaking for it get through none of its paths, so its devices don’t get it until one does. Other pools’ devices keep it.',
         noKnownHosts:
             'None known yet. A relay’s hosts come from its facts, so a relay shows here once the manager has read them; a server’s CDN hosts, once it has some.',
         relayHost: (relay: string) => `Relay ${relay}’s own host`,
@@ -737,6 +743,7 @@ export const en = {
             traffic: 'Device traffic',
             addresses: 'Device addresses',
             watches: 'Watches',
+            pools: 'Speaks for',
             address: 'Address',
             readingAt: 'Reading from',
             internet: 'Its own network',
@@ -761,6 +768,9 @@ export const en = {
         spare: 'spare',
         standby: 'standby',
         standsIn: (name: string) => `stands in for ${name}`,
+        standsInFor: (name: string, pools: string[]) => `stands in for ${name} in ${pools.join(', ')}`,
+        burntFor: (pool: string) => `burnt for ${pool}`,
+        everyDevice: 'every device',
         cdnOnly: 'CDN only',
         stalled: (bytes: number) => `frozen after ${Math.round(bytes / 1024)} KB`,
         stalledUp: 'frozen on upload',
@@ -792,6 +802,7 @@ export const en = {
             via_link: 'Via link',
             via_fingerprint: 'Via fingerprint',
             watches: 'Watches',
+            pools: 'Speaks for pools',
             device: 'Device',
         } as Record<string, string>,
         every: 'every group',

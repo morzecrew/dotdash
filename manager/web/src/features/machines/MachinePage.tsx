@@ -316,7 +316,10 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const role = [
         r.spare && t.spare,
         r.standby && t.standby,
-        r.standing_in_for && t.standsIn(r.standing_in_for),
+        r.standing_in_for &&
+            (r.standing_in_pools?.length
+                ? t.standsInFor(r.standing_in_for, r.standing_in_pools)
+                : t.standsIn(r.standing_in_for)),
         r.cdn_only && t.cdnOnly,
     ].filter(Boolean)
     return (
@@ -462,6 +465,10 @@ function CanarySection({machine: m}: {machine: Machine}) {
                             ))}
                         </span>
                     )}
+                </Row>
+                <Row label={f.pools}>
+                    {m.settings.kind === 'canary' &&
+                        (m.settings.pools?.length ? m.settings.pools.join(', ') : t.everyDevice)}
                 </Row>
                 <Row label={f.readingAt}>{when(m.reading_at)}</Row>
                 <Row label={f.internet}>

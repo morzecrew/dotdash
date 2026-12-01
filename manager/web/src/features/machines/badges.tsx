@@ -76,8 +76,8 @@ export function DocumentStatus({machine: m, short}: {machine: Machine; short?: b
 }
 
 /**
- * Its fleet row's short word, with BURNT or the paths its canaries took off beside it; with seen, how long ago it
- * wrote that row beneath, which is when the word is from.
+ * Its fleet row's short word, with BURNT or the paths its canaries took off beside it, and a chip per pool it is
+ * burnt for; with seen, how long ago it wrote that row beneath, which is when the word is from.
  */
 export function HealthWord({machine: m, seen}: {machine: Machine; seen?: boolean}) {
     const {text, tone} = healthWord(m)
@@ -95,6 +95,7 @@ export function HealthWord({machine: m, seen}: {machine: Machine; seen?: boolean
                         </span>
                     )
                 )}
+                <BurntFor machine={m} />
             </span>
             {seen && (m.seen_at || m.seen) && (
                 <span className='text-(--mz-text-dim)'>
@@ -146,7 +147,20 @@ export function Chips({items, max, tone}: {items: string[]; max?: number; tone?:
     return max ? <Hint hint={items.join(', ')}>{chips}</Hint> : chips
 }
 
-/** The canaries' word per path, as chips (`reality ok`, `xhttp off`), BURNT before them all. */
+/** A chip per pool whose canaries find the relay burnt, while it isn't for every canary. */
+export function BurntFor({machine}: {machine: Machine}) {
+    return machine.relay?.burnt_for?.map((pool) => (
+        <Badge
+            key={pool}
+            variant='soft'
+            tone='danger'
+        >
+            {t.burntFor(pool)}
+        </Badge>
+    ))
+}
+
+/** The canaries' word per path, as chips (`reality ok`, `xhttp off`), BURNT, or burnt for some pools, before them all. */
 export function PathChips({machine}: {machine: Machine}) {
     const paths = Object.entries(machine.paths ?? {})
     return (
@@ -159,6 +173,7 @@ export function PathChips({machine}: {machine: Machine}) {
                     {t.burnt}
                 </Badge>
             )}
+            <BurntFor machine={machine} />
             {paths.map(([path, state]) => (
                 <Badge
                     key={path}

@@ -146,6 +146,8 @@ class Observed(Model):
     health: dict[str, dict] = {}
     stands: dict[str, str] = {}
     out: list[str] = []
+    # The relays some pools' devices don't get, each with those pools (health.pooled).
+    hidden: dict[str, list[str]] = {}
     # The servers whose last document published names hello_split (true or
     # false), which render keeps naming it: a server released before it
     # refuses it, so only one that took it once gets it again.

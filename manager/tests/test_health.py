@@ -633,3 +633,127 @@ def test_a_canary_from_before_targets_is_one_reading_of_its_first_target_in_its_
     for at in range(1, BURN_AFTER + 1):
         burnt, say = judge(net, {"r1": {**R1, "groups": {"a": {"state": "refused"}}}, "r2": R2, "c1": old(at, False)}, health)
     assert burnt == set() and "r1" not in health and any(line.startswith("leg: relay r1: reaches no server of a") for line in say)
+
+
+POOLED = """
+pools = { mobile = ["phone"], home = ["laptop"] }
+[[group]]
+name = "g"
+devices = ["phone", "laptop", "tablet"]
+[[server]]
+name = "s"
+[[relay]]
+name = "r1"
+[[relay]]
+name = "r2"
+[[relay]]
+name = "r3"
+spare = true
+[[canary]]
+name = "cm"
+watches = ["r1", "r2"]
+pools = ["mobile"]
+[[canary]]
+name = "ch"
+watches = ["r1", "r2"]
+"""
+NO_SPARE = POOLED.replace('[[relay]]\nname = "r3"\nspare = true\n', '')
+
+
+def sees(pools: str, device: str, host: str) -> bool:
+    """client-config's sees: a device in a pool gets its pools' hosts and
+    those in none; one in no pool gets them all."""
+    lines = [line.split()[1:] for line in pools.splitlines()]
+    mine = [ms for ms in lines if device in ms]
+    return not mine or any(host in ms for ms in mine) or not any(host in ms for ms in lines)
+
+
+def pooled_run(net, health, at, mobile: dict, home: dict):
+    """cm, the mobile pool's canary, and ch, every device's, each reading r1
+    and r2 (up or not, by name); then every verdict as apply.verdicts makes
+    them, and the server's parameters."""
+    from dotdash_manager.core.health import pooled
+
+    st = state.fill(net)
+    got = lambda ups: {"checked_at": at, "internet": True, "targets": {
+        f"{r}@g": {"server": f["site"], "address": f["entry_host"], "paths": {"reality": ups.get(r, False)}}
+        for r, f in (("r1", R1), ("r2", R2))}}
+    facts = {"r1": R1, "r2": R2, "r3": R3, "cm": got(mobile), "ch": got(home),
+             "s": {"domain": "s.example.net", "https_port": 443, "encryption": "E",
+                   "public_key": state.public_key(st["keys"]["g"]["reality_key"])}}
+    burnt, said = judge(net, facts, health)
+    hidden, more = pooled(net, facts, health, burnt)
+    held, stands, most = spares(net, facts, health, burnt, hidden)
+    params = render(net, st, facts, burnt | held, None, stands, hidden=hidden)[0]["s"]["parameters"]
+    return burnt, hidden, stands, said + more + most, params
+
+
+def test_a_relay_burnt_for_one_pool_leaves_its_devices_alone():
+    net, health = loads(NO_SPARE), {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, hidden, stands, say, params = pooled_run(net, health, at, {"r2": True}, {"r1": True, "r2": True})
+    assert burnt == set() and hidden == {"r1": ["mobile"]} and stands == {}
+    assert health["r1"]["fails"] == 0 and health["r1"]["pools"] == {"mobile": {"fails": BURN_AFTER, "at": BURN_AFTER}}
+    assert ("burnt: relay r1, for pool mobile: the canaries speaking for mobile got through none of its paths in 3 "
+            "readings; devices in mobile stop getting it, until a canary of mobile gets through again") in say
+    # In no pool before, every device got it: now home's and held's hold it, so mobile's alone don't.
+    assert params["pools"] == "mobile phone\nhome laptop 203.0.113.5 c.example.net\nheld 203.0.113.5 c.example.net"
+    assert not sees(params["pools"], "phone", "203.0.113.5") and sees(params["pools"], "phone", "203.0.113.6")
+    assert sees(params["pools"], "laptop", "203.0.113.5") and sees(params["pools"], "tablet", "203.0.113.5")
+    # Its paths stay on: the other pools' devices use them.
+    assert "relay_flags" not in params
+    # Listed in mobile alone before, it leaves mobile, and held keeps it in a pool, so home's devices still don't get it.
+    listed = loads(NO_SPARE.replace('mobile = ["phone"]', 'mobile = ["phone", "203.0.113.5"]'))
+    *_, params = pooled_run(listed, health, BURN_AFTER + 1, {"r2": True}, {"r1": True, "r2": True})
+    assert params["pools"] == "mobile phone\nhome laptop c.example.net\nheld 203.0.113.5 c.example.net"
+    assert [sees(params["pools"], d, "203.0.113.5") for d in ("phone", "laptop", "tablet")] == [False, False, True]
+    # A canary of mobile through again, and it is back.
+    burnt, hidden, _, _, params = pooled_run(net, health, BURN_AFTER + 2, {"r1": True}, {"r1": True})
+    assert hidden == {} and health["r1"]["pools"]["mobile"]["fails"] == 0 and params["pools"] == "mobile phone\nhome laptop"
+
+
+def test_every_relay_a_pool_gets_burnt_for_it_at_once_is_kept():
+    net, health = loads(NO_SPARE), {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, hidden, _, say, params = pooled_run(net, health, at, {}, {"r1": True, "r2": True})
+    assert burnt == set() and hidden == {} and params["pools"] == "mobile phone\nhome laptop"
+    assert ("burnt: every relay mobile's devices get (r1, r2), for pool mobile, at once; all kept, check the network "
+            "of mobile's canaries") in say
+    # The only one its devices get, as of the only relay.
+    one = loads(NO_SPARE.replace('mobile = ["phone"]', 'mobile = ["phone", "203.0.113.5"], other = ["203.0.113.6"]'))
+    _, hidden, _, say, _ = pooled_run(one, health, BURN_AFTER + 1, {}, {"r1": True, "r2": True})
+    assert hidden == {} and any(line.startswith("burnt: relay r1, the only one mobile's devices get, for pool mobile: "
+                                                "kept, as leaving it out gains them nothing") for line in say)
+
+
+def test_a_spare_stands_in_for_a_relay_burnt_for_one_pool_in_that_pool_alone():
+    net, health = loads(POOLED), {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, hidden, stands, say, params = pooled_run(net, health, at, {"r2": True}, {"r1": True, "r2": True})
+    assert hidden == {"r1": ["mobile"]} and stands == {"r3": "r1"}
+    assert any(line.startswith("spare: r3 stands in for relay r1, for pool mobile: its devices get r3") for line in say)
+    # Its paths on, its host in mobile: listed there, home's devices don't get it, those in no pool do.
+    assert "relay_flags" not in params
+    assert params["pools"] == ("mobile phone 203.0.113.7\nhome laptop 203.0.113.5 c.example.net\n"
+                               "held 203.0.113.5 c.example.net")
+    assert [sees(params["pools"], d, "203.0.113.7") for d in ("phone", "laptop", "tablet")] == [True, False, True]
+
+
+def test_burnt_for_every_canary_wins_over_a_pools_and_canaries_without_pools_judge_as_before():
+    net, health = loads(POOLED), {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, hidden, stands, say, params = pooled_run(net, health, at, {"r2": True}, {"r2": True})
+    assert burnt == {"r1"} and hidden == {} and stands == {"r3": "r1"}
+    assert health["r1"]["pools"]["mobile"]["fails"] == BURN_AFTER, "counted all the same"
+    assert params["relay_flags"] == f"r1 off={EVERY}"
+    assert params["pools"] == "mobile phone\nhome laptop" and not any("for pool" in line for line in say)
+
+
+def test_a_pool_no_canary_speaks_for_any_more_drops_its_counters():
+    net, health = loads(POOLED), {}
+    pooled_run(net, health, 1, {"r2": True}, {"r1": True, "r2": True})
+    assert "mobile" in health["r1"]["pools"]
+    gone = loads(POOLED.replace('pools = { mobile = ["phone"], home = ["laptop"] }', 'pools = { home = ["laptop"] }')
+                 .replace('pools = ["mobile"]\n', ''))
+    pooled_run(gone, health, 2, {"r2": True}, {"r1": True, "r2": True})
+    assert "pools" not in health["r1"] and health["r1"]["fails"] == 0

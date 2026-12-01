@@ -124,6 +124,8 @@ type PoolProps = {name: string; members: string[]; known: Members; onEdit: () =>
 function Pool({name, members, known, onEdit, onDelete}: PoolProps) {
     const devices = members.filter((m) => known.isDevice.has(m))
     const hosts = members.filter((m) => !known.isDevice.has(m))
+    // The relays burnt for this pool, which its devices don't get now, listed in it or not.
+    const held = [...new Set(known.hosts.filter((h) => h.held?.includes(name)).map((h) => h.of))]
     return (
         <section
             aria-label={name}
@@ -188,6 +190,25 @@ function Pool({name, members, known, onEdit, onDelete}: PoolProps) {
                     <span className='text-sm text-(--mz-text-muted)'>{t.noHosts}</span>
                 )}
             </Row>
+            {held.length > 0 && (
+                <Row label={t.held}>
+                    {held.map((relay) => (
+                        <Tooltip key={relay}>
+                            <TooltipTrigger asChild>
+                                <Badge
+                                    variant='soft'
+                                    tone='danger'
+                                    tabIndex={0}
+                                >
+                                    <Waypoints className='size-3' />
+                                    {relay}
+                                </Badge>
+                            </TooltipTrigger>
+                            <TooltipContent className='max-w-72'>{t.heldHint}</TooltipContent>
+                        </Tooltip>
+                    ))}
+                </Row>
+            )}
         </section>
     )
 }

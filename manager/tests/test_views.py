@@ -229,3 +229,16 @@ def test_a_pool_takes_the_hosts_the_facts_name_and_the_servers_cdn_hosts():
     assert hosts == [("203.0.113.5", "relay", "r1", ["a", "b"]), ("c.example.net", "cdn", "r1", ["a", "b"]),
                      ("o.example.net", "cdn", "r1", ["a", "b"]), ("cdn.example.net", "cdn", "a", ["a"])], \
         "r2 and r3 have no facts, so no host; an origin's path is left off"
+
+
+def test_a_relay_burnt_for_a_pool_says_which_and_its_spare_where_it_stands_in():
+    net = network()
+    net.observed.health = {"r1": {**HEALTH["r1"], "pools": {"p": {"fails": 3, "at": NOW}, "q": {"fails": 1, "at": NOW}}}}
+    net.observed.stands, net.observed.hidden = {"r2": "r1"}, {"r1": ["p"]}
+    t = views.topology(net)
+    assert (t.relays[0].burnt, t.relays[0].burnt_for) == (False, ["p"])
+    assert (t.relays[1].standing_in_for, t.relays[1].standing_in_pools) == ("r1", ["p"])
+    assert {h.host: h.held for h in views.pool_hosts(net)}["203.0.113.5"] == ["p"]
+    # Burnt for every canary, it is burnt, and no pool's alone.
+    net.observed.health["r1"]["fails"] = 3
+    assert views.topology(net).relays[0].burnt_for == []

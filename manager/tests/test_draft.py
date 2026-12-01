@@ -123,6 +123,12 @@ def test_shared_settings_pools_and_discard():
         "manager.invalid", draft.set_shared, net, {"subscription": False, "ipv6": "allow", "direct": None,
                                                    "subscription_refresh": None, "cdn_extra": None})
     refused("manager.invalid", draft.set_pools, net, {"Bad Name": ["x"]})
+    # A pool gone leaves the canaries speaking for it, rather than refusing the edit.
+    draft.add_machine(net, "c", "canary", {"watches": ["r1"]}, None)
+    draft.set_pools(net, {"mobile": ["phone@a"], "home": ["laptop@a"]})
+    draft.edit_machine(net, "c", {"kind": "canary", "watches": ["r1"], "pools": ["mobile", "home"]}, None)
+    draft.set_pools(net, {"home": ["laptop@a"]})
+    assert net.draft.roster.find("c").pools == ["home"]
     draft.add_device(net, "tablet", None, False)
     revision = net.revision
     assert draft.discard(net) and net.draft == net.live and net.revision == revision + 1

@@ -294,7 +294,9 @@ gets its pools' and those in no pool, as the servers'
 [`pools`](server/devices.md#pools) takes them. Their members are picked, never
 typed: the devices, each relay's own host and the CDNs in front of it, which
 the manager knows from the relay's facts, so a relay shows there once its
-facts are read, and each server's CDN hosts.
+facts are read, and each server's CDN hosts. A pool also shows the relays held
+from it: [burnt for that pool](#burnt-for-a-pool) by the canaries speaking
+for it.
 
 ## Apply and Publish
 
@@ -322,7 +324,8 @@ facts and fleet row and judges what the canaries found. Then it:
 - **renews** each document every 3 days: a document is valid for 30
   (Settings, Network);
 - **publishes what the canaries change**, with auto-apply on: a relay burnt or
-  back, a path off or on, the hello split, a spare standing in. Your own edits
+  back (for every device, or for a pool), a path off or on, the hello split,
+  a spare standing in. Your own edits
   always wait for Publish.
 
 ## Burnt relays
@@ -372,6 +375,35 @@ to fix it first.
 - **A [CDN-only relay](server/cdn.md#the-cdns-origin-only) is judged by its
   CDNs alone**, which its canaries [check](canary/index.md#a-relays-cdns).
 
+## Burnt for a pool
+
+One verdict per relay suits one canary network. With canaries on two, a home
+line and a mobile network say, tick in each canary's settings the pools whose
+devices are on its network. Every canary still counts toward the verdict
+above; one with pools also counts, apart, toward each of its pools'. When
+every canary speaking for a pool got through none of a relay's paths three
+readings in a row, while the relay isn't burnt for every canary, the devices
+in that pool stop getting it, and no one else's change. The manager does it
+through the servers' `pools` alone:
+
+- the relay's hosts leave the pool;
+- where they were in no pool, so every device got them, they join every other
+  pool, and `held`, a pool of hosts alone, so they are no longer in no pool
+  for this one; devices in no pool still get every relay.
+
+A reading of the pool's canaries that gets through brings it back for them.
+
+- **Its paths stay on**, as `relay_flags` has no `off=` per pool: a path
+  [blocked](#blocked-paths) is taken off for every device.
+- **Burnt for every canary wins**: the relay is burnt as above, whatever its
+  pools' canaries say.
+- **Every relay a pool's devices get at once is kept**, and the verdict says
+  to check the network of that pool's canaries; with one relay, that leaving
+  it out gains them nothing.
+- **A device in two pools gets what either of them gets.**
+- **A pool deleted, or renamed, leaves its canaries**, which count for every
+  device again. No canary can speak for a pool named `held`.
+
 ## Spare relays
 
 A spare takes a burnt relay's place by itself. Add a relay with `spare` on and
@@ -381,6 +413,11 @@ and it is out of their `pools`. When a relay burns, the first spare that isn't
 burnt itself stands in for it, taking its place in the pools; spares a canary
 has got through to go first. A spare stands in only while the relay it
 replaces is burnt, and each burnt relay takes one.
+
+A relay [burnt for a pool](#burnt-for-a-pool) takes one of the spares left,
+which that pool's canaries don't find burnt too. It joins that pool alone and
+its paths come on: the pool's devices get it, and those in no pool, while
+other pools' don't, as it is listed in one.
 
 ## Blocked paths
 

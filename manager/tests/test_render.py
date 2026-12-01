@@ -442,3 +442,14 @@ def test_a_group_may_set_direct_and_a_relay_be_standby_in_some_groups(st, facts)
     with pytest.raises(Refused, match="standby in c, a group it doesn't serve"):
         loads(ROSTER.replace('name = "r1"\nid = "inst_R1"', 'name = "r1"\nid = "inst_R1"\nstandby = ["c"]'))
 
+
+def test_a_relay_hidden_from_a_pool_goes_in_held_which_each_groups_servers_filter_as_any_pool(net, st, facts):
+    """r2 serves b alone and was in no pool: hidden from p, it goes in held,
+    which a's servers drop with every host no line there names. r1 was in p
+    alone: it leaves p for held, and its CDN, in none, joins held too."""
+    docs, _ = render(net, st, facts, hidden={"r2": ["p"]})
+    assert docs["a1"]["parameters"]["pools"] == "p laptop 203.0.113.5"
+    assert docs["b1"]["parameters"]["pools"] == "p tablet 203.0.113.5\nheld 198.51.100.9"
+    docs, _ = render(net, st, facts, hidden={"r1": ["p"]})
+    assert docs["a1"]["parameters"]["pools"] == "p laptop\nheld 203.0.113.5 c.example.net"
+    assert "relay_flags" not in docs["a1"]["parameters"], "its paths stay on"

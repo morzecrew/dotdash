@@ -76,6 +76,10 @@ def test_two_groups_may_each_have_a_device_of_one_name():
         '[[group]]\nname = "a-b"',  # a dash would read as a tag prefix on a relay
         '[[group]]\nname = "1a"',
         G + '[[canary]]\nname = "c"\nwatches = "nobody"',
+        # Speaking for a pool there isn't, or for held, the manager's own.
+        G + '[[relay]]\nname = "r"\n[[canary]]\nname = "c"\nwatches = "r"\npools = ["mobile"]',
+        'pools = { held = ["phone"] }\n' + G + 'devices = ["phone"]\n[[relay]]\nname = "r"\n'
+        '[[canary]]\nname = "c"\nwatches = "r"\npools = ["held"]',
         G + '[[server]]\nname = "Big"',
         G + '[[server]]\nname = "a"\n[[relay]]\nname = "a"',
         G + '[[server]]\nname = "a"\nid = "nope"',

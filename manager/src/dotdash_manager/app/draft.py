@@ -186,8 +186,12 @@ def renew_device(net: Aggregate, key: str) -> bool:
 
 
 def set_pools(net: Aggregate, pools: dict[str, list[str]]) -> bool:
+    """A pool gone, or renamed, leaves the canaries speaking for it: their
+    readings count for every device again, and its counters go."""
     def edit(r: Roster) -> None:
         r["pools"] = pools
+        for c in r["canary"]:
+            c["pools"] = [p for p in c["pools"] if p in pools]
 
     return change(net, edit)
 
