@@ -328,11 +328,42 @@ def test_a_burnt_spare_stands_in_for_nothing_and_none_left_is_said():
     health = {}
     for at in range(1, BURN_AFTER + 1):
         facts, burnt, (held, stands, say) = spare_run(two, health, at, r4_up=False)
-    assert stands == {} and say == ["spare: none left for burnt relay r1; add a relay with spare = true, or replace r1"]
+    assert stands == {} and say == ["spare: none left for burnt relay r1 that serves its groups; add a relay with "
+                                    "spare = true, or replace r1"]
     # A cdn-only spare never stands in, and never shows either.
     net, health = loads(SPARES), {}
     facts = {"r1": R1, "r2": R2, "r3": {**R3, "cdn_only": True}, "r4": R4}
     assert spares(net, facts, health, set())[0] == {"r3", "r4"}
+
+
+def test_a_spare_stands_in_for_the_groups_it_serves():
+    groups = ('[[group]]\nname = "a"\n[[group]]\nname = "b"\n[[server]]\nname = "sa"\ngroup = "a"\n'
+              '[[server]]\nname = "sb"\ngroup = "b"\n[[relay]]\nname = "r1"\n[[relay]]\nname = "ra"\ngroups = ["a"]\n'
+              '[[relay]]\nname = "rb"\ngroups = ["b"]\nspare = true\n')
+    both = '[[relay]]\nname = "rab"\nspare = true\n'
+    warm = {"rb": {"at": 1, "fails": 0}}
+    # One that serves every group r1 did goes first, warm or not.
+    net = loads(groups + both)
+    facts = {r.name: {} for r in net.relay}
+    held, stands, say = spares(net, facts, warm, {"r1"})
+    assert stands == {"rab": "r1"} and held == {"rb"} and "go without" not in say[0]
+    # Short of one, the next best, which says who goes without.
+    net = loads(groups)
+    facts = {r.name: {} for r in net.relay}
+    held, stands, say = spares(net, facts, warm, {"r1"})
+    assert stands == {"rb": "r1"} and "; a go without, as rb doesn't serve them" in say[0]
+    # None for a relay whose groups no spare serves.
+    held, stands, say = spares(net, facts, warm, {"ra"})
+    assert stands == {} and held == {"rb"} and say[0].startswith("spare: none left for burnt relay ra that serves its groups")
+
+
+def test_the_only_relay_burnt_is_kept_and_said_so():
+    net = loads(ROSTER.split("[[relay]]")[0] + '[[relay]]\nname = "r1"\n[[canary]]\nname = "c1"\nwatches = "r1"\n')
+    health = {}
+    for at in range(1, BURN_AFTER + 1):
+        burnt, say = judge(net, {"r1": R1, "c1": canary(R1, at, False)}, health)
+    assert burnt == set() and say[-1].startswith("burnt: relay r1, the only one: kept, as leaving it out gains devices nothing")
+    assert "add a relay or a spare" in say[-1]
 
 
 def test_a_server_blocked_by_sni_gets_its_hello_split():

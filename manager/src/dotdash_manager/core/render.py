@@ -196,7 +196,8 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
     # one the roster gives a cdn_extra, whose settings the canary doesn't carry.
     path, extra = f.get("cdn_path"), net.cdn_extra or {}
     cdn = {"cdn": f.get("cdn_hosts", []) if path else [],
-           "door": [o for o in f.get("origin_host", "").split(",") if o] if path else []}
+           # Without a trailing slash, which the image refuses and XHTTP adds to any path anyway.
+           "door": [o.rstrip("/") for o in f.get("origin_host", "").split(",") if o] if path else []}
     if skipped := [h for hs in cdn.values() for h in hs if h.split("/")[0] in extra]:
         say.append(f"{canary}: checks none of {name}'s CDNs with a cdn_extra in the roster ({', '.join(skipped)}): "
                    "it doesn't carry their settings")

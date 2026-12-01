@@ -231,8 +231,15 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
     out = {r.name for r in net.relay if r.name in burnt}
     if out and out >= relays:
         # Every relay down at once is likelier the canaries' own network than
-        # every relay burnt in the same hour: devices keep them all.
-        say.append(f"burnt: every relay ({', '.join(sorted(out))}) at once; all kept, check the canaries' network")
+        # every relay burnt in the same hour: devices keep them all. With one
+        # relay there is no telling the two apart, and leaving it out would
+        # change nothing for devices.
+        if len(out) == 1:
+            r = next(iter(out))
+            say.append(f"burnt: relay {r}, the only one: kept, as leaving it out gains devices nothing; it is blocked, "
+                       f"or the canaries' network is down{note(r, 'add a relay or a spare, so one can stand in')}")
+        else:
+            say.append(f"burnt: every relay ({', '.join(sorted(out))}) at once; all kept, check the canaries' network")
         return set(), say
     say += [f"burnt: relay {r}: its canaries got through none of its paths in {health[r]['fails']} readings; "
             f"devices get none of its links, and it leaves the pools, until a canary gets through again{note(r, 'replace it')}"
@@ -243,8 +250,10 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
 def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[set[str], dict[str, str], list[str]]:
     """Spare relays (spare = true) stand in for burnt ones at the next sync,
     rather than when someone notices. Each burnt relay, in roster order, gets
-    the first spare not burnt itself, those its canaries got through to first,
-    and the spare takes its place in the pools. A spare stands in only while
+    the first spare not burnt itself that serves every group it served, those
+    its canaries got through to first, and the spare takes its place in the
+    pools. One that serves only some of them stands in where none covers them
+    all, and says which groups go without. A spare stands in only while
     the relay it replaces is burnt: one that comes back sends it back to
     waiting. Returns the spares held back (kept from devices, as burnt relays are), each
     standing spare's burnt relay, and what to say."""
@@ -256,14 +265,21 @@ def spares(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[se
              if r.spare and r.name in facts and r.name not in burnt and not facts[r.name].get("cdn_only")]
     ready.sort(key=lambda name: not warm(name))
     stands, say = {}, []
+    groups = {r.name: set(net.groups_of(r)) for r in net.relay}
     for r in [r.name for r in net.relay if not r.spare and r.name in burnt]:
-        if not ready:
-            say.append(f"spare: none left for burnt relay {r}; add a relay with spare = true, or replace {r}")
+        # One serving none of its groups would take its place in pools whose devices it can't carry.
+        fits = [s for s in ready if groups[s] & groups[r]]
+        if not fits:
+            say.append(f"spare: none left for burnt relay {r} that serves its groups; add a relay with spare = true, "
+                       f"or replace {r}")
             continue
-        s = ready.pop(0)
+        s = next((s for s in fits if groups[s] >= groups[r]), fits[0])
+        ready.remove(s)
         stands[s] = r
         unchecked = "" if warm(s) else " (no canary has got through to it yet: check it)"
-        say.append(f"spare: {s} stands in for burnt relay {r}, in its pools{unchecked}; replace {r}, "
+        short = sorted(groups[r] - groups[s])
+        without = f"; {', '.join(short)} go without, as {s} doesn't serve them" if short else ""
+        say.append(f"spare: {s} stands in for burnt relay {r}, in its pools{unchecked}{without}; replace {r}, "
                    f"then make {s} a regular relay (spare = false) and add a new spare")
     # Every spare not standing in waits, a cdn-only one too, which never stands in.
     held = {r.name for r in net.relay if r.spare and r.name in facts} - set(stands) - burnt
