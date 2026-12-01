@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `bootstrap.sh` installs morzer 0.20.0, and the manager's image carries it. Update the manager before a machine's morzer: a machine on 0.20.0 publishes fleet rows the manager's older morzer can't read. A `network_mtu` change with a cover app on the network is now refused before anything stops, rather than failing half-way.
+
 - The only relay, judged burnt, is kept as before, and the manager now says so plainly: it is blocked or the canaries' network is down, and a second relay or a spare would let one stand in.
 
 - A device's subscription comes from every server of its group that applied the keys, then its own-site relays: the manager's Links and `client-config` list each one's URL, a burnt or quiet server's last. A client machine takes them all, one a line, and its fetch tries each in turn.

@@ -3,8 +3,8 @@
 # it, dotdash_egress (the gate's) and dotdash_edge (Caddy's), at that MTU, and
 # the gate's and Caddy's way out with them, so what they announce fits the
 # uplink; the 10-clients.sh REALITY client gets through on it. 0 is refused
-# and nothing moves; with another project's container on both networks, a
-# change fails and the old value is back. Unset, neither network has the
+# and nothing moves; with another project's container on dotdash_edge, a
+# change is refused and the old value stays. Unset, neither network has the
 # option, as before, both ways out are at Docker's 1500, and the client
 # still gets through.
 # shellcheck source=/dev/null
@@ -45,19 +45,15 @@ if sudo morzer config set network_mtu=0 >/dev/null 2>&1; then die "network_mtu=0
 gets_through || die "the REALITY client does not get through after a refused network_mtu"
 echo "${0##*/}: network_mtu=0 is refused, and nothing moves"
 
-# A container of another project on the networks, as a cover app is on
-# dotdash_edge: Docker won't remove a network under it, so the change fails,
-# and morzer puts the old value back, the gate and Caddy running on it. On
-# both, so Compose fails at whichever it takes first, before it re-creates
-# either: on dotdash_edge alone, Compose takes them in no fixed order and may
-# re-create dotdash_egress first, which morzer's rollback can't undo yet (morzer#474).
+# A container of another project on dotdash_edge, as a cover app is: Docker
+# won't remove a network under it, so morzer refuses the change before it
+# touches a container, and the old value stays, the gate and Caddy running on it.
 image=$(sudo docker inspect -f '{{.Config.Image}}' "$(service_container caddy)")
 sudo docker run -d --name dotdash-rig-mtu-guest --network dotdash_edge "${image}" \
   caddy respond --listen :8080 >/dev/null
-sudo docker network connect dotdash_egress dotdash-rig-mtu-guest
 if sudo morzer config set network_mtu=1450 >/dev/null 2>&1; then
   sudo docker rm -f dotdash-rig-mtu-guest >/dev/null
-  die "network_mtu=1450 was taken with a container of another project on the networks"
+  die "network_mtu=1450 was taken with a container of another project on dotdash_edge"
 fi
 sudo docker rm -f dotdash-rig-mtu-guest >/dev/null
 [ "$(sudo morzer config get network_mtu)" = 1400 ] || die "the failed change left network_mtu at $(sudo morzer config get network_mtu)"
@@ -68,7 +64,7 @@ for s in gate caddy; do
   [ "$(way_out "${s}")" = 1400 ] || die "the failed change left the ${s}'s way out at $(way_out "${s}")"
 done
 gets_through || die "the REALITY client does not get through after the failed change"
-echo "${0##*/}: with another project's container on the networks, a change fails, and the old value is back, the gate and Caddy on it"
+echo "${0##*/}: with another project's container on dotdash_edge, a change is refused, and the old value stays, the gate and Caddy on it"
 
 sudo morzer config unset network_mtu >/dev/null || die "could not unset network_mtu"
 trap - EXIT
