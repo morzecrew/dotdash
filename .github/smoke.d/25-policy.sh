@@ -90,6 +90,25 @@ sudo docker rm -f dotdash-rig-intruder >/dev/null
 grep -qF "intruder publishes 10809/tcp" <<<"${out}" || die "policy missed the published 10809: ${out}"
 echo "25-policy.sh: a container publishing a port nothing should is named"
 
+# The observatory service reads the gate's metrics on a network with the
+# gate's ways out, so a secret mounted there is named; client-config, which
+# holds them all, is on no network, in the release's files, as it runs only
+# as a task.
+sudo docker run -d --name dotdash-rig-observatory --label com.docker.compose.project=dotdash \
+  --label com.docker.compose.service=observatory --user 65532:65532 --read-only \
+  -v /etc/hostname:/run/secrets/reality_key:ro --entrypoint sleep "${caddy}" 300 >/dev/null
+out=$(policy) && { sudo docker rm -f dotdash-rig-observatory >/dev/null; die "policy passes an observatory service with a secret"; }
+sudo docker rm -f dotdash-rig-observatory >/dev/null
+grep -qF "the observatory service, on a network with the gate, holds a secret" <<<"${out}" ||
+  die "policy missed a secret in the observatory service: ${out}"
+sudo cp -a "${release}/." "${work}/release"
+sudo sed -i '/^  client-config:/,/^  [a-z]/s/^    network_mode: none$/    networks: [observatory]/' "${work}/release/compose/compose.yaml"
+out=$(sudo env DOTDASH_RELEASE_DIR="${work}/release" DOTDASH_PARAM_HTTPS_PORT=443 DOTDASH_COMPOSE_PROJECT=dotdash \
+  "${work}/release/hooks/policy" 2>&1) && die "policy passes client-config on a network"
+grep -qF "compose.yaml puts client-config, which holds every secret, on a network" <<<"${out}" ||
+  die "policy missed client-config on a network: ${out}"
+echo "25-policy.sh: a secret in the observatory service, and client-config on a network, are named"
+
 xray=$(service_container xray)
 sudo docker network connect dotdash_egress "${xray}"
 out=$(policy) && { sudo docker network disconnect dotdash_egress "${xray}"; die "policy passes Xray on the egress network"; }

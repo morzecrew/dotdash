@@ -46,7 +46,7 @@ counted() { # the client's device's bytes in the facts' counts
   facts=$(sudo morzer task run facts --output) || die "the facts task failed under device-traffic"
   jq -e '.domain and (.traffic.started | type == "number") and (.traffic.devices | type == "object")' \
     >/dev/null <<<"${facts}" || die "the facts carry no counts under device-traffic: ${facts}"
-  # From Xray's namespace, which joins the observatory network for it.
+  # In Xray's namespace too, from the observatory service's volume.
   jq -e '.upstreams["upstream-0"].alive == true' >/dev/null <<<"${facts}" ||
     die "the facts carry no verdict on the upstreams under device-traffic: ${facts}"
   jq '.traffic.devices.counted // 0' <<<"${facts}"

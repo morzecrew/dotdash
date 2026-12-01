@@ -52,10 +52,13 @@ machine's own.
 
 The upstreams stay each server's own: the facts name each line by the tag
 the gate gives it, `upstream-0` the first and `upstream-b1` the next, never
-by its address or login. A relay's facts carry the short id, and
-with `own-site` or `mkcp` the XHTTP path or the mKCP seed: the credentials
-its devices' links carry anyway. `sudo morzer task run facts --output` prints
-them.
+by its address or login. The `observatory` service, which holds no secret,
+reads the gate's verdicts every minute on a network it shares with the gate
+alone, and the facts task, with no network of its own, reads its file.
+
+A relay's facts carry the short id, and with `own-site` or `mkcp` the XHTTP
+path or the mKCP seed: the credentials its devices' links carry anyway.
+`sudo morzer task run facts --output` prints them.
 
 ### The exit's score
 
@@ -129,8 +132,7 @@ sudo morzer config set installation.profile=xdns,device-traffic    # beside the 
 To read the counts, the facts task runs in Xray's namespace. It shares
 client-config's service, so under this profile client-config's tasks too
 reach Xray's internal networks, which have no route out, and start Xray if it
-is down. Xray joins the network where the gate's metrics listen, so the facts
-still carry the upstreams' state. Devices behind a relay reach this server under the relay's id, so
+is down. Devices behind a relay reach this server under the relay's id, so
 turn the profile on at the relays too. They count each device by its
 pseudonym, which `device-pseudonyms` maps back
 ([Pseudonyms](../relay/gateway.md#pseudonyms)).

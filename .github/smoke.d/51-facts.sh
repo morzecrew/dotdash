@@ -2,7 +2,8 @@
 # What the server tells an authority it follows (manifest `published`): the
 # facts task's JSON names this server as its devices' links do, carries the
 # public key they carry, the days left on the site's certificate, and none of
-# their credentials; and each upstreams line's verdict by its tag, the rig's
+# their credentials; and each upstreams line's verdict by its tag, as the
+# observatory service last read it from the gate (every minute): the rig's
 # line alive with its time, a line added at a port nothing listens on down
 # with none, and neither line's address or login.
 # shellcheck source=/dev/null
@@ -32,10 +33,12 @@ restore() { printf '%s\n' "${before}" | sudo morzer secret set upstreams >/dev/n
 trap restore EXIT
 printf '%s\nname=dead | http://rigdead:%s@127.0.0.1:9\n' "${before}" "${dead}" | sudo morzer secret set upstreams >/dev/null ||
   die "could not add a dead line to upstreams"
-for _ in $(seq 20); do
+# The gate restarts with the list, probes each line within 10 s, and the
+# observatory service reads it within the minute.
+for _ in $(seq 30); do
   facts=$(sudo morzer task run facts --output) || die "the facts task failed with two upstreams lines"
   jq -e '.upstreams | has("upstream-0") and has("upstream-b1")' >/dev/null 2>&1 <<<"${facts}" && break
-  sleep 3
+  sleep 5
 done
 jq -e '.upstreams["upstream-0"] | .alive == true and (.delay_ms | type == "number")' >/dev/null <<<"${facts}" ||
   die "the facts carry no live verdict with a time on the rig's line: ${facts}"

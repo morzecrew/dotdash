@@ -3,15 +3,10 @@
 # loopback, so it runs in Xray's namespace. The facts task runs in
 # client-config's service, which client-config's other tasks share: under
 # this profile they all join Xray's internal networks (no route out) and
-# start Xray if it is down. Xray joins the observatory network, internal
-# too, so the facts still reach the gate's verdicts on the upstreams. The
-# counts go to the authority with the facts, hourly (manifest `published`);
-# never an address.
+# start Xray if it is down. The counts go to the authority with the facts,
+# hourly (manifest `published`); never an address.
 services:
-  xray:
-    networks: [observatory]
   client-config:
     network_mode: service:xray
-    networks: !reset {}
     environment:
       DEVICE_TRAFFIC: "true"
