@@ -4680,6 +4680,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A canary in the manager may speak for device pools: a relay every canary of a pool fails, while others get through it, leaves that pool's devices alone through the servers' <code>pools</code>, and a spare may stand in there. Machines and Pools show where a relay is burnt for a pool.</p>
 </li>
 <li>
+<p>A relay's <code>tunnel_group</code> takes several groups, comma-separated, such as <code>b,a</code>: a cover app's <code>tunnel_host</code> goes through whichever of their servers answers the relay's probe fastest, so it still works while one group's servers are down. In the manager, tick them in the relay's settings.</p>
+</li>
+<li>
 <p>The manager takes an optional mirror, a second bucket at another provider: its snapshots go there too, and each machine's script adds it as a second backup target under the same prefix. Documents stay on the first bucket, where the manager reads facts; a machine joined before takes it with Take over again.</p>
 </li>
 </ul>
