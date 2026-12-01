@@ -536,7 +536,7 @@ export interface paths {
         get: operations["get_network"];
         /**
          * Put Network
-         * @description The shared settings to the draft; auto_apply and valid_days at once.
+         * @description The shared settings to the draft; auto_apply, valid_days and observe_every at once.
          */
         put: operations["put_network"];
         post?: never;
@@ -851,6 +851,53 @@ export interface paths {
          * @description morzer fleet ls against the mirror, with its credential.
          */
         post: operations["check_mirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hint */
+        get: operations["get_hint"];
+        /**
+         * Set Hint
+         * @description The hint's registration. Machines joined before read it once Take over
+         *     again sets it on them.
+         */
+        put: operations["set_hint"];
+        post?: never;
+        /**
+         * Clear Hint
+         * @description No hint: machines that read it keep their hourly safety listing until
+         *     Take over again sets their 2-minute interval back.
+         */
+        delete: operations["clear_hint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/hint/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Hint
+         * @description Changes the hint now, as a publish does, and says how it went.
+         */
+        post: operations["test_hint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1290,6 +1337,23 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HintSet */
+        HintSet: {
+            /** Account */
+            account: string;
+        };
+        /**
+         * HintView
+         * @description The sync hint: the name machines read, acme-dns's API, and how its
+         *     last change went. Never its credential.
+         */
+        HintView: {
+            /** Name */
+            name: string | null;
+            /** Server Url */
+            server_url: string | null;
+            last: components["schemas"]["Outcome"] | null;
+        };
         /**
          * HistoryPoint
          * @description One step of a series, from at: how many points, their mean (the share
@@ -1535,6 +1599,11 @@ export interface components {
             auto_apply: boolean;
             /** Valid Days */
             valid_days: number;
+            /**
+             * Observe Every
+             * @default 60
+             */
+            observe_every?: number;
         };
         /** NetworkView */
         NetworkView: {
@@ -1559,6 +1628,11 @@ export interface components {
             auto_apply: boolean;
             /** Valid Days */
             valid_days: number;
+            /**
+             * Observe Every
+             * @default 60
+             */
+            observe_every?: number;
             /** Target */
             target: string | null;
             /** Recovery */
@@ -2102,13 +2176,15 @@ export interface components {
          *     draft, installed, or joined where it is installed already: a server's
          *     domain and upstreams, a relay's domain (its own site's), or a site and
          *     entry_host. release: a joined machine stops following the manager.
+         *     update: a joined machine installs version, the release its channel
+         *     staged, for one its update timer doesn't install by itself.
          */
         TicketRequest: {
             /**
              * Action
              * @enum {string}
              */
-            action: "takeover" | "install" | "release";
+            action: "takeover" | "install" | "release" | "update";
             /** Kind */
             kind?: ("server" | "relay" | "canary") | null;
             /** Group */
@@ -2125,6 +2201,8 @@ export interface components {
             upstreams?: string | null;
             /** Credentials */
             credentials?: string | null;
+            /** Version */
+            version?: string | null;
         };
         /** TicketState */
         TicketState: {
@@ -3806,6 +3884,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BucketTest"];
+                };
+            };
+        };
+    };
+    get_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+        };
+    };
+    set_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HintSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
         };

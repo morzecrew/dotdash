@@ -325,7 +325,7 @@ class Context:
 
 
 def test_the_loop_rounds_at_once_then_every_interval_until_shutdown(tmp_path, monkeypatch):
-    monkeypatch.setattr(observe, "INTERVAL", 0.05)
+    monkeypatch.setattr(observe.Observer, "every", lambda self: 0.05)
 
     async def main():
         v = await unlocked(tmp_path, network())
@@ -344,7 +344,7 @@ def test_the_loop_rounds_at_once_then_every_interval_until_shutdown(tmp_path, mo
 
 
 def test_a_failed_round_does_not_stop_the_loop(tmp_path, monkeypatch):
-    monkeypatch.setattr(observe, "INTERVAL", 0.05)
+    monkeypatch.setattr(observe.Observer, "every", lambda self: 0.05)
 
     async def main():
         v = await unlocked(tmp_path, network())

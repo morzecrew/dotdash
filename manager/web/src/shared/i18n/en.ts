@@ -243,7 +243,28 @@ export const en = {
         upstreamsHint: 'One per line, user:pass@host:port. Into the script alone: never kept.',
         nothingToAsk: 'Nothing more to give: its first document comes in its script.',
         makeTicket: 'Make the ticket',
+        updateTo: (version: string) => `Update to ${version}`,
+        updateTitle: (name: string, version: string) => `Update ${name} to ${version}`,
+        updateDescription:
+            'Its channel staged this release, and its update timer leaves it: the release needs you, as its notes say, or the machine doesn’t install releases by itself. The ticket installs it as morzer update does: a backup first, rolled back if it fails. Do what the release notes ask first.',
         ownCredential: 'Has its own credential',
+    },
+
+    hint: {
+        title: 'Sync hint',
+        description:
+            'A name in your acme-dns zone whose TXT the manager changes after each publish. Machines that read it (morzer 0.21 and later, set by their ticket) fetch within a minute of a change, and otherwise ask the bucket only hourly.',
+        name: 'Machines read',
+        last: 'Last change',
+        never: 'Not yet',
+        account: 'Registration',
+        replace: 'Replace the registration',
+        accountHint:
+            'The line `sudo morzer task run register --output -- --hint` prints on your acme-dns machine (dotdash-utils), with registration=true. Never shown again. Machines joined before take it with Take over again.',
+        save: 'Save the registration',
+        saved: 'Sync hint saved',
+        test: 'Change it now',
+        clear: 'Remove',
     },
 
     ticket: {
@@ -265,9 +286,14 @@ export const en = {
         waitingRelease: 'Waiting for the machine to be released…',
         joined: 'Joined, and its facts are in.',
         released: 'Released.',
+        updated: 'Updated.',
+        waitingUpdate: 'Waiting for the update to finish on the machine…',
         openApply: 'See its diff in Apply',
         close: 'Close',
-        actions: {takeover: 'Take over', install: 'Install', release: 'Release'} as Record<string, string>,
+        actions: {takeover: 'Take over', install: 'Install', release: 'Release', update: 'Update'} as Record<
+            string,
+            string
+        >,
     },
 
     unlock: {
@@ -418,6 +444,10 @@ export const en = {
         validDays: 'Documents valid for',
         validDaysHint: 'Days. Renewed long before they expire, while the manager runs unlocked.',
         days: 'days',
+        observeEvery: 'Read machines every',
+        observeEveryHint:
+            'Seconds between reads of every machine’s row and facts, 30 to 3600. Machines report each minute, so 60 shows a block a minute or two after it starts; each read is a few requests to the bucket per machine.',
+        seconds: 's',
         target: 'Bucket',
         noTarget: 'Not set up yet',
         revision: (n: number) => `Draft revision ${n}`,

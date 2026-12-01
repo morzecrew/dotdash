@@ -154,11 +154,15 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     recovery, creds = net.settings.recovery or a.recipient, fields.get("credentials") or a.credentials
     # The mirror, one credential for every machine: their backups go there, documents never.
     mirror = net.settings.mirror, net.settings.mirror_credentials
+    # The name machines read for the sync hint, where the manager keeps one.
+    hint = net.settings.hint and net.settings.hint.fulldomain
     if action == "takeover":
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror)
+                             *mirror, hint=hint)
     if action == "release":
         return join.release(name, kind)
+    if action == "update":
+        return join.update(name, kind, fields["version"])
     doc = None
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
@@ -170,7 +174,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
-                       *mirror)
+                       *mirror, hint=hint)
 
 
 def unready(o, roster, docs: dict, doc: dict) -> str | None:
@@ -195,6 +199,12 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
     """A script's output into the draft: the machine taken over, joined or
     released. Under the network's lock. Returns what to say, for the terminal."""
     name = t.machine
+    if t.action == "update":
+        version = t.fields["version"]
+        if f"{join.UPDATED} {name} {version}" not in output.splitlines():
+            raise Refused(f"{name}'s update stopped before its last line: morzer said why above, and rolled back what it "
+                          "had begun. Fix that, and run it again with a new ticket")
+        return [f"{name}: updated to {version}. Its row says so at the manager's next round"]
     if t.action == "release":
         if f"{join.RELEASED} {name}" not in output.splitlines():
             raise Refused(f"{name}'s script stopped before its last line: it may still follow the manager. Fix what "

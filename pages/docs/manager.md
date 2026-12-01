@@ -11,8 +11,8 @@ It never logs in to a machine, and nothing on a machine reaches it. Each
 machine follows it through morzer's
 [desired state](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/):
 it pulls a signed, encrypted document from a bucket within its sync interval
-(15 min by default; `sudo morzer config set sync.interval=2m`) and publishes
-its [facts](server/operations.md#managed-from-elsewhere) there.
+(2 minutes as its ticket sets it, 5 for a canary) and publishes its
+[facts](server/operations.md#managed-from-elsewhere) there each minute.
 
 ```text
 the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine
@@ -208,6 +208,30 @@ curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | cur
   command stops before its output is posted, the manager never hears:
   **Cancel the ticket** spends it, so its script can't be fetched again.
 
+## Updates
+
+Every machine a ticket installs or takes over follows its bundle's `:stable`
+channel and installs, by itself, each release that declares it may: one
+that can be rolled back, with no database to restore. Its ticket sets the
+hour by kind, so a night's release reaches the machines in order:
+
+| Kind | Installs at |
+| --- | --- |
+| server | 02:00 UTC |
+| relay | 04:00 UTC |
+| canary | 06:00 UTC |
+
+Each machine waits a fixed offset of up to 30 minutes past its hour. The
+manager itself updates by hand, as every start leaves it locked: update it
+before the night after a release.
+
+A release that needs you first, as its notes say, declares it may not, and
+waits staged. Its machine's page then shows **staged** beside its release,
+and **Actions → Update to …** makes a ticket that installs it as
+`morzer update` does: a backup first, rolled back if it fails. Do what the
+notes ask before running it. A machine joined before this release takes the
+hours with **Take over again**.
+
 ## Take over a running network
 
 The machines were set up by hand, so the manager reads them rather than you
@@ -323,16 +347,19 @@ document each was sent. Nothing secret shows: keys as 8-character
 fingerprints, `vless_clients` by device, `relays`, `servers` and `via` by
 relay or group, the rest as old → new. **Publish** asks for a fresh sign-in,
 sends exactly what Apply showed, and is refused when the draft or the facts
-moved since. Each machine pulls its document within its sync interval (15 min
-by default; `sudo morzer config set sync.interval=2m`) and applies it, or
-refuses it and says why. Apply then shows each machine waiting to pick its
+moved since. Each machine pulls its document within its sync interval (2
+minutes as its ticket sets it, 5 for a canary, 15 on one joined before this
+release until Take over again) and applies it, or refuses it and says why. Apply then shows each machine waiting to pick its
 document up, and the manager reads their rows every 30 seconds until each says
 it applied or refused it, for 10 minutes at most. No document sets the
 interval: it stays the machine's own. On a machine, `sudo morzer sync now`
 fetches and applies its document at once.
 
-While the manager runs unlocked, every 10 minutes it reads each machine's
-facts and fleet row and judges what the canaries found. Then it:
+While the manager runs unlocked, every minute (Settings, Network, **Read
+machines every**) it reads each machine's facts and fleet row, which each
+machine publishes each minute, and judges what the canaries found: a block
+shows a minute or two after it starts. Each read is a few requests to the
+bucket per machine. Then it:
 
 - **renews** each document every 3 days: a document is valid for 30
   (Settings, Network);
@@ -341,9 +368,42 @@ facts and fleet row and judges what the canaries found. Then it:
   a spare standing in. Your own edits
   always wait for Publish.
 
+## Sync hint
+
+Machines fetch their document every 2 minutes. With a sync hint, they ask a
+DNS name instead, every minute, and fetch only when it changed, plus an
+hourly listing to be safe: a document still arrives within about a minute
+and a half, and the bucket sees a request per machine per hour, not every
+2 minutes. It needs morzer 0.21 on the machine.
+
+The name lives in your [acme-dns](https://github.com/morzecrew/dotdash-utils)
+zone, as a registration of its own, so nothing goes into any zone at your
+DNS host, and the manager talks to acme-dns's API alone:
+
+```sh
+# on the acme-dns machine
+sudo morzer config set registration=true
+sudo morzer task run register --output -- --hint
+sudo morzer config set registration=false
+```
+
+Paste the line it prints under Settings, Network, **Sync hint**. After each
+publish that sent a document, the operator's or auto-apply's, the manager
+sets a new random value there. **Change it now** sets one at once and says
+whether acme-dns took it. A machine's ticket then has it read the name:
+Take over again for one joined before.
+
+- **The hint says nothing:** a random value, and a machine verifies its
+  document as always, so a forged or stale hint costs a listing at most,
+  and one that can't be read costs latency, never a wrong document.
+- **A failed change fails nothing:** the documents are in the bucket, and
+  machines get them at their hourly listing. Its card says why.
+- **Who sees the lookups:** the resolvers machines use, a lookup a minute
+  each, of one name in your acme-dns zone.
+
 ## Burnt relays
 
-Before every fleet publish, about hourly, each canary reports whether each
+Before every fleet publish, each minute, each canary reports whether each
 path to each of its targets gets through: a server it watches, or a relay it
 watches in one group. A relay's readings are those of it in every group.
 When every canary's every reading of a relay got through none of its paths

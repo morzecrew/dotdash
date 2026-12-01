@@ -52,7 +52,7 @@ images:
   # (manager-release.yml rewrites this line). Committed, it names the last
   # release's, which Renovate moves on: what a pull request's and the dev
   # channel's bundles install.
-  manager: ghcr.io/morzecrew/dotdash/images/manager:0.23.0@sha256:1ade2229db688dd9aa2808db1242a2f1e8bae3192b071cba3cdc7b9ed2f0bc5b
+  manager: ghcr.io/morzecrew/dotdash/images/manager:0.24.0@sha256:e0440cc72e1c00cf0156de3f97e4a3ef86c315ac4234afbe0d75db521518d026
 
 health:
   checks:
