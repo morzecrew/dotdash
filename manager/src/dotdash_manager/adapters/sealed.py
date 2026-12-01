@@ -102,9 +102,9 @@ class PassphraseKeyFile:
     under it with AES-256-GCM, with the header as AAD."""
 
     @staticmethod
-    def create(path: Path, passphrase: str) -> dict[str, bytes]:
-        """Makes a random master key, seals it into path, and returns the key map."""
-        keys = {KEY_ID: os.urandom(32)}
+    def create(path: Path, passphrase: str, keys: dict[str, bytes] | None = None) -> dict[str, bytes]:
+        """Seals keys, or a random master key, into path, and returns the key map."""
+        keys = keys or {KEY_ID: os.urandom(32)}
         _seal_keys(path, keys, passphrase, KDF)
         return keys
 

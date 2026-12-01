@@ -8,22 +8,32 @@
 - Unlocked: the network lives in memory.
 
 Locking means the process exits, so there is nothing to purge.
+
+A new passphrase comes with a new master key, so a snapshot from before, which
+the old passphrase still opens, gives no key to what is sealed after it. The
+network is sealed to network.sealed.next under the new key, then manager.key is
+written, which commits the change, then the new file takes network.sealed's
+place: an unlock finds a change cut short by network.sealed.next, and finishes
+it if manager.key opens it, or drops it if not.
 """
 
 import asyncio
 import base64
 import binascii
 import hmac
+import os
 import secrets
 import time
 from pathlib import Path
 from typing import Literal
 
+import attrs
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException, exc
+from forze_kms.local import LocalKeyManagement
 from pydantic import ValidationError
 
-from ..adapters.sealed import WRONG_PASSPHRASE, LockableKms, PassphraseKeyFile, seal, unseal, write
+from ..adapters.sealed import KEY_ID, WRONG_PASSPHRASE, LockableKms, PassphraseKeyFile, seal, unseal, write
 from ..core.roster import _say
 from .aggregate import Aggregate
 
@@ -35,6 +45,7 @@ BACKOFF_CAP = 60
 class Vault:
     def __init__(self, data: Path, kms: LockableKms) -> None:
         self.key, self.sealed, self.kms = data / "manager.key", data / "network.sealed", kms
+        self.next = data / "network.sealed.next"
         self.network: Aggregate | None = None
         self.keyring: Keyring | None = None
         # One change to the network at a time: operator edits, observe
@@ -106,7 +117,25 @@ class Vault:
                 raise
             self._fails = 0
             self.kms.unlock(keys)
+            if self.next.exists():  # a passphrase change cut short
+                try:
+                    await unseal(keyring, self.next)
+                except CoreException:
+                    self.next.unlink()  # never committed: manager.key is the old one
+                else:
+                    os.replace(self.next, self.sealed)
             self.network, self.keyring = Aggregate.load(await unseal(keyring, self.sealed)), keyring
+
+    async def change_passphrase(self, passphrase: str) -> None:
+        """A new master key under passphrase, and the network sealed under it.
+        The caller checked the current passphrase, and exits the process next:
+        the keyring in use keeps data keys wrapped under the old master key."""
+        async with self._busy, self.changes:
+            keys = {KEY_ID: os.urandom(32)}
+            # A keyring of its own: one with no data key cached yet.
+            await seal(attrs.evolve(self.keyring, kms=LocalKeyManagement(keys)), self.next, self.network.dump())
+            await asyncio.to_thread(PassphraseKeyFile.create, self.key, passphrase, keys)
+            os.replace(self.next, self.sealed)
 
     async def save(self) -> None:
         """Writes the network whole to network.sealed. Under changes."""

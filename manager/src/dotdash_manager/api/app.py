@@ -29,12 +29,12 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import BackgroundTasks, FastAPI, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from forze import build_runtime
 from forze.application.contracts.crypto import KeyRef, KeyringDepKey, StaticKeyDirectory
 from forze.application.execution import CryptoDepsModule
-from forze.base.exceptions import exc
+from forze.base.exceptions import CoreException, exc
 from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
 from forze_mock import MockDepsModule
@@ -79,6 +79,11 @@ class Setup(BaseModel):
 
 class Unlock(BaseModel):
     passphrase: SecretStr = Field(max_length=1024)
+
+
+class NewPassphrase(BaseModel):
+    current: SecretStr = Field(max_length=1024)
+    passphrase: SecretStr = Field(min_length=12, max_length=1024)
 
 
 class Restore(Setup):
@@ -219,6 +224,20 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI
     @app.post("/api/lock", status_code=202)
     async def lock(background: BackgroundTasks) -> None:
         # Locking means exiting, once this answer is out: the supervisor starts the service again, locked.
+        background.add_task(os.kill, os.getpid(), signal.SIGTERM)
+
+    @app.post("/api/passphrase", status_code=202, dependencies=[Depends(authn.require_recent_auth)])
+    async def change_passphrase(body: NewPassphrase, background: BackgroundTasks) -> None:
+        """A new passphrase, then the service exits as Lock does: it comes back
+        locked, with every session gone, to unlock with the new one."""
+        try:
+            # Behind sign-in's lockout: a wrong one counts as a wrong sign-in.
+            await auth.attempt(lambda: vault.check(body.current.get_secret_value()))
+        except CoreException as e:
+            if e.code != "manager.sign_in":
+                raise
+            raise exc.validation("That is not the current passphrase", code="manager.passphrase") from None
+        await vault.change_passphrase(body.passphrase.get_secret_value())
         background.add_task(os.kill, os.getpid(), signal.SIGTERM)
 
     app.include_router(network.router)

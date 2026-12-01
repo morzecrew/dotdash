@@ -1,4 +1,5 @@
 import {queryOptions, type QueryClient} from '@tanstack/react-query'
+import {createContext} from 'react'
 
 import {api, unwrap, type Schemas} from '@/shared/api/client'
 
@@ -21,3 +22,10 @@ export const unlock = (passphrase: string) => unwrap(api.POST('/api/unlock', {bo
 
 /** The service exits once it has answered: its supervisor starts it again, locked. */
 export const lock = () => unwrap(api.POST('/api/lock'))
+
+/** A new passphrase; the service then exits as Lock does, every session with it. */
+export const changePassphrase = (current: string, passphrase: string) =>
+    unwrap(api.POST('/api/passphrase', {body: {current, passphrase}}))
+
+/** The app shell's "the service is going": it shows the locked screen in place of every page. */
+export const Locking = createContext<() => void>(() => {})

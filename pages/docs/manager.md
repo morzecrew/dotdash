@@ -553,6 +553,23 @@ and encrypted swap on its machine: unlocked, everything is in its memory.
   manager. Without it, every machine needs a new authority, and devices lose
   their links.
 
+## Sharing it, and taking someone off
+
+The manager has one operator: whoever holds the passphrase and a login
+factor. To run it with someone else, give them the passphrase and a TOTP
+code once (a shared password-manager vault holds both), and have them enrol a
+passkey of their own under Settings, Login, from their own browser. Each
+passkey revokes on its own.
+
+To take someone off, revoke their passkey, turn TOTP off and enrol it again,
+make new recovery codes, then **Change passphrase** under Settings, Login. A
+new passphrase comes with a new master key, so a snapshot from before, which
+the old passphrase still opens, opens nothing sealed after it. The manager
+then restarts locked, ending every session, theirs too. What they saw while
+signed in stays seen: the bucket's credential is one to rotate, and the
+authority's signing key, which every machine pins, one only a new authority
+replaces.
+
 ## A rebuilt machine
 
 A machine installed afresh has a new installation id, signing key and age

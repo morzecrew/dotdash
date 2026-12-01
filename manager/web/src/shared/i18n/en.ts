@@ -341,6 +341,16 @@ export const en = {
         qr: 'QR code of the TOTP key',
     },
 
+    newPassphrase: {
+        title: 'Passphrase',
+        description: 'Seals the store, and signs in beside a TOTP or recovery code.',
+        change: 'Change passphrase',
+        dialog: 'It comes with a new master key: snapshots from before still open with the old passphrase, nothing sealed after does. The manager then restarts locked, ending every session: unlock it with the new one.',
+        current: 'Current passphrase',
+        new: 'New passphrase',
+        submit: 'Change and lock',
+    },
+
     recoveryCodes: {
         title: 'Recovery codes',
         description: 'Each signs in once, with the passphrase, when no other factor is at hand.',
