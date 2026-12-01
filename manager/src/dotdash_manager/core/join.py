@@ -123,6 +123,18 @@ def _cadence(kind: str, mz: str) -> list[str]:
     return [f"{mz} config set fleet.schedule={shlex.quote(schedule)} sync.interval={interval} || echo {shlex.quote(off)}"]
 
 
+def _hint(name: str | None, mz: str) -> list[str]:
+    """With the manager's sync hint (app.hint): the machine reads its TXT
+    each minute and fetches when it changes, with an hourly safety listing in
+    place of its 2-minute one. A morzer before 0.21 has no sync.hint, refuses
+    all three, and keeps fetching every few minutes."""
+    if name is None:
+        return []
+    old = "join: this morzer reads no sync hint (0.21 and later do): it keeps fetching every few minutes"
+    return [f"{mz} config set sync.hint={shlex.quote(name)} sync.hint_interval=60s sync.interval=1h "
+            f"|| echo {shlex.quote(old)}"]
+
+
 def _updates(kind: str, mz: str) -> list[str]:
     """Unattended updates: the machine follows its bundle's stable channel and
     installs, at its kind's hour, each release that declares it may
@@ -148,7 +160,7 @@ def _tail(name: str, mz: str) -> list[str]:
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, site: str | None = None, entry_host: str | None = None,
            upstreams: str | None = None, credentials: str | None = None, mirror: str | None = None,
-           mirror_credentials: str | None = None) -> str:
+           mirror_credentials: str | None = None, hint: str | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
     domain and upstreams, a relay its domain (of its own site) or a
     neighbour's site and its address, and comes up idle under its roster
@@ -196,6 +208,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         *_updates(m.kind, mz),
         *_cadence(m.kind, mz),
+        *_hint(hint, mz),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -204,7 +217,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
 
 
 def takeover(name: str, kind: str, read: str, target: str, authority: str, recipient: str, recovery: str,
-             credentials: str | None = None, mirror: str | None = None, mirror_credentials: str | None = None) -> str:
+             credentials: str | None = None, mirror: str | None = None, mirror_credentials: str | None = None,
+             hint: str | None = None) -> str:
     """The takeover script: read prints what the machine holds (to stdout,
     core.takeover.command), then it joins as an installed machine does. No
     document exists for it yet, so nothing changes on it."""
@@ -222,6 +236,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
         *_updates(kind, mz),
         *_cadence(kind, mz),
+        *_hint(hint, mz),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"
