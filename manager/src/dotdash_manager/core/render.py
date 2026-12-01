@@ -80,11 +80,15 @@ def server_line(group: str, hosts: list[str], lead: dict, keys: dict, rid: str) 
     return line
 
 
-def applied_keys(net: Network, state: dict, facts: dict, group: str) -> list:
+def applied_keys(net: Network, state: dict, facts: dict, group: str,
+                 failing: set[str] | frozenset[str] = frozenset()) -> list:
     """A group's servers whose facts carry its public key: those that applied
-    the manager's document, and so its keys."""
+    the manager's document, and so its keys. Those failing (health.failing:
+    burnt, or their row says down) go last, so none leads while another can:
+    facts are the last a machine published, however old."""
     pbk = public_key(state["keys"][group]["reality_key"])
-    return [s for s in net.servers_of(group) if facts.get(s.name, {}).get("public_key") == pbk]
+    return sorted((s for s in net.servers_of(group) if facts.get(s.name, {}).get("public_key") == pbk),
+                  key=lambda s: s.name in failing)
 
 
 def relay_lines(net: Network, facts: dict) -> tuple[dict[str, str], list[str]]:
@@ -137,27 +141,29 @@ def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str],
     return {p: kept for p, ms in net.pools.items() if (kept := members(ms))}, say
 
 
-def subscription_urls(net: Network, state: dict, facts: dict, device: str, lead: dict,
-                      burnt: set[str] | frozenset[str], pools_kept: dict[str, list[str]]) -> list[str]:
-    """A device's subscription URLs, as client-config prints them: its group's
-    lead server's (the first that applied the keys), unless direct = false
-    keeps it out, then the same through each own-site relay in its group's
-    relays the device sees, in roster order. A device in a pool sees its
-    pools' relays and those in none; one in none sees all. The token is
-    subscription.sh's: sha256 of <subscription_key>:<id>, its first 32 hex
-    characters."""
+def subscription_urls(net: Network, state: dict, facts: dict, device: str, servers: list[dict],
+                      burnt: set[str] | frozenset[str], pools_kept: dict[str, list[str]]) -> list[tuple[str, bool]]:
+    """A device's subscription URLs, each with whether it goes through a
+    relay, as client-config prints them: each of its group's servers that
+    applied the keys (servers: their facts, in applied_keys' order), unless
+    direct = false keeps them out, then the same through each own-site relay
+    in its group's relays the device sees, in roster order. Every one serves
+    the same subscription, so a device or client machine that can't reach one
+    tries the next. A device in a pool sees its pools' relays and those in
+    none; one in none sees all. The token is subscription.sh's: sha256 of
+    <subscription_key>:<id>, its first 32 hex characters."""
     group = net.group_of(device)
     keys = state["keys"][group]
     token = hashlib.sha256(f"{keys['subscription_key']}:{state['ids'][device]}".encode()).hexdigest()[:32]
-    port = "" if lead["https_port"] == 443 else f":{lead['https_port']}"
     listed = {h for kept in pools_kept.values() for h in kept}
     mine = {h for kept in pools_kept.values() if device in kept for h in kept}
     lines = relay_lines(net, facts)[0]
     sites = [f["site"] for r in net.relay if r.name in lines and group in net.groups_of(r) and r.name not in burnt
              and "own_site" in (f := facts[r.name]) and not f.get("cdn_only")
              and (not mine or f["entry_host"] in mine or f["entry_host"] not in listed)]
-    server = [] if net.direct is False else [f"https://{lead['domain']}{port}/{token}"]
-    return server + [f"https://{site}/{token}" for site in sites]
+    at = lambda f: "" if f["https_port"] == 443 else f":{f['https_port']}"
+    direct = [] if net.direct is False else [(f"https://{f['domain']}{at(f)}/{token}", False) for f in servers]
+    return direct + [(f"https://{site}/{token}", True) for site in sites]
 
 
 def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, group: str,
@@ -210,7 +216,8 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
 
 def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[str] = frozenset(),
            off: dict[str, set[str]] | None = None, stands: dict[str, str] | None = None,
-           split: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
+           split: set[str] | frozenset[str] = frozenset(),
+           failing: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -229,7 +236,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     ids = state["ids"]
     check_ids(ids)
     off = off or {}
-    ready = {g.name: applied_keys(net, state, facts, g.name) for g in net.group}
+    ready = {g.name: applied_keys(net, state, facts, g.name, failing) for g in net.group}
     waiting = [f"{s.name}: {'no facts yet' if s.id else 'not joined'}" for s in [*net.server, *net.relay] if s.name not in facts]
     waiting += [f"{s.name}: has not applied the keys yet" for s in net.server
                 if s.name in facts and s not in ready[net.group_of(s)]]
@@ -394,18 +401,19 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         elif not net.targets_of(c):
             waiting.append(f"{c.name}: watches nothing in a group with a server yet")
 
-    # direct = false keeps the servers' domains out of what devices hold, so a
-    # client machine fetches through an own-site relay, as a phone does: the
-    # first its device sees, as client-config's pick has it.
+    # Every URL its device has, one a line, which the client's Xray tries in
+    # turn: direct = false keeps the servers' domains out of what devices
+    # hold, so then its own-site relays alone, as a phone gets.
     for c in net.client:
         group = net.group_of(c.device)
         if not ready[group]:
             waiting.append(f"{c.name}: waits for a server of {group} that applied its keys")
             continue
-        urls = subscription_urls(net, state, facts, c.device, facts[ready[group][0].name], burnt, pools_kept)
+        urls = subscription_urls(net, state, facts, c.device, [facts[s.name] for s in ready[group]], burnt, pools_kept)
         if not urls:
             waiting.append(f"{c.name}: waits for an own-site relay that {c.device}'s pools give it: "
                            "direct = false keeps the servers' URL out")
             continue
-        docs[c.name] = {"secrets": {"subscription_url": urls[0], "proxy_password": state["passwords"][c.name]}}
+        docs[c.name] = {"secrets": {"subscription_url": "\n".join(u for u, _ in urls),
+                                    "proxy_password": state["passwords"][c.name]}}
     return docs, waiting

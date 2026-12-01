@@ -41,7 +41,7 @@ The machine needs Docker, sops, age and morzer
     morzer secret recipients generate-recovery-key ~/client-recovery.key   # keep it off the machine
     sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/client:stable \
       --recovery-recipient age1…
-    sudo morzer secret set subscription_url    # the URL from step 1
+    sudo morzer secret set subscription_url    # the URLs from step 1, one a line
     sudo morzer apply
     ```
 

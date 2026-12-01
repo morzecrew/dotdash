@@ -99,6 +99,14 @@ def alive(row: dict | None) -> tuple[str, str]:
     return "blocked", f"its own fleet row (from {_ago(row['age'])}) says it runs: blocked on the way, not down"
 
 
+def failing(net: Network, health: dict, rows: dict) -> set[str]:
+    """The servers likelier down than up: burnt by their canaries, or whose
+    own fleet row says down (alive). None of them leads its group while
+    another can (render.applied_keys)."""
+    return {s.name for s in net.server if health.get(s.name, {}).get("fails", 0) >= BURN_AFTER
+            or ((row := rows.get(s.name)) and "stale" in row and alive(row)[0] == "down")}
+
+
 def _ago(age: str) -> str:
     """morzer's age of a row, "40m0s ago", as "40m ago"; one without "ago" gets it."""
     age = age.replace("m0s", "m")

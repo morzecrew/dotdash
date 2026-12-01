@@ -190,9 +190,11 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   moves every URL; any other path gets the site's 404.
 - A [relay](../relay/install.md#8-devices) with a site of its own serves the
   same subscription inside the restricted network: `client-config` adds a
-  `through the relay …` URL under the server's. An app takes one URL, so give
-  a device inside the restricted network the relay's, and have it
-  [refresh through the tunnel](#refreshing-through-the-tunnel).
+  `through the relay …` URL under the servers'. Each server of the group
+  serves it too, and `client-config` prints each one's. An app takes one URL,
+  so give a device inside the restricted network a relay's, and have it
+  [refresh through the tunnel](#refreshing-through-the-tunnel); a
+  [client machine](../client/index.md) takes them all, and tries each in turn.
 - Never give a device its subscription through a [CDN](cdn.md): the CDN
   would read every link.
 

@@ -233,7 +233,9 @@ working; one revoked and added again gets a new id, so new links.
 
 **Links** ask for a fresh sign-in, then show the device's subscription URLs as
 its servers serve them, each with a QR code, and say so while the draft
-changes them. With subscriptions off, `client-config` on a server prints its
+changes them: each server's of its group that applied the keys, one burnt or
+whose row says down last, then each own-site relay's. Every one serves the
+same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, `client-config` on a server prints its
 links.
 
 **Pools** limit which relays and CDN hosts a device gets: a device in a pool

@@ -823,8 +823,12 @@ client() { # <id> <label>
     # As subscription.sh names the device's file.
     token=$(printf '%s:%s' "$(cat /run/secrets/subscription_key)" "$1" | sha256sum | cut -c1-32)
     if [ "${HTTPS_PORT}" = 443 ]; then at=; else at=":${HTTPS_PORT}"; fi
-    own="https://${DOMAIN}${at}/${token}"
-    [ "$direct" != false ] && [ -z "$only_relay" ] || own=
+    # Every server of the group serves the same subscription (they share
+    # subscription_key), so each one's URL, this one first: an app that can't
+    # reach one takes the next. None under direct=false ($servers is empty),
+    # nor for one named by its address, whose certificate names a domain.
+    own=$(printf '%s\n' "$servers" | grep -Ev '^$|^[0-9.]+$|:' | sed "s|.*|https://&${at}/${token}|")
+    [ -z "$only_relay" ] || own=
     if [ -n "$only_relay" ] && [ -z "$sub_relays" ]; then
       echo "$2: no subscription URL through $only_relay, which has no site of its own, offers CDN links alone, or has every path off in relay_flags" >&2
     elif [ -z "$own$sub_relays" ]; then
@@ -842,7 +846,8 @@ revocation or a key rotation (as secret as the links):
 EOF
     [ -z "$own" ] || echo "$own"
     sub_through "$token"
-    [ -z "$own" ] || [ -z "$sub_relays" ] || echo "An app takes one: a device inside the restricted network gets one through a relay."
+    [ "$(printf '%s\n' "$own$sub_relays" | grep -c .)" -lt 2 ] ||
+      echo "Each serves the same subscription. An app takes one, a client machine every one; inside the restricted network, one through a relay."
     echo
   fi
   if [ -n "$only_relay" ]; then

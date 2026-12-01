@@ -150,7 +150,8 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
 
 def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, said = verdicts(c.roster, facts, o)
-    docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split)
+    docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
+                           health.failing(c.roster, o.health, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -290,11 +291,11 @@ def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
         raise ValueError("subscription is off: run client-config on a server for its links")
     f, state = facts(net), net.live.state(o.split)
     group = live.group_of(device)
-    lead = next((f[s.name] for s in applied_keys(live, state, f, group)), None)
-    if lead is None:
+    servers = [f[s.name] for s in applied_keys(live, state, f, group, health.failing(live, o.health, o.rows))]
+    if not servers:
         raise ValueError(f"no server of {group} has applied the manager's keys yet")
     out = set(o.out)
-    urls = subscription_urls(live, state, f, device, lead, out, kept_pools(live, f, out, o.stands)[0])
+    urls = subscription_urls(live, state, f, device, servers, out, kept_pools(live, f, out, o.stands)[0])
     if not urls:
         raise ValueError(f"direct is off, which keeps the servers' URL out, and {device}'s pools give it no own-site relay")
-    return [(u, i > 0 or live.direct is False) for i, u in enumerate(urls)]
+    return urls
