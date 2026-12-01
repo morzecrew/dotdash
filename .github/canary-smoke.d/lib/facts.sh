@@ -21,10 +21,11 @@ facts() {
 
 fresh() {
   local since=$1 filter=${2:-true} out= got=
-  # Rounds every minute, freeze checks every 10, as an unmetered line runs
-  # them: the defaults, for a metered one, would make each wait minutes.
-  if [ "$(sudo morzer config get check_interval 2>/dev/null)" != 60 ]; then
-    sudo morzer config set check_interval=60 freeze_interval=600 >/dev/null || die "could not set the probe's intervals"
+  # The CDNs checked every round too: at the default hour, a CDN stopped
+  # would read through for the rest of the smoke.
+  if [ "$(sudo morzer config get cdn_interval 2>/dev/null)" != 60 ]; then
+    sudo morzer config set check_interval=60 freeze_interval=600 cdn_interval=60 >/dev/null ||
+      die "could not set the probe's intervals"
   fi
   for _ in $(seq 120); do
     if out=$(sudo morzer task run facts --output 2>&1) && got=$(grep -m1 '^{' <<<"${out}") &&

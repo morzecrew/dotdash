@@ -28,10 +28,13 @@
 # found holds in the rounds between, for each path still up.
 #
 # Each CDN in front of a relay (its line's cdn=, then door=), by its name, a
-# door's path left off, gets the checks a path gets, through the probe
-# inbound for it, which goes out through the CDN as a device's CDN link
-# does. One that fails says why: no fetch got through (unreachable), or a
-# download or an upload stopped partway (stalled, stalled_up).
+# door's path left off, gets the checks a path gets, freeze checks included,
+# through the probe inbound for it, which goes out through the CDN as a
+# device's CDN link does, every cdn_interval seconds (3600) and in its first
+# round: a rented CDN bills what crosses it, where the direct paths cost the
+# canary's own line alone. What they found holds in the rounds between. One
+# that fails says why: no fetch got through (unreachable), or a download or
+# an upload stopped partway (stalled, stalled_up).
 #
 # Each round also asks udp_target over UDP through each transport, fetches
 # ipv6_url through each, tries REALITY with its ClientHello split into TLS
@@ -48,8 +51,9 @@
 # or the targets changing, starts every reading over.
 set -uf
 : "${PROBE_URL:?}"
-every=${CHECK_INTERVAL:-300}
-freeze_every=${FREEZE_INTERVAL:-3600}
+every=${CHECK_INTERVAL:-60}
+freeze_every=${FREEZE_INTERVAL:-600}
+cdn_every=${CDN_INTERVAL:-3600}
 freeze_url=${FREEZE_URL:-none}
 [ "$freeze_url" != none ] || freeze_url=
 case $freeze_url in '' | http://* | https://*) ;; *) echo "freeze_url must be http:// or https://, not '$freeze_url'" >&2; exit 2 ;; esac
@@ -118,8 +122,9 @@ freeze() { # <check> <port>: adds what the freeze checks find of it to froze
 	elif [ -n "$freeze_up_url" ] && frozen_up "$2"; then froze="$froze$1=up "; fi
 }
 found() { case $froze in *" $1="*) w=${froze#*" $1="} && echo "${w%% *}" ;; esac; } # <check>: its word's value
-remember() { # <key>: what its freeze checks found (froze), when, by which line, and its burst, into its .heavy
-	printf "froze='%s'\nfroze_at=%s\nfroze_line='%s'\nburst=%s\n" "$froze" "$froze_at" "$froze_line" "$burst" | keep "/probe/$1.heavy"
+remember() { # <key>: what its freeze checks found (froze), when, by which line, its burst, and its CDNs' last checks, into its .heavy
+	printf "froze='%s'\nfroze_at=%s\nfroze_line='%s'\nburst=%s\ncdn_at=%s\ncdn_line='%s'\ncdn_was='%s'\ncdn_why_was='%s'\n" \
+		"$froze" "$froze_at" "$froze_line" "$burst" "$cdn_at" "$cdn_line" "$cdn_was" "$cdn_why_was" | keep "/probe/$1.heavy"
 }
 held() { # <address>: succeeds while a burst froze it (cool)
 	for w in $hold; do
@@ -132,13 +137,16 @@ held() { # <address>: succeeds while a burst froze it (cool)
 target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<port>...
 	line=$* key=$2 address=$4 port=$5 at=$(date +%s)
 	shift 7
-	froze=' ' froze_at=0 froze_line='' burst=null
+	froze=' ' froze_at=0 froze_line='' burst=null cdn_at=0 cdn_line='' cdn_was='' cdn_why_was=''
 	# shellcheck source=/dev/null # this script's, below
 	[ ! -f "/probe/$key.heavy" ] || . "/probe/$key.heavy"
-	# Due when they are freeze_interval old, or of a line since changed.
+	# Due when they are freeze_interval old, or of a line since changed; the
+	# CDNs' when they are cdn_interval old.
 	heavy=1
 	[ "$froze_line" != "$line" ] || [ $((at - froze_at)) -ge "$freeze_every" ] || heavy=
 	[ -z "$heavy" ] || froze=' '
+	cdns_due=1
+	[ "$cdn_line" != "$line" ] || [ $((at - cdn_at)) -ge "$cdn_every" ] || cdns_due=""
 	transports='' cdns='' split=
 	for c in "$@"; do
 		case ${c%=*} in
@@ -180,12 +188,19 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 			ipv6="${ipv6:+$ipv6, }\"$svc\": $v"
 		fi
 	done
+	if [ -n "$cdns" ] && [ -z "$cdns_due" ]; then
+		cdn=$cdn_was cdn_why=$cdn_why_was
+	fi
+	[ -n "$cdns_due" ] || cdns=''
 	for c in $cdns; do
 		h=${c%=*} why=
 		if ! up "${c#*=}" >/dev/null; then why=unreachable
 		else
-			[ -z "$heavy" ] || freeze "$h" "${c#*=}"
+			# Its own freeze checks, at its own cadence: their word stays out of froze.
+			was=$froze froze=' '
+			freeze "$h" "${c#*=}"
 			case $(found "$h") in '') ;; up) why=stalled_up ;; *) why=stalled ;; esac
+			froze=$was
 		fi
 		if [ -z "$why" ]; then ok=true; else ok=false cdn_why="${cdn_why:+$cdn_why, }\"${h#cdn:}\": \"$why\""; fi
 		cdn="${cdn:+$cdn, }\"${h#cdn:}\": $ok"
@@ -196,10 +211,13 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 	# A canary that stopped answering on the way read itself: none of it, and
 	# the freeze checks run again next round.
 	answers || return 0
+	if [ -n "$cdns" ]; then
+		cdn_at=$at cdn_line=$line cdn_was=$cdn cdn_why_was=$cdn_why
+	fi
 	if [ -n "$heavy" ]; then
 		froze_at=$round froze_line=$line
-		remember "$key"
 	fi
+	[ -z "$heavy$cdns" ] || remember "$key"
 	printf "line='%s'\nmeasured_at=%s\npaths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\ntcp=%s\n" \
 		"$line" "$at" "$paths" "$stalled" "$stalled_up" "$latency" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" "$tcp" | keep "/probe/$key"
 }

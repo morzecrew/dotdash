@@ -102,7 +102,7 @@ sudo morzer task run measure --output -- 50
 ```
 
 The `probe` service checks every target all the time, in rounds: one every
-`check_interval` seconds (300), or as soon as the last one ends if it ran
+`check_interval` seconds (60), or as soon as the last one ends if it ran
 longer, four targets at a time, each one's transports in a random order with
 up to 3 seconds between them. `facts`, what a [manager](#with-the-manager)
 reads, checks nothing itself. It gives the probe's latest reading of each
@@ -119,7 +119,7 @@ freeze a connection to a hosting address abroad after its first 16-20 KB,
 leaving it open and silent, and a fetch that small never reaches the mark.
 So the probe also downloads `freeze_url` (64 KB) through each transport that
 got through. These freeze checks cost far more than a round, so they run
-every `freeze_interval` seconds (3600), and in the probe's first round; what
+every `freeze_interval` seconds (600), and in the probe's first round; what
 they found holds for the rounds between. A download that stops partway, with
 no byte for 8 seconds, cut, or not done in 40 seconds, twice running, counts
 the transport as not getting through, and `facts` gives the bytes it got
@@ -197,19 +197,21 @@ then [hands devices the split](../manager.md#a-name-blocked-by-sni).
 The probe's traffic goes over this canary's line, and on a metered one it
 adds up. These are estimates, as handshakes and certificates vary. A round
 costs about 12 KB for each `probe_url` fetch and 5 KB for each UDP question:
-about 50 KB for a target on REALITY and one more transport, with its split
-hello. Each CDN adds about 20 KB, and `ipv6_url` another fetch per
-transport. The freeze checks cost about 150 KB per transport, and the burst
-about 80 KB.
+about 40 KB for a target on REALITY and one more transport, with its split
+hello, and `ipv6_url` another fetch per transport. The freeze checks cost
+about 150 KB per transport, and the burst about 80 KB. A CDN's checks, its
+freeze checks included, cost about 170 KB, which the CDN bills as well, so
+they run on their own cadence, `cdn_interval` (3600 seconds), and what they
+found holds in between.
 
-At the defaults, made for a metered line, that target costs about 1 MB an
-hour, some 0.7 GB a month, and a block reaches the manager, which waits for
-a few readings in a row, within about 15 minutes. On an unmetered line,
-`check_interval=60` and `freeze_interval=600` report it five times sooner,
-at about 5.5 MB an hour, some 4 GB a month:
+At the defaults that target costs about 4.5 MB an hour, some 3 GB a month,
+and a block reaches the manager, which waits for a few readings in a row,
+within about 5 minutes; a CDN in front of a relay adds about 170 KB an hour.
+On a metered line, `check_interval=300` and `freeze_interval=3600` bring it
+to about 1 MB an hour, and a block takes five times as long:
 
 ```sh
-sudo morzer config set check_interval=60 freeze_interval=600
+sudo morzer config set check_interval=300 freeze_interval=3600
 ```
 
 ### A relay's CDNs
@@ -219,7 +221,9 @@ A relay's line checks each CDN in front of it: its
 of a [CDN at its door](../server/cdn.md#a-cdn-that-fetches-in-plain-http) as
 `door=`, on its CDN path, `cdnpath=`, as its `relay-entry` prints them. Each
 goes out through the CDN as a device's CDN link does, with the same settings,
-and gets the checks a transport gets, freeze downloads included. `facts`
+and gets the checks a transport gets, freeze downloads included, every
+`cdn_interval` seconds (3600), as [their cost](#what-the-checks-cost) is the
+CDN's bill too. `facts`
 gives each under the target's `cdn`, by name, and under `cdn_why` why one
 failed: `unreachable` (no fetch got through), `stalled` (a download stopped
 partway) or `stalled_up` (an upload did). The manager judges a
@@ -273,8 +277,9 @@ in the canary's settings, so a relay it loses leaves those devices alone.
 | Parameter | Default | |
 | --- | --- | --- |
 | `probe_url` | `https://www.gstatic.com/generate_204` | what each check fetches through dotdash; any 2xx is healthy |
-| `check_interval` | `300` | seconds from the start of one round of the probe's checks to the next ([what they cost](#what-the-checks-cost)) |
-| `freeze_interval` | `3600` | seconds between a target's freeze checks and burst; what they found holds meanwhile |
+| `check_interval` | `60` | seconds from the start of one round of the probe's checks to the next ([what they cost](#what-the-checks-cost)) |
+| `freeze_interval` | `600` | seconds between a target's freeze checks and burst; what they found holds meanwhile |
+| `cdn_interval` | `3600` | seconds between the checks of each CDN in front of a relay, freeze checks included; what they found holds meanwhile |
 | `download_url` | `https://speed.cloudflare.com/__down?bytes=1000000` | what `measure` downloads for its Mbit/s, `http://` or `https://`; `none` skips the downloads |
 | `control_url` | `none` | sites this canary's network reaches without dotdash, comma-separated, which the probe fetches directly each round; `none` for no such check |
 | `freeze_url` | `https://speed.cloudflare.com/__down?bytes=65536` | what the freeze checks download through each transport after `probe_url`, past the 16-20 KB a freeze lets through, `http://` or `https://`; `none` skips it |

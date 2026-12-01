@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A release a machine leaves staged gets an **Update to …** action on its page in the manager, a ticket that installs it with a backup first and rolls back if it fails.
 
-- A canary checks its targets all the time, in a `probe` service: every 5 minutes, its freeze checks and burst hourly, about 1 MB an hour a target (`check_interval`, `freeze_interval`; 60 and 600 on an unmetered line). `facts` answers in seconds with each target's latest reading and when it began, `measured_at`.
+- A canary checks its targets all the time, in a `probe` service: each path every minute, its freeze checks and burst every 10, and each CDN, which bills what crosses it, hourly (`check_interval`, `freeze_interval`, `cdn_interval`). `facts` answers in seconds with each target's latest reading and when it began.
 
 - A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.
 
