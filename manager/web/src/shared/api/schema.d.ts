@@ -835,6 +835,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hint */
+        get: operations["get_hint"];
+        /**
+         * Set Hint
+         * @description The hint's registration. Machines joined before read it once Take over
+         *     again sets it on them.
+         */
+        put: operations["set_hint"];
+        post?: never;
+        /**
+         * Clear Hint
+         * @description No hint: machines that read it keep their hourly safety listing until
+         *     Take over again sets their 2-minute interval back.
+         */
+        delete: operations["clear_hint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/hint/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Hint
+         * @description Changes the hint now, as a publish does, and says how it went.
+         */
+        post: operations["test_hint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recovery-kit": {
         parameters: {
             query?: never;
@@ -1267,6 +1314,23 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HintSet */
+        HintSet: {
+            /** Account */
+            account: string;
+        };
+        /**
+         * HintView
+         * @description The sync hint: the name machines read, acme-dns's API, and how its
+         *     last change went. Never its credential.
+         */
+        HintView: {
+            /** Name */
+            name: string | null;
+            /** Server Url */
+            server_url: string | null;
+            last: components["schemas"]["Outcome"] | null;
         };
         /**
          * KitRequest
@@ -3738,6 +3802,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BucketTest"];
+                };
+            };
+        };
+    };
+    get_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+        };
+    };
+    set_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HintSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
         };

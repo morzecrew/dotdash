@@ -368,6 +368,39 @@ bucket per machine. Then it:
   a spare standing in. Your own edits
   always wait for Publish.
 
+## Sync hint
+
+Machines fetch their document every 2 minutes. With a sync hint, they ask a
+DNS name instead, every minute, and fetch only when it changed, plus an
+hourly listing to be safe: a document still arrives within about a minute
+and a half, and the bucket sees a request per machine per hour, not every
+2 minutes. It needs morzer 0.21 on the machine.
+
+The name lives in your [acme-dns](https://github.com/morzecrew/dotdash-utils)
+zone, as a registration of its own, so nothing goes into any zone at your
+DNS host, and the manager talks to acme-dns's API alone:
+
+```sh
+# on the acme-dns machine
+sudo morzer config set registration=true
+sudo morzer task run register --output -- --hint
+sudo morzer config set registration=false
+```
+
+Paste the line it prints under Settings, Network, **Sync hint**. After each
+publish that sent a document, the operator's or auto-apply's, the manager
+sets a new random value there. **Change it now** sets one at once and says
+whether acme-dns took it. A machine's ticket then has it read the name:
+Take over again for one joined before.
+
+- **The hint says nothing:** a random value, and a machine verifies its
+  document as always, so a forged or stale hint costs a listing at most,
+  and one that can't be read costs latency, never a wrong document.
+- **A failed change fails nothing:** the documents are in the bucket, and
+  machines get them at their hourly listing. Its card says why.
+- **Who sees the lookups:** the resolvers machines use, a lookup a minute
+  each, of one name in your acme-dns zone.
+
 ## Burnt relays
 
 Before every fleet publish, each minute, each canary reports whether each
