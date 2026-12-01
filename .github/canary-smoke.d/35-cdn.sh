@@ -15,8 +15,12 @@
 # runtime directory on disk) gets the certificate to verify by on each CDN
 # outbound, as the relay smoke's devices do, and a copy of the canary service
 # on that config stands in for the service meanwhile, on its network name.
+# The probe service, on the same network, checks through whichever answers
+# there, and facts gives a round begun once the copy did (lib/facts.sh).
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
+# shellcheck source=lib/facts.sh
+. "${0%/*}/lib/facts.sh"
 set -euo pipefail
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
@@ -33,12 +37,6 @@ restore() {
   sudo morzer secret set targets </rig/targets >/dev/null 2>&1 || true
 }
 trap restore EXIT
-
-facts() {
-  local out
-  out=$(sudo morzer task run facts --output 2>&1) || die "facts failed: ${out}"
-  grep -m1 '^{' <<<"${out}"
-}
 
 mkdir -p /rig/cdn /rig/cdn-origin
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=cdn.test \
@@ -113,7 +111,7 @@ sudo docker run -d --name canary-rig-cdn-canary --network "${network}" --network
   --tmpfs /run/xray:uid=65532,gid=65532,mode=0700 -v /rig/cdn-canary/etc:/etc/xray:ro "${xray}" >/dev/null
 started canary-rig-cdn-canary
 
-got=$(facts)
+got=$(fresh "$(date +%s)")
 jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}
   and .cdn_why == {}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in up: ${got}"
@@ -125,7 +123,7 @@ grep -qE "\"host\":\"cdn\\.test\",\"uri\":\"/${path}\",.*\"X-Part-0\"" <<<"${log
 echo "${0##*/}: each CDN name gets through the stand-in: $(jq -c '.targets["rig@s2"].cdn' <<<"${got}")"
 
 sudo docker stop canary-rig-cdn >/dev/null
-got=$(facts)
+got=$(fresh "$(($(date +%s) + 1))")
 jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}
   and .cdn_why == {"cdn.test": "unreachable", "door.test": "unreachable", "gw.door.test": "unreachable"}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in stopped: ${got}"

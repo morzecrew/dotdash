@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A canary checks its targets all the time, in a `probe` service: every minute, its freeze checks and burst every 10 (`check_interval`, `freeze_interval`). `facts` answers in seconds with each target's latest reading and when it began, `measured_at`. The canary page says what the checks cost on a metered line.
+
 - A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.
 
 - A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. **Cancel the ticket** spends one whose command stopped before its output came back. A **Through** field sets how your terminal reaches the machine.
+
+### Changed
+
+- The manager counts a canary's reading once, by its `measured_at`, however often it is published, and a target the canary has not read yet neither for nor against it. Machines shows that target's chip plain, not red.
 
 ### Fixed
 

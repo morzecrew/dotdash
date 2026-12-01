@@ -1,9 +1,12 @@
 """Which servers and relays the canaries find burnt: every canary's every
 reading of one got none of its paths through, while reaching the internet on
 its own, in BURN_AFTER readings in a row. A canary reads each of its targets,
-a machine checked as one group's device (roster.targets_of), at once: it
-refreshes its facts before every fleet publish, so a reading is its facts'
-checked_at, and the same one read again counts once."""
+a machine checked as one group's device (roster.targets_of), round after
+round, and its facts, refreshed before every fleet publish, give the latest
+of each, so a reading is its target's measured_at (its facts' checked_at
+from a canary before 0.25, which read them all then), and the same one read
+again counts once. A target it has not read (measured_at null, paths {})
+counts neither way."""
 
 import time
 
@@ -39,9 +42,10 @@ TOP = ("checked_at", "internet", "direct_ms")
 
 def readings(net: Network, facts: dict) -> list[tuple[str, str, dict]]:
     """Every canary's readings, as (canary, target key, reading): each of its
-    facts' targets, by its key (<machine>@<group>), with TOP beside it. A
-    canary before 0.24, whose facts are one reading at their top, as one of
-    its first target, in the group it was a device of."""
+    facts' targets, by its key (<machine>@<group>), with TOP beside it, its
+    checked_at its own measured_at where it has one. A canary before 0.24,
+    whose facts are one reading at their top, as one of its first target, in
+    the group it was a device of."""
     out = []
     for c in net.canary:
         f = facts.get(c.name)
@@ -49,7 +53,10 @@ def readings(net: Network, facts: dict) -> list[tuple[str, str, dict]]:
             continue
         if isinstance(f.get("targets"), dict):
             top = {k: f[k] for k in TOP if k in f}
-            out += [(c.name, key, {**r, **top}) for key, r in f["targets"].items() if isinstance(r, dict)]
+            for key, r in f["targets"].items():
+                if isinstance(r, dict):
+                    at = {"checked_at": r["measured_at"]} if type(r.get("measured_at")) is int else {}
+                    out.append((c.name, key, {**r, **top, **at}))
         elif targets := net.targets_of(c):
             out.append((c.name, device(*targets[0]), f))
     return out
@@ -168,11 +175,14 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
         expect = _watched(tf, t.kind)
         # Every canary's readings keyed <its name>@<any group>. Those about
         # another address are from before the canary was pointed here.
-        watching = [(c, key.rpartition("@")[2], r) for c, key, r in heard if key.rpartition("@")[0] == t.name
-                    and (r.get("server"), r.get("address")) == expect and isinstance(r.get("paths"), dict) and got(r, tf)]
-        # A cdn-only relay none of whose canaries checks its CDNs is not judged.
+        named = [(c, key.rpartition("@")[2], r) for c, key, r in heard if key.rpartition("@")[0] == t.name
+                 and (r.get("server"), r.get("address")) == expect and isinstance(r.get("paths"), dict)]
+        watching = [(c, g, r) for c, g, r in named if got(r, tf)]
+        # A cdn-only relay none of whose canaries checks its CDNs is not judged;
+        # one whose canary has not read it yet keeps its record meanwhile.
         if only and not watching:
-            health.pop(t.name, None)
+            if not any(r["paths"] == {} for _, _, r in named):
+                health.pop(t.name, None)
             continue
         # A canary offline itself says nothing about its target.
         seen = [(c, g, r) for c, g, r in watching if r.get("internet") is not False
