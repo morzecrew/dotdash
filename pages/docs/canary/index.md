@@ -2,15 +2,19 @@
 
 The `dotdash-canary` bundle (`ghcr.io/morzecrew/dotdash/canary`) runs on a
 machine inside the network you worry about. It connects to dotdash servers
-and [relays](../relay/index.md) as a device would, and fails `doctor` when one
-of them can't be reached: you hear about a block before your users do. It
+and [relays](../relay/index.md) as a device would. Its facts say which of
+them it gets through to, for a [manager](#with-the-manager) to judge, and it
+fails `doctor` when it gets through to none: you hear about a block before
+your users do. One target blocked while others get through is what it
+watches for, not a fault of its own: it installs, updates and passes its
+health check all the same, and `doctor` names the blocked one. It
 needs Docker, sops, age and morzer
 ([`bootstrap.sh`](../index.md#what-every-machine-needs)), and no open port.
 
 One canary checks several **targets**. A target is one server or relay,
 checked as a device of one server group, and named `<machine>@<group>`: a
-server in its own group, `lv-1@lv`, a relay in each group it serves,
-`spb@lv` and `spb@ge`. The `targets` secret holds a `canary/1` line for each.
+server in its own group, `a-1@a`, a relay in each group it serves,
+`r1@a` and `r1@b`. The `targets` secret holds a `canary/1` line for each.
 
 ## Install
 
@@ -193,7 +197,11 @@ relay's address and keys it already holds.
 A canary that follows the [manager](../manager.md) gets its `targets` from
 it: a line for each server it watches, in its group, and for each relay in
 every group it serves that has a server, by an id of the canary's own in
-each. Before every fleet publish it tells the manager, in `facts`, whether
+each. Each target knows that id only from a document of its own, so the
+manager makes the canary's install ticket once every target has applied one
+naming it: Publish after adding the canary, and let them sync (or
+`sudo morzer sync now` on them). Until then the ticket says which one it
+waits for. Before every fleet publish it tells the manager, in `facts`, whether
 each target's transports get through, and the manager leaves a relay its
 canaries can't get through out of devices' links. A canary that speaks for
 device pools, the ones on its network, judges for them too: a relay only it

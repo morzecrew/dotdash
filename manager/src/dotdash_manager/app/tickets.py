@@ -166,9 +166,29 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         docs, waiting, _ = apply.documents(net.draft, apply.facts(net), net.observed)
         if (doc := docs.get(name)) is None:
             raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
+        if said := unready(net.observed, net.draft.roster, docs, doc):
+            raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
                        *mirror)
+
+
+def unready(o, roster, docs: dict, doc: dict) -> str | None:
+    """Why a canary's targets would refuse it now, or None. Each knows the
+    canary's id only from a document of its own that names it: one still to
+    publish, or published and not applied yet, refuses it, and the canary's
+    install waits on its health check, which no target passes, until it
+    gives up."""
+    lines = (doc.get("secrets") or {}).get("targets") or ""
+    names = sorted({w[1].split("@")[0] for line in lines.splitlines() if len(w := line.split()) > 1 and w[0] == "canary/1"})
+    pending = set(apply.changed(o, roster, docs))
+    unpublished = [n for n in names if n in pending]
+    unapplied = [n for n in names if n not in pending and
+                 (((o.rows.get(n) or {}).get("sync") or {}).get("applied") or {}).get("serial", 0) < o.serials.get(n, 0)]
+    said = ([f"{', '.join(unpublished)} must know it first: publish"] if unpublished else []) + \
+           ([f"{', '.join(unapplied)} have not applied the document that names it yet: wait for their sync, or run "
+             "`sudo morzer sync now` there; the manager sees it at its next round"] if unapplied else [])
+    return "; ".join(said) or None
 
 
 def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:

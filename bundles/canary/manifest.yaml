@@ -136,10 +136,11 @@ tasks:
 
 health:
   checks:
-    # Each target fetches probe_url through dotdash on one of its paths, in
+    # Any target fetches probe_url through dotdash on one of its paths, in
     # three tries or more. `doctor` runs it too, and fails, so a notify target
     # at its default level hears when this machine cannot get out through
-    # dotdash to one of them.
+    # dotdash at all. One target blocked fails nothing here: the manager
+    # judges each from the facts.
     - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m}
 
 retention:

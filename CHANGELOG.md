@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A canary failed its health check, and so its install and every update, while any one of its targets was blocked, which is what a canary watches for. It passes now while any target gets through, naming the blocked ones, and `doctor` fails, as before, when none does.
+
+- A canary's install ticket was made while its targets didn't know its id yet: they refused it, and the install waited on its health check until it gave up. The manager makes the ticket once each target has applied a document naming the canary, and says which one it waits for.
+
 - A ticket's script on a machine that had morzer but not sops, age or Docker ran `morzer init` anyway, which failed at the recovery recipient. It now runs `bootstrap.sh` first, as it does without morzer.
 
 - After a failed install, the next ticket took the leftover directories for an installation, skipped `morzer init`, and failed at its first secret. It now asks morzer whether the product is installed.

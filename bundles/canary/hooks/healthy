@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Healthy when every target this canary checks (the targets secret, a
+# Healthy while any target this canary checks (the targets secret, a
 # canary/1 line each) gets probe_url through dotdash on one of its paths,
 # each tried in turn, at least three tries in all, so one lost request is not
-# an alert. It probes live, so `doctor` reports the paths as they are now.
+# an alert. One target blocked is what a canary is for, not a fault of its
+# own: its facts carry each target's reading for the manager, and an install
+# or update waits on this check. With none getting through, the way out is
+# gone, and it fails, naming each target by its key alone: the line is a
+# credential. It probes live, so `doctor` reports the paths as they are now.
 # A try times out after 7s (XRAY_HEALTHCHECK_TIMEOUT); four targets go at
-# once, so a few blocked ones fit within the check's 2 minutes. It names
-# every target that gets nothing through, by its key alone: the line is a
-# credential. A canary with no target yet has nothing to check, and fails.
+# once, so a few blocked ones fit within the check's 2 minutes. A canary with
+# no target yet has nothing to check, and fails.
 set -euo pipefail
 
 project=${DOTDASH_CANARY_COMPOSE_PROJECT:-dotdash-canary}
@@ -42,8 +45,15 @@ failed=$(
   done <<<"$lines"
   wait
 )
-if [ -n "$failed" ]; then
-  echo "$(sort -n <<<"$failed" | cut -d' ' -f2 | paste -sd, - | sed 's/,/, /g') cannot reach the internet through dotdash on any of its paths" >&2
+total=$(wc -l <<<"$lines")
+blocked=$(grep -c . <<<"$failed" || true)
+names=$(sort -n <<<"$failed" | cut -d' ' -f2 | paste -sd, - | sed 's/,/, /g')
+if [ "$blocked" -ge "$total" ]; then
+  echo "${names} cannot reach the internet through dotdash on any of its paths" >&2
   exit 1
 fi
-echo "each of the $(wc -l <<<"$lines") target(s) gets through dotdash"
+if [ "$blocked" -gt 0 ]; then
+  echo "$((total - blocked)) of ${total} target(s) get through dotdash; ${names} cannot, on any of its paths"
+else
+  echo "each of the ${total} target(s) gets through dotdash"
+fi
