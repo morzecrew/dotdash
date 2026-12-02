@@ -62,6 +62,18 @@ class Sync(BaseModel):
     # say (morzer#470), which fetches every 15 minutes unless told otherwise.
     interval: int | None = None
     pending: list[str] = []
+    release: "ReleaseSeen | None" = None
+
+
+class ReleaseSeen(BaseModel):
+    """What became of the release the applied document named, or of its
+    hold, as the row reports it: installed, pending, held or refused, with
+    why (morzer's class or cause: not-allowed, gate, not-offered, …)."""
+    version: str | None = None
+    hold: bool = False
+    state: str | None = None
+    why: str | None = None
+    at: int | None = None
 
 
 class Operation(BaseModel):
@@ -127,6 +139,8 @@ class MachineView(BaseModel):
     # how old the row is and whether it went quiet.
     release: str | None = None
     staged: str | None = None
+    # Its morzer's release: 0.21 and later take one from the manager.
+    morzer: str | None = None
     seen: str | None = None
     stale: bool = False
     # When it wrote that row, how many of its services run, how many of its
@@ -201,7 +215,8 @@ def sync(block: dict | None) -> Sync | None:
                                 names=d.get("names") or [])
     return Sync(enabled=block["enabled"], applied=seen(block["applied"]), refused=seen(block["refused"]),
                 fetch=block.get("fetch"), fetch_at=epoch(block.get("fetch_at")),
-                interval=seconds(block.get("interval")), pending=block.get("pending") or [])
+                interval=seconds(block.get("interval")), pending=block.get("pending") or [],
+                release=(r := block.get("release")) and ReleaseSeen(**{**r, "at": epoch(r.get("at"))}))
 
 
 def _typed(v: Any, t: type) -> dict:
@@ -270,7 +285,7 @@ def machines(net: Aggregate) -> list[MachineView]:
         out.append(MachineView(
             name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined,
-            release=row.get("version"), staged=row.get("staged"), seen=row.get("age"),
+            release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), seen=row.get("age"),
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),
             operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
@@ -468,6 +483,8 @@ class Shared(BaseModel):
     # Hours between devices' fetches of their subscription; None as direct.
     subscription_refresh: Annotated[int, Field(ge=1, le=24)] | None
     cdn_extra: dict[str, dict[str, Any]] | None
+    # Every machine's release held where it is.
+    hold_updates: bool = False
 
 
 class NetworkEdit(Shared):
@@ -490,7 +507,7 @@ class NetworkView(NetworkEdit):
 def network(net: Aggregate) -> NetworkView:
     r, s = net.draft.roster, net.settings
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
-                       subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra,
+                       subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        auto_apply=s.auto_apply, valid_days=s.valid_days, observe_every=s.observe_every,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 

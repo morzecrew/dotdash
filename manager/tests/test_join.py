@@ -264,3 +264,12 @@ def test_a_relay_syncs_through_its_tunnel_and_back_directly(tmp_path):
     run(make(site="site.example", entry_host="203.0.113.7", tunnel="off"))
     assert "config unset sync.proxy" not in (tmp_path / "calls").read_text(), "a proxy set by hand stays"
     assert "sync.proxy" not in make(site="site.example", entry_host="203.0.113.7")
+
+
+def test_a_ticket_lets_the_manager_hold_or_name_the_release_and_an_old_morzer_goes_on(tmp_path):
+    s = make(site="site.example", entry_host="203.0.113.7")
+    assert s.index("update.auto_apply=true") < s.index("config set sync.allow_release=gated")
+    assert "sync.allow_release=gated" in join.takeover("r1", "relay", "true", "s3://b", "RW", "age1me", "age1me")
+    stand_in(tmp_path, refuse="config set sync.allow_release")
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    assert "can't hold or name this machine's release" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager can hold a release or name one: **Hold every machine's updates** under Settings, Network, or a machine's **Release**, which holds it or installs the release its channel staged and stays on it. It needs morzer 0.21 on the machine and a Take over again.
+
 - The manager answers at a name of yours beside `localhost:8470`, behind a TLS front: `--origin https://<name>` or `DOTDASH_MANAGER_ORIGIN`. Ticket one-liners then run from any machine. A passkey works at the name it was enrolled at; TOTP with the passphrase and the SSH tunnel work at both.
 
 - A canary checks its targets all the time, in a `probe` service: each path every minute, its freeze checks and burst every 10, and each CDN, which bills what crosses it, hourly (`check_interval`, `freeze_interval`, `cdn_interval`). `facts` answers in seconds with each target's latest reading and when it began.

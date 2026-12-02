@@ -35,6 +35,7 @@ const form = (n: NetworkView): Form => ({
     ipv6: n.ipv6,
     direct: n.direct,
     subscription_refresh: n.subscription_refresh,
+    hold_updates: n.hold_updates,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -200,6 +201,17 @@ export function NetworkSettings() {
                             onChange={(e) =>
                                 set({subscription_refresh: e.target.value === '' ? null : Number(e.target.value)})
                             }
+                        />
+                    </Setting>
+                    <Setting
+                        label={t.holdUpdates}
+                        hint={t.holdUpdatesHint}
+                        htmlFor={`${id}-hold`}
+                    >
+                        <Switch
+                            id={`${id}-hold`}
+                            checked={!!f.hold_updates}
+                            onCheckedChange={(hold_updates) => set({hold_updates})}
                         />
                     </Setting>
                     <Field>

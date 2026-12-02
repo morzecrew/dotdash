@@ -158,3 +158,28 @@ def test_a_key_rotation_in_the_draft_goes_out_with_publish_alone(tmp_path):
     assert a1["reality_key_second"].summary == fingerprint(state["rotation"]["second"]["a"]["reality_key"])
     asyncio.run(ob.publish(p.revision, p.digest))
     assert net.live.rotation == state["rotation"] and apply.preview(net)[1] == {}
+
+
+def test_a_document_holds_or_names_a_release_only_where_morzer_takes_one():
+    """Machines sets a machine's release, Settings, Network holds every one;
+    a morzer before 0.21 would refuse the document whole, so its machine gets
+    none and the preview says why. The diff shows the release as a word."""
+    net = network(SUB.replace('key = "RWa"\n', 'key = "RWa"\nrelease = "0.26.0"\n'))
+    doc = lambda: apply.documents(net.draft, apply.facts(net), net.observed)
+    docs, _, said = doc()
+    assert "release" not in docs["a1"] and any("a1: its morzer takes no release" in s for s in said)
+    net.observed.rows["a1"] = {"morzer": "0.20.0"}
+    assert "release" not in doc()[0]["a1"]
+    net.observed.rows["a1"] = {"morzer": "0.21.0"}
+    docs, _, said = doc()
+    assert docs["a1"]["release"] == {"version": "0.26.0"} and not any(s.startswith("a1:") for s in said)
+    draft.set_shared(net, {"hold_updates": True})
+    assert doc()[0]["a1"]["release"] == {"hold": True}, "the network's hold wins"
+    draft.set_shared(net, {"hold_updates": False})
+    draft.edit_machine(net, "a1", {**net.draft.roster.find("a1").model_dump(exclude={"name", "id", "key", "credentials"}),
+                                   "kind": "server", "release": None}, None)
+    assert "release" not in doc()[0]["a1"], "its update timer decides"
+    changes = lambda a, b: [(c.section, c.kind, c.summary) for c in diff(a, b)]
+    assert changes({}, {"release": {"hold": True}}) == [("release", "added", "hold")]
+    assert changes({"release": {"hold": True}}, {"release": {"version": "0.26.0"}}) == [("release", "changed", "hold → 0.26.0")]
+    assert changes({"release": {"version": "0.26.0"}}, {}) == [("release", "removed", "its update timer decides again")]

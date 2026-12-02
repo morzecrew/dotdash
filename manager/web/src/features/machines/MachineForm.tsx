@@ -20,16 +20,18 @@ export const blank = (kind: Kind, watches?: string): Settings =>
 /** The names a machine's settings can point at: the draft's groups, relays, what a canary may watch and its pools. */
 export type Choices = {groups: string[]; relays: string[]; watchable: string[]; pools: string[]}
 
-type Props = {value: Settings; onChange: (value: Settings) => void; choices: Choices}
+/** staged: the release its channel staged, as its row says, which its release may name. */
+type Props = {value: Settings; onChange: (value: Settings) => void; choices: Choices; staged?: string | null}
 
 /** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
-export function MachineForm({value, onChange, choices}: Props) {
+export function MachineForm({value, onChange, choices, staged}: Props) {
     if (value.kind === 'server')
         return (
             <ServerFields
                 value={value}
                 onChange={onChange}
                 choices={choices}
+                staged={staged}
             />
         )
     if (value.kind === 'relay')
@@ -38,6 +40,7 @@ export function MachineForm({value, onChange, choices}: Props) {
                 value={value}
                 onChange={onChange}
                 choices={choices}
+                staged={staged}
             />
         )
     if (value.kind === 'canary')
@@ -46,9 +49,50 @@ export function MachineForm({value, onChange, choices}: Props) {
                 value={value}
                 onChange={onChange}
                 choices={choices}
+                staged={staged}
             />
         )
     return null
+}
+
+/**
+ * The release the manager's document names for it: none, its update timer decides; hold, where it is; or a version,
+ * the one its channel staged or the one named before, which it installs and then stays on.
+ */
+function ReleaseField({
+    value,
+    staged,
+    onChange,
+}: {
+    value: string | null | undefined
+    staged?: string | null
+    onChange: (v: string | null) => void
+}) {
+    const id = useId()
+    const versions = [...new Set([staged, value].filter((v): v is string => !!v && v !== 'hold'))]
+    return (
+        <Field>
+            <Label htmlFor={id}>{f.release}</Label>
+            <select
+                id={id}
+                className='mz-input'
+                value={value ?? ''}
+                onChange={(e) => onChange(e.target.value || null)}
+            >
+                <option value=''>{f.releaseTimer}</option>
+                <option value='hold'>{f.releaseHold}</option>
+                {versions.map((v) => (
+                    <option
+                        key={v}
+                        value={v}
+                    >
+                        {f.releaseVersion(v)}
+                    </option>
+                ))}
+            </select>
+            <FieldHint>{f.releaseHint}</FieldHint>
+        </Field>
+    )
 }
 
 const split = (text: string) => text.split(/[\s,]+/).filter(Boolean)
@@ -220,7 +264,7 @@ function Fields({children}: {children: ReactNode}) {
     return <div className='flex flex-col gap-4'>{children}</div>
 }
 
-function ServerFields({value, onChange, choices}: {value: Server} & Omit<Props, 'value'>) {
+function ServerFields({value, onChange, choices, staged}: {value: Server} & Omit<Props, 'value'>) {
     const set = (change: Partial<Server>) => onChange({...value, ...change})
     return (
         <Fields>
@@ -241,6 +285,11 @@ function ServerFields({value, onChange, choices}: {value: Server} & Omit<Props, 
                 value={value}
                 onChange={set}
             />
+            <ReleaseField
+                value={value.release}
+                staged={staged}
+                onChange={(release) => set({release})}
+            />
         </Fields>
     )
 }
@@ -254,7 +303,7 @@ const IPV6 = ['allow', 'block'] as const
 const standbyIn = (r: Relay, all: string[]) =>
     r.standby === true ? (r.groups ?? all) : Array.isArray(r.standby) ? r.standby : []
 
-function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'value'>) {
+function RelayFields({value, onChange, choices, staged}: {value: Relay} & Omit<Props, 'value'>) {
     const set = (change: Partial<Relay>) => onChange({...value, ...change})
     return (
         <Fields>
@@ -347,11 +396,16 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
                 value={value}
                 onChange={set}
             />
+            <ReleaseField
+                value={value.release}
+                staged={staged}
+                onChange={(release) => set({release})}
+            />
         </Fields>
     )
 }
 
-function CanaryFields({value, onChange, choices}: {value: Canary} & Omit<Props, 'value'>) {
+function CanaryFields({value, onChange, choices, staged}: {value: Canary} & Omit<Props, 'value'>) {
     return (
         <Fields>
             <Ticks
@@ -367,6 +421,11 @@ function CanaryFields({value, onChange, choices}: {value: Canary} & Omit<Props, 
                 options={choices.pools}
                 value={value.pools ?? []}
                 onChange={(pools) => onChange({...value, pools})}
+            />
+            <ReleaseField
+                value={value.release}
+                staged={staged}
+                onChange={(release) => onChange({...value, release})}
             />
         </Fields>
     )

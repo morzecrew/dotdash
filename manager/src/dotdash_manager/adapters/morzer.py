@@ -248,7 +248,9 @@ def _sync(block) -> dict | None:
     """A row's sync block (morzer's FleetSync), each field as status reads it:
     the serials applied and refused, the refusal's step, class and names, the
     last fetch's result and time, the names waiting for the staged release, and
-    how often it fetches (a Go duration, from a morzer that says: morzer#470)."""
+    how often it fetches (a Go duration, from a morzer that says: morzer#470),
+    and what became of the release the applied document named or held (from
+    morzer 0.21: its state, class or cause, and when)."""
     if not isinstance(block, dict):
         return None
     words = lambda v: [w for w in map(word, v) if w][:32] if isinstance(v, list) else []
@@ -261,9 +263,12 @@ def _sync(block) -> dict | None:
 
     fetch = block.get("last_fetch")
     fetch = fetch if isinstance(fetch, dict) else {}
+    r = block.get("release")
+    release = {"version": word(r.get("version")), "hold": r.get("hold") is True, "state": word(r.get("state")),
+               "why": word(r.get("class")) or word(r.get("cause")), "at": word(r.get("at"))} if isinstance(r, dict) else None
     return {"enabled": block.get("enabled") is True, "applied": doc(block.get("applied")),
             "refused": doc(block.get("refused")), "fetch": word(fetch.get("result")), "fetch_at": word(fetch.get("at")),
-            "pending": words(block.get("pending")), "interval": word(block.get("interval"))}
+            "pending": words(block.get("pending")), "interval": word(block.get("interval")), "release": release}
 
 
 def roster(machines: list[Machine]) -> str:
@@ -429,7 +434,8 @@ class Morzer:
         verifies: its age, whether it missed three hourly publishes (stale), and
         how many of its services run. What a burnt verdict needs to tell a
         machine blocked on the way from one that is down. For the machines
-        read model, also when it was written, its release, the one staged, why
+        read model, also when it was written, its release, the one staged, its
+        morzer's release, why
         its facts didn't refresh, what it did with the authority's documents
         (sync), how many of its files drifted, its last operation and its
         backups: counts, words and times alone."""
@@ -454,6 +460,7 @@ class Morzer:
                 return {"age": word(row.get("age")) or "?", "stale": bool(row.get("stale")),
                         "services": count(h.get("services")), "running": count(h.get("running")),
                         "problem": h.get("problem", ""), "version": word(own.get("version")),
+                        "morzer": word(own.get("manager_version")),
                         "staged": word(own.get("staged")), "facts_problem": word(own.get("facts_problem")),
                         "sync": _sync(own.get("sync")), "published_at": word(own.get("published_at")),
                         "drift": count(drift.get("targets")),

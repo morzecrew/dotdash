@@ -188,6 +188,18 @@ function Status({machine: m}: {machine: Machine}) {
                         </span>
                     )}
                 </Row>
+                <Row label={f.morzer}>{m.morzer && mono(m.morzer)}</Row>
+                <Row label={f.managed}>
+                    {m.sync?.release && (
+                        <span className={m.sync.release.state === 'refused' ? TEXT.warning : undefined}>
+                            {t.managed(
+                                m.sync.release.hold ? 'hold' : (m.sync.release.version ?? '?'),
+                                m.sync.release.state ?? '?',
+                                m.sync.release.why === 'not-allowed' ? t.notAllowed : m.sync.release.why,
+                            )}
+                        </span>
+                    )}
+                </Row>
                 <Row label={f.drift}>
                     {m.drift != null && <span className={m.drift ? TEXT.warning : undefined}>{t.drift(m.drift)}</span>}
                 </Row>

@@ -252,7 +252,7 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert r.status_code == 201 and "own-a1" not in r.text
         m = r.json()
         assert (m["settings"], m["own_credentials"], m["joined"], m["live"]) == (
-            {"kind": "server", "provider": None, "address_since": None, "group": "g", "cdn_hosts": []}, True, False, False)
+            {"kind": "server", "provider": None, "address_since": None, "release": None, "group": "g", "cdn_hosts": []}, True, False, False)
         assert c.post("/api/machines", json={"name": "a1", "settings": {"kind": "relay"}}).headers["x-error-code"] == \
             "manager.taken"
         r = c.post("/api/machines/a1/tickets", json={"action": "release"})

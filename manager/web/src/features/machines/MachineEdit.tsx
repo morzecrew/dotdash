@@ -290,6 +290,7 @@ function EditForm({machine, onDone}: {machine: Machine; onDone: () => void}) {
                     value={edited ?? machine.settings}
                     onChange={setEdited}
                     choices={choices}
+                    staged={machine.staged}
                 />
                 <CredentialField
                     label={f.credentials}

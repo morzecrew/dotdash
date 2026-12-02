@@ -185,11 +185,16 @@ def _updates(kind: str, mz: str) -> list[str]:
     installs, at its kind's hour, each release that declares it may
     (rollback_safe, no database to restore); one that doesn't stays staged for
     an update ticket. morzer refuses auto_apply without a signature required:
-    the machine then goes on as before, staging alone, and says so."""
+    the machine then goes on as before, staging alone, and says so. The
+    manager's document may hold it, or name a release it installs past the
+    same gate (sync.allow_release=gated, morzer 0.21 and later, which needs
+    that signature too); a morzer that refuses leaves its timer deciding."""
     off = "join: unattended updates stay off, as morzer said above; its channel's releases wait for an update ticket"
+    hold = "join: the manager can't hold or name this machine's release, as morzer said above (0.21 and later can)"
     return [f"{mz} config set update.check=true update.channel=oci://ghcr.io/morzecrew/{IMAGES[kind]}:stable "
             f"update.schedule={shlex.quote(SCHEDULES[kind])}",
-            f"{mz} config set update.auto_apply=true || echo {shlex.quote(off)}"]
+            f"{mz} config set update.auto_apply=true || echo {shlex.quote(off)}",
+            f"{mz} config set sync.allow_release=gated || echo {shlex.quote(hold)}"]
 
 
 def _tail(name: str, mz: str) -> list[str]:
