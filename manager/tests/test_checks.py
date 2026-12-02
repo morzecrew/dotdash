@@ -6,7 +6,7 @@ from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Outcome, Publis
 from dotdash_manager.app.checks import checks
 from dotdash_manager.app.login import Factors
 from dotdash_manager.core.roster import loads
-from test_observe import ROSTER
+from test_observe import ROSTER, facts
 
 NOW = 1_800_000_000
 DAY = 86400
@@ -15,8 +15,10 @@ CRED = "access_key_id: AKIA-hidden\nsecret_access_key: hidden-secret\n"
 
 def row(**kw) -> dict:
     """A machine's row as the adapter keeps it: fresh, backed up, current."""
-    return {"age": "1m", "stale": False, "version": "0.25.0", "morzer": "0.21.0", "facts_problem": None,
-            "drift": 0, "backup": {"targets": 1, "last_at": "2027-01-15T07:00:00Z", "problem": None},
+    return {"age": "1m", "stale": False, "services": 3, "running": 3, "problem": "", "version": "0.25.0",
+            "morzer": "0.21.0", "staged": None, "facts_problem": None, "published_at": None, "drift": 0,
+            "operation": None, "backup": {"targets": 1, "last_at": "2027-01-15T07:00:00Z", "pushed_at": None,
+                                          "problem": None},
             "sync": {"enabled": True, "applied": {"serial": 3}, "refused": None, "release": None}, **kw}
 
 
@@ -33,7 +35,7 @@ def healthy() -> Aggregate:
     o = net.observed
     o.at = NOW
     o.rows = {n: row() for n in names}
-    o.facts = {n: Kept(id="i", at=NOW, facts={"cert_days": 60}) for n in names}
+    o.facts = {n: Kept(id="i", at=NOW, facts={**f, "cert_days": 60}) for n, f in facts(net).items()}
     o.published = {m.name: Published(id=m.id, serial=3, at=NOW, expires_at=NOW + 30 * DAY, digest="d", document={})
                    for m in roster.machines}
     return net
@@ -72,7 +74,7 @@ def test_each_machine_rule_names_its_machines():
                        sync={"enabled": True, "applied": {"serial": 3}, "refused": {"serial": 4}, "release": None})
     o.rows["r2"] = row(backup=None, sync={"enabled": True, "applied": {"serial": 3}, "refused": None,
                                           "release": {"state": "refused", "why": "not-allowed"}})
-    o.facts["a1"] = Kept(id="i", at=NOW, facts={"cert_days": 5})
+    o.facts["a1"] = Kept(id="i", at=NOW, facts={**o.facts["a1"].facts, "cert_days": 5})
     o.problems = {"r2": "its facts are refused"}
     got = run(net)
     expect = {"rows": ("warning", ["c1"]), "stale": ("warning", ["r1"]), "refused": ("fail", ["r1"]),

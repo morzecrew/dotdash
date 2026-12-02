@@ -813,6 +813,15 @@ snapshots and their last Verify, and asks nothing of any machine.
   `allow` isn't visible to it, so that one says unknown), the recovery codes
   left, and alerts.
 
+**Diagnostics**, on the same page, makes one support snapshot to attach to
+an issue or hand to someone helping: versions, sync and document state,
+backups, canary paths, the checks, recent deployments, and the manager's
+settings as on or off. Machines and groups go by pseudonym (`server-1`,
+`relay-2`, `group-1`), alike from one report to the next, and every field is
+on an allowlist: no address, domain, key, id, URL or credential goes in, and
+a problem a machine wrote is only said to be there. You see exactly what
+saves, as Markdown or JSON.
+
 ## Locking
 
 Every start leaves the manager locked: an update, a reboot, a crash. Until the

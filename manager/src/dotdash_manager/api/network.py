@@ -14,7 +14,7 @@ import asyncio
 import io
 import time
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Any
 
 import segno
 from fastapi import APIRouter, Depends, Query, Request
@@ -26,7 +26,7 @@ from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
-from ..app import apply, checks, draft, hint, views
+from ..app import apply, checks, diagnostics, draft, hint, views
 from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate, Deployment
 from ..core import join, keys
 from ..core.roster import device
@@ -452,12 +452,33 @@ async def take_backup(request: Request) -> BackupsView:
     return backups_view(request)
 
 
+def origin_of(request: Request) -> str | None:
+    """The name the manager is served at beside localhost (--origin), if any."""
+    return next((o for o in request.app.state.origins.values() if o.startswith("https://")), None)
+
+
 @router.get("/checks")
 def get_checks(request: Request) -> list[checks.Check]:
     """The fleet's security and recovery posture, rule by rule (app.checks)."""
-    b, origins = request.app.state.backups, request.app.state.origins
-    origin = next((o for o in origins.values() if o.startswith("https://")), None)
-    return checks.checks(network_of(request), b.local, b.bucket, b.mirror, b.newest(), origin, int(time.time()))
+    b = request.app.state.backups
+    return checks.checks(network_of(request), b.local, b.bucket, b.mirror, b.newest(), origin_of(request),
+                         int(time.time()))
+
+
+class Diagnostics(BaseModel):
+    # The report as JSON, and the same as Markdown, for an issue's text.
+    report: dict[str, Any]
+    markdown: str
+
+
+@router.get("/diagnostics")
+def get_diagnostics(request: Request) -> Diagnostics:
+    """One support snapshot, machines and groups by pseudonym, every field
+    allowlisted (app.diagnostics): what the operator previews, then saves."""
+    net = network_of(request)
+    rep = diagnostics.report(net, views.machines(net), get_checks(request), request.app.version,
+                             origin_of(request), int(time.time()))
+    return Diagnostics(report=rep, markdown=diagnostics.markdown(rep))
 
 
 @router.post("/backups/verify")

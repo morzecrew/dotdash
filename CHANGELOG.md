@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Diagnostics**, on Checks, makes one support snapshot to attach to an issue: every field allowlisted, machines and groups by pseudonym, no address, domain, key, id, URL or credential, previewed exactly as it saves as Markdown or JSON.
+
 - **Checks**, in the manager's sidebar, lists the fleet's security and recovery rule by rule, each with its evidence, the machines it names and a fix: documents refused or expiring, snapshots and backups, shared credentials, certificates, mixed releases, the manager's exposure.
 
 - **Verify**, on the Snapshots card and daily, reads the newest snapshot back from the bucket and the mirror and opens it as Restore would, so a copy is known to restore, not only to have gone up.

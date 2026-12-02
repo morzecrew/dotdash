@@ -857,6 +857,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Diagnostics
+         * @description One support snapshot, machines and groups by pseudonym, every field
+         *     allowlisted (app.diagnostics): what the operator previews, then saves.
+         */
+        get: operations["get_diagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/verify": {
         parameters: {
             query?: never;
@@ -1454,6 +1475,15 @@ export interface components {
             leave?: string[];
             /** Devices */
             devices: string[];
+        };
+        /** Diagnostics */
+        Diagnostics: {
+            /** Report */
+            report: {
+                [key: string]: unknown;
+            };
+            /** Markdown */
+            markdown: string;
         };
         /**
          * ExitScore
@@ -4169,6 +4199,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Check"][];
+                };
+            };
+        };
+    };
+    get_diagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnostics"];
                 };
             };
         };
