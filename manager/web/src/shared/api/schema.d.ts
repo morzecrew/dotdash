@@ -1290,6 +1290,13 @@ export interface components {
             servers?: {
                 [key: string]: boolean;
             };
+            /**
+             * Ms
+             * @default {}
+             */
+            ms?: {
+                [key: string]: number;
+            };
             /** Devices */
             devices?: number | null;
             /** List Age */
