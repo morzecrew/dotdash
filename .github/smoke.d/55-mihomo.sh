@@ -11,7 +11,7 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
-mihomo=ghcr.io/morzecrew/mihomo:1.19.34@sha256:d1c0812879eb49a951c24025d8cf1aa61e8483ca5913b2401feb6ec0e1a1b95b
+mihomo=ghcr.io/morzecrew/mihomo:1.19.34@sha256:77cc08200871278eea940ba804ce1393f0dba740abef5526d9a77c06ef52107c
 target=http://11.99.0.10:8000/
 dir=/rig/mihomo
 mkdir -p "${dir}"
