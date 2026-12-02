@@ -1,0 +1,7 @@
+# Over compose.yaml when morzer installs the bundle: the proxy secret
+# (secrets.schema.yaml) comes as DOTDASH_MANAGER_PROXY from the env file morzer
+# writes for the service. Plain Compose on a laptop leaves this file out, and
+# takes a proxy from a file of its own (pages/docs/manager.md, Through a proxy).
+services:
+  manager:
+    env_file: ${DOTDASH_MANAGER_ENV_FILE_MANAGER}

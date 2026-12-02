@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.
 
+- The manager can send every request it makes, to the bucket, Telegram and acme-dns, through a proxy, so the bucket's log names the proxy and not its own address: the bundle's `proxy` secret, or `--proxy` (`http://`, `socks5://`, `socks5h://`). The manager bundle needs morzer 0.20.
+
 - A machine's ticket has it report its row and facts every minute and fetch its document every 2 minutes, a canary every 5, and the manager reads every minute, which Settings, Network changes. A block shows a minute or two after it starts, not up to an hour after.
 
 - A relay's facts carry each leg's latency through its tunnel, to each server of a group or the next relay on the way, as its gateway measures it every minute. The manager shows the fastest beside each group on the relay's page, and every leg's in its tooltip.

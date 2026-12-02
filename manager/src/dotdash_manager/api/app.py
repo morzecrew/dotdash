@@ -22,6 +22,7 @@ generated types go by: keep them unique and stable.
 import argparse
 import fcntl
 import os
+import re
 import signal
 import sys
 from importlib.metadata import version
@@ -247,6 +248,26 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None) -> FastAPI
     return app
 
 
+# A proxy every request the manager makes leaves through: http, socks5 or
+# socks5h, with a login or not, host:port.
+PROXY = re.compile(r"^(http|socks5h?)://([^\s/@]+@)?[A-Za-z0-9.:\[\]-]+:[0-9]{1,5}/?$")
+
+
+def outbound(proxy: str | None) -> None:
+    """Every request the manager makes then leaves through proxy, never
+    directly: morzer's to the bucket (its store client honours HTTPS_PROXY),
+    and its own to Telegram and acme-dns (httpx honours it too). Its own
+    loopback stays direct. None or "none": direct, as before."""
+    if not proxy or proxy == "none":
+        return
+    if not PROXY.fullmatch(proxy):
+        # Not the value itself, which may hold a login.
+        sys.exit("--proxy takes http://, socks5:// or socks5h:// with host:port, and a login before @ or none")
+    for name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"):
+        os.environ[name] = proxy
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "localhost,127.0.0.1,::1"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="dotdash-manager")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -257,7 +278,11 @@ def main() -> None:
     serve.add_argument("--port", type=int, default=PORT, help="default: %(default)s")
     serve.add_argument("--web", type=Path, default=WEB,
                        help="the built web UI; without one, the API alone (default: %(default)s)")
+    serve.add_argument("--proxy", default=os.environ.get("DOTDASH_MANAGER_PROXY"),
+                       help="send every request to the bucket, Telegram and acme-dns through this proxy, "
+                            "http://, socks5:// or socks5h://[user:pass@]host:port (default: $DOTDASH_MANAGER_PROXY)")
     args = parser.parse_args()
+    outbound(args.proxy)
 
     args.data.mkdir(mode=0o700, parents=True, exist_ok=True)
     # One process per data directory, held for the process's life.

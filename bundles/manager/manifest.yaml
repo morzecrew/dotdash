@@ -23,6 +23,7 @@ runtimes:
   compose:
     files:
       - compose/compose.yaml
+      - compose/morzer.yaml
     options:
       project: dotdash-manager
 
@@ -32,7 +33,8 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  min_manager_version: "0.17.0"
+  # 0.20.0: the proxy secret goes to the service as a variable (env).
+  min_manager_version: "0.20.0"
   rollback_safe: true
   upgrade_from: ">=0.0.0-0"
   # Its data is one sealed file and its backups, in the data volume.

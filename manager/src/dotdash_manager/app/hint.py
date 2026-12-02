@@ -14,9 +14,8 @@ the two latest values, so each update changes the set.
 
 import json
 import secrets
-import urllib.error
-import urllib.request
 
+import httpx
 from pydantic import ValidationError
 
 from .. import Refused
@@ -43,16 +42,14 @@ def parse(text: str) -> Hint:
 
 def update(h: Hint) -> str:
     """A new random value for the hint's TXT; Refused saying why acme-dns
-    didn't take it. Through HTTPS_PROXY where the environment names one."""
-    body = json.dumps({"subdomain": h.subdomain, "txt": secrets.token_urlsafe(32)}).encode()
-    request = urllib.request.Request(f"{h.server_url.rstrip('/')}/update", data=body, method="POST",
-                                     headers={"X-Api-User": h.username, "X-Api-Key": h.password,
-                                              "Content-Type": "application/json"})
+    didn't take it. Through the manager's proxy where it has one (the
+    environment's HTTPS_PROXY, api.app.outbound)."""
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as r:  # noqa: S310: the URL's scheme is validated
-            r.read(4096)
-    except urllib.error.HTTPError as e:
-        raise Refused(f"acme-dns refused the update: {e.code} {e.reason}") from None
-    except (urllib.error.URLError, OSError) as e:
-        raise Refused(f"acme-dns did not answer: {getattr(e, 'reason', e)}") from None
+        r = httpx.post(f"{h.server_url.rstrip('/')}/update", timeout=TIMEOUT,
+                       json={"subdomain": h.subdomain, "txt": secrets.token_urlsafe(32)},
+                       headers={"X-Api-User": h.username, "X-Api-Key": h.password})
+    except httpx.HTTPError as e:
+        raise Refused(f"acme-dns did not answer: {type(e).__name__}") from None
+    if r.status_code >= 400:
+        raise Refused(f"acme-dns refused the update: {r.status_code} {r.reason_phrase}")
     return f"{h.fulldomain} changed"
