@@ -2,6 +2,18 @@
 # (secrets.schema.yaml) comes as DOTDASH_MANAGER_PROXY from the env file morzer
 # writes for the service. Plain Compose on a laptop leaves this file out, and
 # takes a proxy from a file of its own (pages/docs/manager.md, Through a proxy).
+#
+# The front, Caddy, while the domain parameter is set (front-on.yaml), and
+# nothing while it is empty (front.yaml): morzer selects a file by profile
+# alone, never by a parameter, so the parameter names the file, as the
+# server's network_mtu does.
+include:
+  - ${DOTDASH_MANAGER_RELEASE_DIR:?set by morzer}/compose/front${DOTDASH_MANAGER_PARAM_DOMAIN:+-on}.yaml
+
 services:
   manager:
-    env_file: ${DOTDASH_MANAGER_ENV_FILE_MANAGER}
+    # DOTDASH_MANAGER_ORIGIN, https://<domain> or empty
+    # (templates/manager.env.tmpl), before the secrets' env file.
+    env_file:
+      - /etc/dotdash-manager/manager.env
+      - ${DOTDASH_MANAGER_ENV_FILE_MANAGER}

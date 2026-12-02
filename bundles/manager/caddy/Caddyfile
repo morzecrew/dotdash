@@ -1,0 +1,92 @@
+# The manager's front, under the domain parameter (compose/front-on.yaml):
+# HTTPS at https://<domain>, passed on to the service on 127.0.0.1:8470. Native
+# expansion only: {$DOMAIN}, {$CERT_ISSUER} and {$HTTPS_PORT} from the
+# service's environment, {$CERT_WILDCARD} and {$ALLOW} from caddy.env
+# (templates/caddy.env.tmpl), when the Caddyfile is adapted.
+#
+# Where the certificate comes from (cert_issuer), chosen by name below, as the
+# server's Caddyfile chooses it: Caddy has no conditional, and a snippet must
+# be defined before the global options that import it.
+# - acme: Let's Encrypt, over HTTP-01 on port 80, which Caddy opens only while
+#   the CA checks, or TLS-ALPN-01 on 443.
+# - acme-dns: Let's Encrypt, over DNS-01 handed to an acme-dns server by the
+#   CNAME at _acme-challenge (the acme_dns secret, its registration). With a
+#   wildcard over the domain's parent (CERT_WILDCARD), which keeps the domain
+#   itself out of the Certificate Transparency logs.
+# - internal: Caddy's own CA, for a machine the internet cannot reach.
+(issuer-acme) {
+	cert_issuer acme
+}
+(issuer-acme-dns) {
+	cert_issuer acme
+	acme_dns acmedns /run/secrets/acme_dns
+}
+(issuer-internal) {
+	cert_issuer internal
+}
+
+{
+	admin off
+	# Errors only, and never the request they concern: its headers and
+	# address identify whoever made it. No access log either.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+		level ERROR
+	}
+	import issuer-{$CERT_ISSUER}
+	https_port {$HTTPS_PORT}
+	# No listener on port 80 but the HTTP-01 check's, for its while: browse
+	# to https://, which HSTS keeps to after the first visit.
+	auto_https disable_redirects
+	servers {
+		# A client that sends its headers or its body slowly is cut off,
+		# and an idle connection closed. No write timeout: an answer may
+		# stream.
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 2m
+		}
+		# No HTTP/3, so no UDP port.
+		protocols h1 h2
+	}
+}
+
+# The container healthcheck's: the host's loopback, plain HTTP. It answers once
+# Caddy has started, whether or not it holds a certificate yet.
+http://127.0.0.1:8471 {
+	bind 127.0.0.1
+	respond /healthz 200
+}
+
+# CERT_WILDCARD, with cert_issuer=acme-dns, is the wildcard over the domain's
+# parent: Caddy then takes that one certificate, and none in the domain's own
+# name. Otherwise it is empty, and the certificate is the domain's.
+{$DOMAIN} {$CERT_WILDCARD} {
+	# Anyone outside allow, then any name under the wildcard but the
+	# domain, gets no answer at all: the connection is closed before the
+	# manager sees the request. ALLOW is every address while allow is empty.
+	@outside not remote_ip {$ALLOW}
+	abort @outside
+	@other not host {$DOMAIN}
+	abort @other
+
+	header Strict-Transport-Security "max-age=31536000"
+	# At least the manager's own cap: a restore uploads a snapshot.
+	request_body {
+		max_size 32MiB
+	}
+	# Host passes as the browser sent it, Caddy's default, which is the
+	# name the manager answers and binds passkeys to. X-Forwarded-For is
+	# Caddy's own, the connection's address: one a client sends is
+	# replaced, never passed on, as long as no trusted_proxies is set here.
+	# The manager trusts that header from 127.0.0.1 alone and limits
+	# sign-in failures by the address in it, so keep it that way.
+	reverse_proxy 127.0.0.1:8470
+}

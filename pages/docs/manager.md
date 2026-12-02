@@ -30,7 +30,8 @@ key.
 ## Run it
 
 On your own machine with Docker Compose, or on a server or VM of yours with
-morzer. Either way it answers on that machine alone.
+morzer. Either way it answers on that machine alone, unless the bundle
+[serves it under a name](#serving-it-under-a-name).
 
 ### On a laptop, with Docker Compose
 
@@ -100,6 +101,67 @@ ssh -N -L 8470:127.0.0.1:8470 <the VM>
   [snapshots and recovery kit](#backups-and-the-recovery-kit) work as on a
   laptop.
 - **`sudo morzer doctor`** passes while the service answers, locked or not.
+
+### Serving it under a name
+
+The bundle can serve the manager at `https://<name>` too, through a Caddy
+front of its own on the same machine, so a browser reaches it without the
+tunnel. Point the name's `A` (and `AAAA`) record at the machine, then:
+
+```sh
+sudo morzer secret set acme_dns          # under acme-dns: the registration, then Ctrl-D
+sudo morzer config set domain=x7.m.example.net cert_issuer=acme-dns
+sudo morzer config set --set-file allow=allow.txt     # optional, below
+sudo morzer apply
+```
+
+| Parameter | Default | |
+|---|---|---|
+| `domain` | empty | the name; empty runs no front, and nothing listens beyond loopback |
+| `cert_issuer` | `acme` | `acme` (Let's Encrypt, which needs port 80 reachable while it checks), `acme-dns` (a wildcard over the name's parent, the `acme_dns` secret) or `internal` (Caddy's own CA, for a machine the internet can't reach) |
+| `allow` | empty | the addresses the front answers, one IPv4 or IPv6 address or CIDR range per line, `#` starting a comment; empty answers every address |
+| `https_port` | `443` | the port the front listens on, when 443 is taken; the address is then `https://<name>:<port>` |
+
+A change of `domain` takes `sudo morzer apply`, which starts Caddy, or removes
+it once `domain` is empty again, and restarts the service, so unlock it
+afterwards. `allow` and `cert_issuer` restart Caddy alone, `https_port` the
+service too.
+
+- **Its own parent, never the fleet's.** Under `acme-dns` the certificate is
+  a wildcard over the name's parent, `*.m.example.net` for
+  `x7.m.example.net`, as for [servers and relays](server/certificates.md),
+  with a registration of its own. Any machine that holds the key of the
+  wildcard over a parent can pass for every name under it, so with the
+  manager under the fleet's parent a server or relay could stand in for it
+  and relay your passkey sign-in to the real one. Set the secret and
+  `cert_issuer` before the `apply` that sets `domain`: one `apply` under
+  `acme` puts the name in the logs for good.
+- **The name is not a secret.** The wildcard keeps it out of the Certificate
+  Transparency logs, where `acme` puts it, but every visit still sends it in
+  the clear, in the DNS lookup and in the TLS SNI. Anyone who learns it finds
+  the manager's sign-in, which is what the passphrase, the login factor and
+  the per-address sign-in limits are for.
+- **`allow` is the strongest gate, and costs nothing.** Any other address gets
+  no answer at all: the connection is closed before the manager sees the
+  request. Your own servers' exit addresses make a good list, with your
+  browser going out through your own network. A home or mobile address that
+  changes locks you out until you edit `allow` over SSH. Tickets' one-liners
+  then fetch from the name, so run them from an allowed address too.
+- **Passkeys are bound to the name** they were enrolled at: one enrolled at
+  `localhost:8470` doesn't sign in at the name. Sign in there with TOTP and
+  the passphrase, which work at both (set TOTP up over the tunnel first if
+  you have none), then enrol a passkey at the name too.
+- **The tunnel still works**: the service still answers `localhost:8470`, the
+  way in when the front doesn't.
+- **The front** sets `X-Forwarded-For` to the address the connection came
+  from and drops any a client sends, which the per-address limits rely on;
+  it caps request bodies at 32 MiB, cuts off a client that sends slowly, and
+  speaks HTTP/1.1 and HTTP/2 alone. Under `acme` port 80 opens only while the
+  CA checks; under `acme-dns` and `internal`, never.
+- **Without the bundle,** with uv, serve it with `--origin https://<name>`
+  (or `DOTDASH_MANAGER_ORIGIN`) behind a TLS front of your own on the same
+  machine, which passes the name on as `Host`, sets `X-Forwarded-For` to the
+  client's address and drops the client's own.
 
 ### For development
 
