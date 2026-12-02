@@ -2105,6 +2105,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        History
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#telegram-alerts" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2608,6 +2619,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        History
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#telegram-alerts" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2779,7 +2801,7 @@ passkeys refuse and the service answers with 421.</p>
   on macOS and Windows runs containers in a VM, whose loopback isn't yours:
   there, run it with uv, below.</li>
 <li><strong>Its data</strong> is the <code>dotdash-manager_data</code> volume: <code>manager.key</code>,
-  <code>network.sealed</code> and <code>backups/</code>, sealed under the passphrase. Nothing outside
+  <code>network.sealed</code>, <a href="#history"><code>history.db</code></a> and <code>backups/</code>, sealed under the passphrase. Nothing outside
   them names a server, relay, bucket or device.</li>
 <li><strong>To update</strong>, <code>docker compose -f bundles/manager/compose/compose.yaml pull</code>,
   then <code>up -d</code> again. It starts locked, as every start does.</li>
@@ -3269,6 +3291,30 @@ asks no such service itself; it reads the servers' facts.</p>
 <a href="../server/upstreams/#order-and-modes">upstreams lines</a> by its tag, up with
 its last probe's time or down, and Topology how many of them are up. A
 backup line gone dead shows there before the first one fails.</p>
+<h2 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h2>
+<p>Each round of reading adds what it read to <code>history.db</code>, beside
+<code>network.sealed</code>: each canary's reading of each path and CDN, through or not
+and how long it took, once per reading; each server's upstream lines, up or
+down and their delay; each relay's legs to its servers (to the next relay,
+with <code>via</code>), live or not and their time; and whether each machine's own row
+is fresh.</p>
+<p>A server's or relay's page charts it over 24 hours or 7 days: the share of
+readings through each path, the latency through each, a server's upstream
+lines, and a relay's legs, with a gap where a leg was down. Latencies show
+by median, p90 or max, so a few slow requests stand out; <strong>Table</strong> shows the
+numbers.</p>
+<ul>
+<li><strong>How long</strong>: every round for 7 days, then each hour's count, mean,
+  median, p90 and max for 90 days. Older is dropped. Ten canaries reading
+  every minute keep a few MB a day.</li>
+<li><strong>Sealed</strong> under the master key, as <code>network.sealed</code> is: only when each
+  round ran is in clear, never a machine, an address or a number. It opens
+  once the manager is unlocked, and a new passphrase seals it again.</li>
+<li><strong>One that doesn't open</strong>, damaged or sealed by another manager, is set
+  aside as <code>history.db.unreadable-&lt;time&gt;</code> and a new one started: delete the
+  old one when you like. Snapshots and the recovery kit don't carry it, so a
+  restored manager starts its history anew.</li>
+</ul>
 <h2 id="telegram-alerts">Telegram alerts<a class="headerlink" href="#telegram-alerts" title="Permanent link">&para;</a></h2>
 <p>Opt-in: with a Telegram bot's token and a chat set, under Settings, Alerts,
 each observe round ends with one message saying what changed since the last
