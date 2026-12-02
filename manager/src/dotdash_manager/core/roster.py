@@ -35,6 +35,11 @@ RelayName = Annotated[str, _matching(r"[a-z0-9][a-z0-9-]{0,23}", "not 1 to 24 lo
 InstallationId = Annotated[str, _matching(r"(inst|op)_[0-9A-Za-z]+", "not an installation id (inst_…)")]
 SigningKey = Annotated[str, _matching(r"[A-Za-z0-9+/]+=*", "not a minisign public key (its single base64 line)")]
 Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a host")]
+# The release the manager's document names for a machine (morzer's `release`,
+# 0.21 and later): hold, where it is, or a version its channel offers, which
+# it installs and then stays on. None: its own update timer decides.
+Release = Annotated[str, _matching(r"hold|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?",
+                                   "not hold or a release (1.2.3)")]
 # What a pool takes: a device (<name>@<group>), a relay's host or a CDN's.
 Member = Annotated[str, _matching(r"[A-Za-z0-9.:-]+(@[a-z][a-z0-9]{0,15})?", "not a device (<name>@<group>) or a host")]
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
@@ -70,6 +75,7 @@ class Target(Machine):
     devices reach, so lifetimes add up per provider and per address age."""
     provider: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     address_since: date | None = None
+    release: Release | None = None
 
 
 class Group(Strict):
@@ -172,6 +178,7 @@ class Canary(Machine):
     # find burnt, while it is not burnt for every canary, leaves those pools'
     # devices alone (health.pooled). Empty: every device, as before.
     pools: list[Name] = []
+    release: Release | None = None
 
 
 class Client(Machine):
@@ -189,6 +196,9 @@ class Network(Strict):
     # server's subscription_refresh. None leaves each server's own: one
     # released before it refuses it.
     subscription_refresh: Annotated[int, Field(ge=1, le=24)] | None = None
+    # Every server's, relay's and canary's release held where it is, whatever
+    # each one's own release says.
+    hold_updates: bool = False
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[str] = []

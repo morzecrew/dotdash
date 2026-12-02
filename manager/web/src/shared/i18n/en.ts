@@ -172,6 +172,12 @@ export const en = {
         spare: 'Spare',
         spareHint: 'Kept out of what devices get until a burnt relay’s place needs it.',
         syncTunnel: 'Sync through its tunnel',
+        release: 'Release',
+        releaseTimer: 'Its update timer decides',
+        releaseHold: 'Hold where it is',
+        releaseVersion: (version: string) => `Install ${version}, then stay on it`,
+        releaseHint:
+            'Out with the next Publish. A release its channel staged installs within a sync, if it may be rolled back, as its timer would; then the timer installs nothing else until you set it back. Needs morzer 0.21 and a Take over again.',
         syncTunnelHint:
             'It fetches its documents and sends its facts and backups through its own servers, so the bucket sees their exits, not this address. Set by Take over again while it has a live group; one run without undoes it.',
         standby: 'Standby',
@@ -444,6 +450,9 @@ export const en = {
         refreshHint:
             'Hours, 1 to 24: what each subscription asks the apps that read it (Happ, Hiddify) for. Empty leaves each server’s own, 6 by default.',
         hours: 'hours',
+        holdUpdates: 'Hold every machine’s updates',
+        holdUpdatesHint:
+            'Every server, relay and canary stays on the release it runs, whatever its own release setting says, until you turn this off and publish. Machines whose ticket let the manager decide (morzer 0.21 and later) follow it.',
         cdnExtra: 'CDN extra',
         cdnExtraHint: 'Every server’s cdn_extra, by CDN name, as JSON. Empty for none.',
         cdnExtraInvalid: 'Not a JSON object of objects, by CDN name.',
@@ -766,6 +775,8 @@ export const en = {
             document: 'Document',
         },
         seen: (when: string) => `seen ${when}`,
+        managed: (what: string, state: string, why?: string | null) => `${what}: ${state}${why ? ` (${why})` : ''}`,
+        notAllowed: 'its ticket didn’t let the manager decide: take it over again',
         healthWords: {
             notJoined: 'not joined',
             noRow: 'no row yet',
@@ -832,6 +843,8 @@ export const en = {
             backups: 'Last backup',
             pushed: 'On every target',
             factsAt: 'Facts read',
+            morzer: 'morzer',
+            managed: 'Manager’s release',
             document: 'Document',
             published: 'Published',
             applied: 'Applied',

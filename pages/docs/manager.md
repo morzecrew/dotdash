@@ -320,6 +320,27 @@ and **Actions → Update to …** makes a ticket that installs it as
 notes ask before running it. A machine joined before this release takes the
 hours with **Take over again**.
 
+### Holding a release, or naming one
+
+The manager's document can decide instead of the timer, on a machine with
+morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
+**Take over again** sets it on one joined before):
+
+- **Hold every machine's updates**, under Settings, Network: every server,
+  relay and canary stays on the release it runs. A bad release caught on
+  the servers at 02:00 then never reaches the relays at 04:00.
+- **Release** in a machine's settings: **Hold where it is**, or
+  **Install 1.2.3, then stay on it**, offered once its channel staged
+  1.2.3. It installs within a sync, as its timer would: only a release that
+  can be rolled back, a backup first. Its timer then installs nothing else
+  until you set it back to **Its update timer decides**.
+
+Both go out with Publish. The machine's page shows what it made of them
+under **Manager's release**: installed, pending, held, or refused with why,
+such as `gate` for a release that needs you first, which still takes
+**Update to …**. A machine whose morzer is older gets no `release` in its
+document, which it would refuse whole, and Apply says so.
+
 ## Take over a running network
 
 The machines were set up by hand, so the manager reads them rather than you

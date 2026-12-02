@@ -171,7 +171,7 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     seen = []
     mz.run = lambda *args, stdin=None: seen.append(args) or subprocess.CompletedProcess(args, 0, json.dumps(out), "")
     assert mz.rows() == {"r1": {"age": "40m", "stale": False, "services": 5, "running": 4, "problem": "",
-                                "version": None, "staged": None, "facts_problem": None, "sync": None,
+                                "version": None, "morzer": None, "staged": None, "facts_problem": None, "sync": None,
                                 "published_at": None, "drift": None, "operation": None, "backup": None}}
     # A machine writes its own row: what is not a count says nothing.
     out["data"]["rows"][0]["row"]["health"] = {"services": "\x1b[2J5", "running": 4}
@@ -181,6 +181,12 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     # Each machine at its own prefix, with a roster of it alone.
     assert [a[:3] for a in seen[:2]] == [("fleet", "ls", "t/backups/r1"), ("fleet", "ls", "t/backups/r2")]
     assert "--stale-after" in seen[0] and seen[0][seen[0].index("--expect") + 1] == roster(mz.machines[:1])
+    # Its morzer's release, and what became of the release its document named.
+    out["data"]["rows"][0]["row"].update(manager_version="0.21.0", sync={"enabled": True, "release": {
+        "version": "0.26.0", "state": "refused", "class": "gate", "at": "2026-12-03T02:10:00Z"}})
+    r1 = mz.rows()["r1"]
+    assert r1["morzer"] == "0.21.0" and r1["sync"]["release"] == {
+        "version": "0.26.0", "hold": False, "state": "refused", "why": "gate", "at": "2026-12-03T02:10:00Z"}
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert mz.rows() == {}
 

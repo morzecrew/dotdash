@@ -72,6 +72,7 @@ OWNED = {
     ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
+    ("release", "release"): "its release as Machines sets it, or every machine's held by Settings, Network",
 }
 # A vless_clients line the draft holds no name for, by the name's prefix.
 LINES = {"relay-": "a relay's client of a release before relay ids: relays come in by the ids the servers derive",
@@ -79,7 +80,7 @@ LINES = {"relay-": "a relay's client of a release before relay ids: relays come 
 
 
 class Change(BaseModel):
-    section: Literal["parameters", "secrets"]
+    section: Literal["parameters", "secrets", "release"]
     # The document's name: subscription, reality_key, vless_clients.
     name: str
     # The device, relay, group, pool or CDN a line of it is about.
@@ -161,7 +162,31 @@ def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[
     for s in c.roster.server:
         if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
             d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
+    for m in [*c.roster.server, *c.roster.relay, *c.roster.canary]:
+        if (d := docs.get(m.name)) is None or not (want := release_of(c.roster, m)):
+            continue
+        # A morzer before 0.21 refuses a document carrying release whole.
+        if takes_release(o.rows.get(m.name)):
+            d["release"] = want
+        else:
+            said.append(f"{m.name}: its morzer takes no release from the manager (0.21 and later do), so its own "
+                        "update timer still decides: update morzer there")
     return docs, waiting, said
+
+
+def release_of(roster: Network, m: Machine) -> dict | None:
+    """What m's document says of its release (morzer's `release`): hold, for
+    every machine while the network holds updates; else m's own, a hold or a
+    version; None, its own update timer decides."""
+    want = "hold" if roster.hold_updates else getattr(m, "release", None)
+    return None if want is None else {"hold": True} if want == "hold" else {"version": want}
+
+
+def takes_release(row: dict | None) -> bool:
+    """Whether a fleet row's morzer is 0.21 or later, which takes a document
+    naming its release; False when there is no row or it doesn't say."""
+    m = re.match(r"(\d+)\.(\d+)\.", (row or {}).get("morzer") or "")
+    return bool(m) and (int(m[1]), int(m[2])) >= (0, 21)
 
 
 def reads_relays_secret(row: dict | None) -> bool:
@@ -256,6 +281,13 @@ def diff(old: dict | None, new: dict) -> list[Change]:
             else:
                 out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
                                   summary=y if x is None else f"{x} → {y}"))
+    if (x := old.get("release")) != (y := new.get("release")):
+        said = lambda r: "hold" if r.get("hold") else r["version"]
+        if y is None:
+            out.append(Change(section="release", name="release", kind="removed", summary="its update timer decides again"))
+        else:
+            out.append(Change(section="release", name="release", kind="added" if x is None else "changed",
+                              summary=said(y) if x is None else f"{said(x)} → {said(y)}"))
     return out
 
 

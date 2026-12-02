@@ -1209,6 +1209,8 @@ export interface components {
              * @default []
              */
             pools?: string[];
+            /** Release */
+            release?: string | null;
         };
         /** Ceremony */
         Ceremony: {
@@ -1225,7 +1227,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "parameters" | "secrets";
+            section: "parameters" | "secrets" | "release";
             /** Name */
             name: string;
             /** Item */
@@ -1554,6 +1556,8 @@ export interface components {
             release?: string | null;
             /** Staged */
             staged?: string | null;
+            /** Morzer */
+            morzer?: string | null;
             /** Seen */
             seen?: string | null;
             /**
@@ -1682,6 +1686,11 @@ export interface components {
                     [key: string]: unknown;
                 };
             } | null;
+            /**
+             * Hold Updates
+             * @default false
+             */
+            hold_updates?: boolean;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -1711,6 +1720,11 @@ export interface components {
                     [key: string]: unknown;
                 };
             } | null;
+            /**
+             * Hold Updates
+             * @default false
+             */
+            hold_updates?: boolean;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -2045,6 +2059,8 @@ export interface components {
             provider?: string | null;
             /** Address Since */
             address_since?: string | null;
+            /** Release */
+            release?: string | null;
             /** Groups */
             groups?: string[] | null;
             /**
@@ -2104,6 +2120,27 @@ export interface components {
         ResolverSet: {
             /** Resolver */
             resolver: string | null;
+        };
+        /**
+         * ReleaseSeen
+         * @description What became of the release the applied document named, or of its
+         *     hold, as the row reports it: installed, pending, held or refused, with
+         *     why (morzer's class or cause: not-allowed, gate, not-offered, …).
+         */
+        ReleaseSeen: {
+            /** Version */
+            version?: string | null;
+            /**
+             * Hold
+             * @default false
+             */
+            hold?: boolean;
+            /** State */
+            state?: string | null;
+            /** Why */
+            why?: string | null;
+            /** At */
+            at?: number | null;
         };
         /**
          * Restore
@@ -2200,6 +2237,8 @@ export interface components {
             provider?: string | null;
             /** Address Since */
             address_since?: string | null;
+            /** Release */
+            release?: string | null;
             /** Group */
             group?: string | null;
             /**
@@ -2271,6 +2310,7 @@ export interface components {
              * @default []
              */
             pending?: string[];
+            release?: components["schemas"]["ReleaseSeen"] | null;
         };
         /**
          * TicketRequest
