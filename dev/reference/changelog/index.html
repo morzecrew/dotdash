@@ -4832,6 +4832,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>The manager's image and <code>bootstrap.sh</code> carry morzer 0.21.0. A machine that ran morzer 0.21 publishes fleet rows a manager on morzer 0.20 can't read, so update the manager before any machine.</p>
+</li>
+<li>
 <p>A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.</p>
 </li>
 <li>
