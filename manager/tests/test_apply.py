@@ -101,6 +101,12 @@ def test_publish_sends_exactly_the_preview_and_makes_the_draft_live(tmp_path):
     net = v.network
     assert net.live == net.draft and "tablet@a" in net.live.ids
     assert {n: p.document for n, p in net.observed.published.items()} == docs
+    # The deployment: the operator's, of that revision, each machine sent and what changed.
+    d = net.observed.deployments[-1]
+    assert (d.cause, d.revision, [(s.name, s.serial, s.state) for s in d.machines]) == (
+        "publish", p.revision, [("a1", 101, "sent"), ("r1", 102, "sent"), ("r2", 103, "sent"), ("c1", 104, "sent")])
+    assert "secrets vless_clients tablet: added" in d.machines[0].changes
+    assert not [line for s in d.machines for line in s.changes if "203.0.113.9" in line], "a secret as its fingerprint"
     again, send = apply.preview(net)
     assert send == {} and not again.edited and {m.state for m in again.machines} == {"unchanged"}
     stale("manager.stale", ob.publish(p.revision, p.digest))

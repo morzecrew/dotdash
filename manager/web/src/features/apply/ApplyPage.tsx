@@ -41,6 +41,7 @@ import {en} from '@/shared/i18n/en'
 import {Confirm} from '@/shared/ui/Confirm'
 
 import {applyQuery, discardDraft, observeNow, publish, type MachineChanges, type Sent} from './api'
+import {Deployments} from './Deployments'
 
 const t = en.apply
 
@@ -245,6 +246,7 @@ export function ApplyPage() {
                     />
                 ))}
             {quiet.length > 0 && <Quiet machines={quiet} />}
+            <Deployments />
         </div>
     )
 }

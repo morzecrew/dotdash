@@ -17,3 +17,12 @@ export const publish = (revision: number, digest: string) => unwrap(api.POST('/a
 export const discardDraft = () => unwrap(api.DELETE('/api/draft'))
 
 export const observeNow = () => unwrap(api.POST('/api/observe'))
+
+export type Deployment = Schemas['Deployment']
+
+/** The newest documents that went out, newest first, and what became of each machine's. */
+export const deploymentsQuery = queryOptions({
+    queryKey: ['deployments'],
+    queryFn: () => unwrap(api.GET('/api/deployments')),
+    refetchInterval: 60_000,
+})

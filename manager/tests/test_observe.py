@@ -273,7 +273,7 @@ def test_the_servers_sent_hello_split_keep_being_sent_it(tmp_path):
         v, mz = await unlocked(tmp_path, net), Fake({})
         mz(net.authority, net.machines())
         live, o, f = net.live.roster, net.observed, facts(net)
-        send = lambda docs: Observer(v, mz).send(mz, live, o, {"a1": docs["a1"]}, DAY, NOW)
+        send = lambda docs: Observer(v, mz).send(mz, live, o, {"a1": docs["a1"]}, DAY, NOW, "auto-apply")
         docs, _ = render(live, net.live.state(o.split), f, split={"a1"})
         await send(docs)
         assert docs["a1"]["parameters"]["hello_split"] == "true" and o.split == ["a1"]

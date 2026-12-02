@@ -621,6 +621,21 @@ export const en = {
         saved: 'Pools saved to the draft',
     },
 
+    deployments: {
+        title: 'Deployments',
+        description:
+            'Each time documents went out, and what each machine did with its own: a document in the bucket is not yet one a machine runs. The newest 100.',
+        causes: {publish: 'Publish', 'auto-apply': 'Auto-apply', renewal: 'Renewal'},
+        revision: (n: number) => `revision ${n}`,
+        serial: (n: number) => `document ${n}`,
+        states: {
+            sent: 'sent',
+            applied: 'applied',
+            superseded: 'superseded',
+            refused: 'refused',
+            failed: 'not sent',
+        },
+    },
     apply: {
         title: 'Apply',
         description:

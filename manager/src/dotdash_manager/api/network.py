@@ -27,7 +27,7 @@ from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import apply, checks, draft, hint, views
-from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate
+from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate, Deployment
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
@@ -431,6 +431,13 @@ def backups_view(request: Request) -> BackupsView:
                        last_local=b.local, last_bucket=b.bucket, last_mirror=b.mirror, recovery=s.recovery,
                        mirror=s.mirror, mirror_credentials=s.mirror_credentials is not None,
                        verified=network_of(request).verified)
+
+
+@router.get("/deployments")
+def get_deployments(request: Request) -> list[Deployment]:
+    """The newest documents that went out, newest first, and what became of
+    each machine's (app.deployments)."""
+    return network_of(request).observed.deployments[::-1]
 
 
 @router.get("/backups")

@@ -477,6 +477,15 @@ bucket per machine. Then it:
   a spare standing in. Your own edits
   always wait for Publish.
 
+**Deployments**, under Apply, lists each time documents went out, newest
+first: your Publish of a revision, auto-apply, or a renewal. Each machine's
+part shows the document's serial and what changed, as Apply showed it, then
+what its row said at the rounds after: **applied**, **refused** with the step
+and why, **superseded** when it applied a later document first, or still
+**sent**. A document in the bucket is not yet one a machine runs, so a
+machine left on sent is one to look at. The newest 100 are kept, in the
+sealed store, never a document itself.
+
 ## Sync hint
 
 Machines fetch their document every 2 minutes. With a sync hint, they ask a
