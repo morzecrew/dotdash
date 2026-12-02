@@ -56,7 +56,7 @@ def test_what_each_kind_needs():
     assert "dotdash-canary secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
 
 
-def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = True) -> None:
+def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = True, proxy: str = "") -> None:
     """A morzer that logs its calls without --product, says its row, lists
     the backup targets in listing, fails a call starting with refuse, and
     describes an installation where installed; and sops, age and docker, so
@@ -67,6 +67,7 @@ def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = Tr
     (tmp_path / "morzer").write_text(
         f'#!/bin/sh\n[ "$1" != --product ] || shift 2\n'
         + ('' if installed else '[ "$1 $2" != "installation describe" ] || exit 1\n')
+        + (f'[ "$*" != "config get sync.proxy" ] || echo {proxy}\n' if proxy else '')
         + f'[ "$1 $2" = "installation describe" ] || echo "$*" >>{tmp_path / "calls"}\n'
         + (f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n' if listing else "")
         + (f'case "$*" in "{refuse}"*) exit 1;; esac\n' if refuse else "")
@@ -224,3 +225,42 @@ def test_joined_finds_the_marker_or_refuses():
     assert join.joined("Applying…\ndotdash-joined r1 inst_1 RW1=\n", "r1") == ("inst_1", "RW1=")
     with pytest.raises(Refused, match="stopped before its last line"):
         join.joined("Applying…\nError: boom\n", "r1")
+
+
+def test_a_relay_syncs_through_its_tunnel_and_back_directly(tmp_path):
+    """on: each backup target again with the tunnel as its proxy, then
+    sync.proxy; a target the tunnel doesn't reach stays direct and sync.proxy
+    unset. off or waits: undone where its own tunnel was set, never a proxy
+    set by hand. None: nothing, as for a server or canary."""
+    run = lambda s: subprocess.run(["sh"], input=s, capture_output=True, text=True,
+                                   env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    t, p = "s3://b/net/backups/r1", join.TUNNEL
+    s = make(site="site.example", entry_host="203.0.113.7", tunnel="on", mirror="s3://m/net")
+    subprocess.run(["sh", "-n"], input=s, text=True, check=True)
+    if shutil.which("shellcheck"):
+        subprocess.run(["shellcheck", "-s", "sh", "-"], input=s, text=True, check=True)
+    stand_in(tmp_path)
+    r = run(s)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert [c for c in calls if t in c][-2:] == [f"backup target remove {t}", f"backup target add {t} --proxy {p}"]
+    assert f"backup target add s3://m/net/backups/r1 --proxy {p}" in calls and f"config set sync.proxy={p}" in calls
+    assert "through its own tunnel" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+
+    (tmp_path / "calls").unlink()
+    stand_in(tmp_path, refuse=f"backup target add {t} --proxy")
+    r = run(s)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert f"config set sync.proxy={p}" not in calls and calls.count(f"backup target add {t}") >= 1
+    assert f"{t} did not answer: it stays direct" in r.stderr
+
+    for state, says in [("off", "directly again"), ("waits", "once it has a live group")]:
+        (tmp_path / "calls").unlink()
+        stand_in(tmp_path, proxy=p)
+        r = run(make(site="site.example", entry_host="203.0.113.7", tunnel=state))
+        calls = (tmp_path / "calls").read_text().splitlines()
+        assert "config unset sync.proxy" in calls and f"backup target add {t}" in calls and says in r.stderr
+    (tmp_path / "calls").unlink()
+    stand_in(tmp_path, proxy="socks5h://127.0.0.1:1080")
+    run(make(site="site.example", entry_host="203.0.113.7", tunnel="off"))
+    assert "config unset sync.proxy" not in (tmp_path / "calls").read_text(), "a proxy set by hand stays"
+    assert "sync.proxy" not in make(site="site.example", entry_host="203.0.113.7")

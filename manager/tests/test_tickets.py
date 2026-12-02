@@ -422,3 +422,18 @@ def test_a_route_that_runs_morzer_says_when_it_is_missing(tmp_path):
             r = c.request(method, path)
             assert (r.status_code, r.headers["x-error-code"]) == (503, "manager.morzer_missing"), path
             assert "morzer isn't installed" in r.json()["detail"]
+
+
+def test_a_relay_syncs_through_its_tunnel_only_while_a_group_carries_it():
+    from types import SimpleNamespace
+
+    from dotdash_manager.app.aggregate import Kept
+    from dotdash_manager.app.tickets import tunnel_state
+
+    roster = loads('[[group]]\nname = "g"\n[[relay]]\nname = "r1"\nsync_tunnel = true\n[[relay]]\nname = "r2"\n')
+    net = SimpleNamespace(draft=SimpleNamespace(roster=roster), observed=Observed())
+    assert (tunnel_state(net, "r1"), tunnel_state(net, "r2")) == ("waits", "off"), "no facts: nothing carries it"
+    net.observed.facts["r1"] = Kept(id="inst_1", at=0, facts={"groups": {"g": {"state": "down"}}})
+    assert tunnel_state(net, "r1") == "waits"
+    net.observed.facts["r1"] = Kept(id="inst_1", at=0, facts={"groups": {"g": {"state": "live"}}})
+    assert tunnel_state(net, "r1") == "on"

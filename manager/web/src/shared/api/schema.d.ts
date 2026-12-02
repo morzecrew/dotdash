@@ -2038,6 +2038,11 @@ export interface components {
              */
             spare?: boolean;
             /**
+             * Sync Tunnel
+             * @default false
+             */
+            sync_tunnel?: boolean;
+            /**
              * Standby
              * @default false
              */

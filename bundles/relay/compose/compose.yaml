@@ -72,7 +72,14 @@ services:
     # Devices always dial 443: https_port and listen differ from 443 and
     # every address only behind a web server of the operator's own on this
     # machine that passes the relay's name through from 443.
-    ports: ["${DOTDASH_RELAY_PARAM_LISTEN-}:${DOTDASH_RELAY_PARAM_HTTPS_PORT:-443}:443"]
+    ports:
+      - "${DOTDASH_RELAY_PARAM_LISTEN-}:${DOTDASH_RELAY_PARAM_HTTPS_PORT:-443}:443"
+      # The tunnel inbound (gateway.json.tmpl) on this machine's loopback
+      # alone, for morzer's sync.proxy and backup targets where the manager
+      # has the relay sync through its tunnel: the store then sees its
+      # servers' exits, never this address. It goes where a cover app's
+      # tunnel_host goes, to tunnel_group's servers.
+      - "127.0.0.1:10811:10811"
     # No healthcheck here: hooks/healthy runs the probe itself (see there).
 
   # One-shot behind a profile, started only by `morzer task run relay-entry`,
