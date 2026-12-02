@@ -126,15 +126,18 @@ its own.
 sudo morzer secret set proxy <<'END'
 socks5h://user:pass@203.0.113.9:1080
 END
-# on a laptop, Compose: a file of your own
+# on a laptop, Compose: an env file of your own, beside compose.yaml
 echo 'DOTDASH_MANAGER_PROXY=socks5h://user:pass@203.0.113.9:1080' > proxy.env
-DOTDASH_MANAGER_ENV_FILE_MANAGER=$PWD/proxy.env docker compose -f bundles/manager/compose/compose.yaml up -d
+printf 'services:\n  manager:\n    env_file: %s/proxy.env\n' "$PWD" > proxy.yaml
+docker compose -f bundles/manager/compose/compose.yaml -f proxy.yaml up -d
 # for development
 uv run dotdash-manager serve --data ./data --proxy socks5h://…
 ```
 
 A proxy that doesn't answer fails the manager's reads and publishes, which
 Apply and the machines' page then say, rather than sending them directly.
+The value reaches the service as a variable, which `docker inspect` shows to
+root on that machine.
 
 ## First run
 

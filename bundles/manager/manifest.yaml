@@ -23,6 +23,7 @@ runtimes:
   compose:
     files:
       - compose/compose.yaml
+      - compose/morzer.yaml
     options:
       project: dotdash-manager
 
