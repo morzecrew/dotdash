@@ -4822,6 +4822,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>A ticket's dialog in the manager shows its script running, then its result, or why it stopped and that nothing was kept, and an expired ticket. <strong>Cancel the ticket</strong> spends one whose command stopped before its output came back. A <strong>Through</strong> field sets how your terminal reaches the machine.</p>
 </li>
+<li>
+<p>The manager bundle serves the manager at a name of yours over HTTPS, through a Caddy front of its own, once <code>domain</code> is set: <code>cert_issuer=acme-dns</code> takes a wildcard over the name's parent, which keeps the name out of the certificate logs, and <code>allow</code> lists the addresses it answers, closing the connection on any other. With <code>domain</code> empty, as by default, nothing runs beyond the service on loopback.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
