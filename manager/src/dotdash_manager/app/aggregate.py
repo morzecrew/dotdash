@@ -17,7 +17,7 @@ devices), and render needs all of it at once.
 """
 
 import json
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
@@ -151,6 +151,30 @@ class Outcome(Model):
     said: str
 
 
+class Shipped(Model):
+    """One machine's part of a deployment (app.deployments): the serial its
+    document went out as, or why it didn't (failed); then, by its row,
+    whether it applied it, refused it (why: the step and class), or applied a
+    later one first (superseded), and when; Apply's change lines."""
+    name: str
+    kind: str
+    serial: int | None = None
+    state: Literal["sent", "failed", "applied", "refused", "superseded"]
+    at: int | None = None
+    why: str | None = None
+    changes: list[str] = []
+
+
+class Deployment(Model):
+    """Documents that went out together: when, why (the operator's Publish of
+    a revision, auto-apply, or renewal of the last ones as they were), and
+    each machine's part."""
+    at: int
+    cause: Literal["publish", "auto-apply", "renewal"]
+    revision: int | None = None
+    machines: list[Shipped]
+
+
 class Kept(Model):
     """A machine's last good facts, the installation that sent them and when
     they were read."""
@@ -211,6 +235,8 @@ class Observed(Model):
     # The last round's warnings and what its render waits for.
     verdicts: list[str] = []
     waiting: list[str] = []
+    # The newest documents that went out, and what became of them (app.deployments).
+    deployments: list[Deployment] = []
 
 
 class Aggregate(BaseModel):

@@ -795,6 +795,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deployments
+         * @description The newest documents that went out, newest first, and what became of
+         *     each machine's (app.deployments).
+         */
+        get: operations["get_deployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups": {
         parameters: {
             query?: never;
@@ -1350,6 +1371,25 @@ export interface components {
             devices: number;
             /** At */
             at: number;
+        };
+        /**
+         * Deployment
+         * @description Documents that went out together: when, why (the operator's Publish of
+         *     a revision, auto-apply, or renewal of the last ones as they were), and
+         *     each machine's part.
+         */
+        Deployment: {
+            /** At */
+            at: number;
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "publish" | "auto-apply" | "renewal";
+            /** Revision */
+            revision?: number | null;
+            /** Machines */
+            machines: components["schemas"]["Shipped"][];
         };
         /** DeviceEdit */
         DeviceEdit: {
@@ -2344,6 +2384,35 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /**
+         * Shipped
+         * @description One machine's part of a deployment (app.deployments): the serial its
+         *     document went out as, or why it didn't (failed); then, by its row,
+         *     whether it applied it, refused it (why: the step and class), or applied a
+         *     later one first (superseded), and when; Apply's change lines.
+         */
+        Shipped: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Serial */
+            serial?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sent" | "failed" | "applied" | "refused" | "superseded";
+            /** At */
+            at?: number | null;
+            /** Why */
+            why?: string | null;
+            /**
+             * Changes
+             * @default []
+             */
+            changes?: string[];
         };
         /** Snapshot */
         Snapshot: {
@@ -4021,6 +4090,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_deployments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deployment"][];
+                };
             };
         };
     };

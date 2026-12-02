@@ -45,6 +45,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Literal
 
 from forze.application.execution import ExecutionContext
 from forze.application.execution.background import BackgroundLoopControl
@@ -56,7 +57,7 @@ from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.render import render
 from ..core.roster import Network
-from . import apply, hint
+from . import apply, deployments, hint
 from .aggregate import Aggregate, Kept, Observed, Published
 from .apply import Sent, digest
 from .backups import Backups, Outcome
@@ -247,6 +248,7 @@ class Observer:
             net = self.vault.network
             o = net.observed.model_copy(deep=True)
             o.at, o.problems, o.rows = now, problems, rows
+            deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.
             o.serials = {**o.serials, **(serials or {})}
@@ -259,7 +261,7 @@ class Observer:
             docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
                                      health.failing(live, o.health, o.rows), hidden=hidden)
             sent = await self.send(mz, live, o, apply.changed(o, live, docs) if net.settings.auto_apply else {},
-                                   valid, now)
+                                   valid, now, "auto-apply")
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
             o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
             due = alerting(net, o, facts, now)
@@ -306,27 +308,31 @@ class Observer:
         return self.hinted
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
-                   now: int) -> list[Sent]:
-        """Publishes each document, valid for valid seconds, and keeps each
-        that went out as its machine's last. Under the lock."""
-        sent = []
+                   now: int, cause: Literal["publish", "auto-apply"], revision: int | None = None) -> list[Sent]:
+        """Publishes each document, valid for valid seconds, keeps each that
+        went out as its machine's last, and logs the deployment. Under the lock."""
+        sent, log_ = [], []
         for m in roster.machines:
             if (doc := docs.get(m.name)) is None:
                 continue
+            last = apply.last(o, m)
+            lines = deployments.changes(last and last.document, doc)
             serial, why = await asyncio.to_thread(mz.publish, m, doc, valid)
             if serial:
                 o.published[m.name] = Published(id=m.id, serial=serial, at=now, expires_at=now + valid,
                                                 digest=digest(doc), document=doc)
                 o.reported.pop(m.name, None)
             sent.append(Sent(name=m.name, serial=serial or None, error=why or None))
+            log_.append(deployments.shipped(m, serial, why, lines))
         o.split = sorted(n for n, p in o.published.items() if "hello_split" in p.document.get("parameters", {}))
+        deployments.record(o, cause, now, log_, revision)
         return sent
 
     async def renew(self, mz: Morzer, live: Network, o: Observed, valid: int, now: int) -> list[str]:
         """Signs again the last document published for each live machine, as
         it was, once it is renew_after old, valid for valid seconds from now.
         Under the lock, as a publish is."""
-        said = []
+        said, log_ = [], []
         for m in live.machines:
             last = apply.last(o, m)
             if not (m.joined and last and now - last.at >= renew_after(valid)):
@@ -336,6 +342,8 @@ class Observer:
                 o.published[m.name] = last.model_copy(update={"serial": serial, "at": now, "expires_at": now + valid})
             else:
                 said.append(f"{m.name}: renewing its document failed, which expires {when(last.expires_at)}: {why}")
+            log_.append(deployments.shipped(m, serial, why))
+        deployments.record(o, "renewal", now, log_)
         return said
 
     async def publish(self, revision: int, preview: str) -> list[Sent]:
@@ -357,7 +365,7 @@ class Observer:
                 raise exc.conflict("; ".join(p.blocked), code="manager.waiting")
             o = net.observed.model_copy(deep=True)
             sent = await self.send(self.morzer(net.signer, net.machines()), net.draft.roster, o, docs,
-                                   net.settings.valid_days * DAY, int(self.clock()))
+                                   net.settings.valid_days * DAY, int(self.clock()), "publish", net.revision)
             net.live, net.observed = net.draft.model_copy(deep=True), o
             await self.vault.save()
         self.awaited = {s.name: s.serial for s in sent if s.serial}
