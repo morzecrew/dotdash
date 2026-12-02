@@ -333,7 +333,11 @@ def test_the_loop_rounds_at_once_then_every_interval_until_shutdown(tmp_path, mo
         o = Observer(v, mz)
         o.start(ctx)
         o.start(ctx)  # once, though unlocked twice
-        await asyncio.sleep(0.3)
+        # Three rounds, however slow the runner: 0.15 s on a quiet one.
+        for _ in range(100):
+            if mz.rounds >= 3:
+                break
+            await asyncio.sleep(0.05)
         assert mz.rounds >= 3 and ctx.drainables.loops == (o.control,)
         stopped = await ctx.drainables.stop_all(grace=2)
         assert stopped.count == 1 and not o.control.running
