@@ -295,7 +295,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
         else:
             entry, more = takeover.canary(r, ids, name, got, watches)
         kept = {k: v for k, v in (was[1] if was else {}).items()
-                if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split")}
+                if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split", "sync_tunnel")}
         new = {**kept, **entry, "id": joined[0], "key": joined[1], "credentials": credentials or kept.get("credentials")}
         if was:
             r[kind][r[kind].index(was[1])] = new

@@ -149,6 +149,36 @@ though they check every link every 30 seconds, this one's too.
 - `server_link=xhttp-reality` is a way to the servers only: with `via`, the
   link is `via_link`'s.
 
+## Syncing through its tunnel
+
+A relay fetches its documents, and sends its row, facts and backups, to the
+bucket from its own address, which the store's log then holds beside every
+other machine's. It can go through its own tunnel instead, as a cover app's
+`tunnel_host` does: to `tunnel_group`'s servers, then out by their upstreams,
+so the store sees their exits. Its tunnel inbound listens on this machine's
+`127.0.0.1:10811` for it.
+
+In the [manager](../manager.md), tick **Sync through its tunnel** in the
+relay's settings, then **Take over again**. Its script sets the tunnel as
+`sync.proxy` and as each backup target's proxy, and only while the relay
+reaches one of its groups (a `live` group in its facts): a new relay has no
+tunnel until its servers let it in. A target the tunnel doesn't reach stays
+direct, and the script says so.
+
+morzer never goes around a proxy. With every server the relay knows gone, it
+can't fetch the document that names new ones. **Take over again** then
+undoes it, as a script run without a live group does, and so does this, on
+the relay:
+
+```sh
+sudo morzer --product dotdash-relay config unset sync.proxy
+sudo morzer --product dotdash-relay backup target list   # each one's URL
+sudo morzer --product dotdash-relay backup target remove <url>
+sudo morzer --product dotdash-relay backup target add <url> --credentials sync_target
+```
+
+Removing a target deletes nothing on it.
+
 ## Move a relay
 
 A relay whose links name its domain moves to a new machine, or a new address,

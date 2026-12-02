@@ -279,6 +279,10 @@ echo "${0##*/}: with b's server down, b gets nothing, its subscriptions the site
 for _ in $(seq 20); do [ "$(tunnel)" = exit-a ] && break; sleep 2; done
 [ "$(tunnel)" = exit-a ] || die "with tunnel_group b,a and b down, the tunnel did not go on to a's exit"
 echo "${0##*/}: with tunnel_group b,a and b's server down, a cover app's tunnel goes on to a"
+# The same tunnel at the host's loopback, where morzer's sync.proxy reaches it.
+[ "$(curl -s -x http://127.0.0.1:10811 --max-time 8 http://exit.test/ || true)" = exit-a ] ||
+  die "the tunnel at 127.0.0.1:10811 on the host did not go on to a's exit"
+echo "${0##*/}: the tunnel at the host's 127.0.0.1:10811, for morzer, goes the same way"
 
 # The same from a start with b down, before the first round.
 sudo morzer restart xray >/dev/null || die "morzer restart xray failed"

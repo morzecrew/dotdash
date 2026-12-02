@@ -171,6 +171,9 @@ export const en = {
             'Where a cover app’s tunnel goes: to whichever group answers first, falling back to the first ticked. None ticked: its first group.',
         spare: 'Spare',
         spareHint: 'Kept out of what devices get until a burnt relay’s place needs it.',
+        syncTunnel: 'Sync through its tunnel',
+        syncTunnelHint:
+            'It fetches its documents and sends its facts and backups through its own servers, so the bucket sees their exits, not this address. Set by Take over again while it has a live group; one run without undoes it.',
         standby: 'Standby',
         standbyHint: 'In what devices get, but last, used once every other link fails: in the groups ticked.',
         off: 'Paths off',

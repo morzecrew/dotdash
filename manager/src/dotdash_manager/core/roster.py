@@ -132,6 +132,12 @@ class Relay(Target):
     # any relay, but kept out of what devices get until a burnt relay's place
     # needs it (health.spares).
     spare: bool = False
+    # Fetch its documents and publish its row, facts and backups through its
+    # own tunnel (core.join._tunnel), so the store sees its servers' exits:
+    # set by its Take over again while it has a live group, and undone by one
+    # without (every server it knows down), so it is never left unable to
+    # fetch the document that would name new ones.
+    sync_tunnel: bool = False
     # Standby: in what devices get, but last, unchecked, and used only once
     # every other link fails (standby in the servers' relay_flags): true in
     # every group it serves, or in those listed alone.

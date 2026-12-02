@@ -100,6 +100,8 @@ requirements:
     - '{{ if has "mkcp" .Profiles }}{{ .Parameters.kcp_port }}/udp{{ end }}'
     - '{{ if has "hysteria2" .Profiles }}{{ .Parameters.hysteria2_port }}/udp{{ end }}'
     - '{{ if has "http-origin" .Profiles }}{{ .Parameters.listen }}:{{ .Parameters.http_origin_port }}{{ end }}'
+    # The tunnel for morzer's sync.proxy, on loopback alone (compose.yaml).
+    - "127.0.0.1:10811"
 
 # Each dotdash server group's relay-config prints its server/1 line for the
 # servers secret; relay-entry prints this relay's relay/1 line for theirs.

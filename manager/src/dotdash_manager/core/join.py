@@ -123,6 +123,51 @@ def _cadence(kind: str, mz: str) -> list[str]:
     return [f"{mz} config set fleet.schedule={shlex.quote(schedule)} sync.interval={interval} || echo {shlex.quote(off)}"]
 
 
+# A relay's tunnel inbound on its own loopback (bundles/relay/compose).
+TUNNEL = "http://127.0.0.1:10811"
+
+
+def _tunnel(state: str | None, name: str, mz: str, target: str, credentials: str | None,
+            mirror: str | None, mirror_credentials: str | None) -> list[str]:
+    """A relay's documents, row, facts and backups through its own tunnel
+    (Relay.sync_tunnel), so the store sees its servers' exits: on, each
+    backup target added again with the tunnel as its proxy (morzer changes a
+    target by remove and add, which deletes nothing on it), then sync.proxy;
+    a target the tunnel doesn't reach stays direct, and sync.proxy unset.
+    off, or waits (on, with no live group to carry it): what an earlier
+    script set is undone, so a relay whose servers are all gone fetches the
+    document that names new ones directly. None, not a relay: nothing."""
+    if state is None:
+        return []
+    q = shlex.quote
+    targets = [(home(target, name), " --credentials sync_target" if credentials is not None else "")]
+    if mirror:
+        targets.append((home(mirror, name), " --credentials backup_mirror" if mirror_credentials is not None else ""))
+    if state == "on":
+        return [
+            f"echo {q(f'join: {name} fetches and reports through its own tunnel: the bucket sees its servers' + chr(39) + ' exits')}",
+            "via() { # <target> [--credentials <secret>]: the backup target again, through the tunnel; direct where it doesn't reach",
+            f"  {mz} backup target remove \"$1\" >/dev/null 2>&1 || true",
+            f"  {mz} backup target add \"$@\" --proxy {TUNNEL} && return 0",
+            f"  {mz} backup target add \"$@\" || true",
+            "  echo \"join: through its tunnel, $1 did not answer: it stays direct\"; return 1",
+            "}",
+            f"if via {q(targets[0][0])}{targets[0][1]}; then {mz} config set sync.proxy={TUNNEL}; fi",
+            *(f"via {q(t)}{c} || true" for t, c in targets[1:]),
+        ]
+    said = (f"join: {name} syncs through its tunnel once it has a live group: take it over again then" if state == "waits"
+            else f"join: {name} fetches and reports directly again")
+    return [
+        # Its own tunnel alone: a proxy set by hand is the operator's.
+        f'if [ "$({mz} config get sync.proxy 2>/dev/null)" = {TUNNEL} ]; then',
+        f"  echo {q(said)}",
+        *(f"  {mz} backup target remove {q(t)} >/dev/null 2>&1 || true; {mz} backup target add {q(t)}{c} || true"
+          for t, c in targets),
+        f"  {mz} config unset sync.proxy",
+        "fi",
+    ]
+
+
 def _hint(name: str | None, mz: str) -> list[str]:
     """With the manager's sync hint (app.hint): the machine reads its TXT
     each minute and fetches when it changes, with an hourly safety listing in
@@ -160,7 +205,7 @@ def _tail(name: str, mz: str) -> list[str]:
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, site: str | None = None, entry_host: str | None = None,
            upstreams: str | None = None, credentials: str | None = None, mirror: str | None = None,
-           mirror_credentials: str | None = None, hint: str | None = None) -> str:
+           mirror_credentials: str | None = None, hint: str | None = None, tunnel: str | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
     domain and upstreams, a relay its domain (of its own site) or a
     neighbour's site and its address, and comes up idle under its roster
@@ -209,6 +254,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         *_updates(m.kind, mz),
         *_cadence(m.kind, mz),
         *_hint(hint, mz),
+        *_tunnel(tunnel, m.name, mz, target, credentials, mirror, mirror_credentials),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -218,7 +264,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
 
 def takeover(name: str, kind: str, read: str, target: str, authority: str, recipient: str, recovery: str,
              credentials: str | None = None, mirror: str | None = None, mirror_credentials: str | None = None,
-             hint: str | None = None) -> str:
+             hint: str | None = None, tunnel: str | None = None) -> str:
     """The takeover script: read prints what the machine holds (to stdout,
     core.takeover.command), then it joins as an installed machine does. No
     document exists for it yet, so nothing changes on it."""
@@ -237,6 +283,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         *_updates(kind, mz),
         *_cadence(kind, mz),
         *_hint(hint, mz),
+        *_tunnel(tunnel, name, mz, target, credentials, mirror, mirror_credentials),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"

@@ -293,6 +293,12 @@ function RelayFields({value, onChange, choices}: {value: Relay} & Omit<Props, 'v
                 checked={!!value.spare}
                 onChange={(spare) => set({spare})}
             />
+            <Toggle
+                label={f.syncTunnel}
+                hint={f.syncTunnelHint}
+                checked={!!value.sync_tunnel}
+                onChange={(sync_tunnel) => set({sync_tunnel})}
+            />
             <Ticks
                 label={f.standby}
                 hint={f.standbyHint}

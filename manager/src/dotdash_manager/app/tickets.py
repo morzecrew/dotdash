@@ -156,9 +156,10 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     mirror = net.settings.mirror, net.settings.mirror_credentials
     # The name machines read for the sync hint, where the manager keeps one.
     hint = net.settings.hint and net.settings.hint.fulldomain
+    tunnel = tunnel_state(net, name) if kind == "relay" else None
     if action == "takeover":
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror, hint=hint)
+                             *mirror, hint=hint, tunnel=tunnel)
     if action == "release":
         return join.release(name, kind)
     if action == "update":
@@ -174,7 +175,18 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
-                       *mirror, hint=hint)
+                       *mirror, hint=hint, tunnel=tunnel)
+
+
+def tunnel_state(net: Aggregate, name: str) -> str:
+    """on, a relay set to sync through its tunnel whose facts have a live
+    group to carry it; waits, set but with none; off, not set (join._tunnel)."""
+    r = net.draft.roster.find(name)
+    if not getattr(r, "sync_tunnel", False):
+        return "off"
+    kept = net.observed.facts.get(name)
+    groups = (kept.facts.get("groups") if kept else None) or {}
+    return "on" if any(isinstance(g, dict) and g.get("state") == "live" for g in groups.values()) else "waits"
 
 
 def unready(o, roster, docs: dict, doc: dict) -> str | None:
