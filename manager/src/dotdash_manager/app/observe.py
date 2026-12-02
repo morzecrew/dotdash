@@ -224,6 +224,9 @@ class Observer:
             await self.nudge()
         if sent is not None and self.backups and (sent or self.backups.due(int(self.clock()))):
             await self.backups.snapshot("auto-apply" if sent else "daily")
+            if not sent:
+                # Once a day, the copies that went up read back and opened.
+                await self.backups.verify()
 
     async def _observe(self) -> bool | None:
         net = self.vault.network

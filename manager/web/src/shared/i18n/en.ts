@@ -19,6 +19,7 @@ export const en = {
         network: 'Network',
         machines: 'Machines',
         topology: 'Topology',
+        checks: 'Checks',
         draft: 'Draft and publish',
         start: 'Getting started',
         devices: 'Devices',
@@ -674,12 +675,30 @@ export const en = {
         noMachinesSent: 'The draft is live; no machine had a document to send.',
     },
 
+    checks: {
+        title: 'Checks',
+        description:
+            'Your fleet’s security and recovery, rule by rule, from what the manager read in its last round. Nothing is asked of any machine.',
+        areas: {
+            documents: 'Documents',
+            recovery: 'Backups and recovery',
+            machines: 'Machines',
+            manager: 'The manager',
+        },
+        states: {pass: 'pass', warning: 'warning', fail: 'fail', unknown: 'unknown', na: 'n/a'},
+        summary: (fail: number, warning: number) =>
+            fail || warning ? `${fail} failing, ${warning} to look at` : 'Nothing to look at',
+        fix: 'Fix',
+    },
     backups: {
         snapshots: 'Snapshots',
         snapshotsDescription:
             'The sealed store, after each publish and daily: here, the newest 30, and in the bucket (and the mirror) under backups/manager/. Each opens with the passphrase as it was then.',
         take: 'Take a snapshot',
         taken: 'Snapshot taken',
+        verify: 'Verify',
+        verifyDescription:
+            'Verify reads the newest snapshot back from the bucket and the mirror and opens it as Restore would, so a copy is known to restore, not only to have gone up. The manager does it daily too. The recovery kit inside stays sealed to your offline identity.',
         here: 'Here',
         bucket: 'Bucket',
         never: 'None yet',

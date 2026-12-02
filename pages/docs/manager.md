@@ -775,6 +775,34 @@ Dropping it turns alerts off.
   passphrase, or the kit decrypted
   (`age -d -i <identity> dotdash-manager-recovery-kit.age`) and a new
   passphrase.
+- **Verify**, on the Snapshots card, reads the newest snapshot back from the
+  bucket and from the mirror and opens it as Restore would, with the master
+  key the unlocked manager holds: a copy that went up is then known to
+  restore, and whether it holds the network publishing now. The manager
+  verifies daily too, after its daily snapshot. It never sees your recovery
+  identity, so a kit is only known to be there: open one offline now and
+  then (`jq -r .kit <snapshot> | age -d -i <identity> | jq .revision`).
+
+## Checks
+
+**Checks**, in the sidebar, is the fleet's security and recovery in one
+list, rule by rule: pass, warning, fail, unknown (nothing to judge by yet) or
+n/a. Each says what it found, names the machines, and how to fix it. It reads
+what the manager holds already, the last round's rows and facts, the
+snapshots and their last Verify, and asks nothing of any machine.
+
+- **Documents:** the authority, rows that verify and are fresh, documents
+  refused, documents near their expiry.
+- **Backups and recovery:** the recovery kit, snapshots here, in the bucket
+  and the mirror, each copy's last Verify, each machine's backups.
+- **Machines:** a machine on the manager's credential, which reaches the
+  documents and every machine's backups, rather than its own (whose scope
+  is your configuration's claim, not checked); certificates, facts, files
+  changed by hand, a kind on two releases, morzer before 0.21, and a machine
+  that refuses a release from the manager.
+- **The manager:** whether it is served beyond localhost (the front's
+  `allow` isn't visible to it, so that one says unknown), the recovery codes
+  left, and alerts.
 
 ## Locking
 

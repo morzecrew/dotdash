@@ -1,0 +1,298 @@
+"""Checks: the fleet's security and recovery posture in one place, as fixed
+rules over what the manager holds already (the roster, the last observe
+round's rows and facts, the snapshots and their last Verify), each with its
+evidence, the machines it names, a fix, and when it was seen. Read-only: it
+asks nothing of any machine, and never shows a credential, only whether one
+is set.
+
+A state is pass, warning, fail, unknown (nothing to judge by, such as a row
+not read yet) or na (nothing to check). What only the operator's
+configuration claims, such as a machine's own credential being scoped to its
+own prefix, is said as a claim, never as verified. Pure: it reads nothing and
+writes nothing.
+"""
+
+import re
+from collections import defaultdict
+from typing import Literal
+
+from pydantic import BaseModel
+
+from ..core.health import CERT_DAYS
+from .aggregate import Aggregate, Outcome
+from .views import epoch
+
+State = Literal["pass", "warning", "fail", "unknown", "na"]
+Area = Literal["documents", "recovery", "machines", "manager"]
+DAY = 86400
+# A snapshot or a machine's backup older than this is said.
+BACKUP_AGE = 2 * DAY
+# A Verify older than this is said: the observe loop runs one daily.
+VERIFY_AGE = 8 * DAY
+# A document expiring within this is said: the observe loop renews them long before.
+EXPIRY = 7 * DAY
+# The first morzer that takes a release from the manager and reads the sync hint.
+MORZER = (0, 21)
+WORST: tuple[State, ...] = ("fail", "warning", "unknown", "pass", "na")
+
+
+class Check(BaseModel):
+    key: str
+    area: Area
+    state: State
+    # What it checks, and what it found.
+    title: str
+    said: str
+    # The machines it names, by roster name.
+    machines: list[str] = []
+    fix: str | None = None
+    # When what it judged was seen: a round, a snapshot, a Verify.
+    at: int | None = None
+
+
+def _version(text: str | None) -> tuple[int, int] | None:
+    m = re.match(r"(\d+)\.(\d+)\.", text or "")
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def _named(names: list[str]) -> str:
+    return ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
+
+
+def _sentence(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _copy(key: str, title: str, last: Outcome | None, where: str) -> Check:
+    """How the last snapshot went to an off-machine copy."""
+    if last is None:
+        return Check(key=key, area="recovery", state="unknown", title=title,
+                     said=f"No snapshot has gone to {where} since the manager started",
+                     fix="Settings, Backups: Take a snapshot")
+    return Check(key=key, area="recovery", state="pass" if last.ok else "fail", title=title, said=last.said,
+                 fix=None if last.ok else "Give the manager's credential write access under backups/manager/",
+                 at=last.at)
+
+
+def _verified(key: str, where: str, v: Outcome | None, now: int) -> Check:
+    title = f"The newest snapshot in {where} restores"
+    if v is None:
+        return Check(key=key, area="recovery", state="warning", title=title, said="Never verified",
+                     fix="Settings, Backups: Verify")
+    if not v.ok:
+        return Check(key=key, area="recovery", state="fail", title=title, said=v.said, at=v.at,
+                     fix="Settings, Backups: Take a snapshot, then Verify")
+    old = now - v.at > VERIFY_AGE
+    return Check(key=key, area="recovery", state="warning" if old else "pass", title=title, said=v.said, at=v.at,
+                 fix="Settings, Backups: Verify" if old else None)
+
+
+def documents(net: Aggregate, now: int) -> list[Check]:
+    o, joined = net.observed, [m for m in net.machines() if m.joined]
+    out = [Check(key="authority", area="documents", state="pass" if net.signer else "fail",
+                 title="Documents are signed and sent",
+                 said=f"Signed by the authority's key, sent to {net.signer.target}" if net.signer
+                 else "No bucket and authority yet: no document goes out",
+                 fix=None if net.signer else "Settings, Network: set up the bucket and the authority")]
+    if not joined:
+        return out
+    unread = [m.name for m in joined if m.name not in o.rows]
+    out.append(Check(key="rows", area="documents", state="warning" if unread else "pass",
+                     title="Every machine's row verifies",
+                     said=f"No row signed by its key read for {_named(unread)}" if unread
+                     else f"All {len(joined)} machines' rows are signed by their keys", machines=unread,
+                     fix="Look at the machine: a row signed by another key, or none, is a rebuilt or silent machine"
+                     if unread else None, at=o.at or None))
+    stale = [m.name for m in joined if (o.rows.get(m.name) or {}).get("stale")]
+    out.append(Check(key="stale", area="documents", state="warning" if stale else "pass", title="Rows are fresh",
+                     said=f"Quiet for 3 hours or more: {_named(stale)}" if stale else "Every row read is fresh",
+                     machines=stale, fix="Is it up? `sudo morzer fleet publish` there says why not" if stale else None,
+                     at=o.at or None))
+    refused = []
+    for m in joined:
+        sync = (o.rows.get(m.name) or {}).get("sync") or {}
+        r, a = sync.get("refused"), sync.get("applied")
+        if r and r["serial"] > ((a or {}).get("serial") or 0):
+            refused.append(m.name)
+    out.append(Check(key="refused", area="documents", state="fail" if refused else "pass",
+                     title="Machines apply their documents",
+                     said=f"Refused its newest document: {_named(refused)}" if refused
+                     else "No machine refuses its newest document", machines=refused,
+                     fix="Its page says the step and why; `sudo morzer sync status` there says more" if refused else None,
+                     at=o.at or None))
+    sent = {m.name: o.published[m.name] for m in joined if m.name in o.published and o.published[m.name].id == m.id}
+    if sent:
+        soon = sorted(n for n, p in sent.items() if p.expires_at - now < EXPIRY)
+        first = min(p.expires_at for p in sent.values())
+        out.append(Check(key="expiry", area="documents",
+                         state="fail" if first <= now + DAY else "warning" if soon else "pass",
+                         title="Documents are renewed before they expire",
+                         said=f"Expiring within {EXPIRY // DAY} days: {_named(soon)}" if soon
+                         else f"The first expires in {(first - now) // DAY} days", machines=soon,
+                         fix="Keep the manager running unlocked: it renews them; a machine past its document's expiry "
+                         "keeps what it applied and takes nothing new" if soon else None))
+    return out
+
+
+def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror: Outcome | None,
+             newest: int | None, now: int) -> list[Check]:
+    s, o = net.settings, net.observed
+    out = [Check(key="recovery-kit", area="recovery", state="pass" if s.recovery else "fail",
+                 title="Snapshots carry a recovery kit",
+                 said="Each snapshot carries a kit to your offline recovery identity" if s.recovery
+                 else "No recovery recipient: a lost passphrase loses the network, and Publish waits for one",
+                 fix=None if s.recovery else "Settings, Backups: make a recovery kit")]
+    if local is not None and not local.ok:
+        out.append(Check(key="snapshot", area="recovery", state="fail", title="Snapshots are taken", said=local.said,
+                         at=local.at, fix="Free the data directory, then take a snapshot"))
+    elif newest is None:
+        out.append(Check(key="snapshot", area="recovery", state="warning", title="Snapshots are taken",
+                         said="No snapshot yet", fix="Settings, Backups: Take a snapshot"))
+    else:
+        old = now - newest > BACKUP_AGE
+        out.append(Check(key="snapshot", area="recovery", state="warning" if old else "pass",
+                         title="Snapshots are taken", said=f"The newest is {(now - newest) // 3600} hours old",
+                         at=newest, fix="Keep the manager running unlocked: it takes one daily" if old else None))
+    out.append(_copy("bucket", "Snapshots reach the bucket", bucket, "the bucket"))
+    if s.mirror:
+        out.append(_copy("mirror", "Snapshots reach the mirror", mirror, "the mirror"))
+    else:
+        out.append(Check(key="mirror", area="recovery", state="warning", title="A second copy at another provider",
+                         said="No mirror: the bucket alone holds every snapshot and every machine's backups",
+                         fix="Settings, Backups: add a mirror at another provider or in another jurisdiction"))
+    if net.authority and net.authority.target:
+        out.append(_verified("verified-bucket", "the bucket", net.verified.get("bucket"), now))
+    if s.mirror:
+        out.append(_verified("verified-mirror", "the mirror", net.verified.get("mirror"), now))
+    joined = [m for m in net.machines() if m.joined]
+    if joined:
+        by: dict[State, list[str]] = defaultdict(list)
+        for m in joined:
+            b = (o.rows.get(m.name) or {}).get("backup")
+            last = epoch(b.get("last_at")) if b else None
+            if m.name not in o.rows:
+                by["unknown"].append(m.name)
+            elif not b or b.get("problem") or not b.get("targets"):
+                by["fail"].append(m.name)
+            elif last is None or now - last > BACKUP_AGE:
+                by["warning"].append(m.name)
+            else:
+                by["pass"].append(m.name)
+        said = [f"no backup target, or its last backup failed: {_named(by['fail'])}" if by["fail"] else "",
+                f"no backup in {BACKUP_AGE // DAY} days: {_named(by['warning'])}" if by["warning"] else "",
+                f"no row to tell by: {_named(by['unknown'])}" if by["unknown"] else ""]
+        named = by["fail"] + by["warning"] + by["unknown"]
+        out.append(Check(key="machine-backups", area="recovery", state=next(w for w in WORST if by[w]),
+                         title="Machines back up", machines=named, at=o.at or None,
+                         said=_sentence("; ".join(p for p in said if p))
+                         or f"All {len(joined)} machines backed up within {BACKUP_AGE // DAY} days",
+                         fix="Its page shows the backup's problem; `sudo morzer backup status` there says more"
+                         if by["fail"] or by["warning"] else None))
+    return out
+
+
+def machines(net: Aggregate) -> list[Check]:
+    o, out = net.observed, []
+    joined = [m for m in net.machines() if m.joined]
+    if not joined:
+        return out
+    shared = sorted(m.name for m in joined if m.credentials is None)
+    if net.authority and net.authority.credentials:
+        out.append(Check(
+            key="credentials", area="machines", state="warning" if shared else "pass",
+            title="Each machine has its own bucket credential",
+            said=f"Using the manager's credential, which reaches the documents and every machine's backups: "
+                 f"{_named(shared)}" if shared else "Each has its own (that it reaches only its own prefix is your "
+                 "configuration's claim, not checked here)",
+            machines=shared,
+            fix="Give each a credential limited to backups/<name>/ in its settings, then take it over again"
+            if shared else None))
+    certs = {}
+    for m in joined:
+        kept = o.facts.get(m.name)
+        days = (kept.facts if kept else {}).get("cert_days")
+        if type(days) is int and days < CERT_DAYS:
+            certs[m.name] = days
+    out.append(Check(key="certificates", area="machines",
+                     state="fail" if any(d < 7 for d in certs.values()) else "warning" if certs else "pass",
+                     title="Certificates renew",
+                     said=", ".join(f"{n}: {d} days left" for n, d in sorted(certs.items()))
+                     or f"None expires within {CERT_DAYS} days", machines=sorted(certs),
+                     fix="Renewal failed: `sudo morzer logs` there says why" if certs else None, at=o.at or None))
+    problems = sorted({*o.problems, *(m.name for m in joined if (o.rows.get(m.name) or {}).get("facts_problem"))}
+                      & {m.name for m in joined})
+    out.append(Check(key="facts", area="machines", state="warning" if problems else "pass", title="Facts are read",
+                     said=f"Facts not read, or refused: {_named(problems)}" if problems else "Every machine's facts read",
+                     machines=problems, fix="Its page says why" if problems else None, at=o.at or None))
+    drift = sorted(m.name for m in joined if ((o.rows.get(m.name) or {}).get("drift") or 0) > 0)
+    out.append(Check(key="drift", area="machines", state="warning" if drift else "pass",
+                     title="Files are as their release renders them",
+                     said=f"Files changed by hand: {_named(drift)}" if drift else "No machine's files drifted",
+                     machines=drift, fix="`sudo morzer drift` there shows them; `morzer apply` puts them back"
+                     if drift else None, at=o.at or None))
+    kinds: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for m in joined:
+        if v := (o.rows.get(m.name) or {}).get("version"):
+            kinds[m.kind][v].append(m.name)
+    mixed = {k: v for k, v in kinds.items() if len(v) > 1}
+    out.append(Check(key="releases", area="machines", state="warning" if mixed else "pass",
+                     title="Machines of a kind run one release",
+                     said="; ".join(f"{k}s run " + ", ".join(f"{v} ({_named(ns)})" for v, ns in sorted(vs.items()))
+                                    for k, vs in sorted(mixed.items())) or "Each kind runs one release",
+                     machines=sorted({n for vs in mixed.values() for ns in vs.values() for n in ns}),
+                     fix="An update the timer held back waits on its page: Update to …" if mixed else None,
+                     at=o.at or None))
+    old, unsaid = [], []
+    for m in joined:
+        if (row := o.rows.get(m.name)) is None:
+            continue
+        v = _version(row.get("morzer"))
+        (unsaid if v is None else old if v < MORZER else []).append(m.name)
+    out.append(Check(key="morzer", area="machines", state="warning" if old else "unknown" if unsaid else "pass",
+                     title="Machines run morzer 0.21 or later",
+                     said=f"Older: {_named(old)}: the manager can't hold or name their release, and they read no "
+                          "sync hint" if old else f"Their rows don't say: {_named(unsaid)}" if unsaid
+                     else "Every machine's morzer takes a release from the manager", machines=old or unsaid,
+                     fix="Update morzer there (install.sh --version), then take it over again" if old else None,
+                     at=o.at or None))
+    deaf = sorted(m.name for m in joined if ((((o.rows.get(m.name) or {}).get("sync") or {}).get("release") or {})
+                                             .get("why")) == "not-allowed")
+    held = net.live.roster.hold_updates
+    out.append(Check(key="release-control", area="machines", state="warning" if deaf or held else "pass",
+                     title="The manager decides releases where it should",
+                     said="; ".join(p for p in ("Every machine's updates are held (Settings, Network)" if held else "",
+                                                f"Refuse a release from the manager: {_named(deaf)}" if deaf else "")
+                                    if p) or "No machine refuses the release its document names",
+                     machines=deaf, fix="Take each over again, which lets the manager decide" if deaf
+                     else "Turn the hold off once the release is fixed" if held else None, at=o.at or None))
+    return out
+
+
+def manager(net: Aggregate, origin: str | None) -> list[Check]:
+    s, login = net.settings, net.login
+    out = [Check(key="exposure", area="manager", state="unknown" if origin else "pass",
+                 title="Who can reach the manager",
+                 said=f"Served at {origin} as well as on localhost: whether the front's allow list limits who reaches "
+                      "it isn't visible from here" if origin else "Served on localhost alone, reached through an SSH "
+                      "tunnel",
+                 fix="Set the bundle's allow to your own addresses: `sudo morzer config get allow` shows it"
+                 if origin else None)]
+    if login.passkeys or login.totp:
+        codes = len(login.recovery_codes)
+        out.append(Check(key="sign-in", area="manager", state="warning" if codes < 3 else "pass",
+                         title="Sign-in has a way back",
+                         said=f"{len(login.passkeys)} passkeys, TOTP {'on' if login.totp else 'off'}, {codes} recovery "
+                              "codes left", fix="Settings, Login: make new recovery codes" if codes < 3 else None))
+    out.append(Check(key="alerts", area="manager", state="pass" if s.telegram_token and s.telegram_chat else "warning",
+                     title="Someone is told",
+                     said="Telegram alerts are on" if s.telegram_token and s.telegram_chat
+                     else "No alerts: a burnt relay or a failed backup waits for you to look",
+                     fix=None if s.telegram_token and s.telegram_chat else "Settings, Alerts"))
+    return out
+
+
+def checks(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror: Outcome | None,
+           newest: int | None, origin: str | None, now: int) -> list[Check]:
+    """Every check, by area: documents, recovery, machines, the manager."""
+    return [*documents(net, now), *recovery(net, local, bucket, mirror, newest, now), *machines(net),
+            *manager(net, origin)]

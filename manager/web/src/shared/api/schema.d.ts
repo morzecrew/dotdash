@@ -816,6 +816,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Checks
+         * @description The fleet's security and recovery posture, rule by rule (app.checks).
+         */
+        get: operations["get_checks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Backups
+         * @description The bucket's and the mirror's newest snapshot, read back and opened.
+         */
+        post: operations["verify_backups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network/mirror": {
         parameters: {
             query?: never;
@@ -1180,6 +1220,13 @@ export interface components {
             mirror: string | null;
             /** Mirror Credentials */
             mirror_credentials: boolean;
+            /**
+             * Verified
+             * @default {}
+             */
+            verified?: {
+                [key: string]: components["schemas"]["Outcome"];
+            };
         };
         /** Bucket */
         Bucket: {
@@ -1241,6 +1288,34 @@ export interface components {
             summary: string;
             /** Reason */
             reason?: string | null;
+        };
+        /** Check */
+        Check: {
+            /** Key */
+            key: string;
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "documents" | "recovery" | "machines" | "manager";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pass" | "warning" | "fail" | "unknown" | "na";
+            /** Title */
+            title: string;
+            /** Said */
+            said: string;
+            /**
+             * Machines
+             * @default []
+             */
+            machines?: string[];
+            /** Fix */
+            fix?: string | null;
+            /** At */
+            at?: number | null;
         };
         /** ClientSettings */
         ClientSettings: {
@@ -1662,6 +1737,13 @@ export interface components {
             mirror: string | null;
             /** Mirror Credentials */
             mirror_credentials: boolean;
+            /**
+             * Verified
+             * @default {}
+             */
+            verified?: {
+                [key: string]: components["schemas"]["Outcome"];
+            };
             /** Remove */
             remove: {
                 [key: string]: string;
@@ -1821,7 +1903,10 @@ export interface components {
             /** At */
             at?: number | null;
         };
-        /** Outcome */
+        /**
+         * Outcome
+         * @description How something the manager did went: when, whether it did, and what to say.
+         */
         Outcome: {
             /** At */
             at: number;
@@ -2116,11 +2201,6 @@ export interface components {
              */
             via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
         };
-        /** ResolverSet */
-        ResolverSet: {
-            /** Resolver */
-            resolver: string | null;
-        };
         /**
          * ReleaseSeen
          * @description What became of the release the applied document named, or of its
@@ -2141,6 +2221,11 @@ export interface components {
             why?: string | null;
             /** At */
             at?: number | null;
+        };
+        /** ResolverSet */
+        ResolverSet: {
+            /** Resolver */
+            resolver: string | null;
         };
         /**
          * Restore
@@ -3960,6 +4045,46 @@ export interface operations {
         };
     };
     take_backup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsView"];
+                };
+            };
+        };
+    };
+    get_checks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Check"][];
+                };
+            };
+        };
+    };
+    verify_backups: {
         parameters: {
             query?: never;
             header?: never;
