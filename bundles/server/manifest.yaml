@@ -369,7 +369,7 @@ images:
   openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:c8e6790126d7e1b02af01ac464403f492a39df86f6f9cc49232ba388f4e580a7
   # The warm profile's keeper of ready connections to the upstreams' proxies
   # (platform-images, images/proxy-warm).
-  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:f7f45417a9289db28f1c56be1507cf2444e38010a022c64eebd267c6c75c971b
+  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:ad45bbb705aaa3a22c9e3f894d5d684d603c697c2aafbe8150f5b203cf560a88
   # The openflux profile's exits, OpenFlux's core built from a release tag's
   # source, its exit's UDP kept behind its upstream proxy (platform-images,
   # images/openflux).
