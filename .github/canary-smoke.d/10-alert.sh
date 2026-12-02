@@ -32,8 +32,10 @@ healthy || die "doctor still fails after the server came back: ${out}"
 echo "10-alert.sh: doctor fails naming both targets while the server is down and passes once it is back"
 
 # A third target at an address nothing answers on (TEST-NET-1): blocked, as a
-# relay a network turned away is, while both others get through.
-{ cat /rig/targets; awk 'NR == 1 { $2 = "blocked@rig"; $4 = "192.0.2.1"; print }' /rig/targets; } |
+# relay a network turned away is, while both others get through. rig@s2's
+# line, REALITY alone: Xray refuses its whole config for rig@s1's mKCP there,
+# VLESS without encryption to an address not private.
+{ cat /rig/targets; awk 'NR == 2 { $2 = "blocked@rig"; $4 = "192.0.2.1"; print }' /rig/targets; } |
   sudo morzer secret set targets >/dev/null || die "could not add a blocked target"
 out=$(sudo morzer doctor 2>&1) || { sudo morzer secret set targets </rig/targets >/dev/null; die "doctor fails with one target of three blocked: ${out}"; }
 sudo morzer secret set targets </rig/targets >/dev/null || die "could not put the targets back"

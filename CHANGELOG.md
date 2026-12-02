@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A canary checks its targets all the time, in a `probe` service: each path every minute, its freeze checks and burst every 10, and each CDN, which bills what crosses it, hourly (`check_interval`, `freeze_interval`, `cdn_interval`). `facts` answers in seconds with each target's latest reading and when it began.
+
 - A sync hint: the manager changes a name in your acme-dns zone after each publish that sent a document, and machines with morzer 0.21 read it each minute, fetching only when it changed, plus hourly. Documents still arrive within about a minute and a half, and the bucket sees a request per machine per hour.
 
 - A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.
@@ -30,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
+
+- The manager counts a canary's reading once, by its `measured_at`, however often it is published, and a target the canary has not read yet neither for nor against it. Machines shows that target's chip plain, not red.
 
 ### Fixed
 

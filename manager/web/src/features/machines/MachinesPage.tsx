@@ -263,23 +263,26 @@ const BY_KIND: Record<Kind, Column[]> = {
                     .flatMap((r) => Object.values(r.paths ?? {}))
                     .filter((ok) => !ok).length,
             cell: (m) => {
-                // A chip per target, <machine>@<group>: every path through, some, or none.
+                // A chip per target, <machine>@<group>: every path through, some, or none; plain while not read.
                 const readings = Object.entries(m.readings ?? {})
                 return readings.length ? (
                     <span className='flex flex-wrap gap-1'>
                         {readings.map(([key, r]) => {
                             const paths = Object.entries(r.paths ?? {})
                             const through = paths.filter(([, ok]) => ok).length
+                            const tone = !through ? 'danger' : through < paths.length ? 'warning' : 'success'
                             return (
                                 <Hint
                                     key={key}
-                                    hint={paths
-                                        .map(([path, ok]) => `${path}: ${ok ? t.through : t.blocked}`)
-                                        .join(', ')}
+                                    hint={
+                                        paths
+                                            .map(([path, ok]) => `${path}: ${ok ? t.through : t.blocked}`)
+                                            .join(', ') || t.noReading
+                                    }
                                 >
                                     <Badge
                                         variant='soft'
-                                        tone={!through ? 'danger' : through < paths.length ? 'warning' : 'success'}
+                                        tone={paths.length ? tone : undefined}
                                         className='font-mono text-[11px]'
                                     >
                                         {key}

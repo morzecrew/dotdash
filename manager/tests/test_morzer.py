@@ -51,6 +51,17 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
         **{k: v for k, v in RELAY.items() if k != "kcp"}, "later": [1, {"x": True}]}
 
 
+def test_a_canarys_target_not_read_yet_passes_as_a_reading_of_no_path():
+    """0.25's facts give a target its probe has not read yet with measured_at
+    null and nothing found, which health.judge counts neither way."""
+    unread = {"server": "www.example.net", "address": "203.0.113.5", "public_key": "P", "measured_at": None,
+              "paths": {}, "cdn": {}, "reality_split": None, "burst": None, "stalled_up": []}
+    read = {**unread, "measured_at": 1796165083, "paths": {"reality": True}, "reality_split": True}
+    f, why = check("canary", {"checked_at": 1796165090, "internet": None, "targets": {"r1@a": unread, "r1@b": read}})
+    assert why == "" and f["targets"] == {"r1@a": {k: v for k, v in unread.items() if v is not None},
+                                          "r1@b": {k: v for k, v in read.items() if v is not None}}
+
+
 @pytest.mark.parametrize(("kind", "doc", "says"), [
     ("relay", [], "not a JSON object"),
     ("relay", {}, "entry_host: Field required"),

@@ -617,6 +617,40 @@ def test_a_reading_through_a_group_the_relay_reaches_no_server_of_says_nothing_o
     assert health["r1"]["at"] == BURN_AFTER + 1
 
 
+def test_a_probes_reading_counts_once_by_its_measured_at_and_one_not_read_not_at_all():
+    """From 0.25 a canary's facts give the probe's latest reading of each
+    target, measured_at when it began: read before every publish, the same
+    reading read again is one, and a target not read yet (measured_at null,
+    cleaned away, and paths {}) counts neither way."""
+    net, health = loads(ROSTER), {}
+
+    def run_at(at: int, r1: dict):
+        facts = {"r1": R1, "r2": R2, "c1": targets(at, **{"r1@g": {}}), "c2": targets(at, **{"r2@g": {"reality": True}})}
+        facts["c1"]["targets"]["r1@g"].update(r1)
+        return judge(net, facts, health)[0]
+
+    for at in range(100, 100 + 5 * 60, 60):
+        run_at(at, {"measured_at": 90, "paths": {"reality": False}})
+    assert health["r1"]["fails"] == 1 and health["r1"]["at"] == 90
+    for at in range(400, 400 + 5 * 60, 60):
+        run_at(at, {"paths": {}})
+    assert health["r1"]["fails"] == 1 and health["r1"]["at"] == 90
+    for n in range(1, BURN_AFTER):
+        burnt = run_at(700 + 60 * n, {"measured_at": 690 + 60 * n, "paths": {"reality": False}})
+    assert burnt == {"r1"} and health["r1"]["fails"] == BURN_AFTER
+
+
+def test_a_cdn_only_relay_keeps_its_record_while_its_canary_has_not_read_it():
+    """A canary's probe starts empty, and its facts give each target not read
+    until its first round: a burnt cdn-only relay stays burnt meanwhile, where
+    a canary that checks none of its CDNs drops it from judging."""
+    net, health = loads(ROSTER), {"r1": {"fails": BURN_AFTER, "at": 1}}
+    facts = {"r1": {**R1, "cdn_only": True}, "r2": R2, "c1": targets(5, **{"r1@g": {}}),
+             "c2": targets(5, **{"r2@g": {"reality": True}})}
+    facts["c1"]["targets"]["r1@g"]["cdn"] = {}
+    assert judge(net, facts, health)[0] == {"r1"} and health["r1"] == {"fails": BURN_AFTER, "at": 1}
+
+
 def test_a_canary_from_before_targets_is_one_reading_of_its_first_target_in_its_old_group():
     """Facts of one reading at their top, as before 0.24: of the first machine
     it watches, in the group it was a device of, guarded as any reading."""

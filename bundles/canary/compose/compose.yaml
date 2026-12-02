@@ -1,8 +1,9 @@
 # dotdash-canary. One Xray, a client of every target the targets secret
 # names (a canary/1 line each, the image's $canary), with an HTTP inbound per
 # target and transport that only the image's probe uses: hooks/healthy runs
-# it through each, and passes when every target got a request out through
-# dotdash and back on one of its paths.
+# it through each, and passes when any target got a request out through
+# dotdash and back on one of its paths. The probe service checks every target
+# through them round after round, for the facts task to read.
 #
 # Compose sees only what morzer gives it: DOTDASH_CANARY_IMAGE_*,
 # DOTDASH_CANARY_PARAM_*, DOTDASH_CANARY_SECRETS_DIR.
@@ -48,10 +49,60 @@ services:
     secrets: [targets]
     # No healthcheck here: hooks/healthy runs the probe itself (see there).
 
+  # Every target's checks, round after round (tasks/probe.sh), into the
+  # probe volume, which the facts task reads: busybox's shell, with Xray's
+  # image mounted for its healthcheck and fetch, as measure has. On the
+  # project's network, as measure, for each probe inbound, and out for
+  # control_url and the TCP check of an address REALITY fails on. It reads
+  # the targets secret for each check's port, and holds no other.
+  probe:
+    image: ${DOTDASH_CANARY_IMAGE_BUSYBOX:?set by morzer}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    command: ["sh", "/task/probe.sh"]
+    # Four targets at a time, then a burst's six fetches at once.
+    pids_limit: 64
+    mem_limit: 128m
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    environment:
+      PROBE_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
+      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-60}
+      FREEZE_INTERVAL: ${DOTDASH_CANARY_PARAM_FREEZE_INTERVAL:-600}
+      CDN_INTERVAL: ${DOTDASH_CANARY_PARAM_CDN_INTERVAL:-3600}
+      # An IPv6-only address fetched through each transport; none for none.
+      IPV6_URL: ${DOTDASH_CANARY_PARAM_IPV6_URL:-none}
+      # Fetched without dotdash, each round.
+      CONTROL_URL: ${DOTDASH_CANARY_PARAM_CONTROL_URL:-none}
+      FREEZE_URL: ${DOTDASH_CANARY_PARAM_FREEZE_URL:-https://speed.cloudflare.com/__down?bytes=65536}
+      FREEZE_UP_URL: ${DOTDASH_CANARY_PARAM_FREEZE_UP_URL:-https://speed.cloudflare.com/__up}
+      BURST_CHECK: ${DOTDASH_CANARY_PARAM_BURST_CHECK:-true}
+    volumes:
+      - ${DOTDASH_CANARY_RELEASE_DIR:?set by morzer}/tasks:/task:ro
+      - probe:/probe
+      - type: image
+        source: ${DOTDASH_CANARY_IMAGE_XRAY:?set by morzer}
+        target: /opt/xray
+        image:
+          subpath: usr/local/bin
+      # busybox has no CA certificates; the healthcheck needs them for https.
+      - type: image
+        source: ${DOTDASH_CANARY_IMAGE_XRAY:?set by morzer}
+        target: /etc/ssl/certs
+        image:
+          subpath: etc/ssl/certs
+    secrets: [targets]
+
   # One-shot behind a profile, started only by `morzer task run measure` or
   # `facts`. On the project's network it reaches each probe inbound, which is
   # why those listen beyond loopback; nothing outside the project can. It
-  # reads the targets secret too, for each check's port.
+  # reads the targets secret too, for each check's port, and facts the probe
+  # volume.
   measure:
     image: ${DOTDASH_CANARY_IMAGE_BUSYBOX:?set by morzer}
     restart: "no"
@@ -64,15 +115,11 @@ services:
     environment:
       PROBE_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
       DOWNLOAD_URL: ${DOTDASH_CANARY_PARAM_DOWNLOAD_URL:-https://speed.cloudflare.com/__down?bytes=1000000}
-      # An IPv6-only address facts fetches through each transport; none for none.
-      IPV6_URL: ${DOTDASH_CANARY_PARAM_IPV6_URL:-none}
-      # The facts task's checks without dotdash.
-      CONTROL_URL: ${DOTDASH_CANARY_PARAM_CONTROL_URL:-none}
-      FREEZE_URL: ${DOTDASH_CANARY_PARAM_FREEZE_URL:-https://speed.cloudflare.com/__down?bytes=65536}
-      FREEZE_UP_URL: ${DOTDASH_CANARY_PARAM_FREEZE_UP_URL:-https://speed.cloudflare.com/__up}
-      BURST_CHECK: ${DOTDASH_CANARY_PARAM_BURST_CHECK:-true}
+      # For how long facts takes a reading as current.
+      CHECK_INTERVAL: ${DOTDASH_CANARY_PARAM_CHECK_INTERVAL:-60}
     volumes:
       - ${DOTDASH_CANARY_RELEASE_DIR:?set by morzer}/tasks:/task:ro
+      - probe:/probe:ro
       - type: image
         source: ${DOTDASH_CANARY_IMAGE_XRAY:?set by morzer}
         target: /opt/xray
@@ -84,11 +131,15 @@ services:
         target: /etc/ssl/certs
         image:
           subpath: etc/ssl/certs
-    # Where facts keeps each target's reading until its burst, after all of
-    # theirs.
-    tmpfs:
-      - /tmp:uid=65532,gid=65532,mode=0700,size=1m
     secrets: [targets]
+
+volumes:
+  # The probe's latest readings: in memory, never on disk, as each names a
+  # target's checks, and empty at every start, as nothing else keeps it
+  # mounted. A backup stops the probe first (the volume is cold), which
+  # unmounts it, so it captures it empty.
+  probe:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=65532,gid=65532,mode=0700"}
 
 secrets:
   targets: {file: "${DOTDASH_CANARY_SECRETS_DIR:?set by morzer}/targets"}
