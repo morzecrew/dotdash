@@ -35,6 +35,9 @@ services:
     mem_limit: 1g
     tmpfs:
       - /tmp:mode=1777,size=64m
+    # The proxy secret, as DOTDASH_MANAGER_PROXY, from morzer's env file; on a
+    # laptop, a file of your own named by DOTDASH_MANAGER_ENV_FILE_MANAGER.
+    env_file: ${DOTDASH_MANAGER_ENV_FILE_MANAGER:-/dev/null}
     volumes:
       - data:/data
     logging:

@@ -113,6 +113,29 @@ uv run dotdash-manager serve --data ./data      # http://localhost:8470
 `npm run dev` in `web/` serves the UI with live reload on a port of its own,
 passing `/api` on to the service.
 
+### Through a proxy
+
+Every request the manager makes, to the bucket, to Telegram and to acme-dns,
+can leave through a proxy instead of its own address, so the bucket's log
+names the proxy's: `http://`, `socks5://` or `socks5h://`, with a login
+before `@` or none. Nothing then goes directly, and its own loopback stays
+its own.
+
+```sh
+# on a server or VM, the bundle (morzer 0.20 or later)
+sudo morzer secret set proxy <<'END'
+socks5h://user:pass@203.0.113.9:1080
+END
+# on a laptop, Compose: a file of your own
+echo 'DOTDASH_MANAGER_PROXY=socks5h://user:pass@203.0.113.9:1080' > proxy.env
+DOTDASH_MANAGER_ENV_FILE_MANAGER=$PWD/proxy.env docker compose -f bundles/manager/compose/compose.yaml up -d
+# for development
+uv run dotdash-manager serve --data ./data --proxy socks5h://…
+```
+
+A proxy that doesn't answer fails the manager's reads and publishes, which
+Apply and the machines' page then say, rather than sending them directly.
+
 ## First run
 
 The first start prints a one-time setup code to the log, as Jupyter does with
