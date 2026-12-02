@@ -60,11 +60,14 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
         assert c.get("/api/status").json()["state"] == "locked" and c.app.state.vault.code is None
         assert c.get("/api/network").status_code == 503
         assert c.post("/api/setup", json={"code": "x", "passphrase": PASS}).headers["x-error-code"] == "manager.set_up"
-        r = c.post("/api/unlock", json={"passphrase": PASS + "!"})
-        assert r.status_code == 401 and r.headers["x-error-code"] == "manager.passphrase"
-        # The back-off holds even the right passphrase off.
+        for _ in range(5):
+            r = c.post("/api/unlock", json={"passphrase": PASS + "!"})
+            assert r.status_code == 401 and r.headers["x-error-code"] == "manager.passphrase"
+        # The limit holds even the right passphrase off, from that source alone.
         r = c.post("/api/unlock", json={"passphrase": PASS})
         assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+        other = TestClient(c.app, base_url=str(c.base_url), headers=dict(c.headers), client=("192.0.2.7", 1))
+        assert other.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"
 
     with started(tmp_path) as c:
         assert c.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"

@@ -24,7 +24,6 @@ import binascii
 import hmac
 import os
 import secrets
-import time
 from pathlib import Path
 from typing import Literal
 
@@ -40,8 +39,6 @@ from ..core.roster import _say
 from .aggregate import Aggregate
 
 State = Literal["setup", "locked", "unlocked"]
-# A wrong passphrase waits 1 s before the next try, then 2 s, 4 s and so on, up to this.
-BACKOFF_CAP = 60
 
 
 class Vault:
@@ -56,9 +53,9 @@ class Vault:
         # results, publishes. Reads take no lock.
         self.changes = asyncio.Lock()
         self.code = secrets.token_urlsafe(16) if self.state == "setup" else None
-        # Setup and unlock one at a time: each costs an Argon2id of 256 MiB.
+        # Setup, unlock and every check of the passphrase one at a time: each
+        # costs an Argon2id of 256 MiB. Their callers limit tries (api.auth).
         self._busy = asyncio.Lock()
-        self._fails, self._not_before = 0, 0.0
 
     @property
     def state(self) -> State:
@@ -111,17 +108,7 @@ class Vault:
         async with self._busy:
             if self.state != "locked":
                 raise exc.conflict(f"Nothing to unlock: the manager is {self.state}", code=f"manager.{self.state}")
-            if (wait := self._not_before - time.monotonic()) > 0:
-                raise exc.throttled("Too many wrong passphrases: wait before the next", code="manager.backoff",
-                                    details={"retry_after": wait})
-            try:
-                keys = await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase)
-            except CoreException as e:
-                if e.code == WRONG_PASSPHRASE:
-                    self._fails += 1
-                    self._not_before = time.monotonic() + min(2 ** (self._fails - 1), BACKOFF_CAP)
-                raise
-            self._fails = 0
+            keys = await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase)
             self.kms.unlock(keys)
             if self.next.exists():  # a passphrase change cut short
                 try:

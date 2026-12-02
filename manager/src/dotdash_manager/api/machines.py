@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from .. import Refused
 from ..app import draft, tickets, views
-from .auth import require_recent_auth
+from .auth import client, origin_of, require_recent_auth
 from .network import edit, network_of
 
 router = APIRouter(prefix="/api")
@@ -152,7 +152,7 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
         "objects in the bucket"]
     token, ttl = request.app.state.tickets.issue(name, body.action, kind, script,
                                                  {k: fields[k] for k in ("group", "watches", "credentials", "version")})
-    url = f"http://{request.headers['host']}/api/t/{token}"
+    url = f"{origin_of(request)}/api/t/{token}"
     return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
                               f"curl -sS --fail-with-body --data-binary @- {url}",
                       url=url, ref=tickets.ref(token), expires_at=int(time.time() + ttl), warnings=warnings)
@@ -185,7 +185,7 @@ async def cancel_ticket(ref: str, request: Request) -> None:
 async def ticket_script(ticket: str, request: Request) -> str:
     """A ticket's script, once, for curl to pipe to ssh. No session: the
     ticket is the credential."""
-    return request.app.state.tickets.script(ticket)
+    return request.app.state.tickets.script(ticket, client(request))
 
 
 @router.post("/t/{ticket}", response_class=PlainTextResponse)
@@ -195,7 +195,7 @@ async def ticket_result(ticket: str, request: Request, background: BackgroundTas
     Answers for the terminal. No session: the ticket is the credential, and
     it is spent here, whatever the output says."""
     store = request.app.state.tickets
-    t = store.result(ticket)
+    t = store.result(ticket, client(request))
     output = bytearray()
     async for chunk in request.stream():
         output += chunk

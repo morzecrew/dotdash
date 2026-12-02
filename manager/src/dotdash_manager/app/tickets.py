@@ -10,8 +10,9 @@ by a signed-in session for one machine and one action. It lets the script be
 fetched once, within TTL of being made, and the script's output be posted
 once, within RUN of the fetch (an install pulls images); nothing else. Only a
 digest of it is kept, compared in constant time. Tickets live in memory, so
-they die with the process. A wrong, spent or expired ticket counts against a
-limit of FAILS in WINDOW seconds, after which every ticket request waits.
+they die with the process. A wrong, spent or expired ticket counts against its
+source's limit of FAILS in WINDOW seconds (app.throttle), after which that
+source's ticket requests wait; nobody else's do.
 
 The session that made a ticket follows it by its ref, the head of that digest,
 which opens nothing: open, running (fetched, its output not in yet), done,
@@ -23,7 +24,6 @@ import hmac
 import re
 import secrets
 import time
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -33,6 +33,7 @@ from .. import Refused
 from ..core import join, takeover
 from . import apply, draft
 from .aggregate import Aggregate, Reported
+from .throttle import Throttle
 
 TTL = 600
 RUN = 1800
@@ -72,7 +73,7 @@ class Tickets:
     def __init__(self, clock: Callable[[], float] = time.monotonic):
         self.clock = clock
         self.open: dict[bytes, Ticket] = {}
-        self.fails: deque[float] = deque()
+        self.fails = Throttle(FAILS, WINDOW, clock)
         # How each spent ticket ended, by ref, kept RUN seconds for its dialog:
         # (done, failed or cancelled, what its result said, when).
         self.ended: dict[str, tuple[str, str | None, float]] = {}
@@ -109,39 +110,36 @@ class Tickets:
         """How a spent ticket's result went, for its dialog."""
         self.ended[t.ref] = ("done" if ok else "failed", said, self.clock())
 
-    def _find(self, token: str) -> tuple[bytes, Ticket]:
-        now = self.clock()
-        while self.fails and self.fails[0] < now - WINDOW:
-            self.fails.popleft()
-        if len(self.fails) >= FAILS:
+    def _find(self, token: str, source: str) -> tuple[bytes, Ticket]:
+        if wait := self.fails.wait(source):
             raise exc.throttled("Too many wrong tickets: wait a minute", code="manager.backoff",
-                                details={"retry_after": self.fails[0] + WINDOW - now})
+                                details={"retry_after": wait})
         digest, found = _digest(token), None
         for d, t in self.open.items():
             if hmac.compare_digest(d, digest):
                 found = d, t
         if found is None:
-            raise self._fail()
+            raise self._fail(source)
         return found
 
-    def _fail(self) -> Exception:
-        self.fails.append(self.clock())
+    def _fail(self, source: str) -> Exception:
+        self.fails.fail(source)
         return exc.not_found("No such ticket, or it is spent or expired: make a new one", code="manager.ticket")
 
-    def script(self, token: str) -> str:
+    def script(self, token: str, source: str) -> str:
         """The ticket's script, fetched once."""
-        _, t = self._find(token)
+        _, t = self._find(token, source)
         if t.fetched is not None or self.clock() > t.made + TTL:
-            raise self._fail()
+            raise self._fail(source)
         script, t.script, t.fetched = t.script, None, self.clock()
         return script
 
-    def result(self, token: str) -> Ticket:
+    def result(self, token: str, source: str) -> Ticket:
         """The ticket, spent, for its one result post."""
-        d, t = self._find(token)
+        d, t = self._find(token, source)
         del self.open[d]
         if t.fetched is None or self.clock() > t.fetched + RUN:
-            raise self._fail()
+            raise self._fail(source)
         return t
 
 
