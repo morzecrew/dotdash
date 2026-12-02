@@ -1,0 +1,3 @@
+# No front: what morzer.yaml includes while the domain parameter is empty, in
+# place of front-on.yaml. The service answers on localhost:8470 alone.
+services: {}

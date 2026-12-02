@@ -1,0 +1,56 @@
+# The front, Caddy, which morzer.yaml includes while the domain parameter is
+# set: HTTPS at https://<domain> on https_port, passed on to the service on
+# 127.0.0.1:8470 (caddy/Caddyfile). On the host's network, as the service is,
+# which binds the host's loopback alone.
+services:
+  caddy:
+    image: ${DOTDASH_MANAGER_IMAGE_CADDY:?set by morzer}
+    restart: unless-stopped
+    network_mode: host
+    user: "65532:65532"
+    read_only: true
+    # The host's network takes no sysctl, so a port below 1024 needs the
+    # capability: the image's caddy holds it as a file capability, which
+    # no-new-privileges would drop at its exec for a user other than root.
+    # Nothing in the image is setuid or setgid, so that option has nothing
+    # else to stop.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 256
+    mem_limit: 256m
+    environment:
+      DOMAIN: ${DOTDASH_MANAGER_PARAM_DOMAIN:?set the domain parameter}
+      CERT_ISSUER: ${DOTDASH_MANAGER_PARAM_CERT_ISSUER:-acme}
+      HTTPS_PORT: ${DOTDASH_MANAGER_PARAM_HTTPS_PORT:-443}
+      # No Multipath TCP on its ports, as the server's Caddy.
+      GODEBUG: multipathtcp=0
+    # CERT_WILDCARD and ALLOW (templates/caddy.env.tmpl).
+    env_file: /etc/dotdash-manager/caddy.env
+    volumes:
+      - type: bind
+        source: ${DOTDASH_MANAGER_RELEASE_DIR:?set by morzer}/caddy
+        target: /etc/caddy
+        read_only: true
+        bind: {create_host_path: false}
+      # The ACME account and certificates. The image's /data/caddy is mode
+      # 1777, and a fresh volume copies it, so uid 65532 can write there.
+      - caddy_data:/data
+    tmpfs:
+      - /config:uid=65532,gid=65532,mode=0700,size=8m
+    secrets: [acme_dns]
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8471/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  caddy_data: {}
+
+secrets:
+  acme_dns:
+    file: ${DOTDASH_MANAGER_SECRETS_DIR:?set by morzer}/acme_dns
