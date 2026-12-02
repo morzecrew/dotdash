@@ -85,7 +85,7 @@ images:
   manager: ghcr.io/morzecrew/dotdash/images/manager:0.24.0@sha256:e0440cc72e1c00cf0156de3f97e4a3ef86c315ac4234afbe0d75db521518d026
   # The front's, under a domain: the server bundle's Caddy, with the acme-dns
   # DNS module for cert_issuer=acme-dns.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:5a00ca6b41043d04525ed94f4128227b873758331186695bd8ee1137f52b8f09
 
 # Rendered whatever the domain; Compose reads them as env files (morzer.yaml,
 # front-on.yaml), so a change re-creates the service that reads one, never
