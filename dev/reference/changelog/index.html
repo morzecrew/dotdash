@@ -4825,6 +4825,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>The manager bundle serves the manager at a name of yours over HTTPS, through a Caddy front of its own, once <code>domain</code> is set: <code>cert_issuer=acme-dns</code> takes a wildcard over the name's parent, which keeps the name out of the certificate logs, and <code>allow</code> lists the addresses it answers, closing the connection on any other. With <code>domain</code> empty, as by default, nothing runs beyond the service on loopback.</p>
 </li>
+<li>
+<p>A relay that syncs through its tunnel reads the sync hint through it as well, from a DNS over HTTPS resolver you give on the Sync hint card, so its local resolver sees no lookup. Take it over again to apply it; it needs morzer 0.21.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>

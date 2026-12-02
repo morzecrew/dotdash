@@ -3293,6 +3293,12 @@ Take over again for one joined before.</p>
   machines get them at their hourly listing. Its card says why.</li>
 <li><strong>Who sees the lookups:</strong> the resolvers machines use, a lookup a minute
   each, of one name in your acme-dns zone.</li>
+<li><strong>A relay that syncs through its tunnel</strong> reads the name through it too
+  once you give a <strong>DNS over HTTPS resolver</strong> on the same card (an
+  <code>https://</code> URL): its local resolver then sees no lookup, and the resolver
+  sees its servers' exits, as the bucket does. Empty, it asks its local
+  resolver. Take each such relay over again to apply it; morzer 0.21 on
+  the relay.</li>
 </ul>
 <h2 id="burnt-relays">Burnt relays<a class="headerlink" href="#burnt-relays" title="Permanent link">&para;</a></h2>
 <p>Before every fleet publish, each minute, each canary reports whether each
