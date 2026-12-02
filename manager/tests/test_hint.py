@@ -82,7 +82,7 @@ def test_the_hint_is_set_shown_without_its_credential_tested_and_cleared(tmp_pat
     url, got, _ = acme_dns
     with started(tmp_path) as c:
         signed_up(c)
-        assert c.get("/api/network/hint").json() == {"name": None, "server_url": None, "last": None}
+        assert c.get("/api/network/hint").json() == {"name": None, "server_url": None, "last": None, "resolver": None}
         assert c.post("/api/network/hint/test").headers["x-error-code"] == "manager.no_hint"
         r = c.put("/api/network/hint", json={"account": "{}"})
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid")
@@ -91,6 +91,12 @@ def test_the_hint_is_set_shown_without_its_credential_tested_and_cleared(tmp_pat
         r = c.post("/api/network/hint/test")
         assert r.json()["ok"] and len(got) == 1
         assert c.get("/api/network/hint").json()["last"]["ok"]
+        for bad in ("http://dns.example/dns-query", "https://u:p@dns.example/q", "https://dns.example/q?name=x",
+                    "https://dns.example/q#f"):
+            assert c.put("/api/network/hint/resolver", json={"resolver": bad}).status_code == 422, bad
+        r = c.put("/api/network/hint/resolver", json={"resolver": "https://dns.example/dns-query"})
+        assert r.json()["resolver"] == "https://dns.example/dns-query"
+        assert c.put("/api/network/hint/resolver", json={"resolver": None}).json()["resolver"] is None
         assert c.delete("/api/network/hint").status_code == 204
         assert c.get("/api/network/hint").json()["name"] is None
 
@@ -114,3 +120,28 @@ def test_a_round_that_sent_a_document_changes_the_hint_and_one_that_sent_none_do
         o._observe, o.nudge = _observe, nudge
         asyncio.run(o.observe())
     assert nudged == [1]
+
+
+def test_a_relay_syncing_through_its_tunnel_reads_the_hint_through_it(tmp_path):
+    """With sync.proxy set, the resolver is set beside it, on its own line, so
+    a morzer before 0.21 refusing it keeps the tunnel; without a resolver, or
+    when the tunnel doesn't answer, or off, the local resolver again."""
+    run = lambda s: subprocess.run(["sh"], input=s, capture_output=True, text=True,
+                                   env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    doh, p, t = "https://dns.example/dns-query", join.TUNNEL, "s3://b/net/backups/r1"
+    at = {"site": "site.example", "entry_host": "203.0.113.7", "hint": LINE["fulldomain"]}
+    stand_in(tmp_path, refuse="config set sync.hint_resolver")
+    r = run(make(tunnel="on", resolver=doh, **at))
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert f"config set sync.proxy={p}" in calls and f"config set sync.hint_resolver={doh}" in calls
+    assert "through the local resolver" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+    for kw, why in [({"tunnel": "on"}, "no resolver"), ({"tunnel": "off"}, "off")]:
+        (tmp_path / "calls").unlink()
+        stand_in(tmp_path, proxy=p)
+        run(make(**kw, **at))
+        assert "config unset sync.hint_resolver" in (tmp_path / "calls").read_text(), why
+    (tmp_path / "calls").unlink()
+    stand_in(tmp_path, refuse=f"backup target add {t} --proxy")
+    run(make(tunnel="on", resolver=doh, **at))
+    assert "sync.hint_resolver" not in (tmp_path / "calls").read_text(), "direct, so the local resolver stays"
+    assert "hint_resolver" not in make(resolver=doh, **at), "not a relay through its tunnel"

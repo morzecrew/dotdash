@@ -88,6 +88,8 @@ class Copy(Model):
 # A Telegram bot's token, as BotFather gives it, and a chat: its id, or @<name> of a public one.
 TOKEN = r"^[0-9]{1,20}:[A-Za-z0-9_-]{20,128}$"
 CHAT = r"^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$"
+# A DNS over HTTPS resolver, as morzer's sync.hint_resolver takes one.
+RESOLVER = r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
 
 
 class Hint(Model):
@@ -136,6 +138,10 @@ class Settings(Model):
     # The sync hint's registration (app.hint): None, no hint, and machines
     # fetch on their own interval.
     hint: Hint | None = None
+    # The DNS over HTTPS resolver a relay syncing through its tunnel reads
+    # the hint from, through the tunnel (morzer's sync.hint_resolver): an
+    # https URL with no login, query or fragment. None: the local resolver.
+    hint_resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None = None
 
 
 class Kept(Model):

@@ -154,10 +154,12 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     mirror = net.settings.mirror, net.settings.mirror_credentials
     # The name machines read for the sync hint, where the manager keeps one.
     hint = net.settings.hint and net.settings.hint.fulldomain
+    # The resolver a relay syncing through its tunnel reads the hint from, through it.
+    resolver = hint and net.settings.hint_resolver
     tunnel = tunnel_state(net, name) if kind == "relay" else None
     if action == "takeover":
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror, hint=hint, tunnel=tunnel)
+                             *mirror, hint=hint, tunnel=tunnel, resolver=resolver)
     if action == "release":
         return join.release(name, kind)
     if action == "update":
@@ -173,7 +175,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
-                       *mirror, hint=hint, tunnel=tunnel)
+                       *mirror, hint=hint, tunnel=tunnel, resolver=resolver)
 
 
 def tunnel_state(net: Aggregate, name: str) -> str:

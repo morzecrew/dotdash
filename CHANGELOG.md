@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager bundle serves the manager at a name of yours over HTTPS, through a Caddy front of its own, once `domain` is set: `cert_issuer=acme-dns` takes a wildcard over the name's parent, which keeps the name out of the certificate logs, and `allow` lists the addresses it answers, closing the connection on any other. With `domain` empty, as by default, nothing runs beyond the service on loopback.
 
+- A relay that syncs through its tunnel reads the sync hint through it as well, from a DNS over HTTPS resolver you give on the Sync hint card, so its local resolver sees no lookup. Take it over again to apply it; it needs morzer 0.21.
+
 ### Changed
 
 - A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
