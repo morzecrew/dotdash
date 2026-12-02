@@ -1,12 +1,12 @@
 """The network's routes: the bucket and the authority, the machines and their
 health, the topology, the draft's settings, groups, devices and pools, a
 device's links, Apply and Publish, a round of observing on demand, the
-snapshots, the mirror and the recovery kit.
+snapshots, the mirror, Telegram alerts and the recovery kit.
 
 The Guard answers 503 for them until the manager is unlocked, and each needs a
 session (api.auth). Showing a device's links, publishing, making a recovery
-kit and changing the bucket, the mirror or the authority also need a sign-in
-in the last 10 minutes (require_recent_auth). Edits go to the draft, which
+kit and changing the bucket, the mirror, the alerts or the authority also need
+a sign-in in the last 10 minutes (require_recent_auth). Edits go to the draft, which
 nothing renders out until Publish.
 """
 
@@ -21,15 +21,16 @@ from forze.base.exceptions import exc
 from pydantic import BaseModel, Field, model_validator
 
 from .. import Refused
-from ..adapters import age
+from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.morzer import Authority
 from ..app import apply, draft, hint, views
-from ..app.aggregate import Aggregate
+from ..app.aggregate import CHAT, TOKEN, Aggregate
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome
+from ..app.observe import when
 from .auth import require_recent_auth
 
 router = APIRouter(prefix="/api")
@@ -459,6 +460,61 @@ async def check_mirror(request: Request) -> BucketTest:
     return BucketTest(ok=ok, said=said)
 
 
+class AlertsView(BaseModel):
+    # The chat alerts go to, and whether the bot's token is set: never shown.
+    # Alerts go out with both.
+    chat: str | None
+    token: bool
+    # The last alert sent, and the last that failed since, until a restart.
+    sent: Outcome | None
+    failed: Outcome | None
+
+
+class Alerts(BaseModel):
+    # A chat id, or @<name> of a public chat; null clears it.
+    chat: Annotated[str, Field(pattern=CHAT)] | None
+    # The bot's token: unset keeps the one set before, "" drops it, which
+    # turns alerts off. Never shown.
+    token: Annotated[str, Field(pattern=f"^$|{TOKEN}")] | None = None
+
+
+def alerts_view(request: Request) -> AlertsView:
+    s, observer = network_of(request).settings, request.app.state.observer
+    return AlertsView(chat=s.telegram_chat, token=s.telegram_token is not None, sent=observer.alert_sent,
+                      failed=observer.alert_failed)
+
+
+@router.get("/alerts")
+def get_alerts(request: Request) -> AlertsView:
+    return alerts_view(request)
+
+
+@router.put("/alerts", dependencies=recent)
+async def set_alerts(body: Alerts, request: Request) -> AlertsView:
+    """The chat and the bot's token Telegram alerts go by."""
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        token = s.telegram_token if body.token is None else body.token or None
+        net.settings = s.model_copy(update={"telegram_chat": body.chat, "telegram_token": token})
+        return net.settings != s
+
+    await edit(request, change)
+    return alerts_view(request)
+
+
+@router.post("/alerts/test")
+async def check_alerts(request: Request) -> BucketTest:
+    """A test message to the chat, as alerts go."""
+    s = network_of(request).settings
+    if not (s.telegram_token and s.telegram_chat):
+        raise exc.conflict("No bot token and chat set up", code="manager.no_alerts")
+    observer = request.app.state.observer
+    try:
+        await observer.notify(s.telegram_token, s.telegram_chat,
+                              f"{when(int(observer.clock()))}\nA test: alerts reach this chat.")
+    except telegram.Failed as e:
+        return BucketTest(ok=False, said=str(e))
+    return BucketTest(ok=True, said="Sent: look in the chat")
 class HintView(BaseModel):
     """The sync hint: the name machines read, acme-dns's API, and how its
     last change went. Never its credential."""

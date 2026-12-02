@@ -562,6 +562,47 @@ A server's page shows each of its
 its last probe's time or down, and Topology how many of them are up. A
 backup line gone dead shows there before the first one fails.
 
+## Telegram alerts
+
+Opt-in: with a Telegram bot's token and a chat set, under Settings, Alerts,
+each observe round ends with one message saying what changed since the last
+one, a line per change:
+
+- a relay or server burnt or back, a path off or on, a spare standing in or
+  waiting again;
+- a machine's own fleet row gone stale or its services down, and up again;
+- a document a machine refused, and once it refuses none;
+- a canary whose own network lost the internet, or that gets through to none
+  of its targets, and once it gets through again;
+- a site's certificate with under 14 days left, run out, or renewed.
+
+Each change is sent once, not every round while it lasts. An item alerted
+waits 30 minutes before its next alert, so one that flaps back meanwhile
+sends nothing. What was sent is kept in the sealed store, so a restart sends
+nothing again, and a round that can't read a machine's row or facts changes
+nothing of it. A message Telegram refuses or doesn't answer is logged and
+shown under Settings, Alerts, and the next round sends what still differs.
+The manager sends only while it runs unlocked: with the laptop off, nothing
+comes.
+
+Telegram's servers read every message. Each line names a machine as the
+roster does, its kind and a verdict word, such as `relay r1: burnt`: never an
+address, a domain, a key or an id. A CDN in front of a relay is "a CDN".
+
+To set it up:
+
+1. In Telegram, message `@BotFather`, send `/newbot` and follow it: it
+   answers with the bot's token, `123456:ABC…`.
+2. Send your bot a message, or add it to a group, or make it an admin of a
+   channel, then open `https://api.telegram.org/bot<token>/getUpdates` in a
+   browser and read `chat.id` (a group's or channel's starts with `-100`). A
+   public channel may be given as `@name` instead.
+3. Paste both under Settings, Alerts, save, and press **Test**: the chat gets
+   a test message, or the card says why it didn't.
+
+The token is write-only, as the mirror's credential: no read shows it again.
+Dropping it turns alerts off.
+
 ## Backups and the recovery kit
 
 - **Snapshots** of the sealed store are taken after every publish and daily,

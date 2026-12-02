@@ -7,6 +7,7 @@ const TABS = [
     {to: '/settings/network', label: en.settings.network},
     {to: '/settings/login', label: en.settings.login},
     {to: '/settings/backups', label: en.settings.backups},
+    {to: '/settings/alerts', label: en.settings.alerts},
 ] as const
 
 /** Settings, a tab each, each tab its own address: Apply links straight to the recovery kit. */
