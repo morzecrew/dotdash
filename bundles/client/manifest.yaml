@@ -151,7 +151,7 @@ images:
   # (killswitch/killswitch.sh): iproute2's ip and nft in an Alpine shell,
   # which the OpenVPN image carries; busybox's ip has no
   # suppress_prefixlength and no oif rules.
-  killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:f8cd81dfa9346d2257b2113dbfe68e9ebeb94ca83de787efe93f017a095e11cf
+  killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:9c3bb5bec675e6ed3a8911dfbd6ec94935a0aa65f0f24a00eeeb7a654e90fe0b
   # The proxy-config task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:1f4432ff6714b2bc343cae9a11809c8fab35a92c20d4ab17de2f29f8862cf0da
