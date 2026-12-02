@@ -33,27 +33,27 @@ def test_a_ticket_is_fetched_once_then_posted_once_each_in_time():
     token, ttl = t.issue("a1", "takeover", "server", "SCRIPT", {})
     assert ttl == TTL and len(token) == 22 and PATH.fullmatch(f"/api/t/{token}") and PATH.fullmatch(f"/api/t/{token}/script")
     with pytest.raises(CoreException) as e:
-        t.result(token)
+        t.result(token, "a")
     assert code(e) == "manager.ticket", "posted before its script was fetched: spent"
     with pytest.raises(CoreException):
-        t.script(token)
+        t.script(token, "a")
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
     now[0] += TTL + 1
     with pytest.raises(CoreException):
-        t.script(token)
+        t.script(token, "a")
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
-    assert t.script(token) == "SCRIPT" and t.open[next(iter(t.open))].script is None, "the script is kept no longer"
+    assert t.script(token, "a") == "SCRIPT" and t.open[next(iter(t.open))].script is None, "the script is kept no longer"
     with pytest.raises(CoreException):
-        t.script(token)
+        t.script(token, "a")
     now[0] += RUN + 1
     with pytest.raises(CoreException):
-        t.result(token)
+        t.result(token, "a")
     token, _ = t.issue("r1", "install", "relay", "S", {"credentials": "c"})
-    t.script(token)
-    got = t.result(token)
+    t.script(token, "a")
+    got = t.result(token, "a")
     assert (got.machine, got.action, got.kind, got.fields) == ("r1", "install", "relay", {"credentials": "c"})
     with pytest.raises(CoreException):
-        t.result(token)
+        t.result(token, "a")
     assert t.open == {}
 
 
@@ -63,9 +63,9 @@ def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
     r = ref(token)
     assert len(r) == 16 and r not in token and t.status(r) == ("open", None)
-    t.script(token)
+    t.script(token, "a")
     assert t.status(r) == ("running", None), "fetched: the manager hears of it at its post"
-    t.end(t.result(token), False, "a1's script stopped before its last line")
+    t.end(t.result(token, "a"), False, "a1's script stopped before its last line")
     assert t.status(r) == ("failed", "a1's script stopped before its last line")
     t.cancel(r)
     assert t.status(r)[0] == "failed", "an ended ticket stays as it ended"
@@ -74,12 +74,12 @@ def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
     t.cancel(r := ref(token))
     assert t.status(r) == ("cancelled", None) and t.open == {}
     with pytest.raises(CoreException):
-        t.script(token)
+        t.script(token, "a")
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
-    t.script(token)
+    t.script(token, "a")
     t.cancel(ref(token))
     with pytest.raises(CoreException):
-        t.result(token)
+        t.result(token, "a")
 
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
     now[0] += TTL + 1
@@ -111,18 +111,21 @@ def test_a_canary_waits_until_its_targets_have_applied_a_document_naming_it():
     assert unready(o, roster, docs, {"parameters": {"dotdash_server": "a.example"}}) is None, "a canary from before targets"
 
 
-def test_wrong_tickets_make_every_ticket_wait():
+def test_wrong_tickets_make_their_source_wait_and_no_other():
     now = [0.0]
     t = Tickets(clock=lambda: now[0])
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
     for _ in range(FAILS):
         with pytest.raises(CoreException):
-            t.script("x" * 22)
+            t.script("x" * 22, "a")
     with pytest.raises(CoreException) as e:
-        t.script(token)
+        t.script(token, "a")
     assert code(e) == "manager.backoff" and e.value.details["retry_after"] > 0
+    assert t.script(token, "b") == "SCRIPT", "a stranger's wrong tickets hold nobody else off"
     now[0] += WINDOW + 1
-    assert t.script(token) == "SCRIPT"
+    with pytest.raises(CoreException) as e:
+        t.script(token, "a")
+    assert code(e) == "manager.ticket", "past the window: a again, and the ticket spent"
 
 
 def ready(c: TestClient, tmp_path, credentials: str | None = None) -> None:

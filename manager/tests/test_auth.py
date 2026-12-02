@@ -376,8 +376,8 @@ def test_the_code_from_the_log_and_the_passphrase_reset_every_factor_and_session
 
         assert c.post("/api/auth/recovery/start").status_code == 202
         code = capsys.readouterr().err.split()[-1]
-        r = c.post("/api/auth/recovery/start")
-        assert r.status_code == 429 and r.headers["x-error-code"] == "manager.backoff"
+        assert c.post("/api/auth/recovery/start").status_code == 202
+        assert capsys.readouterr().err == "", "printed at most once a minute"
 
         def finish(code, passphrase=PASS):
             return c.post("/api/auth/recovery/finish", json={"code": code, "passphrase": passphrase})
@@ -385,9 +385,8 @@ def test_the_code_from_the_log_and_the_passphrase_reset_every_factor_and_session
         refused(finish("guess"))
         refused(finish(code, PASS + "!"))
         now[0] += 60
-        assert c.post("/api/auth/recovery/start").status_code == 202, "a new code replaces the last"
-        refused(finish(code))
-        code = capsys.readouterr().err.split()[-1]
+        assert c.post("/api/auth/recovery/start").status_code == 202
+        assert capsys.readouterr().err.split()[-1] == code, "the live code again: a start never replaces it"
         assert finish(code).status_code == 200
         assert c.get("/api/auth/factors").json() == {"passkeys": [], "totp": False, "recovery_codes": 0}
         refused(finish(code))  # once

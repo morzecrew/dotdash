@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager answers at a name of yours beside `localhost:8470`, behind a TLS front: `--origin https://<name>` or `DOTDASH_MANAGER_ORIGIN`. Ticket one-liners then run from any machine. A passkey works at the name it was enrolled at; TOTP with the passphrase and the SSH tunnel work at both.
+
 - A canary checks its targets all the time, in a `probe` service: each path every minute, its freeze checks and burst every 10, and each CDN, which bills what crosses it, hourly (`check_interval`, `freeze_interval`, `cdn_interval`). `facts` answers in seconds with each target's latest reading and when it began.
 
 - A sync hint: the manager changes a name in your acme-dns zone after each publish that sent a document, and machines with morzer 0.21 read it each minute, fetching only when it changed, plus hourly. Documents still arrive within about a minute and a half, and the bucket sees a request per machine per hour.
@@ -48,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A ticket's script on a machine that had morzer but not sops, age or Docker ran `morzer init` anyway, which failed at the recovery recipient. It now runs `bootstrap.sh` first, as it does without morzer.
 
 - After a failed install, the next ticket took the leftover directories for an installation, skipped `morzer init`, and failed at its first secret. It now asks morzer whether the product is installed.
+
+### Security
+
+- A stranger who reaches the manager can no longer lock you out. Failed sign-ins, unlocks, recovery codes and tickets lock only the address they come from (an IPv6 /64). Starting a recovery prints the live code again instead of replacing it, and passkey sign-ins others start push nobody's out.
+
+- A TOTP or recovery code is checked before the passphrase, so a guess without a valid code costs the manager no Argon2id. Bodies sent before a session are capped at 64 KiB (a restore during setup at 32 MiB), at most 256 requests run at once, and `/openapi.json` is no longer served.
 
 ## [0.24.0] - 2026-12-01
 

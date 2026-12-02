@@ -7,10 +7,15 @@ recovery codes). The methods are named as those issues name them, so moving to
 forze's own is wiring. There is one operator, so they take no identity.
 
 - Passkeys: py_webauthn verifies each ceremony, with user verification
-  required, attestation none and the RP id localhost. A ceremony's challenge
-  stays here, works once, is bound to its kind and lasts 5 minutes. A sign
-  counter that doesn't move forward is refused (0 stays allowed: synced
-  passkeys always report it).
+  required, attestation none and the RP id of the origin it came to:
+  localhost, or the name the service is served under (api.app), so a passkey
+  works at the name it was enrolled at alone. A ceremony works once, is bound
+  to its kind and lasts 5 minutes. It is kept by the browser, not here: its
+  challenge (or a TOTP enrolment's secret), its kind and its expiry, signed
+  with a key of the process's own, so starting ceremonies costs the service no
+  memory however many are started. Only those answered are kept, until they
+  expire, so each works once. A sign counter that doesn't move forward is
+  refused (0 stays allowed: synced passkeys always report it).
 - TOTP: RFC 6238 over HMAC-SHA-1, 6 digits, 30 s steps, ±1 step. The last step
   accepted is kept, so a code works once, and no earlier code works after it.
 - Recovery codes: ten, of 80 random bits each, each single use. They are kept as
@@ -24,12 +29,12 @@ import hmac
 import json
 import logging
 import os
-import secrets
 import struct
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from forze.base.exceptions import exc
 from pydantic import BaseModel, Field
@@ -57,7 +62,7 @@ from webauthn.helpers.structs import (
 if TYPE_CHECKING:
     from .aggregate import Aggregate
 
-RP_ID, RP_NAME, USER = "localhost", "dotdash-manager", "operator"
+RP_NAME, USER = "dotdash-manager", "operator"
 TTL = 300  # seconds a ceremony or a TOTP enrolment waits for its answer
 STEP, WINDOW, DIGITS = 30, 1, 6
 CODES = 10
@@ -113,11 +118,15 @@ class Factors(BaseModel):
     recovery_codes: list[str] = []  # SHA-256 digests
 
 
+def rp_id(origin: str) -> str:
+    return urlsplit(origin).hostname
+
+
 class Login:
-    def __init__(self, network: "Callable[[], Aggregate]", save: Callable[[], Awaitable[None]], origin: str) -> None:
-        self.network, self.save, self.origin = network, save, origin
-        # Ceremonies and TOTP enrolments waiting for their answer: id → (kind, challenge or secret, expiry).
-        self._pending: dict[str, tuple[str, Any, float]] = {}
+    def __init__(self, network: "Callable[[], Aggregate]", save: Callable[[], Awaitable[None]]) -> None:
+        self.network, self.save = network, save
+        self._key = os.urandom(32)  # signs ceremonies; they die with the process
+        self._spent: dict[str, float] = {}  # ceremonies answered, until they expire
         self.clock, self.wall = time.monotonic, time.time
 
     @property
@@ -135,23 +144,27 @@ class Login:
         if len(self.factors.passkeys) + (self.factors.totp is not None) <= 1:
             raise exc.conflict("That is the last login factor: enrol another first", code="manager.last_factor")
 
-    def _begin(self, kind: str, value: Any) -> str:
-        now = self.clock()
-        self._pending = {k: v for k, v in self._pending.items() if v[2] > now}
-        # ponytail: a cap, not a quota per caller; anything on the loopback can start ceremonies.
-        while len(self._pending) >= 64:
-            del self._pending[next(iter(self._pending))]
-        ceremony = secrets.token_urlsafe(16)
-        self._pending[ceremony] = (kind, value, now + TTL)
-        return ceremony
+    def _mac(self, body: str) -> str:
+        return bytes_to_base64url(hmac.digest(self._key, body.encode(), "sha256")[:16])
 
-    def _get(self, ceremony: str, kind: str) -> Any:
-        have, value, expires = self._pending.get(ceremony, (None, None, 0.0))
-        return value if have == kind and expires > self.clock() else None
+    def _begin(self, kind: str, value: bytes) -> str:
+        body = f"{kind}.{int(self.clock()) + TTL}.{bytes_to_base64url(value)}"
+        return f"{body}.{self._mac(body)}"
 
-    def _take(self, ceremony: str, kind: str) -> Any:
+    def _get(self, ceremony: str, kind: str) -> bytes | None:
+        body, _, mac = ceremony.rpartition(".")
+        if not hmac.compare_digest(mac.encode(), self._mac(body).encode()):
+            return None
+        have, expires, value = body.split(".")  # signed here: well formed
+        return base64url_to_bytes(value) if have == kind and int(expires) > self.clock() and ceremony not in self._spent \
+            else None
+
+    def _take(self, ceremony: str, kind: str) -> bytes | None:
         value = self._get(ceremony, kind)
-        self._pending.pop(ceremony, None)
+        if value is not None:
+            now = self.clock()
+            self._spent = {c: e for c, e in self._spent.items() if e > now}
+            self._spent[ceremony] = int(ceremony.split(".")[1])
         return value
 
     def _descriptors(self) -> list[PublicKeyCredentialDescriptor]:
@@ -161,22 +174,22 @@ class Login:
 
     # forze#986: WebAuthnCeremonyPort and WebAuthnVerifierPort.
 
-    def begin_registration(self) -> dict:
+    def begin_registration(self, origin: str) -> dict:
         options = generate_registration_options(
-            rp_id=RP_ID, rp_name=RP_NAME, user_name=USER, user_id=base64url_to_bytes(self.factors.user_handle),
+            rp_id=rp_id(origin), rp_name=RP_NAME, user_name=USER, user_id=base64url_to_bytes(self.factors.user_handle),
             timeout=TTL * 1000, exclude_credentials=self._descriptors(),
             authenticator_selection=AuthenticatorSelectionCriteria(
                 resident_key=ResidentKeyRequirement.PREFERRED, user_verification=UserVerificationRequirement.REQUIRED))
         return {"ceremony": self._begin("register", options.challenge), "options": json.loads(options_to_json(options))}
 
-    async def finish_registration(self, ceremony: str, response: dict, label: str) -> PasskeyInfo:
+    async def finish_registration(self, ceremony: str, response: dict, label: str, origin: str) -> PasskeyInfo:
         challenge = self._take(ceremony, "register")
         try:
             if challenge is None:
                 raise ValueError("no such ceremony, or it expired")
             credential = parse_registration_credential_json(response)
             verified = verify_registration_response(credential=credential, expected_challenge=challenge,
-                                                    expected_rp_id=RP_ID, expected_origin=self.origin,
+                                                    expected_rp_id=rp_id(origin), expected_origin=origin,
                                                     require_user_verification=True)
         except Exception as e:
             raise exc.validation(f"The passkey was not registered: {e}", code="manager.passkey") from None
@@ -191,12 +204,12 @@ class Login:
         await self._save()
         return passkey
 
-    def begin_login(self) -> dict:
-        options = generate_authentication_options(rp_id=RP_ID, timeout=TTL * 1000, allow_credentials=self._descriptors(),
+    def begin_login(self, origin: str) -> dict:
+        options = generate_authentication_options(rp_id=rp_id(origin), timeout=TTL * 1000, allow_credentials=self._descriptors(),
                                                   user_verification=UserVerificationRequirement.REQUIRED)
         return {"ceremony": self._begin("login", options.challenge), "options": json.loads(options_to_json(options))}
 
-    async def verify_webauthn(self, ceremony: str, response: dict) -> bool:
+    async def verify_webauthn(self, ceremony: str, response: dict, origin: str) -> bool:
         """Whether the assertion answers the ceremony with a registered passkey. Every
         refusal looks the same to the caller; the log says which it was."""
         challenge = self._take(ceremony, "login")
@@ -211,7 +224,7 @@ class Login:
             if handle and bytes_to_base64url(handle) != self.factors.user_handle:
                 raise ValueError("the user handle is not the operator's")
             verified = verify_authentication_response(
-                credential=credential, expected_challenge=challenge, expected_rp_id=RP_ID, expected_origin=self.origin,
+                credential=credential, expected_challenge=challenge, expected_rp_id=rp_id(origin), expected_origin=origin,
                 credential_public_key=base64url_to_bytes(passkey.public_key),
                 credential_current_sign_count=passkey.sign_count, require_user_verification=True)
         except Exception as e:
@@ -234,16 +247,16 @@ class Login:
     def begin_enrolment(self) -> dict:
         """The secret, shown this once, and its otpauth:// URI for a QR code."""
         secret = base64.b32encode(os.urandom(20)).decode()
-        return {"enrolment": self._begin("totp", secret), "secret": secret,
+        return {"enrolment": self._begin("totp", secret.encode()), "secret": secret,
                 "uri": f"otpauth://totp/{RP_NAME}:{USER}?secret={secret}&issuer={RP_NAME}"}
 
     async def confirm_enrolment(self, enrolment: str, code: str) -> None:
         """A code from the app confirms the enrolment, which replaces any TOTP before it."""
-        secret = self._get(enrolment, "totp")
+        secret = (self._get(enrolment, "totp") or b"").decode()
         step = secret and totp_step(secret, code, 0, self.wall())
         if not step:
             raise exc.validation("Wrong code, or the enrolment expired", code="manager.totp")
-        del self._pending[enrolment]
+        self._take(enrolment, "totp")
         self.factors.totp = Totp(secret=secret, last_step=step)
         await self._save()
 
@@ -253,6 +266,11 @@ class Login:
         self._refuse_last()
         self.factors.totp = None
         await self._save()
+
+    def peek_totp(self, code: str) -> bool:
+        """Whether code would pass verify_totp now, spending nothing."""
+        totp = self.factors.totp
+        return bool(totp and totp_step(totp.secret, code, totp.last_step, self.wall()))
 
     async def verify_totp(self, code: str) -> bool:
         totp = self.factors.totp
@@ -274,6 +292,11 @@ class Login:
         await self._save()
         return codes
 
+    def has_code(self, code: str) -> bool:
+        """Whether code is an unspent recovery code, spending nothing."""
+        digest = code_digest(code)
+        return bool([d for d in self.factors.recovery_codes if hmac.compare_digest(d, digest)])
+
     async def consume_code(self, code: str) -> bool:
         digest = code_digest(code)
         if not [d for d in self.factors.recovery_codes if hmac.compare_digest(d, digest)]:
@@ -284,5 +307,5 @@ class Login:
 
     async def reset(self) -> None:
         """Forgets every factor and recovery code: the recovery from the log."""
-        self.network().login, self._pending = Factors(), {}
+        self.network().login = Factors()
         await self._save()
