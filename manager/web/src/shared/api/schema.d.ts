@@ -857,6 +857,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alerts */
+        get: operations["get_alerts"];
+        /**
+         * Set Alerts
+         * @description The chat and the bot's token Telegram alerts go by.
+         */
+        put: operations["set_alerts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Alerts
+         * @description A test message to the chat, as alerts go.
+         */
+        post: operations["check_alerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network/hint": {
         parameters: {
             query?: never;
@@ -1019,6 +1060,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Alerts */
+        Alerts: {
+            /** Chat */
+            chat: string | null;
+            /** Token */
+            token?: string | null;
+        };
+        /** AlertsView */
+        AlertsView: {
+            /** Chat */
+            chat: string | null;
+            /** Token */
+            token: boolean;
+            sent: components["schemas"]["Outcome"] | null;
+            failed: components["schemas"]["Outcome"] | null;
+        };
         /** Assertion */
         Assertion: {
             /** Ceremony */
@@ -1311,6 +1368,13 @@ export interface components {
              */
             servers?: {
                 [key: string]: boolean;
+            };
+            /**
+             * Ms
+             * @default {}
+             */
+            ms?: {
+                [key: string]: number;
             };
             /** Devices */
             devices?: number | null;
@@ -1840,6 +1904,13 @@ export interface components {
              */
             cdn?: {
                 [key: string]: boolean;
+            };
+            /**
+             * Cdn Why
+             * @default {}
+             */
+            cdn_why?: {
+                [key: string]: "unreachable" | "stalled" | "stalled_up";
             };
             /** Blocked By */
             blocked_by?: string | null;
@@ -3869,6 +3940,79 @@ export interface operations {
         };
     };
     check_mirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BucketTest"];
+                };
+            };
+        };
+    };
+    get_alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsView"];
+                };
+            };
+        };
+    };
+    set_alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Alerts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_alerts: {
         parameters: {
             query?: never;
             header?: never;

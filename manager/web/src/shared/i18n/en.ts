@@ -410,6 +410,7 @@ export const en = {
         network: 'Network',
         login: 'Login',
         backups: 'Backups and recovery kit',
+        alerts: 'Alerts',
         loginDescription: 'How you sign in. Changing it asks for a fresh sign-in.',
     },
 
@@ -709,6 +710,24 @@ export const en = {
             'To restore: age -d -i <identity> dotdash-manager-recovery-kit.age, then the setup screen’s Restore.',
     },
 
+    alerts: {
+        title: 'Telegram alerts',
+        description:
+            'One message per round, once per change: a relay burnt or back, a path off or on, a spare standing in, a machine’s row stale or its services down, a document refused, a canary cut off, a certificate running out, and each one recovering.',
+        privacy:
+            'Telegram reads every message. They name your machines and what the manager found, never an address, a domain or a key.',
+        token: 'Bot token',
+        tokenHint: 'From BotFather, 123456:ABC…. Empty: no alerts.',
+        tokenKept: 'Kept. Paste a new one to replace it.',
+        dropToken: 'Drop the token: no alerts',
+        chat: 'Chat',
+        chatHint: 'The chat id, as getUpdates shows it (-100… for a group or a channel), or @name of a public channel.',
+        on: 'Alerts on',
+        off: 'Saved: alerts are off until a token and a chat are set',
+        sent: 'Sent',
+        failed: 'Failed',
+    },
+
     machines: {
         title: 'Machines',
         description: 'Every machine the manager runs, as its own fleet row and facts last said.',
@@ -862,6 +881,11 @@ export const en = {
         stalledUp: 'frozen on upload',
         pathColumns: {path: 'Path', result: 'Result', latency: 'Time', udp: 'UDP', ipv6: 'IPv6'},
         groupColumns: {group: 'Group', state: 'State', servers: 'Its servers', devices: 'Devices'},
+        cdnWhy: {
+            unreachable: 'unreachable',
+            stalled: 'download stalled',
+            stalled_up: 'upload stalled',
+        } as Record<string, string>,
         blockedBy: {
             ip: 'its address',
             sni: 'its name, by SNI',

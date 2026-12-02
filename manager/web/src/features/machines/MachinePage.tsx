@@ -402,6 +402,8 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
                 <TableBody>
                     {r.links.map((l) => {
                         const servers = Object.entries(l.servers ?? {})
+                        // The fastest leg that answered: the one the relay's balancer takes.
+                        const fastest = Math.min(...Object.values(l.ms ?? {}))
                         return (
                             <TableRow key={l.group}>
                                 <TableCell className='font-medium'>{l.group}</TableCell>
@@ -417,10 +419,16 @@ function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
                                     {servers.length ? (
                                         <Hint
                                             hint={servers
-                                                .map(([host, ok]) => `${host}: ${ok ? t.through : t.down}`)
+                                                .map(
+                                                    ([host, ok]) =>
+                                                        `${host}: ${ok ? t.through : t.down}${l.ms?.[host] != null ? `, ${t.ms(l.ms[host])}` : ''}`,
+                                                )
                                                 .join(', ')}
                                         >
                                             {t.servers(servers.filter(([, ok]) => ok).length, servers.length)}
+                                            {Number.isFinite(fastest) && (
+                                                <span className='text-(--mz-text-dim)'> · {t.ms(fastest)}</span>
+                                            )}
                                         </Hint>
                                     ) : (
                                         t.none
@@ -561,8 +569,11 @@ function TargetReading({target, reading: r}: {target: string; reading: Reading})
                     <Row label={f.cdn}>
                         {cdn.length > 0 && (
                             <Chips
-                                items={cdn.map(([name]) => name)}
-                                tone={(name) => (r.cdn?.[name] ? 'success' : 'danger')}
+                                items={cdn.map(([name]) => {
+                                    const why = r.cdn_why?.[name]
+                                    return why ? `${name}: ${t.cdnWhy[why]}` : name
+                                })}
+                                tone={(item) => (r.cdn?.[item.split(': ')[0] ?? item] ? 'success' : 'danger')}
                             />
                         )}
                     </Row>

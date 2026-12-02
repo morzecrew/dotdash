@@ -37,7 +37,9 @@ digest=$(sha256sum <"${list}" | cut -c1-8)
 got=$(jq -c '.groups.s1 | {state, servers, devices, digest, age: (.list_age < 120)}' <<<"${facts}")
 [ "${got}" = "{\"state\":\"live\",\"servers\":{\"www.gstatic.com\":true},\"devices\":1,\"digest\":\"${digest}\",\"age\":true}" ] ||
   die "the facts' group s1 is not live with its server, one device, digest ${digest} and a recent list: $(jq -c .groups <<<"${facts}")"
-echo "${0##*/}: the facts carry each server group's state, servers, devices, list digest and age"
+jq -e '.groups.s1.ms | keys == ["www.gstatic.com"] and (.["www.gstatic.com"] | type == "number" and . >= 0)' <<<"${facts}" >/dev/null ||
+  die "the facts' group s1 has no latency for its server: $(jq -c .groups.s1 <<<"${facts}")"
+echo "${0##*/}: the facts carry each server group's state, servers, each one's latency, devices, list digest and age"
 
 # A malformed name: relay-entry and the facts refuse it, as no server would
 # take the line; and name can't be unset.

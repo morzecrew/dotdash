@@ -342,6 +342,7 @@ source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
     { name = "forze", extra = ["authn", "fastapi"] },
+    { name = "httpx" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "segno" },
@@ -357,6 +358,7 @@ dev = [
 requires-dist = [
     { name = "cryptography", specifier = ">=45" },
     { name = "forze", extras = ["authn", "fastapi"], specifier = "==0.25.0" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.11" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "segno", specifier = ">=1.6" },

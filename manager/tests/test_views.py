@@ -56,7 +56,7 @@ R1 = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", 
       "hysteria2": {"port": 443}, "cdn_hosts": ["c.example.net"], "origin_host": "o.example.net/e/tok/s/", "name": "edge-1",
       "nonce": "0123456789abcdef",
       "groups": {"a": {"state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
-                       "digest": "0123abcd", "list_age": 42}}}
+                       "ms": {"a.example.net": 41, "a2.example.net": "slow"}, "digest": "0123abcd", "list_age": 42}}}
 EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk": 66, "type": "Hosting", "vpn": True}}
 # As morzer.check keeps them: the dead line's null delay left out.
 UPSTREAMS = {"upstream-0": {"alive": True, "delay_ms": 120}, "upstream-b1": {"alive": False}}
@@ -158,6 +158,9 @@ def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
     assert (r.paths, r.latency_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
         {"reality": True, "xhttp": False}, {"reality": 412}, "sni", {"xhttp": 16384}, ["mkcp"], None)
     assert views.reading({"paths": "no", "stalled_up": "x"}).model_dump()["paths"] == {}
+    r = views.reading({"cdn": {"c.example": False, "d.example": False, "e.example": True},
+                       "cdn_why": {"c.example": "stalled_up", "d.example": "<b>made up</b>", "e.example": 1}})
+    assert r.cdn_why == {"c.example": "stalled_up"}, "a word it knows, of a CDN that failed"
     traffic = {"started": NOW, "devices": {"phone": 10, "laptop": 0, "relay-r1": 99, "x@a": 5}}
     assert views.counted(traffic, "started").model_dump() == {"devices": 2, "at": NOW}
     assert views.counted({"devices": {}}, "at") is None and views.counted(None, "at") is None
@@ -200,9 +203,9 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     assert (r1.entry_host, r1.site, r1.off, r1.via, r1.burnt) == ("203.0.113.5", "r1.example.net", ["reality"], [], False)
     assert r1.entries == ["reality", "xhttp", "mkcp 8447", "hy2 443", "cdn c.example.net", "origin o.example.net"]
     assert [x.model_dump() for x in r1.links] == [
-        {"group": "a", "state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
-         "list_age": 42},
-        {"group": "b", "state": "absent", "servers": {}, "devices": None, "list_age": None}]
+        {"group": "a", "state": "live", "servers": {"a.example.net": True, "a2.example.net": False},
+         "ms": {"a.example.net": 41}, "devices": 3, "list_age": 42},
+        {"group": "b", "state": "absent", "servers": {}, "ms": {}, "devices": None, "list_age": None}]
     assert (r2.facts, r2.via, r2.via_link, r2.spare, r2.standing_in_for) == (False, ["r1"], "reality", True, "r9")
     assert r3.entry_host is None and [x.state for x in r3.links] == ["absent", "absent"]
     assert (t.canaries, t.clients, t.pools) == ({"c1": ["r1"]}, {"home": "phone@a"}, {"p": ["phone@a", "203.0.113.5"]})

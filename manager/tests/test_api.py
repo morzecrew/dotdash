@@ -144,6 +144,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     net = Aggregate(authority=Authority(target="file:///t", credentials="secret: manager-cred", key="RWRTsecretkey",
                                         identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
                     settings=Settings(mirror="file:///m", mirror_credentials="secret: mirror-cred",
+                                      telegram_token="123456:" + "T" * 35, telegram_chat="-100123",
                                       hint=Hint(username="5d26a340-2e1d-4b6b-af1a-4aab569897b7",
                                                 password="hintpasswordhintpasswordhintpassword1234",
                                                 subdomain="37c51280-79ca-435f-af32-c775eb67e2ab",
@@ -160,7 +161,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.renew_device(net, "phone@a")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
-               "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "held-host", "held-key", "held-id",
+               "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "held-host", "held-key", "held-id", "T" * 35,
                "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
@@ -171,12 +172,42 @@ def test_no_read_route_returns_a_secret(tmp_path):
                  and path not in ("/api/status", "/api/auth/factors")]
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
-                              "/api/network/authority", "/api/network/hint", "/api/history"}, \
+                              "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
                                                      *(f"/api/history?machine={m.name}" for m in live.roster.machines)))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
         assert not [s for s in secrets if s in out]
+
+
+def test_alerts_keep_their_token_write_only_and_test_it(tmp_path):
+    from dotdash_manager.adapters import telegram
+
+    token, got = "123456:" + "A" * 35, []
+
+    async def notify(t, chat, text):
+        if chat == "@refused":
+            raise telegram.Failed("Telegram refused it: Bad Request: chat not found")
+        got.append((t, chat, text))
+
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.app.state.observer.notify = notify
+        assert c.get("/api/alerts").json() == {"chat": None, "token": False, "sent": None, "failed": None}
+        r = c.post("/api/alerts/test")
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.no_alerts")
+        for bad in ({"chat": "-100123", "token": "x/../y"}, {"chat": "somebody", "token": token}):
+            assert c.put("/api/alerts", json=bad).status_code == 422, bad
+        assert c.put("/api/alerts", json={"chat": "-100123", "token": token}).json()["token"] is True
+        assert c.put("/api/alerts", json={"chat": "-100124"}).json() == {"chat": "-100124", "token": True,
+                                                                         "sent": None, "failed": None}, "unset keeps it"
+        assert token not in c.get("/api/alerts").text
+        assert c.post("/api/alerts/test").json() == {"ok": True, "said": "Sent: look in the chat"}
+        assert got[0][:2] == (token, "-100124") and got[0][2].endswith("\nA test: alerts reach this chat.")
+        c.put("/api/alerts", json={"chat": "@refused"})
+        assert c.post("/api/alerts/test").json() == {"ok": False, "said": "Telegram refused it: Bad Request: chat not found"}
+        assert c.put("/api/alerts", json={"chat": "@refused", "token": ""}).json()["token"] is False, "dropped: off"
+        assert c.app.state.vault.network.settings.telegram_token is None
 
 
 def signed_up(c: TestClient) -> None:
@@ -257,7 +288,8 @@ def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path):
         enrol_totp(c, T)
         now[0] = STEP_UP + 1
         for method, path, body in (("GET", "/api/devices/x/links", None), ("POST", "/api/apply", {"revision": 0, "digest": "0" * 64}),
-                                   ("POST", "/api/recovery-kit", {"generate": True})):
+                                   ("POST", "/api/recovery-kit", {"generate": True}),
+                                   ("PUT", "/api/alerts", {"chat": "-100123", "token": ""})):
             r = c.request(method, path, json=body)
             assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.step_up"), path
         assert c.get("/api/apply").status_code == 200 and c.post("/api/groups", json={"name": "a"}).status_code == 201, \

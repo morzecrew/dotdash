@@ -23,6 +23,7 @@ import { Route as AppTopologyRouteImport } from './routes/_app/topology'
 import { Route as AppMachinesIndexRouteImport } from './routes/_app/machines.index'
 import { Route as AppMachinesNameRouteImport } from './routes/_app/machines.$name'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
+import { Route as AppSettingsAlertsRouteImport } from './routes/_app/settings.alerts'
 import { Route as AppSettingsBackupsRouteImport } from './routes/_app/settings.backups'
 import { Route as AppSettingsLoginRouteImport } from './routes/_app/settings.login'
 import { Route as AppSettingsNetworkRouteImport } from './routes/_app/settings.network'
@@ -96,6 +97,11 @@ const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsAlertsRoute = AppSettingsAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsBackupsRoute = AppSettingsBackupsRouteImport.update({
   id: '/backups',
   path: '/backups',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/machines/$name': typeof AppMachinesNameRoute
+  '/settings/alerts': typeof AppSettingsAlertsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/topology': typeof AppTopologyRoute
   '/': typeof AppIndexRoute
   '/machines/$name': typeof AppMachinesNameRoute
+  '/settings/alerts': typeof AppSettingsAlertsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/_app/topology': typeof AppTopologyRoute
   '/_app/': typeof AppIndexRoute
   '/_app/machines/$name': typeof AppMachinesNameRoute
+  '/_app/settings/alerts': typeof AppSettingsAlertsRoute
   '/_app/settings/backups': typeof AppSettingsBackupsRoute
   '/_app/settings/login': typeof AppSettingsLoginRoute
   '/_app/settings/network': typeof AppSettingsNetworkRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/topology'
     | '/machines/$name'
+    | '/settings/alerts'
     | '/settings/backups'
     | '/settings/login'
     | '/settings/network'
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/topology'
     | '/'
     | '/machines/$name'
+    | '/settings/alerts'
     | '/settings/backups'
     | '/settings/login'
     | '/settings/network'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/_app/topology'
     | '/_app/'
     | '/_app/machines/$name'
+    | '/_app/settings/alerts'
     | '/_app/settings/backups'
     | '/_app/settings/login'
     | '/_app/settings/network'
@@ -332,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsIndexRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/alerts': {
+      id: '/_app/settings/alerts'
+      path: '/alerts'
+      fullPath: '/settings/alerts'
+      preLoaderRoute: typeof AppSettingsAlertsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/backups': {
       id: '/_app/settings/backups'
       path: '/backups'
@@ -357,6 +376,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppSettingsRouteChildren {
+  AppSettingsAlertsRoute: typeof AppSettingsAlertsRoute
   AppSettingsBackupsRoute: typeof AppSettingsBackupsRoute
   AppSettingsLoginRoute: typeof AppSettingsLoginRoute
   AppSettingsNetworkRoute: typeof AppSettingsNetworkRoute
@@ -364,6 +384,7 @@ interface AppSettingsRouteChildren {
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsAlertsRoute: AppSettingsAlertsRoute,
   AppSettingsBackupsRoute: AppSettingsBackupsRoute,
   AppSettingsLoginRoute: AppSettingsLoginRoute,
   AppSettingsNetworkRoute: AppSettingsNetworkRoute,
