@@ -3647,6 +3647,14 @@ snapshots and their last Verify, and asks nothing of any machine.</p>
   <code>allow</code> isn't visible to it, so that one says unknown), the recovery codes
   left, and alerts.</li>
 </ul>
+<p><strong>Diagnostics</strong>, on the same page, makes one support snapshot to attach to
+an issue or hand to someone helping: versions, sync and document state,
+backups, canary paths, the checks, recent deployments, and the manager's
+settings as on or off. Machines and groups go by pseudonym (<code>server-1</code>,
+<code>relay-2</code>, <code>group-1</code>), alike from one report to the next, and every field is
+on an allowlist: no address, domain, key, id, URL or credential goes in, and
+a problem a machine wrote is only said to be there. You see exactly what
+saves, as Markdown or JSON.</p>
 <h2 id="locking">Locking<a class="headerlink" href="#locking" title="Permanent link">&para;</a></h2>
 <p>Every start leaves the manager locked: an update, a reboot, a crash. Until the
 passphrase unlocks it, it answers nothing but its status, setup, restore and
