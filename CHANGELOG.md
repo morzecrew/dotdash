@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Checks**, in the manager's sidebar, lists the fleet's security and recovery rule by rule, each with its evidence, the machines it names and a fix: documents refused or expiring, snapshots and backups, shared credentials, certificates, mixed releases, the manager's exposure.
+
+- **Verify**, on the Snapshots card and daily, reads the newest snapshot back from the bucket and the mirror and opens it as Restore would, so a copy is known to restore, not only to have gone up.
+
 - The manager can hold a release or name one: **Hold every machine's updates** under Settings, Network, or a machine's **Release**, which holds it or installs the release its channel staged and stays on it. It needs morzer 0.21 on the machine and a Take over again.
 
 - The manager answers at a name of yours beside `localhost:8470`, behind a TLS front: `--origin https://<name>` or `DOTDASH_MANAGER_ORIGIN`. Ticket one-liners then run from any machine. A passkey works at the name it was enrolled at; TOTP with the passphrase and the SSH tunnel work at both.

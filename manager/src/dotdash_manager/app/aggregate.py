@@ -144,6 +144,13 @@ class Settings(Model):
     hint_resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None = None
 
 
+class Outcome(Model):
+    """How something the manager did went: when, whether it did, and what to say."""
+    at: int
+    ok: bool
+    said: str
+
+
 class Kept(Model):
     """A machine's last good facts, the installation that sent them and when
     they were read."""
@@ -219,6 +226,10 @@ class Aggregate(BaseModel):
     draft: Copy = Copy()
     live: Copy = Copy()
     observed: Observed = Observed()
+    # The last Verify of each off-machine copy's newest snapshot (bucket,
+    # mirror): read back and opened, so a backup is known to restore, not
+    # only to have gone up (app.backups).
+    verified: dict[str, Outcome] = {}
 
     @classmethod
     def load(cls, data: dict) -> "Aggregate":

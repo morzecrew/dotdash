@@ -21,6 +21,7 @@ decrypted offline (`age -d -i <identity>`, or `jq -r .kit <snapshot> | age -d
 
 import asyncio
 import base64
+import binascii
 import json
 import time
 from collections.abc import Callable
@@ -28,11 +29,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from forze.base.exceptions import exc
-from pydantic import BaseModel
+from forze.base.exceptions import CoreException, exc
+from pydantic import BaseModel, ValidationError
 
 from ..adapters import age, bucket
-from ..adapters.sealed import write
+from ..adapters.sealed import unseal, write
+from .aggregate import Aggregate, Outcome
 from .vault import Vault
 
 FORMAT = "dotdash-manager/snapshot/1"
@@ -54,12 +56,6 @@ class Snapshot(BaseModel):
     kit: str | None = None
 
 
-class Outcome(BaseModel):
-    at: int
-    ok: bool
-    said: str
-
-
 class Backups:
     def __init__(self, vault: Vault, data: Path, keep: Callable[..., str] = bucket.keep,
                  clock: Callable[[], float] = time.time):
@@ -73,10 +69,15 @@ class Backups:
         """The snapshots kept here, newest first."""
         return sorted(self.dir.glob("snapshot-*.json"), reverse=True) if self.dir.is_dir() else []
 
+    def newest(self) -> int | None:
+        """When the newest snapshot kept here was taken, by its name; None, none is."""
+        newest = self.files()[:1]
+        return int(datetime.strptime(newest[0].name, NAME).replace(tzinfo=UTC).timestamp()) if newest else None
+
     def due(self, now: int) -> bool:
         """Whether the newest snapshot is a day old, or there is none."""
-        newest = self.files()[:1]
-        return not newest or now - datetime.strptime(newest[0].name, NAME).replace(tzinfo=UTC).timestamp() >= DAY
+        newest = self.newest()
+        return newest is None or now - newest >= DAY
 
     async def snapshot(self, reason: str) -> None:
         """Takes one. Never raises for where it is kept: each outcome is said."""
@@ -109,6 +110,45 @@ class Backups:
         else:
             self.bucket = await self.put(now, name, data, authority.target, authority.credentials, "the bucket")
         self.mirror = await self.put(now, name, data, *mirror, "the mirror") if mirror[0] else None
+
+    async def verify(self) -> dict[str, Outcome]:
+        """The newest snapshot in the bucket, and in the mirror where there is
+        one, read back and opened as Restore would open it, and kept as
+        Aggregate.verified: a copy that went up is known to restore. Opened
+        with the master key in memory, never the recovery identity, which
+        stays offline: a kit is only known to be there."""
+        now, net = int(self.clock()), self.vault.network
+        key = base64.b64encode(self.vault.key.read_bytes()).decode()
+        targets = {"bucket": (net.authority.target, net.authority.credentials, "the bucket")} \
+            if net.authority and net.authority.target else {}
+        if net.settings.mirror:
+            targets["mirror"] = (net.settings.mirror, net.settings.mirror_credentials, "the mirror")
+        got = {where: await self.opens(now, key, *target) for where, target in targets.items()}
+        async with self.vault.changes:
+            net.verified = got
+            await self.vault.save()
+        return got
+
+    async def opens(self, now: int, key: str, target: str, credentials: str | None, where: str) -> Outcome:
+        try:
+            name, data = await asyncio.to_thread(bucket.newest, target, credentials, where)
+        except bucket.Failed as e:
+            return Outcome(at=now, ok=False, said=str(e))
+        try:
+            snap = Snapshot.model_validate_json(data)
+        except ValidationError:
+            return Outcome(at=now, ok=False, said=f"{name} in {where} is not a snapshot this release reads")
+        if snap.key != key:
+            return Outcome(at=now, ok=False, said=f"{name} in {where} was taken under an earlier passphrase, which alone "
+                                                  "opens it: Take a snapshot, then Verify")
+        try:
+            restored = Aggregate.load(await unseal(self.vault.keyring, base64.b64decode(snap.network, validate=True)))
+        except (CoreException, ValidationError, binascii.Error, ValueError) as e:
+            return Outcome(at=now, ok=False, said=f"{name} in {where} does not open: {type(e).__name__}")
+        live = ("its live network is the one publishing now" if restored.live == self.vault.network.live
+                else "its live network is from before the last publish, which the next snapshot holds")
+        kit = "with a recovery kit" if snap.kit else "with no recovery kit: none was set up when it was taken"
+        return Outcome(at=now, ok=True, said=f"{name} in {where} opens with your passphrase; {live}; {kit}")
 
     async def put(self, now: int, name: str, data: bytes, target: str, credentials: str | None, where: str) -> Outcome:
         try:

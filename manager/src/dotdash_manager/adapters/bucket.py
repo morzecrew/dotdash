@@ -96,6 +96,9 @@ class S3:
     def put(self, name: str, data: bytes) -> None:
         self.request("PUT", self.prefix + name, body=data)
 
+    def get(self, name: str) -> bytes:
+        return self.request("GET", self.prefix + name)
+
     def list(self) -> list[str]:
         # ponytail: one page, 1000 keys; enough while retention holds a few.
         found = re.findall(r"<Key>([^<]+)</Key>", self.request("GET", query={"list-type": "2", "prefix": self.prefix})
@@ -114,6 +117,12 @@ class Directory:
         try:
             self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
             write(self.root / name, data)
+        except OSError as e:
+            raise Failed(f"{self.root}: {e.strerror}") from None
+
+    def get(self, name: str) -> bytes:
+        try:
+            return (self.root / name).read_bytes()
         except OSError as e:
             raise Failed(f"{self.root}: {e.strerror}") from None
 
@@ -155,3 +164,16 @@ def keep(target: str, credentials: str | None, name: str, data: bytes, count: in
     except Failed as e:
         return f"kept {name} in {where}, but the older ones were not pruned: {e}"
     return f"kept {name} in {where}"
+
+
+def newest(target: str, credentials: str | None, where: str = "the bucket") -> tuple[str, bytes]:
+    """The newest snapshot under backups/manager/ on the target, by name
+    (they sort by time), and its bytes; Failed saying why there is none."""
+    s = store(target, credentials)
+    try:
+        names = sorted((n for n in s.list() if n.startswith("snapshot-")), reverse=True)
+        if not names:
+            raise Failed(f"no snapshot under {PREFIX}")
+        return names[0], s.get(names[0])
+    except Failed as e:
+        raise Failed(f"not read from {where}: {e}") from None

@@ -24,6 +24,7 @@ import {
     LogOut,
     Moon,
     Network,
+    ShieldCheck,
     Rocket,
     Server,
     Settings,
@@ -44,7 +45,7 @@ import {en} from '@/shared/i18n/en'
 import {Logo} from '@/shared/ui/Logo'
 
 type Item = {
-    to: '/start' | '/machines' | '/topology' | '/devices' | '/apply' | '/settings'
+    to: '/start' | '/machines' | '/topology' | '/checks' | '/devices' | '/apply' | '/settings'
     label: string
     icon: LucideIcon
 }
@@ -53,6 +54,7 @@ const START: Item = {to: '/start', label: en.nav.start, icon: Rocket}
 const NETWORK: Item[] = [
     {to: '/machines', label: en.nav.machines, icon: Server},
     {to: '/topology', label: en.nav.topology, icon: Network},
+    {to: '/checks', label: en.nav.checks, icon: ShieldCheck},
 ]
 const DRAFT: Item[] = [
     {to: '/devices', label: en.nav.devices, icon: Smartphone},

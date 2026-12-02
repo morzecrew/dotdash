@@ -24,7 +24,7 @@ import {
     toast,
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Archive, Copy, Download, KeyRound, PlugZap, Sparkles} from 'lucide-react'
+import {Archive, Copy, Download, KeyRound, PlugZap, ShieldCheck, Sparkles} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
@@ -35,7 +35,7 @@ import {en} from '@/shared/i18n/en'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
-import {backupsQuery, makeKit, setMirror, takeSnapshot, testMirror, type RecoveryKit} from './api'
+import {backupsQuery, makeKit, setMirror, takeSnapshot, testMirror, verifySnapshots, type RecoveryKit} from './api'
 
 const t = en.backups
 const RECIPIENT = '^age1[02-9ac-hj-np-z]{58}$'
@@ -214,12 +214,17 @@ function SnapshotsCard() {
         },
         onError: notifyError,
     })
+    const verify = useMutation({
+        mutationFn: verifySnapshots,
+        onSuccess: (view) => queryClient.setQueryData(backupsQuery.queryKey, view),
+        onError: notifyError,
+    })
     return (
         <Card>
             <CardHeader>
                 <CardTitle>{t.snapshots}</CardTitle>
                 <CardDescription>{t.snapshotsDescription}</CardDescription>
-                <CardAction>
+                <CardAction className='flex flex-wrap gap-2'>
                     <Button
                         variant='secondary'
                         loading={take.isPending}
@@ -227,6 +232,14 @@ function SnapshotsCard() {
                     >
                         <Archive />
                         {t.take}
+                    </Button>
+                    <Button
+                        variant='secondary'
+                        loading={verify.isPending}
+                        onClick={() => verify.mutate()}
+                    >
+                        <ShieldCheck />
+                        {t.verify}
                     </Button>
                 </CardAction>
             </CardHeader>
@@ -243,6 +256,18 @@ function SnapshotsCard() {
                     <OutcomeLine
                         label={t.mirror}
                         outcome={backups.last_mirror}
+                    />
+                )}
+                <Separator />
+                <p className='text-sm text-(--mz-text-dim)'>{t.verifyDescription}</p>
+                <OutcomeLine
+                    label={t.bucket}
+                    outcome={backups.verified?.bucket}
+                />
+                {backups.mirror && (
+                    <OutcomeLine
+                        label={t.mirror}
+                        outcome={backups.verified?.mirror}
                     />
                 )}
                 <Separator />

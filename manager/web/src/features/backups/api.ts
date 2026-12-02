@@ -12,6 +12,9 @@ export const backupsQuery = queryOptions({
 
 export const takeSnapshot = () => unwrap(api.POST('/api/backups'))
 
+/** The bucket's and the mirror's newest snapshot, read back and opened. */
+export const verifySnapshots = () => unwrap(api.POST('/api/backups/verify'))
+
 /** To recipient, to a new identity (generate), or with neither to the recipient set up before. */
 export const makeKit = (body: {recipient?: string; generate?: boolean}) => unwrap(api.POST('/api/recovery-kit', {body}))
 

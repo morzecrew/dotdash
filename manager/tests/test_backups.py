@@ -182,6 +182,42 @@ def test_a_snapshot_goes_to_the_mirror_too_whose_refusal_is_said_alone(tmp_path)
     assert b.mirror is None
 
 
+def test_verify_reads_back_each_copys_newest_snapshot_and_opens_it(tmp_path):
+    """The bucket's and the mirror's newest, opened as Restore opens one and
+    kept: one that went up is known to restore; a corrupt or missing one, or
+    one under an earlier passphrase, says so, each copy on its own."""
+    (tmp_path / "data").mkdir()
+    v = setup_vault(tmp_path / "data", network(f"file://{tmp_path}/bucket"))
+    net = v.network
+    net.settings = net.settings.model_copy(update={"mirror": f"file://{tmp_path}/mirror"})
+    now = [1_800_000_000]
+    b = Backups(v, tmp_path / "data", clock=lambda: now[0])
+    got = asyncio.run(b.verify())
+    assert not got["bucket"].ok and got["bucket"].said == "not read from the bucket: no snapshot under backups/manager/"
+    asyncio.run(b.snapshot("asked"))
+    name = b.files()[0].name
+    got = asyncio.run(b.verify())
+    assert got["bucket"].ok and got["mirror"].ok and v.network.verified == got
+    assert got["bucket"].said == (f"{name} in the bucket opens with your passphrase; its live network is the one "
+                                  "publishing now; with no recovery kit: none was set up when it was taken")
+    net.live = net.live.model_copy(update={"roster": loads(ROSTER + '[[relay]]\nname = "r9"\n')})
+    assert "from before the last publish" in asyncio.run(b.verify())["bucket"].said
+    # A corrupt copy in the mirror, an earlier passphrase's in the bucket.
+    (tmp_path / "mirror/backups/manager" / name).write_text("{}")
+    snap = Snapshot.model_validate_json(b.files()[0].read_text())
+    now[0] += 60
+    other = snap.model_copy(update={"key": base64.b64encode(b"another manager.key").decode()})
+    (tmp_path / "bucket/backups/manager/snapshot-20990101T000000Z.json").write_text(other.model_dump_json())
+    got = asyncio.run(b.verify())
+    assert got["mirror"].said == f"{name} in the mirror is not a snapshot this release reads"
+    assert "taken under an earlier passphrase" in got["bucket"].said and not got["bucket"].ok
+    broken = snap.model_copy(update={"network": base64.b64encode(b"x" * 64).decode()})
+    (tmp_path / "bucket/backups/manager/snapshot-20990101T000000Z.json").write_text(broken.model_dump_json())
+    assert asyncio.run(b.verify())["bucket"].said.endswith("does not open: CoreException")
+    net.settings = net.settings.model_copy(update={"mirror": None})
+    assert set(asyncio.run(b.verify())) == {"bucket"}, "a mirror gone drops its outcome"
+
+
 def restore(path, passphrase: str, snap: Snapshot) -> Vault:
     async def main():
         kms = LockableKms()

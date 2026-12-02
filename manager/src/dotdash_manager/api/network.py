@@ -26,7 +26,7 @@ from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
-from ..app import apply, draft, hint, views
+from ..app import apply, checks, draft, hint, views
 from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate
 from ..core import join, keys
 from ..core.roster import device
@@ -421,13 +421,16 @@ class BackupsView(BaseModel):
     # whether its credential document is set. Never shown.
     mirror: str | None
     mirror_credentials: bool
+    # The last Verify of the bucket's and the mirror's newest snapshot.
+    verified: dict[str, Outcome] = {}
 
 
 def backups_view(request: Request) -> BackupsView:
     b, s = request.app.state.backups, network_of(request).settings
     return BackupsView(local=[BackupFile(name=f.name, size=f.stat().st_size) for f in b.files()],
                        last_local=b.local, last_bucket=b.bucket, last_mirror=b.mirror, recovery=s.recovery,
-                       mirror=s.mirror, mirror_credentials=s.mirror_credentials is not None)
+                       mirror=s.mirror, mirror_credentials=s.mirror_credentials is not None,
+                       verified=network_of(request).verified)
 
 
 @router.get("/backups")
@@ -439,6 +442,21 @@ def list_backups(request: Request) -> BackupsView:
 async def take_backup(request: Request) -> BackupsView:
     """A snapshot now."""
     await request.app.state.backups.snapshot("asked")
+    return backups_view(request)
+
+
+@router.get("/checks")
+def get_checks(request: Request) -> list[checks.Check]:
+    """The fleet's security and recovery posture, rule by rule (app.checks)."""
+    b, origins = request.app.state.backups, request.app.state.origins
+    origin = next((o for o in origins.values() if o.startswith("https://")), None)
+    return checks.checks(network_of(request), b.local, b.bucket, b.mirror, b.newest(), origin, int(time.time()))
+
+
+@router.post("/backups/verify")
+async def verify_backups(request: Request) -> BackupsView:
+    """The bucket's and the mirror's newest snapshot, read back and opened."""
+    await request.app.state.backups.verify()
     return backups_view(request)
 
 
