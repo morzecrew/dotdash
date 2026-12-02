@@ -1,11 +1,30 @@
-import {Badge, Card, CardContent, CardHeader, CardTitle, PageHeader, type Tone} from '@morze/ui'
-import {useSuspenseQuery} from '@tanstack/react-query'
+import {
+    Badge,
+    Button,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    PageHeader,
+    type Tone,
+} from '@morze/ui'
+import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
+import {Download, FileText} from 'lucide-react'
+import {useState} from 'react'
+
+import {download} from '@/features/backups/BackupsSettings'
 
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 
-import {checksQuery, type Check} from './api'
+import {checksQuery, diagnosticsQuery, type Check} from './api'
 
 const t = en.checks
 
@@ -37,6 +56,7 @@ export function ChecksPage() {
                         {t.summary(count('fail'), count('warning'))}
                     </Badge>
                 }
+                actions={<DiagnosticsButton />}
             />
             {AREAS.map((area) => {
                 const here = checks.filter((c) => c.area === area)
@@ -98,5 +118,56 @@ function CheckRow({check: c}: {check: Check}) {
                 </p>
             )}
         </li>
+    )
+}
+
+/** The diagnostics report, previewed exactly as it saves, then downloaded as Markdown or JSON. */
+function DiagnosticsButton() {
+    const [open, setOpen] = useState(false)
+    const report = useQuery({...diagnosticsQuery, enabled: open}).data
+    return (
+        <>
+            <Button
+                variant='secondary'
+                onClick={() => setOpen(true)}
+            >
+                <FileText />
+                {t.diagnostics}
+            </Button>
+            <Dialog
+                open={open}
+                onOpenChange={setOpen}
+            >
+                <DialogContent className='sm:max-w-3xl'>
+                    <DialogHeader>
+                        <DialogTitle>{t.diagnostics}</DialogTitle>
+                        <DialogDescription>{t.diagnosticsDescription}</DialogDescription>
+                    </DialogHeader>
+                    <pre className='max-h-[60vh] overflow-auto rounded-md border border-(--mz-border) p-3 font-mono text-xs whitespace-pre-wrap'>
+                        {report?.markdown ?? t.loading}
+                    </pre>
+                    <DialogFooter>
+                        <Button
+                            variant='secondary'
+                            disabled={!report}
+                            onClick={() =>
+                                report &&
+                                download('dotdash-diagnostics.json', JSON.stringify(report.report, null, 2) + '\n')
+                            }
+                        >
+                            <Download />
+                            JSON
+                        </Button>
+                        <Button
+                            disabled={!report}
+                            onClick={() => report && download('dotdash-diagnostics.md', report.markdown)}
+                        >
+                            <Download />
+                            Markdown
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     )
 }

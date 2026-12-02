@@ -704,6 +704,10 @@ export const en = {
         summary: (fail: number, warning: number) =>
             fail || warning ? `${fail} failing, ${warning} to look at` : 'Nothing to look at',
         fix: 'Fix',
+        diagnostics: 'Diagnostics',
+        diagnosticsDescription:
+            'A support snapshot to attach to an issue or hand to someone helping: machines and groups by pseudonym, and no address, domain, key, id, URL or credential. What you see here is exactly what saves.',
+        loading: 'Making it…',
     },
     backups: {
         snapshots: 'Snapshots',

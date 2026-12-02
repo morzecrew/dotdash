@@ -40,7 +40,7 @@ import {backupsQuery, makeKit, setMirror, takeSnapshot, testMirror, verifySnapsh
 const t = en.backups
 const RECIPIENT = '^age1[02-9ac-hj-np-z]{58}$'
 
-function download(name: string, text: string) {
+export function download(name: string, text: string) {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'}))
     link.download = name
