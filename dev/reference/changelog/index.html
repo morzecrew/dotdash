@@ -4762,6 +4762,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A canary checks its targets all the time, in a <code>probe</code> service: each path every minute, its freeze checks and burst every 10, and each CDN, which bills what crosses it, hourly (<code>check_interval</code>, <code>freeze_interval</code>, <code>cdn_interval</code>). <code>facts</code> answers in seconds with each target's latest reading and when it began.</p>
+</li>
+<li>
 <p>A sync hint: the manager changes a name in your acme-dns zone after each publish that sent a document, and machines with morzer 0.21 read it each minute, fetching only when it changed, plus hourly. Documents still arrive within about a minute and a half, and the bucket sees a request per machine per hour.</p>
 </li>
 <li>
@@ -4791,7 +4794,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.</li>
+<li>
+<p>A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.</p>
+</li>
+<li>
+<p>The manager counts a canary's reading once, by its <code>measured_at</code>, however often it is published, and a target the canary has not read yet neither for nor against it. Machines shows that target's chip plain, not red.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>

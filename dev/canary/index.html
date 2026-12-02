@@ -2027,6 +2027,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-the-checks-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the checks cost
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-relays-cdns" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2273,38 +2284,54 @@ then downloads <code>download_url</code> three times through each and adds the m
 Mbit/s:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>measure<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span><span class="m">50</span>
 </code></pre></div>
-<p><code>facts</code>, what a <a href="#with-the-manager">manager</a> reads, checks every target, four
-at a time, each one's transports in a random order with up to 3 seconds
-between them, and gives a reading per target, by its key.</p>
+<p>The <code>probe</code> service checks every target all the time, in rounds: one every
+<code>check_interval</code> seconds (60), or as soon as the last one ends if it ran
+longer, four targets at a time, each one's transports in a random order with
+up to 3 seconds between them. <code>facts</code>, what a <a href="#with-the-manager">manager</a>
+reads, checks nothing itself. It gives the probe's latest reading of each
+target, by its key, within seconds, and <code>measured_at</code>, when that reading
+began. A target with no reading yet is <em>not read</em>: <code>measured_at</code> is null and
+nothing is found, and the manager counts it neither for nor against the
+target. The same goes for a reading older than five rounds and 10 minutes.
+The probe starts over whenever it restarts, which a change to a parameter it
+reads or to <code>targets</code> does, so for a round after such a change every target
+is not read.</p>
 <p>Getting through takes more than <code>probe_url</code>'s fetch. A network's DPI may
 freeze a connection to a hosting address abroad after its first 16-20 KB,
 leaving it open and silent, and a fetch that small never reaches the mark.
-So <code>facts</code> then downloads <code>freeze_url</code> (64 KB) through each transport. A
-download that stops partway, with no byte for 8 seconds, cut, or not done in
-40 seconds, twice running, counts the transport as not getting through, and
-<code>facts</code> gives the bytes it got under <code>stalled</code>. A download that gets no byte
-at all says nothing about a freeze (<code>freeze_url</code>'s own host may be down) and
-leaves the transport as <code>probe_url</code> found it.</p>
+So the probe also downloads <code>freeze_url</code> (64 KB) through each transport that
+got through. These freeze checks cost far more than a round, so they run
+every <code>freeze_interval</code> seconds (600), and in the probe's first round; what
+they found holds for the rounds between. A download that stops partway, with
+no byte for 8 seconds, cut, or not done in 40 seconds, twice running, counts
+the transport as not getting through, and <code>facts</code> gives the bytes it got
+under <code>stalled</code>. A download that gets no byte at all says nothing about a
+freeze (<code>freeze_url</code>'s own host may be down) and leaves the transport as
+<code>probe_url</code> found it.</p>
 <p>The same goes the other way, for a network that counts what a device sends:
-<code>facts</code> uploads 64 KB to <code>freeze_up_url</code> through each transport. An upload
-that gets no answer for 8 seconds, twice running, counts the transport as not
-getting through, named under <code>stalled_up</code>; one that fails sooner (refused, an
-error page) says nothing about a freeze.</p>
+the freeze checks upload 64 KB to <code>freeze_up_url</code> through each transport. An
+upload that gets no answer for 8 seconds, twice running, counts the
+transport as not getting through, named under <code>stalled_up</code>; one that fails
+sooner (refused, an error page) says nothing about a freeze.</p>
 <p>Both freeze checks, like <code>measure</code>'s downloads, go through the transport they
 check, and an <code>https://</code> URL's certificate is checked.</p>
 <p>A network may also freeze a device that opens more than a few connections to
 one address within a fraction of a second, for a couple of minutes. REALITY
 with Vision opens one for every connection inside it, so a page's parallel
 requests set it off, while a check of one connection at a time never does.
-<code>facts</code> ends with a burst through each target's REALITY, one target at a
-time, after every other check: six connections at once, then one more. When
-REALITY got through alone but not after the burst, it counts as not getting
-through, with <code>burst: true</code>. Being last, it freezes nothing <code>facts</code> still
-checks, but the target stays out of this canary's reach for a couple of
-minutes after; <code>burst_check=false</code> skips it.</p>
+The freeze checks end with a burst through each target's REALITY, one target
+at a time, after every other check of the round: six connections at once,
+then one more. When REALITY got through alone but not after the burst, it
+counts as not getting through, with <code>burst: true</code>, until the next freeze
+checks. Being last, the burst freezes nothing the round still checks, but
+the target stays out of this canary's reach for a couple of minutes after:
+the probe leaves it, and any target at the same address, for 3 minutes, and
+<code>facts</code> keeps giving the reading from before. <code>burst_check=false</code> skips the
+burst.</p>
 <p>Set <code>control_url</code> to sites this canary's network reaches without dotdash,
 comma-separated, so the canary's own outage isn't read as its targets
-burnt. <code>internet</code> is whether any of them answered:</p>
+burnt. The probe fetches them each round, and <code>internet</code> is whether any of
+them answered:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">control_url</span><span class="o">=</span>https://www.example.net/,https://www.example.org/
 </code></pre></div>
 <p><code>facts</code> also times things, to 10 ms. <code>latency_ms</code> gives each transport that
@@ -2345,24 +2372,44 @@ as <code>blocked_by</code>:</p>
 </tbody>
 </table>
 <p>The manager names it in its verdicts. With <code>ipv6_url</code> set to an address
-reachable over IPv6 alone, <code>facts</code> also fetches it through each transport, as
-<code>ipv6</code>: whether the server carries devices' IPv6 that way.</p>
-<p><code>facts</code> also asks a DNS server (<code>udp_target</code>, <code>1.1.1.1:53</code>) over UDP through
-each transport and gives the result as <code>udp</code>: whether the server carries
-devices' UDP (<code>upstream_udp</code>), which decides what WebRTC shows behind a TUN
-(<a href="../server/leaks/#webrtc">WebRTC</a>).</p>
-<p><code>facts</code> also tries REALITY with its ClientHello split into small TLS records,
-sent apart, and gives the result as <code>reality_split</code>. REALITY failing while
-the split one gets through is a box blocking the target's name by SNI,
-reassembling TCP but not TLS records, and the manager then
-<a href="../manager/#a-name-blocked-by-sni">hands devices the split</a>.</p>
+reachable over IPv6 alone, each round also fetches it through each
+transport, and <code>facts</code> gives the result as <code>ipv6</code>: whether the server
+carries devices' IPv6 that way.</p>
+<p>Each round also asks a DNS server (<code>udp_target</code>, <code>1.1.1.1:53</code>) over UDP
+through each transport, and <code>facts</code> gives the result as <code>udp</code>: whether the
+server carries devices' UDP (<code>upstream_udp</code>), which decides what WebRTC
+shows behind a TUN (<a href="../server/leaks/#webrtc">WebRTC</a>).</p>
+<p>Each round also tries REALITY with its ClientHello split into small TLS
+records, sent apart, and <code>facts</code> gives the result as <code>reality_split</code>.
+REALITY failing while the split one gets through is a box blocking the
+target's name by SNI, reassembling TCP but not TLS records, and the manager
+then <a href="../manager/#a-name-blocked-by-sni">hands devices the split</a>.</p>
+<h3 id="what-the-checks-cost">What the checks cost<a class="headerlink" href="#what-the-checks-cost" title="Permanent link">&para;</a></h3>
+<p>The probe's traffic goes over this canary's line, and on a metered one it
+adds up. These are estimates, as handshakes and certificates vary. A round
+costs about 12 KB for each <code>probe_url</code> fetch and 5 KB for each UDP question:
+about 40 KB for a target on REALITY and one more transport, with its split
+hello, and <code>ipv6_url</code> another fetch per transport. The freeze checks cost
+about 150 KB per transport, and the burst about 80 KB. A CDN's checks, its
+freeze checks included, cost about 170 KB, which the CDN bills as well, so
+they run on their own cadence, <code>cdn_interval</code> (3600 seconds), and what they
+found holds in between.</p>
+<p>At the defaults that target costs about 4.5 MB an hour, some 3 GB a month,
+and a block reaches the manager, which waits for a few readings in a row,
+within about 5 minutes; a CDN in front of a relay adds about 170 KB an hour.
+On a metered line, <code>check_interval=300</code> and <code>freeze_interval=3600</code> bring it
+to about 1 MB an hour, and a block takes five times as long:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">check_interval</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">freeze_interval</span><span class="o">=</span><span class="m">3600</span>
+</code></pre></div>
 <h3 id="a-relays-cdns">A relay's CDNs<a class="headerlink" href="#a-relays-cdns" title="Permanent link">&para;</a></h3>
 <p>A relay's line checks each CDN in front of it: its
 <a href="../server/cdn/#in-front-of-a-relay"><code>cdn_hosts</code></a> as <code>cdn=</code> and the names
 of a <a href="../server/cdn/#a-cdn-that-fetches-in-plain-http">CDN at its door</a> as
 <code>door=</code>, on its CDN path, <code>cdnpath=</code>, as its <code>relay-entry</code> prints them. Each
 goes out through the CDN as a device's CDN link does, with the same settings,
-and gets the checks a transport gets, freeze downloads included. <code>facts</code>
+and gets the checks a transport gets, freeze downloads included, every
+<code>cdn_interval</code> seconds (3600), as <a href="#what-the-checks-cost">their cost</a> is the
+CDN's bill too. <code>facts</code>
 gives each under the target's <code>cdn</code>, by name, and under <code>cdn_why</code> why one
 failed: <code>unreachable</code> (no fetch got through), <code>stalled</code> (a download stopped
 partway) or <code>stalled_up</code> (an upload did). The manager judges a
@@ -2382,9 +2429,10 @@ each. Each target knows that id only from a document of its own, so the
 manager makes the canary's install ticket once every target has applied one
 naming it: Publish after adding the canary, and let them sync (or
 <code>sudo morzer sync now</code> on them). Until then the ticket says which one it
-waits for. Before every fleet publish it tells the manager, in <code>facts</code>, whether
-each target's transports get through, and the manager leaves a relay its
-canaries can't get through out of devices' links. A canary that speaks for
+waits for. Before every fleet publish its <code>facts</code> give the manager the probe's
+latest reading of each target, whether its transports get through, and the
+manager leaves a relay its canaries can't get through out of devices' links.
+A reading counts once, by its <code>measured_at</code>, however often it is published. A canary that speaks for
 device pools, the ones on its network, judges for them too: a relay only it
 and the other canaries of those pools can't get through leaves those pools'
 devices alone (<a href="../manager/#burnt-for-a-pool">per pool</a>).</p>
@@ -2419,6 +2467,21 @@ in the canary's settings, so a relay it loses leaves those devices alone.</p>
 <td>what each check fetches through dotdash; any 2xx is healthy</td>
 </tr>
 <tr>
+<td><code>check_interval</code></td>
+<td><code>60</code></td>
+<td>seconds from the start of one round of the probe's checks to the next (<a href="#what-the-checks-cost">what they cost</a>)</td>
+</tr>
+<tr>
+<td><code>freeze_interval</code></td>
+<td><code>600</code></td>
+<td>seconds between a target's freeze checks and burst; what they found holds meanwhile</td>
+</tr>
+<tr>
+<td><code>cdn_interval</code></td>
+<td><code>3600</code></td>
+<td>seconds between the checks of each CDN in front of a relay, freeze checks included; what they found holds meanwhile</td>
+</tr>
+<tr>
 <td><code>download_url</code></td>
 <td><code>https://speed.cloudflare.com/__down?bytes=1000000</code></td>
 <td>what <code>measure</code> downloads for its Mbit/s, <code>http://</code> or <code>https://</code>; <code>none</code> skips the downloads</td>
@@ -2426,32 +2489,32 @@ in the canary's settings, so a relay it loses leaves those devices alone.</p>
 <tr>
 <td><code>control_url</code></td>
 <td><code>none</code></td>
-<td>sites this canary's network reaches without dotdash, comma-separated, which <code>facts</code> fetches directly; <code>none</code> for no such check</td>
+<td>sites this canary's network reaches without dotdash, comma-separated, which the probe fetches directly each round; <code>none</code> for no such check</td>
 </tr>
 <tr>
 <td><code>freeze_url</code></td>
 <td><code>https://speed.cloudflare.com/__down?bytes=65536</code></td>
-<td>what <code>facts</code> downloads through each transport after <code>probe_url</code>, past the 16-20 KB a freeze lets through, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
+<td>what the freeze checks download through each transport after <code>probe_url</code>, past the 16-20 KB a freeze lets through, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
 </tr>
 <tr>
 <td><code>burst_check</code></td>
 <td><code>true</code></td>
-<td>whether <code>facts</code> ends with a burst through each target's REALITY, for a network that freezes a device opening several connections at once; <code>false</code> skips it</td>
+<td>whether the freeze checks end with a burst through each target's REALITY, for a network that freezes a device opening several connections at once; <code>false</code> skips it</td>
 </tr>
 <tr>
 <td><code>freeze_up_url</code></td>
 <td><code>https://speed.cloudflare.com/__up</code></td>
-<td>where <code>facts</code> uploads 64 KB through each transport, for a freeze counted on what the device sends, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
+<td>where the freeze checks upload 64 KB through each transport, for a freeze counted on what the device sends, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
 </tr>
 <tr>
 <td><code>udp_target</code></td>
 <td><code>1.1.1.1:53</code></td>
-<td>a DNS server, <code>host:port</code>, that <code>facts</code> asks over UDP through each transport, for <code>udp</code></td>
+<td>a DNS server, <code>host:port</code>, that the probe asks over UDP through each transport, for <code>udp</code></td>
 </tr>
 <tr>
 <td><code>ipv6_url</code></td>
 <td><code>none</code></td>
-<td>an address reachable over IPv6 alone (an AAAA record only, <code>http://</code> or <code>https://</code>), which <code>facts</code> fetches through each transport, for <code>ipv6</code>; <code>none</code> for no such check</td>
+<td>an address reachable over IPv6 alone (an AAAA record only, <code>http://</code> or <code>https://</code>), which the probe fetches through each transport, for <code>ipv6</code>; <code>none</code> for no such check</td>
 </tr>
 </tbody>
 </table>
@@ -2483,7 +2546,7 @@ in the canary's settings, so a relay it loses leaves those devices alone.</p>
 </tr>
 <tr>
 <td><code>facts --output</code></td>
-<td>a reading per target: what it was given, whether each transport and each CDN in front of a relay gets through (<code>freeze_url</code> included), the bytes a stopped download got; and whether <code>control_url</code> answers, as JSON; what the manager reads</td>
+<td>the probe's latest reading per target and when it began: what it was given, whether each transport and each CDN in front of a relay gets through (<code>freeze_url</code> included), the bytes a stopped download got; and whether <code>control_url</code> answers, as JSON; what the manager reads</td>
 </tr>
 </tbody>
 </table>
