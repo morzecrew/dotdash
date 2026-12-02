@@ -1621,6 +1621,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#syncing-through-its-tunnel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Syncing through its tunnel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#move-a-relay" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2283,6 +2294,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#syncing-through-its-tunnel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Syncing through its tunnel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#move-a-relay" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2593,6 +2615,29 @@ though they check every link every 30 seconds, this one's too.</p>
 <li><code>server_link=xhttp-reality</code> is a way to the servers only: with <code>via</code>, the
   link is <code>via_link</code>'s.</li>
 </ul>
+<h2 id="syncing-through-its-tunnel">Syncing through its tunnel<a class="headerlink" href="#syncing-through-its-tunnel" title="Permanent link">&para;</a></h2>
+<p>A relay fetches its documents, and sends its row, facts and backups, to the
+bucket from its own address, which the store's log then holds beside every
+other machine's. It can go through its own tunnel instead, as a cover app's
+<code>tunnel_host</code> does: to <code>tunnel_group</code>'s servers, then out by their upstreams,
+so the store sees their exits. Its tunnel inbound listens on this machine's
+<code>127.0.0.1:10811</code> for it.</p>
+<p>In the <a href="../../manager/">manager</a>, tick <strong>Sync through its tunnel</strong> in the
+relay's settings, then <strong>Take over again</strong>. Its script sets the tunnel as
+<code>sync.proxy</code> and as each backup target's proxy, and only while the relay
+reaches one of its groups (a <code>live</code> group in its facts): a new relay has no
+tunnel until its servers let it in. A target the tunnel doesn't reach stays
+direct, and the script says so.</p>
+<p>morzer never goes around a proxy. With every server the relay knows gone, it
+can't fetch the document that names new ones. <strong>Take over again</strong> then
+undoes it, as a script run without a live group does, and so does this, on
+the relay:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>sync.proxy
+sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>backup<span class="w"> </span>target<span class="w"> </span>list<span class="w">   </span><span class="c1"># each one's URL</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>backup<span class="w"> </span>target<span class="w"> </span>remove<span class="w"> </span>&lt;url&gt;
+sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>backup<span class="w"> </span>target<span class="w"> </span>add<span class="w"> </span>&lt;url&gt;<span class="w"> </span>--credentials<span class="w"> </span>sync_target
+</code></pre></div>
+<p>Removing a target deletes nothing on it.</p>
 <h2 id="move-a-relay">Move a relay<a class="headerlink" href="#move-a-relay" title="Permanent link">&para;</a></h2>
 <p>A relay whose links name its domain moves to a new machine, or a new address,
 with a DNS change, and devices keep their links. It keeps its keys, which a
