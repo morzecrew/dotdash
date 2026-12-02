@@ -1981,6 +1981,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#holding-a-release-or-naming-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Holding a release, or naming one
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2516,6 +2533,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#holding-a-release-or-naming-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Holding a release, or naming one
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3140,6 +3174,25 @@ and <strong>Actions → Update to …</strong> makes a ticket that installs it a
 <code>morzer update</code> does: a backup first, rolled back if it fails. Do what the
 notes ask before running it. A machine joined before this release takes the
 hours with <strong>Take over again</strong>.</p>
+<h3 id="holding-a-release-or-naming-one">Holding a release, or naming one<a class="headerlink" href="#holding-a-release-or-naming-one" title="Permanent link">&para;</a></h3>
+<p>The manager's document can decide instead of the timer, on a machine with
+morzer 0.21 or later whose ticket let it (its <code>sync.allow_release=gated</code>;
+<strong>Take over again</strong> sets it on one joined before):</p>
+<ul>
+<li><strong>Hold every machine's updates</strong>, under Settings, Network: every server,
+  relay and canary stays on the release it runs. A bad release caught on
+  the servers at 02:00 then never reaches the relays at 04:00.</li>
+<li><strong>Release</strong> in a machine's settings: <strong>Hold where it is</strong>, or
+  <strong>Install 1.2.3, then stay on it</strong>, offered once its channel staged
+  1.2.3. It installs within a sync, as its timer would: only a release that
+  can be rolled back, a backup first. Its timer then installs nothing else
+  until you set it back to <strong>Its update timer decides</strong>.</li>
+</ul>
+<p>Both go out with Publish. The machine's page shows what it made of them
+under <strong>Manager's release</strong>: installed, pending, held, or refused with why,
+such as <code>gate</code> for a release that needs you first, which still takes
+<strong>Update to …</strong>. A machine whose morzer is older gets no <code>release</code> in its
+document, which it would refuse whole, and Apply says so.</p>
 <h2 id="take-over-a-running-network">Take over a running network<a class="headerlink" href="#take-over-a-running-network" title="Permanent link">&para;</a></h2>
 <p>The machines were set up by hand, so the manager reads them rather than you
 typing them in. Take each over by its ticket, relays first, then servers, then
