@@ -1,5 +1,5 @@
 """The network's routes: the bucket and the authority, the machines and their
-health, the topology, the draft's settings, groups, devices and pools, a
+health and history, the topology, the draft's settings, groups, devices and pools, a
 device's links, Apply and Publish, a round of observing on demand, the
 snapshots, the mirror, Telegram alerts and the recovery kit.
 
@@ -12,17 +12,19 @@ nothing renders out until Publish.
 
 import asyncio
 import io
+import time
 from collections.abc import Callable
 from typing import Annotated
 
 import segno
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from forze.base.exceptions import exc
 from pydantic import BaseModel, Field, model_validator
 
 from .. import Refused
 from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
+from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import apply, draft, hint, views
 from ..app.aggregate import CHAT, TOKEN, Aggregate
@@ -148,6 +150,33 @@ def get_machine(name: str, request: Request) -> views.MachineView:
     if found is None:
         raise exc.not_found(f"No machine {name}", code="manager.no_machine")
     return found
+
+
+# A history's steps: the least one keeping a span to HISTORY_POINTS.
+STEPS = (60, 300, 600, 900, 1800, HOUR, 2 * HOUR, 6 * HOUR, 12 * HOUR, DAY)
+HISTORY_POINTS = 300
+
+
+@router.get("/history")
+async def get_history(
+        request: Request,
+        machine: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")],
+        group: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9]{0,15}$")] = None,
+        span: Annotated[int, Query(ge=HOUR, le=HOURS)] = DAY,
+        step: Annotated[int | None, Query(ge=60, le=DAY)] = None) -> views.HistoryView:
+    """A machine's history over the last span seconds, by step (by default the
+    least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
+    group alone, given group. Past the raw week, steps are an hour at least."""
+    least = HOUR if span > RAW else 60
+    step = step or next(s for s in STEPS if s >= least and span <= s * HISTORY_POINTS)
+    if step < least or span > step * HISTORY_POINTS:
+        raise exc.validation(f"A step of {step} s over {span} s: at least {least} s, and {HISTORY_POINTS} steps at most",
+                             code="manager.invalid")
+    end = int(time.time())
+    start = (end - span) // step * step
+    got = await request.app.state.vault.history.series(views.history_name(machine, group), start, end, step)
+    return views.HistoryView(start=start, end=end, step=step,
+                             series={n: [views.HistoryPoint(**b._asdict()) for b in bs] for n, bs in got.items()})
 
 
 @router.get("/topology")

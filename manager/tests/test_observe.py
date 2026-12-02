@@ -153,6 +153,36 @@ def test_three_readings_through_nothing_burn_a_relay(tmp_path):
     asyncio.run(main())
 
 
+def test_each_round_keeps_what_it_read_in_the_history(tmp_path):
+    async def main():
+        v = await unlocked(tmp_path, network())
+        f = facts(v.network)
+        f["c1"]["targets"]["r1@a"] |= {"latency_ms": {"reality": 140}, "cdn": {"c.example.net": False}}
+        f["a1"]["upstreams"] = {"upstream-0": {"alive": True, "delay_ms": 12}, "upstream-b1": {"alive": False}}
+        f["r1"]["groups"] = {"a": {"state": "live", "servers": {"a1.example.net": True}, "ms": {"a1.example.net": 35}}}
+        # A relay from before legs carried their time.
+        f["r2"]["groups"] = {"a": {"state": "down", "servers": {"a1.example.net": False}}}
+        mz = Fake(f)
+        mz.rows_ = {"a1": {"age": "1m0s ago", "stale": False, "services": 3, "running": 3, "problem": ""},
+                    "r1": {"age": "4h0m0s ago", "stale": True}}
+        for i in range(2):
+            await Observer(v, mz, lambda i=i: NOW + 60 * i).observe()
+        # A new reading, from a canary whose own network was down: not kept.
+        mz.facts["c1"] = {**f["c1"], "checked_at": NOW + 100, "internet": False}
+        await Observer(v, mz, lambda: NOW + 120).observe()
+        got = await v.history.series(lambda k: k, NOW, NOW + 180, 60)
+        assert {k: [b.mean for b in bs] for k, bs in got.items()} == {
+            # Once per reading.
+            "canary/r1@a/c1/path/reality": [1], "canary/r1@a/c1/ms/reality": [140],
+            "canary/r1@a/c1/cdn/c.example.net": [0],
+            # Every round its facts are read.
+            "upstream/a1/upstream-0": [1] * 3, "upstream/a1/upstream-0/ms": [12] * 3, "upstream/a1/upstream-b1": [0] * 3,
+            "relay/r1/a/a1.example.net": [1] * 3, "relay/r1/a/a1.example.net/ms": [35] * 3,
+            "relay/r2/a/a1.example.net": [0] * 3,
+            "row/a1/fresh": [1] * 3, "row/r1/fresh": [0] * 3, "row/r2/fresh": [0] * 3, "row/c1/fresh": [0] * 3}
+    asyncio.run(main())
+
+
 def renewing(tmp_path, age: int, draft: str = ROSTER, refuse: str = "", auto_apply: bool = False, **published):
     """A round at NOW with a1's last document published age ago, unchanged
     from what live renders unless published says otherwise."""

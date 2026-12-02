@@ -63,7 +63,9 @@ backup:
   volumes:
     # manager.key, network.sealed and backups/: each file written whole, to a
     # file beside it moved over it, so a live copy is a whole one. Copied
-    # cold, the service would be stopped, and come back locked.
+    # cold, the service would be stopped, and come back locked. history.db,
+    # SQLite, may be copied mid-write: an unlock sets aside one that doesn't
+    # open and starts anew.
     data: {consistency: hot}
 
 retention:

@@ -486,6 +486,28 @@ export interface paths {
         patch: operations["edit_machine"];
         trace?: never;
     };
+    "/api/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description A machine's history over the last span seconds, by step (by default the
+         *     least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
+         *     group alone, given group. Past the raw week, steps are an hour at least.
+         */
+        get: operations["get_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topology": {
         parameters: {
             query?: never;
@@ -1395,6 +1417,39 @@ export interface components {
             /** Server Url */
             server_url: string | null;
             last: components["schemas"]["Outcome"] | null;
+        };
+        /**
+         * HistoryPoint
+         * @description One step of a series, from at: how many points, their mean (the share
+         *     up, of a 1-or-0 series), median, p90 and max. A step of hours merges them:
+         *     its median and p90 are theirs weighted by count.
+         */
+        HistoryPoint: {
+            /** At */
+            at: number;
+            /** N */
+            n: number;
+            /** Mean */
+            mean: number;
+            /** P50 */
+            p50: number;
+            /** P90 */
+            p90: number;
+            /** Max */
+            max: number;
+        };
+        /** HistoryView */
+        HistoryView: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Step */
+            step: number;
+            /** Series */
+            series: {
+                [key: string]: components["schemas"]["HistoryPoint"][];
+            };
         };
         /**
          * KitRequest
@@ -3163,6 +3218,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MachineView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history: {
+        parameters: {
+            query: {
+                machine: string;
+                group?: string | null;
+                span?: number;
+                step?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryView"];
                 };
             };
             /** @description Validation Error */
