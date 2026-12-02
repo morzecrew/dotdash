@@ -4771,6 +4771,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A canary's facts say why a CDN in front of a relay failed: unreachable, its download stalled, or its upload stalled. The manager shows it beside the CDN in the canary's reading.</p>
 </li>
 <li>
+<p>The manager can send every request it makes, to the bucket, Telegram and acme-dns, through a proxy, so the bucket's log names the proxy and not its own address: the bundle's <code>proxy</code> secret, or <code>--proxy</code> (<code>http://</code>, <code>socks5://</code>, <code>socks5h://</code>). The manager bundle needs morzer 0.20.</p>
+</li>
+<li>
 <p>A machine's ticket has it report its row and facts every minute and fetch its document every 2 minutes, a canary every 5, and the manager reads every minute, which Settings, Network changes. A block shows a minute or two after it starts, not up to an hour after.</p>
 </li>
 <li>

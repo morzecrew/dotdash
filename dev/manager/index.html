@@ -1912,6 +1912,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#through-a-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through a proxy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2426,6 +2437,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#through-a-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through a proxy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2848,6 +2870,27 @@ uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class=
 </code></pre></div>
 <p><code>npm run dev</code> in <code>web/</code> serves the UI with live reload on a port of its own,
 passing <code>/api</code> on to the service.</p>
+<h3 id="through-a-proxy">Through a proxy<a class="headerlink" href="#through-a-proxy" title="Permanent link">&para;</a></h3>
+<p>Every request the manager makes, to the bucket, to Telegram and to acme-dns,
+can leave through a proxy instead of its own address, so the bucket's log
+names the proxy's: <code>http://</code>, <code>socks5://</code> or <code>socks5h://</code>, with a login
+before <code>@</code> or none. Nothing then goes directly, and its own loopback stays
+its own.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># on a server or VM, the bundle (morzer 0.20 or later)</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>proxy<span class="w"> </span><span class="s">&lt;&lt;'END'</span>
+<span class="s">socks5h://user:pass@203.0.113.9:1080</span>
+<span class="s">END</span>
+<span class="c1"># on a laptop, Compose: an env file of your own, beside compose.yaml</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s1">'DOTDASH_MANAGER_PROXY=socks5h://user:pass@203.0.113.9:1080'</span><span class="w"> </span>&gt;<span class="w"> </span>proxy.env
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'services:\n  manager:\n    env_file: %s/proxy.env\n'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="w"> </span>proxy.yaml
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>bundles/manager/compose/compose.yaml<span class="w"> </span>-f<span class="w"> </span>proxy.yaml<span class="w"> </span>up<span class="w"> </span>-d
+<span class="c1"># for development</span>
+uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class="w"> </span>serve<span class="w"> </span>--data<span class="w"> </span>./data<span class="w"> </span>--proxy<span class="w"> </span>socks5h://…
+</code></pre></div>
+<p>A proxy that doesn't answer fails the manager's reads and publishes, which
+Apply and the machines' page then say, rather than sending them directly.
+The value reaches the service as a variable, which <code>docker inspect</code> shows to
+root on that machine.</p>
 <h2 id="first-run">First run<a class="headerlink" href="#first-run" title="Permanent link">&para;</a></h2>
 <p>The first start prints a one-time setup code to the log, as Jupyter does with
 its token: entering it proves you can read the log, so nothing else on the
