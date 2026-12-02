@@ -11,6 +11,8 @@ dependencies = [
     "cryptography>=45",
     # Exact: forze is before 1.0, and a minor release may break what the service uses.
     "forze[authn,fastapi]==0.25.0",
+    # Telegram alerts.
+    "httpx>=0.28",
     "pydantic>=2.11",
     # The manager's credential document, for its snapshots in the bucket.
     "pyyaml>=6",

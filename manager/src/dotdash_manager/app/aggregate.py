@@ -85,6 +85,11 @@ class Copy(Model):
                 "rotation": self.rotation}
 
 
+# A Telegram bot's token, as BotFather gives it, and a chat: its id, or @<name> of a public one.
+TOKEN = r"^[0-9]{1,20}:[A-Za-z0-9_-]{20,128}$"
+CHAT = r"^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$"
+
+
 class Hint(Model):
     """The sync hint's acme-dns registration (app.hint), as dotdash-utils'
     `register --hint` prints it: the name machines read, and the credential
@@ -123,6 +128,11 @@ class Settings(Model):
     # machine's script, and no read endpoint returns it.
     mirror: Annotated[str, Field(pattern=r"^[a-z0-9]+://\S+$", max_length=1024)] | None = None
     mirror_credentials: str | None = None
+    # Telegram alerts (app.observe, core.alerts): the bot's token, which no
+    # read endpoint returns, and the chat they go to. Without both, nothing
+    # is ever sent.
+    telegram_token: Annotated[str, Field(pattern=TOKEN)] | None = None
+    telegram_chat: Annotated[str, Field(pattern=CHAT)] | None = None
     # The sync hint's registration (app.hint): None, no hint, and machines
     # fetch on their own interval.
     hint: Hint | None = None
@@ -180,6 +190,9 @@ class Observed(Model):
     # refuses it, so only one that took it once gets it again.
     split: list[str] = []
     events: list[list] = []
+    # What was last alerted of each item, with alerts on (core.alerts):
+    # [word, when], word null once it was alerted fine again.
+    alerts: dict[str, list] = {}
     traffic: dict = {}
     addresses: dict = {}
     # The last round's warnings and what its render waits for.

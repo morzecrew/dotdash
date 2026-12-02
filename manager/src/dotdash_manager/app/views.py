@@ -303,6 +303,9 @@ class GroupLink(BaseModel):
     group: str
     state: str
     servers: dict[str, bool] = {}
+    # Each leg's last answer through the tunnel, in milliseconds: to each of
+    # the group's servers, or the next relay on the way with via.
+    ms: dict[str, int] = {}
     devices: int | None = None
     list_age: int | None = None
 
@@ -369,8 +372,8 @@ class Topology(BaseModel):
 
 def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
     found = f.get("groups") or {}
-    return [GroupLink(group=g, **found[g]) if g in found else GroupLink(group=g, state="absent")
-            for g in net.groups_of(r)]
+    return [GroupLink(group=g, **{k: v for k, v in found[g].items() if k != "ms"}, ms=_typed(found[g].get("ms"), int))
+            if g in found else GroupLink(group=g, state="absent") for g in net.groups_of(r)]
 
 
 def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
