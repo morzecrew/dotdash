@@ -2363,8 +2363,12 @@ of a <a href="../server/cdn/#a-cdn-that-fetches-in-plain-http">CDN at its door</
 <code>door=</code>, on its CDN path, <code>cdnpath=</code>, as its <code>relay-entry</code> prints them. Each
 goes out through the CDN as a device's CDN link does, with the same settings,
 and gets the checks a transport gets, freeze downloads included. <code>facts</code>
-gives each under the target's <code>cdn</code>, by name, and the manager judges a
-<a href="../server/cdn/#the-cdns-origin-only">CDN-only relay</a> by these alone. A CDN
+gives each under the target's <code>cdn</code>, by name, and under <code>cdn_why</code> why one
+failed: <code>unreachable</code> (no fetch got through), <code>stalled</code> (a download stopped
+partway) or <code>stalled_up</code> (an upload did). The manager judges a
+<a href="../server/cdn/#the-cdns-origin-only">CDN-only relay</a> by these alone, and
+turns a CDN off only after several failed readings in a row, as it does a
+path. A CDN
 that the manager's roster gives a <code>cdn_extra</code> is not checked: the canary
 doesn't carry those settings.</p>
 <p>A canary seized on the censored network gives away what a seized phone
