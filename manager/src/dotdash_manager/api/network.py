@@ -27,7 +27,7 @@ from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import apply, draft, hint, views
-from ..app.aggregate import CHAT, TOKEN, Aggregate
+from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
@@ -550,6 +550,8 @@ class HintView(BaseModel):
     name: str | None
     server_url: str | None
     last: Outcome | None
+    # The DNS over HTTPS resolver relays syncing through their tunnel read it from.
+    resolver: str | None = None
 
 
 class HintSet(BaseModel):
@@ -557,9 +559,16 @@ class HintSet(BaseModel):
     account: Annotated[str, Field(max_length=4096)]
 
 
+class ResolverSet(BaseModel):
+    # None: the local resolver again.
+    resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None
+
+
 def hint_view(request: Request) -> HintView:
-    h = network_of(request).settings.hint
-    return HintView(name=h and h.fulldomain, server_url=h and h.server_url, last=request.app.state.observer.hinted)
+    s = network_of(request).settings
+    h = s.hint
+    return HintView(name=h and h.fulldomain, server_url=h and h.server_url, last=request.app.state.observer.hinted,
+                    resolver=s.hint_resolver)
 
 
 @router.get("/network/hint")
@@ -579,6 +588,19 @@ async def set_hint(body: HintSet, request: Request) -> HintView:
     def change(net: Aggregate) -> bool:
         s = net.settings
         net.settings = s.model_copy(update={"hint": h})
+        return net.settings != s
+
+    await edit(request, change)
+    return hint_view(request)
+
+
+@router.put("/network/hint/resolver")
+async def set_resolver(body: ResolverSet, request: Request) -> HintView:
+    """The resolver relays syncing through their tunnel read the hint from,
+    through it. Each takes it at its next Take over again."""
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        net.settings = s.model_copy(update={"hint_resolver": body.resolver})
         return net.settings != s
 
     await edit(request, change)

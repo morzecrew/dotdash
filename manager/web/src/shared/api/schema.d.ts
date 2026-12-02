@@ -925,6 +925,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network/hint/resolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Resolver
+         * @description The resolver relays syncing through their tunnel read the hint from,
+         *     through it. Each takes it at its next Take over again.
+         */
+        put: operations["set_resolver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network/hint/test": {
         parameters: {
             query?: never;
@@ -1417,6 +1438,8 @@ export interface components {
             /** Server Url */
             server_url: string | null;
             last: components["schemas"]["Outcome"] | null;
+            /** Resolver */
+            resolver?: string | null;
         };
         /**
          * HistoryPoint
@@ -2076,6 +2099,11 @@ export interface components {
              * @enum {string}
              */
             via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
+        };
+        /** ResolverSet */
+        ResolverSet: {
+            /** Resolver */
+            resolver: string | null;
         };
         /**
          * Restore
@@ -4105,6 +4133,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    set_resolver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolverSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

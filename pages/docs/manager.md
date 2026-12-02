@@ -488,6 +488,12 @@ Take over again for one joined before.
   machines get them at their hourly listing. Its card says why.
 - **Who sees the lookups:** the resolvers machines use, a lookup a minute
   each, of one name in your acme-dns zone.
+- **A relay that syncs through its tunnel** reads the name through it too
+  once you give a **DNS over HTTPS resolver** on the same card (an
+  `https://` URL): its local resolver then sees no lookup, and the resolver
+  sees its servers' exits, as the bucket does. Empty, it asks its local
+  resolver. Take each such relay over again to apply it; morzer 0.21 on
+  the relay.
 
 ## Burnt relays
 

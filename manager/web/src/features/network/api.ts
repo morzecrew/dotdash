@@ -30,4 +30,8 @@ export const setHint = (account: string) => unwrap(api.PUT('/api/network/hint', 
 
 export const clearHint = () => unwrap(api.DELETE('/api/network/hint'))
 
+/** The resolver relays syncing through their tunnel read the hint from, through it; null for their local one. */
+export const setResolver = (resolver: string | null) =>
+    unwrap(api.PUT('/api/network/hint/resolver', {body: {resolver}}))
+
 export const testHint = () => unwrap(api.POST('/api/network/hint/test'))

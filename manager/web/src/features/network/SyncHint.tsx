@@ -8,6 +8,7 @@ import {
     CardTitle,
     Field,
     FieldHint,
+    Input,
     Label,
     Textarea,
     toast,
@@ -21,7 +22,7 @@ import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {FormError} from '@/shared/ui/FormError'
 
-import {clearHint, hintQuery, setHint, testHint} from './api'
+import {clearHint, hintQuery, setHint, setResolver, testHint} from './api'
 
 const t = en.hint
 
@@ -47,6 +48,17 @@ export function SyncHint() {
     const clear = useMutation({mutationFn: clearHint, onSuccess: done, onError: notifyError})
     const test = useMutation({mutationFn: testHint, onSuccess: done, onError: notifyError})
     const last = test.data ?? hint?.last
+    // What the operator typed, or null for the saved one.
+    const [typed, setTyped] = useState<string | null>(null)
+    const resolver = typed ?? hint?.resolver ?? ''
+    const saveResolver = useMutation({
+        mutationFn: () => setResolver(resolver.trim() || null),
+        onSuccess: (view) => {
+            queryClient.setQueryData(hintQuery.queryKey, view)
+            setTyped(null)
+            toast({title: t.resolverSaved, tone: 'success'})
+        },
+    })
     return (
         <Card>
             <CardHeader>
@@ -132,6 +144,41 @@ export function SyncHint() {
                         )}
                     </div>
                 </form>
+                {hint?.name && (
+                    <form
+                        className='flex flex-col gap-3'
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            saveResolver.mutate()
+                        }}
+                    >
+                        <Field>
+                            <Label htmlFor={`${id}-resolver`}>{t.resolver}</Label>
+                            <Input
+                                id={`${id}-resolver`}
+                                className='font-mono text-xs'
+                                value={resolver}
+                                spellCheck={false}
+                                autoComplete='off'
+                                placeholder='https://dns.example/dns-query'
+                                pattern='https://[A-Za-z0-9.\-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/\-]*)?'
+                                onChange={(e) => setTyped(e.target.value)}
+                            />
+                            <FieldHint>{t.resolverHint}</FieldHint>
+                        </Field>
+                        <FormError error={saveResolver.error} />
+                        <div>
+                            <Button
+                                type='submit'
+                                variant='secondary'
+                                disabled={resolver.trim() === (hint.resolver ?? '')}
+                                loading={saveResolver.isPending}
+                            >
+                                {t.saveResolver}
+                            </Button>
+                        </div>
+                    </form>
+                )}
             </CardContent>
         </Card>
     )

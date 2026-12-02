@@ -268,6 +268,11 @@ export const en = {
         saved: 'Sync hint saved',
         test: 'Change it now',
         clear: 'Remove',
+        resolver: 'DNS over HTTPS resolver',
+        resolverHint:
+            'For relays that sync through their tunnel: they read the hint through it, from this resolver, rather than asking their local one. An https:// URL, no login, query or fragment; empty for the local resolver. Each takes it at its next Take over again (morzer 0.21 and later).',
+        saveResolver: 'Save the resolver',
+        resolverSaved: 'Resolver saved',
     },
 
     ticket: {
