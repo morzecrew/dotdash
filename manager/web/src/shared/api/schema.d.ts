@@ -1786,6 +1786,13 @@ export interface components {
             cdn?: {
                 [key: string]: boolean;
             };
+            /**
+             * Cdn Why
+             * @default {}
+             */
+            cdn_why?: {
+                [key: string]: "unreachable" | "stalled" | "stalled_up";
+            };
             /** Blocked By */
             blocked_by?: string | null;
             /**

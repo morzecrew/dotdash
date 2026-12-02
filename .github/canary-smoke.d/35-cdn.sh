@@ -114,7 +114,8 @@ sudo docker run -d --name canary-rig-cdn-canary --network "${network}" --network
 started canary-rig-cdn-canary
 
 got=$(facts)
-jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}' <<<"${got}" >/dev/null ||
+jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": true, "door.test": true, "gw.door.test": true}
+  and .cdn_why == {}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in up: ${got}"
 # The disguise, as a CDN's log shows it: one path, the session in a cookie,
 # the upload in X-Part headers.
@@ -125,6 +126,7 @@ echo "${0##*/}: each CDN name gets through the stand-in: $(jq -c '.targets["rig@
 
 sudo docker stop canary-rig-cdn >/dev/null
 got=$(facts)
-jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}' <<<"${got}" >/dev/null ||
+jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}
+  and .cdn_why == {"cdn.test": "unreachable", "door.test": "unreachable", "gw.door.test": "unreachable"}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in stopped: ${got}"
-echo "${0##*/}: with the stand-in stopped, no CDN name gets through and REALITY still does"
+echo "${0##*/}: with the stand-in stopped, no CDN name gets through, each says it is unreachable, and REALITY still does"

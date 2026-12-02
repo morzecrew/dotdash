@@ -843,6 +843,11 @@ export const en = {
         stalledUp: 'frozen on upload',
         pathColumns: {path: 'Path', result: 'Result', latency: 'Time', udp: 'UDP', ipv6: 'IPv6'},
         groupColumns: {group: 'Group', state: 'State', servers: 'Its servers', devices: 'Devices'},
+        cdnWhy: {
+            unreachable: 'unreachable',
+            stalled: 'download stalled',
+            stalled_up: 'upload stalled',
+        } as Record<string, string>,
         blockedBy: {
             ip: 'its address',
             sni: 'its name, by SNI',

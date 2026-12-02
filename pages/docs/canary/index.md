@@ -183,8 +183,12 @@ of a [CDN at its door](../server/cdn.md#a-cdn-that-fetches-in-plain-http) as
 `door=`, on its CDN path, `cdnpath=`, as its `relay-entry` prints them. Each
 goes out through the CDN as a device's CDN link does, with the same settings,
 and gets the checks a transport gets, freeze downloads included. `facts`
-gives each under the target's `cdn`, by name, and the manager judges a
-[CDN-only relay](../server/cdn.md#the-cdns-origin-only) by these alone. A CDN
+gives each under the target's `cdn`, by name, and under `cdn_why` why one
+failed: `unreachable` (no fetch got through), `stalled` (a download stopped
+partway) or `stalled_up` (an upload did). The manager judges a
+[CDN-only relay](../server/cdn.md#the-cdns-origin-only) by these alone, and
+turns a CDN off only after several failed readings in a row, as it does a
+path. A CDN
 that the manager's roster gives a `cdn_extra` is not checked: the canary
 doesn't carry those settings.
 

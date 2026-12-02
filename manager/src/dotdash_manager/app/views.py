@@ -97,6 +97,9 @@ class Reading(BaseModel):
     paths: dict[str, bool] = {}
     latency_ms: dict[str, int] = {}
     cdn: dict[str, bool] = {}
+    # Why each CDN that failed did: unreachable (no fetch through), stalled
+    # (a download stopped partway) or stalled_up (an upload did).
+    cdn_why: dict[str, Literal["unreachable", "stalled", "stalled_up"]] = {}
     blocked_by: str | None = None
     udp: dict[str, bool] = {}
     ipv6: dict[str, bool] = {}
@@ -211,6 +214,8 @@ def reading(f: dict) -> Reading:
     up = f.get("stalled_up")
     return Reading(address=one("address", str), paths=_typed(f.get("paths"), bool),
                    latency_ms=_typed(f.get("latency_ms"), int), cdn=_typed(f.get("cdn"), bool),
+                   cdn_why={k: w for k, w in _typed(f.get("cdn_why"), str).items()
+                            if w in ("unreachable", "stalled", "stalled_up")},
                    blocked_by=one("blocked_by", str),
                    udp=_typed(f.get("udp"), bool), ipv6=_typed(f.get("ipv6"), bool),
                    stalled=_typed(f.get("stalled"), int),
