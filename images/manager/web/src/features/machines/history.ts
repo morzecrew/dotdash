@@ -10,11 +10,14 @@ export type Span = keyof typeof SPANS
 /** Which of a step's latencies a latency chart draws. */
 export type Stat = 'p50' | 'p90' | 'max'
 
-/** A machine's history; with canary, its paths as that canary alone read them, as two canaries' latencies don't mix. */
+/**
+ * A machine's history over the span and the one before it, which its cards' changes are against; with canary, its
+ * paths as that canary alone read them, as two canaries' latencies don't mix.
+ */
 export const historyQuery = (machine: string, span: Span, canary?: string) =>
     queryOptions({
         queryKey: ['history', machine, span, canary ?? null],
-        queryFn: () => unwrap(api.GET('/api/history', {params: {query: {machine, span: SPANS[span], canary}}})),
+        queryFn: () => unwrap(api.GET('/api/history', {params: {query: {machine, span: 2 * SPANS[span], canary}}})),
         // The chart keeps its frame while another span loads.
         placeholderData: keepPreviousData,
         refetchInterval: 60_000,
@@ -47,6 +50,20 @@ export interface Chart {
 }
 
 const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length)
+/** Paths in the order devices try them, then by name. */
+export const byPath = (a: string, b: string) => rank(a) - rank(b) || a.localeCompare(b)
+
+const steps = (h: History) => Math.ceil((h.end - h.start) / h.step)
+
+/** One value per step of h from points: null where none fell. */
+function along(h: History, points: Point[] | undefined, value: (p: Point) => number) {
+    const out: (number | null)[] = Array.from({length: steps(h)}, () => null)
+    for (const p of points ?? []) {
+        const i = Math.round((p.at - h.start) / h.step)
+        if (i >= 0 && i < out.length) out[i] = value(p)
+    }
+    return out
+}
 
 /**
  * One chart from a history: each series `<family>/<id>` of families, as its share up in %; or with stat, each
@@ -54,7 +71,7 @@ const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.len
  * then was down. Lines keep one slot whether a chart shows them up or by latency.
  */
 export function chart(h: History, families: string[], stat: Stat | null = null): Chart {
-    const times = Array.from({length: Math.ceil((h.end - h.start) / h.step)}, (_, i) => h.start + i * h.step)
+    const times = Array.from({length: steps(h)}, (_, i) => h.start + i * h.step)
     const ids = new Map<string, {family: number; id: string}>()
     for (const name of Object.keys(h.series)) {
         const [family = '', ...rest] = name.split('/')
@@ -66,18 +83,10 @@ export function chart(h: History, families: string[], stat: Stat | null = null):
     const order = [...ids.entries()].sort(
         ([, a], [, b]) => a.family - b.family || rank(a.id) - rank(b.id) || a.id.localeCompare(b.id),
     )
-    const along = (points: Point[] | undefined, value: (p: Point) => number) => {
-        const out: (number | null)[] = times.map(() => null)
-        for (const p of points ?? []) {
-            const i = Math.round((p.at - h.start) / h.step)
-            if (i >= 0 && i < times.length) out[i] = value(p)
-        }
-        return out
-    }
     // ponytail: past SLOTS lines the rest are left out; fold them into one if a machine ever has that many.
     const lines = order.slice(0, SLOTS).map(([series, {id}], slot) => {
-        const up = along(h.series[series], (p) => Math.round(p.mean * 1000) / 10)
-        const values = stat ? along(h.series[`${series}/ms`], (p) => Math.round(p[stat])) : up
+        const up = along(h, h.series[series], (p) => Math.round(p.mean * 1000) / 10)
+        const values = stat ? along(h, h.series[`${series}/ms`], (p) => Math.round(p[stat])) : up
         const runs: [number, number][][] = []
         let run: [number, number][] = []
         values.forEach((v, i) => {
@@ -136,4 +145,107 @@ export function niceMax(values: number[]): number {
     const top = Math.max(1, ...values)
     const power = 10 ** Math.floor(Math.log10(top))
     return [1, 2, 2.5, 5, 10].map((m) => m * power).find((m) => m >= top) ?? top
+}
+
+/** A two-span history split where this span starts: the span before, and this one. */
+export function halves(h: History, span: Span): {previous: History; current: History} {
+    const mid = h.end - SPANS[span]
+    const at = mid - (mid % h.step)
+    const part = (start: number, end: number): History => ({
+        start,
+        end,
+        step: h.step,
+        series: Object.fromEntries(
+            Object.entries(h.series)
+                .map(([name, points]) => [name, points.filter((p) => p.at >= start && p.at < end)] as const)
+                .filter(([, points]) => points.length),
+        ),
+    })
+    return {previous: part(h.start, at), current: part(at, h.end)}
+}
+
+/** A canary's own history, one target's alone: `path/<target>/<path>` as `path/<path>`, and its CDNs the same. */
+export function pick(h: History, target: string): History {
+    const series: History['series'] = {}
+    for (const [name, points] of Object.entries(h.series)) {
+        const [family = '', of, ...rest] = name.split('/')
+        if (of === target && (family === 'path' || family === 'cdn')) series[[family, ...rest].join('/')] = points
+    }
+    return {...h, series}
+}
+
+/** The targets a canary's own history has readings of, by name. */
+export const targets = (h: History) =>
+    [...new Set(Object.keys(h.series).flatMap((name) => (name.startsWith('path/') ? [name.split('/')[1] ?? ''] : [])))]
+        .filter(Boolean)
+        .sort()
+
+/** What was read up, in %, weighted by count; null with nothing read. */
+function shareOf(points: Point[]): number | null {
+    const n = points.reduce((sum, p) => sum + p.n, 0)
+    return n ? Math.round((points.reduce((sum, p) => sum + p.mean * p.n, 0) / n) * 1000) / 10 : null
+}
+
+const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
+const change = (now: number | null, before: number | null) =>
+    now === null || before === null ? null : Math.round((now - before) * 10) / 10
+
+export interface Card {
+    /** A path, an upstream's tag, a leg's <group>/<host>; on a canary's page, a target. */
+    id: string
+    /** Its share up over the span, in %; null with nothing read. */
+    share: number | null
+    /** Its latest value: a latency, or a target's share through. */
+    latest: number | null
+    /** The span's mean less the span before's, in the same unit. */
+    delta: number | null
+    /** One value per step of the trend's history, oldest first. */
+    trend: (number | null)[]
+}
+
+/**
+ * A card for each `<family>/<id>` of this span: its share up, its latency by stat (the latest, and the span's mean
+ * against the span before's), and that latency at trend's steps.
+ */
+export function cards(current: History, previous: History, family: string, stat: Stat, trend: History): Card[] {
+    const ids = new Set<string>()
+    for (const name of Object.keys(current.series))
+        if (name.startsWith(`${family}/`) && !name.endsWith('/ms')) ids.add(name.slice(family.length + 1))
+    return [...ids].sort(byPath).map((id) => {
+        const name = `${family}/${id}`
+        const ms = (h: History) => (h.series[`${name}/ms`] ?? []).map((p) => p[stat])
+        const now = ms(current)
+        return {
+            id,
+            share: shareOf(current.series[name] ?? []),
+            latest: now.length ? Math.round(now.at(-1) ?? 0) : null,
+            delta: change(mean(now), mean(ms(previous))),
+            trend: along(trend, trend.series[`${name}/ms`], (p) => Math.round(p[stat])),
+        }
+    })
+}
+
+/** On a canary's page, a card per target: the share of its paths through, latest at trend's steps, and its trend. */
+export function targetCards(current: History, previous: History, trend: History): Card[] {
+    const through = (h: History, target: string) =>
+        Object.entries(pick(h, target).series).flatMap(([name, points]) =>
+            name.startsWith('path/') && !name.endsWith('/ms') ? points : [],
+        )
+    return targets(current).map((target) => {
+        const byStep = new Map<number, Point[]>()
+        for (const p of through(trend, target)) byStep.set(p.at, [...(byStep.get(p.at) ?? []), p])
+        const values: (number | null)[] = Array.from({length: steps(trend)}, () => null)
+        for (const [at, points] of byStep) {
+            const i = Math.round((at - trend.start) / trend.step)
+            if (i >= 0 && i < values.length) values[i] = shareOf(points)
+        }
+        const share = shareOf(through(current, target))
+        return {
+            id: target,
+            share,
+            latest: values.findLast((v) => v !== null) ?? null,
+            delta: change(share, shareOf(through(previous, target))),
+            trend: values,
+        }
+    })
 }

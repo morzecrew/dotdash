@@ -1,4 +1,4 @@
-import {Checkbox, Field, FieldHint, Input, Label, Switch} from '@morze/ui'
+import {Checkbox, Field, InfoTip, Input, Label, Switch} from '@morze/ui'
 import {useId, useState, type ReactNode} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
@@ -20,39 +20,77 @@ export const blank = (kind: Kind, watches?: string): Settings =>
 /** The names a machine's settings can point at: the draft's groups, relays, what a canary may watch and its pools. */
 export type Choices = {groups: string[]; relays: string[]; watchable: string[]; pools: string[]}
 
-/** staged: the release its channel staged, as its row says, which its release may name. */
-type Props = {value: Settings; onChange: (value: Settings) => void; choices: Choices; staged?: string | null}
+/** A tab of the settings dialog. */
+export type Part = 'general' | 'links' | 'release' | 'credential'
+
+const LINKS = ['server_link', 'off', 'via', 'via_link', 'via_fingerprint']
+/** The tab a setting is under. */
+export const partOf = (key: string): Part => (key === 'release' ? 'release' : LINKS.includes(key) ? 'links' : 'general')
+
+/** The tabs with something changed: each setting edited that differs from before, and a credential typed. */
+export function changedParts(before: Settings, after: Settings | null, credentials: string): Set<Part> {
+    const out = new Set<Part>(credentials ? ['credential'] : [])
+    if (!after) return out
+    const was = before as Record<string, unknown>
+    const now = after as Record<string, unknown>
+    for (const key of new Set([...Object.keys(was), ...Object.keys(now)]))
+        if (JSON.stringify(was[key] ?? null) !== JSON.stringify(now[key] ?? null)) out.add(partOf(key))
+    return out
+}
+
+/**
+ * staged: the release its channel staged, as its row says, which its release may name. part: one tab's settings
+ * alone; all of them without.
+ */
+type Props = {
+    value: Settings
+    onChange: (value: Settings) => void
+    choices: Choices
+    staged?: string | null
+    part?: Part
+}
 
 /** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
-export function MachineForm({value, onChange, choices, staged}: Props) {
+export function MachineForm({value, ...props}: Props) {
     if (value.kind === 'server')
         return (
             <ServerFields
                 value={value}
-                onChange={onChange}
-                choices={choices}
-                staged={staged}
+                {...props}
             />
         )
     if (value.kind === 'relay')
         return (
             <RelayFields
                 value={value}
-                onChange={onChange}
-                choices={choices}
-                staged={staged}
+                {...props}
             />
         )
     if (value.kind === 'canary')
         return (
             <CanaryFields
                 value={value}
-                onChange={onChange}
-                choices={choices}
-                staged={staged}
+                {...props}
             />
         )
     return null
+}
+
+/** A field's label, and its hint behind an ⓘ beside it. */
+function Labelled({id, label, hint}: {id: string; label: string; hint?: string}) {
+    return (
+        <span className='flex items-center gap-1.5'>
+            <Label htmlFor={id}>{label}</Label>
+            {hint && (
+                <InfoTip
+                    size='sm'
+                    about={label}
+                >
+                    {hint}
+                </InfoTip>
+            )}
+        </span>
+    )
 }
 
 /**
@@ -72,7 +110,11 @@ function ReleaseField({
     const versions = [...new Set([staged, value].filter((v): v is string => !!v && v !== 'hold'))]
     return (
         <Field>
-            <Label htmlFor={id}>{f.release}</Label>
+            <Labelled
+                id={id}
+                label={f.release}
+                hint={f.releaseHint}
+            />
             <select
                 id={id}
                 className='mz-input'
@@ -90,7 +132,6 @@ function ReleaseField({
                     </option>
                 ))}
             </select>
-            <FieldHint>{f.releaseHint}</FieldHint>
         </Field>
     )
 }
@@ -113,7 +154,11 @@ function ListInput({
     const [text, setText] = useState(value.join(' '))
     return (
         <Field>
-            <Label htmlFor={id}>{label}</Label>
+            <Labelled
+                id={id}
+                label={label}
+                hint={hint}
+            />
             <Input
                 id={id}
                 className='font-mono text-xs'
@@ -123,7 +168,6 @@ function ListInput({
                     onChange(split(e.target.value))
                 }}
             />
-            <FieldHint>{hint}</FieldHint>
         </Field>
     )
 }
@@ -166,6 +210,7 @@ function Choice<T extends string>({
     )
 }
 
+/** A switch with its label, and one short line under it. */
 function Toggle({
     label,
     hint,
@@ -210,8 +255,25 @@ function Ticks({
     const id = useId()
     if (!options.length) return null
     return (
-        <fieldset className='flex flex-col gap-1.5'>
-            <legend className='mb-1 text-sm font-medium'>{label}</legend>
+        <div
+            role='group'
+            aria-labelledby={`${id}-label`}
+            className='flex flex-col gap-2'
+        >
+            <span className='flex items-center gap-1.5'>
+                <span
+                    id={`${id}-label`}
+                    className='text-sm font-medium'
+                >
+                    {label}
+                </span>
+                <InfoTip
+                    size='sm'
+                    about={label}
+                >
+                    {hint}
+                </InfoTip>
+            </span>
             <div className='flex flex-wrap gap-x-4 gap-y-1.5'>
                 {options.map((o) => (
                     <span
@@ -227,8 +289,7 @@ function Ticks({
                     </span>
                 ))}
             </div>
-            <span className='text-xs text-(--mz-text-dim)'>{hint}</span>
-        </fieldset>
+        </div>
     )
 }
 
@@ -264,32 +325,42 @@ function Fields({children}: {children: ReactNode}) {
     return <div className='flex flex-col gap-4'>{children}</div>
 }
 
-function ServerFields({value, onChange, choices, staged}: {value: Server} & Omit<Props, 'value'>) {
+/** Whether a field of this tab shows: every field shows where no tab is given. */
+const under = (part: Part | undefined) => (p: Part) => !part || part === p
+
+function ServerFields({value, onChange, choices, staged, part}: {value: Server} & Omit<Props, 'value'>) {
     const set = (change: Partial<Server>) => onChange({...value, ...change})
+    const on = under(part)
     return (
         <Fields>
-            <Choice
-                label={f.group}
-                value={value.group}
-                options={choices.groups}
-                empty={f.groupAuto}
-                onChange={(group) => set({group})}
-            />
-            <ListInput
-                label={f.cdnHosts}
-                hint={f.listHint}
-                value={value.cdn_hosts ?? []}
-                onChange={(cdn_hosts) => set({cdn_hosts})}
-            />
-            <Where
-                value={value}
-                onChange={set}
-            />
-            <ReleaseField
-                value={value.release}
-                staged={staged}
-                onChange={(release) => set({release})}
-            />
+            {on('general') && (
+                <>
+                    <Choice
+                        label={f.group}
+                        value={value.group}
+                        options={choices.groups}
+                        empty={f.groupAuto}
+                        onChange={(group) => set({group})}
+                    />
+                    <ListInput
+                        label={f.cdnHosts}
+                        hint={f.listHint}
+                        value={value.cdn_hosts ?? []}
+                        onChange={(cdn_hosts) => set({cdn_hosts})}
+                    />
+                    <Where
+                        value={value}
+                        onChange={set}
+                    />
+                </>
+            )}
+            {on('release') && (
+                <ReleaseField
+                    value={value.release}
+                    staged={staged}
+                    onChange={(release) => set({release})}
+                />
+            )}
         </Fields>
     )
 }
@@ -303,130 +374,146 @@ const IPV6 = ['allow', 'block'] as const
 const standbyIn = (r: Relay, all: string[]) =>
     r.standby === true ? (r.groups ?? all) : Array.isArray(r.standby) ? r.standby : []
 
-function RelayFields({value, onChange, choices, staged}: {value: Relay} & Omit<Props, 'value'>) {
+function RelayFields({value, onChange, choices, staged, part}: {value: Relay} & Omit<Props, 'value'>) {
     const set = (change: Partial<Relay>) => onChange({...value, ...change})
+    const on = under(part)
     return (
         <Fields>
-            <Ticks
-                label={f.groups}
-                hint={f.groupsHint}
-                options={choices.groups}
-                value={value.groups ?? []}
-                onChange={(groups) => set({groups: groups.length ? groups : null})}
-            />
-            <Ticks
-                label={f.tunnelGroup}
-                hint={f.tunnelGroupHint}
-                options={value.groups ?? choices.groups}
-                value={value.tunnel_group ?? []}
-                onChange={(groups) => set({tunnel_group: groups.length ? groups : null})}
-            />
-            <div className='grid gap-4 sm:grid-cols-2'>
-                <Choice
-                    label={f.serverLink}
-                    value={value.server_link ?? 'xhttp-reality'}
-                    options={SERVER_LINKS}
-                    onChange={(server_link) => set({server_link: server_link ?? undefined})}
-                />
-                <Choice
-                    label={f.ipv6}
-                    value={value.ipv6}
-                    options={IPV6}
-                    empty={f.ipv6Network}
-                    onChange={(ipv6) => set({ipv6})}
-                />
-            </div>
-            <Toggle
-                label={f.spare}
-                hint={f.spareHint}
-                checked={!!value.spare}
-                onChange={(spare) => set({spare})}
-            />
-            <Toggle
-                label={f.syncTunnel}
-                hint={f.syncTunnelHint}
-                checked={!!value.sync_tunnel}
-                onChange={(sync_tunnel) => set({sync_tunnel})}
-            />
-            <Ticks
-                label={f.standby}
-                hint={f.standbyHint}
-                options={value.groups ?? choices.groups}
-                value={standbyIn(value, choices.groups)}
-                onChange={(groups) => {
-                    const served = value.groups ?? choices.groups
-                    set({standby: !groups.length ? false : groups.length === served.length ? true : groups})
-                }}
-            />
-            <Toggle
-                label={f.split}
-                checked={!!value.split}
-                onChange={(split) => set({split})}
-            />
-            <ListInput
-                label={f.off}
-                hint={f.offHint}
-                value={value.off ?? []}
-                onChange={(off) => set({off})}
-            />
-            <Ticks
-                label={f.via}
-                hint={f.viaHint}
-                options={choices.relays}
-                value={value.via ?? []}
-                onChange={(via) => set({via})}
-            />
-            {!!value.via?.length && (
-                <div className='grid gap-4 sm:grid-cols-2'>
-                    <Choice
-                        label={f.viaLink}
-                        value={value.via_link ?? 'reality'}
-                        options={VIA_LINKS}
-                        onChange={(via_link) => set({via_link: via_link ?? undefined})}
+            {on('general') && (
+                <>
+                    <Ticks
+                        label={f.groups}
+                        hint={f.groupsHint}
+                        options={choices.groups}
+                        value={value.groups ?? []}
+                        onChange={(groups) => set({groups: groups.length ? groups : null})}
+                    />
+                    <Ticks
+                        label={f.tunnelGroup}
+                        hint={f.tunnelGroupHint}
+                        options={value.groups ?? choices.groups}
+                        value={value.tunnel_group ?? []}
+                        onChange={(groups) => set({tunnel_group: groups.length ? groups : null})}
                     />
                     <Choice
-                        label={f.viaFingerprint}
-                        value={value.via_fingerprint ?? 'chrome'}
-                        options={FINGERPRINTS}
-                        onChange={(via_fingerprint) => set({via_fingerprint: via_fingerprint ?? undefined})}
+                        label={f.ipv6}
+                        value={value.ipv6}
+                        options={IPV6}
+                        empty={f.ipv6Network}
+                        onChange={(ipv6) => set({ipv6})}
                     />
-                </div>
+                    <Toggle
+                        label={f.spare}
+                        hint={f.spareHint}
+                        checked={!!value.spare}
+                        onChange={(spare) => set({spare})}
+                    />
+                    <Ticks
+                        label={f.standby}
+                        hint={f.standbyHint}
+                        options={value.groups ?? choices.groups}
+                        value={standbyIn(value, choices.groups)}
+                        onChange={(groups) => {
+                            const served = value.groups ?? choices.groups
+                            set({standby: !groups.length ? false : groups.length === served.length ? true : groups})
+                        }}
+                    />
+                    <Toggle
+                        label={f.split}
+                        checked={!!value.split}
+                        onChange={(split) => set({split})}
+                    />
+                    <Toggle
+                        label={f.syncTunnel}
+                        hint={f.syncTunnelHint}
+                        checked={!!value.sync_tunnel}
+                        onChange={(sync_tunnel) => set({sync_tunnel})}
+                    />
+                    <Where
+                        value={value}
+                        onChange={set}
+                    />
+                </>
             )}
-            <Where
-                value={value}
-                onChange={set}
-            />
-            <ReleaseField
-                value={value.release}
-                staged={staged}
-                onChange={(release) => set({release})}
-            />
+            {on('links') && (
+                <>
+                    <Choice
+                        label={f.serverLink}
+                        value={value.server_link ?? 'xhttp-reality'}
+                        options={SERVER_LINKS}
+                        onChange={(server_link) => set({server_link: server_link ?? undefined})}
+                    />
+                    <ListInput
+                        label={f.off}
+                        hint={f.offHint}
+                        value={value.off ?? []}
+                        onChange={(off) => set({off})}
+                    />
+                    <Ticks
+                        label={f.via}
+                        hint={f.viaHint}
+                        options={choices.relays}
+                        value={value.via ?? []}
+                        onChange={(via) => set({via})}
+                    />
+                    {!!value.via?.length && (
+                        <div className='grid gap-4 sm:grid-cols-2'>
+                            <Choice
+                                label={f.viaLink}
+                                value={value.via_link ?? 'reality'}
+                                options={VIA_LINKS}
+                                onChange={(via_link) => set({via_link: via_link ?? undefined})}
+                            />
+                            <Choice
+                                label={f.viaFingerprint}
+                                value={value.via_fingerprint ?? 'chrome'}
+                                options={FINGERPRINTS}
+                                onChange={(via_fingerprint) => set({via_fingerprint: via_fingerprint ?? undefined})}
+                            />
+                        </div>
+                    )}
+                </>
+            )}
+            {on('release') && (
+                <ReleaseField
+                    value={value.release}
+                    staged={staged}
+                    onChange={(release) => set({release})}
+                />
+            )}
         </Fields>
     )
 }
 
-function CanaryFields({value, onChange, choices, staged}: {value: Canary} & Omit<Props, 'value'>) {
+function CanaryFields({value, onChange, choices, staged, part}: {value: Canary} & Omit<Props, 'value'>) {
+    const on = under(part)
     return (
         <Fields>
-            <Ticks
-                label={f.watches}
-                hint={f.watchesHint}
-                options={choices.watchable}
-                value={value.watches ?? []}
-                onChange={(watches) => onChange({...value, watches})}
-            />
-            <Ticks
-                label={f.pools}
-                hint={f.poolsHint}
-                options={choices.pools}
-                value={value.pools ?? []}
-                onChange={(pools) => onChange({...value, pools})}
-            />
-            <ReleaseField
-                value={value.release}
-                staged={staged}
-                onChange={(release) => onChange({...value, release})}
-            />
+            {on('general') && (
+                <>
+                    <Ticks
+                        label={f.watches}
+                        hint={f.watchesHint}
+                        options={choices.watchable}
+                        value={value.watches ?? []}
+                        onChange={(watches) => onChange({...value, watches})}
+                    />
+                    <Ticks
+                        label={f.pools}
+                        hint={f.poolsHint}
+                        options={choices.pools}
+                        value={value.pools ?? []}
+                        onChange={(pools) => onChange({...value, pools})}
+                    />
+                </>
+            )}
+            {on('release') && (
+                <ReleaseField
+                    value={value.release}
+                    staged={staged}
+                    onChange={(release) => onChange({...value, release})}
+                />
+            )}
         </Fields>
     )
 }

@@ -33,9 +33,6 @@ export function verdict(m: Machine): Verdict {
 
 export const needsAttention = (m: Machine) => ['warn', 'bad'].includes(verdict(m))
 
-/** A path as its canaries found it: `ok`, `off`, or `failed 2x`. */
-export const pathTone = (state: string) => (state === 'ok' ? 'success' : state === 'off' ? 'danger' : 'warning')
-
 /**
  * What it did with its newest document, and when: "applied 4 minutes ago", "sent 2 minutes ago, not applied yet",
  * "refused 1 hour ago: unmanageable". The service's own word where no time says more: none published, sync off.

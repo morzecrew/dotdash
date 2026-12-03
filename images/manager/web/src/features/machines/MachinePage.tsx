@@ -3,70 +3,60 @@ import {
     AlertDescription,
     AlertTitle,
     Badge,
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
     PageHeader,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
+    Stat,
+    StatGroup,
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+    type Tone,
 } from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {ArrowRight, ChevronLeft} from 'lucide-react'
-import type {ReactNode} from 'react'
+import {ArrowRight, ChevronLeft, Eye, RadioTower, Server, Smartphone} from 'lucide-react'
 
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
+import {KeyValue, KeyValueList} from '@/shared/ui/KeyValue'
 
-import {machineQuery, machinesQuery, type Machine, type Reading} from './api'
-import {CertDays, Chips, DocumentStatus, Fields, Hint, linkTone, PathChips, Row, StatusDot, TEXT} from './badges'
-import {healthWord, pollsEvery} from './health'
+import {machineQuery, machinesQuery, type Machine} from './api'
+import {DocumentStatus, StatusDot, TEXT} from './badges'
+import {CERT_WARN, documentLine, healthWord, pollsEvery} from './health'
 import {MachineHistory} from './History'
-import {SettingsCard} from './MachineEdit'
+import {CanaryOverview, Panel, PathsTab, RelayOverview, ServerOverview} from './Overview'
 import {MachineActions} from './Tickets'
 
 const t = en.machines
-const f = t.fields
+const g = t.glance
 
+const KIND_ICON = {server: Server, relay: RadioTower, canary: Eye, client: Smartphone} as Record<string, typeof Server>
 const when = (at?: number | null) => (at ? ago(at) : null)
 const mono = (text?: string | null) => (text ? <span className='font-mono text-xs'>{text}</span> : null)
 
-function Section({title, children, wide}: {title: string; children: ReactNode; wide?: boolean}) {
-    return (
-        <Card className={wide ? 'lg:col-span-2' : undefined}>
-            <CardHeader>
-                <CardTitle
-                    role='heading'
-                    aria-level={2}
-                >
-                    {title}
-                </CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-4'>{children}</CardContent>
-        </Card>
-    )
-}
-
-function MachineLink({name}: {name: string}) {
-    return (
-        <Link
-            to='/machines/$name'
-            params={{name}}
-            className='text-(--mz-primary-text) hover:underline'
-        >
-            {name}
-        </Link>
-    )
+/** The one line under its name: what it does, from what its facts say. */
+export function sentence(m: Machine, all: Machine[]): string {
+    const s = t.sentence
+    if (!m.joined) return s.notJoined
+    if (m.server) {
+        const group = m.server.group
+        const relays = all.filter((r) => r.relay?.links.some((l) => l.group === group)).length
+        return s.server(m.server.serves?.length ?? 0, relays, m.traffic?.devices)
+    }
+    if (m.relay)
+        return s.relay(
+            m.relay.links.map((l) => l.group),
+            m.traffic?.devices,
+        )
+    if (m.kind === 'canary') return s.canary(m.watches?.length ?? 0, when(m.reading_at))
+    return m.document
 }
 
 export function MachinePage({name}: {name: string}) {
     const m = useSuspenseQuery(machineQuery(name)).data
     const all = useQuery(machinesQuery).data ?? []
+    const Icon = KIND_ICON[m.kind] ?? Server
+    const reads = m.kind !== 'client'
     return (
         <div className='flex flex-col gap-6'>
             <Link
@@ -86,18 +76,17 @@ export function MachinePage({name}: {name: string}) {
                 }
                 meta={
                     <>
-                        <Badge variant='soft'>{en.forms.kinds[m.kind] ?? m.kind}</Badge>
-                        {m.groups.map((g) => (
-                            <Badge
-                                key={g}
-                                variant='outline'
-                            >
-                                {g}
-                            </Badge>
-                        ))}
+                        <span className='inline-flex items-center gap-1.5 text-sm text-(--mz-text-dim)'>
+                            <Icon
+                                aria-hidden
+                                className='size-4'
+                            />
+                            {m.groups.length
+                                ? t.kindIn(en.forms.kinds[m.kind] ?? m.kind, m.groups.join(', '))
+                                : (en.forms.kinds[m.kind] ?? m.kind)}
+                        </span>
                         {!m.live && <Badge variant='outline'>{t.draft}</Badge>}
                         {!m.joined && <Badge variant='outline'>{t.notJoined}</Badge>}
-                        {m.own_credentials && <Badge variant='soft'>{en.machine.ownCredential}</Badge>}
                         {m.burnt && (
                             <Badge
                                 variant='solid'
@@ -108,35 +97,58 @@ export function MachinePage({name}: {name: string}) {
                         )}
                     </>
                 }
+                description={sentence(m, all)}
                 actions={<MachineActions machine={m} />}
             />
             <Attention machine={m} />
-            <div className='grid items-start gap-4 lg:grid-cols-2'>
-                <Status machine={m} />
-                <Document machine={m} />
-                {m.server && (
-                    <ServerSection
-                        machine={m}
-                        all={all}
-                    />
+            <Glance machine={m} />
+            <Tabs
+                key={m.name}
+                defaultValue={reads ? 'overview' : 'document'}
+            >
+                <TabsList
+                    variant='line'
+                    aria-label={t.page}
+                >
+                    {reads && <TabsTrigger value='overview'>{t.pageTabs.overview}</TabsTrigger>}
+                    {reads && <TabsTrigger value='paths'>{t.pageTabs.paths}</TabsTrigger>}
+                    {reads && <TabsTrigger value='history'>{t.pageTabs.history}</TabsTrigger>}
+                    <TabsTrigger value='document'>{t.pageTabs.document}</TabsTrigger>
+                </TabsList>
+                {reads && (
+                    <TabsContent value='overview'>
+                        {m.server && (
+                            <ServerOverview
+                                machine={m}
+                                all={all}
+                            />
+                        )}
+                        {m.relay && (
+                            <RelayOverview
+                                machine={m}
+                                all={all}
+                            />
+                        )}
+                        {m.kind === 'canary' && <CanaryOverview machine={m} />}
+                    </TabsContent>
                 )}
-                {m.relay && (
-                    <RelaySection
-                        machine={m}
-                        all={all}
-                    />
+                {reads && (
+                    <TabsContent value='paths'>
+                        <PathsTab
+                            machine={m}
+                            all={all}
+                        />
+                    </TabsContent>
                 )}
-                {m.kind === 'canary' && <CanarySection machine={m} />}
-                {(m.server || m.relay) && (
-                    <Section
-                        title={t.sections.history}
-                        wide
-                    >
+                {reads && (
+                    <TabsContent value='history'>
                         <MachineHistory machine={m} />
-                    </Section>
+                    </TabsContent>
                 )}
-                <SettingsCard machine={m} />
-            </div>
+                <TabsContent value='document'>
+                    <DocumentTab machine={m} />
+                </TabsContent>
+            </Tabs>
         </div>
     )
 }
@@ -148,9 +160,9 @@ function Attention({machine: m}: {machine: Machine}) {
     if (!lines.length) return null
     return (
         <Alert tone={refused || m.burnt || m.down ? 'danger' : 'warning'}>
-            <AlertTitle>{t.sections.attention}</AlertTitle>
+            <AlertTitle>{t.attention}</AlertTitle>
             <AlertDescription>
-                <ul className='flex list-disc flex-col gap-1 pl-4'>
+                <ul className='flex list-disc flex-col gap-0.5 pl-4'>
                     {lines.map((line) => (
                         <li key={line}>{line}</li>
                     ))}
@@ -160,488 +172,179 @@ function Attention({machine: m}: {machine: Machine}) {
     )
 }
 
-function Status({machine: m}: {machine: Machine}) {
+const DOC_TONE: Record<Machine['document_state'], Tone | undefined> = {ok: undefined, pending: 'warning', bad: 'danger'}
+
+/** The figures at a glance: its services, its document, its release, its certificate, its backup, its facts. */
+function Glance({machine: m}: {machine: Machine}) {
     const h = healthWord(m)
-    const op = m.operation
+    const staged = m.staged && m.staged !== m.release ? m.staged : null
+    const cert = m.cert_days
+    const backup = m.backup
     return (
-        <Section title={t.sections.machine}>
-            <Fields>
-                <Row label={f.health}>
-                    <Hint
-                        hint={m.health}
-                        className={h.tone ? TEXT[h.tone] : undefined}
-                    >
-                        {h.text}
-                    </Hint>
-                </Row>
-                <Row label={f.seen}>{when(m.seen_at) ?? m.seen}</Row>
-                <Row label={f.release}>
-                    {m.release && (
-                        <span className='flex flex-wrap items-center gap-2'>
-                            {mono(m.release)}
-                            {m.staged && m.staged !== m.release && (
-                                <span className='flex items-center gap-1 text-xs text-(--mz-info-text)'>
-                                    <ArrowRight className='size-3' />
-                                    {t.staged(m.staged)}
-                                </span>
-                            )}
-                        </span>
-                    )}
-                </Row>
-                <Row label={f.morzer}>{m.morzer && mono(m.morzer)}</Row>
-                <Row label={f.managed}>
-                    {m.sync?.release && (
-                        <span className={m.sync.release.state === 'refused' ? TEXT.warning : undefined}>
-                            {t.managed(
-                                m.sync.release.hold ? 'hold' : (m.sync.release.version ?? '?'),
-                                m.sync.release.state ?? '?',
-                                m.sync.release.why === 'not-allowed' ? t.notAllowed : m.sync.release.why,
-                            )}
-                        </span>
-                    )}
-                </Row>
-                <Row label={f.drift}>
-                    {m.drift != null && <span className={m.drift ? TEXT.warning : undefined}>{t.drift(m.drift)}</span>}
-                </Row>
-                <Row label={f.operation}>
-                    {op?.kind && t.operation(op.kind, op.outcome ?? '', when(op.at) ?? en.machines.doc.unknown)}
-                </Row>
-                <Row label={f.backups}>
-                    {m.backup &&
-                        (m.backup.last_at
-                            ? `${ago(m.backup.last_at)}${m.backup.targets != null ? `, ${t.targets(m.backup.targets)}` : ''}`
-                            : (m.backup.problem ?? null))}
-                </Row>
-                <Row label={f.pushed}>{when(m.backup?.pushed_at)}</Row>
-                <Row label={f.factsAt}>{when(m.facts_at)}</Row>
-            </Fields>
-        </Section>
-    )
-}
-
-function Document({machine: m}: {machine: Machine}) {
-    const s = m.sync
-    return (
-        <Section title={t.sections.document}>
-            <Fields>
-                <Row label={f.document}>
-                    <DocumentStatus machine={m} />
-                </Row>
-                <Row label={f.published}>
-                    {m.serial && t.serialAt(m.serial, when(m.published_at) ?? en.machines.doc.unknown)}
-                </Row>
-                <Row label={f.applied}>
-                    {s?.applied && t.serialAt(s.applied.serial, when(s.applied.at) ?? en.machines.doc.unknown)}
-                </Row>
-                <Row label={f.refused}>
-                    {s?.refused && (
-                        <span className={m.document_state === 'bad' ? TEXT.danger : undefined}>
-                            {t.refusedAt(
-                                s.refused.serial,
-                                when(s.refused.at) ?? en.machines.doc.unknown,
-                                [s.refused.why ?? s.refused.step, s.refused.names?.join(', ')]
-                                    .filter(Boolean)
-                                    .join(': ') || en.machines.doc.noReason,
-                            )}
-                        </span>
-                    )}
-                </Row>
-                <Row label={f.fetch}>
-                    {s?.fetch && (
-                        <span className={s.fetch === 'ok' ? undefined : TEXT.warning}>
-                            {s.fetch_at ? t.fetchAt(s.fetch, ago(s.fetch_at)) : s.fetch}
-                        </span>
-                    )}
-                </Row>
-                <Row label={f.polls}>{m.joined ? pollsEvery(m) : null}</Row>
-                {!!s?.pending?.length && <Row label={f.pending}>{mono(s.pending.join(', '))}</Row>}
-                <Row label={f.expires}>{when(m.expires_at)}</Row>
-            </Fields>
-        </Section>
-    )
-}
-
-function ServerSection({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const s = m.server
-    if (!s) return null
-    const relays = all.flatMap((r) => {
-        const link = r.relay?.links.find((l) => l.group === s.group)
-        return link ? [{name: r.name, link}] : []
-    })
-    return (
-        <Section
-            title={t.sections.server}
-            wide
-        >
-            {!s.facts && <p className='text-sm text-(--mz-text-dim)'>{en.topology.waiting}</p>}
-            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
-                <Fields>
-                    <Row label={f.domain}>{mono(s.domain)}</Row>
-                    <Row label={f.port}>{s.port}</Row>
-                    <Row label={f.transports}>{s.facts ? <Chips items={s.serves ?? []} /> : null}</Row>
-                    <Row label={f.exit}>
-                        {s.exit && (
-                            <Hint
-                                hint={en.topology.exitHint}
-                                className='whitespace-nowrap'
-                            >
-                                {s.exit}
-                            </Hint>
-                        )}
-                    </Row>
-                    <Row label={f.upstreams}>
-                        {Object.keys(s.upstreams ?? {}).length > 0 && (
-                            <Hint
-                                hint={t.upstreamsHint}
-                                className='flex flex-wrap gap-1'
-                            >
-                                {Object.entries(s.upstreams ?? {}).map(([tag, u]) => (
-                                    <Badge
-                                        key={tag}
-                                        variant='soft'
-                                        tone={u.alive ? 'success' : 'danger'}
-                                        className='font-mono text-[11px]'
-                                    >
-                                        {tag} {u.alive ? t.ms(u.delay_ms ?? 0) : t.down}
-                                    </Badge>
-                                ))}
-                            </Hint>
-                        )}
-                    </Row>
-                    <Row label={f.cert}>
-                        <CertDays days={m.cert_days} />
-                    </Row>
-                    {m.traffic && <Row label={f.traffic}>{t.counted(m.traffic.devices, ago(m.traffic.at))}</Row>}
-                </Fields>
-                <Fields>
-                    <Row label={f.group}>{s.group}</Row>
-                    <Row label={f.relays}>
-                        {relays.length > 0 && (
-                            <ul className='flex flex-col gap-1.5'>
-                                {relays.map(({name, link}) => (
-                                    <li
-                                        key={name}
-                                        className='flex flex-wrap items-center gap-2'
-                                    >
-                                        <MachineLink name={name} />
-                                        <Badge
-                                            tone={linkTone(link.state)}
-                                            variant={linkTone(link.state) ? 'soft' : 'outline'}
-                                        >
-                                            {en.topology.states[link.state] ?? link.state}
-                                        </Badge>
-                                        {link.devices != null && (
-                                            <span className='text-xs text-(--mz-text-dim)'>
-                                                {en.topology.devices(link.devices)}
-                                            </span>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </Row>
-                    <CanaryRows
-                        machine={m}
-                        all={all}
-                    />
-                </Fields>
-            </div>
-        </Section>
-    )
-}
-
-function RelaySection({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const r = m.relay
-    if (!r) return null
-    const role = [
-        r.spare && t.spare,
-        r.standby && t.standby,
-        r.standing_in_for &&
-            (r.standing_in_pools?.length
-                ? t.standsInFor(r.standing_in_for, r.standing_in_pools)
-                : t.standsIn(r.standing_in_for)),
-        r.cdn_only && t.cdnOnly,
-    ].filter(Boolean)
-    return (
-        <Section
-            title={t.sections.relay}
-            wide
-        >
-            {!r.facts && <p className='text-sm text-(--mz-text-dim)'>{en.topology.waiting}</p>}
-            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
-                <Fields>
-                    <Row label={f.entry}>{mono(r.entry_host)}</Row>
-                    <Row label={f.site}>{mono(r.site)}</Row>
-                    <Row label={f.entries}>{r.facts ? <Chips items={r.entries ?? []} /> : null}</Row>
-                    <Row label={f.cert}>
-                        <CertDays days={m.cert_days} />
-                    </Row>
-                    <Row label={f.role}>{role.length ? role.join(', ') : null}</Row>
-                    <Row label={f.via}>
-                        {r.via.length > 0 && (
-                            <span className='flex flex-wrap items-center gap-x-2'>
-                                {r.via.map((v) => (
-                                    <MachineLink
-                                        key={v}
-                                        name={v}
+        <StatGroup minItemWidth={150}>
+            <Stat
+                label={g.services}
+                value={h.text}
+                tone={h.tone}
+                hint={m.seen_at ? t.seen(ago(m.seen_at)) : m.seen}
+                info={g.servicesInfo}
+            />
+            <Stat
+                label={g.document}
+                value={m.serial ? g.doc(m.serial, m.document_state) : t.none}
+                tone={m.serial ? DOC_TONE[m.document_state] : undefined}
+                hint={m.sync?.fetch_at ? g.fetched(ago(m.sync.fetch_at)) : m.joined ? pollsEvery(m) : undefined}
+                info={documentLine(m)}
+            />
+            <Stat
+                label={g.release}
+                value={
+                    m.release ? (
+                        <span className='inline-flex items-center gap-1.5'>
+                            {m.release}
+                            {staged && (
+                                <>
+                                    <ArrowRight
+                                        aria-label={g.staged}
+                                        className='size-4 text-(--mz-info-text)'
                                     />
-                                ))}
-                                <span className='text-xs text-(--mz-text-dim)'>{r.via_link}</span>
+                                    <span className='text-(--mz-info-text)'>{staged}</span>
+                                </>
+                            )}
+                        </span>
+                    ) : (
+                        t.none
+                    )
+                }
+                hint={m.morzer ? g.morzer(m.morzer) : undefined}
+                info={staged ? g.stagedInfo : g.releaseInfo}
+            />
+            {(m.server || m.relay) && (
+                <Stat
+                    label={g.cert}
+                    value={cert != null ? t.days(cert) : t.none}
+                    tone={cert == null ? undefined : cert < 7 ? 'danger' : cert < CERT_WARN ? 'warning' : undefined}
+                    hint={m.server?.domain ?? m.relay?.entry_host ?? undefined}
+                    info={g.certInfo}
+                />
+            )}
+            <Stat
+                label={g.backup}
+                value={backup?.last_at ? ago(backup.last_at) : t.none}
+                tone={backup?.problem ? 'warning' : undefined}
+                hint={backup?.problem ?? (backup?.targets != null ? g.onTargets(backup.targets) : undefined)}
+                info={g.backupInfo}
+            />
+            <Stat
+                label={g.facts}
+                value={when(m.facts_at) ?? t.none}
+                tone={m.drift ? 'warning' : undefined}
+                hint={m.drift != null ? t.drift(m.drift) : undefined}
+                info={g.factsInfo}
+            />
+        </StatGroup>
+    )
+}
+
+/** Its document, its sync and release, its backups and what its row says: read, label by label. */
+function DocumentTab({machine: m}: {machine: Machine}) {
+    const s = m.sync
+    const op = m.operation
+    const unknown = t.doc.unknown
+    const release = s?.release
+    return (
+        <div className='grid items-start gap-4 lg:grid-cols-2'>
+            <Panel title={t.panels.document}>
+                <KeyValueList>
+                    <KeyValue label={t.fields.document}>
+                        <DocumentStatus machine={m} />
+                    </KeyValue>
+                    <KeyValue label={t.fields.published}>
+                        {m.serial && t.serialAt(m.serial, when(m.published_at) ?? unknown)}
+                    </KeyValue>
+                    <KeyValue label={t.fields.applied}>
+                        {s?.applied && t.serialAt(s.applied.serial, when(s.applied.at) ?? unknown)}
+                    </KeyValue>
+                    <KeyValue label={t.fields.refused}>
+                        {s?.refused && (
+                            <span className={m.document_state === 'bad' ? TEXT.danger : undefined}>
+                                {t.refusedAt(
+                                    s.refused.serial,
+                                    when(s.refused.at) ?? unknown,
+                                    [s.refused.why ?? s.refused.step, s.refused.names?.join(', ')]
+                                        .filter(Boolean)
+                                        .join(': ') || t.doc.noReason,
+                                )}
                             </span>
                         )}
-                    </Row>
-                </Fields>
-                <Fields>
-                    <CanaryRows
-                        machine={m}
-                        all={all}
-                    />
-                    <Row label={f.traffic}>{m.traffic && t.counted(m.traffic.devices, ago(m.traffic.at))}</Row>
-                    <Row label={f.addresses}>
-                        {m.addresses && t.countedAt(m.addresses.devices, ago(m.addresses.at))}
-                    </Row>
-                </Fields>
-            </div>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>{t.groupColumns.group}</TableHead>
-                        <TableHead>{t.groupColumns.state}</TableHead>
-                        <TableHead>{t.groupColumns.servers}</TableHead>
-                        <TableHead>{t.groupColumns.devices}</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {r.links.map((l) => {
-                        const servers = Object.entries(l.servers ?? {})
-                        // The fastest leg that answered: the one the relay's balancer takes.
-                        const fastest = Math.min(...Object.values(l.ms ?? {}))
-                        return (
-                            <TableRow key={l.group}>
-                                <TableCell className='font-medium'>{l.group}</TableCell>
-                                <TableCell>
-                                    <Badge
-                                        tone={linkTone(l.state)}
-                                        variant={linkTone(l.state) ? 'soft' : 'outline'}
-                                    >
-                                        {en.topology.states[l.state] ?? l.state}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell className='text-xs'>
-                                    {servers.length ? (
-                                        <Hint
-                                            hint={servers
-                                                .map(
-                                                    ([host, ok]) =>
-                                                        `${host}: ${ok ? t.through : t.down}${l.ms?.[host] != null ? `, ${t.ms(l.ms[host])}` : ''}`,
-                                                )
-                                                .join(', ')}
-                                        >
-                                            {t.servers(servers.filter(([, ok]) => ok).length, servers.length)}
-                                            {Number.isFinite(fastest) && (
-                                                <span className='text-(--mz-text-dim)'> · {t.ms(fastest)}</span>
-                                            )}
-                                        </Hint>
-                                    ) : (
-                                        t.none
-                                    )}
-                                </TableCell>
-                                <TableCell className='text-xs text-(--mz-text-dim)'>
-                                    {l.devices != null
-                                        ? l.list_age != null
-                                            ? t.listed(l.devices, l.list_age)
-                                            : en.topology.devices(l.devices)
-                                        : t.none}
-                                </TableCell>
-                            </TableRow>
-                        )
-                    })}
-                </TableBody>
-            </Table>
-        </Section>
-    )
-}
-
-/** A server's or relay's paths as its canaries found them, and which canaries watch it. */
-function CanaryRows({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const watchers = all.filter((c) => c.kind === 'canary' && c.watches?.includes(m.name))
-    const found = m.burnt || Object.keys(m.paths ?? {}).length > 0
-    return (
-        <>
-            <Row label={t.sections.paths}>
-                {found ? (
-                    <PathChips machine={m} />
-                ) : (
-                    <span className='text-(--mz-text-dim)'>{watchers.length ? t.noReading : t.noPaths}</span>
-                )}
-            </Row>
-            <Row label={f.watchedBy}>
-                {watchers.length > 0 && (
-                    <span className='flex flex-wrap gap-x-2'>
-                        {watchers.map((c) => (
-                            <MachineLink
-                                key={c.name}
-                                name={c.name}
-                            />
-                        ))}
-                    </span>
-                )}
-            </Row>
-        </>
-    )
-}
-
-const yesNo = (v?: boolean | null) => (v == null ? null : v ? t.yes : t.no)
-
-/** A canary's own: what it watches, when it read, its own network; then each target's reading. */
-function CanarySection({machine: m}: {machine: Machine}) {
-    const readings = Object.entries(m.readings ?? {})
-    return (
-        <Section
-            title={t.sections.canary}
-            wide
-        >
-            <Fields>
-                <Row label={f.watches}>
-                    {!!m.watches?.length && (
-                        <span className='flex flex-wrap gap-x-2'>
-                            {m.watches.map((w) => (
-                                <MachineLink
-                                    key={w}
-                                    name={w}
-                                />
-                            ))}
-                        </span>
-                    )}
-                </Row>
-                <Row label={f.pools}>
-                    {m.settings.kind === 'canary' &&
-                        (m.settings.pools?.length ? m.settings.pools.join(', ') : t.everyDevice)}
-                </Row>
-                <Row label={f.readingAt}>{when(m.reading_at)}</Row>
-                <Row label={f.internet}>
-                    {m.internet != null && (
-                        <span className='flex items-center gap-2'>
-                            <Badge
-                                variant='soft'
-                                tone={m.internet ? 'success' : 'danger'}
-                            >
-                                {m.internet ? t.reached : t.down}
-                            </Badge>
-                            {m.direct_ms != null && (
-                                <span className='text-xs text-(--mz-text-dim)'>{t.ms(m.direct_ms)}</span>
-                            )}
-                        </span>
-                    )}
-                </Row>
-            </Fields>
-            {readings.length ? (
-                readings.map(([key, r]) => (
-                    <TargetReading
-                        key={key}
-                        target={key}
-                        reading={r}
-                    />
-                ))
-            ) : (
-                <p className='text-sm text-(--mz-text-dim)'>{t.noReading}</p>
-            )}
-        </Section>
-    )
-}
-
-/** One target's reading, <machine>@<group>: what it reached, what stops REALITY, each path through or not. */
-function TargetReading({target, reading: r}: {target: string; reading: Reading}) {
-    const paths = Object.entries(r.paths ?? {})
-    const cdn = Object.entries(r.cdn ?? {})
-    const flag = (ok?: boolean) =>
-        ok == null ? (
-            <span className='text-(--mz-text-muted)'>{t.none}</span>
-        ) : (
-            <span className={ok ? TEXT.success : TEXT.danger}>{ok ? t.yes : t.no}</span>
-        )
-    return (
-        <section
-            aria-label={target}
-            className='flex flex-col gap-3 border-t border-(--mz-border) pt-4'
-        >
-            <h3 className='font-mono text-sm font-medium'>{target}</h3>
-            <div className='grid gap-x-8 gap-y-2.5 md:grid-cols-2'>
-                <Fields>
-                    <Row label={f.address}>{mono(r.address)}</Row>
-                    <Row label={f.blockedBy}>
-                        {r.blocked_by && (
-                            <span className={TEXT.danger}>{t.blockedBy[r.blocked_by] ?? r.blocked_by}</span>
+                    </KeyValue>
+                    <KeyValue label={t.fields.fetch}>
+                        {s?.fetch && (
+                            <span className={s.fetch === 'ok' ? undefined : TEXT.warning}>
+                                {s.fetch_at ? t.fetchAt(s.fetch, ago(s.fetch_at)) : s.fetch}
+                            </span>
                         )}
-                    </Row>
-                </Fields>
-                <Fields>
-                    <Row label={f.split}>{yesNo(r.reality_split)}</Row>
-                    <Row label={f.burst}>{r.burst == null ? null : r.burst ? t.blocked : t.through}</Row>
-                    <Row label={f.cdn}>
-                        {cdn.length > 0 && (
-                            <Chips
-                                items={cdn.map(([name]) => {
-                                    const why = r.cdn_why?.[name]
-                                    return why ? `${name}: ${t.cdnWhy[why]}` : name
-                                })}
-                                tone={(item) => (r.cdn?.[item.split(': ')[0] ?? item] ? 'success' : 'danger')}
-                            />
+                    </KeyValue>
+                    <KeyValue label={t.fields.polls}>{m.joined ? pollsEvery(m) : null}</KeyValue>
+                    {!!s?.pending?.length && <KeyValue label={t.fields.pending}>{mono(s.pending.join(', '))}</KeyValue>}
+                    <KeyValue label={t.fields.expires}>{when(m.expires_at)}</KeyValue>
+                </KeyValueList>
+            </Panel>
+            <Panel title={t.panels.release}>
+                <KeyValueList>
+                    <KeyValue label={t.fields.release}>{mono(m.release)}</KeyValue>
+                    {m.staged && m.staged !== m.release && (
+                        <KeyValue label={t.fields.staged}>{mono(m.staged)}</KeyValue>
+                    )}
+                    <KeyValue label={t.fields.morzer}>{mono(m.morzer)}</KeyValue>
+                    <KeyValue label={t.fields.managed}>
+                        {release && (
+                            <span className={release.state === 'refused' ? TEXT.warning : undefined}>
+                                {t.managed(
+                                    release.hold ? 'hold' : (release.version ?? '?'),
+                                    release.state ?? '?',
+                                    release.why === 'not-allowed' ? t.notAllowed : release.why,
+                                )}
+                            </span>
                         )}
-                    </Row>
-                </Fields>
-            </div>
-            {paths.length ? (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t.pathColumns.path}</TableHead>
-                            <TableHead>{t.pathColumns.result}</TableHead>
-                            <TableHead numeric>{t.pathColumns.latency}</TableHead>
-                            <TableHead>{t.pathColumns.udp}</TableHead>
-                            <TableHead>{t.pathColumns.ipv6}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {paths.map(([path, ok]) => {
-                            const stalled = r.stalled?.[path]
-                            return (
-                                <TableRow key={path}>
-                                    <TableCell className='font-mono text-xs'>{path}</TableCell>
-                                    <TableCell>
-                                        <span className='flex flex-wrap items-center gap-2'>
-                                            <Badge
-                                                variant='soft'
-                                                tone={ok ? 'success' : 'danger'}
-                                            >
-                                                {ok ? t.through : t.blocked}
-                                            </Badge>
-                                            {stalled != null && (
-                                                <span className='text-xs text-(--mz-text-dim)'>
-                                                    {t.stalled(stalled)}
-                                                </span>
-                                            )}
-                                            {r.stalled_up?.includes(path) && (
-                                                <span className='text-xs text-(--mz-text-dim)'>{t.stalledUp}</span>
-                                            )}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell
-                                        numeric
-                                        className='text-xs'
-                                    >
-                                        {r.latency_ms?.[path] != null ? t.ms(r.latency_ms[path]) : t.none}
-                                    </TableCell>
-                                    <TableCell className='text-xs'>{flag(r.udp?.[path])}</TableCell>
-                                    <TableCell className='text-xs'>{flag(r.ipv6?.[path])}</TableCell>
-                                </TableRow>
-                            )
-                        })}
-                    </TableBody>
-                </Table>
-            ) : (
-                <p className='text-sm text-(--mz-text-dim)'>{t.noReading}</p>
-            )}
-        </section>
+                    </KeyValue>
+                    <KeyValue label={t.fields.operation}>
+                        {op?.kind && t.operation(op.kind, op.outcome ?? '', when(op.at) ?? unknown)}
+                    </KeyValue>
+                    <KeyValue label={t.fields.drift}>
+                        {m.drift != null && (
+                            <span className={m.drift ? TEXT.warning : undefined}>{t.drift(m.drift)}</span>
+                        )}
+                    </KeyValue>
+                </KeyValueList>
+            </Panel>
+            <Panel title={t.panels.backups}>
+                <KeyValueList>
+                    <KeyValue label={t.fields.backups}>
+                        {m.backup?.last_at &&
+                            `${ago(m.backup.last_at)}${m.backup.targets != null ? `, ${t.targets(m.backup.targets)}` : ''}`}
+                    </KeyValue>
+                    {m.backup?.problem && (
+                        <KeyValue label={t.fields.problem}>
+                            <span className={TEXT.warning}>{m.backup.problem}</span>
+                        </KeyValue>
+                    )}
+                    <KeyValue label={t.fields.pushed}>{when(m.backup?.pushed_at)}</KeyValue>
+                    <KeyValue label={en.machine.folder}>{m.folder && mono(`backups/${m.folder}/`)}</KeyValue>
+                </KeyValueList>
+            </Panel>
+            <Panel title={t.panels.machine}>
+                <KeyValueList>
+                    <KeyValue label={t.fields.seen}>{when(m.seen_at) ?? m.seen}</KeyValue>
+                    <KeyValue label={t.fields.factsAt}>{when(m.facts_at)}</KeyValue>
+                    <KeyValue label={t.fields.credential}>{m.own_credentials ? t.own : t.managers}</KeyValue>
+                    {m.server && (
+                        <KeyValue label={t.fields.traffic}>
+                            {m.traffic && t.counted(m.traffic.devices, ago(m.traffic.at))}
+                        </KeyValue>
+                    )}
+                </KeyValueList>
+            </Panel>
+        </div>
     )
 }

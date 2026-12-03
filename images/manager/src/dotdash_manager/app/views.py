@@ -644,7 +644,9 @@ class HistoryView(BaseModel):
     # found it, and path/<path>/ms, their latency; cdn/<name>, 1 or 0;
     # upstream/<tag>, 1 up and 0 down, and upstream/<tag>/ms; a relay's
     # leg/<group>/<host>, 1 live and 0 not, and leg/<group>/<host>/ms; fresh,
-    # 1 while its own fleet row is fresh. Steps with no points are left out.
+    # 1 while its own fleet row is fresh. On a canary's page, its own readings
+    # by target: path/<target>@<group>/<path>, its /ms, and
+    # cdn/<target>@<group>/<name>. Steps with no points are left out.
     series: dict[str, list[HistoryPoint]]
 
 
@@ -653,7 +655,7 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
     keys observe.points makes; None for another machine's, or another
     group's where group is given, or another canary's reading where canary
     is: one far from it and one near read different latencies, which one
-    series would mix."""
+    series would mix. A canary's page takes its own readings, by target."""
     def name(key: str) -> str | None:
         kind, _, rest = key.partition("/")
         if kind == "canary":
@@ -661,7 +663,13 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
             m, _, g = target.partition("@")
             by, _, rest = rest.partition("/")
             what, _, x = rest.partition("/")
-            if m != machine or group not in (None, g) or canary not in (None, by):
+            if group not in (None, g):
+                return None
+            if by == machine:
+                # A canary's own readings, each by the target it read.
+                return {"path": f"path/{target}/{x}", "ms": f"path/{target}/{x}/ms",
+                        "cdn": f"cdn/{target}/{x}"}.get(what)
+            if m != machine or canary not in (None, by):
                 return None
             return {"path": f"path/{x}", "ms": f"path/{x}/ms", "cdn": f"cdn/{x}"}.get(what)
         m, _, rest = rest.partition("/")

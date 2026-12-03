@@ -39,6 +39,7 @@ import {
     Copy,
     Download,
     LogOut,
+    Pencil,
     RefreshCw,
     Terminal,
     TextCursorInput,
@@ -63,7 +64,7 @@ import {
     type TicketRequest,
 } from './api'
 import {pollsEvery} from './health'
-import {RenameDialog, useRemove} from './MachineEdit'
+import {RenameDialog, SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 
 const t = en.ticket
@@ -437,12 +438,12 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
+type Action = 'settings' | 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
 
 /**
- * A machine's actions, each behind a dialog that says what it does: install (the only one that asks for a domain
- * and upstreams), take over again, apply now, release, and remove from the draft. Install stands out for a machine
- * not joined yet.
+ * A machine's actions, each behind a dialog that says what it does: its settings, install (the only one that asks
+ * for a domain and upstreams), take over again, apply now, release, and remove from the draft. Install stands out
+ * for a machine not joined yet.
  */
 export function MachineActions({machine}: {machine: Machine}) {
     const [open, setOpen] = useState<Action | null>(null)
@@ -471,6 +472,13 @@ export function MachineActions({machine}: {machine: Machine}) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
+                    {!client && (
+                        <DropdownMenuItem onSelect={() => setOpen('settings')}>
+                            <Pencil />
+                            {m.editSettings}…
+                        </DropdownMenuItem>
+                    )}
+                    {!client && <DropdownMenuSeparator />}
                     {!client && (
                         <DropdownMenuItem onSelect={() => setOpen('install')}>
                             <Terminal />
@@ -563,6 +571,12 @@ export function MachineActions({machine}: {machine: Machine}) {
             />
             {open === 'rename' && (
                 <RenameDialog
+                    machine={machine}
+                    onOpenChange={shut}
+                />
+            )}
+            {open === 'settings' && (
+                <SettingsDialog
                     machine={machine}
                     onOpenChange={shut}
                 />

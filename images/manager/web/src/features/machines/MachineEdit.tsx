@@ -1,11 +1,5 @@
 import {
     Button,
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
     Dialog,
     DialogContent,
     DialogDescription,
@@ -17,18 +11,15 @@ import {
     FieldHint,
     Input,
     Label,
-    Sheet,
-    SheetBody,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
     toast,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Pencil, Plus} from 'lucide-react'
+import {Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {groupsQuery, poolsQuery} from '@/features/devices/api'
@@ -39,8 +30,7 @@ import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
-import {Fields, Row} from './badges'
-import {blank, MachineForm, type Choices, type Kind} from './MachineForm'
+import {blank, changedParts, MachineForm, type Choices, type Kind, type Part} from './MachineForm'
 
 const m = en.machine
 const f = en.forms
@@ -165,109 +155,11 @@ export function AddMachineDialog() {
     )
 }
 
-const s = en.machines.settingNames
-/** A setting left unset, by what the service makes of it. */
-const UNSET: Record<string, string> = {
-    group: f.groupAuto,
-    groups: en.machines.every,
-    tunnel_group: f.tunnelGroupAuto,
-    ipv6: f.ipv6Network,
-    pools: en.machines.everyDevice,
-}
-
-function shown(key: string, value: unknown): string {
-    if (typeof value === 'boolean') return value ? en.machines.yes : en.machines.no
-    if (Array.isArray(value)) return value.length ? value.join(', ') : (UNSET[key] ?? en.machines.none)
-    return value == null || value === '' ? (UNSET[key] ?? en.machines.none) : String(value)
-}
-
-/** A machine's settings as the draft has them, read; Edit settings opens them in a sheet. */
-export function SettingsCard({machine}: {machine: Machine}) {
-    const [open, setOpen] = useState(false)
-    const {kind, ...values} = machine.settings
-    const vias = 'via' in values && values.via?.length
-    const rows = Object.entries(values).filter(([k]) => vias || !k.startsWith('via_'))
-    return (
-        <Card className='lg:col-span-2'>
-            <CardHeader>
-                <CardTitle
-                    role='heading'
-                    aria-level={2}
-                >
-                    {m.settings}
-                </CardTitle>
-                <CardDescription>{m.settingsDescription}</CardDescription>
-                {kind !== 'client' && (
-                    <CardAction>
-                        <Button
-                            variant='secondary'
-                            size='sm'
-                            onClick={() => setOpen(true)}
-                        >
-                            <Pencil />
-                            {m.editSettings}
-                        </Button>
-                    </CardAction>
-                )}
-            </CardHeader>
-            <CardContent>
-                <Fields wide>
-                    {rows.map(([k, v]) => (
-                        <Row
-                            key={k}
-                            label={s[k] ?? k}
-                        >
-                            {shown(k, v)}
-                        </Row>
-                    ))}
-                    <Row label={s.credentials ?? f.credentials}>
-                        {machine.own_credentials ? en.machines.yes : en.machines.no}
-                    </Row>
-                    {machine.link_name && <Row label={m.linkName}>{machine.link_name}</Row>}
-                    {machine.folder && <Row label={m.folder}>{`backups/${machine.folder}/`}</Row>}
-                </Fields>
-            </CardContent>
-            <EditSettings
-                machine={machine}
-                open={open}
-                onOpenChange={setOpen}
-            />
-        </Card>
-    )
-}
-
-/** A machine's settings and own credential, edited into the draft. Mounted while open, so each edit starts afresh. */
-function EditSettings({
-    machine,
-    open,
-    onOpenChange,
-}: {
-    machine: Machine
-    open: boolean
-    onOpenChange: (open: boolean) => void
-}) {
-    return (
-        <Sheet
-            open={open}
-            onOpenChange={onOpenChange}
-        >
-            <SheetContent size='lg'>
-                <SheetHeader>
-                    <SheetTitle>{m.editTitle(machine.name)}</SheetTitle>
-                    <SheetDescription>{m.settingsDescription}</SheetDescription>
-                </SheetHeader>
-                {open && (
-                    <EditForm
-                        machine={machine}
-                        onDone={() => onOpenChange(false)}
-                    />
-                )}
-            </SheetContent>
-        </Sheet>
-    )
-}
-
-function EditForm({machine, onDone}: {machine: Machine; onDone: () => void}) {
+/**
+ * A machine's settings and own credential, edited into the draft, a tab per part. Mounted while open, so each edit
+ * starts afresh; a tab with something changed carries a dot.
+ */
+export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpenChange: (open: boolean) => void}) {
     const [edited, setEdited] = useState<Settings | null>(null)
     const [credentials, setCredentials] = useState('')
     const choices = useChoices(machine.name)
@@ -277,53 +169,102 @@ function EditForm({machine, onDone}: {machine: Machine; onDone: () => void}) {
         onSuccess: async () => {
             await machinesChanged(queryClient)
             toast({title: m.saved, tone: 'success'})
-            onDone()
+            onOpenChange(false)
         },
     })
+    const parts: Part[] = [
+        'general',
+        ...(machine.kind === 'relay' ? (['links'] as const) : []),
+        'release',
+        'credential',
+    ]
+    const changed = changedParts(machine.settings, edited, credentials)
     return (
-        <form
-            className='contents'
-            onSubmit={(e) => {
-                e.preventDefault()
-                save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
-            }}
+        <Dialog
+            open
+            onOpenChange={onOpenChange}
         >
-            <SheetBody className='flex flex-col gap-5'>
-                <MachineForm
-                    value={edited ?? machine.settings}
-                    onChange={setEdited}
-                    choices={choices}
-                    staged={machine.staged}
-                />
-                <CredentialField
-                    label={f.credentials}
-                    hint={f.credentialsHint}
-                    kept={machine.own_credentials}
-                    keptHint={f.credentialsKept}
-                    value={credentials}
-                    onChange={setCredentials}
-                    onDrop={() => save.mutate({credentials: ''})}
-                    dropLabel={f.dropCredentials}
-                />
-                <FormError error={save.error} />
-            </SheetBody>
-            <SheetFooter>
-                <Button
-                    type='button'
-                    variant='ghost'
-                    onClick={onDone}
+            <DialogContent size='lg'>
+                <DialogHeader>
+                    <DialogTitle>{m.editTitle(machine.name)}</DialogTitle>
+                </DialogHeader>
+                <form
+                    className='flex flex-col gap-4'
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
+                    }}
                 >
-                    {en.common.cancel}
-                </Button>
-                <Button
-                    type='submit'
-                    disabled={!edited && !credentials}
-                    loading={save.isPending}
-                >
-                    {en.common.save}
-                </Button>
-            </SheetFooter>
-        </form>
+                    <Tabs
+                        orientation='vertical'
+                        defaultValue='general'
+                        className='items-start gap-6'
+                    >
+                        <TabsList
+                            aria-label={m.parts.label}
+                            className='w-36 shrink-0'
+                        >
+                            {parts.map((p) => (
+                                <TabsTrigger
+                                    key={p}
+                                    value={p}
+                                    className='justify-between'
+                                    count={changed.has(p) ? <span aria-label={m.changed}>•</span> : undefined}
+                                >
+                                    {m.parts[p]}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                        {parts.map((p) => (
+                            <TabsContent
+                                key={p}
+                                value={p}
+                                className='flex min-h-72 min-w-0 flex-col gap-4'
+                            >
+                                {p === 'credential' ? (
+                                    <CredentialField
+                                        label={f.credentials}
+                                        hint={f.credentialsHint}
+                                        kept={machine.own_credentials}
+                                        keptHint={f.credentialsKept}
+                                        value={credentials}
+                                        onChange={setCredentials}
+                                        onDrop={() => save.mutate({credentials: ''})}
+                                        dropLabel={f.dropCredentials}
+                                    />
+                                ) : (
+                                    <MachineForm
+                                        value={edited ?? machine.settings}
+                                        onChange={setEdited}
+                                        choices={choices}
+                                        staged={machine.staged}
+                                        part={p}
+                                    />
+                                )}
+                            </TabsContent>
+                        ))}
+                    </Tabs>
+                    <FormError error={save.error} />
+                    <DialogFooter className='items-center'>
+                        <DialogDescription className='mr-auto text-xs'>{m.toDraft}</DialogDescription>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {en.common.cancel}
+                        </Button>
+                        <Button
+                            type='submit'
+                            disabled={!changed.size}
+                            loading={save.isPending}
+                        >
+                            {en.common.save}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     )
 }
 

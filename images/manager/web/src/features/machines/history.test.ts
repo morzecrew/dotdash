@@ -1,6 +1,19 @@
 import {describe, expect, it} from 'vitest'
 
-import {chart, coarser, nearest, niceMax, SLOTS, type History, type Point} from './history'
+import {
+    cards,
+    chart,
+    coarser,
+    halves,
+    nearest,
+    niceMax,
+    pick,
+    SLOTS,
+    targetCards,
+    targets,
+    type History,
+    type Point,
+} from './history'
 
 const STEP = 600
 // Midnight UTC, so longer steps start there too.
@@ -142,5 +155,64 @@ describe('niceMax', () => {
             niceMax([340]),
             niceMax([1000]),
         ]).toEqual([1, 10, 200, 250, 500, 1000])
+    })
+})
+
+describe('halves, cards and targets', () => {
+    const DAY = 86_400 / STEP
+    const two = (series: History['series']) => history(series, 2 * DAY)
+
+    it('splits a two-span history where this span starts', () => {
+        const h = two({'path/reality': [at(0, 1), at(DAY, 0)]})
+        const {previous, current} = halves(h, 'day')
+        expect([previous.start, previous.end, current.start, current.end]).toEqual([
+            START,
+            START + DAY * STEP,
+            START + DAY * STEP,
+            h.end,
+        ])
+        expect(previous.series['path/reality']).toEqual([at(0, 1)])
+        expect(current.series['path/reality']).toEqual([at(DAY, 0)])
+    })
+
+    it('makes a card per series: its share up, its latest latency and its change since the span before', () => {
+        const h = two({
+            'path/xhttp': [at(0, 1), at(DAY, 1), {...at(DAY + 6, 0), n: 3}],
+            'path/xhttp/ms': [at(0, 1, 100), at(DAY, 1, 80), at(DAY + 1, 1, 60)],
+            'path/reality': [at(DAY, 0)],
+            'leg/a/s.example.net': [at(DAY, 1)],
+        })
+        const {previous, current} = halves(h, 'day')
+        const got = cards(current, previous, 'path', 'p50', coarser(current, 3600))
+        expect(got.map((c) => [c.id, c.share, c.latest, c.delta])).toEqual([
+            ['reality', 0, null, null],
+            ['xhttp', 25, 60, -30],
+        ])
+        // Its trend by the hour: both readings of the first hour merged.
+        expect(got[1]?.trend).toHaveLength(24)
+        expect(got[1]?.trend.slice(0, 2)).toEqual([70, null])
+    })
+
+    it('reads a canary’s own history by target', () => {
+        const h = two({
+            'path/r1@a/reality': [at(0, 1), at(DAY, 1)],
+            'path/r1@a/reality/ms': [at(DAY, 1, 90)],
+            'path/r1@a/xhttp': [at(0, 1), at(DAY, 0)],
+            'cdn/r1@a/c.example.net': [at(DAY, 1)],
+            'path/a1@a/reality': [at(DAY + 6, 1)],
+        })
+        const {previous, current} = halves(h, 'day')
+        expect(targets(current)).toEqual(['a1@a', 'r1@a'])
+        expect(Object.keys(pick(current, 'r1@a').series).sort()).toEqual([
+            'cdn/c.example.net',
+            'path/reality',
+            'path/reality/ms',
+            'path/xhttp',
+        ])
+        const got = targetCards(current, previous, coarser(current, 3600))
+        expect(got.map((c) => [c.id, c.share, c.latest, c.delta])).toEqual([
+            ['a1@a', 100, 100, null],
+            ['r1@a', 50, 50, -50],
+        ])
     })
 })
