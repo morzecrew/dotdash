@@ -1,9 +1,10 @@
 import {createFileRoute} from '@tanstack/react-router'
 
 import {devicesQuery, groupsQuery, poolHostsQuery, poolsQuery} from '@/features/devices/api'
-import {DevicesPage} from '@/features/devices/DevicesPage'
+import {DevicesPage, readSearch} from '@/features/devices/DevicesPage'
 
 export const Route = createFileRoute('/_app/devices')({
+    validateSearch: readSearch,
     loader: ({context: {queryClient}}) =>
         Promise.all([
             queryClient.ensureQueryData(groupsQuery),

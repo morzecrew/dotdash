@@ -83,36 +83,59 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         // A toast, which Radix also reads out in a hidden live region: two matches, one seen.
         await expect(page.getByText('phone@a is not live yet').first()).toBeVisible()
 
-        // A second group, and phone moved there from the selection's bar, which says what moving changes.
-        await page.getByRole('button', {name: 'Add group'}).first().click()
+        // A second group, under Groups, and phone moved there from the selection's bar, which says what moving changes.
+        await page.getByRole('tab', {name: /^Groups/}).click()
+        await expect(page).toHaveURL(/tab=groups/)
+        await page.getByRole('button', {name: 'Add group'}).click()
         await page.getByLabel('Group name').fill('b')
         await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await expect(page.getByRole('region', {name: 'b', exact: true})).toBeVisible()
+        await page.goBack()
         await page.getByRole('checkbox', {name: 'Select phone'}).check()
         await page
-            .getByRole('toolbar', {name: 'The devices selected in a'})
+            .getByRole('toolbar', {name: 'The devices selected'})
             .getByRole('button', {name: 'Move to group…'})
             .click()
         const move = page.getByRole('dialog', {name: 'Move phone'})
         await expect(move.getByText(/gets the new group’s links and a new subscription URL/)).toBeVisible()
         await move.getByRole('radio', {name: 'b', exact: true}).check()
         await move.getByRole('button', {name: 'Move', exact: true}).click()
-        await expect(page.getByRole('region', {name: 'b', exact: true}).getByRole('row', {name: /phone/})).toBeVisible()
+        await expect(phone.getByRole('cell', {name: 'b', exact: true})).toBeVisible()
         await expect(page.getByRole('toolbar')).toBeHidden()
 
         // A pool, its members picked, never typed.
+        await page.getByRole('tab', {name: /^Pools/}).click()
         await page.getByRole('button', {name: 'New pool'}).click()
         const editor = page.getByRole('dialog', {name: 'New pool'})
         await editor.getByLabel('Name', {exact: true}).fill('family')
         await editor.getByRole('checkbox', {name: 'phone'}).check()
         await editor.getByRole('button', {name: 'Save'}).click()
         await expect(editor).toBeHidden()
+        await expect(page.getByRole('region', {name: 'family'}).getByText('1 device')).toBeVisible()
+        await page.getByRole('tab', {name: /^Devices/}).click()
         await expect(phone.getByText('family')).toBeVisible()
 
         // Another phone, in a: a device's name is free in its group alone.
         await page.getByRole('button', {name: 'Add device'}).click()
         await page.getByLabel('Name', {exact: true}).fill('phone')
         await page.getByRole('button', {name: 'Add', exact: true}).click()
-        await expect(page.getByRole('region', {name: 'a', exact: true}).getByRole('row', {name: /phone/})).toBeVisible()
+        const phoneInA = page
+            .getByRole('row', {name: /phone/})
+            .filter({has: page.getByRole('cell', {name: 'a', exact: true})})
+        await expect(phoneInA).toBeVisible()
+
+        // Renamed in its row: the name is checked as it is typed, and Enter saves it.
+        await phoneInA.getByRole('button', {name: 'Actions for phone'}).click()
+        await page.getByRole('menuitem', {name: 'Rename'}).click()
+        const newName = page.getByLabel('New name for phone')
+        await newName.fill('relay-tab')
+        await expect(page.getByText('relay- and canary- are kept for machines')).toBeVisible()
+        await expect(page.getByRole('button', {name: 'Save the name'})).toBeDisabled()
+        await newName.fill('tablet')
+        await expect(page.getByText('Free in a · another group may use the same name')).toBeVisible()
+        await newName.press('Enter')
+        await expect(page.getByRole('row', {name: /tablet/}).getByRole('cell', {name: 'a', exact: true})).toBeVisible()
+        await expect(page.getByRole('row', {name: /phone/})).toHaveCount(1)
 
         // No machines and no authority before phase 4: Apply shows the draft and why Publish waits.
         await page.getByRole('link', {name: 'Apply'}).click()
