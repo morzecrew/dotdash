@@ -60,6 +60,11 @@ class Ticket:
     ref: str = ""
 
 
+def _until(t: Ticket) -> float:
+    """When an open ticket expires: its script not fetched, or its output not posted."""
+    return t.fetched + RUN if t.fetched else t.made + TTL
+
+
 def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
@@ -75,13 +80,13 @@ class Tickets:
         self.open: dict[bytes, Ticket] = {}
         self.fails = Throttle(FAILS, WINDOW, clock)
         # How each spent ticket ended, by ref, kept RUN seconds for its dialog:
-        # (done, failed or cancelled, what its result said, when).
-        self.ended: dict[str, tuple[str, str | None, float]] = {}
+        # (done, failed or cancelled, what its result said, when, the ticket).
+        self.ended: dict[str, tuple[str, str | None, float, Ticket]] = {}
 
     def issue(self, machine: str, action: str, kind: str, script: str, fields: dict) -> tuple[str, float]:
         """A new ticket, and how many seconds it has to be fetched in."""
         now = self.clock()
-        self.open = {d: t for d, t in self.open.items() if now <= (t.fetched + RUN if t.fetched else t.made + TTL)}
+        self.open = {d: t for d, t in self.open.items() if now <= _until(t)}
         self.ended = {r: e for r, e in self.ended.items() if now <= e[2] + RUN}
         token = secrets.token_urlsafe(16)
         self.open[_digest(token)] = Ticket(machine, action, kind, script, fields, now, ref=ref(token))
@@ -103,12 +108,30 @@ class Tickets:
         """The ticket named r spent unused, whether or not its script was fetched."""
         state, _ = self.status(r)
         if state in ("open", "running"):
+            t = next(t for t in self.open.values() if t.ref == r)
             self.open = {d: t for d, t in self.open.items() if t.ref != r}
-            self.ended[r] = ("cancelled", None, self.clock())
+            self.ended[r] = ("cancelled", None, self.clock(), t)
 
     def end(self, t: Ticket, ok: bool, said: str) -> None:
         """How a spent ticket's result went, for its dialog."""
-        self.ended[t.ref] = ("done" if ok else "failed", said, self.clock())
+        self.ended[t.ref] = ("done" if ok else "failed", said, self.clock(), t)
+
+    def updates(self) -> dict[str, tuple[str, str, str]]:
+        """Each machine's newest update ticket of the last RUN seconds, unless
+        it was cancelled: its state (pending: its script not fetched yet,
+        running, done, failed or expired), the release it installs and its
+        ref, for its tile and its row once the dialog that made it is closed.
+        One that expired shows for RUN seconds, unless a new ticket meanwhile
+        forgot it."""
+        now = self.clock()
+        kept = [*(t for t in self.open.values() if now <= _until(t) + RUN),
+                *(e[3] for e in self.ended.values() if now <= e[2] + RUN)]
+        out: dict[str, tuple[str, str, str]] = {}
+        for t in sorted(kept, key=lambda t: t.made):
+            if t.action == "update":
+                state = self.status(t.ref)[0]
+                out[t.machine] = ("pending" if state == "open" else state, t.fields["version"], t.ref)
+        return {m: u for m, u in out.items() if u[0] != "cancelled"}
 
     def _find(self, token: str, source: str) -> tuple[bytes, Ticket]:
         if wait := self.fails.wait(source):

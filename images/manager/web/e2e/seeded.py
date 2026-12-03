@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 import uvicorn  # noqa: E402
 from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
+from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from test_apply import network  # noqa: E402
 from test_observe import Fake, facts  # noqa: E402
 
@@ -34,5 +35,8 @@ async def seeded(code, passphrase, keyring, net=None):
 
 vault.setup = seeded
 app.state.observer.morzer = Fake(facts(seed))
+# Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
+app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
+                                                         unattended=True)
 print(f"Set up with this one-time code: {vault.code}", file=sys.stderr, flush=True)
 uvicorn.run(app, host=HOST, port=port)

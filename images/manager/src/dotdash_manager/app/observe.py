@@ -36,7 +36,10 @@ changed since the last alert (core.alerts) as one message, outside the lock.
 A message that fails is logged and kept for Settings, and the next round
 sends what still differs: never failing the round.
 
-Each round also adds what it read to the history (points, adapters.history).
+Each round also adds what it read to the history (points, adapters.history),
+then keeps the checks that changed state in the activity log (app.activity)
+and, in the background, reads each kind's newest release once it is due
+(app.releases).
 """
 
 import asyncio
@@ -56,12 +59,14 @@ from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.render import render
-from ..core.roster import Network
-from . import apply, deployments, draft, hint
+from ..core.roster import Network, Relay, Server
+from . import activity, apply, checks, deployments, draft, hint
 from .aggregate import Aggregate, Kept, Observed, Published
 from .apply import Sent, digest
 from .backups import Backups, Outcome
+from .releases import Releases
 from .vault import Vault
+from .views import _typed, counted
 
 log = logging.getLogger(__name__)
 
@@ -142,7 +147,13 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
       via) 1 live, 0 not, and .../ms, its time: while its facts were read
       this round;
     - row/<machine>/fresh: 1 while its own fleet row reads and isn't stale,
-      every round, for every joined machine."""
+      every round, for every joined machine;
+    - devices/<relay>/<group>: the devices on a relay's list for that group;
+      connected/<machine>: a server's or relay's devices at an address, as
+      the device-addresses profile counts them; traffic/<machine>: the bytes
+      its devices moved since the facts read before, as the device-traffic
+      profile counts them, so a step's total is its mean times its count:
+      while its facts were read this round, and carry them."""
     out = {}
     for c, key, r in health.readings(net.live.roster, facts):
         last = before.get(c)
@@ -169,13 +180,36 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
                 out[f"relay/{m.name}/{g}/{host}"] = int(ok)
                 if type(ms.get(host)) is int and ms[host] >= 0:
                     out[f"relay/{m.name}/{g}/{host}/ms"] = ms[host]
+            if type(state.get("devices")) is int:
+                out[f"devices/{m.name}/{g}"] = state["devices"]
+        if f and isinstance(m, (Server, Relay)):
+            if c := counted(f.get("addresses"), "at"):
+                out[f"connected/{m.name}"] = c.devices
+            if (n := moved((last := before.get(m.name)) and last.facts.get("traffic"), f.get("traffic"))) is not None:
+                out[f"traffic/{m.name}"] = n
     return out
+
+
+def moved(old, new) -> int | None:
+    """The bytes a machine's device counters moved from old to new, every
+    device's summed, from zero where they started again (Xray restarted);
+    None without counters in both."""
+    if not (isinstance(old, dict) and isinstance(new, dict)
+            and isinstance(old.get("devices"), dict) and isinstance(new.get("devices"), dict)):
+        return None
+    again = abs((new.get("started") or 0) - (old.get("started") or 0)) > 60
+    was = {} if again else _typed(old["devices"], int)
+    return sum(max(0, n - was.get(k, 0)) for k, n in _typed(new["devices"], int).items())
 
 
 class Observer:
     def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time,
-                 backups: Backups | None = None, notify: Callable[..., Awaitable[None]] = telegram.send):
+                 backups: Backups | None = None, notify: Callable[..., Awaitable[None]] = telegram.send,
+                 releases: Releases | None = None, origin: str | None = None):
         self.vault, self.morzer, self.clock, self.backups, self.notify = vault, morzer, clock, backups, notify
+        # The channels' newest releases, and the name the manager is served at
+        # (api.app's --origin), which the checks read.
+        self.releases, self.origin = releases, origin
         # The last alert sent, and the last that failed since: Settings shows them.
         self.alert_sent: Outcome | None = None
         self.alert_failed: Outcome | None = None
@@ -230,6 +264,24 @@ class Observer:
             if not sent:
                 # Once a day, the copies that went up read back and opened.
                 await self.backups.verify()
+        if sent is not None:
+            await self.watch()
+            if self.releases:
+                self.releases.kick()
+
+    async def watch(self) -> None:
+        """The checks as they stand after the round, each that changed state
+        kept in the activity log. The bucket's snapshots listed first, as
+        the checks' page lists them, so a restart reads no change."""
+        if self.backups:
+            await asyncio.to_thread(self.backups.recall)
+        b, now = self.backups, int(self.clock())
+        async with self.vault.changes:
+            net = self.vault.network
+            cs = checks.checks(net, b and b.local, b and b.bucket, b and b.mirror, b and b.newest(), self.origin, now,
+                               b.unlisted if b else {})
+            if activity.transitions(net.observed, cs, now):
+                await self.vault.save()
 
     async def _observe(self) -> bool | None:
         net = self.vault.network
@@ -357,7 +409,9 @@ class Observer:
         meanwhile would keep its facts by the old name, and render live
         without them."""
         async with self.round, self.vault.changes:
-            if draft.rename(self.vault.network, old, new, links, int(self.clock())):
+            now = int(self.clock())
+            if draft.rename(self.vault.network, old, new, links, now):
+                activity.add(self.vault.network.observed, activity.renamed(now, old, new))
                 await self.vault.save()
         self.awaited = {new if n == old else n: s for n, s in self.awaited.items()}
 

@@ -57,6 +57,7 @@ from ..app.backups import Backups, Snapshot
 from ..app.login import Login
 from ..app import tickets
 from ..app.observe import Observer
+from ..app.releases import Releases
 from ..app.vault import State, Vault, load
 from . import auth as authn
 from . import machines, network
@@ -209,7 +210,8 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
                              CryptoDepsModule(kms=kms, directory=Directory())))
     vault = Vault(data, kms)
     backups = Backups(vault, data)
-    observer = Observer(vault, backups=backups)
+    releases = Releases()
+    observer = Observer(vault, backups=backups, releases=releases, origin=origin)
 
     def keyring():
         return runtime.get_context().deps.provide(KeyringDepKey)
@@ -232,7 +234,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
     app = FastAPI(title="dotdash-manager", version=VERSION, lifespan=runtime_lifespan(runtime),
                   docs_url=None, redoc_url=None, openapi_url=None, generate_unique_id_function=lambda route: route.name)
     app.state.vault, app.state.auth, app.state.observer, app.state.backups = vault, auth, observer, backups
-    app.state.origins = origins
+    app.state.origins, app.state.releases = origins, releases
     app.state.tickets = tickets.Tickets()
     register_exception_handlers(app)
     # Inside the guard: a session for every /api route but the vault's, sign-in's and a ticket's.

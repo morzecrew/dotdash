@@ -1,0 +1,229 @@
+"""The channel's newest release, per kind: what
+oci://ghcr.io/morzecrew/dotdash/<kind>:stable points at, which every machine a
+ticket installs or takes over follows (core.join), read anonymously over
+HTTPS as morzer reads it.
+
+A release is pushed as a single OCI manifest under its version's tag, and the
+channel's tag is moved to it (bundle-ci's publish: oras push, then oras tag):
+its one layer is the bundle's archive, a tar compressed with zstd whose first
+entry is manifest.yaml. The manifest carries no version annotation, so the
+version, rollback_safe and what an unattended update needs come from that
+manifest.yaml, read from the head of the layer alone; the date is the
+manifest's org.opencontainers.image.created, when the release was pushed.
+
+Each kind is read every EVERY seconds (RETRY after a failure), from the observe
+loop, outside its lock, and the layer only when the channel's manifest
+changed. Offline, refused or malformed is said (why), never raised: the last
+good answer is kept (stale), and a kind never read is unknown. Through the
+manager's proxy where it has one: httpx reads the environment's HTTPS_PROXY,
+which api.app.outbound sets. What it reads is shown, never installed: TLS to
+the registry is its only check.
+"""
+
+import asyncio
+import hashlib
+import io
+import logging
+import re
+import tarfile
+import time
+from collections.abc import Callable, Iterable
+from datetime import datetime
+from typing import Literal
+
+import httpx
+import yaml
+from pydantic import BaseModel
+
+from ..core.roster import IMAGES
+
+log = logging.getLogger(__name__)
+
+REGISTRY = "https://ghcr.io"
+CHANNEL = "stable"
+EVERY = 3600
+RETRY = 600
+TIMEOUT = 10
+# A manifest, and the head of a layer read for manifest.yaml (compressed, then not).
+MANIFEST = 4 << 20
+HEAD = 4 << 20
+YAML = 1 << 20
+VERSION = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
+ACCEPT = "application/vnd.oci.image.manifest.v1+json"
+
+
+class Failed(Exception):
+    """Why a channel wasn't read: words alone, never a URL's login."""
+
+
+class ReleaseInfo(BaseModel):
+    version: str
+    # When it was pushed: its manifest's org.opencontainers.image.created.
+    released_at: int | None = None
+    # Its manifest's compatibility.rollback_safe: going back to the release
+    # before restores nothing.
+    rollback_safe: bool
+    # Whether a machine's update timer installs it by itself, as far as the
+    # release says (morzer's AssessUnattended): rollback_safe and no database
+    # to restore. A machine's own morzer may still hold it, by its
+    # upgrade_from or its own settings.
+    unattended: bool
+
+
+class Channel(BaseModel):
+    # What the kind's machines follow.
+    channel: str
+    # ok: read at read_at; stale: the last read failed (why), and newest is
+    # the one read before; unknown: never read, why said.
+    state: Literal["ok", "stale", "unknown"] = "unknown"
+    newest: ReleaseInfo | None = None
+    read_at: int | None = None
+    why: str | None = "not read yet"
+
+
+def channel(kind: str) -> str:
+    return f"oci://ghcr.io/morzecrew/{IMAGES[kind]}:{CHANNEL}"
+
+
+def _epoch(at) -> int | None:
+    try:
+        return int(datetime.fromisoformat(at).timestamp()) if isinstance(at, str) else None
+    except ValueError:
+        return None
+
+
+def _token(client: httpx.Client, challenge: str) -> str:
+    """A pull token for a registry's WWW-Authenticate challenge, asked for anonymously."""
+    params = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
+    realm = params.pop("realm", None)
+    if not challenge.lower().startswith("bearer ") or not realm:
+        raise Failed("the registry asks for a login")
+    r = client.get(realm, params=params)
+    if r.status_code != 200:
+        raise Failed(f"the registry refused an anonymous pull: HTTP {r.status_code}")
+    try:
+        body = r.json()
+        return body.get("token") or body["access_token"]
+    except (ValueError, KeyError, AttributeError):
+        raise Failed("the registry's token answer is not one") from None
+
+
+def manifest_yaml(head: Iterable[bytes]) -> bytes:
+    """manifest.yaml, the archive's first entry, from the layer's head: read
+    until the entry is whole, at most HEAD bytes of it."""
+    # Python 3.14's: the image's is later, the package's floor earlier.
+    from compression.zstd import ZstdDecompressor, ZstdError
+
+    z, out, read = ZstdDecompressor(), b"", 0
+    for chunk in head:
+        read += len(chunk)
+        try:
+            out += z.decompress(chunk, max_length=YAML + 1 - len(out))
+        except (ZstdError, EOFError):
+            raise Failed("its layer is not a zstd archive") from None
+        try:
+            with tarfile.open(fileobj=io.BytesIO(out), mode="r:") as tar:
+                first = tar.next()
+                if first is None or first.name != "manifest.yaml" or not first.isfile():
+                    raise Failed("its archive doesn't open with manifest.yaml: not a morzer bundle")
+                return tar.extractfile(first).read()
+        except tarfile.TarError:
+            pass
+        if len(out) > YAML or read > HEAD:
+            break
+    raise Failed("no whole manifest.yaml at the head of its layer")
+
+
+def release(text: bytes, created: str | None) -> ReleaseInfo:
+    try:
+        m = yaml.safe_load(text)
+    except yaml.YAMLError:
+        raise Failed("its manifest.yaml is not YAML") from None
+    if not isinstance(m, dict):
+        raise Failed("its manifest.yaml is not a manifest")
+    meta, compat, backup = (m.get(k) if isinstance(m.get(k), dict) else {} for k in ("metadata", "compatibility", "backup"))
+    version = meta.get("version")
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise Failed("its manifest.yaml names no release")
+    safe = compat.get("rollback_safe") is True
+    produces = compat.get("database_schema_produces")
+    restores = not (compat.get("database") == "none" or backup.get("data") == "none"
+                    or (type(produces) is int and produces > 0))
+    return ReleaseInfo(version=version, released_at=_epoch(created), rollback_safe=safe, unattended=safe and not restores)
+
+
+def fetch(repo: str, seen: dict[str, ReleaseInfo], ref: str = CHANNEL, registry: str = REGISTRY,
+          transport: httpx.BaseTransport | None = None) -> ReleaseInfo:
+    """The release repo's ref names (dotdash/server, stable, under morzecrew); seen,
+    the releases read before by manifest digest, skips the layer of one read
+    already, and gets this one. Raises Failed."""
+    host = registry.removeprefix("https://")
+    try:
+        with httpx.Client(timeout=TIMEOUT, follow_redirects=True, transport=transport) as client:
+            url, headers = f"{registry}/v2/morzecrew/{repo}", {"Accept": ACCEPT}
+            r = client.get(f"{url}/manifests/{ref}", headers=headers)
+            if r.status_code == 401:
+                headers["Authorization"] = f"Bearer {_token(client, r.headers.get('www-authenticate', ''))}"
+                r = client.get(f"{url}/manifests/{ref}", headers=headers)
+            if r.status_code != 200:
+                raise Failed(f"{host} refused {repo}:{ref}: HTTP {r.status_code}")
+            if len(r.content) > MANIFEST:
+                raise Failed(f"{repo}:{ref}'s manifest is larger than a bundle's")
+            digest = "sha256:" + hashlib.sha256(r.content).hexdigest()
+            if digest in seen:
+                return seen[digest]
+            try:
+                m = r.json()
+                layers = m["layers"]
+                layer = layers[0] if len(layers) == 1 else next(x for x in layers if x["mediaType"].endswith("tar+zstd"))
+                blob, created = layer["digest"], (m.get("annotations") or {}).get("org.opencontainers.image.created")
+            except (ValueError, KeyError, TypeError, StopIteration, AttributeError):
+                raise Failed(f"{repo}:{ref} is not a morzer bundle's manifest") from None
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(blob)):
+                raise Failed(f"{repo}:{ref}'s layer has no digest")
+            with client.stream("GET", f"{url}/blobs/{blob}", headers=headers) as b:
+                if b.status_code != 200:
+                    raise Failed(f"{host} refused {repo}:{ref}'s layer: HTTP {b.status_code}")
+                got = release(manifest_yaml(b.iter_bytes()), created)
+    except httpx.HTTPError as e:
+        raise Failed(f"{host} did not answer: {type(e).__name__}") from None
+    seen[digest] = got
+    return got
+
+
+class Releases:
+    def __init__(self, read: Callable[[str, dict[str, ReleaseInfo]], ReleaseInfo] | None = None,
+                 clock: Callable[[], float] = time.time):
+        self.read, self.clock = read or fetch, clock
+        self.channels = {k: Channel(channel=channel(k)) for k in IMAGES}
+        # Every release read, by kind and version, for a machine's staged one:
+        # a version's tag is pushed once.
+        self.known: dict[tuple[str, str], ReleaseInfo] = {}
+        self.seen: dict[str, ReleaseInfo] = {}
+        self.tried: dict[str, float] = {}
+        self.task: asyncio.Task | None = None
+
+    def kick(self) -> None:
+        """A refresh in the background, unless one runs: the observe loop's
+        round never waits on the registry."""
+        if self.task is None or self.task.done():
+            self.task = asyncio.create_task(self.refresh(), name="releases")
+
+    async def refresh(self) -> None:
+        """Each kind due, read; never raises."""
+        now = self.clock()
+        due = [k for k, c in self.channels.items()
+               if now >= self.tried.get(k, float("-inf")) + (EVERY if c.state == "ok" else RETRY)]
+        for kind in due:
+            self.tried[kind] = now
+            c = self.channels[kind]
+            try:
+                r = await asyncio.to_thread(self.read, IMAGES[kind], self.seen)
+            except Exception as e:
+                if not isinstance(e, Failed):
+                    log.exception("releases: %s not read", kind)
+                why = str(e) if isinstance(e, Failed) else f"not read: {type(e).__name__}"
+                self.channels[kind] = c.model_copy(update={"state": "stale" if c.newest else "unknown", "why": why})
+                continue
+            self.known[(kind, r.version)] = r
+            self.channels[kind] = c.model_copy(update={"state": "ok", "newest": r, "read_at": int(now), "why": None})

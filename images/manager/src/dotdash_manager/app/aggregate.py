@@ -142,6 +142,9 @@ class Settings(Model):
     # the hint from, through the tunnel (morzer's sync.hint_resolver): an
     # https URL with no login, query or fragment. None: the local resolver.
     hint_resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None = None
+    # The latency above which the UI calls a path slow, in milliseconds: read
+    # by the UI alone, never published to a machine.
+    slow_ms: int = Field(300, ge=50, le=5000)
 
 
 class Dismissal(Model):
@@ -185,6 +188,19 @@ class Deployment(Model):
     # An auto-apply's: what set it off, as its round tells (deployments.reason).
     # None for the others, and for one before 0.27.
     reason: str | None = None
+
+
+class Activity(Model):
+    """One line of the activity log (app.activity): when, what happened, the
+    word for which (a deployment's cause, a snapshot's reason, a check's key,
+    a renamed machine's old name), how it went, a short text and the machines
+    it names."""
+    at: int
+    kind: Literal["deployment", "snapshot", "verify", "rename", "check"]
+    what: str | None = None
+    outcome: Literal["ok", "warning", "failed", "pending"]
+    said: str
+    machines: list[str] = []
 
 
 class Kept(Model):
@@ -254,6 +270,12 @@ class Observed(Model):
     former: dict[str, str] = {}
     # When each of those names was left, by it; none for a rename before 0.27.
     former_at: dict[str, int] = {}
+    # The activity log's own lines, newest last: snapshots, verifies, renames
+    # and check transitions (app.activity); deployments are read from above.
+    activity: list[Activity] = []
+    # Each check's last state of pass, warning and fail, which a transition is
+    # told against.
+    checks: dict[str, Literal["pass", "warning", "fail"]] = {}
 
 
 class Aggregate(BaseModel):

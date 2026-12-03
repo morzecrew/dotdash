@@ -176,7 +176,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
         assert set(reads) == {"/api/machines", "/api/topology", "/api/network", "/api/groups", "/api/devices",
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
                               "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history",
-                              "/api/checks", "/api/deployments", "/api/diagnostics"}, \
+                              "/api/checks", "/api/deployments", "/api/diagnostics", "/api/history/fleet",
+                              "/api/activity"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
                                                      *(f"/api/history?machine={m.name}" for m in live.roster.machines)))
@@ -365,8 +366,9 @@ def test_restore_from_a_snapshot_or_a_kit_at_setup_alone(tmp_path):
         signed_up(c)
         c.post("/api/groups", json={"name": "a"})
         c.post("/api/devices", json={"name": "phone"})
+        # As the snapshot holds it: before its own line in the activity log.
+        net = c.app.state.vault.network.model_copy(deep=True)
         c.post("/api/backups")
-        net = c.app.state.vault.network
         snap = json.loads(next((tmp_path / "a/backups").iterdir()).read_text())
     for name, body in (("b", {"snapshot": snap}), ("c", {"network": net.dump()})):
         with started(tmp_path / name) as c:
@@ -427,3 +429,31 @@ def test_a_machine_rename_and_its_undo_put_back_its_folder_and_link_name_exactly
         undo = c.post("/api/machines/r2/rename", json={"name": "edge"}).json()["undo"]
         c.post("/api/machines/edge/rename", json=undo)
         assert (net.draft, net.live) == before
+
+
+def test_the_slow_line_is_the_managers_own_and_saves_at_once(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        n = c.get("/api/network").json()
+        assert n["slow_ms"] == 300
+        edit = {k: n[k] for k in ("subscription", "ipv6", "direct", "subscription_refresh", "cdn_extra", "auto_apply",
+                                  "valid_days", "observe_every")}
+        revision = n["revision"]
+        r = c.put("/api/network", json={**edit, "slow_ms": 450}).json()
+        assert r["slow_ms"] == 450 and r["revision"] == revision, "not the draft's: nothing to publish"
+        assert c.app.state.vault.network.settings.slow_ms == 450
+        assert c.put("/api/network", json=edit).json()["slow_ms"] == 450, "unset keeps it"
+        for bad in (49, 5001):
+            assert c.put("/api/network", json={**edit, "slow_ms": bad}).status_code == 422
+
+
+def test_what_0_26_kept_opens_in_this_release():
+    """The fields added since read as their defaults from a store without them."""
+    from dotdash_manager.app.aggregate import Observed, Settings
+
+    old = Aggregate().dump()
+    for gone in ("activity", "checks"):
+        del old["observed"][gone]
+    del old["settings"]["slow_ms"]
+    net = Aggregate.load(old)
+    assert net.observed == Observed() and net.settings == Settings() and net.settings.slow_ms == 300

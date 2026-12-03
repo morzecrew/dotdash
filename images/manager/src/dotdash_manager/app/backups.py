@@ -22,6 +22,7 @@ decrypted offline (`age -d -i <identity>`, or `jq -r .kit <snapshot> | age -d
 import asyncio
 import base64
 import binascii
+import functools
 import json
 import time
 from collections.abc import Callable
@@ -34,6 +35,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..adapters import age, bucket
 from ..adapters.sealed import unseal, write
+from . import activity
 from .aggregate import Aggregate, Outcome
 from .vault import Vault
 
@@ -61,6 +63,23 @@ def taken(name: str) -> int | None:
     try:
         return int(datetime.strptime(name, NAME).replace(tzinfo=UTC).timestamp())
     except ValueError:
+        return None
+
+
+@functools.lru_cache(maxsize=2 * KEEP)
+def _reason(path: str, modified: int) -> str | None:
+    try:
+        return Snapshot.model_validate_json(Path(path).read_bytes()).reason
+    except (OSError, ValidationError):
+        return None
+
+
+def reason(p: Path) -> str | None:
+    """Why the snapshot kept at p was taken, as it says (Snapshot.reason);
+    None, a file that isn't one this release reads. Each file read once."""
+    try:
+        return _reason(str(p), p.stat().st_mtime_ns)
+    except OSError:
         return None
 
 
@@ -146,6 +165,10 @@ class Backups:
         else:
             self.bucket = await self.put(now, name, data, authority.target, authority.credentials, "the bucket")
         self.mirror = await self.put(now, name, data, *mirror, "the mirror") if mirror[0] else None
+        async with self.vault.changes:
+            activity.add(self.vault.network.observed,
+                         activity.snapshot(now, reason, self.local, self.bucket, self.mirror))
+            await self.vault.save()
 
     async def verify(self) -> dict[str, Outcome]:
         """The newest snapshot in the bucket, and in the mirror where there is
@@ -162,6 +185,8 @@ class Backups:
         got = {where: await self.opens(now, key, *target) for where, target in targets.items()}
         async with self.vault.changes:
             net.verified = got
+            if got:
+                activity.add(net.observed, activity.verified(now, got))
             await self.vault.save()
         return got
 
