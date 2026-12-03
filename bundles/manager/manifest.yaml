@@ -63,7 +63,13 @@ parameters:
   domain:
     type: string
     default: ""
-    description: "The name the manager answers under, over HTTPS through a Caddy front on this machine: https://<domain>, beside localhost:8470, which keeps working over an SSH tunnel. Use a parent of its own, never the fleet's. Empty: no front, nothing listens beyond loopback. Applies with sudo morzer apply, which locks the manager"
+    description: "The name the manager answers under, over HTTPS through a front on this machine (front): https://<domain>, beside localhost:8470, which keeps working over an SSH tunnel. Use a parent of its own, never the fleet's. Empty: no front, nothing listens beyond loopback. Applies with sudo morzer apply, which locks the manager"
+  # Without services, as domain: a change takes `morzer apply`.
+  front:
+    type: enum
+    values: [caddy, external]
+    default: caddy
+    description: "What serves https://<domain>: caddy is the bundle's own front, on this machine's https_port, with a certificate from cert_issuer; external is a TLS front of yours on this machine, which the bundle leaves room for. Yours passes requests on to 127.0.0.1:8470 with the browser's Host, sets X-Forwarded-For to the connection's address, replacing any the client sent, and takes bodies up to 32 MiB; cert_issuer and allow are then yours to do"
   cert_issuer:
     type: enum
     values: [acme, acme-dns, internal]
@@ -78,7 +84,7 @@ parameters:
   https_port:
     type: port
     default: 443
-    description: "The port the front listens on, on every address of this machine, when 443 is taken; the manager's address then carries it, https://<domain>:<port>"
+    description: "The port the front listens on, on every address of this machine, when 443 is taken; the manager's address then carries it, https://<domain>:<port>. With front=external, the port yours serves the name on"
     services: [manager, caddy]
 
 images:
@@ -92,7 +98,7 @@ images:
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
 
 # Rendered whatever the domain; Compose reads them as env files (morzer.yaml,
-# front-on.yaml), so a change re-creates the service that reads one, never
+# front-caddy-on.yaml), so a change re-creates the service that reads one, never
 # the other.
 configuration:
   - template: templates/manager.env.tmpl
