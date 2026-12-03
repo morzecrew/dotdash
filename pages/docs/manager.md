@@ -118,6 +118,7 @@ sudo morzer apply
 | Parameter | Default | |
 |---|---|---|
 | `domain` | empty | the name; empty runs no front, and nothing listens beyond loopback |
+| `front` | `caddy` | `caddy`, the bundle's own, or `external`, a front of yours on the same machine ([below](#behind-a-front-of-yours)) |
 | `cert_issuer` | `acme` | `acme` (Let's Encrypt, which needs port 80 reachable while it checks), `acme-dns` (a wildcard over the name's parent, the `acme_dns` secret) or `internal` (Caddy's own CA, for a machine the internet can't reach) |
 | `allow` | empty | the addresses the front answers, one IPv4 or IPv6 address or CIDR range per line, `#` starting a comment; empty answers every address |
 | `https_port` | `443` | the port the front listens on, when 443 is taken; the address is then `https://<name>:<port>` |
@@ -158,10 +159,41 @@ service too.
   it caps request bodies at 32 MiB, cuts off a client that sends slowly, and
   speaks HTTP/1.1 and HTTP/2 alone. Under `acme` port 80 opens only while the
   CA checks; under `acme-dns` and `internal`, never.
+
+#### Behind a front of yours
+
+Where a TLS front of yours already holds the machine's 443, such as a Caddy
+serving other names, `front=external` has the manager answer the name and
+runs no front of the bundle's: yours passes requests on to it.
+
+```sh
+sudo morzer config set domain=x7.m.example.net front=external
+sudo morzer apply
+```
+
+```caddy
+x7.m.example.net {
+	request_body {
+		max_size 32MiB
+	}
+	reverse_proxy 127.0.0.1:8470
+}
+```
+
+- **On the same machine:** the service listens on its loopback alone, so
+  yours runs there too, as a process or a container on the host's network.
+- **As Caddy does by default:** the browser's `Host` passed on, and
+  `X-Forwarded-For` set to the connection's address, replacing any the
+  client sent (no `trusted_proxies`). The manager trusts that header from
+  `127.0.0.1` alone and limits sign-in failures by it; a front that passes
+  a client's own lets anyone pick the address they're limited as.
+- **The certificate, `allow` and the rest are yours:** `cert_issuer` and
+  `allow` do nothing here. The same advice holds: a name under a parent of
+  its own, never under a wildcard the fleet's machines hold.
+- **Another port:** `https_port` names the one yours serves the name on, when
+  it isn't 443.
 - **Without the bundle,** with uv, serve it with `--origin https://<name>`
-  (or `DOTDASH_MANAGER_ORIGIN`) behind a TLS front of your own on the same
-  machine, which passes the name on as `Host`, sets `X-Forwarded-For` to the
-  client's address and drops the client's own.
+  (or `DOTDASH_MANAGER_ORIGIN`) behind such a front.
 
 ### For development
 

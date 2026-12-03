@@ -1,4 +1,4 @@
-# The manager's front, under the domain parameter (compose/front-on.yaml):
+# The manager's front, under the domain parameter (compose/front-caddy-on.yaml):
 # HTTPS at https://<domain>, passed on to the service on 127.0.0.1:8470. Native
 # expansion only: {$DOMAIN}, {$CERT_ISSUER} and {$HTTPS_PORT} from the
 # service's environment, {$CERT_WILDCARD} and {$ALLOW} from caddy.env

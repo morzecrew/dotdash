@@ -1,5 +1,5 @@
 # The front, Caddy, which morzer.yaml includes while the domain parameter is
-# set: HTTPS at https://<domain> on https_port, passed on to the service on
+# set and front is caddy: HTTPS at https://<domain> on https_port, passed on to the service on
 # 127.0.0.1:8470 (caddy/Caddyfile). On the host's network, as the service is,
 # which binds the host's loopback alone.
 services:

@@ -1,0 +1,5 @@
+# front=external: no front of the bundle's, whatever the domain parameter
+# says. With a domain, the manager answers https://<domain> beside
+# localhost:8470 (templates/manager.env.tmpl), behind your own TLS front on
+# this machine, which passes requests on to 127.0.0.1:8470.
+services: {}

@@ -3,12 +3,13 @@
 # writes for the service. Plain Compose on a laptop leaves this file out, and
 # takes a proxy from a file of its own (pages/docs/manager.md, Through a proxy).
 #
-# The front, Caddy, while the domain parameter is set (front-on.yaml), and
-# nothing while it is empty (front.yaml): morzer selects a file by profile
-# alone, never by a parameter, so the parameter names the file, as the
-# server's network_mtu does.
+# The front, Caddy, while the domain parameter is set (front-caddy-on.yaml),
+# and nothing while it is empty (front-caddy.yaml) or while front is
+# external (front-external*.yaml): morzer selects a file by profile alone,
+# never by a parameter, so the parameters name the file, as the server's
+# network_mtu does.
 include:
-  - ${DOTDASH_MANAGER_RELEASE_DIR:?set by morzer}/compose/front${DOTDASH_MANAGER_PARAM_DOMAIN:+-on}.yaml
+  - ${DOTDASH_MANAGER_RELEASE_DIR:?set by morzer}/compose/front-${DOTDASH_MANAGER_PARAM_FRONT:-caddy}${DOTDASH_MANAGER_PARAM_DOMAIN:+-on}.yaml
 
 services:
   manager:
