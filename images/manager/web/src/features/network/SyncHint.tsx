@@ -8,6 +8,7 @@ import {
     CardTitle,
     Field,
     FieldHint,
+    InfoTip,
     Input,
     Label,
     Textarea,
@@ -62,8 +63,11 @@ export function SyncHint() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{t.title}</CardTitle>
-                <CardDescription>{t.description}</CardDescription>
+                <CardTitle className='flex items-center gap-1.5'>
+                    {t.title}
+                    <InfoTip about={t.title}>{t.description}</InfoTip>
+                </CardTitle>
+                <CardDescription>{t.line}</CardDescription>
             </CardHeader>
             <CardContent className='flex flex-col gap-4'>
                 {hint?.name && (

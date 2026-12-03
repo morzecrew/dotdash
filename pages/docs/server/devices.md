@@ -136,7 +136,7 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   (`Profile-Update-Interval`), which the apps that read it (Happ, Hiddify)
   follow on their own; in the others, turn on automatic updates. A shorter
   one gets a change to devices sooner, for a fetch more often from each; the
-  [manager](../manager.md) sets it on every server from Settings, Network:
+  [manager](../manager.md) sets it on every server from Settings, General:
 
     ```sh
     sudo morzer config set subscription_refresh=2

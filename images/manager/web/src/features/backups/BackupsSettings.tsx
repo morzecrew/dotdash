@@ -18,6 +18,7 @@ import {
     DialogTitle,
     Field,
     FieldHint,
+    InfoTip,
     Input,
     Label,
     Separator,
@@ -86,8 +87,11 @@ function MirrorCard() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{t.mirror}</CardTitle>
-                <CardDescription>{t.mirrorDescription}</CardDescription>
+                <CardTitle className='flex items-center gap-1.5'>
+                    {t.mirror}
+                    <InfoTip about={t.mirror}>{t.mirrorDescription}</InfoTip>
+                </CardTitle>
+                <CardDescription>{t.mirrorLine}</CardDescription>
             </CardHeader>
             <CardContent>
                 <form
@@ -155,11 +159,7 @@ function MirrorCard() {
                             <AlertDescription>{test.data.said}</AlertDescription>
                         </Alert>
                     )}
-                    {backups.mirror && (
-                        <Alert tone='info'>
-                            <AlertDescription>{t.mirrorJoined}</AlertDescription>
-                        </Alert>
-                    )}
+                    {backups.mirror && <p className='text-xs text-(--mz-text-dim)'>{t.mirrorJoined}</p>}
                     {Object.keys(remove).length > 0 && (
                         <Alert tone='warning'>
                             <AlertDescription className='flex flex-col gap-2'>
@@ -222,8 +222,11 @@ function SnapshotsCard() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{t.snapshots}</CardTitle>
-                <CardDescription>{t.snapshotsDescription}</CardDescription>
+                <CardTitle className='flex items-center gap-1.5'>
+                    {t.snapshots}
+                    <InfoTip about={t.snapshots}>{t.snapshotsDescription}</InfoTip>
+                </CardTitle>
+                <CardDescription>{t.snapshotsLine}</CardDescription>
                 <CardAction className='flex flex-wrap gap-2'>
                     <Button
                         variant='secondary'
@@ -259,7 +262,10 @@ function SnapshotsCard() {
                     />
                 )}
                 <Separator />
-                <p className='text-sm text-(--mz-text-dim)'>{t.verifyDescription}</p>
+                <span className='flex items-center gap-1.5 text-sm font-medium'>
+                    {t.verified}
+                    <InfoTip about={t.verified}>{t.verifyDescription}</InfoTip>
+                </span>
                 <OutcomeLine
                     label={t.bucket}
                     outcome={backups.verified?.bucket}
@@ -292,6 +298,27 @@ function SnapshotsCard() {
 }
 
 export function RecoveryKitCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className='flex items-center gap-1.5'>
+                    {t.kit}
+                    <InfoTip about={t.kit}>{t.kitDescription}</InfoTip>
+                </CardTitle>
+                <CardDescription>{t.kitLine}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <KitMaker />
+            </CardContent>
+        </Card>
+    )
+}
+
+/**
+ * The recovery kit's recipient and the ways to make one. Keep it mounted while a kit may be in the making: a new
+ * identity shows in its dialog, once.
+ */
+export function KitMaker() {
     const id = useId()
     const recipient = useSuspenseQuery(backupsQuery).data.recovery
     const [own, setOwn] = useState('')
@@ -317,85 +344,79 @@ export function RecoveryKitCard() {
     })
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{t.kit}</CardTitle>
-                <CardDescription>{t.kitDescription}</CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-5'>
-                <div className='flex flex-col gap-1'>
-                    <span className='text-sm text-(--mz-text-dim)'>{t.recipient}</span>
-                    {recipient ? (
-                        <code className='font-mono text-xs break-all'>{recipient}</code>
-                    ) : (
-                        <Alert tone='warning'>
-                            <AlertDescription>{t.noRecipient}</AlertDescription>
-                        </Alert>
+        <div className='flex flex-col gap-5'>
+            <div className='flex flex-col gap-1'>
+                <span className='text-sm text-(--mz-text-dim)'>{t.recipient}</span>
+                {recipient ? (
+                    <code className='font-mono text-xs break-all'>{recipient}</code>
+                ) : (
+                    <Alert tone='warning'>
+                        <AlertDescription>{t.noRecipient}</AlertDescription>
+                    </Alert>
+                )}
+            </div>
+            <div className='grid gap-5 lg:grid-cols-2'>
+                <div className='flex flex-col items-start gap-2'>
+                    <Button
+                        variant={recipient ? 'secondary' : 'primary'}
+                        loading={kit.isPending && kit.variables?.generate}
+                        onClick={() => kit.mutate({generate: true})}
+                    >
+                        <Sparkles />
+                        {t.generate}
+                    </Button>
+                    <span className='text-xs text-(--mz-text-dim)'>{t.generateHint}</span>
+                    {recipient && (
+                        <>
+                            <Button
+                                variant='ghost'
+                                loading={kit.isPending && !kit.variables?.generate && !kit.variables?.recipient}
+                                onClick={() => kit.mutate({})}
+                            >
+                                <Download />
+                                {t.again}
+                            </Button>
+                            <span className='text-xs text-(--mz-text-dim)'>{t.againHint}</span>
+                        </>
                     )}
                 </div>
-                <div className='grid gap-5 lg:grid-cols-2'>
-                    <div className='flex flex-col items-start gap-2'>
-                        <Button
-                            variant={recipient ? 'secondary' : 'primary'}
-                            loading={kit.isPending && kit.variables?.generate}
-                            onClick={() => kit.mutate({generate: true})}
-                        >
-                            <Sparkles />
-                            {t.generate}
-                        </Button>
-                        <span className='text-xs text-(--mz-text-dim)'>{t.generateHint}</span>
-                        {recipient && (
-                            <>
-                                <Button
-                                    variant='ghost'
-                                    loading={kit.isPending && !kit.variables?.generate && !kit.variables?.recipient}
-                                    onClick={() => kit.mutate({})}
-                                >
-                                    <Download />
-                                    {t.again}
-                                </Button>
-                                <span className='text-xs text-(--mz-text-dim)'>{t.againHint}</span>
-                            </>
-                        )}
-                    </div>
-                    <form
-                        className='flex flex-col gap-2'
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            kit.mutate({recipient: own.trim()})
-                        }}
-                    >
-                        <Field>
-                            <Label htmlFor={id}>{t.own}</Label>
-                            <div className='flex gap-2'>
-                                <Input
-                                    id={id}
-                                    className='flex-1 font-mono text-xs'
-                                    value={own}
-                                    placeholder={t.ownPlaceholder}
-                                    pattern={RECIPIENT}
-                                    required
-                                    onChange={(e) => setOwn(e.target.value)}
-                                />
-                                <Button
-                                    type='submit'
-                                    variant='secondary'
-                                    loading={kit.isPending && !!kit.variables?.recipient}
-                                >
-                                    <KeyRound />
-                                    {t.makeOwn}
-                                </Button>
-                            </div>
-                            <FieldHint>{t.ownHint}</FieldHint>
-                        </Field>
-                    </form>
-                </div>
-            </CardContent>
+                <form
+                    className='flex flex-col gap-2'
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        kit.mutate({recipient: own.trim()})
+                    }}
+                >
+                    <Field>
+                        <Label htmlFor={id}>{t.own}</Label>
+                        <div className='flex gap-2'>
+                            <Input
+                                id={id}
+                                className='flex-1 font-mono text-xs'
+                                value={own}
+                                placeholder={t.ownPlaceholder}
+                                pattern={RECIPIENT}
+                                required
+                                onChange={(e) => setOwn(e.target.value)}
+                            />
+                            <Button
+                                type='submit'
+                                variant='secondary'
+                                loading={kit.isPending && !!kit.variables?.recipient}
+                            >
+                                <KeyRound />
+                                {t.makeOwn}
+                            </Button>
+                        </div>
+                        <FieldHint>{t.ownHint}</FieldHint>
+                    </Field>
+                </form>
+            </div>
             <SaveIdentity
                 kit={generated}
                 onDone={() => setGenerated(null)}
             />
-        </Card>
+        </div>
     )
 }
 
