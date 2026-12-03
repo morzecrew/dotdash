@@ -27,7 +27,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('button', {name: 'Unlock'}).click()
         await expect(page).toHaveURL(/\/sign-in$/)
         await page.getByRole('button', {name: 'Sign in with a passkey'}).click()
-        await expect(page).toHaveURL(/\/start$/)
+        await expect(page).toHaveURL(/\/overview$/)
         await page.getByRole('link', {name: 'Topology'}).click()
         await expect(page.getByText('Nothing to draw yet')).toBeVisible()
         await page.reload()
@@ -60,13 +60,17 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('button', {name: 'Drop the token: no alerts'}).click()
         await expect(page.getByRole('button', {name: 'Test'})).toBeDisabled()
 
-        await page.getByRole('link', {name: 'Network', exact: true}).click()
-        await page.getByLabel('Subscription URLs').click()
-        await page.getByLabel('How often devices refresh subscriptions').fill('12')
-        await page.getByRole('button', {name: 'Save', exact: true}).click()
+        // A network setting: the bar counts the change, and Save sends it to the draft.
+        await page.getByRole('link', {name: 'General', exact: true}).click()
+        await page.getByLabel('Subscription URLs', {exact: true}).click()
+        await page.getByLabel('Subscription refresh', {exact: true}).fill('12')
+        const bar = page.getByRole('region', {name: '2 changes'})
+        await expect(bar.getByText('goes to the draft, out with the next Publish')).toBeVisible()
+        await bar.getByRole('button', {name: 'Save', exact: true}).click()
         await expect(page.getByText('Saved', {exact: true})).toBeVisible()
+        await expect(bar).toBeHidden()
         await page.reload()
-        await expect(page.getByLabel('How often devices refresh subscriptions')).toHaveValue('12')
+        await expect(page.getByLabel('Subscription refresh', {exact: true})).toHaveValue('12')
 
         // A group and a device, to the draft; their links wait for Publish.
         await page.getByRole('link', {name: 'Devices'}).click()

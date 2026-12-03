@@ -20,12 +20,12 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {getRouteApi, Link, Outlet, useNavigate, useRouterState} from '@tanstack/react-router'
 import {
     FilePenLine,
+    LayoutDashboard,
     Lock,
     LogOut,
     Moon,
     Network,
     ShieldCheck,
-    Rocket,
     Server,
     Settings,
     Smartphone,
@@ -38,21 +38,19 @@ import {applyQuery} from '@/features/apply/api'
 import {signOut} from '@/features/auth/api'
 import {notifyError} from '@/features/auth/StepUp'
 import {checksQuery, toLookAt} from '@/features/checks/api'
-import {published} from '@/features/firstrun/api'
-import {machinesQuery} from '@/features/machines/api'
 import {lock, Locking} from '@/features/vault/api'
 import {LockedScreen} from '@/features/vault/LockedScreen'
 import {en} from '@/shared/i18n/en'
 import {Logo} from '@/shared/ui/Logo'
 
 type Item = {
-    to: '/start' | '/machines' | '/topology' | '/checks' | '/devices' | '/apply' | '/settings'
+    to: '/overview' | '/machines' | '/topology' | '/checks' | '/devices' | '/apply' | '/settings'
     label: string
     icon: LucideIcon
 }
 
-const START: Item = {to: '/start', label: en.nav.start, icon: Rocket}
 const NETWORK: Item[] = [
+    {to: '/overview', label: en.nav.overview, icon: LayoutDashboard},
     {to: '/machines', label: en.nav.machines, icon: Server},
     {to: '/topology', label: en.nav.topology, icon: Network},
     {to: '/checks', label: en.nav.checks, icon: ShieldCheck},
@@ -78,8 +76,6 @@ export function AppShell() {
     const [locking, setLocking] = useState(false)
     // Whether Publish has something to send: the draft differs from live, or a document would change.
     const preview = useQuery(applyQuery).data
-    // Getting started stays in the menu until the first Publish.
-    const started = published(useQuery(machinesQuery).data ?? [])
     const drafted =
         !!preview && (preview.edited || preview.machines.some((m) => m.state === 'first' || m.state === 'changed'))
     // Checks failing, and warnings no one set aside.
@@ -114,7 +110,7 @@ export function AppShell() {
                             <SidebarGroup>
                                 <SidebarGroupLabel>{en.nav.network}</SidebarGroupLabel>
                                 <Menu
-                                    items={started ? NETWORK : [START, ...NETWORK]}
+                                    items={NETWORK}
                                     pathname={pathname}
                                     counted={{to: '/checks', n: looking}}
                                 />

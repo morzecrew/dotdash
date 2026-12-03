@@ -109,7 +109,7 @@ export function cspRefusals(page: Page): string[] {
     return refused
 }
 
-/** Setup with the code from the log, then a passkey as the first factor: signed in, on Getting started. */
+/** Setup with the code from the log, then a passkey as the first factor: signed in, on the Overview. */
 export async function setUp(page: Page, service: Service) {
     await page.goto(service.url)
     await expect(page).toHaveURL(/\/setup$/)
@@ -122,5 +122,5 @@ export async function setUp(page: Page, service: Service) {
     await expect(page.getByText('Enrol a login factor')).toBeVisible()
     await page.getByLabel('Name').fill('Smoke key')
     await page.getByRole('button', {name: 'Create passkey'}).click()
-    await expect(page).toHaveURL(/\/start$/)
+    await expect(page).toHaveURL(/\/overview$/)
 }
