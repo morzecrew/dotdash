@@ -94,6 +94,7 @@ def test_each_machine_with_its_release_document_health_and_canaries():
     assert (a.facts_at, a.cert_days, a.expires_at, a.paths, a.burnt) == (NOW - 600, 9, NOW + 29 * 86400, {}, False)
     r1 = by["r1"]
     assert (r1.groups, r1.release, r1.staged) == (["a", "b"], "0.17.0", "0.18.0")
+    assert (r1.watched_by, a.watched_by, by["c1"].watched_by) == (["c1"], [], [])
     # The refused name that would reach the terminal is dropped.
     assert (r1.document, r1.document_state) == ("REFUSED 4 unmanageable: via_link", "bad")
     assert r1.paths == {"cdn:c.example.net": "failed 1x", "reality": "off", "xhttp": "ok"} and not r1.burnt

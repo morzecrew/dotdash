@@ -497,7 +497,8 @@ export interface paths {
          * Get History
          * @description A machine's history over the last span seconds, by step (by default the
          *     least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
-         *     group alone, given group. Past the raw week, steps are an hour at least.
+         *     group alone, given group, and as one canary read them, given canary.
+         *     Past the raw week, steps are an hour at least.
          */
         get: operations["get_history"];
         put?: never;
@@ -1819,6 +1820,11 @@ export interface components {
              * @default []
              */
             watches?: string[];
+            /**
+             * Watched By
+             * @default []
+             */
+            watched_by?: string[];
             /** Reading At */
             reading_at?: number | null;
             /** Internet */
@@ -3572,6 +3578,7 @@ export interface operations {
             query: {
                 machine: string;
                 group?: string | null;
+                canary?: string | null;
                 span?: number;
                 step?: number | null;
             };

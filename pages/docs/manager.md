@@ -741,7 +741,11 @@ A server's or relay's page charts it over 24 hours or 7 days: the share of
 readings through each path, the latency through each, a server's upstream
 lines, and a relay's legs, with a gap where a leg was down. Latencies show
 by median, p90 or max, so a few slow requests stand out; **Table** shows the
-numbers.
+numbers. The paths show as one canary read them: where two or more watch the
+machine, pick which, as a canary near it and one far away read different
+latencies. A machine no canary watches has no path charts: add it to a
+canary's watches. A server works too with `direct=false`, which keeps its
+address out of devices' links, not the canary out.
 
 - **How long**: every round for 7 days, then each hour's count, mean,
   median, p90 and max for 90 days. Older is dropped. The median and p90 are

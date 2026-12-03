@@ -162,17 +162,19 @@ async def get_history(
         request: Request,
         machine: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")],
         group: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9]{0,15}$")] = None,
+        canary: Annotated[str | None, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")] = None,
         span: Annotated[int, Query(ge=HOUR, le=HOURS)] = DAY,
         step: Annotated[int | None, Query(ge=60, le=DAY)] = None) -> views.HistoryView:
     """A machine's history over the last span seconds, by step (by default the
     least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
-    group alone, given group. Past the raw week, steps are an hour at least."""
+    group alone, given group, and as one canary read them, given canary.
+    Past the raw week, steps are an hour at least."""
     least = HOUR if span > RAW else 60
     step = step or next(s for s in STEPS if s >= least and span <= s * HISTORY_POINTS)
     if step < least or span > step * HISTORY_POINTS:
         raise exc.validation(f"A step of {step} s over {span} s: at least {least} s, and {HISTORY_POINTS} steps at most",
                              code="manager.invalid")
-    end, name = int(time.time()), views.history_name(machine, group)
+    end, name = int(time.time()), views.history_name(machine, group, canary)
     start = (end - span) // step * step
     try:
         got = await request.app.state.vault.history.series(name, start, end, step)

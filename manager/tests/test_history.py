@@ -170,9 +170,14 @@ def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
         assert point["p50"] == pytest.approx(120, rel=0.05) and point["p90"] == pytest.approx(120, rel=0.05)
         s = c.get("/api/history", params={"machine": "r1", "group": "a"}).json()["series"]
         assert s["path/reality"][0]["mean"] == 1 and "leg/b/t.example.net" not in s and "fresh" in s
+        # One canary's readings alone: another's, far from it, would mix into its latencies.
+        s = c.get("/api/history", params={"machine": "r1", "canary": "c2"}).json()["series"]
+        assert s["path/reality"][0]["mean"] == 0 and "path/reality/ms" not in s and "cdn/c.example.net" not in s
+        assert "leg/a/s.example.net" in s and "fresh" in s, "its own series stay, which no canary reads"
         s = c.get("/api/history", params={"machine": "a1", "span": 7 * DAY}).json()
         assert s["step"] == HOUR and set(s["series"]) == {"upstream/upstream-0", "upstream/upstream-0/ms", "fresh"}
-        for bad in ({"machine": "R1;"}, {"machine": "r1", "group": "A"}, {"machine": "r1", "span": 91 * DAY},
+        for bad in ({"machine": "R1;"}, {"machine": "r1", "group": "A"}, {"machine": "r1", "canary": "C;"},
+                    {"machine": "r1", "span": 91 * DAY},
                     {"machine": "r1", "step": 59}):
             assert c.get("/api/history", params=bad).status_code == 422, bad
         for bad in ({"span": DAY, "step": 60}, {"span": 8 * DAY, "step": 600}):

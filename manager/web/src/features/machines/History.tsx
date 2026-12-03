@@ -49,19 +49,35 @@ const PLOT = {top: 8, right: 12, bottom: 22, left: 44, height: 168}
 
 type Unit = '%' | 'ms'
 
-/** A server's or relay's history: its paths as its canaries found them, a server's upstream lines, a relay's legs. */
+/**
+ * A server's or relay's history: its paths as one of its canaries found them (a canary near it and one far read
+ * different latencies), a server's upstream lines, a relay's legs.
+ */
 export function MachineHistory({machine: m}: {machine: Machine}) {
     const [span, setSpan] = useState<Span>('day')
     const [stat, setStat] = useState<Stat>('p50')
     const [table, setTable] = useState(false)
+    const [picked, setPicked] = useState<string | null>(null)
     const tableId = useId()
-    const q = useQuery(historyQuery(m.name, span))
+    const watchers = m.watched_by ?? []
+    const canary = picked && watchers.includes(picked) ? picked : watchers[0]
+    const q = useQuery(historyQuery(m.name, span, canary))
     const h = q.data
     // Shares by the hour or more; latencies at the history's own step.
     const shares = h && coarser(h, SHARE_STEP[span])
-    const charts: {title: string; unit: Unit; data: Chart | null}[] = [
-        {title: t.charts.paths, unit: '%', data: shares ? chart(shares, ['path', 'cdn']) : null},
-        {title: t.charts.pathsMs, unit: 'ms', data: h ? chart(h, ['path'], stat) : null},
+    const charts: {title: string; unit: Unit; data: Chart | null; empty?: string}[] = [
+        {
+            title: t.charts.paths,
+            unit: '%',
+            data: shares ? chart(shares, ['path', 'cdn']) : null,
+            empty: watchers.length ? undefined : t.unwatched,
+        },
+        {
+            title: t.charts.pathsMs,
+            unit: 'ms',
+            data: h ? chart(h, ['path'], stat) : null,
+            empty: watchers.length ? undefined : t.unwatched,
+        },
         ...(m.kind === 'server'
             ? [
                   {title: t.charts.upstreams, unit: '%' as Unit, data: shares ? chart(shares, ['upstream']) : null},
@@ -103,6 +119,25 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                         </ToggleGroupItem>
                     ))}
                 </ToggleGroup>
+                {watchers.length > 1 && (
+                    <ToggleGroup
+                        type='single'
+                        appearance='segmented'
+                        size='sm'
+                        aria-label={t.canary}
+                        value={canary}
+                        onValueChange={(v) => v && setPicked(v)}
+                    >
+                        {watchers.map((c) => (
+                            <ToggleGroupItem
+                                key={c}
+                                value={c}
+                            >
+                                {c}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                )}
                 <span className='flex items-center gap-2'>
                     <Switch
                         id={tableId}
@@ -128,7 +163,7 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                             {!c.data ? (
                                 <Placeholder text={t.loading} />
                             ) : !c.data.lines.length ? (
-                                <Placeholder text={t.none} />
+                                <Placeholder text={c.empty ?? t.none} />
                             ) : table ? (
                                 <ChartTable
                                     data={c.data}
