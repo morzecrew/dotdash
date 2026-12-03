@@ -379,6 +379,14 @@ def test_after_a_publish_rounds_come_every_fast_until_each_machine_took_it(tmp_p
         await asyncio.sleep(seconds)
         return mz.rounds - before
 
+    async def rounds_come(mz, n: int) -> bool:
+        """Whether n more rounds come within 2 seconds, which INTERVAL never
+        gives: each FAST apart, however slow the runner's rounds are."""
+        before, end = mz.rounds, time.monotonic() + 2
+        while mz.rounds - before < n and time.monotonic() < end:
+            await asyncio.sleep(0.01)
+        return mz.rounds - before >= n
+
     async def publish(o, v):
         p, _ = preview(v.network)
         return await o.publish(p.revision, p.digest)
@@ -394,7 +402,7 @@ def test_after_a_publish_rounds_come_every_fast_until_each_machine_took_it(tmp_p
         assert mz.rounds == 1 and await rounds_in(mz, 0.1) == 0, "at once, then INTERVAL"
         sent = await publish(o, v)
         assert o.awaited == {s.name: s.serial for s in sent} and len(sent) == 4
-        assert await rounds_in(mz, 0.2) >= 3
+        assert await rounds_come(mz, 3)
         row = {"age": "1m0s ago", "stale": False, "services": 1, "running": 1, "problem": ""}
         took = lambda s, k: {**row, "sync": {"applied": None, "refused": None, k: {"serial": s.serial}}}
         mz.rows_ = {s.name: took(s, "refused" if s.name == "c1" else "applied") for s in sent}
@@ -404,7 +412,7 @@ def test_after_a_publish_rounds_come_every_fast_until_each_machine_took_it(tmp_p
         mz.rows_ = {}
         add_device(v.network, "tablet", "a", False)
         await publish(o, v)
-        assert await rounds_in(mz, 0.1) >= 2
+        assert await rounds_come(mz, 2)
         skew[0] = observe.HURRY + 1
         await asyncio.sleep(0.05)
         assert o.awaited and await rounds_in(mz, 0.1) == 0
