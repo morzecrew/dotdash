@@ -702,13 +702,15 @@ by median, p90 or max, so a few slow requests stand out; **Table** shows the
 numbers.
 
 - **How long**: every round for 7 days, then each hour's count, mean,
-  median, p90 and max for 90 days. Older is dropped. Ten canaries reading
-  every minute keep a few MB a day.
+  median, p90 and max for 90 days. Older is dropped. The median and p90 are
+  within 5% of the readings'. Ten canaries reading every minute keep a few MB
+  a day. After more than a week switched off, the 24 hours chart is by the
+  hour for the first day.
 - **Sealed** under the master key, as `network.sealed` is: only when each
   round ran is in clear, never a machine, an address or a number. It opens
   once the manager is unlocked, and a new passphrase seals it again.
 - **One that doesn't open**, damaged or sealed by another manager, is set
-  aside as `history.db.unreadable-<time>` and a new one started: delete the
+  aside as `history.db.unreadable-<time>-<random>` and a new one started: delete the
   old one when you like. Snapshots and the recovery kit don't carry it, so a
   restored manager starts its history anew.
 

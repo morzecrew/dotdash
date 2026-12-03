@@ -6,7 +6,7 @@ import pytest
 from dotdash_manager import Refused
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.adapters.sealed import FLOOR
+from dotdash_manager.adapters.sealed import FLOOR, Directory
 from dotdash_manager.app import observe
 from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings
 from dotdash_manager.app.apply import preview
@@ -16,7 +16,7 @@ from dotdash_manager.app.vault import Vault
 from dotdash_manager.core.keys import public_key
 from dotdash_manager.core.render import render
 from dotdash_manager.core.roster import loads
-from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
+from forze.application.contracts.crypto import AesGcmAead
 from forze.application.execution.context.drainable import Drainables
 from forze.application.integrations.crypto import Keyring
 from forze_kms.local import LockableKeyManagement
@@ -102,7 +102,7 @@ def facts(net: Aggregate, reading: int = NOW, through: bool = True) -> dict:
 
 
 def keyring(kms) -> Keyring:
-    return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
+    return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
 
 
 async def unlocked(tmp_path, net: Aggregate) -> Vault:

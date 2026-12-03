@@ -9,10 +9,10 @@ import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from dotdash_manager.adapters import sealed
-from dotdash_manager.adapters.sealed import FLOOR, LEGACY, Kdf, create_keys, is_legacy, open_keys, seal, unseal
+from dotdash_manager.adapters.sealed import FLOOR, LEGACY, Directory, Kdf, create_keys, is_legacy, open_keys, seal, unseal
 from dotdash_manager.app.aggregate import Aggregate
 from dotdash_manager.app.vault import Vault
-from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
+from forze.application.contracts.crypto import AesGcmAead
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException
 from forze_kms.local import LockableKeyManagement
@@ -31,7 +31,7 @@ def keyring(keys=None, kms=None) -> Keyring:
     kms = kms or LockableKeyManagement()
     if keys is not None:
         kms.unlock(keys)
-    return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
+    return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
 
 
 def refused(code, f, *args):

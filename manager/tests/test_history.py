@@ -4,17 +4,18 @@ import time
 
 import pytest
 from dotdash_manager.adapters import sealed
-from dotdash_manager.adapters.history import DAY, HOUR, Bucket, History, merge, summary
-from dotdash_manager.adapters.sealed import FLOOR
+from dotdash_manager.adapters.history import DAY, HOUR, Bucket, History
+from dotdash_manager.adapters.sealed import FLOOR, Directory
 from dotdash_manager.app.vault import Vault
-from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
+from forze.application.contracts.crypto import AesGcmAead
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException
 from forze_kms.local import LockableKeyManagement
 from test_api import started
 
 PASS = "correct horse battery staple"
-H0 = 1_800_000_000 - 1_800_000_000 % DAY
+# In the past: forze sums up an hour only once the clock is past it.
+H0 = int(time.time()) - 100 * DAY - int(time.time()) % DAY
 ALL = lambda key: key  # noqa: E731
 
 
@@ -26,21 +27,32 @@ def floor_kdf(monkeypatch):
 def keyring(keys: dict) -> Keyring:
     kms = LockableKeyManagement()
     kms.unlock(keys)
-    return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
+    return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
+
+
+def opened(path, keys) -> History:
+    h = History(path)
+    h.open(keyring(keys))
+    return h
 
 
 def run(f):
     return asyncio.run(f())
 
 
+def near(got: Bucket, at, n, mean, p50, p90, top):
+    """Count, mean and max exact; the median and p90 within forze's 5%."""
+    assert (got.at, got.n, got.max) == (at, n, top) and got.mean == pytest.approx(mean, abs=1e-3), got
+    assert got.p50 == pytest.approx(p50, rel=0.05) and got.p90 == pytest.approx(p90, rel=0.05), got
+
+
 def test_nothing_in_the_file_names_a_machine_or_a_value(tmp_path):
     async def main():
-        h = History(tmp_path / "history.db")
-        await h.open(keyring({"k1": os.urandom(32)}))
+        h = opened(tmp_path, {"k1": os.urandom(32)})
         for i in range(120):  # two hours, so the first is summed up too
             await h.append(H0 + 60 * i, {"canary/hidden-relay@grp/watcher/path/reality": 1,
                                          "relay/hidden-relay/grp/203.0.113.77/ms": 987654})
-        assert len(await h.series(ALL, H0, H0 + 2 * HOUR, HOUR)) == 2
+        assert len((await h.series(ALL, H0, H0 + 2 * HOUR, HOUR))["canary/hidden-relay@grp/watcher/path/reality"]) == 2
     run(main)
     raw = (tmp_path / "history.db").read_bytes()
     for clear in (b"hidden-relay", b"watcher", b"203.0.113.77", b"987654", b"canary", b"reality"):
@@ -48,7 +60,7 @@ def test_nothing_in_the_file_names_a_machine_or_a_value(tmp_path):
 
 
 def test_locked_it_writes_nothing(tmp_path):
-    h = History(tmp_path / "history.db")
+    h = History(tmp_path)
     for call in (h.append(H0, {"row/a1/fresh": 1}), h.series(ALL, H0, H0 + DAY, 60)):
         with pytest.raises(CoreException) as e:
             asyncio.run(call)
@@ -56,60 +68,48 @@ def test_locked_it_writes_nothing(tmp_path):
     assert not (tmp_path / "history.db").exists()
 
 
-def test_summaries_and_their_merge():
-    assert summary(list(range(1, 61))) == [60, 30.5, 30, 54, 60]
-    assert summary([1] * 45 + [0] * 15) == [60, 0.75, 1, 1, 1]
-    assert summary([7]) == [1, 7.0, 7, 7, 7]
-    one = [60, 30.5, 30, 54, 60]
-    assert merge([one]) == one
-    # Count, mean and max exact; median and p90 weighted by count.
-    assert merge([one, [20, 100.0, 100, 200, 400]]) == [80, 47.875, 47.5, 90.5, 400]
-
-
 def test_rounds_are_summed_up_by_hour_and_each_kept_as_long_as_it_should(tmp_path):
     async def main():
-        h = History(tmp_path / "history.db")
-        await h.open(keyring({"k1": os.urandom(32)}))
+        h = opened(tmp_path, {"k1": os.urandom(32)})
         for i in range(120):
             await h.append(H0 + 60 * i, {"x/ms": i % 60 + 1, "x/ok": int(i % 4 != 0)})
         await h.append(H0 + 2 * HOUR, {"x/ms": 500})
         # Rounds, step under an hour: each from the rounds themselves.
         five = await h.series(ALL, H0, H0 + HOUR, 300)
-        assert five["x/ms"][0] == Bucket(H0, 5, 3.0, 3, 5, 5) and len(five["x/ms"]) == 12
+        # forze's quantiles are of rank q·(n - 1), rounded down: of 1 to 5, 3 and 4.
+        near(five["x/ms"][0], H0, 5, 3.0, 3, 4, 5)
+        assert len(five["x/ms"]) == 12
         # Hours: the two over from their sums, the one under way from its rounds.
-        hours = await h.series(ALL, H0, H0 + 3 * HOUR, HOUR)
-        assert hours["x/ms"] == [Bucket(H0, 60, 30.5, 30, 54, 60), Bucket(H0 + HOUR, 60, 30.5, 30, 54, 60),
-                                 Bucket(H0 + 2 * HOUR, 1, 500.0, 500, 500, 500)]
-        assert [b.mean for b in hours["x/ok"]] == [0.75, 0.75]
-        two = await h.series(ALL, H0, H0 + 3 * HOUR, 2 * HOUR)
-        assert two["x/ms"] == [Bucket(H0, 120, 30.5, 30, 54, 60), Bucket(H0 + 2 * HOUR, 1, 500.0, 500, 500, 500)]
+        hours = (await h.series(ALL, H0, H0 + 3 * HOUR, HOUR))["x/ms"]
+        assert len(hours) == 3
+        near(hours[0], H0, 60, 30.5, 30, 54, 60)
+        near(hours[1], H0 + HOUR, 60, 30.5, 30, 54, 60)
+        near(hours[2], H0 + 2 * HOUR, 1, 500, 500, 500, 500)
+        assert [b.mean for b in (await h.series(ALL, H0, H0 + 3 * HOUR, HOUR))["x/ok"]] == [0.75, 0.75]
+        two = (await h.series(ALL, H0, H0 + 3 * HOUR, 2 * HOUR))["x/ms"]
+        near(two[0], H0, 120, 30.5, 30, 54, 60)
+        near(two[1], H0 + 2 * HOUR, 1, 500, 500, 500, 500)
         # Past a week the rounds are gone and the hours stay, for 90 days.
         await h.append(H0 + 8 * DAY, {"x/ms": 1})
-        assert await h.series(ALL, H0, H0 + 3 * HOUR, 300) == {}
         assert len((await h.series(ALL, H0, H0 + 3 * HOUR, HOUR))["x/ms"]) == 3
         await h.append(H0 + 91 * DAY, {"x/ms": 1})
         assert await h.series(ALL, H0, H0 + 3 * HOUR, HOUR) == {}
-        # A name for some keys alone, and several keys as one.
+        # A name for some keys alone, and several keys as one; end rounded up to a step.
         await h.append(H0 + 91 * DAY + 60, {"a/1": 1, "a/2": 0, "b/1": 1})
-        got = await h.series(lambda k: k[0] if k[0] == "a" else None, H0 + 91 * DAY + 60, H0 + 91 * DAY + 120, 60)
-        assert got == {"a": [Bucket(H0 + 91 * DAY + 60, 2, 0.5, 0, 1, 1)]}
+        got = await h.series(lambda k: k[0] if k[0] == "a" else None, H0 + 91 * DAY + 60, H0 + 91 * DAY + 61, 60)
+        assert list(got) == ["a"] and (got["a"][0].n, got["a"][0].mean, got["a"][0].max) == (2, 0.5, 1)
     run(main)
 
 
 def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
-    path, keys = tmp_path / "history.db", {"k1": os.urandom(32)}
+    keys = {"k1": os.urandom(32)}
 
     async def main():
-        h = History(path)
-        await h.open(keyring(keys))
-        await h.append(H0, {"row/a1/fresh": 1})
+        await opened(tmp_path, keys).append(H0, {"row/a1/fresh": 1})
         # A restart: a new keyring, from the same master key.
-        again = History(path)
-        await again.open(keyring(keys))
-        assert (await again.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].n == 1
+        assert (await opened(tmp_path, keys).series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].n == 1
         # Another master key: set aside, and a new one in its place.
-        other = History(path)
-        await other.open(keyring({"k1": os.urandom(32)}))
+        other = opened(tmp_path, {"k1": os.urandom(32)})
         assert await other.series(ALL, H0, H0 + 60, 60) == {}
         await other.append(H0, {"row/a1/fresh": 0})
         assert (await other.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].mean == 0
@@ -118,11 +118,10 @@ def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
     for aside in tmp_path.glob("history.db.unreadable-*"):
         aside.unlink()
 
-    path.write_bytes(b"not a database at all" * 100)
+    (tmp_path / "history.db").write_bytes(b"not a database at all" * 100)
 
     async def damaged():
-        h = History(path)
-        await h.open(keyring(keys))
+        h = opened(tmp_path, keys)
         await h.append(H0, {"row/a1/fresh": 1})
         assert list(await h.series(ALL, H0, H0 + 60, 60)) == ["row/a1/fresh"]
     run(damaged)
@@ -132,7 +131,7 @@ def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
 
 def test_a_new_passphrase_seals_the_history_again(tmp_path):
     def ring(kms):
-        return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
+        return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
 
     async def main():
         kms = LockableKeyManagement()
@@ -148,21 +147,6 @@ def test_a_new_passphrase_seals_the_history_again(tmp_path):
         assert [b.n for b in got["row/a1/fresh"]] == [60, 30]
     run(main)
     assert not list(tmp_path.glob("history.db.unreadable-*"))
-
-
-def test_a_reseal_that_fails_sets_the_file_aside_and_never_raises(tmp_path):
-    class Refusing:
-        async def encrypt(self, plaintext, *, tenant, aad):
-            raise RuntimeError("no key")
-
-    async def main():
-        h = History(tmp_path / "history.db")
-        await h.open(keyring({"k1": os.urandom(32)}))
-        await h.append(H0, {"row/a1/fresh": 1})
-        await h.reseal(Refusing())
-        await History(tmp_path / "unopened.db").reseal(Refusing())
-    run(main)
-    assert len(list(tmp_path.glob("history.db.unreadable-*"))) == 1 and not (tmp_path / "unopened.db").exists()
 
 
 def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
@@ -181,7 +165,9 @@ def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
         assert set(s) == {"path/reality", "path/reality/ms", "cdn/c.example.net", "leg/a/s.example.net",
                           "leg/a/s.example.net/ms", "leg/b/t.example.net", "fresh"}
         assert (s["path/reality"][0]["n"], s["path/reality"][0]["mean"]) == (2, 0.5)
-        assert s["path/reality/ms"][0] == {"at": at - at % 300, "n": 1, "mean": 120, "p50": 120, "p90": 120, "max": 120}
+        point = s["path/reality/ms"][0]
+        assert {k: point[k] for k in ("at", "n", "mean", "max")} == {"at": at - at % 300, "n": 1, "mean": 120, "max": 120}
+        assert point["p50"] == pytest.approx(120, rel=0.05) and point["p90"] == pytest.approx(120, rel=0.05)
         s = c.get("/api/history", params={"machine": "r1", "group": "a"}).json()["series"]
         assert s["path/reality"][0]["mean"] == 1 and "leg/b/t.example.net" not in s and "fresh" in s
         s = c.get("/api/history", params={"machine": "a1", "span": 7 * DAY}).json()
@@ -194,3 +180,15 @@ def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
             assert r.status_code == 422 and r.headers["x-error-code"] == "manager.invalid", bad
         c.cookies.clear()
         assert c.get("/api/history", params={"machine": "r1"}).status_code == 401
+
+
+def test_after_a_week_off_the_route_reads_by_the_hour(tmp_path):
+    """forze refuses a step under an hour over a span whose rounds are gone
+    and hours kept: the route asks by the hour instead."""
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        now = int(time.time())
+        for at in [now - 20 * DAY + 60 * i for i in range(120)] + [now - 4 * HOUR + 60 * i for i in range(200)]:
+            c.portal.call(c.app.state.vault.history.append, at, {"row/r1/fresh": 1})
+        r = c.get("/api/history", params={"machine": "r1"}).json()
+        assert r["step"] == HOUR and r["start"] % HOUR == 0 and sum(b["n"] for b in r["series"]["fresh"]) == 200

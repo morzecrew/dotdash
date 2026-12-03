@@ -40,7 +40,7 @@ import uvicorn
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from forze import build_runtime
-from forze.application.contracts.crypto import KeyRef, KeyringDepKey, StaticKeyDirectory
+from forze.application.contracts.crypto import KeyringDepKey
 from forze.application.execution import CryptoDepsModule
 from forze.base.exceptions import CoreException, exc
 from forze_fastapi import runtime_lifespan
@@ -52,7 +52,7 @@ from starlette.exceptions import HTTPException
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from ..adapters.sealed import KEY_ID, WRONG_PASSPHRASE, locked
+from ..adapters.sealed import WRONG_PASSPHRASE, Directory, locked
 from ..app.backups import Backups, Snapshot
 from ..app.login import Login
 from ..app import tickets
@@ -205,7 +205,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
     kms = LockableKeyManagement()
     # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
     runtime = build_runtime((MockDepsModule(), authn.deps(),
-                             CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))
+                             CryptoDepsModule(kms=kms, directory=Directory())))
     vault = Vault(data, kms)
     backups = Backups(vault, data)
     observer = Observer(vault, backups=backups)

@@ -11,6 +11,11 @@ exits.
 A manager.key from before 0.25 is in the manager's own layout, which it wrote
 until forze had one. open_keys() still opens it, and the vault moves it to
 forze's at that unlock (app.vault).
+
+manager.key holds one master key, under an id of its own: k1 first, a new one
+with each new master key. Directory names it to the keyring, and in a
+re-key's overlap the one before it too, so what is sealed under that still
+opens to be sealed again (forze's rotation).
 """
 
 import base64
@@ -22,9 +27,11 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
+import attrs
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+from forze.application.contracts.crypto import KeyRef
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException, exc
 from forze_kms.local import PassphraseKeyFile
@@ -53,6 +60,27 @@ NETWORK_AAD = b"dotdash-manager/network/v1"
 # and nonce, then AES-256-GCM over the key map as JSON, the header its AAD.
 LEGACY = struct.Struct(">4sBBIII16s12s")
 LEGACY_MAGIC = b"DDMK"
+
+
+@attrs.define
+class Directory:
+    """forze's key directory: the keyring's current key id, and in a re-key's
+    overlap the previous one, which it opens envelopes under too."""
+
+    key_id: str = KEY_ID
+    previous: str | None = None
+
+    def resolve_sync(self, tenant: object) -> KeyRef:
+        return KeyRef(key_id=self.key_id)
+
+    def resolve_previous_sync(self, tenant: object) -> KeyRef | None:
+        return KeyRef(key_id=self.previous) if self.previous else None
+
+    async def resolve(self, tenant: object) -> KeyRef:
+        return self.resolve_sync(tenant)
+
+    async def resolve_previous(self, tenant: object) -> KeyRef | None:
+        return self.resolve_previous_sync(tenant)
 
 
 def locked() -> CoreException:
@@ -106,10 +134,10 @@ def is_legacy(path: Path) -> bool:
         return False
 
 
-def create_keys(path: Path, passphrase: str) -> dict[str, bytearray]:
+def create_keys(path: Path, passphrase: str, key_id: str = KEY_ID) -> dict[str, bytearray]:
     """A new key file at path, where there is none, holding a random master
-    key, and its key map."""
-    _file(path).create(passphrase, key_id=KEY_ID)
+    key under key_id, and its key map."""
+    _file(path).create(passphrase, key_id=key_id)
     # ponytail: a second derivation, as forze's create returns no keys; setup
     # and a passphrase change alone pay it.
     return open_keys(path, passphrase)

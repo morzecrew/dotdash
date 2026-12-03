@@ -15,8 +15,9 @@ new key goes to manager.key.next and the network, sealed under it, to
 network.sealed.next; manager.key.next then takes manager.key's place, which
 commits the change, and network.sealed.next network.sealed's: an unlock finds
 a change cut short by network.sealed.next, and finishes it if manager.key opens
-it, or drops it if not. history.db, beside it, is sealed again under the new
-key once manager.key is written (adapters.history).
+it, or drops it if not. Meanwhile the keyring seals under the new key and
+opens under either (forze's rotation overlap), so history.db, beside it, is
+sealed again under the new key once manager.key is written (adapters.history).
 
 A manager.key in the layout before 0.25 gets a new master key the same way,
 under the same passphrase, at the unlock or restore that opens it: from then
@@ -32,10 +33,9 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-import attrs
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException, exc
-from forze_kms.local import LocalKeyManagement, LockableKeyManagement
+from forze_kms.local import LockableKeyManagement
 from pydantic import ValidationError
 
 from ..adapters.history import History
@@ -51,8 +51,10 @@ class Vault:
         self.key, self.sealed, self.kms = data / "manager.key", data / "network.sealed", kms
         self.next, self.key_next = data / "network.sealed.next", data / "manager.key.next"
         # What the observe loop read, over time: opened with the keyring.
-        self.history = History(data / "history.db")
+        self.history = History(data)
         self.network: Aggregate | None = None
+        # The master key the KMS holds, for a re-key's overlap.
+        self._keys: dict[str, bytes] = {}
         self.keyring: Keyring | None = None
         # One change to the network at a time: operator edits, observe
         # results, publishes. Reads take no lock.
@@ -82,11 +84,10 @@ class Vault:
             self._setting_up(code)
             # In setup, a manager.key here is one a setup cut short left.
             self.key.unlink(missing_ok=True)
-            keys = await asyncio.to_thread(create_keys, self.key, passphrase)
-            self.kms.unlock(keys)
+            self._use(await asyncio.to_thread(create_keys, self.key, passphrase), keyring)
             network = network or Aggregate()
             await seal(keyring, self.sealed, network.dump())
-            await self.history.open(keyring)
+            self.history.open(keyring)
             self.network, self.keyring, self.code = network, keyring, None
 
     async def restore(self, code: str, passphrase: str, keyring: Keyring, key: str, sealed: str) -> None:
@@ -103,13 +104,13 @@ class Vault:
             write(self.key, key_file)
             legacy = is_legacy(self.key)
             try:
-                self.kms.unlock(await asyncio.to_thread(open_keys, self.key, passphrase))
+                self._use(await asyncio.to_thread(open_keys, self.key, passphrase), keyring)
                 network = load(await unseal(keyring, blob))
             except BaseException:
                 self.key.unlink(missing_ok=True)
                 raise
             write(self.sealed, blob)
-            await self.history.open(keyring)
+            self.history.open(keyring)
             if legacy:
                 await self._rekey(passphrase, network, keyring)
             self.network, self.keyring, self.code = network, keyring, None
@@ -119,8 +120,7 @@ class Vault:
             if self.state != "locked":
                 raise exc.conflict(f"Nothing to unlock: the manager is {self.state}", code=f"manager.{self.state}")
             legacy = is_legacy(self.key)
-            keys = await asyncio.to_thread(open_keys, self.key, passphrase)
-            self.kms.unlock(keys)
+            self._use(await asyncio.to_thread(open_keys, self.key, passphrase), keyring)
             self.key_next.unlink(missing_ok=True)  # a change cut short before it committed
             if self.next.exists():  # a passphrase change cut short
                 try:
@@ -131,7 +131,7 @@ class Vault:
                     os.replace(self.next, self.sealed)
             network = Aggregate.load(await unseal(keyring, self.sealed))
             # Before the network, which opens every route, the history's among them.
-            await self.history.open(keyring)
+            self.history.open(keyring)
             if legacy:
                 await self._rekey(passphrase, network, keyring)
             self.network, self.keyring = network, keyring
@@ -143,20 +143,34 @@ class Vault:
         async with self._busy, self.changes:
             await self._rekey(passphrase, self.network, self.keyring)
 
+    def _use(self, keys: dict[str, bytearray], keyring: Keyring) -> None:
+        """The KMS on keys, a key file's one master key, and the keyring on its
+        id. Unlocking drops the keys before, and every data key the keyring
+        cached under them."""
+        self._keys = {k: bytes(v) for k, v in keys.items()}
+        keyring.directory.key_id, keyring.directory.previous = next(iter(keys)), None
+        self.kms.unlock(keys)
+
     async def _rekey(self, passphrase: str, network: Aggregate, keyring: Keyring) -> None:
-        """A new master key in manager.key under passphrase, network and
-        history.db sealed under it, and the keyring on it from then on."""
+        """A new master key, under an id of its own, in manager.key under
+        passphrase, network and history.db sealed under it, and the keyring on
+        it from then on."""
+        old, key_id = self._keys, f"k{secrets.token_hex(4)}"
         self.key_next.unlink(missing_ok=True)  # a change cut short left it
-        keys = await asyncio.to_thread(create_keys, self.key_next, passphrase)
-        # A keyring of its own: one with no data key cached yet.
-        new = attrs.evolve(keyring, kms=LocalKeyManagement(keys))
-        await seal(new, self.next, network.dump())
-        os.replace(self.key_next, self.key)
+        new = await asyncio.to_thread(create_keys, self.key_next, passphrase, key_id)
+        # The overlap: sealing under the new key, opening under either.
+        keyring.directory.key_id, keyring.directory.previous = key_id, keyring.directory.key_id
+        self.kms.unlock({**old, **new})
+        try:
+            await seal(keyring, self.next, network.dump())
+            os.replace(self.key_next, self.key)
+        except BaseException:
+            self._use(dict(old), keyring)  # manager.key holds the old one still
+            raise
         sync_dir(self.key.parent)
         os.replace(self.next, self.sealed)
-        await self.history.reseal(new)
-        # Drops the old keys, and with them every data key the keyring cached.
-        self.kms.unlock(keys)
+        await self.history.reencrypt()
+        self._use(new, keyring)
 
     async def save(self) -> None:
         """Writes the network whole to network.sealed. Under changes."""

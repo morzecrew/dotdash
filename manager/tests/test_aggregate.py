@@ -4,12 +4,12 @@ from datetime import date
 import pytest
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.adapters.sealed import FLOOR, create_keys, open_keys, seal, unseal
+from dotdash_manager.adapters.sealed import FLOOR, Directory, create_keys, open_keys, seal, unseal
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Published, Settings
 from dotdash_manager.app.login import Factors, Totp
 from dotdash_manager.core.keys import SHARED_KEYS
 from dotdash_manager.core.roster import loads
-from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
+from forze.application.contracts.crypto import AesGcmAead
 from forze.application.integrations.crypto import Keyring
 from forze_kms.local import LockableKeyManagement
 from pydantic import ValidationError
@@ -128,7 +128,7 @@ def full() -> Aggregate:
 def keyring(keys) -> Keyring:
     kms = LockableKeyManagement()
     kms.unlock(keys)
-    return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
+    return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
 
 
 def test_the_whole_aggregate_comes_back_through_the_sealed_store(tmp_path, monkeypatch):
