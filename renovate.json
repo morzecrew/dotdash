@@ -3,6 +3,7 @@
   "extends": ["config:recommended"],
   "semanticCommits": "enabled",
   "platformAutomerge": false,
+  "rebaseWhen": "conflicted",
   "lockFileMaintenance": {
     "description": "The lock files' transitive dependencies (the manager's uv.lock and package-lock.json, the pages' uv.lock), refreshed in one pull request a month.",
     "enabled": true,
@@ -43,12 +44,28 @@
   ],
   "packageRules": [
     {
+      "description": "Images pinned in the bundles and smoke hooks, in one pull request a week: platform-images rebuilds them often, and each pull request runs every bundle's checks, then main's build after it merges.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "groupName": "bundle images",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
       "description": "A morzecrew image bump merges itself once its checks pass, and :main publishes it; :stable still waits for a tag, majors for a person. Third-party images wait for a person: the smoke test is their only gate. Renovate merges rather than GitHub (platformAutomerge off): main requires no checks, so GitHub's auto-merge would not wait for them.",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/morzecrew/**"],
       "matchUpdateTypes": ["digest", "patch", "minor"],
+      "groupName": "morzecrew images",
       "automerge": true
+    },
+    {
+      "description": "The workflows' actions but majors and bundle-ci, in one pull request a week.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["!morzecrew/bundle-ci"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github actions",
+      "schedule": ["* 0-5 * * 1"]
     },
     {
       "description": "bundle-ci's workflows and the scripts beside them move together.",
