@@ -12,7 +12,7 @@ Then, on each machine joined before: `sudo morzer self-update` for morzer 0.21, 
 - **A sync hint**: after each publish, the manager changes a name in your acme-dns zone, which machines read each minute. Register it on the machine running dotdash-utils 0.2.0's acme-dns, `sudo morzer task run register --output -- --hint`, and paste the line it prints on the Sync hint card.
 - **A history**, sealed under the passphrase: each round for 7 days, by the hour for 90, charted on a server's or relay's page.
 - **Telegram alerts**, once a bot token and a chat are set under Settings, Alerts.
-- **A name of yours over HTTPS**, through the bundle's own Caddy front, once `domain` is set (`cert_issuer`, `allow`, `https_port`; the `acme_dns` secret for `cert_issuer=acme-dns`). A passkey works at the name it was enrolled at: enrol one there too. TOTP with the passphrase, and the SSH tunnel, work at both.
+- **A name of yours over HTTPS**, through the bundle's own Caddy front, once `domain` is set (`cert_issuer`, `allow`, `https_port`; the `acme_dns` secret for `cert_issuer=acme-dns`), or behind a TLS front of yours on the same machine with `front=external`. A passkey works at the name it was enrolled at: enrol one there too. TOTP with the passphrase, and the SSH tunnel, work at both.
 - **A proxy** for every request it makes, to the bucket, Telegram and acme-dns: the `proxy` secret.
 - **Limits per address:** a stranger who reaches it can no longer lock you out. Failed sign-ins, unlocks, codes and tickets lock only the address they come from (an IPv6 /64).
 
