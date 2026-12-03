@@ -428,7 +428,7 @@ def test_a_new_passphrase_comes_with_a_new_master_key_and_the_service_exits(tmp_
     # A snapshot from before still opens with the old passphrase, to a key that opens nothing sealed after.
     (tmp_path / "old.key").write_bytes(old[0])
     (tmp_path / "old.key").chmod(0o600)
-    assert sealed.PassphraseKeyFile.unlock(tmp_path / "old.key", PASS) != sealed.PassphraseKeyFile.unlock(key, new)
+    assert sealed.open_keys(tmp_path / "old.key", PASS) != sealed.open_keys(key, new)
 
     def unlock(passphrase):
         with started(tmp_path) as c:

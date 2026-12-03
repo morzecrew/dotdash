@@ -45,13 +45,14 @@ from forze.application.execution import CryptoDepsModule
 from forze.base.exceptions import CoreException, exc
 from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
+from forze_kms.local import LockableKeyManagement
 from forze_mock import MockDepsModule
 from pydantic import BaseModel, Field, SecretStr, model_validator
 from starlette.exceptions import HTTPException
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from ..adapters.sealed import KEY_ID, WRONG_PASSPHRASE, LockableKms, locked
+from ..adapters.sealed import KEY_ID, WRONG_PASSPHRASE, locked
 from ..app.backups import Backups, Snapshot
 from ..app.login import Login
 from ..app import tickets
@@ -201,7 +202,7 @@ class Spa(StaticFiles):
 
 
 def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: str | None = None) -> FastAPI:
-    kms = LockableKms()
+    kms = LockableKeyManagement()
     # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
     runtime = build_runtime((MockDepsModule(), authn.deps(),
                              CryptoDepsModule(kms=kms, directory=StaticKeyDirectory(KeyRef(key_id=KEY_ID)))))

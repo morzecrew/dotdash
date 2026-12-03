@@ -12,13 +12,13 @@ import pytest
 from dotdash_manager.adapters import bucket, sealed
 from dotdash_manager.adapters.bucket import sign
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.adapters.sealed import LockableKms
 from dotdash_manager.app import backups as backups_module
 from dotdash_manager.app.aggregate import Aggregate, Copy
 from dotdash_manager.app.backups import Backups, Snapshot
 from dotdash_manager.app.vault import Vault, load
 from dotdash_manager.core.roster import loads
 from forze.base.exceptions import CoreException
+from forze_kms.local import LockableKeyManagement
 from test_observe import PASS, ROSTER, keyring
 
 E = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -114,7 +114,7 @@ def test_snapshots_go_to_an_object_store_the_newest_kept_or_say_why_not(monkeypa
 
 def setup_vault(path, net: Aggregate) -> Vault:
     async def main():
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         v = Vault(path, kms)
         await v.setup(v.code, PASS, keyring(kms), net)
         return v
@@ -210,7 +210,7 @@ def test_verify_reads_back_each_copys_newest_snapshot_and_opens_it(tmp_path):
     (tmp_path / "bucket/backups/manager/snapshot-20990101T000000Z.json").write_text(other.model_dump_json())
     got = asyncio.run(b.verify())
     assert got["mirror"].said == f"{name} in the mirror is not a snapshot this release reads"
-    assert "taken under an earlier passphrase" in got["bucket"].said and not got["bucket"].ok
+    assert "taken under an earlier master key" in got["bucket"].said and not got["bucket"].ok
     broken = snap.model_copy(update={"network": base64.b64encode(b"x" * 64).decode()})
     (tmp_path / "bucket/backups/manager/snapshot-20990101T000000Z.json").write_text(broken.model_dump_json())
     assert asyncio.run(b.verify())["bucket"].said.endswith("does not open: CoreException")
@@ -220,7 +220,7 @@ def test_verify_reads_back_each_copys_newest_snapshot_and_opens_it(tmp_path):
 
 def restore(path, passphrase: str, snap: Snapshot) -> Vault:
     async def main():
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         v = Vault(path, kms)
         await v.restore(v.code, passphrase, keyring(kms), snap.key, snap.network)
         return v
@@ -279,7 +279,7 @@ def test_a_recovery_kit_opens_with_its_identity_alone_and_restores(tmp_path):
     assert opened(inside) == v.network.dump()
 
     async def from_kit():
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         w = Vault(tmp_path / "b", kms)
         await w.setup(w.code, "a brand new passphrase", keyring(kms), load(opened(kit)))
         return w
