@@ -68,6 +68,7 @@ export const en = {
         strengthLabel: 'Strength',
         show: 'Show passphrase',
         hide: 'Hide passphrase',
+        capsLock: 'Caps Lock is on',
     },
 
     setup: {
@@ -345,6 +346,7 @@ export const en = {
         passkeyHint: 'Your browser asks for the passkey: a security key, a phone, or a password manager.',
         totpCode: 'Code from your authenticator app',
         recoveryCodeLabel: 'One of your recovery codes',
+        codeHint: 'Signs in on the sixth digit. Pasting the code works too.',
         submit: 'Sign in',
         lostAccess: 'Lost access?',
     },
