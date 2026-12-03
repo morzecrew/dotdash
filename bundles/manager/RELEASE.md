@@ -8,7 +8,7 @@ Then, on each machine joined before: `sudo morzer self-update` for morzer 0.21, 
 
 - **Checks**, in the sidebar: the fleet's security and recovery, rule by rule, with evidence and a fix. **Verify** reads the newest snapshot back from the bucket and the mirror, daily, and opens it as Restore would. **Diagnostics** saves one support snapshot, allowlisted, with names by pseudonym.
 - **Deployments**, under Apply: each time documents went out, and what each machine did with its own.
-- **Machines update themselves**, servers at 02:00 UTC, relays at 04:00, canaries at 06:00. **Hold every machine's updates**, under Settings, Network, or a machine's **Release** holds one or names the release it installs. A release a machine leaves staged gets **Update to …** on its page.
+- **Machines update themselves**, servers at 02:00 UTC, relays at 04:00, canaries at 06:00. Under Settings, Network, **Hold every machine's updates**, or **Every server's release** (relay's, canary's) moves a whole kind to a release with one Publish; a machine's own **Release** holds it or names its release. A release a machine leaves staged gets **Update to …** on its page.
 - **A sync hint**: after each publish, the manager changes a name in your acme-dns zone, which machines read each minute. Register it on the machine running dotdash-utils 0.2.0's acme-dns, `sudo morzer task run register --output -- --hint`, and paste the line it prints on the Sync hint card.
 - **A history**, sealed under the passphrase: each round for 7 days, by the hour for 90, charted on a server's or relay's page.
 - **Telegram alerts**, once a bot token and a chat are set under Settings, Alerts.

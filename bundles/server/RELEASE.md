@@ -4,7 +4,7 @@ Update the manager first: it carries morzer 0.21.0, and a machine that ran morze
 
 The bundle itself changes only by its images, rebuilt on the same upstream versions. What is new for a server comes from the manager of 0.25.0 once you **Take over again** on its page:
 
-- **It updates itself:** it follows `:stable` and installs each release that may install unattended at 02:00 UTC, before the relays at 04:00 and the canaries at 06:00. **Hold every machine's updates**, or a machine's **Release**, in the manager stops or pins it.
+- **It updates itself:** it follows `:stable` and installs each release that may install unattended at 02:00 UTC, before the relays at 04:00 and the canaries at 06:00. In the manager, **Hold every machine's updates** stops it, and **Every server's release** or the server's own **Release** pins it.
 - **Documents arrive within about a minute and a half:** it reports every minute, and reads the manager's sync hint each minute, fetching when it changed and hourly otherwise.
 - **Its upstream lines are charted** on its page, over 24 h or 7 d.
 
