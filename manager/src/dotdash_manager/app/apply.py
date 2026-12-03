@@ -57,7 +57,7 @@ def fingerprint(value: str) -> str:
 # manager makes each of these from.
 OWNED = {
     ("parameters", "servers"): "self, then the group's other servers, by the domains their facts give",
-    ("parameters", "name"): "its group",
+    ("parameters", "name"): "a server's group, or the name a relay's devices see, once Rename set it",
     ("parameters", "relays"): "sent in the parameter as well as the secret to a server of 0.20, which reads the "
                               "parameter alone, or one whose release isn't known yet",
     ("secrets", "relays"): "a line for each relay serving its group, from the relay's facts, in the draft's order: "

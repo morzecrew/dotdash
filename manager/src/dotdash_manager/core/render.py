@@ -30,6 +30,20 @@ def relay_id(seed: str, name: str, nonce: str) -> str:
 HEAD = ("name", "nonce", "entry_host", "site", "public_key", "short_id", "encryption")
 
 
+def shown(net: Network, facts: dict) -> dict:
+    """facts, each relay's name as its link_name says where a rename set one,
+    in its fields and its line: so its id and its name in the servers' lines
+    change in the publish that sends it the name, not after its facts come
+    back with it, which would leave its devices with no way through until then."""
+    out = dict(facts)
+    for r in net.relay:
+        if r.link_name and (f := facts.get(r.name)) and "name" in f and f["name"] != r.link_name:
+            out[r.name] = {**f, "name": r.link_name}
+            if isinstance(f.get("line"), list) and len(f["line"]) > 1:
+                out[r.name]["line"] = [f["line"][0], r.link_name, *f["line"][2:]]
+    return out
+
+
 def relay_line(f: dict) -> str:
     """The relay's relay/1 line for a group's relays, as its relay-entry task
     prints it: the words its facts carry, or for a relay from before them,
@@ -255,7 +269,9 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     (health.splits) get hello_split, and those split at the last sync
     (state's split) and no longer, hello_split off; others none, as a server
     released before it refuses it. A relay in split, or whose roster says so,
-    gets split in relay_flags."""
+    gets split in relay_flags. A relay's link_name stands in its facts' name
+    (shown)."""
+    facts = shown(net, facts)
     ids = state["ids"]
     check_ids(ids)
     off = off or {}
@@ -399,6 +415,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                            "via_fingerprint": r.via_fingerprint},
             "secrets": {"servers": "\n".join(servers)},
         }
+        if r.link_name:
+            doc["parameters"]["name"] = r.link_name
         if r.via:
             doc["secrets"]["via"] = "\n".join(lines[v] for v in r.via)
         else:

@@ -323,6 +323,17 @@ async def renew_device(key: str, request: Request) -> views.DeviceView:
     return found(await edit(request, lambda n: draft.renew_device(n, key)), [key])[0]
 
 
+class Rename(BaseModel):
+    name: str = Field(max_length=32)
+
+
+@router.post("/devices/{key}/rename")
+async def rename_device(key: str, body: Rename, request: Request) -> views.DeviceView:
+    """Renamed in its group, keeping its id, so its links and subscription URL."""
+    new = f"{body.name}@{key.rpartition('@')[2]}"
+    return found(await edit(request, lambda n: draft.rename_device(n, key, body.name)), [new])[0]
+
+
 class Link(BaseModel):
     url: str
     # Whether it goes through an own-site relay, rather than to the server.
@@ -531,7 +542,7 @@ async def set_mirror(body: Mirror, request: Request) -> MirrorSet:
     net = await edit(request, change)
     gone = old if old != body.target else None
     return MirrorSet(**backups_view(request).model_dump(),
-                     remove={m.name: join.unmirror(m.name, m.kind, gone) for m in net.machines() if gone and m.joined})
+                     remove={m.name: join.unmirror(m.folder or m.name, m.kind, gone) for m in net.machines() if gone and m.joined})
 
 
 @router.post("/network/mirror/test")

@@ -33,7 +33,17 @@ import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {FormError} from '@/shared/ui/FormError'
 
-import {addDevice, addGroup, editDevices, renewDevice, revokeDevices, type Device, type Group, type Pools} from './api'
+import {
+    addDevice,
+    addGroup,
+    editDevices,
+    renameDevice,
+    renewDevice,
+    revokeDevices,
+    type Device,
+    type Group,
+    type Pools,
+} from './api'
 import {CheckChoice, CheckList, RadioList} from './Choices'
 
 const t = en.devices
@@ -46,6 +56,7 @@ export type Action =
     | {kind: 'join'; ids: string[]}
     | {kind: 'leave'; ids: string[]; pools: string[]}
     | {kind: 'renew'; device: Device}
+    | {kind: 'rename'; device: Device}
     | {kind: 'revoke'; ids: string[]}
 
 /** A device's name, from its id: one group's selection names its devices so. */
@@ -247,6 +258,17 @@ export function DeviceAction({
                     onDone={done}
                 />
             )
+        case 'rename':
+            return (
+                <RenameDialog
+                    device={action.device}
+                    onClose={onClose}
+                    onDone={(name) => {
+                        onDone([`${name}@${action.device.group}`])
+                        onClose()
+                    }}
+                />
+            )
         case 'renew':
             return (
                 <ConfirmDialog
@@ -275,6 +297,48 @@ export function DeviceAction({
 const ids = (a: Action) => ('device' in a ? [a.device.id] : a.ids)
 
 type DialogProps = {onClose: () => void; onDone: () => void}
+
+function RenameDialog({
+    device,
+    onClose,
+    onDone,
+}: {
+    device: Device
+    onClose: () => void
+    onDone: (name: string) => void
+}) {
+    const id = useId()
+    const [name, setName] = useState(device.name)
+    const save = useDraftEdit(
+        () => renameDevice(device.id, name),
+        t.renamed(device.name),
+        () => onDone(name),
+    )
+    return (
+        <FormDialog
+            title={t.renameTitle(device.name)}
+            description={t.renameDescription}
+            submit={t.renameAction}
+            onSubmit={() => save.mutate()}
+            onClose={onClose}
+            pending={save.isPending}
+            error={save.error}
+            disabled={!name || name === device.name}
+        >
+            <Field>
+                <Label htmlFor={`${id}-name`}>{en.forms.name}</Label>
+                <Input
+                    id={`${id}-name`}
+                    value={name}
+                    pattern='[a-z0-9][a-z0-9\-]{0,31}'
+                    required
+                    autoFocus
+                    onChange={(e) => setName(e.target.value)}
+                />
+            </Field>
+        </FormDialog>
+    )
+}
 
 function EditDialog({device, onClose, onDone}: DialogProps & {device: Device}) {
     const [desktop, setDesktop] = useState(device.desktop)

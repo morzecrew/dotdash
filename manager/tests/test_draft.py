@@ -1,6 +1,6 @@
 import pytest
 from dotdash_manager.app import draft
-from dotdash_manager.app.aggregate import Aggregate, Copy
+from dotdash_manager.app.aggregate import Aggregate, Copy, Kept
 from dotdash_manager.core.keys import xray_id
 from dotdash_manager.core.roster import loads
 from forze.base.exceptions import CoreException
@@ -133,3 +133,76 @@ def test_shared_settings_pools_and_discard():
     revision = net.revision
     assert draft.discard(net) and net.draft == net.live and net.revision == revision + 1
     assert not draft.discard(net)
+
+
+RENAMED = ROSTER + """
+[[relay]]
+name = "r2"
+via = ["r1"]
+[[canary]]
+name = "c1"
+watches = ["r1", "a1"]
+"""
+
+
+def test_a_machine_renamed_moves_in_both_copies_and_keeps_its_folder_ids_password_and_judgement():
+    live = Copy(roster=loads(RENAMED))
+    net = Aggregate(live=live, draft=live.model_copy(deep=True))
+    cid, pw, rev = net.live.ids["canary-c1@a"], net.live.passwords["home"], net.revision
+    o = net.observed
+    o.facts, o.health = {"r1": Kept(id="inst_R1", at=1, facts={"name": "r1"})}, {"r1": {"fails": 3, "at": 1}}
+    o.stands, o.out, o.alerts = {"r2": "r1"}, ["r1"], {"r1 burnt": ["burnt", 1], "r2 stands": ["r1", 1]}
+    o.traffic, o.addresses = {"counters": {"r1": {}}, "days": {}}, {"read": {"r1": 1}}
+
+    assert draft.rename(net, "r1", "edge")
+    for c in (net.draft, net.live):
+        edge = c.roster.find("edge")
+        assert c.roster.find("r1") is None and (edge.folder, edge.link_name) == ("r1", None)
+        assert c.roster.find("c1").watches == ["edge", "a1"] and c.roster.find("r2").via == ["edge"]
+    assert net.revision == rev + 1
+    assert (set(o.facts), set(o.health), o.stands, o.out) == ({"edge"}, {"edge"}, {"r2": "edge"}, ["edge"])
+    assert o.alerts == {"edge burnt": ["burnt", 1], "r2 stands": ["edge", 1]}
+    assert (o.traffic["counters"], o.addresses["read"]) == ({"edge": {}}, {"edge": 1})
+
+    # A canary keeps its ids on the servers, a client machine its password.
+    assert draft.rename(net, "c1", "watcher")
+    assert net.live.ids["canary-watcher@a"] == net.draft.ids["canary-watcher@a"] == cid
+    assert "canary-c1@a" not in net.live.ids
+    assert draft.rename(net, "home", "flat") and net.live.passwords["flat"] == net.draft.passwords["flat"] == pw
+    # Named back as its folder, it has none.
+    assert draft.rename(net, "edge", "r1") and net.live.roster.find("r1").folder is None
+    assert not draft.rename(net, "r1", "r1")
+
+
+def test_a_rename_refuses_a_taken_name_or_folder_and_links_on_anything_but_a_relay():
+    net = network()
+    refused("manager.taken", draft.rename, net, "a1", "r1")
+    refused("manager.no_machine", draft.rename, net, "nope", "x")
+    refused("manager.invalid", draft.rename, net, "home", "flat", True)
+    assert refused("manager.invalid", draft.rename, net, "a1", "Big")
+    assert net.live.roster.find("a1") and net.draft.roster.find("a1"), "a refusal changes nothing"
+    assert draft.rename(net, "a1", "s1")
+    assert "folder" in refused("manager.invalid", draft.add_machine, net, "a1", "server", {}, None)
+
+
+def test_a_relays_name_on_its_devices_changes_in_the_draft_alone_for_publish():
+    net = network()
+    assert draft.rename(net, "r1", "edge", links=True)
+    assert net.draft.roster.find("edge").link_name == "edge" and net.live.roster.find("edge").link_name is None
+    # A relay renamed in the manager alone still shows its own name, as its facts say.
+    net = network()
+    draft.add_machine(net, "r2", "relay", {}, None)
+    net.observed.facts = {"r1": Kept(id="inst_R1", at=1, facts={"name": "r1"})}
+    assert draft.rename(net, "r1", "edge")
+    assert "edge shows r1" in refused("manager.taken", draft.rename, net, "r2", "r1", True)
+
+
+def test_a_device_renamed_keeps_its_id_and_takes_its_client_machine_along():
+    net = network()
+    i = net.draft.ids["phone@a"]
+    assert draft.rename_device(net, "phone@a", "mobile")
+    assert net.draft.ids["mobile@a"] == i and "phone@a" not in net.draft.ids
+    assert net.draft.roster.client[0].device == "mobile@a"
+    assert net.live.ids["phone@a"] == i, "live until Publish"
+    refused("manager.taken", draft.rename_device, net, "mobile@a", "laptop")
+    refused("manager.no_device", draft.rename_device, net, "phone@a", "x")

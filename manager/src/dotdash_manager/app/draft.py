@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from ..core import keys, takeover
 from ..core.roster import KINDS, Network, _say, device
-from .aggregate import Aggregate, Copy
+from .aggregate import Aggregate, Copy, Observed
 
 Roster = dict[str, Any]
 
@@ -163,6 +163,26 @@ def _rename(r: Roster, old: str, new: str) -> str:
     return new
 
 
+def rename_device(net: Aggregate, key: str, to: str) -> bool:
+    """A device (<name>@<group>) renamed in its group, keeping its id, so its
+    links and subscription URL: its name in the servers' vless_clients
+    changes once published, and its desktop, pools and client machines go
+    with it. Its traffic and addresses so far stay by the old name."""
+    group = key.rpartition("@")[2]
+    new, ids = device(to, group), dict(net.draft.ids)
+    if key in ids:
+        ids[new] = ids[key]
+
+    def edit(r: Roster) -> None:
+        name, g = _device(r, key)
+        if to in g["devices"]:
+            raise exc.conflict(f"A device {to} is in {group} already", code="manager.taken")
+        g["devices"][g["devices"].index(name)] = to
+        _rename(r, key, new)
+
+    return change(net, edit, ids)
+
+
 def revoke_devices(net: Aggregate, devices: Sequence[str]) -> bool:
     """Out of their group, the desktops and every pool: their ids go, so added
     back later they get new links. Every device or none."""
@@ -232,7 +252,7 @@ def edit_machine(net: Aggregate, name: str, settings: dict[str, Any] | None, cre
             if settings["kind"] != kind:
                 raise exc.validation(f"{name} is a {kind}: remove it and add it as a {settings['kind']}",
                                      code="manager.invalid")
-            keep = {k: m[k] for k in ("name", "id", "key", "credentials")}
+            keep = {k: m[k] for k in ("name", "id", "key", "credentials", "folder", "link_name") if k in m}
             m.clear()
             m.update({k: v for k, v in settings.items() if k != "kind"}, **keep)
         if credentials is not None:
@@ -296,7 +316,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             entry, more = takeover.canary(r, ids, name, got, watches)
         kept = {k: v for k, v in (was[1] if was else {}).items()
                 if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split", "sync_tunnel",
-                         "release")}
+                         "release", "folder", "link_name")}
         new = {**kept, **entry, "id": joined[0], "key": joined[1], "credentials": credentials or kept.get("credentials")}
         if was:
             r[kind][r[kind].index(was[1])] = new
@@ -306,3 +326,80 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
 
     change(net, edit, ids=ids, group_keys=keys_)
     return said
+
+
+def rename(net: Aggregate, old: str, new: str, links: bool = False) -> bool:
+    """A machine renamed in both copies and in what the observe loop keeps,
+    at once: nothing changes on it. It stays in the folder on the target it
+    joined under (roster.Machine.folder), which its settings and credential
+    name; the canaries watching it and the relays going via it follow; a
+    canary keeps its ids, and a client machine its password. The documents
+    naming it (the canaries' lines, a canary's name on the servers) change
+    with the next round's auto-apply, or Publish. Its history so far stays
+    under the old name.
+
+    links, for a relay: the name its devices' links show too, its link_name,
+    in the draft for Publish, which changes it on every device through it at
+    its next subscription refresh, and its id on the servers, so they and it
+    are a minute or so apart while each applies its own."""
+    if old == new:
+        return False
+    for c in (net.draft, net.live):
+        if (found := _machine(c.roster.model_dump(), new)) is not None:
+            raise exc.conflict(f"A {found[0]} {new} is in the {'draft' if c is net.draft else 'live network'} already",
+                               code="manager.taken")
+    if _machine(net.draft.roster.model_dump(), old) is None and _machine(net.live.roster.model_dump(), old) is None:
+        raise exc.not_found(f"No machine {old}", code="manager.no_machine")
+    if links and (kind := (_machine(net.draft.roster.model_dump(), old) or ("removed",))[0]) != "relay":
+        raise exc.validation(f"{old} is no relay in the draft ({kind}): only a relay's name shows in devices' links",
+                             code="manager.invalid")
+    # What each other relay's devices see: its link_name, else its own name
+    # as its facts say, else its roster name, as the servers refuse two alike.
+    facts = {n: k.facts for n, k in net.observed.facts.items()}
+    shows = {r.name: r.link_name or facts.get(r.name, {}).get("name") or r.name for r in net.draft.roster.relay}
+    if links and (other := next((n for n, s in shows.items() if n != old and str(s).lower() == new.lower()), None)):
+        raise exc.conflict(f"{other} shows {new} in its devices' links already", code="manager.taken")
+    try:
+        draft, live = _renamed(net.draft, old, new, links), _renamed(net.live, old, new)
+    except ValidationError as e:
+        raise exc.validation("; ".join(_say(err) for err in e.errors()), code="manager.invalid") from None
+    net.draft, net.live, net.revision = draft, live, net.revision + 1
+    _moved(net.observed, old, new)
+    return True
+
+
+def _renamed(c: Copy, old: str, new: str, links: bool = False) -> Copy:
+    """The copy with old renamed new, if it holds old; links: its link_name new too."""
+    r = c.roster.model_dump()
+    if (found := _machine(r, old)) is None:
+        return c
+    _, m = found
+    folder = m["folder"] or old
+    m["name"], m["folder"] = new, None if folder == new else folder
+    if links:
+        m["link_name"] = new
+    for x in r["canary"]:
+        x["watches"] = [new if w == old else w for w in x["watches"]]
+    for x in r["relay"]:
+        x["via"] = [new if v == old else v for v in x["via"]]
+    was = f"canary-{old}@"
+    ids = {f"canary-{new}@{k[len(was):]}" if k.startswith(was) else k: i for k, i in c.ids.items()}
+    passwords = {new if n == old else n: p for n, p in c.passwords.items()}
+    return Copy(roster=Network.model_validate(r), keys=c.keys, ids=ids, passwords=passwords, rotation=c.rotation)
+
+
+def _moved(o: Observed, old: str, new: str) -> None:
+    """What the observe loop keeps by machine, under new: its facts, row and
+    last document, a target's health, the verdicts naming it, its alerts and
+    its counters, so it is judged on as it was. The events and deployments
+    are a record, and keep the name they were made under."""
+    n = lambda k: new if k == old else k
+    for field in ("facts", "problems", "rows", "serials", "published", "reported", "health", "hidden"):
+        setattr(o, field, {n(k): v for k, v in getattr(o, field).items()})
+    o.stands = {n(k): n(v) for k, v in o.stands.items()}
+    o.out, o.split = [n(x) for x in o.out], [n(x) for x in o.split]
+    o.alerts = {(f"{new} {k.partition(' ')[2]}" if k.partition(" ")[0] == old else k): [n(v[0]), *v[1:]] if v else v
+                for k, v in o.alerts.items()}
+    for block, part in ((o.traffic, "counters"), (o.addresses, "read")):
+        if isinstance(block.get(part), dict):
+            block[part] = {n(k): v for k, v in block[part].items()}

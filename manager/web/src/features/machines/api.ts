@@ -34,6 +34,10 @@ export const editMachine = (name: string, body: {settings?: Settings; credential
 
 export const removeMachine = (name: string) => unwrap(api.DELETE('/api/machines/{name}', {params: {path: {name}}}))
 
+/** Renamed in the manager at once; links, a relay's: its name on its devices too, at Publish. */
+export const renameMachine = (name: string, body: {name: string; links?: boolean}) =>
+    unwrap(api.POST('/api/machines/{name}/rename', {params: {path: {name}}, body}))
+
 /** A ticket's one-liner: needs a recent sign-in, as its script carries a credential. */
 export const makeTicket = (name: string, body: TicketRequest) =>
     unwrap(api.POST('/api/machines/{name}/tickets', {params: {path: {name}}, body}))

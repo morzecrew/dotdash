@@ -458,3 +458,19 @@ def test_a_relay_hidden_from_a_pool_goes_in_held_which_each_groups_servers_filte
     docs, _ = render(net, st, facts, hidden={"r1": ["p"]})
     assert docs["a1"]["parameters"]["pools"] == "p laptop\nheld 203.0.113.5 c.example.net"
     assert "relay_flags" not in docs["a1"]["parameters"], "its paths stay on"
+
+
+@pytest.mark.parametrize("line", [False, True])
+def test_a_relays_link_name_goes_to_it_and_its_servers_in_one_publish(st, facts, line):
+    """The servers' line for it and its id there change with the document that
+    gives it the name, not once its facts come back with it."""
+    net = loads(ROSTER.replace('name = "r1"\nid = "inst_R1"', 'name = "r1"\nlink_name = "edge"\nid = "inst_R1"'))
+    if line:
+        facts["r1"] = {**RELAY, "line": relay_line(RELAY).split()}
+    docs, waiting = render(net, st, facts)
+    assert docs["r1"]["parameters"]["name"] == "edge" and not [w for w in waiting if "r1" in w]
+    rid = relay_id(st["keys"]["a"]["relay_seed"], "edge", "0123456789abcdef")
+    assert docs["r1"]["secrets"]["servers"].splitlines()[0].split()[7] == rid
+    assert "relay/1 edge 0123456789abcdef 203.0.113.5 " in docs["a1"]["secrets"]["relays"]
+    assert docs["r2"]["secrets"]["via"].startswith("relay/1 edge ")
+    assert "name" not in render(loads(ROSTER), st, facts)[0]["r1"]["parameters"], "none until a rename sets it"

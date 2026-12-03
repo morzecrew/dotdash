@@ -32,12 +32,13 @@ import {Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {groupsQuery, poolsQuery} from '@/features/devices/api'
+import {CheckChoice, CheckList} from '@/features/devices/Choices'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
 
-import {addMachine, editMachine, machinesQuery, removeMachine, type Machine, type Settings} from './api'
+import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
 import {Fields, Row} from './badges'
 import {blank, MachineForm, type Choices, type Kind} from './MachineForm'
 
@@ -222,6 +223,8 @@ export function SettingsCard({machine}: {machine: Machine}) {
                     <Row label={s.credentials ?? f.credentials}>
                         {machine.own_credentials ? en.machines.yes : en.machines.no}
                     </Row>
+                    {machine.link_name && <Row label={m.linkName}>{machine.link_name}</Row>}
+                    {machine.folder && <Row label={m.folder}>{`backups/${machine.folder}/`}</Row>}
                 </Fields>
             </CardContent>
             <EditSettings
@@ -336,4 +339,83 @@ export function useRemove(name: string) {
             toast({title: m.removed(name)})
         },
     })
+}
+
+/** Rename: in the manager at once, then to its new page; a relay's name on its devices too, if asked, for Publish. */
+export function RenameDialog({machine, onOpenChange}: {machine: Machine; onOpenChange: (open: boolean) => void}) {
+    const id = useId()
+    const [name, setName] = useState(machine.name)
+    const [links, setLinks] = useState(false)
+    const queryClient = useQueryClient()
+    const navigate = useNavigate()
+    const rename = useMutation({
+        mutationFn: () => renameMachine(machine.name, {name, links}),
+        onSuccess: async () => {
+            await navigate({to: '/machines/$name', params: {name}})
+            await machinesChanged(queryClient)
+            toast({title: m.renamed(name), tone: 'success'})
+            onOpenChange(false)
+        },
+    })
+    return (
+        <Dialog
+            open
+            onOpenChange={onOpenChange}
+        >
+            <DialogContent size='md'>
+                <DialogHeader>
+                    <DialogTitle>{m.renameTitle(machine.name)}</DialogTitle>
+                    <DialogDescription>{m.renameDescription}</DialogDescription>
+                </DialogHeader>
+                <form
+                    className='flex flex-col gap-4'
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        rename.mutate()
+                    }}
+                >
+                    <Field>
+                        <Label htmlFor={`${id}-name`}>{f.name}</Label>
+                        <Input
+                            id={`${id}-name`}
+                            value={name}
+                            pattern={
+                                machine.kind === 'relay' ? '[a-z0-9][a-z0-9\\-]{0,23}' : '[a-z0-9][a-z0-9\\-]{0,31}'
+                            }
+                            required
+                            autoFocus
+                            onChange={(e) => setName(e.target.value)}
+                        />
+                    </Field>
+                    {machine.kind === 'relay' && (
+                        <CheckList label={m.renameLinks}>
+                            <CheckChoice
+                                checked={links}
+                                onChange={setLinks}
+                                label={m.renameLinks}
+                                hint={m.renameLinksHint(machine.link_name ?? machine.name)}
+                            />
+                        </CheckList>
+                    )}
+                    <FormError error={rename.error} />
+                    <DialogFooter>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {en.common.cancel}
+                        </Button>
+                        <Button
+                            type='submit'
+                            disabled={!name || name === machine.name}
+                            loading={rename.isPending}
+                        >
+                            {m.rename}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
 }

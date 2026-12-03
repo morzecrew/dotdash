@@ -5,6 +5,7 @@ invariants are the validators here."""
 
 import re
 import tomllib
+from collections import Counter
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
@@ -62,6 +63,11 @@ class Machine(Strict):
     # prefixes, so a seized relay can't touch the servers' objects. Sealed
     # with the rest, and returned by no read endpoint.
     credentials: str | None = None
+    # Its folder on the target, backups/<folder>/, where it isn't its name:
+    # renamed (app.draft.rename), it keeps the one it joined under, which its
+    # sync.target, its backup targets and its own credential name, so nothing
+    # changes on it. None: its name.
+    folder: Name | None = None
 
     @property
     def joined(self) -> bool:
@@ -123,6 +129,11 @@ class Server(Target):
 class Relay(Target):
     kind: ClassVar[str] = "relay"
     name: RelayName
+    # The name its devices' links show (r1 in r1 · reality), its own name
+    # parameter, which the servers derive its id from: sent in its document,
+    # and in the servers' lines for it, once a rename set it. None: the one
+    # its install gave it, its roster name then, as its facts say.
+    link_name: RelayName | None = None
     # The groups whose devices it carries, each to that group's servers:
     # unset, every group.
     groups: list[GroupName] | None = None
@@ -296,7 +307,7 @@ class Network(Strict):
             if m.name in names:
                 raise ValueError(f"[[{m.kind}]] name {m.name!r} is taken")
             # Its prefix on the target would be the manager's snapshots' (core.join.home).
-            if m.name == "manager":
+            if "manager" in (m.name, m.folder):
                 raise ValueError("no machine may be named manager: the target's backups/manager/ is the manager's own")
             names.add(m.name)
             # Two machines on one installation would republish each other's
@@ -305,6 +316,16 @@ class Network(Strict):
                 raise ValueError(f"{m.name} has the installation id of {ids[m.id]}")
             if m.id:
                 ids[m.id] = m.name
+        # Two machines in one folder would read each other's facts and take
+        # each other's documents.
+        folders: dict[str, str] = {}
+        for m in self.machines:
+            if (other := folders.setdefault(m.folder or m.name, m.name)) != m.name:
+                raise ValueError(f"{m.name} would share {other}'s folder on the target, backups/{m.folder or m.name}/: "
+                                 "name it otherwise")
+        shown = Counter(r.link_name.lower() for r in self.relay if r.link_name)
+        if twice := sorted(n for n, k in shown.items() if k > 1):
+            raise ValueError(f"two relays show {twice[0]} in their devices' links, which the servers refuse")
         groups = [g.name for g in self.group]
         if len(set(groups)) < len(groups):
             raise ValueError("two [[group]]s have one name")
