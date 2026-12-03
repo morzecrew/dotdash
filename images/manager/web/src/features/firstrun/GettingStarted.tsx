@@ -1,29 +1,25 @@
 import {
     Alert,
     AlertDescription,
-    Badge,
     Button,
     Card,
-    CardAction,
     CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
     Field,
+    InfoTip,
     Input,
     Label,
-    PageHeader,
+    Progress,
     Textarea,
     toast,
 } from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {Boxes, Check, ClipboardPaste, FilePenLine, History, KeyRound, PlugZap, Sparkles} from 'lucide-react'
+import {Check, ClipboardPaste, FilePenLine, KeyRound, PlugZap, Sparkles} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {backupsQuery} from '@/features/backups/api'
-import {RecoveryKitCard} from '@/features/backups/BackupsSettings'
+import {KitMaker} from '@/features/backups/BackupsSettings'
 import {devicesQuery} from '@/features/devices/api'
 import {machinesQuery} from '@/features/machines/api'
 import {AddMachineDialog, useChoices} from '@/features/machines/MachineEdit'
@@ -31,51 +27,11 @@ import {TakeOverDialog} from '@/features/machines/Tickets'
 import {en} from '@/shared/i18n/en'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormError} from '@/shared/ui/FormError'
+import {KeyValue, KeyValueList} from '@/shared/ui/KeyValue'
 
 import {authorityQuery, makeAuthority, published, setBucket, testBucket, type Authority} from './api'
 
 const t = en.start
-
-function Step({
-    n,
-    title,
-    description,
-    done,
-    children,
-}: {
-    n: number
-    title: string
-    description?: string
-    done: boolean
-    children?: ReactNode
-}) {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-center gap-3'>
-                    <span
-                        className={`grid size-7 place-items-center rounded-full text-xs font-semibold ${
-                            done ? 'bg-(--mz-success) text-(--mz-success-fg)' : 'bg-(--mz-well) text-(--mz-text-dim)'
-                        }`}
-                    >
-                        {done ? <Check className='size-4' /> : n}
-                    </span>
-                    {title}
-                </CardTitle>
-                {description && <CardDescription>{description}</CardDescription>}
-                <CardAction>
-                    <Badge
-                        variant='soft'
-                        tone={done ? 'success' : undefined}
-                    >
-                        {done ? t.done : t.todo}
-                    </Badge>
-                </CardAction>
-            </CardHeader>
-            {children && <CardContent className='flex flex-col gap-4'>{children}</CardContent>}
-        </Card>
-    )
-}
 
 /** The authority's view as an edit returned it, into the cache every step reads. */
 function useAuthorityEdit<T>(run: (arg: T) => Promise<Authority>, done: string) {
@@ -91,81 +47,77 @@ function useAuthorityEdit<T>(run: (arg: T) => Promise<Authority>, done: string) 
     })
 }
 
-function BucketStep({authority}: {authority: Authority}) {
+function BucketForm({authority}: {authority: Authority}) {
     const id = useId()
     const [target, setTarget] = useState(authority.target ?? '')
     const [credentials, setCredentials] = useState('')
     const save = useAuthorityEdit((creds: string | undefined) => setBucket(target.trim(), creds), t.saved)
     const test = useMutation({mutationFn: testBucket, onError: notifyError})
     return (
-        <Step
-            n={1}
-            title={t.bucket}
-            description={t.bucketDescription}
-            done={!!authority.target}
+        <form
+            className='flex flex-col gap-4'
+            onSubmit={(e) => {
+                e.preventDefault()
+                save.mutate(credentials || undefined, {onSuccess: () => setCredentials('')})
+            }}
         >
-            <form
-                className='flex flex-col gap-4'
-                onSubmit={(e) => {
-                    e.preventDefault()
-                    save.mutate(credentials || undefined, {onSuccess: () => setCredentials('')})
-                }}
-            >
-                <Field>
+            <Field>
+                <span className='flex items-center gap-1.5'>
                     <Label htmlFor={id}>{t.target}</Label>
-                    <Input
-                        id={id}
-                        className='font-mono text-xs'
-                        value={target}
-                        placeholder={t.targetPlaceholder}
-                        pattern='[a-z0-9]+://\S+'
-                        required
-                        onChange={(e) => setTarget(e.target.value)}
-                    />
-                </Field>
-                <CredentialField
-                    label={t.credential}
-                    hint={t.credentialHint}
-                    kept={authority.credentials}
-                    keptHint={t.credentialKept}
-                    value={credentials}
-                    onChange={setCredentials}
-                    onDrop={() => save.mutate('')}
-                    dropLabel={t.dropCredential}
+                    <InfoTip about={t.target}>{t.bucketDescription}</InfoTip>
+                </span>
+                <Input
+                    id={id}
+                    className='font-mono text-xs'
+                    value={target}
+                    placeholder={t.targetPlaceholder}
+                    pattern='[a-z0-9]+://\S+'
+                    required
+                    onChange={(e) => setTarget(e.target.value)}
                 />
-                <FormError error={save.error} />
-                <div className='flex flex-wrap gap-2'>
-                    <Button
-                        type='submit'
-                        loading={save.isPending}
-                    >
-                        {t.save}
-                    </Button>
-                    <Button
-                        type='button'
-                        variant='secondary'
-                        disabled={!authority.target}
-                        loading={test.isPending}
-                        onClick={() => test.mutate()}
-                    >
-                        <PlugZap />
-                        {t.test}
-                    </Button>
-                </div>
-                {test.data && (
-                    <Alert
-                        tone={test.data.ok ? 'success' : 'warning'}
-                        live
-                    >
-                        <AlertDescription>{test.data.said}</AlertDescription>
-                    </Alert>
-                )}
-            </form>
-        </Step>
+            </Field>
+            <CredentialField
+                label={t.credential}
+                hint={t.credentialHint}
+                kept={authority.credentials}
+                keptHint={t.credentialKept}
+                value={credentials}
+                onChange={setCredentials}
+                onDrop={() => save.mutate('')}
+                dropLabel={t.dropCredential}
+            />
+            <FormError error={save.error} />
+            <div className='flex flex-wrap gap-2'>
+                <Button
+                    type='submit'
+                    loading={save.isPending}
+                >
+                    {t.save}
+                </Button>
+                <Button
+                    type='button'
+                    variant='secondary'
+                    disabled={!authority.target}
+                    loading={test.isPending}
+                    onClick={() => test.mutate()}
+                >
+                    <PlugZap />
+                    {t.test}
+                </Button>
+            </div>
+            {test.data && (
+                <Alert
+                    tone={test.data.ok ? 'success' : 'warning'}
+                    live
+                >
+                    <AlertDescription>{test.data.said}</AlertDescription>
+                </Alert>
+            )}
+        </form>
     )
 }
 
-function AuthorityStep({authority}: {authority: Authority}) {
+function AuthorityForm({authority}: {authority: Authority}) {
     const id = useId()
     const [pasting, setPasting] = useState(false)
     const [key, setKey] = useState('')
@@ -174,48 +126,21 @@ function AuthorityStep({authority}: {authority: Authority}) {
         (pasted: {key: string; identity: string} | undefined) => makeAuthority(pasted),
         t.made,
     )
-    const done = !!authority.public_key && !!authority.recipient
+    if (authority.public_key && authority.recipient)
+        return (
+            <KeyValueList>
+                <KeyValue label={t.publicKey}>
+                    <code className='font-mono text-xs break-all'>{authority.public_key}</code>
+                </KeyValue>
+                <KeyValue label={t.recipient}>
+                    <code className='font-mono text-xs break-all'>{authority.recipient}</code>
+                </KeyValue>
+            </KeyValueList>
+        )
     return (
-        <Step
-            n={2}
-            title={t.authority}
-            description={t.authorityDescription}
-            done={done}
-        >
-            {done && (
-                <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm'>
-                    <dt className='text-(--mz-text-dim)'>{t.publicKey}</dt>
-                    <dd
-                        data-testid='authority-public'
-                        className='font-mono text-xs break-all'
-                    >
-                        {authority.public_key}
-                    </dd>
-                    <dt className='text-(--mz-text-dim)'>{t.recipient}</dt>
-                    <dd className='font-mono text-xs break-all'>{authority.recipient}</dd>
-                </dl>
-            )}
-            {!done && !pasting && (
-                <div className='flex flex-wrap gap-2'>
-                    <Button
-                        disabled={!authority.target}
-                        loading={make.isPending}
-                        onClick={() => make.mutate(undefined)}
-                    >
-                        <Sparkles />
-                        {t.generate}
-                    </Button>
-                    <Button
-                        variant='secondary'
-                        disabled={!authority.target}
-                        onClick={() => setPasting(true)}
-                    >
-                        <ClipboardPaste />
-                        {t.paste}
-                    </Button>
-                </div>
-            )}
-            {!done && pasting && (
+        <div className='flex flex-col gap-4'>
+            <p className='text-xs text-(--mz-text-dim)'>{t.authorityDescription}</p>
+            {pasting ? (
                 <form
                     className='flex flex-col gap-4'
                     onSubmit={(e) => {
@@ -265,98 +190,134 @@ function AuthorityStep({authority}: {authority: Authority}) {
                         </Button>
                     </div>
                 </form>
+            ) : (
+                <div className='flex flex-wrap gap-2'>
+                    <Button
+                        disabled={!authority.target}
+                        loading={make.isPending}
+                        onClick={() => make.mutate(undefined)}
+                    >
+                        <Sparkles />
+                        {t.generate}
+                    </Button>
+                    <Button
+                        variant='secondary'
+                        disabled={!authority.target}
+                        onClick={() => setPasting(true)}
+                    >
+                        <ClipboardPaste />
+                        {t.paste}
+                    </Button>
+                </div>
             )}
             <FormError error={make.error} />
-        </Step>
+        </div>
     )
 }
 
-function Path({
-    icon,
-    title,
-    description,
-    children,
-}: {
-    icon: ReactNode
-    title: string
-    description: string
-    children?: ReactNode
-}) {
+function Path({title, description, children}: {title: string; description: string; children?: ReactNode}) {
     return (
-        <div className='flex flex-col gap-3 rounded-xl border border-(--mz-border) p-4'>
-            <span className='flex items-center gap-2 font-medium [&>svg]:size-4 [&>svg]:text-(--mz-primary-text)'>
-                {icon}
-                {title}
-            </span>
-            <p className='flex-1 text-sm text-(--mz-text-dim)'>{description}</p>
+        <div className='flex flex-col gap-2 rounded-lg border border-(--mz-border) p-3'>
+            <span className='text-sm font-medium'>{title}</span>
+            <p className='flex-1 text-xs text-(--mz-text-dim)'>{description}</p>
             {children && <div className='flex flex-wrap gap-2'>{children}</div>}
         </div>
     )
 }
 
-/** Until the first Publish: the bucket, the authority, the recovery kit, then the machines, the devices, Publish. */
-export function GettingStarted() {
+type Step = {title: string; line: ReactNode; done: boolean; summary?: ReactNode; body: ReactNode}
+
+/** Which steps are open: the current one, and each that was current since, until it is closed. */
+function useOpenSteps(current: number) {
+    const [open, setOpen] = useState(() => new Set([current]))
+    const [seen, setSeen] = useState(current)
+    if (current !== seen) {
+        setSeen(current)
+        setOpen((o) => new Set(o).add(current))
+    }
+    const toggle = (i: number) =>
+        setOpen((o) => {
+            const next = new Set(o)
+            if (!next.delete(i)) next.add(i)
+            return next
+        })
+    return [open, toggle] as const
+}
+
+/**
+ * Until the first Publish: the bucket, the authority, the recovery kit, the machines, the devices, then Publish. Each
+ * step's form stays mounted while closed: a kit just made to a new identity shows it in the kit's dialog, once.
+ */
+export function SetupChecklist() {
     const authority = useSuspenseQuery(authorityQuery).data
     const recovery = useSuspenseQuery(backupsQuery).data.recovery
     const machines = useSuspenseQuery(machinesQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
     const choices = useChoices()
+    const id = useId()
     const ready = !!authority.public_key && !!authority.recipient
-    return (
-        <div className='flex flex-col gap-4'>
-            <PageHeader
-                as='h1'
-                title={t.title}
-                description={t.description}
-            />
-            <BucketStep authority={authority} />
-            <AuthorityStep authority={authority} />
-            <Step
-                n={3}
-                title={t.kit}
-                done={!!recovery}
-            />
-            {/* Always mounted: a kit just made to a new identity shows it in this card's dialog. */}
-            <RecoveryKitCard />
-            <Step
-                n={4}
-                title={en.nav.machines}
-                description={t.paths}
-                done={machines.some((m) => m.joined)}
-            >
+    const joined = machines.filter((m) => m.joined).length
+    const steps: Step[] = [
+        {
+            title: t.bucket,
+            line: t.bucketLine,
+            done: !!authority.target,
+            summary: <code className='font-mono'>{authority.target}</code>,
+            body: <BucketForm authority={authority} />,
+        },
+        {
+            title: t.authority,
+            line: t.authorityLine,
+            done: ready,
+            summary: (
+                <code
+                    data-testid='authority-public'
+                    className='font-mono'
+                >
+                    {authority.public_key}
+                </code>
+            ),
+            body: <AuthorityForm authority={authority} />,
+        },
+        {
+            title: t.kit,
+            line: t.kitLine,
+            done: !!recovery,
+            summary: <code className='font-mono'>{recovery}</code>,
+            body: <KitMaker />,
+        },
+        {
+            title: en.nav.machines,
+            line: t.machinesLine,
+            done: joined > 0,
+            summary: t.joined(joined),
+            body: (
                 <div className='grid gap-3 lg:grid-cols-3'>
                     <Path
-                        icon={<History />}
                         title={t.takeOver}
                         description={t.takeOverDescription}
                     >
                         {ready && <TakeOverDialog choices={choices} />}
                     </Path>
                     <Path
-                        icon={<Boxes />}
                         title={t.fresh}
                         description={t.freshDescription}
                     >
-                        <Button
-                            asChild
-                            variant='secondary'
-                        >
-                            <Link to='/devices'>{t.freshAction}</Link>
-                        </Button>
                         {ready && <AddMachineDialog />}
                     </Path>
                     <Path
-                        icon={<KeyRound />}
                         title={t.restore}
                         description={t.restoreDescription}
                     />
                 </div>
-            </Step>
-            <Step
-                n={5}
-                title={en.nav.devices}
-                done={devices.length > 0}
-            >
+            ),
+        },
+        {
+            title: en.nav.devices,
+            line: t.devicesLine,
+            done: devices.length > 0,
+            summary: t.devicesDone(devices.length),
+            body: (
                 <Button
                     asChild
                     variant='secondary'
@@ -364,13 +325,13 @@ export function GettingStarted() {
                 >
                     <Link to='/devices'>{t.freshAction}</Link>
                 </Button>
-            </Step>
-            <Step
-                n={6}
-                title={t.publish}
-                description={t.publishDescription}
-                done={published(machines)}
-            >
+            ),
+        },
+        {
+            title: t.publish,
+            line: t.publishDescription,
+            done: published(machines),
+            body: (
                 <Button
                     asChild
                     className='w-fit'
@@ -380,7 +341,76 @@ export function GettingStarted() {
                         {t.publishAction}
                     </Link>
                 </Button>
-            </Step>
-        </div>
+            ),
+        },
+    ]
+    const done = steps.filter((s) => s.done).length
+    const current = steps.findIndex((s) => !s.done)
+    const [open, toggle] = useOpenSteps(current)
+    return (
+        <Card>
+            <CardContent className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-2'>
+                    <h2 className='text-base font-semibold'>{t.title}</h2>
+                    <span className='text-xs text-(--mz-text-dim)'>{t.progress(done, steps.length)}</span>
+                    <Progress
+                        value={done}
+                        max={steps.length}
+                        aria-label={t.title}
+                    />
+                </div>
+                <ol className='flex flex-col'>
+                    {steps.map((step, i) => {
+                        const body = `${id}-${i}`
+                        const isOpen = open.has(i)
+                        return (
+                            <li
+                                key={step.title}
+                                className='flex gap-3 py-3 not-last:border-b not-last:border-(--mz-border)'
+                            >
+                                <span
+                                    className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                                        step.done
+                                            ? 'bg-(--mz-success) text-(--mz-success-fg)'
+                                            : i === current
+                                              ? 'bg-(--mz-primary) text-(--mz-primary-fg)'
+                                              : 'bg-(--mz-well) text-(--mz-text-dim)'
+                                    }`}
+                                >
+                                    {step.done ? <Check className='size-3.5' /> : i + 1}
+                                    <span className='sr-only'>{step.done ? t.done : t.todo}</span>
+                                </span>
+                                <div className='flex min-w-0 flex-1 flex-col gap-3'>
+                                    <div className='flex items-start justify-between gap-3'>
+                                        <div className='flex min-w-0 flex-col'>
+                                            <h3 className='text-sm font-medium'>{step.title}</h3>
+                                            <span className='truncate text-xs text-(--mz-text-dim)'>
+                                                {step.done && step.summary ? step.summary : step.line}
+                                            </span>
+                                        </div>
+                                        <Button
+                                            variant='ghost'
+                                            size='sm'
+                                            aria-expanded={isOpen}
+                                            aria-controls={body}
+                                            onClick={() => toggle(i)}
+                                        >
+                                            {isOpen ? t.close : step.done ? t.change : t.open}
+                                            <span className='sr-only'>: {step.title}</span>
+                                        </Button>
+                                    </div>
+                                    <div
+                                        id={body}
+                                        hidden={!isOpen}
+                                    >
+                                        {step.body}
+                                    </div>
+                                </div>
+                            </li>
+                        )
+                    })}
+                </ol>
+            </CardContent>
+        </Card>
     )
 }

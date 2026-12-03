@@ -19,5 +19,5 @@ export const testBucket = () => unwrap(api.POST('/api/network/bucket/test'))
 export const makeAuthority = (pasted?: {key: string; identity: string}) =>
     unwrap(api.POST('/api/network/authority', {body: pasted ?? {}}))
 
-/** Whether the manager has published yet: until then the app opens on Getting started. */
+/** Whether the manager has published yet: until then the Overview carries the setup checklist. */
 export const published = (machines: {expires_at?: number | null}[]) => machines.some((m) => m.expires_at != null)
