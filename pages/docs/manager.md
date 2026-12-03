@@ -197,7 +197,7 @@ x7.m.example.net {
 
 ### For development
 
-From `manager/`, with morzer and age on your `PATH`:
+From `images/manager/`, with morzer and age on your `PATH`:
 
 ```sh
 (cd web && npm ci && npm run build)             # the web UI, which the service serves at /

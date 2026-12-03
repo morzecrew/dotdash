@@ -33,7 +33,7 @@ the service, the built UI, morzer and age. `bundles/manager/compose/compose.yaml
 runs it on the host's network, its data in a volume
 (`docker compose -f bundles/manager/compose/compose.yaml up -d`, from the
 repository's root), and morzer runs it as the bundle
-`ghcr.io/morzecrew/dotdash/manager`, released with the image. The docs' [Manager](../pages/docs/manager.md) page says
+`ghcr.io/morzecrew/dotdash/manager`, released with the image. The docs' [Manager](../../pages/docs/manager.md) page says
 how to run it and everything after.
 
 ## The web UI

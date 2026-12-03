@@ -9,7 +9,7 @@ from dotdash_manager.core import rotate
 from dotdash_manager.core.render import render
 from dotdash_manager.core.roster import loads
 
-BUNDLES = Path(__file__).resolve().parents[2] / "bundles"
+BUNDLES = Path(__file__).resolve().parents[3] / "bundles"
 ROSTER = """
 subscription = true
 direct = false
