@@ -13,6 +13,9 @@ alone, unlock, runs one Argon2id at a time (app.vault).
 The sources kept are capped, oldest dropped first, so a flood from many
 addresses costs a bounded amount of memory. A dropped source gets its tries
 back, which the factors make worthless.
+
+forze's lockout counts by account, so a stranger's guesses would lock the
+operator out; this moves to forze once it limits by source (forze#1043).
 """
 
 import ipaddress

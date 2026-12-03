@@ -281,16 +281,15 @@ def test_several_devices_are_moved_pooled_or_revoked_in_one_edit(tmp_path):
         assert c.get("/api/devices").json() == [] and c.get("/api/pools").json() == {"p": [], "q": ["203.0.113.5"]}
 
 
-def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path):
-    from test_auth import STEP_UP, T, enrol_totp
+def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path, monkeypatch):
+    from test_auth import STEP_UP, T, aging, enrol_totp
 
+    ago = aging(monkeypatch)
     with started(tmp_path) as c:
-        auth, now = c.app.state.auth, [0.0]
-        auth.clock = lambda: now[0]
-        auth.login.wall = lambda: T
+        c.app.state.auth.login.wall = lambda: T
         signed_up(c)
         enrol_totp(c, T)
-        now[0] = STEP_UP + 1
+        ago[0] = STEP_UP + 1
         for method, path, body in (("GET", "/api/devices/x/links", None), ("POST", "/api/apply", {"revision": 0, "digest": "0" * 64}),
                                    ("POST", "/api/recovery-kit", {"generate": True}),
                                    ("PUT", "/api/alerts", {"chat": "-100123", "token": ""})):

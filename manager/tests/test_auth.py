@@ -4,6 +4,7 @@ import json
 import os
 import signal
 import struct
+from datetime import timedelta
 
 import cbor2
 import pytest
@@ -12,11 +13,20 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from dotdash_manager.adapters import sealed
 from dotdash_manager.api import app as app_module
 from dotdash_manager.api.app import VAULT_ROUTES, create_app
-from dotdash_manager.api.auth import ANONYMOUS, STEP_UP
+from dotdash_manager.api.auth import ANONYMOUS
 from dotdash_manager.app.login import TTL, hotp, totp_step
 from fastapi.testclient import TestClient
+from forze.application.hooks.authn import plans
 
 PASS = "correct horse battery staple"
+STEP_UP = 600  # seconds a sign-in counts as recent
+
+
+def aging(monkeypatch) -> list[float]:
+    """Seconds every sign-in looks older by, to forze's RecentAuthRequired."""
+    ago, now = [0.0], plans.utcnow
+    monkeypatch.setattr(plans, "utcnow", lambda: now() + timedelta(seconds=ago[0]))
+    return ago
 ORIGIN = "http://localhost:8470"
 T = 1_800_000_000  # a TOTP step boundary
 
@@ -339,26 +349,27 @@ def test_recovery_codes_work_once_and_a_new_set_replaces_the_old(tmp_path):
         refused(sign_in(codes[1]))
 
 
-def test_changing_factors_asks_for_a_sign_in_in_the_last_10_minutes(tmp_path):
+def test_changing_factors_asks_for_a_sign_in_in_the_last_10_minutes(tmp_path, monkeypatch):
+    ago = aging(monkeypatch)
     with started(tmp_path) as c:
-        auth, now = c.app.state.auth, [0.0]
-        auth.clock = lambda: now[0]
+        auth = c.app.state.auth
         auth.login.wall = lambda: T
         set_up(c)
         # No factor yet: setup's session enrols the first whenever it likes.
-        now[0] = STEP_UP * 3
+        ago[0] = STEP_UP * 3
         secret = enrol_totp(c, T)
         refused(c.post("/api/auth/factors/recovery-codes"), 403, "manager.step_up")
         assert c.get("/api/auth/factors").status_code == 200, "reading needs no step-up"
 
         auth.login.wall = lambda: T + 30
         assert c.post("/api/auth/totp", json={"code": code_at(secret, T + 30), "passphrase": PASS}).status_code == 200
+        ago[0] = 0
         assert c.post("/api/auth/factors/recovery-codes").status_code == 200
-        # A refresh keeps the session's check: it is the same refresh family.
-        now[0] += STEP_UP - 60
+        # A refresh keeps the sign-in's time: its tokens carry it unchanged.
+        ago[0] += STEP_UP - 60
         assert c.post("/api/auth/refresh").status_code == 200
         assert c.post("/api/auth/factors/totp").status_code == 200
-        now[0] += 61
+        ago[0] += 61
         for method, path in ("POST", "/api/auth/factors/totp"), ("DELETE", "/api/auth/factors/totp"), \
                             ("POST", "/api/auth/factors/passkeys/options"):
             refused(c.request(method, path), 403, "manager.step_up")

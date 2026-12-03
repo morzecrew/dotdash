@@ -9,6 +9,9 @@ session_token, region, endpoint). A file:// target is a directory. An s3://
 one is an object store, through its REST API signed with AWS Signature
 Version 4, addressed as morzer's minio client addresses it: virtual-hosted on
 AWS, by path on any other endpoint. An ssh:// one is not supported yet.
+
+forze_s3 fixes its credentials at boot, before any unlock, and has no
+session token or directory backend; this moves to it with forze#1045.
 """
 
 import hashlib
