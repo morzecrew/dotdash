@@ -361,13 +361,21 @@ morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
 - **Hold every machine's updates**, under Settings, Network: every server,
   relay and canary stays on the release it runs. A bad release caught on
   the servers at 02:00 then never reaches the relays at 04:00.
+- **Every server's release**, **Every relay's release** and **Every
+  canary's release**, under Settings, Network: **Hold where they are**, or
+  **Install 1.2.3, then stay on it**, offered once a machine of the kind
+  runs or staged 1.2.3. Each machine of the kind installs it once its own
+  channel offers it, so moving every server to a release is one setting and
+  one Publish.
 - **Release** in a machine's settings: **Hold where it is**, or
   **Install 1.2.3, then stay on it**, offered once its channel staged
-  1.2.3. It installs within a sync, as its timer would: only a release that
-  can be rolled back, a backup first. Its timer then installs nothing else
-  until you set it back to **Its update timer decides**.
+  1.2.3, over its kind's. It installs within a sync, as its timer would:
+  only a release that can be rolled back, a backup first. Its timer then
+  installs nothing else until you set it back to **As its kind**, and the
+  kind's back to **Their update timers decide**.
 
-Both go out with Publish. The machine's page shows what it made of them
+The hold wins over both, and a machine's own release over its kind's. They
+go out with Publish. The machine's page shows what it made of them
 under **Manager's release**: installed, pending, held, or refused with why,
 such as `gate` for a release that needs you first, which still takes
 **Update to …**. A machine whose morzer is older gets no `release` in its

@@ -72,7 +72,8 @@ OWNED = {
     ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
-    ("release", "release"): "its release as Machines sets it, or every machine's held by Settings, Network",
+    ("release", "release"): "its release as Machines sets it, else its kind's under Settings, Network, or every "
+                            "machine's held there",
 }
 # A vless_clients line the draft holds no name for, by the name's prefix.
 LINES = {"relay-": "a relay's client of a release before relay ids: relays come in by the ids the servers derive",
@@ -162,8 +163,9 @@ def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[
     for s in c.roster.server:
         if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
             d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
-    for m in [*c.roster.server, *c.roster.relay, *c.roster.canary]:
-        if (d := docs.get(m.name)) is None or not (want := release_of(c.roster, m)):
+    for kind, m in [*(("server", m) for m in c.roster.server), *(("relay", m) for m in c.roster.relay),
+                    *(("canary", m) for m in c.roster.canary)]:
+        if (d := docs.get(m.name)) is None or not (want := release_of(c.roster, m, kind)):
             continue
         # A morzer before 0.21 refuses a document carrying release whole.
         if takes_release(o.rows.get(m.name)):
@@ -174,11 +176,11 @@ def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[
     return docs, waiting, said
 
 
-def release_of(roster: Network, m: Machine) -> dict | None:
+def release_of(roster: Network, m: Machine, kind: str) -> dict | None:
     """What m's document says of its release (morzer's `release`): hold, for
     every machine while the network holds updates; else m's own, a hold or a
-    version; None, its own update timer decides."""
-    want = "hold" if roster.hold_updates else getattr(m, "release", None)
+    version; else its kind's; None, its own update timer decides."""
+    want = "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release")
     return None if want is None else {"hold": True} if want == "hold" else {"version": want}
 
 

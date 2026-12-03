@@ -199,6 +199,12 @@ class Network(Strict):
     # Every server's, relay's and canary's release held where it is, whatever
     # each one's own release says.
     hold_updates: bool = False
+    # Each kind's release, for every machine of it whose own release is
+    # None: hold, or a version each installs once its channel offers it, then
+    # stays on. None: each one's update timer decides.
+    server_release: Release | None = None
+    relay_release: Release | None = None
+    canary_release: Release | None = None
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[str] = []

@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from ..adapters.morzer import ExitScore, Upstream
 from ..core import status
 from ..core.health import BURN_AFTER, burnt_for, fronts, readings
-from ..core.roster import Canary, Client, Machine, Network, Relay, Server
+from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
 from .aggregate import Aggregate
 
 # What a ticket or a script sets, never the operator: the installation, and
@@ -485,6 +485,11 @@ class Shared(BaseModel):
     cdn_extra: dict[str, dict[str, Any]] | None
     # Every machine's release held where it is.
     hold_updates: bool = False
+    # Each kind's release, hold or a version, for its machines without one of
+    # their own; None: their update timers decide.
+    server_release: Release | None = None
+    relay_release: Release | None = None
+    canary_release: Release | None = None
 
 
 class NetworkEdit(Shared):
@@ -496,6 +501,9 @@ class NetworkEdit(Shared):
 
 
 class NetworkView(NetworkEdit):
+    # By kind, the releases its machines run or their channels staged, as
+    # their rows say, newest first: what each kind's release may name.
+    offered: dict[str, list[str]] = {}
     # The target documents go to, set up with the authority.
     target: str | None
     # The recovery kit's age recipient: Publish waits for one.
@@ -506,10 +514,21 @@ class NetworkView(NetworkEdit):
 
 def network(net: Aggregate) -> NetworkView:
     r, s = net.draft.roster, net.settings
+    rows = net.observed.rows
+    offered = {k: sorted({v for m in getattr(r, k) for v in ((rows.get(m.name) or {}).get("version"),
+                                                              (rows.get(m.name) or {}).get("staged")) if v},
+                         key=_version, reverse=True) for k in ("server", "relay", "canary")}
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
-                       auto_apply=s.auto_apply, valid_days=s.valid_days, observe_every=s.observe_every,
+                       server_release=r.server_release, relay_release=r.relay_release,
+                       canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days, observe_every=s.observe_every,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
+
+
+def _version(v: str) -> tuple:
+    """A release's order: by its numbers, a prerelease before its release."""
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)(-.*)?$", v)
+    return (int(m[1]), int(m[2]), int(m[3]), m[4] is None, m[4] or "") if m else (-1, -1, -1, False, v)
 
 
 class GroupView(BaseModel):

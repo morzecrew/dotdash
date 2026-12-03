@@ -1843,6 +1843,12 @@ export interface components {
              * @default false
              */
             hold_updates?: boolean;
+            /** Server Release */
+            server_release?: string | null;
+            /** Relay Release */
+            relay_release?: string | null;
+            /** Canary Release */
+            canary_release?: string | null;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -1877,6 +1883,12 @@ export interface components {
              * @default false
              */
             hold_updates?: boolean;
+            /** Server Release */
+            server_release?: string | null;
+            /** Relay Release */
+            relay_release?: string | null;
+            /** Canary Release */
+            canary_release?: string | null;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -1886,6 +1898,13 @@ export interface components {
              * @default 60
              */
             observe_every?: number;
+            /**
+             * Offered
+             * @default {}
+             */
+            offered?: {
+                [key: string]: string[];
+            };
             /** Target */
             target: string | null;
             /** Recovery */
