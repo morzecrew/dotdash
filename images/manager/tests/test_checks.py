@@ -2,8 +2,8 @@
 machines it names, and never a credential."""
 
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Outcome, Published, Settings
-from dotdash_manager.app.checks import checks
+from dotdash_manager.app.aggregate import Aggregate, Copy, Dismissal, Kept, Outcome, Published, Settings
+from dotdash_manager.app.checks import WEEK, Check, checks, fingerprint, mark
 from dotdash_manager.app.login import Factors
 from dotdash_manager.core.roster import loads
 from test_observe import ROSTER, facts
@@ -120,3 +120,42 @@ def test_the_checks_and_verify_routes(tmp_path):
         assert got["authority"] == "fail" and got["exposure"] == "pass"
         r = c.post("/api/backups/verify")
         assert r.status_code == 200 and r.json()["verified"] == {}, "no bucket, no mirror: nothing to read back"
+
+
+def test_a_dismissal_holds_until_the_check_says_anything_else_or_its_time_runs_out():
+    warn = Check(key="alerts", area="manager", state="warning", title="Someone is told", said="No alerts")
+
+    def kept(until: str, release: str = "0.26.0", c: Check = warn) -> dict:
+        return {"alerts": Dismissal(until=until, at=NOW, fingerprint=fingerprint(c), release=release)}
+
+    def aside(c: Check, dismissed: dict, release: str = "0.26.0", now: int = NOW + 60) -> bool:
+        return mark([c], dismissed, release, now)[0].dismissed is not None
+
+    assert aside(warn, kept("change")) and mark([warn], kept("change"), "0.26.0", NOW)[0].dismissed.until == "change"
+    assert not aside(warn.model_copy(update={"said": "Alerts failed"}), kept("change")), "new words: back"
+    assert not aside(warn.model_copy(update={"machines": ["a1"]}), kept("change")), "new machines: back"
+    assert not aside(warn.model_copy(update={"state": "fail"}), kept("change")), "failing: back"
+    unknown = warn.model_copy(update={"state": "unknown"})
+    assert aside(unknown, kept("change", c=unknown)) and not aside(warn, kept("change", c=unknown)), "read again: back"
+    assert aside(warn, kept("release")) and not aside(warn, kept("release"), release="0.27.0"), "next release: back"
+    assert aside(warn, kept("change"), release="0.27.0"), "until it changes outlives a release"
+    assert aside(warn, kept("week"), now=NOW + WEEK - 1) and not aside(warn, kept("week"), now=NOW + WEEK)
+    failing = warn.model_copy(update={"state": "fail"})
+    assert not aside(failing, kept("change", c=failing)), "a failing check is never set aside"
+    assert not aside(warn, {}) and not aside(warn, {"other": kept("change")["alerts"]})
+
+
+def test_dismissing_and_restoring_a_check(tmp_path):
+    from test_api import signed_up, started
+
+    with started(tmp_path) as c:
+        signed_up(c)
+        assert c.post("/api/checks/alerts/dismiss", json={"until": "week"}).status_code == 200
+        got = {k["key"]: k for k in c.get("/api/checks").json()}
+        assert got["alerts"]["dismissed"]["until"] == "week" and got["exposure"]["dismissed"] is None
+        assert c.post("/api/checks/authority/dismiss", json={}).json()["code"] == "manager.not_dismissable", "failing"
+        assert c.post("/api/checks/exposure/dismiss", json={}).status_code == 409, "passing: nothing to set aside"
+        assert c.post("/api/checks/nope/dismiss", json={}).status_code == 404
+        r = c.delete("/api/checks/alerts/dismiss")
+        assert r.status_code == 200 and {k["key"]: k for k in r.json()}["alerts"]["dismissed"] is None
+        assert c.delete("/api/checks/alerts/dismiss").status_code == 200, "restoring twice changes nothing"

@@ -720,21 +720,37 @@ export const en = {
 
     checks: {
         title: 'Checks',
-        description:
-            'Your fleet’s security and recovery, rule by rule, from what the manager read in its last round. Nothing is asked of any machine.',
+        description: 'Security and recovery, rule by rule, from the last round.',
         areas: {
             documents: 'Documents',
             recovery: 'Backups and recovery',
             machines: 'Machines',
             manager: 'The manager',
         },
-        states: {pass: 'pass', warning: 'warning', fail: 'fail', unknown: 'unknown', na: 'n/a'},
-        summary: (fail: number, warning: number) =>
-            fail || warning ? `${fail} failing, ${warning} to look at` : 'Nothing to look at',
-        fix: 'Fix',
+        counts: {fail: 'failing', warning: 'to look at', unknown: 'unknown'},
+        passing: (n: number) => `${n} passing`,
+        clear: 'Nothing to look at.',
+        howToFix: 'How to fix',
+        dismiss: 'Dismiss',
+        dismissMore: (title: string) => `More ways to dismiss: ${title}`,
+        until: {change: 'Until it changes', release: 'Until the next release', week: 'For 7 days'},
+        untilHint: {
+            change: 'Back if its words or machines change',
+            release: 'Back once the manager updates',
+            week: 'Back in a week, or sooner if it changes',
+        },
+        failStays: 'A failing check stays until it passes.',
+        dismissed: (n: number) => `Dismissed (${n})`,
+        dismissedHow: {
+            change: 'until it changes',
+            release: 'until the next release',
+            week: (until: string) => `until ${until}`,
+        },
+        restore: 'Restore',
+        navCount: (n: number) => `${n} to look at`,
         diagnostics: 'Diagnostics',
         diagnosticsDescription:
-            'A support snapshot to attach to an issue or hand to someone helping: machines and groups by pseudonym, and no address, domain, key, id, URL or credential. What you see here is exactly what saves.',
+            'A support snapshot: machines and groups by pseudonym, no address, domain, key, id or credential. It saves exactly as shown.',
         loading: 'Making it…',
     },
     backups: {

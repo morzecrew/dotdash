@@ -37,6 +37,7 @@ import {useState} from 'react'
 import {applyQuery} from '@/features/apply/api'
 import {signOut} from '@/features/auth/api'
 import {notifyError} from '@/features/auth/StepUp'
+import {checksQuery, toLookAt} from '@/features/checks/api'
 import {published} from '@/features/firstrun/api'
 import {machinesQuery} from '@/features/machines/api'
 import {lock, Locking} from '@/features/vault/api'
@@ -81,6 +82,8 @@ export function AppShell() {
     const started = published(useQuery(machinesQuery).data ?? [])
     const drafted =
         !!preview && (preview.edited || preview.machines.some((m) => m.state === 'first' || m.state === 'changed'))
+    // Checks failing, and warnings no one set aside.
+    const looking = toLookAt(useQuery(checksQuery).data ?? [])
     const doLock = useMutation({mutationFn: lock, onSuccess: () => setLocking(true), onError: notifyError})
     const leave = useMutation({
         mutationFn: signOut,
@@ -113,6 +116,7 @@ export function AppShell() {
                                 <Menu
                                     items={started ? NETWORK : [START, ...NETWORK]}
                                     pathname={pathname}
+                                    counted={{to: '/checks', n: looking}}
                                 />
                             </SidebarGroup>
                             <SidebarGroup>
@@ -177,8 +181,18 @@ export function AppShell() {
     )
 }
 
-/** marked: the entry with something waiting there, as a dot. */
-function Menu({items, pathname, marked}: {items: Item[]; pathname: string; marked?: Item['to']}) {
+/** marked: the entry with something waiting there, as a dot; counted: one with a number to look at. */
+function Menu({
+    items,
+    pathname,
+    marked,
+    counted,
+}: {
+    items: Item[]
+    pathname: string
+    marked?: Item['to']
+    counted?: {to: Item['to']; n: number}
+}) {
     return (
         <SidebarMenu>
             {items.map((item) => (
@@ -196,6 +210,14 @@ function Menu({items, pathname, marked}: {items: Item[]; pathname: string; marke
                     {marked === item.to && (
                         <SidebarMenuBadge title={en.nav.drafted}>
                             <span className='inline-block size-2 rounded-full bg-(--mz-warning) ring-3 ring-(--mz-warning)/25' />
+                        </SidebarMenuBadge>
+                    )}
+                    {counted?.to === item.to && counted.n > 0 && (
+                        <SidebarMenuBadge
+                            title={en.checks.navCount(counted.n)}
+                            className='text-(--mz-warning-text) tabular-nums'
+                        >
+                            {counted.n}
                         </SidebarMenuBadge>
                     )}
                 </SidebarMenuItem>
