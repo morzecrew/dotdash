@@ -7,11 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
 ### Added
+
+- The manager opens on an Overview: machines healthy, relays live and burnt, paths getting through, devices and failing checks, what needs you, staged updates and each server group's machines. Until the first Publish it holds the setup checklist, in place of Getting started.
+
+- Checks list only what needs you: failures, warnings and unknowns. A warning or an unknown can be dismissed until it changes, until the next release, or for a week; a failure can't. The sidebar counts what is left.
+
+- After a Publish, Apply follows the rollout: each machine applied, waiting, refused with its reason, or not sent, until every one has answered, across a reload too.
 
 - The manager renames a machine without touching it: it keeps its folder in the bucket, its record and its canaries. A relay's name in its devices' links changes too if you ask, with Publish. A device keeps its links when renamed.
 
 ### Changed
+
+- The manager looks calmer: soft surfaces, a state as a dot and a word instead of a badge, and the longer explanations behind an ⓘ.
+
+- A machine's page opens with its figures as tiles, then tabs: Overview, Paths, History, and Document & sync. History has the trends, a card per path, upstream or leg with its change against the span before. Its settings moved into Actions, a dialog with side tabs.
+
+- Topology draws each machine on one line, with its state and one figure. A click highlights its chain and opens an inspector beside the graph; a group filter, canaries and upstreams as layers, and a search keep a larger network readable.
+
+- Devices, Pools and Groups are tabs of their own, and a device is renamed in its row, its new name checked as you type.
+
+- Apply reads as a review: a checklist of what Publish needs, then a card per machine, folded to what it adds, removes and changes.
+
+- Settings come in sections: General, Updates, Login, Backups, Alerts and Advanced, each setting marked as going out with Publish or taking effect at once. Updates gathers the hold, each kind's release and the machines on each version.
 
 - The manager's sign-in asks for the passphrase first, then the TOTP code in six cells, and signs in on its sixth digit, so a code doesn't run out while you type the passphrase. Passphrase fields say when Caps Lock is on.
 
