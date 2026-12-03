@@ -16,10 +16,10 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await service.start()
         await virtualAuthenticator(page)
         await setUp(page, service)
-        await expect(page.getByRole('heading', {name: 'Getting started'})).toBeVisible()
+        await expect(page.getByRole('heading', {name: 'Set up the network'})).toBeVisible()
 
         // The bucket: a directory, and a credential the manager keeps write-only.
-        await page.getByLabel('Target').fill(`file://${service.data}/bucket`)
+        await page.getByLabel('Target', {exact: true}).fill(`file://${service.data}/bucket`)
         await page.getByLabel('The manager’s credential document').fill('secret: smoke')
         await page.getByRole('button', {name: 'Save', exact: true}).click()
         await expect(page.getByText('Kept. Paste a new one to replace it.')).toBeVisible()
@@ -79,7 +79,7 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await page.getByLabel('File').setInputFiles(snapshot)
         await page.getByLabel('Its passphrase, as it was when the snapshot was taken', {exact: true}).fill(PASSPHRASE)
         await page.getByRole('button', {name: 'Restore', exact: true}).click()
-        await expect(page).toHaveURL(/\/start$/)
+        await expect(page).toHaveURL(/\/overview$/)
         await expect(page.getByTestId('authority-public')).toHaveText(publicKey ?? '')
         expect(refused).toEqual([])
     } finally {

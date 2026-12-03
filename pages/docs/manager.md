@@ -246,8 +246,10 @@ machine can set the manager up before you. Then:
    signs in with the passphrase beside it. Linux browsers have no built-in
    passkey, so a security key, a phone, or a password manager's passkeys; TOTP
    alone is fine.
-3. **A recovery kit**, before the first Publish: under Settings, Backups and
-   recovery kit.
+3. The rest is a checklist on the Overview, the page the manager opens on,
+   until the first Publish. **A recovery kit** must exist before that
+   Publish: make it in the checklist, or under Settings, Backups and
+   recovery.
 4. **The bucket**: the target every machine reaches (`s3://<bucket>/<prefix>`),
    and the manager's credential for it, morzer's credential document. Test
    reads the target with it. No credential is ever shown again.
@@ -358,12 +360,12 @@ The manager's document can decide instead of the timer, on a machine with
 morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
 **Take over again** sets it on one joined before):
 
-- **Hold every machine's updates**, under Settings, Network: every server,
+- **Hold every machine's updates**, under Settings, Updates: every server,
   relay and canary stays on the release it runs. A bad release caught on
   the servers at 02:00 then never reaches the relays at 04:00.
-- **Every server's release**, **Every relay's release** and **Every
-  canary's release**, under Settings, Network: **Hold where they are**, or
-  **Install 1.2.3, then stay on it**, offered once a machine of the kind
+- **Release by kind**, for servers, relays and canaries, under Settings,
+  Updates: **Hold where they are**, or **Install 1.2.3, then stay**,
+  offered once a machine of the kind
   runs or staged 1.2.3. Each machine of the kind installs it once its own
   channel offers it, so moving every server to a release is one setting and
   one Publish.
@@ -471,7 +473,7 @@ whose row says down last, then each own-site relay's. Every one serves the
 same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, `client-config` on a server prints its
 links.
 
-**Direct links** are the network's setting (Settings, Network) unless a
+**Direct links** are the network's setting (Settings, General) unless a
 group sets its own, beside its name on Devices: so one group's devices may
 reach their servers straight while another's go through relays alone. A
 relay may likewise be **standby** in some of its groups and a regular relay
@@ -489,7 +491,8 @@ for it.
 ## Apply and Publish
 
 Every edit goes to a draft: groups, devices, machines, pools, and the settings
-every document shares (Settings, Network). Live is what was last published,
+every document shares (Settings, General, Updates and Advanced). Live is what
+was last published,
 and between publishes the manager renders from live alone, so an edit half
 made never goes out.
 
@@ -506,14 +509,14 @@ it applied or refused it, for 10 minutes at most. No document sets the
 interval: it stays the machine's own. On a machine, `sudo morzer sync now`
 fetches and applies its document at once.
 
-While the manager runs unlocked, every minute (Settings, Network, **Read
+While the manager runs unlocked, every minute (Settings, Advanced, **Read
 machines every**) it reads each machine's facts and fleet row, which each
 machine publishes each minute, and judges what the canaries found: a block
 shows a minute or two after it starts. Each read is a few requests to the
 bucket per machine. Then it:
 
 - **renews** each document every 3 days: a document is valid for 30
-  (Settings, Network);
+  (Settings, Advanced);
 - **publishes what the canaries change**, with auto-apply on: a relay burnt or
   back (for every device, or for a pool), a path off or on, the hello split,
   a spare standing in. Your own edits
@@ -547,7 +550,7 @@ sudo morzer task run register --output -- --hint
 sudo morzer config set registration=false
 ```
 
-Paste the line it prints under Settings, Network, **Sync hint**. After each
+Paste the line it prints under Settings, Advanced, **Sync hint**. After each
 publish that sent a document, the operator's or auto-apply's, the manager
 sets a new random value there. **Change it now** sets one at once and says
 whether acme-dns took it. A machine's ticket then has it read the name:

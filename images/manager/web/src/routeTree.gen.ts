@@ -18,16 +18,20 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppApplyRouteImport } from './routes/_app/apply'
 import { Route as AppChecksRouteImport } from './routes/_app/checks'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
+import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStartRouteImport } from './routes/_app/start'
 import { Route as AppTopologyRouteImport } from './routes/_app/topology'
 import { Route as AppMachinesIndexRouteImport } from './routes/_app/machines.index'
 import { Route as AppMachinesNameRouteImport } from './routes/_app/machines.$name'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
+import { Route as AppSettingsAdvancedRouteImport } from './routes/_app/settings.advanced'
 import { Route as AppSettingsAlertsRouteImport } from './routes/_app/settings.alerts'
 import { Route as AppSettingsBackupsRouteImport } from './routes/_app/settings.backups'
+import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings.general'
 import { Route as AppSettingsLoginRouteImport } from './routes/_app/settings.login'
 import { Route as AppSettingsNetworkRouteImport } from './routes/_app/settings.network'
+import { Route as AppSettingsUpdatesRouteImport } from './routes/_app/settings.updates'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -73,6 +77,11 @@ const AppDevicesRoute = AppDevicesRouteImport.update({
   path: '/devices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOverviewRoute = AppOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -103,6 +112,11 @@ const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsAdvancedRoute = AppSettingsAdvancedRouteImport.update({
+  id: '/advanced',
+  path: '/advanced',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsAlertsRoute = AppSettingsAlertsRouteImport.update({
   id: '/alerts',
   path: '/alerts',
@@ -111,6 +125,11 @@ const AppSettingsAlertsRoute = AppSettingsAlertsRouteImport.update({
 const AppSettingsBackupsRoute = AppSettingsBackupsRouteImport.update({
   id: '/backups',
   path: '/backups',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
+  id: '/general',
+  path: '/general',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsLoginRoute = AppSettingsLoginRouteImport.update({
@@ -123,6 +142,11 @@ const AppSettingsNetworkRoute = AppSettingsNetworkRouteImport.update({
   path: '/network',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsUpdatesRoute = AppSettingsUpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -133,14 +157,18 @@ export interface FileRoutesByFullPath {
   '/apply': typeof AppApplyRoute
   '/checks': typeof AppChecksRoute
   '/devices': typeof AppDevicesRoute
+  '/overview': typeof AppOverviewRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/machines/$name': typeof AppMachinesNameRoute
+  '/settings/advanced': typeof AppSettingsAdvancedRoute
   '/settings/alerts': typeof AppSettingsAlertsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
+  '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
+  '/settings/updates': typeof AppSettingsUpdatesRoute
   '/machines/': typeof AppMachinesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
@@ -152,14 +180,18 @@ export interface FileRoutesByTo {
   '/apply': typeof AppApplyRoute
   '/checks': typeof AppChecksRoute
   '/devices': typeof AppDevicesRoute
+  '/overview': typeof AppOverviewRoute
   '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/': typeof AppIndexRoute
   '/machines/$name': typeof AppMachinesNameRoute
+  '/settings/advanced': typeof AppSettingsAdvancedRoute
   '/settings/alerts': typeof AppSettingsAlertsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
+  '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
+  '/settings/updates': typeof AppSettingsUpdatesRoute
   '/machines': typeof AppMachinesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
 }
@@ -173,15 +205,19 @@ export interface FileRoutesById {
   '/_app/apply': typeof AppApplyRoute
   '/_app/checks': typeof AppChecksRoute
   '/_app/devices': typeof AppDevicesRoute
+  '/_app/overview': typeof AppOverviewRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/start': typeof AppStartRoute
   '/_app/topology': typeof AppTopologyRoute
   '/_app/': typeof AppIndexRoute
   '/_app/machines/$name': typeof AppMachinesNameRoute
+  '/_app/settings/advanced': typeof AppSettingsAdvancedRoute
   '/_app/settings/alerts': typeof AppSettingsAlertsRoute
   '/_app/settings/backups': typeof AppSettingsBackupsRoute
+  '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/settings/login': typeof AppSettingsLoginRoute
   '/_app/settings/network': typeof AppSettingsNetworkRoute
+  '/_app/settings/updates': typeof AppSettingsUpdatesRoute
   '/_app/machines/': typeof AppMachinesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
@@ -196,14 +232,18 @@ export interface FileRouteTypes {
     | '/apply'
     | '/checks'
     | '/devices'
+    | '/overview'
     | '/settings'
     | '/start'
     | '/topology'
     | '/machines/$name'
+    | '/settings/advanced'
     | '/settings/alerts'
     | '/settings/backups'
+    | '/settings/general'
     | '/settings/login'
     | '/settings/network'
+    | '/settings/updates'
     | '/machines/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -215,14 +255,18 @@ export interface FileRouteTypes {
     | '/apply'
     | '/checks'
     | '/devices'
+    | '/overview'
     | '/start'
     | '/topology'
     | '/'
     | '/machines/$name'
+    | '/settings/advanced'
     | '/settings/alerts'
     | '/settings/backups'
+    | '/settings/general'
     | '/settings/login'
     | '/settings/network'
+    | '/settings/updates'
     | '/machines'
     | '/settings'
   id:
@@ -235,15 +279,19 @@ export interface FileRouteTypes {
     | '/_app/apply'
     | '/_app/checks'
     | '/_app/devices'
+    | '/_app/overview'
     | '/_app/settings'
     | '/_app/start'
     | '/_app/topology'
     | '/_app/'
     | '/_app/machines/$name'
+    | '/_app/settings/advanced'
     | '/_app/settings/alerts'
     | '/_app/settings/backups'
+    | '/_app/settings/general'
     | '/_app/settings/login'
     | '/_app/settings/network'
+    | '/_app/settings/updates'
     | '/_app/machines/'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
@@ -321,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDevicesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/overview': {
+      id: '/_app/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof AppOverviewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -363,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsIndexRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/advanced': {
+      id: '/_app/settings/advanced'
+      path: '/advanced'
+      fullPath: '/settings/advanced'
+      preLoaderRoute: typeof AppSettingsAdvancedRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/alerts': {
       id: '/_app/settings/alerts'
       path: '/alerts'
@@ -375,6 +437,13 @@ declare module '@tanstack/react-router' {
       path: '/backups'
       fullPath: '/settings/backups'
       preLoaderRoute: typeof AppSettingsBackupsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/general': {
+      id: '/_app/settings/general'
+      path: '/general'
+      fullPath: '/settings/general'
+      preLoaderRoute: typeof AppSettingsGeneralRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/login': {
@@ -391,22 +460,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsNetworkRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/updates': {
+      id: '/_app/settings/updates'
+      path: '/updates'
+      fullPath: '/settings/updates'
+      preLoaderRoute: typeof AppSettingsUpdatesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
   }
 }
 
 interface AppSettingsRouteChildren {
+  AppSettingsAdvancedRoute: typeof AppSettingsAdvancedRoute
   AppSettingsAlertsRoute: typeof AppSettingsAlertsRoute
   AppSettingsBackupsRoute: typeof AppSettingsBackupsRoute
+  AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppSettingsLoginRoute: typeof AppSettingsLoginRoute
   AppSettingsNetworkRoute: typeof AppSettingsNetworkRoute
+  AppSettingsUpdatesRoute: typeof AppSettingsUpdatesRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsAdvancedRoute: AppSettingsAdvancedRoute,
   AppSettingsAlertsRoute: AppSettingsAlertsRoute,
   AppSettingsBackupsRoute: AppSettingsBackupsRoute,
+  AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppSettingsLoginRoute: AppSettingsLoginRoute,
   AppSettingsNetworkRoute: AppSettingsNetworkRoute,
+  AppSettingsUpdatesRoute: AppSettingsUpdatesRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 
@@ -418,6 +500,7 @@ interface AppRouteChildren {
   AppApplyRoute: typeof AppApplyRoute
   AppChecksRoute: typeof AppChecksRoute
   AppDevicesRoute: typeof AppDevicesRoute
+  AppOverviewRoute: typeof AppOverviewRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppStartRoute: typeof AppStartRoute
   AppTopologyRoute: typeof AppTopologyRoute
@@ -430,6 +513,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApplyRoute: AppApplyRoute,
   AppChecksRoute: AppChecksRoute,
   AppDevicesRoute: AppDevicesRoute,
+  AppOverviewRoute: AppOverviewRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppStartRoute: AppStartRoute,
   AppTopologyRoute: AppTopologyRoute,

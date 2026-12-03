@@ -1,0 +1,73 @@
+import type {Deployment} from '@/features/apply/api'
+import type {Check} from '@/features/checks/api'
+import type {Machine} from '@/features/machines/api'
+import {verdict} from '@/features/machines/health'
+
+/** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
+export const ownRelease = (m: Machine): string | null => ('release' in m.settings ? (m.settings.release ?? null) : null)
+
+/** The fleet in numbers: what the Overview's tiles count. */
+export function fleet(machines: Machine[], checks: Check[]) {
+    const joined = machines.filter((m) => m.joined)
+    const relays = machines.filter((m) => m.kind === 'relay')
+    const paths = machines.flatMap((m) => Object.values(m.paths ?? {}))
+    return {
+        machines: machines.length,
+        healthy: joined.filter((m) => verdict(m) === 'ok').length,
+        joined: joined.length,
+        bad: joined.filter((m) => verdict(m) === 'bad').length,
+        relays: relays.length,
+        relaysLive: relays.filter((m) => m.joined && !m.burnt && !m.down).length,
+        relaysBurnt: relays.filter((m) => m.burnt).length,
+        // Every path of every server and relay as the canaries last found it: ok, off, or failed Nx.
+        paths: paths.length,
+        through: paths.filter((p) => p === 'ok').length,
+        failing: checks.filter((c) => c.state === 'fail').length,
+        warnings: checks.filter((c) => c.state === 'warning').length,
+    }
+}
+
+/** A share as a whole percentage, or null when there is nothing to share. */
+export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null)
+
+export type Attention = {key: string; tone: 'bad' | 'warn'; title: string; detail?: string; machine?: string}
+
+/** What wants looking at, worst first: machines gone wrong or worth a look, then checks failing. */
+export function attention(machines: Machine[], checks: Check[]): Attention[] {
+    const fromMachines = machines.flatMap((m): Attention[] => {
+        const v = verdict(m)
+        if (v !== 'bad' && v !== 'warn') return []
+        const lines = [
+            ...(m.document_state === 'bad' ? [m.document] : []),
+            ...(m.problems ?? []),
+            ...(m.warnings ?? []),
+        ]
+        return [{key: `m:${m.name}`, tone: v, title: m.name, detail: lines[0] ?? m.health, machine: m.name}]
+    })
+    const fromChecks = checks
+        .filter((c) => c.state === 'fail')
+        .map((c): Attention => ({key: `c:${c.key}`, tone: 'bad', title: c.title, detail: c.said}))
+    const rank = (a: Attention) => (a.tone === 'bad' ? 0 : 1)
+    return [...fromMachines, ...fromChecks].sort((a, b) => rank(a) - rank(b))
+}
+
+/** Machines by the release they run, most first: "0.26.0 · 4". */
+export function releases(machines: Machine[]): [string, number][] {
+    const counts = new Map<string, number>()
+    for (const m of machines) if (m.release) counts.set(m.release, (counts.get(m.release) ?? 0) + 1)
+    return [...counts].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))
+}
+
+/** Releases staged on machines that don't run them yet: each version and how many wait for it. */
+export function staged(machines: Machine[]): [string, number][] {
+    return releases(machines.filter((m) => m.staged && m.staged !== m.release).map((m) => ({...m, release: m.staged})))
+}
+
+/** The newest deployment that went out by Publish or auto-apply: when the network last changed. */
+export const lastPublish = (deployments: Deployment[]) => deployments.find((d) => d.cause !== 'renewal')
+
+/** How many of a deployment's machines applied their document, of those it went to. */
+export function pickedUp(d: Deployment) {
+    const sent = d.machines.filter((m) => m.state !== 'failed')
+    return {applied: sent.filter((m) => m.state === 'applied').length, of: sent.length}
+}

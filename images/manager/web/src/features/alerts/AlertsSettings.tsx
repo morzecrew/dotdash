@@ -9,6 +9,7 @@ import {
     CardTitle,
     Field,
     FieldHint,
+    InfoTip,
     Input,
     Label,
     toast,
@@ -49,8 +50,11 @@ export function AlertsSettings() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{t.title}</CardTitle>
-                <CardDescription>{t.description}</CardDescription>
+                <CardTitle className='flex items-center gap-1.5'>
+                    {t.title}
+                    <InfoTip about={t.title}>{t.description}</InfoTip>
+                </CardTitle>
+                <CardDescription>{t.line}</CardDescription>
             </CardHeader>
             <CardContent>
                 <form
@@ -60,9 +64,7 @@ export function AlertsSettings() {
                         save.mutate({chat: chat.trim() || null, token: token.trim() || undefined})
                     }}
                 >
-                    <Alert tone='info'>
-                        <AlertDescription>{t.privacy}</AlertDescription>
-                    </Alert>
+                    <p className='text-xs text-(--mz-text-dim)'>{t.privacy}</p>
                     <CredentialField
                         label={t.token}
                         hint={t.tokenHint}
