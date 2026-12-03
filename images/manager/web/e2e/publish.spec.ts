@@ -9,6 +9,13 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await service.start()
         await virtualAuthenticator(page)
         await setUp(page, service)
+        // Topology: selecting a relay opens its inspector over its chain; Escape closes it.
+        await page.getByRole('link', {name: 'Topology'}).click()
+        await page.getByRole('button', {name: 'Relay r2'}).click()
+        const inspector = page.getByRole('complementary', {name: 'r2'})
+        await expect(inspector.getByText('Groups it carries')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(inspector).toBeHidden()
         await page.getByRole('link', {name: 'Machines', exact: true}).click()
         for (const name of ['a1', 'r1', 'r2', 'c1'])
             await expect(page.getByRole('link', {name, exact: true})).toBeVisible()
