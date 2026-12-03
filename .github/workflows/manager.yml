@@ -1,7 +1,7 @@
-# dotdash-manager: the service's tests, on the Python manager/.python-version
+# dotdash-manager: the service's tests, on the Python images/manager/.python-version
 # names; its web UI's gates: lint, types, unit tests, API types current with
 # the service's OpenAPI, the build, and a browser smoke against the real
-# service; its image (manager/Dockerfile), built and run as the bundle's
+# service; its image (images/manager/Dockerfile), built and run as the bundle's
 # compose file runs it; and that image taking over a real relay and server in a
 # rig on a GitHub-hosted runner (.github/manager/e2e.sh). The rig is bundle-ci's
 # rehearsal, as for the benchmark: the published :main with the smoke hooks'
@@ -12,7 +12,7 @@ name: manager
 on:
   pull_request:
     paths:
-      - manager/**
+      - images/manager/**
       - bundles/manager/**
       - bundles/server/**
       - .github/manager/**
@@ -21,7 +21,7 @@ on:
   push:
     branches: [main]
     paths:
-      - manager/**
+      - images/manager/**
       - bundles/manager/**
       - bundles/server/**
       - .github/manager/**
@@ -54,7 +54,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age
 
       - name: Tests
-        working-directory: manager
+        working-directory: images/manager
         run: uv run --locked pytest
 
   image:
@@ -70,7 +70,7 @@ jobs:
           persist-credentials: false
 
       - name: Build the image
-        run: docker build -t "${IMAGE}" manager
+        run: docker build -t "${IMAGE}" images/manager
 
       # As the bundle runs it: on the host's network, bound to 127.0.0.1, its
       # data in a volume, its root read-only, as an unprivileged user.
@@ -183,7 +183,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: manager/web
+        working-directory: images/manager/web
     env:
       # The smoke's browser and the service talk over localhost alone.
       NO_PROXY: localhost,127.0.0.1
@@ -234,7 +234,7 @@ jobs:
         with:
           name: playwright-report-${{ github.run_attempt }}
           path: |
-            manager/web/playwright-report/
-            manager/web/test-results/
+            images/manager/web/playwright-report/
+            images/manager/web/test-results/
           retention-days: 7
           if-no-files-found: ignore

@@ -10,7 +10,7 @@ from dotdash_manager.core import keys as state
 from dotdash_manager.core.render import flags_line, relay_id, relay_line, render
 from dotdash_manager.core.roster import loads
 
-VECTORS = Path(__file__).resolve().parents[2] / ".github" / "tests" / "relay-id.json"
+VECTORS = Path(__file__).resolve().parents[3] / ".github" / "tests" / "relay-id.json"
 GOLDEN = Path(__file__).parent / "fixtures" / "render-two-groups.json"
 ROSTER = """
 subscription = true

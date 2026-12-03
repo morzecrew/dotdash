@@ -8,9 +8,9 @@ pages/.cache/
 pages/.venv/
 
 # Python: the manager's environment and caches.
-manager/.venv/
-manager/dist/
-manager/data/
+images/manager/.venv/
+images/manager/dist/
+images/manager/data/
 __pycache__/
 .pytest_cache/
 

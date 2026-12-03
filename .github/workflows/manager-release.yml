@@ -1,5 +1,5 @@
 # The manager, released with dotdash: the same tag vX.Y.Z on main builds
-# manager/ (its Dockerfile), publishes ghcr.io/morzecrew/dotdash/images/manager
+# images/manager/ (its Dockerfile), publishes ghcr.io/morzecrew/dotdash/images/manager
 # as :X.Y.Z, moves :stable and attests its provenance; then builds, signs and
 # smoke-tests bundles/manager pinned to that image by digest, publishes it as
 # dotdash/manager:X.Y.Z, moves :stable and attaches the archive to the tag's
@@ -59,7 +59,7 @@ jobs:
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: manager
+          context: images/manager
           platforms: linux/amd64
           build-args: VERSION=${{ needs.guard.outputs.version }}
           tags: |
