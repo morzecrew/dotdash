@@ -2,7 +2,8 @@
 # The client's promise: the proxy port gets out through dotdash (the stand-in,
 # pre-apply/10-server.sh); a block rule refuses its destination; a direct rule
 # reaches its destination with dotdash gone, unless a proxy rule matches it
-# too; and unset, none does anything. A "#" line is a comment.
+# too; an AND rule matches only when all its conditions do; and unset, none
+# does anything. A "#" line is a comment.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -58,6 +59,30 @@ unset_rules proxy_rules
 unset_rules direct_rules
 until_status 204 "with the rules unset the proxy port does not get out"
 echo "10-rules.sh: a proxy rule sends through dotdash what a direct rule also matches"
+
+# An AND rule is one Xray rule, whose conditions all have to match: the name on
+# 443 goes directly, the name on any other port through dotdash.
+direct_and() { printf 'AND,((DOMAIN-SUFFIX,gstatic.com),(DST-PORT,%s))\n' "$1" | sudo morzer config set --set-file direct_rules=- >/dev/null; }
+direct_and 443
+rule=$(sudo jq -c '.routing.rules[] | select(.outboundTag == "direct" and .port == "443") | del(.type)' /etc/dotdash-client/config.json)
+[ "${rule}" = '{"domain":["domain:gstatic.com"],"port":"443","outboundTag":"direct"}' ] || die "an AND rule is not one Xray rule: ${rule}"
+sudo docker stop client-rig-server >/dev/null
+until_status 204 "an AND rule's destination needs dotdash"
+sudo docker start client-rig-server >/dev/null
+until_status 204 "the proxy port does not get out once dotdash is back"
+direct_and 80
+sudo docker stop client-rig-server >/dev/null
+until_status '!204' "an AND rule matched a port it does not name"
+sudo docker start client-rig-server >/dev/null
+until_status 204 "the proxy port does not get out once dotdash is back"
+# Two domain conditions can't be one Xray rule: refused, saying so.
+if out=$(printf 'AND,((DOMAIN,a.example),(DOMAIN-SUFFIX,b.example))\n' | sudo morzer config set --set-file direct_rules=- 2>&1); then
+  die "an AND rule with two domain conditions was taken"
+fi
+grep -q "at most one domain" <<<"${out}" || die "the refusal does not say why: ${out}"
+unset_rules direct_rules
+until_status 204 "with the rules unset the proxy port does not get out"
+echo "10-rules.sh: an AND rule matches only when all its conditions do"
 
 # ipv6=block: every IPv6 destination refused before any other rule, a direct
 # rule's included; names still go out through dotdash.
