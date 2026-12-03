@@ -56,6 +56,14 @@ class Snapshot(BaseModel):
     kit: str | None = None
 
 
+def taken(name: str) -> int | None:
+    """When a snapshot was taken, by its name; None, a name not a snapshot's."""
+    try:
+        return int(datetime.strptime(name, NAME).replace(tzinfo=UTC).timestamp())
+    except ValueError:
+        return None
+
+
 class Backups:
     def __init__(self, vault: Vault, data: Path, keep: Callable[..., str] = bucket.keep,
                  clock: Callable[[], float] = time.time):
@@ -64,6 +72,8 @@ class Backups:
         self.local: Outcome | None = None
         self.bucket: Outcome | None = None
         self.mirror: Outcome | None = None
+        # Why the bucket's or the mirror's snapshots couldn't be listed (recall).
+        self.unlisted: dict[str, str] = {}
 
     def files(self) -> list[Path]:
         """The snapshots kept here, newest first."""
@@ -72,7 +82,33 @@ class Backups:
     def newest(self) -> int | None:
         """When the newest snapshot kept here was taken, by its name; None, none is."""
         newest = self.files()[:1]
-        return int(datetime.strptime(newest[0].name, NAME).replace(tzinfo=UTC).timestamp()) if newest else None
+        return taken(newest[0].name) if newest else None
+
+    def recall(self) -> None:
+        """How the last snapshot went, where this run took none yet, from what
+        is there, as a restart forgets it: the newest snapshot here, and the
+        newest the bucket and the mirror list, at the time its name says. One
+        found is kept as the last; one not listed says why (unlisted), and is
+        listed again at the next call. Blocks while it lists."""
+        if self.local is None and (files := self.files()):
+            self.local = Outcome(at=taken(files[0].name) or 0, ok=True, said=f"kept {files[0].name}")
+        net = self.vault.network
+        a, s = net.authority, net.settings
+        copies = {"bucket": (a and a.target, a and a.credentials), "mirror": (s.mirror, s.mirror_credentials)}
+        for where, (target, credentials) in copies.items():
+            self.unlisted.pop(where, None)
+            if getattr(self, where) is not None or (where == "mirror" and not target):
+                continue
+            if not target:
+                self.unlisted[where] = "no bucket set up yet"
+                continue
+            try:
+                names = sorted((n for n in bucket.store(target, credentials).list() if taken(n)), reverse=True)
+            except bucket.Failed as e:
+                self.unlisted[where] = str(e)
+                continue
+            if names and getattr(self, where) is None:
+                setattr(self, where, Outcome(at=taken(names[0]), ok=True, said=f"{names[0]} is the newest there"))
 
     def due(self, now: int) -> bool:
         """Whether the newest snapshot is a day old, or there is none."""

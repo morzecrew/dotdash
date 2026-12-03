@@ -570,10 +570,13 @@ class DeviceView(BaseModel):
     group: str
     desktop: bool
     pools: list[str]
-    # live: as published; added, changed (its desktop), renewed (a new id) or
-    # revoked: in the draft, waiting for Publish. One moved to another group
-    # is added there, with its id, and revoked from its old one.
-    state: Literal["live", "added", "changed", "renewed", "revoked"]
+    # live: as published; added, changed (its desktop), renewed (a new id),
+    # renamed (in its group, keeping its id, so its links) or revoked: in the
+    # draft, waiting for Publish. One moved to another group is added there,
+    # with its id, and revoked from its old one.
+    state: Literal["live", "added", "changed", "renewed", "renamed", "revoked"]
+    # A renamed one's live name.
+    was: str | None = None
     # The last round's warnings naming it: unusual traffic, several addresses.
     warnings: list[str]
 
@@ -581,18 +584,26 @@ class DeviceView(BaseModel):
 def devices(net: Aggregate) -> list[DeviceView]:
     """Every device in the draft, then those it revokes."""
     draft, live = net.draft, net.live
+    # One new to live holding a live one's id in its group was renamed (draft.rename_device): by its new key.
+    by_id = {(live.ids[d], d.rpartition("@")[2]): d for d in live.roster.devices}
+    renamed = {d: was for d in draft.roster.devices if d not in live.roster.devices
+               and (was := by_id.get((draft.ids[d], d.rpartition("@")[2])))}
 
     def view(r: Network, key: str, ids: dict, state: str | None = None) -> DeviceView:
         if state is None:
-            state = ("added" if key not in live.roster.devices else "renewed" if ids[key] != live.ids.get(key)
+            state = ("renamed" if key in renamed else "added" if key not in live.roster.devices
+                     else "renewed" if ids[key] != live.ids.get(key)
                      else "changed" if (key in live.roster.desktops) != (key in r.desktops) else "live")
         name, _, group = key.rpartition("@")
         return DeviceView(id=key, name=name, group=group, desktop=key in r.desktops,
                           pools=[p for p, ms in r.pools.items() if key in ms], state=state,
+                          was=renamed[key].rpartition("@")[0] if key in renamed else None,
                           warnings=[v for v in net.observed.verdicts if v.startswith(f"{key}: ")])
 
+    gone = set(renamed.values())
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
-            + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices if d not in draft.roster.devices])
+            + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices
+               if d not in draft.roster.devices and d not in gone])
 
 
 class PoolHost(BaseModel):
@@ -650,18 +661,26 @@ class HistoryView(BaseModel):
     series: dict[str, list[HistoryPoint]]
 
 
-def history_name(machine: str, group: str | None = None, canary: str | None = None) -> Callable[[str], str | None]:
+def history_name(machine: str, group: str | None = None, canary: str | None = None,
+                 former: dict[str, str] | None = None) -> Callable[[str], str | None]:
     """A history key's series name on machine's page (HistoryView), from the
     keys observe.points makes; None for another machine's, or another
     group's where group is given, or another canary's reading where canary
     is: one far from it and one near read different latencies, which one
-    series would mix. A canary's page takes its own readings, by target."""
+    series would mix. A canary's page takes its own readings, by target.
+    A name in former (Observed.former) reads as the one the machine has now,
+    so its history goes on across renames, as target and as canary."""
+    now = (former or {}).get
+
     def name(key: str) -> str | None:
         kind, _, rest = key.partition("/")
         if kind == "canary":
             target, _, rest = rest.partition("/")
             m, _, g = target.partition("@")
+            m = now(m, m)
+            target = f"{m}@{g}"
             by, _, rest = rest.partition("/")
+            by = now(by, by)
             what, _, x = rest.partition("/")
             if group not in (None, g):
                 return None
@@ -673,7 +692,7 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
                 return None
             return {"path": f"path/{x}", "ms": f"path/{x}/ms", "cdn": f"cdn/{x}"}.get(what)
         m, _, rest = rest.partition("/")
-        if m != machine:
+        if now(m, m) != machine:
             return None
         if kind == "relay":
             return f"leg/{rest}" if group in (None, rest.partition("/")[0]) else None

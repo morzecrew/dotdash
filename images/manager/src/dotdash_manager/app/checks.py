@@ -76,15 +76,18 @@ def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def _copy(key: str, title: str, last: Outcome | None, where: str) -> Check:
-    """How the last snapshot went to an off-machine copy."""
+def _copy(key: str, title: str, last: Outcome | None, where: str, unlisted: str | None, now: int) -> Check:
+    """How the last snapshot went to an off-machine copy, or the newest it
+    lists (Backups.recall); unlisted: why it couldn't be listed."""
     if last is None:
-        return Check(key=key, area="recovery", state="unknown", title=title,
-                     said=f"No snapshot has gone to {where} since the manager started",
+        return Check(key=key, area="recovery", state="unknown" if unlisted else "warning", title=title,
+                     said=f"{_sentence(where)} can't be listed: {unlisted}" if unlisted else f"No snapshot in {where}",
                      fix="Settings, Backups: Take a snapshot")
-    return Check(key=key, area="recovery", state="pass" if last.ok else "fail", title=title, said=last.said,
-                 fix=None if last.ok else "Give the manager's credential write access under backups/manager/",
-                 at=last.at)
+    old = last.ok and now - last.at > BACKUP_AGE
+    return Check(key=key, area="recovery", state="warning" if old else "pass" if last.ok else "fail", title=title,
+                 said=last.said, at=last.at,
+                 fix="Keep the manager running unlocked: it takes one daily" if old else None if last.ok
+                 else "Give the manager's credential write access under backups/manager/")
 
 
 def _verified(key: str, where: str, v: Outcome | None, now: int) -> Check:
@@ -148,7 +151,7 @@ def documents(net: Aggregate, now: int) -> list[Check]:
 
 
 def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror: Outcome | None,
-             newest: int | None, now: int) -> list[Check]:
+             newest: int | None, now: int, unlisted: dict[str, str]) -> list[Check]:
     s, o = net.settings, net.observed
     out = [Check(key="recovery-kit", area="recovery", state="pass" if s.recovery else "fail",
                  title="Snapshots carry a recovery kit",
@@ -166,9 +169,9 @@ def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirr
         out.append(Check(key="snapshot", area="recovery", state="warning" if old else "pass",
                          title="Snapshots are taken", said=f"The newest is {(now - newest) // 3600} hours old",
                          at=newest, fix="Keep the manager running unlocked: it takes one daily" if old else None))
-    out.append(_copy("bucket", "Snapshots reach the bucket", bucket, "the bucket"))
+    out.append(_copy("bucket", "Snapshots reach the bucket", bucket, "the bucket", unlisted.get("bucket"), now))
     if s.mirror:
-        out.append(_copy("mirror", "Snapshots reach the mirror", mirror, "the mirror"))
+        out.append(_copy("mirror", "Snapshots reach the mirror", mirror, "the mirror", unlisted.get("mirror"), now))
     else:
         out.append(Check(key="mirror", area="recovery", state="warning", title="A second copy at another provider",
                          said="No mirror: the bucket alone holds every snapshot and every machine's backups",
@@ -177,7 +180,8 @@ def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirr
         out.append(_verified("verified-bucket", "the bucket", net.verified.get("bucket"), now))
     if s.mirror:
         out.append(_verified("verified-mirror", "the mirror", net.verified.get("mirror"), now))
-    joined = [m for m in net.machines() if m.joined]
+    # A canary or a client machine holds nothing a restore needs: its ticket makes it again.
+    joined = [m for m in net.machines() if m.joined and m.kind in ("server", "relay")]
     if joined:
         by: dict[State, list[str]] = defaultdict(list)
         for m in joined:
@@ -305,9 +309,9 @@ def manager(net: Aggregate, origin: str | None) -> list[Check]:
 
 
 def checks(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror: Outcome | None,
-           newest: int | None, origin: str | None, now: int) -> list[Check]:
+           newest: int | None, origin: str | None, now: int, unlisted: dict[str, str] | None = None) -> list[Check]:
     """Every check, by area: documents, recovery, machines, the manager."""
-    return [*documents(net, now), *recovery(net, local, bucket, mirror, newest, now), *machines(net),
+    return [*documents(net, now), *recovery(net, local, bucket, mirror, newest, now, unlisted or {}), *machines(net),
             *manager(net, origin)]
 
 

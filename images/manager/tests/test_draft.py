@@ -1,5 +1,5 @@
 import pytest
-from dotdash_manager.app import draft
+from dotdash_manager.app import apply, draft, views
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept
 from dotdash_manager.core.keys import xray_id
 from dotdash_manager.core.roster import loads
@@ -206,3 +206,24 @@ def test_a_device_renamed_keeps_its_id_and_takes_its_client_machine_along():
     assert net.live.ids["phone@a"] == i, "live until Publish"
     refused("manager.taken", draft.rename_device, net, "mobile@a", "laptop")
     refused("manager.no_device", draft.rename_device, net, "phone@a", "x")
+
+
+def test_a_device_renamed_reads_as_one_row_and_one_line_renamed():
+    net = network()
+    draft.rename_device(net, "phone@a", "mobile")
+    assert {d.id: (d.state, d.was) for d in views.devices(net)} == {"mobile@a": ("renamed", "phone"),
+                                                                    "laptop@a": ("live", None)}
+    # Its old name again: a new device, with a new id; the renamed one stays renamed.
+    draft.add_device(net, "phone", None, False)
+    assert {d.id: (d.state, d.was) for d in views.devices(net)}["phone@a"] == ("renewed", None)
+    assert {d.id: (d.state, d.was) for d in views.devices(net)}["mobile@a"] == ("renamed", "phone")
+    # Moved to another group, it gets that group's links: added there, revoked here.
+    net = network()
+    draft.add_group(net, "b")
+    draft.edit_devices(net, ["phone@a"], "b")
+    assert {d.id: d.state for d in views.devices(net)} == {"laptop@a": "live", "phone@b": "added", "phone@a": "revoked"}
+    # Apply: its vless_clients line changes, by its id, in place of one gone and one new.
+    got = apply.lines("secrets", "vless_clients", "id1 phone\nid2 laptop\nid3 old",
+                      "id1 mobile desktop\nid2 laptop\nid4 new")
+    assert [(c.item, c.kind, c.summary) for c in got] == [
+        ("mobile", "changed", "renamed from phone, desktop on"), ("new", "added", "added"), ("old", "removed", "removed")]

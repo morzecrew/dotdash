@@ -171,7 +171,7 @@ def rename_device(net: Aggregate, key: str, to: str) -> bool:
     group = key.rpartition("@")[2]
     new, ids = device(to, group), dict(net.draft.ids)
     if key in ids:
-        ids[new] = ids[key]
+        ids[new] = ids.pop(key)
 
     def edit(r: Roster) -> None:
         name, g = _device(r, key)
@@ -328,20 +328,22 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
     return said
 
 
-def rename(net: Aggregate, old: str, new: str, links: bool = False) -> bool:
+def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False) -> bool:
     """A machine renamed in both copies and in what the observe loop keeps,
-    at once: nothing changes on it. It stays in the folder on the target it
-    joined under (roster.Machine.folder), which its settings and credential
-    name; the canaries watching it and the relays going via it follow; a
-    canary keeps its ids, and a client machine its password. The documents
-    naming it (the canaries' lines, a canary's name on the servers) change
-    with the next round's auto-apply, or Publish. Its history so far stays
-    under the old name.
+    at once: nothing changes on it, and Discard doesn't undo it, but a rename
+    back does. It stays in the folder on the target it joined under
+    (roster.Machine.folder), which its settings and credential name; the
+    canaries watching it and the relays going via it follow; a canary keeps
+    its ids, and a client machine its password. The documents naming it (the
+    canaries' lines, a canary's name on the servers) change with the next
+    round's auto-apply, or Publish. Its history so far stays under the old
+    name, which the history reads as the new one (Observed.former).
 
     links, for a relay: the name its devices' links show too, its link_name,
     in the draft for Publish, which changes it on every device through it at
     its next subscription refresh, and its id on the servers, so they and it
-    are a minute or so apart while each applies its own."""
+    are a minute or so apart while each applies its own. True: the new name;
+    a name, or None for none: that link_name, as Undo puts back the one it had."""
     if old == new:
         return False
     for c in (net.draft, net.live):
@@ -350,15 +352,16 @@ def rename(net: Aggregate, old: str, new: str, links: bool = False) -> bool:
                                code="manager.taken")
     if _machine(net.draft.roster.model_dump(), old) is None and _machine(net.live.roster.model_dump(), old) is None:
         raise exc.not_found(f"No machine {old}", code="manager.no_machine")
-    if links and (kind := (_machine(net.draft.roster.model_dump(), old) or ("removed",))[0]) != "relay":
+    if links is not False and (kind := (_machine(net.draft.roster.model_dump(), old) or ("removed",))[0]) != "relay":
         raise exc.validation(f"{old} is no relay in the draft ({kind}): only a relay's name shows in devices' links",
                              code="manager.invalid")
     # What each other relay's devices see: its link_name, else its own name
     # as its facts say, else its roster name, as the servers refuse two alike.
     facts = {n: k.facts for n, k in net.observed.facts.items()}
     shows = {r.name: r.link_name or facts.get(r.name, {}).get("name") or r.name for r in net.draft.roster.relay}
-    if links and (other := next((n for n, s in shows.items() if n != old and str(s).lower() == new.lower()), None)):
-        raise exc.conflict(f"{other} shows {new} in its devices' links already", code="manager.taken")
+    link = new if links is True else links
+    if link and (other := next((n for n, s in shows.items() if n != old and str(s).lower() == link.lower()), None)):
+        raise exc.conflict(f"{other} shows {link} in its devices' links already", code="manager.taken")
     try:
         draft, live = _renamed(net.draft, old, new, links), _renamed(net.live, old, new)
     except ValidationError as e:
@@ -368,16 +371,16 @@ def rename(net: Aggregate, old: str, new: str, links: bool = False) -> bool:
     return True
 
 
-def _renamed(c: Copy, old: str, new: str, links: bool = False) -> Copy:
-    """The copy with old renamed new, if it holds old; links: its link_name new too."""
+def _renamed(c: Copy, old: str, new: str, links: bool | str | None = False) -> Copy:
+    """The copy with old renamed new, if it holds old; links: its link_name too (rename)."""
     r = c.roster.model_dump()
     if (found := _machine(r, old)) is None:
         return c
     _, m = found
     folder = m["folder"] or old
     m["name"], m["folder"] = new, None if folder == new else folder
-    if links:
-        m["link_name"] = new
+    if links is not False:
+        m["link_name"] = new if links is True else links
     for x in r["canary"]:
         x["watches"] = [new if w == old else w for w in x["watches"]]
     for x in r["relay"]:
@@ -391,9 +394,11 @@ def _renamed(c: Copy, old: str, new: str, links: bool = False) -> Copy:
 def _moved(o: Observed, old: str, new: str) -> None:
     """What the observe loop keeps by machine, under new: its facts, row and
     last document, a target's health, the verdicts naming it, its alerts and
-    its counters, so it is judged on as it was. The events and deployments
-    are a record, and keep the name they were made under."""
+    its counters, so it is judged on as it was; and old among its former
+    names, where its history so far is kept. The events and deployments are a
+    record, and keep the name they were made under."""
     n = lambda k: new if k == old else k
+    o.former = {k: n(v) for k, v in o.former.items() if k != new} | {old: new}
     for field in ("facts", "problems", "rows", "serials", "published", "reported", "health", "hidden"):
         setattr(o, field, {n(k): v for k, v in getattr(o, field).items()})
     o.stands = {n(k): n(v) for k, v in o.stands.items()}

@@ -90,6 +90,7 @@ const STATE_TONE: Record<Device['state'], StatusTone> = {
     added: 'info',
     changed: 'info',
     renewed: 'warn',
+    renamed: 'info',
     revoked: 'bad',
 }
 
@@ -436,6 +437,7 @@ function DeviceRow({device: d, checked, onCheck, renaming, onRename, onRenamed, 
                             className='size-4 shrink-0 text-(--mz-text-dim)'
                         />
                         <span className={`truncate font-medium ${revoked ? 'line-through' : ''}`}>{d.name}</span>
+                        {d.was && <span className='truncate text-xs text-(--mz-text-muted)'>{t.was(d.was)}</span>}
                         {d.state !== 'live' && (
                             <span
                                 title={t.pending}

@@ -147,6 +147,37 @@ def test_a_snapshot_is_kept_here_and_in_the_bucket_the_newest_of_each(tmp_path, 
     assert "RWsecret" not in text and "file://" not in text, "nothing readable without the passphrase"
 
 
+def test_after_a_restart_here_and_the_bucket_say_their_newest_snapshot_or_why_not(tmp_path):
+    """A restart forgets how the last snapshot went: what is there stands in,
+    and the checks say unknown only for a copy that can't be listed."""
+    from dotdash_manager.app.checks import checks
+
+    (tmp_path / "data").mkdir()
+    v = setup_vault(tmp_path / "data", network(f"file://{tmp_path}/bucket"))
+    asyncio.run(Backups(v, tmp_path / "data", clock=lambda: 1_800_000_000).snapshot("asked"))
+    name = "snapshot-20270115T080000Z.json"
+    v.network.settings = v.network.settings.model_copy(update={"mirror": "s3://mirror"})
+    b = Backups(v, tmp_path / "data", clock=lambda: 1_800_000_000)
+    assert (b.local, b.bucket, b.mirror) == (None, None, None)
+    b.recall()
+    assert (b.local.at, b.local.ok, b.local.said) == (1_800_000_000, True, f"kept {name}")
+    assert (b.bucket.at, b.bucket.ok, b.bucket.said) == (1_800_000_000, True, f"{name} is the newest there")
+    assert b.mirror is None and "access_key_id" in b.unlisted["mirror"], "the mirror has no credential"
+    got = {c.key: c for c in checks(v.network, b.local, b.bucket, b.mirror, b.newest(), None, 1_800_003_600,
+                                    b.unlisted)}
+    assert (got["bucket"].state, got["bucket"].at) == ("pass", 1_800_000_000)
+    assert got["mirror"].state == "unknown" and got["mirror"].said.startswith("The mirror can't be listed: ")
+    # An empty bucket is listed: no snapshot there, a warning.
+    for f in (tmp_path / "bucket/backups/manager").iterdir():
+        f.unlink()
+    b.bucket = None
+    b.recall()
+    assert b.bucket is None and "bucket" not in b.unlisted
+    got = {c.key: c for c in checks(v.network, b.local, b.bucket, b.mirror, b.newest(), None, 1_800_003_600,
+                                    b.unlisted)}
+    assert (got["bucket"].state, got["bucket"].said) == ("warning", "No snapshot in the bucket")
+
+
 def test_a_bucket_that_refuses_skips_and_says_so_while_here_keeps_it(tmp_path):
     v = setup_vault(tmp_path, network("s3://bucket"))
 

@@ -43,9 +43,9 @@ def healthy() -> Aggregate:
 
 def run(net: Aggregate, origin: str | None = None, **kw) -> dict:
     snap = Outcome(at=NOW - 3600, ok=True, said="kept")
-    args = {"local": snap, "bucket": snap, "mirror": snap, "newest": NOW - 3600, **kw}
+    args = {"local": snap, "bucket": snap, "mirror": snap, "newest": NOW - 3600, "unlisted": {}, **kw}
     return {c.key: c for c in checks(net, args["local"], args["bucket"], args["mirror"], args["newest"], origin,
-                                     NOW + 3600)}
+                                     NOW + 3600, args["unlisted"])}
 
 
 def test_a_healthy_fleet_passes_but_for_the_shared_credential_and_says_what_it_judged():
@@ -59,7 +59,8 @@ def test_a_healthy_fleet_passes_but_for_the_shared_credential_and_says_what_it_j
 
 
 def test_an_empty_manager_fails_where_it_must_and_judges_no_machine():
-    got = run(Aggregate(), local=None, bucket=None, mirror=None, newest=None)
+    got = run(Aggregate(), local=None, bucket=None, mirror=None, newest=None,
+              unlisted={"bucket": "no bucket set up yet"})
     assert (got["authority"].state, got["recovery-kit"].state, got["snapshot"].state) == ("fail", "fail", "warning")
     assert got["bucket"].state == "unknown" and got["mirror"].state == "warning" and got["alerts"].state == "warning"
     assert not {"rows", "machine-backups", "credentials", "verified-bucket"} & set(got)
@@ -80,10 +81,18 @@ def test_each_machine_rule_names_its_machines():
     expect = {"rows": ("warning", ["c1"]), "stale": ("warning", ["r1"]), "refused": ("fail", ["r1"]),
               "drift": ("warning", ["r1"]), "releases": ("warning", ["r1", "r2"]), "morzer": ("warning", ["r1"]),
               "certificates": ("fail", ["a1"]), "facts": ("warning", ["r2"]),
-              "release-control": ("warning", ["r2"]), "machine-backups": ("fail", ["r2", "r1", "c1"])}
+              "release-control": ("warning", ["r2"]), "machine-backups": ("fail", ["r2", "r1"])}
     assert {k: (got[k].state, got[k].machines) for k in expect} == expect
     assert got["releases"].said == "relays run 0.24.0 (r1), 0.25.0 (r2)"
     assert got["machine-backups"].said.startswith("No backup target, or its last backup failed: r2; no backup in 2")
+
+
+def test_a_canary_or_client_machine_is_not_asked_to_back_up():
+    """Its ticket makes it again, and its ids live in the manager: only servers and relays count."""
+    net = healthy()
+    net.observed.rows["c1"] = row(backup=None)
+    got = run(net)["machine-backups"]
+    assert (got.state, got.machines, got.said) == ("pass", [], "All 3 machines backed up within 2 days")
 
 
 def test_recovery_says_each_copy_and_each_verify_on_its_own():

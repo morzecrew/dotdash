@@ -41,6 +41,17 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await settings.getByRole('tab', {name: 'Links'}).click()
         await expect(settings.getByLabel('How it reaches the servers')).toBeVisible()
         await page.keyboard.press('Escape')
+        // A rename takes effect at once, outside the draft: its toast's Undo names it back.
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: 'Rename…'}).click()
+        const rename = page.getByRole('dialog', {name: 'Rename r2'})
+        await expect(rename.getByText('Discard doesn’t undo it')).toBeVisible()
+        await rename.getByLabel('Name', {exact: true}).fill('edge')
+        await rename.getByRole('button', {name: 'Rename'}).click()
+        await expect(page).toHaveURL(/\/machines\/edge$/)
+        await page.getByRole('button', {name: 'Undo'}).click()
+        await expect(page).toHaveURL(/\/machines\/r2$/)
+        await expect(page.getByText('Renamed to r2').first()).toBeVisible()
         // A canary: what it reaches, by target and path, a reading per target, and what it watches ticked.
         await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Machines'}).click()
         await page.getByRole('searchbox', {name: 'Search by name'}).fill('c1')
@@ -103,6 +114,17 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(page.getByRole('region', {name: 'family'}).getByText('203.0.113.1')).toBeVisible()
         await page.getByRole('tab', {name: /^Devices/}).click()
         await expect(tablet.getByText('family')).toBeVisible()
+
+        // A live device renamed keeps its id: one row, renamed, saying what it was.
+        await tablet.getByRole('button', {name: 'Actions for tablet'}).click()
+        await page.getByRole('menuitem', {name: 'Rename'}).click()
+        await page.getByLabel('New name for tablet').fill('pad')
+        await page.getByLabel('New name for tablet').press('Enter')
+        const pad = page.getByRole('row', {name: /pad/})
+        await expect(pad).toHaveCount(1)
+        await expect(pad.getByText('Renamed')).toBeVisible()
+        await expect(pad.getByText('was tablet')).toBeVisible()
+        await expect(page.getByText('Revoked')).toHaveCount(0)
         expect(refused).toEqual([])
     } finally {
         await service.dispose()
