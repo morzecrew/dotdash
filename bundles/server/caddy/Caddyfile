@@ -27,6 +27,11 @@
 
 {
 	admin off
+	# Stopped, Caddy closes what is still open after 2 s and exits: a live
+	# XHTTP stream through it would otherwise hold it until Docker kills it,
+	# 10 s later, and no new tunnel connects meanwhile. Nothing reloads it
+	# (admin off), so the limit applies only to a stop.
+	grace_period 2s
 	# Errors only, and never the request they concern: its URI carries the
 	# XHTTP path, a secret, and its headers and address identify the client.
 	# No access log either.

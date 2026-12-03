@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A backup, the one before an update included, no longer stops a server's Caddy, a relay's Xray or own-site Caddy, a canary's probe or a client's proxy: no new tunnel connected while it ran. An update's restart of Caddy follows Xray within a second, not five.
 
+- A server's or relay's Caddy, stopped by an update, exits within about 2 s, not the 10 s an open XHTTP stream through it held it: new tunnels connect again that much sooner.
+
 - The manager bundle with `front=external` no longer requires its `https_port` free, which your own front holds: an apply with the manager stopped refused it as taken.
 
 - A machine's history in the manager mixed every canary's readings, so a canary near it and one far averaged into one latency. It shows one canary's at a time now, with a choice where two or more watch it.
