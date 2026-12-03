@@ -164,6 +164,12 @@ health:
     # judges each from the facts.
     - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m}
 
+backup:
+  volumes:
+    # The probe's readings, in memory and refilled every round: copied live,
+    # so a backup never stops the probe.
+    probe: {consistency: hot}
+
 retention:
   releases: 3
   backups: 3

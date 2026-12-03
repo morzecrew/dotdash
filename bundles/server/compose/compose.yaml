@@ -63,6 +63,9 @@ services:
       timeout: 15s
       retries: 3
       start_period: 20s
+      # Every second while it starts (Docker's default is 5 s), so Caddy,
+      # which waits for it and is REALITY's target, follows within a second.
+      start_interval: 1s
 
   # The one container with a route out (gate.json.tmpl): the public port in to
   # Xray, and Xray's way out to the upstream, whose credentials only it holds.
@@ -133,6 +136,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+      # So an update's wait for it ends within a second of its start.
+      start_interval: 1s
 
   caddy:
     <<: *hardened

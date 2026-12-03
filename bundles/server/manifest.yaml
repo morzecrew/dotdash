@@ -525,6 +525,12 @@ backup:
   volumes:
     # Caddy's ACME account and certificates: written whole, safe to copy live.
     caddy_data: {consistency: hot}
+    # In memory and written at every start: copied live, so a backup stops
+    # nothing (cold, it would stop Caddy, REALITY's target, and with it every
+    # new tunnel), and a restore puts back nothing a restart would keep.
+    subscriptions: {consistency: hot}
+    exit: {consistency: hot}
+    observatory: {consistency: hot}
 
 retention:
   releases: 3

@@ -184,6 +184,13 @@ health:
     # Under the tun profile, the kill switch's rules are in place.
     - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s}
 
+backup:
+  volumes:
+    # The subscription cache and geodata: each written to a temporary file
+    # beside it and renamed over it, so a live copy is a whole one, and a
+    # backup never stops the device's proxy.
+    home: {consistency: hot}
+
 retention:
   releases: 3
   backups: 3
