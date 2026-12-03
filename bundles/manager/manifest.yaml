@@ -52,10 +52,11 @@ requirements:
     compose: ">=2.35.0"
   memory: 1GiB
   disk: 1GiB
-  # The front's, under a domain alone: an entry that renders empty requires
-  # nothing.
+  # The bundle's own front's, under a domain alone: an entry that renders
+  # empty requires nothing. front=external's port is held by the operator's
+  # front, which a check of it would report as taken.
   ports:
-    - '{{ if .Parameters.domain }}{{ .Parameters.https_port }}{{ end }}'
+    - '{{ if and .Parameters.domain (eq .Parameters.front "caddy") }}{{ .Parameters.https_port }}{{ end }}'
 
 parameters:
   # Without services: a change takes `morzer apply`, which starts or removes
