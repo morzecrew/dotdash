@@ -8,7 +8,7 @@ import {Dot} from '@/shared/ui/status'
 import {en} from '@/shared/i18n/en'
 
 import type {Machine} from './api'
-import {CERT_WARN, documentLine, healthWord, pathTone, verdict} from './health'
+import {CERT_WARN, documentLine, healthWord, verdict} from './health'
 
 const t = en.machines
 
@@ -149,57 +149,5 @@ export function BurntFor({machine}: {machine: Machine}) {
     ))
 }
 
-/** The canaries' word per path, as chips (`reality ok`, `xhttp off`), BURNT, or burnt for some pools, before them all. */
-export function PathChips({machine}: {machine: Machine}) {
-    const paths = Object.entries(machine.paths ?? {})
-    return (
-        <span className='flex flex-wrap gap-1'>
-            {machine.burnt && (
-                <Badge
-                    variant='solid'
-                    tone='danger'
-                >
-                    {t.burnt}
-                </Badge>
-            )}
-            <BurntFor machine={machine} />
-            {paths.map(([path, state]) => (
-                <Badge
-                    key={path}
-                    variant='soft'
-                    tone={pathTone(state)}
-                    className='font-mono text-[11px]'
-                >
-                    {path} {state}
-                </Badge>
-            ))}
-        </span>
-    )
-}
-
 const LINK_TONE: Record<string, Tone> = {live: 'success', down: 'danger', refused: 'danger', starting: 'info'}
 export const linkTone = (state: string): Tone | undefined => LINK_TONE[state]
-
-/** Label and value pairs, read: a machine's page is made of them. */
-export function Fields({children, wide}: {children: ReactNode; wide?: boolean}) {
-    return (
-        <dl
-            className={`grid grid-cols-[9.5rem_1fr] content-start gap-x-4 gap-y-2.5 text-sm ${wide ? 'lg:grid-cols-[9.5rem_1fr_9.5rem_1fr] lg:gap-x-8' : ''}`}
-        >
-            {children}
-        </dl>
-    )
-}
-
-/** A label and its value; a value of nothing (null, false, '') shows a dash. */
-export function Row({label, children}: {label: string; children?: ReactNode}) {
-    const empty = children == null || children === false || children === ''
-    return (
-        <>
-            <dt className='text-(--mz-text-dim)'>{label}</dt>
-            <dd className='min-w-0 break-words'>
-                {empty ? <span className='text-(--mz-text-muted)'>{t.none}</span> : children}
-            </dd>
-        </>
-    )
-}

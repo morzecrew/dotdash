@@ -174,6 +174,12 @@ def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
         s = c.get("/api/history", params={"machine": "r1", "canary": "c2"}).json()["series"]
         assert s["path/reality"][0]["mean"] == 0 and "path/reality/ms" not in s and "cdn/c.example.net" not in s
         assert "leg/a/s.example.net" in s and "fresh" in s, "its own series stay, which no canary reads"
+        # A canary's page: its own readings, by the target each is of.
+        s = c.get("/api/history", params={"machine": "c1"}).json()["series"]
+        assert set(s) == {"path/r1@a/reality", "path/r1@a/reality/ms", "cdn/r1@a/c.example.net",
+                          "path/r10@a/reality"}
+        assert c.get("/api/history", params={"machine": "c2", "group": "a"}).json()["series"] == {}
+        assert set(c.get("/api/history", params={"machine": "c2"}).json()["series"]) == {"path/r1@b/reality"}
         s = c.get("/api/history", params={"machine": "a1", "span": 7 * DAY}).json()
         assert s["step"] == HOUR and set(s["series"]) == {"upstream/upstream-0", "upstream/upstream-0/ms", "fresh"}
         for bad in ({"machine": "R1;"}, {"machine": "r1", "group": "A"}, {"machine": "r1", "canary": "C;"},

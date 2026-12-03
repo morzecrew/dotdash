@@ -2,35 +2,36 @@ import {
     ChartContainer,
     ChartLegendContent,
     ChartTooltipContent,
-    Label,
-    Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
     ToggleGroup,
     ToggleGroupItem,
     useMorzeTheme,
     type ChartConfig,
 } from '@morze/ui'
 import {useQuery} from '@tanstack/react-query'
-import {
-    useId,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type CSSProperties,
-    type KeyboardEvent,
-    type PointerEvent,
-} from 'react'
+import {useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent} from 'react'
 
 import {errorText} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {MetricCard} from '@/shared/ui/MetricCard'
 
 import type {Machine} from './api'
-import {chart, coarser, historyQuery, nearest, niceMax, SHARE_STEP, type Chart, type Span, type Stat} from './history'
+import {
+    cards,
+    chart,
+    coarser,
+    halves,
+    historyQuery,
+    nearest,
+    niceMax,
+    pick,
+    SHARE_STEP,
+    targetCards,
+    type Card,
+    type Chart,
+    type History,
+    type Span,
+    type Stat,
+} from './history'
 
 const t = en.machines.history
 
@@ -48,140 +49,241 @@ const PALETTE = [
 const PLOT = {top: 8, right: 12, bottom: 22, left: 44, height: 168}
 
 type Unit = '%' | 'ms'
+/** A card's family: a server's or relay's paths, upstreams and legs; a canary's targets. */
+type Family = 'path' | 'upstream' | 'leg' | 'target'
+type Group = {family: Family; title: string; cards: Card[] | null; empty: string}
 
 /**
- * A server's or relay's history: its paths as one of its canaries found them (a canary near it and one far read
- * different latencies), a server's upstream lines, a relay's legs.
+ * Trends, where the overview is now: a card per path (as one canary read them: a canary near and one far read
+ * different latencies), upstream line or leg, or on a canary's page per target, each with its latest value, its
+ * change since the span before and its trend; a card picked is drawn in the chart under them.
  */
 export function MachineHistory({machine: m}: {machine: Machine}) {
     const [span, setSpan] = useState<Span>('day')
     const [stat, setStat] = useState<Stat>('p50')
-    const [table, setTable] = useState(false)
+    const [measure, setMeasure] = useState<Unit>('ms')
     const [picked, setPicked] = useState<string | null>(null)
-    const tableId = useId()
-    const watchers = m.watched_by ?? []
+    const [focus, setFocus] = useState<{family: Family; id: string} | null>(null)
+    const own = m.kind === 'canary'
+    const watchers = own ? [] : (m.watched_by ?? [])
     const canary = picked && watchers.includes(picked) ? picked : watchers[0]
     const q = useQuery(historyQuery(m.name, span, canary))
-    const h = q.data
-    // Shares by the hour or more; latencies at the history's own step.
-    const shares = h && coarser(h, SHARE_STEP[span])
-    const charts: {title: string; unit: Unit; data: Chart | null; empty?: string}[] = [
-        {
-            title: t.charts.paths,
-            unit: '%',
-            data: shares ? chart(shares, ['path', 'cdn']) : null,
-            empty: watchers.length ? undefined : t.unwatched,
-        },
-        {
-            title: t.charts.pathsMs,
-            unit: 'ms',
-            data: h ? chart(h, ['path'], stat) : null,
-            empty: watchers.length ? undefined : t.unwatched,
-        },
-        ...(m.kind === 'server'
-            ? [
-                  {title: t.charts.upstreams, unit: '%' as Unit, data: shares ? chart(shares, ['upstream']) : null},
-                  {title: t.charts.upstreamsMs, unit: 'ms' as Unit, data: h ? chart(h, ['upstream'], stat) : null},
-              ]
-            : []),
-        ...(m.kind === 'relay'
-            ? [{title: t.charts.legs, unit: 'ms' as Unit, data: h ? chart(h, ['leg'], stat) : null}]
-            : []),
-    ]
+    const parts = q.data && halves(q.data, span)
+    const cur = parts?.current
+    // Trends by the hour or more: canaries read about hourly, and a reading alone in its step reads as noise.
+    const trend = cur && coarser(cur, SHARE_STEP[span])
+    const of = (family: Exclude<Family, 'target'>) =>
+        parts && trend ? cards(parts.current, parts.previous, family, stat, trend) : null
+    const groups: Group[] = own
+        ? [
+              {
+                  family: 'target',
+                  title: t.groups.target,
+                  cards: parts && trend ? targetCards(parts.current, parts.previous, trend) : null,
+                  empty: t.none,
+              },
+          ]
+        : [
+              {family: 'path', title: t.groups.path, cards: of('path'), empty: watchers.length ? t.none : t.unwatched},
+              ...(m.kind === 'server'
+                  ? [{family: 'upstream' as const, title: t.groups.upstream, cards: of('upstream'), empty: t.none}]
+                  : []),
+              ...(m.kind === 'relay'
+                  ? [{family: 'leg' as const, title: t.groups.leg, cards: of('leg'), empty: t.none}]
+                  : []),
+          ]
+    const first = groups.find((g) => g.cards?.length)
+    const shown =
+        (focus && groups.find((g) => g.family === focus.family)?.cards?.some((c) => c.id === focus.id) && focus) ||
+        (first?.cards?.[0] && {family: first.family, id: first.cards[0].id}) ||
+        null
     return (
-        <>
+        <div className='flex flex-col gap-6'>
             <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
-                <ToggleGroup
-                    type='single'
-                    appearance='segmented'
-                    size='sm'
-                    aria-label={t.span}
+                <Choice
+                    label={t.span}
                     value={span}
-                    onValueChange={(v) => v && setSpan(v as Span)}
-                >
-                    <ToggleGroupItem value='day'>{t.spans.day}</ToggleGroupItem>
-                    <ToggleGroupItem value='week'>{t.spans.week}</ToggleGroupItem>
-                </ToggleGroup>
-                <ToggleGroup
-                    type='single'
-                    appearance='segmented'
-                    size='sm'
-                    aria-label={t.stat}
+                    options={(['day', 'week'] as const).map((s) => [s, t.spans[s]])}
+                    onChange={setSpan}
+                />
+                <Choice
+                    label={t.stat}
                     value={stat}
-                    onValueChange={(v) => v && setStat(v as Stat)}
-                >
-                    {(['p50', 'p90', 'max'] as const).map((s) => (
-                        <ToggleGroupItem
-                            key={s}
-                            value={s}
-                        >
-                            {t.stats[s]}
-                        </ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
-                {watchers.length > 1 && (
-                    <ToggleGroup
-                        type='single'
-                        appearance='segmented'
-                        size='sm'
-                        aria-label={t.canary}
+                    options={(['p50', 'p90', 'max'] as const).map((s) => [s, t.stats[s]])}
+                    onChange={setStat}
+                />
+                {watchers.length > 1 && canary && (
+                    <Choice
+                        label={t.canary}
                         value={canary}
-                        onValueChange={(v) => v && setPicked(v)}
-                    >
-                        {watchers.map((c) => (
-                            <ToggleGroupItem
-                                key={c}
-                                value={c}
-                            >
-                                {c}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                )}
-                <span className='flex items-center gap-2'>
-                    <Switch
-                        id={tableId}
-                        checked={table}
-                        onCheckedChange={setTable}
+                        options={watchers.map((c) => [c, c])}
+                        onChange={setPicked}
                     />
-                    <Label htmlFor={tableId}>{t.table}</Label>
-                </span>
+                )}
             </div>
-            {q.isError && !h ? (
+            {q.isError && !q.data ? (
                 <p className='text-sm text-(--mz-danger-text)'>{errorText(q.error)}</p>
             ) : (
                 <div
-                    className='grid gap-6 transition-opacity lg:grid-cols-2'
+                    className='flex flex-col gap-6 transition-opacity'
                     style={{opacity: q.isPlaceholderData ? 0.5 : 1}}
                 >
-                    {charts.map((c) => (
-                        <figure
-                            key={c.title}
-                            className='flex min-w-0 flex-col gap-2'
+                    {groups.map((g) => (
+                        <section
+                            key={g.family}
+                            aria-label={g.title}
+                            className='flex flex-col gap-3'
                         >
-                            <figcaption className='text-sm font-medium'>{c.title}</figcaption>
-                            {!c.data ? (
-                                <Placeholder text={t.loading} />
-                            ) : !c.data.lines.length ? (
-                                <Placeholder text={c.empty ?? t.none} />
-                            ) : table ? (
-                                <ChartTable
-                                    data={c.data}
-                                    unit={c.unit}
-                                />
+                            <h3 className='text-sm font-medium'>{g.title}</h3>
+                            {!g.cards ? (
+                                <p className='text-sm text-(--mz-text-dim)'>{t.loading}</p>
+                            ) : !g.cards.length ? (
+                                <p className='text-sm text-(--mz-text-dim)'>{g.empty}</p>
                             ) : (
-                                <LineChart
-                                    title={c.title}
-                                    data={c.data}
-                                    unit={c.unit}
-                                    week={span === 'week'}
-                                />
+                                <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
+                                    {g.cards.map((c) => (
+                                        <TrendCard
+                                            key={c.id}
+                                            card={c}
+                                            family={g.family}
+                                            span={span}
+                                            selected={shown?.family === g.family && shown.id === c.id}
+                                            onClick={() => setFocus({family: g.family, id: c.id})}
+                                        />
+                                    ))}
+                                </div>
                             )}
-                        </figure>
+                        </section>
                     ))}
+                    {cur && shown && (
+                        <Focus
+                            history={cur}
+                            focus={shown}
+                            span={span}
+                            stat={stat}
+                            measure={measure}
+                            onMeasure={setMeasure}
+                        />
+                    )}
                 </div>
             )}
-        </>
+        </div>
+    )
+}
+
+function Choice<T extends string>({
+    label,
+    value,
+    options,
+    onChange,
+}: {
+    label: string
+    value: T
+    options: (readonly [T, string])[]
+    onChange: (v: T) => void
+}) {
+    return (
+        <ToggleGroup
+            type='single'
+            appearance='segmented'
+            size='sm'
+            aria-label={label}
+            value={value}
+            onValueChange={(v) => v && onChange(v as T)}
+        >
+            {options.map(([v, text]) => (
+                <ToggleGroupItem
+                    key={v}
+                    value={v}
+                >
+                    {text}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
+    )
+}
+
+function TrendCard({
+    card: c,
+    family,
+    span,
+    selected,
+    onClick,
+}: {
+    card: Card
+    family: Family
+    span: Span
+    selected: boolean
+    onClick: () => void
+}) {
+    const target = family === 'target'
+    return (
+        <MetricCard
+            title={c.id}
+            value={c.latest ?? en.common.none}
+            unit={c.latest === null ? undefined : target ? '%' : 'ms'}
+            delta={c.delta}
+            higherIsBetter={target}
+            sub={c.share !== null && !target ? t.share[family](c.share) : undefined}
+            series={c.trend}
+            seriesLabel={t.trend(c.id, t.spans[span])}
+            selected={selected}
+            onClick={onClick}
+        />
+    )
+}
+
+/** The card picked, drawn: its family's lines, the card's own in front; a canary's target, each of its paths. */
+function Focus({
+    history: h,
+    focus,
+    span,
+    stat,
+    measure,
+    onMeasure,
+}: {
+    history: History
+    focus: {family: Family; id: string}
+    span: Span
+    stat: Stat
+    measure: Unit
+    onMeasure: (u: Unit) => void
+}) {
+    const target = focus.family === 'target'
+    const base = target ? pick(h, focus.id) : h
+    const family = target ? 'path' : focus.family
+    const latency = chart(base, [family], stat)
+    // Nothing went through with a time, a path blocked all span: what went up shows instead.
+    const unit = measure === 'ms' && latency.lines.length ? 'ms' : '%'
+    const data =
+        unit === 'ms' ? latency : chart(coarser(base, SHARE_STEP[span]), family === 'path' ? ['path', 'cdn'] : [family])
+    const title = target ? focus.id : t.charts[unit === 'ms' ? 'ms' : 'up'][family]
+    return (
+        <figure className='flex min-w-0 flex-col gap-2'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+                <figcaption className='text-sm font-medium'>{title}</figcaption>
+                <Choice
+                    label={t.measure}
+                    value={unit}
+                    options={[
+                        ['ms', t.measures.ms],
+                        ['%', t.measures.up],
+                    ]}
+                    onChange={onMeasure}
+                />
+            </div>
+            {data.lines.length ? (
+                <LineChart
+                    title={title}
+                    data={data}
+                    unit={unit}
+                    week={span === 'week'}
+                    focus={target ? undefined : focus.id}
+                />
+            ) : (
+                <Placeholder text={t.none} />
+            )}
+        </figure>
     )
 }
 
@@ -231,8 +333,23 @@ function useWidth() {
     return [ref, width] as const
 }
 
-/** Lines over time on one axis, with a crosshair and a tooltip of every line at the step under the pointer or keys. */
-function LineChart({title, data, unit, week}: {title: string; data: Chart; unit: Unit; week: boolean}) {
+/**
+ * Lines over time on one axis, with a crosshair and a tooltip of every line at the step under the pointer or keys;
+ * with focus, that line in front and the rest faded.
+ */
+function LineChart({
+    title,
+    data,
+    unit,
+    week,
+    focus,
+}: {
+    title: string
+    data: Chart
+    unit: Unit
+    week: boolean
+    focus?: string
+}) {
     const [ref, width] = useWidth()
     const [at, setAt] = useState<number | null>(null)
     const {resolvedTheme} = useMorzeTheme()
@@ -323,7 +440,7 @@ function LineChart({title, data, unit, week}: {title: string; data: Chart; unit:
                                 stroke='var(--mz-border-strong)'
                             />
                         )}
-                        {lines.map((l) =>
+                        {[...lines.filter((l) => l.id !== focus), ...lines.filter((l) => l.id === focus)].map((l) =>
                             l.runs.map((run, k) => {
                                 const dot = run.length === 1 ? run[0] : undefined
                                 return dot ? (
@@ -342,7 +459,8 @@ function LineChart({title, data, unit, week}: {title: string; data: Chart; unit:
                                         d={run.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)},${y(v)}`).join('')}
                                         fill='none'
                                         stroke={`var(--color-s${l.slot})`}
-                                        strokeWidth={2}
+                                        strokeOpacity={focus && l.id !== focus ? 0.35 : 1}
+                                        strokeWidth={l.id === focus ? 2.5 : 2}
                                         strokeLinejoin='round'
                                         strokeLinecap='round'
                                     />
@@ -385,49 +503,5 @@ function LineChart({title, data, unit, week}: {title: string; data: Chart; unit:
             </div>
             {lines.length > 1 && <ChartLegendContent payload={lines.map((l) => ({dataKey: `s${l.slot}`}))} />}
         </ChartContainer>
-    )
-}
-
-/** The chart's twin: each step with anything read, newest first. */
-function ChartTable({data, unit}: {data: Chart; unit: Unit}) {
-    const rows = data.times.map((at, i) => ({at, i})).filter(({i}) => data.lines.some((l) => l.values[i] !== null))
-    return (
-        <div
-            className='overflow-auto'
-            style={{maxHeight: PLOT.top + PLOT.height + PLOT.bottom + 40}}
-        >
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>{t.time}</TableHead>
-                        {data.lines.map((l) => (
-                            <TableHead
-                                key={l.id}
-                                numeric
-                                className='font-mono text-xs'
-                            >
-                                {l.id}
-                            </TableHead>
-                        ))}
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {rows.reverse().map(({at, i}) => (
-                        <TableRow key={at}>
-                            <TableCell className='text-xs whitespace-nowrap'>{stamp(at)}</TableCell>
-                            {data.lines.map((l) => (
-                                <TableCell
-                                    key={l.id}
-                                    numeric
-                                    className='text-xs tabular-nums'
-                                >
-                                    {show(l.values[i] ?? null, unit)}
-                                </TableCell>
-                            ))}
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </div>
     )
 }

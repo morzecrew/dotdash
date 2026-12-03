@@ -1,0 +1,99 @@
+import {describe, expect, it} from 'vitest'
+
+import type {Machine, Reading, Settings} from './api'
+import {changedParts} from './MachineForm'
+import {sentence} from './MachinePage'
+import {cell, pathsOf, readingsOf} from './Overview'
+
+const base: Machine = {
+    name: 'a1',
+    kind: 'server',
+    settings: {kind: 'server'},
+    own_credentials: false,
+    groups: ['a'],
+    live: true,
+    joined: true,
+    health: '5/5 up',
+    down: false,
+    document: 'applied 4',
+    document_state: 'ok',
+}
+const reading: Reading = {
+    paths: {xhttp: true, reality: false, hysteria2: true, mkcp: true},
+    latency_ms: {xhttp: 80, hysteria2: 60},
+    stalled: {hysteria2: 16_384},
+    stalled_up: ['mkcp'],
+}
+const canary = (name: string, readings: Record<string, Reading>): Machine => ({
+    ...base,
+    name,
+    kind: 'canary',
+    settings: {kind: 'canary', watches: []},
+    readings,
+})
+const relay = {name: 'r1', facts: true, via: [], via_link: 'reality', spare: false, standby: false, burnt: false}
+
+describe('readings', () => {
+    it('takes each canary’s readings of a machine, in each group, and no other machine’s', () => {
+        const all = [
+            base,
+            canary('c1', {'a1@a': reading, 'a10@a': reading}),
+            canary('c2', {'a1@b': reading, 'r1@a': reading}),
+        ]
+        expect(readingsOf(base, all).map((r) => [r.canary, r.target])).toEqual([
+            ['c1', 'a1@a'],
+            ['c2', 'a1@b'],
+        ])
+    })
+
+    it('reads each path as through with its time, blocked, frozen, or not read', () => {
+        expect(cell(reading, 'xhttp')).toEqual({state: 'through', ms: 80})
+        expect(cell(reading, 'reality')).toEqual({state: 'blocked'})
+        expect(cell(reading, 'hysteria2')).toEqual({state: 'frozen', ms: 60, note: 'frozen after 16 KB'})
+        expect(cell(reading, 'mkcp')).toEqual({state: 'frozen', ms: undefined, note: 'frozen on upload'})
+        expect(cell(reading, 'cdn')).toEqual({state: 'none'})
+    })
+
+    it('lists every path read, in the order devices try them', () => {
+        expect(pathsOf([reading, {paths: {'xhttp-reality': true}}])).toEqual([
+            'reality',
+            'xhttp',
+            'xhttp-reality',
+            'mkcp',
+            'hysteria2',
+        ])
+    })
+})
+
+describe('changedParts', () => {
+    it('marks the tabs whose settings differ, and the credential tab once one is typed', () => {
+        const before: Settings = {kind: 'relay', groups: ['a'], via: [], release: null}
+        expect([...changedParts(before, null, '')]).toEqual([])
+        expect([...changedParts(before, {...before, groups: ['a']}, '')]).toEqual([])
+        expect([...changedParts(before, {...before, via: ['r2'], release: 'hold'}, 'doc')].sort()).toEqual([
+            'credential',
+            'links',
+            'release',
+        ])
+        expect([...changedParts(before, {...before, spare: true}, '')]).toEqual(['general'])
+    })
+})
+
+describe('sentence', () => {
+    it('says what a machine does, from its facts', () => {
+        const server = {
+            ...base,
+            server: {name: 'a1', group: 'a', facts: true, burnt: false, serves: ['reality', 'xhttp']},
+            traffic: {devices: 1, at: 0},
+        }
+        const all = [
+            server,
+            {...base, name: 'r1', kind: 'relay', relay: {...relay, links: [{group: 'a', state: 'live'}]}},
+        ]
+        expect(sentence(server, all)).toBe('Serves 2 transports through 1 relay to 1 device.')
+        expect(sentence({...server, joined: false}, all)).toBe('Not joined yet: Install makes its ticket.')
+        const r = all[1] as Machine
+        expect(sentence(r, all)).toBe('Carries a.')
+        expect(sentence(canary('c1', {}), all)).toBe('Watches 0 machines.')
+    })
+})
