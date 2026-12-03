@@ -4892,6 +4892,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A backup, the one before an update included, no longer stops a server's Caddy, a relay's Xray or own-site Caddy, a canary's probe or a client's proxy: no new tunnel connected while it ran. An update's restart of Caddy follows Xray within a second, not five.</p>
+</li>
+<li>
 <p>The manager bundle with <code>front=external</code> no longer requires its <code>https_port</code> free, which your own front holds: an apply with the manager stopped refused it as taken.</p>
 </li>
 <li>
