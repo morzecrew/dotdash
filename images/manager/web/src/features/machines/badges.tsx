@@ -3,28 +3,17 @@ import {CircleAlert, CircleCheck, CircleDashed, Clock} from 'lucide-react'
 import type {ReactNode} from 'react'
 
 import {ago} from '@/shared/format'
+import {Dot} from '@/shared/ui/status'
 
 import {en} from '@/shared/i18n/en'
 
 import type {Machine} from './api'
-import {CERT_WARN, documentLine, healthWord, pathTone, verdict, type Verdict} from './health'
+import {CERT_WARN, documentLine, healthWord, pathTone, verdict} from './health'
 
 const t = en.machines
 
-const DOT: Record<Verdict, string> = {
-    ok: 'bg-(--mz-success) ring-3 ring-(--mz-success)/25',
-    warn: 'bg-(--mz-warning) ring-3 ring-(--mz-warning)/25',
-    bad: 'bg-(--mz-danger) ring-3 ring-(--mz-danger)/25',
-    idle: 'bg-(--mz-text-muted)',
-}
-
 export function StatusDot({machine}: {machine: Machine}) {
-    return (
-        <span
-            aria-hidden
-            className={`inline-block size-2 shrink-0 rounded-full ${DOT[verdict(machine)]}`}
-        />
-    )
+    return <Dot tone={verdict(machine)} />
 }
 
 /** The text colour of each tone, for words that carry one without a badge. */
