@@ -49,13 +49,18 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
 
         await page.getByRole('link', {name: 'Apply'}).click()
         await expect(page.getByText('First document')).toHaveCount(4)
-        await expect(page.getByRole('cell', {name: 'vless_clients'}).first()).toBeVisible()
+        await page.getByRole('button', {name: 'Expand all'}).click()
+        await expect(page.getByText('vless_clients').first()).toBeVisible()
         await page.getByRole('button', {name: 'Publish'}).click()
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
-        // Each machine picks it up within its sync interval: waiting until its row says it applied it.
-        await expect(page.getByText('Picked up by 0 of 4')).toBeVisible()
-        await expect(page.getByText('waiting for a1 to pick it up')).toBeVisible()
-        await expect(page.getByText('document 101')).toBeVisible()
+        // Each machine picks it up within its sync interval: waiting until its row says it applied it. The rollout
+        // comes from the deployment log, so it is there again after a reload.
+        const rollout = page.getByRole('region', {name: /^Rolling out revision/})
+        await expect(rollout.getByText('0 of 4 picked up')).toBeVisible()
+        await expect(rollout.getByText(/^waiting · /).first()).toBeVisible()
+        await expect(rollout.getByText('document 101')).toBeVisible()
+        await page.reload()
+        await expect(rollout.getByText('0 of 4 picked up')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Nothing to publish'})).toBeDisabled()
 
         await page.getByRole('link', {name: 'Devices'}).click()

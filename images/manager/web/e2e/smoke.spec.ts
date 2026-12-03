@@ -117,7 +117,8 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         // No machines and no authority before phase 4: Apply shows the draft and why Publish waits.
         await page.getByRole('link', {name: 'Apply'}).click()
         await expect(page.getByText('The draft differs from live')).toBeVisible()
-        await expect(page.getByText('no bucket and authority yet')).toBeVisible()
+        const before = page.getByRole('region', {name: 'Before Publish'})
+        await expect(before.getByText('Set them up first')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Publish'})).toBeDisabled()
         expect(refused).toEqual([])
     } finally {
