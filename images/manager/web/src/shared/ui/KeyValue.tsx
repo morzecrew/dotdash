@@ -3,29 +3,21 @@ import type {ReactNode} from 'react'
 
 import {en} from '@/shared/i18n/en'
 
-/** Dense label and value pairs, for a facts rail or an inspector. */
+// Legacy: the 0.26 key-value API on the kit's classes, so the pages not yet redone keep compiling. Page agents move to
+// KeyValueList.tsx, which shows only the facts it is given, and delete this file with its last import.
+
+/** @deprecated KeyValueList.tsx's KeyValueList. */
 export function KeyValueList({children, className}: {children: ReactNode; className?: string}) {
-    return (
-        <dl
-            className={cn(
-                'grid grid-cols-[minmax(6rem,max-content)_1fr] content-start gap-x-4 gap-y-2 text-sm',
-                className,
-            )}
-        >
-            {children}
-        </dl>
-    )
+    return <dl className={cn('k-kv', className)}>{children}</dl>
 }
 
-/** A label and its value; a value of nothing (null, false, '') shows a dash. */
+/** @deprecated KeyValueList.tsx's KeyValueList: leave a default out rather than show a dash. */
 export function KeyValue({label, children}: {label: ReactNode; children?: ReactNode}) {
     const empty = children == null || children === false || children === ''
     return (
         <>
-            <dt className='pt-px text-xs leading-5 text-(--mz-text-dim)'>{label}</dt>
-            <dd className='min-w-0 break-words'>
-                {empty ? <span className='text-(--mz-text-muted)'>{en.common.none}</span> : children}
-            </dd>
+            <dt>{label}</dt>
+            <dd className='break-words'>{empty ? <span className='k-muted'>{en.common.none}</span> : children}</dd>
         </>
     )
 }

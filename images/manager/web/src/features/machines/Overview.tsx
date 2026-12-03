@@ -155,7 +155,7 @@ export function ServerOverview({machine: m, all}: {machine: Machine; all: Machin
                                     <MetricCard
                                         key={tag}
                                         title={tag}
-                                        state={u.alive ? 'ok' : 'bad'}
+                                        tone={u.alive ? undefined : 'bad'}
                                         value={u.alive ? (u.delay_ms ?? o.up) : t.down}
                                         unit={u.alive && u.delay_ms != null ? 'ms' : undefined}
                                     />
@@ -322,7 +322,7 @@ function PathsNow({machine: m, all, className}: {machine: Machine; all: Machine[
                                     <MetricCard
                                         key={p}
                                         title={p}
-                                        state={CELL_TONE[c.state]}
+                                        tone={c.state === 'blocked' ? 'bad' : c.state === 'frozen' ? 'warn' : undefined}
                                         value={
                                             c.ms ??
                                             (c.state === 'blocked'
@@ -332,7 +332,7 @@ function PathsNow({machine: m, all, className}: {machine: Machine; all: Machine[
                                                   : t.through)
                                         }
                                         unit={c.ms != null ? 'ms' : undefined}
-                                        sub={c.note}
+                                        foot={c.note}
                                     />
                                 )
                             })}

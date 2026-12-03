@@ -1,128 +1,142 @@
-import {cn, InfoTip} from '@morze/ui'
+import {cn} from '@morze/ui'
+import {CircleX, Maximize2, TriangleAlert} from 'lucide-react'
 import type {ReactNode} from 'react'
 
-import {Sparkline} from './Sparkline'
-import {Dot, type StatusTone} from './status'
+import {en} from '@/shared/i18n/en'
+import {useSlowMs} from '@/shared/slow'
 
-/**
- * A change since the previous span, signed with a real minus: "+4 ms", "−3 ms", "±0 ms". Its tone says whether it
- * went the good way, lower being better unless `higherIsBetter`: a latency up is a warning, a share up is good.
- */
-export function formatDelta(delta: number, unit = '', higherIsBetter = false): {text: string; tone: StatusTone} {
+import {Skeleton} from './EmptyState'
+import {Sparkline} from './Sparkline'
+
+/** A change since the previous span, signed with a real minus: "+4 ms", "−3 ms", "±0". */
+export function formatDelta(delta: number, unit = ''): string {
     const n = Math.round(delta * 10) / 10
     const suffix = unit ? ` ${unit}` : ''
-    if (n === 0) return {text: `±0${suffix}`, tone: 'idle'}
-    const better = higherIsBetter ? n > 0 : n < 0
-    return {text: `${n > 0 ? '+' : '−'}${Math.abs(n)}${suffix}`, tone: better ? 'ok' : 'warn'}
+    if (n === 0) return `±0${suffix}`
+    return `${n > 0 ? '+' : '−'}${Math.abs(n)}${suffix}`
 }
 
-const DELTA_TEXT: Record<StatusTone, string> = {
-    ok: 'text-(--mz-success-text)',
-    warn: 'text-(--mz-warning-text)',
-    bad: 'text-(--mz-danger-text)',
-    info: 'text-(--mz-info-text)',
-    idle: 'text-(--mz-text-muted)',
-}
+/** Under this many known points a card says it is collecting, rather than drawing a lone dot. */
+const TREND_FROM = 3
 
 type Props = {
     title: ReactNode
     /** The latest value; a dash when there is none. */
     value: ReactNode
     unit?: string
-    /** The change since the previous span, in `unit`. */
+    /** The change since the previous span, in `deltaUnit` (else `unit`). Muted unless the card is warn or bad. */
     delta?: number | null
-    higherIsBetter?: boolean
-    /** A dot before the title. */
-    state?: StatusTone
-    /** The trend behind the value, oldest first; null where nothing was read. */
+    deltaUnit?: string
+    /** The trend behind the value, oldest first; null where nothing was read. Without, a figure alone. */
     series?: (number | null)[]
     /** What the trend shows, for a screen reader. */
     seriesLabel?: string
-    /** Behind an ⓘ beside the title. */
-    hint?: ReactNode
-    /** A line under the value: "through 99.8 %", "probe-near". */
-    sub?: ReactNode
-    /** Makes the whole card a button, to focus its chart. */
+    /** The foot's left: the span, "24 h · p50". */
+    foot?: ReactNode
+    /** How many readings the trend holds, on the foot's right. */
+    readings?: number
+    tone?: 'warn' | 'bad'
+    /** A latency in ms: the slow line over the trend, and amber past it (unless `tone` says otherwise). */
+    latency?: boolean
+    /** A moment on the trend, 0 to 1 along it: a rename, say. */
+    marker?: {at: number; label?: ReactNode}
+    /** Makes the whole card a button that opens the detail; the caller draws the dialog. */
     onClick?: () => void
-    selected?: boolean
+    loading?: boolean
     className?: string
 }
 
-/** One figure that matters, as it is now: the latest value big, its change and its trend under it. */
+/**
+ * A figure as it is now: the value, its change, its trend and a foot. Clicked, it opens the detail on demand: the
+ * cards are the summary, the chart waits behind them.
+ */
 export function MetricCard({
     title,
     value,
     unit,
     delta,
-    higherIsBetter,
-    state,
+    deltaUnit,
     series,
     seriesLabel,
-    hint,
-    sub,
+    foot,
+    readings,
+    tone,
+    latency,
+    marker,
     onClick,
-    selected,
+    loading,
     className,
 }: Props) {
-    const change = delta == null ? null : formatDelta(delta, unit, higherIsBetter)
-    const body = (
-        <>
-            <span className='flex min-w-0 items-center gap-2 text-xs text-(--mz-text-dim)'>
-                {state && <Dot tone={state} />}
-                <span className='min-w-0 truncate'>{title}</span>
-            </span>
-            <span className='flex items-baseline gap-1.5'>
-                <span className='text-lg leading-6 font-semibold tabular-nums'>{value}</span>
-                {unit && <span className='text-xs text-(--mz-text-dim)'>{unit}</span>}
-                {change && (
-                    <span className={cn('ml-auto text-xs tabular-nums', DELTA_TEXT[change.tone])}>{change.text}</span>
-                )}
-            </span>
-            {sub && <span className='truncate text-xs text-(--mz-text-muted)'>{sub}</span>}
-            {series && (
-                <Sparkline
-                    values={series}
-                    tone={state === 'bad' || state === 'warn' ? state : 'idle'}
-                    area
-                    ariaLabel={seriesLabel ?? (typeof title === 'string' ? title : '')}
-                    className='mt-1'
-                />
-            )}
-        </>
-    )
-    const box = cn(
-        'relative flex min-w-0 flex-col gap-1 rounded-(--mz-radius-lg) border bg-(--mz-surface) px-4 py-3.5 text-left',
-        selected ? 'border-(--mz-primary)' : 'border-(--mz-border)',
-        className,
-    )
-    // The ⓘ sits outside the button: a button inside a button is not allowed, and each takes its own focus.
-    const tip = hint && (
-        <InfoTip
-            size='sm'
-            about={typeof title === 'string' ? title : undefined}
-            className='absolute top-3 right-3'
-        >
-            {hint}
-        </InfoTip>
-    )
-    if (!onClick)
+    const slow = useSlowMs()
+    const known = series?.filter((v): v is number => v != null) ?? []
+    const collecting = !!series && known.length < TREND_FROM
+    const latest = known.at(-1)
+    const shade = tone ?? (latency && latest != null && latest > slow ? 'warn' : undefined)
+    const Box = onClick ? 'button' : 'div'
+    const cls = cn('k-metric', collecting && 'k-metric--collecting', !onClick && 'k-metric--static', className)
+    if (loading)
         return (
-            <div className={box}>
-                {body}
-                {tip}
+            <div className={cn('k-metric k-metric--static', className)}>
+                <Skeleton className='w-24' />
+                <Skeleton className='h-5 w-18' />
+                <Skeleton className='h-8' />
+                <Skeleton className='h-2.5 w-30' />
             </div>
         )
     return (
-        <div className='relative min-w-0'>
-            <button
-                type='button'
-                onClick={onClick}
-                aria-pressed={selected}
-                className={cn(box, 'w-full cursor-pointer hover:bg-(--mz-row-hover)')}
-            >
-                {body}
-            </button>
-            {tip}
-        </div>
+        <Box
+            {...(onClick ? {type: 'button', onClick} : {})}
+            className={cls}
+        >
+            <span className='k-metric__head'>
+                {shade ? (
+                    <span className={cn('k-status', `k-status--${shade}`)}>
+                        {shade === 'bad' ? <CircleX className='k-icon' /> : <TriangleAlert className='k-icon' />}
+                        {title}
+                    </span>
+                ) : (
+                    title
+                )}
+                {onClick && (
+                    <span className='k-metric__open'>
+                        <Maximize2 className='k-icon k-icon--sm' />
+                    </span>
+                )}
+            </span>
+            <span className='k-metric__value'>
+                {value ?? en.common.none}
+                {unit && value != null && <span className='k-unit'>{unit}</span>}
+                {delta != null && !collecting && (
+                    <span className={cn('k-delta', shade && `k-delta--${shade}`)}>
+                        {formatDelta(delta, deltaUnit ?? unit)}
+                    </span>
+                )}
+            </span>
+            {collecting && <span className='k-collecting'>{en.kit.collecting(known.length)}</span>}
+            {series && !collecting && (
+                <span className={cn('k-metric__spark', marker && 'k-metric__spark--marked')}>
+                    <Sparkline
+                        values={series}
+                        tone={shade}
+                        threshold={latency ? slow : undefined}
+                        ariaLabel={seriesLabel ?? (typeof title === 'string' ? title : undefined)}
+                    />
+                    {marker && (
+                        <span
+                            className='k-marker'
+                            style={{left: `${Math.min(1, Math.max(0, marker.at)) * 100}%`}}
+                        >
+                            {marker.label && <span className='k-marker__label'>{marker.label}</span>}
+                        </span>
+                    )}
+                </span>
+            )}
+            {(foot || readings != null || collecting) && (
+                <span className='k-metric__foot'>
+                    <span>{foot}</span>
+                    <span>{collecting ? en.kit.trendAfter : readings != null && en.kit.readings(readings)}</span>
+                </span>
+            )}
+        </Box>
     )
 }

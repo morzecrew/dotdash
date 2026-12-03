@@ -1,20 +1,12 @@
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-    Button,
-    type Tone,
-} from '@morze/ui'
+import type {Tone} from '@morze/ui'
 import {Trash2} from 'lucide-react'
 import type {ReactNode} from 'react'
 
-import {en} from '@/shared/i18n/en'
+import {Button} from './Button'
+import {ConfirmDialog} from './Dialog'
+
+// Legacy: the 0.26 Confirm on the kit's ConfirmDialog, so the pages not yet redone keep compiling. Page agents use
+// Dialog.tsx's ConfirmDialog and delete this file with its last import.
 
 type Props = {
     title: string
@@ -26,37 +18,26 @@ type Props = {
     tone?: Tone
 }
 
-/** An action asked once more before it runs: by default a removal, behind a small danger button. */
+/** @deprecated Dialog.tsx's ConfirmDialog. */
 export function Confirm({title, description, action, onConfirm, trigger, tone = 'danger'}: Props) {
     return (
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                {trigger ?? (
+        <ConfirmDialog
+            title={title}
+            description={description}
+            confirm={action}
+            danger={tone === 'danger'}
+            onConfirm={onConfirm}
+            trigger={
+                trigger ?? (
                     <Button
-                        variant='ghost'
+                        variant='danger'
                         size='sm'
-                        tone='danger'
                     >
-                        <Trash2 />
+                        <Trash2 className='k-icon k-icon--sm' />
                         {action}
                     </Button>
-                )}
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
-                    <AlertDialogDescription>{description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{en.common.cancel}</AlertDialogCancel>
-                    <AlertDialogAction
-                        tone={tone}
-                        onClick={onConfirm}
-                    >
-                        {action}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+                )
+            }
+        />
     )
 }

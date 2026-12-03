@@ -1,13 +1,12 @@
-import {Button} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
 import {LockKeyholeOpen} from 'lucide-react'
 import {useState} from 'react'
 
-import {ApiError} from '@/shared/api/client'
+import {ApiError, errorText} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {AuthCard} from '@/shared/ui/AuthCard'
-import {FormError} from '@/shared/ui/FormError'
+import {Button} from '@/shared/ui/Button'
 import {PassphraseField} from '@/shared/ui/PassphraseField'
 
 import {statusQuery, unlock} from './api'
@@ -40,15 +39,16 @@ export function UnlockPage() {
                     value={passphrase}
                     onChange={setPassphrase}
                     autoFocus
+                    error={open.error ? errorText(open.error) : undefined}
                 />
-                <FormError error={open.error} />
-                {wait && <p className='text-sm text-(--mz-text-dim)'>{en.unlock.waitFor(Math.ceil(wait))}</p>}
+                {wait && <p className='k-hint'>{en.unlock.waitFor(Math.ceil(wait))}</p>}
                 <Button
                     type='submit'
-                    size='lg'
+                    variant='primary'
+                    className='h-9 w-full'
                     loading={open.isPending}
                 >
-                    <LockKeyholeOpen />
+                    {!open.isPending && <LockKeyholeOpen className='k-icon k-icon--sm' />}
                     {en.unlock.submit}
                 </Button>
             </form>

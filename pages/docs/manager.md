@@ -881,7 +881,8 @@ saves, as Markdown or JSON.
 Every start leaves the manager locked: an update, a reboot, a crash. Until the
 passphrase unlocks it, it answers nothing but its status, setup, restore and
 unlock, and **nothing renews**. Sessions don't survive a restart either. Lock,
-in the UI, ends the process, and Compose starts it again, locked.
+in the UI's top bar, asks once, then ends the process, and Compose starts it
+again, locked.
 
 A machine whose document passes its expiry keeps running what it applied: it
 refuses only a new document that has expired already. Documents are valid for

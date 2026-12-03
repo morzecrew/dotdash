@@ -4,29 +4,35 @@ import {formatDelta} from './MetricCard'
 import {sparkPaths} from './Sparkline'
 
 describe('sparkPaths', () => {
-    it('scales from the lowest value at the bottom to the highest at the top', () => {
-        const {line, dots} = sparkPaths([10, 20, 30], 20)
-        expect(line).toBe('M0 18.5 L50 10 L100 1.5')
+    it('scales from the lowest value at y 28 to the highest at 4, the area down to the baseline', () => {
+        const {line, area, dots} = sparkPaths([10, 20, 30])
+        expect(line).toBe('M0 28 L50 16 L100 4')
+        expect(area).toBe('M0 32 L0 28 L50 16 L100 4 L100 32 Z')
         expect(dots).toEqual([])
     })
 
     it('breaks the line at a gap and makes a lone point a dot', () => {
-        const {line, area, dots} = sparkPaths([1, 2, null, 5, null, 3, 4], 10)
+        const {line, area, dots} = sparkPaths([1, 2, null, 5, null, 3, 4])
         expect(line.match(/M/g)).toHaveLength(2)
         expect(area.match(/Z/g)).toHaveLength(2)
-        expect(dots).toEqual([[50, 1.5]])
+        expect(dots).toEqual([[50, 4]])
     })
 
     it('puts a flat series in the middle', () => {
-        expect(sparkPaths([7, 7], 20).line).toBe('M0 10 L100 10')
+        expect(sparkPaths([7, 7]).line).toBe('M0 16 L100 16')
+    })
+
+    it('marks a threshold only where the series crosses it', () => {
+        expect(sparkPaths([100, 500], 300).mark).toBe(16)
+        expect(sparkPaths([30, 40], 300).mark).toBeNull()
     })
 })
 
 describe('formatDelta', () => {
-    it('signs a change with a real minus and says whether it went the good way', () => {
-        expect(formatDelta(4, 'ms')).toEqual({text: '+4 ms', tone: 'warn'})
-        expect(formatDelta(-3.04, 'ms')).toEqual({text: '−3 ms', tone: 'ok'})
-        expect(formatDelta(0.02, '%', true)).toEqual({text: '±0 %', tone: 'idle'})
-        expect(formatDelta(1.5, '%', true)).toEqual({text: '+1.5 %', tone: 'ok'})
+    it('signs a change with a real minus', () => {
+        expect(formatDelta(4, 'ms')).toBe('+4 ms')
+        expect(formatDelta(-3.04, 'ms')).toBe('−3 ms')
+        expect(formatDelta(0.02, '%')).toBe('±0 %')
+        expect(formatDelta(1.5)).toBe('+1.5')
     })
 })
