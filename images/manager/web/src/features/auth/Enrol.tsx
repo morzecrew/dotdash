@@ -5,6 +5,7 @@ import {useId, useState} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {CodeCells} from '@/shared/ui/CodeCells'
 import {FormError} from '@/shared/ui/FormError'
 import {Qr} from '@/shared/ui/Qr'
 
@@ -122,16 +123,10 @@ export function TotpEnrol({onDone, start = en.totp.enrol}: Props & {start?: stri
                 </div>
                 <Field>
                     <Label htmlFor={id}>{en.totp.confirmCode}</Label>
-                    <Input
+                    <CodeCells
                         id={id}
                         value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        inputMode='numeric'
-                        pattern='\d{6}'
-                        maxLength={6}
-                        autoComplete='one-time-code'
-                        className='font-mono tracking-[0.3em]'
-                        required
+                        onChange={setCode}
                         autoFocus
                     />
                 </Field>

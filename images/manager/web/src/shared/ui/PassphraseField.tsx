@@ -1,6 +1,6 @@
 import {Button, Field, FieldHint, Input, Label, Meter, type Tone} from '@morze/ui'
-import {Eye, EyeOff} from 'lucide-react'
-import {useId, useState} from 'react'
+import {ArrowBigUp, Eye, EyeOff} from 'lucide-react'
+import {useId, useState, type KeyboardEvent} from 'react'
 
 import {en} from '@/shared/i18n/en'
 
@@ -28,7 +28,9 @@ export function PassphraseField({
 }: Props) {
     const id = useId()
     const [shown, setShown] = useState(false)
+    const [caps, setCaps] = useState(false)
     const score = strength(value)
+    const keys = (e: KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState('CapsLock'))
     return (
         <Field>
             <Label htmlFor={id}>{label}</Label>
@@ -38,6 +40,9 @@ export function PassphraseField({
                 type={shown ? 'text' : 'password'}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
+                onKeyDown={keys}
+                onKeyUp={keys}
+                onBlur={() => setCaps(false)}
                 autoComplete={choosing ? 'new-password' : 'current-password'}
                 minLength={choosing ? 12 : undefined}
                 maxLength={1024}
@@ -56,6 +61,15 @@ export function PassphraseField({
                     </Button>
                 }
             />
+            {caps && (
+                <p
+                    role='status'
+                    className='flex items-center gap-1.5 text-sm text-(--mz-warning-text)'
+                >
+                    <ArrowBigUp className='size-4' />
+                    {en.passphrase.capsLock}
+                </p>
+            )}
             {choosing && (
                 <>
                     <div className='flex items-center gap-3'>

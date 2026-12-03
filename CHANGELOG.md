@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager renames a machine without touching it: it keeps its folder in the bucket, its record and its canaries. A relay's name in its devices' links changes too if you ask, with Publish. A device keeps its links when renamed.
 
+### Changed
+
+- The manager's sign-in asks for the passphrase first, then the TOTP code in six cells, and signs in on its sixth digit, so a code doesn't run out while you type the passphrase. Passphrase fields say when Caps Lock is on.
+
 ### Fixed
 
 - The manager bundle with `front=external` no longer requires its `https_port` free, which your own front holds: an apply with the manager stopped refused it as taken.
