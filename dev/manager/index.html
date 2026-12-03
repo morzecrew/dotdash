@@ -3150,8 +3150,10 @@ machine can set the manager up before you. Then:</p>
    signs in with the passphrase beside it. Linux browsers have no built-in
    passkey, so a security key, a phone, or a password manager's passkeys; TOTP
    alone is fine.</li>
-<li><strong>A recovery kit</strong>, before the first Publish: under Settings, Backups and
-   recovery kit.</li>
+<li>The rest is a checklist on the Overview, the page the manager opens on,
+   until the first Publish. <strong>A recovery kit</strong> must exist before that
+   Publish: make it in the checklist, or under Settings, Backups and
+   recovery.</li>
 <li><strong>The bucket</strong>: the target every machine reaches (<code>s3://&lt;bucket&gt;/&lt;prefix&gt;</code>),
    and the manager's credential for it, morzer's credential document. Test
    reads the target with it. No credential is ever shown again.</li>
@@ -3288,12 +3290,12 @@ hours with <strong>Take over again</strong>.</p>
 morzer 0.21 or later whose ticket let it (its <code>sync.allow_release=gated</code>;
 <strong>Take over again</strong> sets it on one joined before):</p>
 <ul>
-<li><strong>Hold every machine's updates</strong>, under Settings, Network: every server,
+<li><strong>Hold every machine's updates</strong>, under Settings, Updates: every server,
   relay and canary stays on the release it runs. A bad release caught on
   the servers at 02:00 then never reaches the relays at 04:00.</li>
-<li><strong>Every server's release</strong>, <strong>Every relay's release</strong> and <strong>Every
-  canary's release</strong>, under Settings, Network: <strong>Hold where they are</strong>, or
-  <strong>Install 1.2.3, then stay on it</strong>, offered once a machine of the kind
+<li><strong>Release by kind</strong>, for servers, relays and canaries, under Settings,
+  Updates: <strong>Hold where they are</strong>, or <strong>Install 1.2.3, then stay</strong>,
+  offered once a machine of the kind
   runs or staged 1.2.3. Each machine of the kind installs it once its own
   channel offers it, so moving every server to a release is one setting and
   one Publish.</li>
@@ -3395,7 +3397,7 @@ changes them: each server's of its group that applied the keys, one burnt or
 whose row says down last, then each own-site relay's. Every one serves the
 same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, <code>client-config</code> on a server prints its
 links.</p>
-<p><strong>Direct links</strong> are the network's setting (Settings, Network) unless a
+<p><strong>Direct links</strong> are the network's setting (Settings, General) unless a
 group sets its own, beside its name on Devices: so one group's devices may
 reach their servers straight while another's go through relays alone. A
 relay may likewise be <strong>standby</strong> in some of its groups and a regular relay
@@ -3410,7 +3412,8 @@ from it: <a href="#burnt-for-a-pool">burnt for that pool</a> by the canaries spe
 for it.</p>
 <h2 id="apply-and-publish">Apply and Publish<a class="headerlink" href="#apply-and-publish" title="Permanent link">&para;</a></h2>
 <p>Every edit goes to a draft: groups, devices, machines, pools, and the settings
-every document shares (Settings, Network). Live is what was last published,
+every document shares (Settings, General, Updates and Advanced). Live is what
+was last published,
 and between publishes the manager renders from live alone, so an edit half
 made never goes out.</p>
 <p><strong>Apply</strong> shows what Publish would send, machine by machine, against the last
@@ -3425,14 +3428,14 @@ document up, and the manager reads their rows every 30 seconds until each says
 it applied or refused it, for 10 minutes at most. No document sets the
 interval: it stays the machine's own. On a machine, <code>sudo morzer sync now</code>
 fetches and applies its document at once.</p>
-<p>While the manager runs unlocked, every minute (Settings, Network, <strong>Read
+<p>While the manager runs unlocked, every minute (Settings, Advanced, <strong>Read
 machines every</strong>) it reads each machine's facts and fleet row, which each
 machine publishes each minute, and judges what the canaries found: a block
 shows a minute or two after it starts. Each read is a few requests to the
 bucket per machine. Then it:</p>
 <ul>
 <li><strong>renews</strong> each document every 3 days: a document is valid for 30
-  (Settings, Network);</li>
+  (Settings, Advanced);</li>
 <li><strong>publishes what the canaries change</strong>, with auto-apply on: a relay burnt or
   back (for every device, or for a pool), a path off or on, the hello split,
   a spare standing in. Your own edits
@@ -3460,7 +3463,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>register<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--hint
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
-<p>Paste the line it prints under Settings, Network, <strong>Sync hint</strong>. After each
+<p>Paste the line it prints under Settings, Advanced, <strong>Sync hint</strong>. After each
 publish that sent a document, the operator's or auto-apply's, the manager
 sets a new random value there. <strong>Change it now</strong> sets one at once and says
 whether acme-dns took it. A machine's ticket then has it read the name:
