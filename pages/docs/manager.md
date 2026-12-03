@@ -464,7 +464,8 @@ when it is added and keeps it from then on, moved to another group too, where
 it gets that group's links and subscription URL and its old ones stop
 working; one revoked and added again gets a new id, so new links. **Rename**
 keeps its id too, so its links and subscription URL: only its name on the
-servers changes, with Publish.
+servers changes, with Publish. Until then its row shows the new name, renamed,
+and what it was.
 
 **Links** ask for a fresh sign-in, then show the device's subscription URLs as
 its servers serve them, each with a QR code, and say so while the draft
@@ -854,7 +855,9 @@ snapshots and their last Verify, and asks nothing of any machine.
 - **Documents:** the authority, rows that verify and are fresh, documents
   refused, documents near their expiry.
 - **Backups and recovery:** the recovery kit, snapshots here, in the bucket
-  and the mirror, each copy's last Verify, each machine's backups.
+  and the mirror (after a restart, the newest each lists), each copy's last
+  Verify, each server's and relay's backups. A canary or a client machine
+  holds nothing a restore needs: its ticket makes it again.
 - **Machines:** a machine on the manager's credential, which reaches the
   documents and every machine's backups, rather than its own (whose scope
   is your configuration's claim, not checked); certificates, facts, files
@@ -920,7 +923,9 @@ replaces.
 ## Renaming a machine
 
 **Rename**, in a machine's Actions, renames it in the manager at once, and
-nothing changes on the machine itself:
+nothing changes on the machine itself. It isn't part of the draft, so Discard
+doesn't undo it: the **Undo** in its toast renames it back as it was, the name
+its devices see too.
 
 - It stays in the folder on the target it joined under, `backups/<old name>/`,
   which its settings, its backup targets and its own credential name. Its
@@ -933,7 +938,8 @@ nothing changes on the machine itself:
   the servers, go out with the next round's auto-apply, or with Publish while
   auto-apply is off. A canary's readings of it pause until it takes its new
   line, a round or two, which counts neither way.
-- Its history so far stays under the old name.
+- Its history goes on: what was kept under its former names reads as its
+  own, as a target and, for a canary, as the one reading.
 
 No device sees a server's, canary's or client machine's name. They do see a
 relay's: its own name, given at install, is the `r1` in `r1 · reality`, and

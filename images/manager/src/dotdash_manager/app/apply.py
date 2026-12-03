@@ -299,9 +299,12 @@ def lines(section: str, name: str, old: str | None, new: str) -> list[Change]:
         return {w[KEYED[name]]: w for line in (value or "").splitlines() if len(w := line.split()) > KEYED[name]}
 
     a, b = keyed(old), keyed(new)
+    # A device or canary renamed keeps its id: its new line by the old one's name, one change.
+    ids = {a[n][0]: n for n in a.keys() - b.keys()} if name == "vless_clients" else {}
+    was = {n: ids[b[n][0]] for n in b.keys() - a.keys() if b[n][0] in ids}
     out = []
-    for item in sorted(a.keys() | b.keys()):
-        x, y = a.get(item), b.get(item)
+    for item in sorted(a.keys() - set(was.values()) | b.keys()):
+        x, y = a.get(was.get(item, item)), b.get(item)
         if x == y:
             continue
         kind = "added" if x is None else "removed" if y is None else "changed"
@@ -309,7 +312,8 @@ def lines(section: str, name: str, old: str | None, new: str) -> list[Change]:
             summary = " ".join(y or x) if kind != "changed" else f"{' '.join(x)} → {' '.join(y)}"
         elif name == "vless_clients" and kind == "changed":
             # id name [desktop]
-            summary = ", ".join([*(["a new id"] if x[0] != y[0] else []),
+            summary = ", ".join([*([f"renamed from {was[item]}"] if item in was else []),
+                                 *(["a new id"] if x[0] != y[0] else []),
                                  *([f"desktop {'on' if 'desktop' in y[2:] else 'off'}"] if x[2:] != y[2:] else [])])
         else:
             summary = kind

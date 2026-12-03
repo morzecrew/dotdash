@@ -497,8 +497,9 @@ export interface paths {
          * Get History
          * @description A machine's history over the last span seconds, by step (by default the
          *     least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
-         *     group alone, given group, and as one canary read them, given canary.
-         *     Past the raw week, steps are an hour at least.
+         *     group alone, given group, and as one canary read them, given canary;
+         *     with what was kept under its former names, and a canary's. Past the raw
+         *     week, steps are an hour at least.
          */
         get: operations["get_history"];
         put?: never;
@@ -1129,7 +1130,8 @@ export interface paths {
         /**
          * Rename Machine
          * @description Renamed in the draft and live at once (draft.rename): nothing changes on
-         *     the machine; with links, a relay's name on its devices too, at Publish.
+         *     the machine, and Discard doesn't undo it, but its undo does; with links, a
+         *     relay's name on its devices too, at Publish.
          */
         post: operations["rename_machine"];
         delete?: never;
@@ -1515,7 +1517,9 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "live" | "added" | "changed" | "renewed" | "revoked";
+            state: "live" | "added" | "changed" | "renewed" | "renamed" | "revoked";
+            /** Was */
+            was?: string | null;
             /** Warnings */
             warnings: string[];
         };
@@ -1782,6 +1786,8 @@ export interface components {
              * @default false
              */
             links?: boolean;
+            /** Link Name */
+            link_name?: string | null;
         };
         /** MachineView */
         MachineView: {
@@ -2426,6 +2432,122 @@ export interface components {
         Rename: {
             /** Name */
             name: string;
+        };
+        /** Renamed */
+        Renamed: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Settings */
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            /** Own Credentials */
+            own_credentials: boolean;
+            /** Groups */
+            groups: string[];
+            /** Live */
+            live: boolean;
+            /** Joined */
+            joined: boolean;
+            /** Folder */
+            folder?: string | null;
+            /** Link Name */
+            link_name?: string | null;
+            /** Release */
+            release?: string | null;
+            /** Staged */
+            staged?: string | null;
+            /** Morzer */
+            morzer?: string | null;
+            /** Seen */
+            seen?: string | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale?: boolean;
+            /** Seen At */
+            seen_at?: number | null;
+            /** Services */
+            services?: number | null;
+            /** Running */
+            running?: number | null;
+            /** Drift */
+            drift?: number | null;
+            operation?: components["schemas"]["Operation"] | null;
+            backup?: components["schemas"]["Backup"] | null;
+            /** Health */
+            health: string;
+            /** Down */
+            down: boolean;
+            /** Document */
+            document: string;
+            /**
+             * Document State
+             * @enum {string}
+             */
+            document_state: "ok" | "pending" | "bad";
+            /** Serial */
+            serial?: number | null;
+            sync?: components["schemas"]["Sync"] | null;
+            /** Published At */
+            published_at?: number | null;
+            /** Expires At */
+            expires_at?: number | null;
+            /** Facts At */
+            facts_at?: number | null;
+            /**
+             * Problems
+             * @default []
+             */
+            problems?: string[];
+            /** Cert Days */
+            cert_days?: number | null;
+            /**
+             * Paths
+             * @default {}
+             */
+            paths?: {
+                [key: string]: string;
+            };
+            /**
+             * Burnt
+             * @default false
+             */
+            burnt?: boolean;
+            /**
+             * Watches
+             * @default []
+             */
+            watches?: string[];
+            /**
+             * Watched By
+             * @default []
+             */
+            watched_by?: string[];
+            /** Reading At */
+            reading_at?: number | null;
+            /** Internet */
+            internet?: boolean | null;
+            /** Direct Ms */
+            direct_ms?: number | null;
+            /**
+             * Readings
+             * @default {}
+             */
+            readings?: {
+                [key: string]: components["schemas"]["Reading"];
+            };
+            server?: components["schemas"]["ServerNode"] | null;
+            relay?: components["schemas"]["RelayNode"] | null;
+            traffic?: components["schemas"]["Counted"] | null;
+            addresses?: components["schemas"]["Counted"] | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings?: string[];
+            undo: components["schemas"]["MachineRename"];
         };
         /** ResolverSet */
         ResolverSet: {
@@ -4784,7 +4906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MachineView"];
+                    "application/json": components["schemas"]["Renamed"];
                 };
             };
             /** @description Validation Error */

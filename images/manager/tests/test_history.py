@@ -203,3 +203,39 @@ def test_after_a_week_off_the_route_reads_by_the_hour(tmp_path):
             c.portal.call(c.app.state.vault.history.append, at, {"row/r1/fresh": 1})
         r = c.get("/api/history", params={"machine": "r1"}).json()
         assert r["step"] == HOUR and r["start"] % HOUR == 0 and sum(b["n"] for b in r["series"]["fresh"]) == 200
+
+
+def test_a_machines_history_goes_on_across_renames_as_target_and_as_canary(tmp_path):
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        c.post("/api/groups", json={"name": "a"})
+        c.post("/api/machines", json={"name": "r1", "settings": {"kind": "relay", "groups": None}})
+        c.post("/api/machines", json={"name": "c1", "settings": {"kind": "canary", "watches": ["r1"]}})
+        at = int(time.time()) - 600
+        h = c.app.state.vault.history
+
+        def points(relay: str, canary: str, ok: int) -> dict:
+            return {f"canary/{relay}@a/{canary}/path/reality": ok, f"relay/{relay}/a/s.example.net": ok,
+                    f"row/{relay}/fresh": ok, f"row/{canary}/fresh": ok}
+
+        c.portal.call(h.append, at, points("r1", "c1", 1))
+        # Renamed twice, the canary once; another relay takes a name later.
+        c.post("/api/machines/r1/rename", json={"name": "edge"})
+        c.portal.call(h.append, at + 60, points("edge", "c1", 0))
+        c.post("/api/machines/c1/rename", json={"name": "watcher"})
+        c.post("/api/machines/edge/rename", json={"name": "edge2"})
+        c.portal.call(h.append, at + 120, points("edge2", "watcher", 1))
+        assert c.app.state.vault.network.observed.former == {"r1": "edge2", "edge": "edge2", "c1": "watcher"}
+
+        def series(**params) -> dict:
+            return {n: (sum(b["n"] for b in bs), sum(b["mean"] * b["n"] for b in bs))
+                    for n, bs in c.get("/api/history", params=params).json()["series"].items()}
+
+        # One query: the points from before each rename and after, as one series each.
+        assert series(machine="edge2") == {"path/reality": (3, 2), "leg/a/s.example.net": (3, 2), "fresh": (3, 2)}
+        assert series(machine="edge2", canary="watcher")["path/reality"] == (3, 2)
+        assert series(machine="watcher") == {"path/edge2@a/reality": (3, 2), "fresh": (3, 2)}
+        assert series(machine="r1") == {} and series(machine="c1") == {}
+        # A former name taken by another machine (not its first, its folder's) reads as that one's.
+        assert c.post("/api/machines", json={"name": "edge", "settings": {"kind": "relay", "groups": None}}).is_success
+        assert series(machine="edge")["fresh"] == (1, 0) and series(machine="edge2")["fresh"] == (2, 2)

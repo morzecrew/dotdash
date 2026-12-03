@@ -346,7 +346,7 @@ class Observer:
         deployments.record(o, "renewal", now, log_)
         return said
 
-    async def rename(self, old: str, new: str, links: bool) -> None:
+    async def rename(self, old: str, new: str, links: bool | str | None) -> None:
         """A machine renamed (app.draft.rename) between rounds: one reading
         meanwhile would keep its facts by the old name, and render live
         without them."""

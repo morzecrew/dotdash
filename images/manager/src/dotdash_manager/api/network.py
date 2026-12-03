@@ -167,14 +167,21 @@ async def get_history(
         step: Annotated[int | None, Query(ge=60, le=DAY)] = None) -> views.HistoryView:
     """A machine's history over the last span seconds, by step (by default the
     least of STEPS that keeps HISTORY_POINTS): its paths, CDNs and legs in one
-    group alone, given group, and as one canary read them, given canary.
-    Past the raw week, steps are an hour at least."""
+    group alone, given group, and as one canary read them, given canary;
+    with what was kept under its former names, and a canary's. Past the raw
+    week, steps are an hour at least."""
     least = HOUR if span > RAW else 60
     step = step or next(s for s in STEPS if s >= least and span <= s * HISTORY_POINTS)
     if step < least or span > step * HISTORY_POINTS:
         raise exc.validation(f"A step of {step} s over {span} s: at least {least} s, and {HISTORY_POINTS} steps at most",
                              code="manager.invalid")
-    end, name = int(time.time()), views.history_name(machine, group, canary)
+    # ponytail: a former name another machine took since (any but the first, its folder's, which stays taken)
+    # reads as that one's, with the points from before the rename; series keyed by installation id would tell
+    # them apart, at the cost of a history start-over.
+    net = network_of(request)
+    taken = {m.name for m in net.machines()}
+    former = {old: now for old, now in net.observed.former.items() if old not in taken}
+    end, name = int(time.time()), views.history_name(machine, group, canary, former)
     start = (end - span) // step * step
     try:
         got = await request.app.state.vault.history.series(name, start, end, step)
@@ -434,7 +441,8 @@ class BackupFile(BaseModel):
 class BackupsView(BaseModel):
     # Kept in the data directory, newest first.
     local: list[BackupFile]
-    # How the last snapshot went, here, in the bucket and in the mirror.
+    # How the last snapshot went, here, in the bucket and in the mirror; or,
+    # where none went since the manager started, the newest there (Backups.recall).
     last_local: Outcome | None
     last_bucket: Outcome | None
     last_mirror: Outcome | None
@@ -465,6 +473,7 @@ def get_deployments(request: Request) -> list[Deployment]:
 
 @router.get("/backups")
 def list_backups(request: Request) -> BackupsView:
+    request.app.state.backups.recall()
     return backups_view(request)
 
 
@@ -483,8 +492,8 @@ def origin_of(request: Request) -> str | None:
 def current_checks(request: Request) -> list[checks.Check]:
     """Every check (app.checks), each the operator set aside marked while that holds."""
     b, net, now = request.app.state.backups, network_of(request), int(time.time())
-    return checks.mark(checks.checks(net, b.local, b.bucket, b.mirror, b.newest(), origin_of(request), now),
-                       net.dismissed, request.app.version, now)
+    return checks.mark(checks.checks(net, b.local, b.bucket, b.mirror, b.newest(), origin_of(request), now,
+                                     b.unlisted), net.dismissed, request.app.version, now)
 
 
 def drop(gone: set[str]) -> Callable[[Aggregate], bool]:
@@ -503,6 +512,7 @@ async def get_checks(request: Request) -> list[checks.Check]:
     """The fleet's security and recovery posture, rule by rule. A check that
     passes drops its dismissal, so one that comes back later shows: the nav
     reads this each minute while the manager is open."""
+    await asyncio.to_thread(request.app.state.backups.recall)
     cs = current_checks(request)
     # ponytail: pruned when read, not by the observe loop; a warning that passes and recurs while no page is
     # open stays set aside if its words are the same. Move it into the round if that matters.

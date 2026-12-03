@@ -71,14 +71,25 @@ class MachineRename(BaseModel):
     name: str = Field(max_length=32)
     # A relay's: the name its devices' links show too (draft.rename).
     links: bool = False
+    # With links, sent (null too): the link_name it gets in place of the new
+    # name, as Undo puts back the one it had.
+    link_name: Annotated[str, Field(max_length=32)] | None = None
+
+
+class Renamed(views.MachineView):
+    # What renames it back as it was: Undo sends it.
+    undo: MachineRename
 
 
 @router.post("/machines/{name}/rename")
-async def rename_machine(name: str, body: MachineRename, request: Request) -> views.MachineView:
+async def rename_machine(name: str, body: MachineRename, request: Request) -> Renamed:
     """Renamed in the draft and live at once (draft.rename): nothing changes on
-    the machine; with links, a relay's name on its devices too, at Publish."""
-    await request.app.state.observer.rename(name, body.name, body.links)
-    return machine(request, body.name)
+    the machine, and Discard doesn't undo it, but its undo does; with links, a
+    relay's name on its devices too, at Publish."""
+    had = getattr(network_of(request).draft.roster.find(name), "link_name", None)
+    links = body.link_name if body.links and "link_name" in body.model_fields_set else body.links
+    await request.app.state.observer.rename(name, body.name, links)
+    return Renamed(**dict(machine(request, body.name)), undo=MachineRename(name=name, links=body.links, link_name=had))
 
 
 @router.delete("/machines/{name}", status_code=204)

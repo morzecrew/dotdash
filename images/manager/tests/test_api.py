@@ -235,7 +235,8 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         r = c.post("/api/devices", json={"name": "Phone"})
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid") and "lowercase" in r.json()["detail"]
         assert c.post("/api/devices", json={"name": "phone", "desktop": True}).json() == {
-            "id": "phone@a", "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "warnings": []}
+            "id": "phone@a", "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "was": None,
+            "warnings": []}
         assert c.patch("/api/devices/phone@a", json={"desktop": False}).json()["desktop"] is False
         assert c.put("/api/pools", json={"p": ["phone@a"]}).json() == {"p": ["phone@a"]}
         assert c.get("/api/devices").json()[0]["pools"] == ["p"]
@@ -324,7 +325,7 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
         newest = json.loads((tmp_path / "data/backups" / b["local"][0]["name"]).read_text())
         assert newest["reason"] == "publish" and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
         assert c.get("/api/devices").json()[1] == {"id": "tablet@a", "name": "tablet", "group": "a", "desktop": False, "pools": [],
-                                                   "state": "live", "warnings": []}
+                                                   "state": "live", "was": None, "warnings": []}
         links = c.get("/api/devices/tablet@a/links").json()
         assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
         assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '), \
@@ -376,3 +377,35 @@ def test_a_machine_or_device_is_renamed_through_the_api(tmp_path):
         assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_machine")
         d = c.post("/api/devices/phone@a/rename", json={"name": "mobile"}).json()
         assert (d["id"], d["name"]) == ("mobile@a", "mobile")
+
+
+def test_a_machine_rename_and_its_undo_put_back_its_folder_and_link_name_exactly(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.post("/api/groups", json={"name": "a"})
+        c.post("/api/machines", json={"name": "r1", "settings": {"kind": "relay", "groups": None}})
+        net = c.app.state.vault.network
+        net.live = net.draft.model_copy(deep=True)
+
+        def copies(name: str) -> list:
+            return [(m.name, m.folder, m.link_name) for m in (net.draft.roster.find(name), net.live.roster.find(name))]
+
+        before = (net.draft, net.live)
+        r = c.post("/api/machines/r1/rename", json={"name": "edge", "links": True}).json()
+        assert copies("edge") == [("edge", "r1", "edge"), ("edge", "r1", None)]
+        assert r["undo"] == {"name": "r1", "links": True, "link_name": None}
+        assert c.post("/api/machines/edge/rename", json=r["undo"]).status_code == 200
+        assert (net.draft, net.live) == before and net.observed.former == {"edge": "r1"}
+        # A link_name a rename set before, under another name since: put back as it was.
+        c.post("/api/machines/r1/rename", json={"name": "nice", "links": True})
+        c.post("/api/machines/nice/rename", json={"name": "r2"})
+        before = (net.draft, net.live)
+        assert copies("r2") == [("r2", "r1", "nice"), ("r2", "r1", None)]
+        undo = c.post("/api/machines/r2/rename", json={"name": "edge", "links": True}).json()["undo"]
+        assert undo == {"name": "r2", "links": True, "link_name": "nice"}
+        c.post("/api/machines/edge/rename", json=undo)
+        assert (net.draft, net.live) == before
+        # Without links its undo leaves the link_name as it is.
+        undo = c.post("/api/machines/r2/rename", json={"name": "edge"}).json()["undo"]
+        c.post("/api/machines/edge/rename", json=undo)
+        assert (net.draft, net.live) == before

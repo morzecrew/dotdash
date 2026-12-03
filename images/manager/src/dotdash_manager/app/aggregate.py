@@ -246,6 +246,9 @@ class Observed(Model):
     waiting: list[str] = []
     # The newest documents that went out, and what became of them (app.deployments).
     deployments: list[Deployment] = []
+    # The names machines had before a rename, each with the one it has now
+    # (app.draft.rename): the history keeps their points under the old one.
+    former: dict[str, str] = {}
 
 
 class Aggregate(BaseModel):
