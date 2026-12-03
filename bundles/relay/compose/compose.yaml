@@ -166,7 +166,6 @@ secrets:
 volumes:
   # The gateway's status, which its agent writes and the tasks and the
   # metrics profile's exporter read: in memory, never on disk, as it names
-  # each group's servers. A backup stops Xray first (the volume is cold),
-  # which unmounts it, so it captures it empty.
+  # each group's servers. A backup copies it live (manifest.yaml).
   gateway:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=65532,gid=65532,mode=0755"}

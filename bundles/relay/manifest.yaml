@@ -339,6 +339,18 @@ health:
     # With the own-site profile, Caddy, the site probes meet, is healthy.
     - {name: cover-site, type: command, command: ["hooks/cover-site"], timeout: 10s}
 
+backup:
+  volumes:
+    # The gateway's status, in memory and written whole (a file beside it
+    # renamed over it): copied live, so a backup never stops Xray, on 443.
+    gateway: {consistency: hot}
+    # The own-site profile's, which a relay without it doesn't define (doctor
+    # says so): Caddy's certificates, written whole, and its door log, in
+    # memory. Cold, a backup would stop Caddy, REALITY's target, and with it
+    # every new tunnel.
+    caddy_data: {consistency: hot}
+    door_log: {consistency: hot}
+
 retention:
   releases: 3
   backups: 3

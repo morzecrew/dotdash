@@ -97,7 +97,6 @@ services:
 volumes:
   caddy_data: {}
   # The door's address-and-status log, which Caddy writes and entry-check
-  # reads: in memory, never on disk. A backup stops Caddy first (the volume
-  # is cold), which unmounts it, so it captures it empty.
+  # reads: in memory, never on disk. A backup copies it live (manifest.yaml).
   door_log:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=4m,uid=65532,gid=65532,mode=0700"}
