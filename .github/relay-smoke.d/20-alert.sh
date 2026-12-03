@@ -48,10 +48,11 @@ echo "${0##*/}: once the server is back, s1 is live again by itself, and the dev
 # put the old line back by itself, after morzer's whole health wait.)
 # doctor says so: the gateway check, or, while Docker holds Xray between
 # restarts, the service check, which only warns, as morzer probes no health
-# while nothing runs.
+# while nothing runs. Xray is a relay's one service without own-site, so
+# morzer then says no service runs at all.
 printf 'server/1 s1 www.gstatic.com 9443\n' | sudo morzer secret set servers >/dev/null 2>&1 || true
 out=$(sudo morzer doctor 2>&1) || true
-tr -s '[:space:]' ' ' <<<"${out}" | grep -qE 'a servers or via line it refuses|not running: xray' ||
+tr -s '[:space:]' ' ' <<<"${out}" | grep -qE 'a servers or via line it refuses|not running: xray|not probed: no services are running' ||
   { printf '%s\n' "$(cat /rig/relay/server-line)" | sudo morzer secret set servers >/dev/null; die "doctor does not say Xray refuses its servers line: ${out}"; }
 printf '%s\n' "$(cat /rig/relay/server-line)" | sudo morzer secret set servers >/dev/null || die "could not put the servers line back"
 wait_for '^s1 +live +www\.gstatic\.com ok' || die "with the servers line back, s1 is not live: ${out}"
