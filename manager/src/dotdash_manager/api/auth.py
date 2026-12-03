@@ -12,9 +12,10 @@ ticket's two (app.tickets), so a route a later phase adds is covered without
 doing anything. Routes that
 publish, show a device's links or change login factors also take
 require_recent_auth: a sign-in younger than 10 minutes, else 403 manager.step_up,
-and the UI asks for the passkey (or TOTP and passphrase) again. That is
-forze#988's require_recent_auth; the fallback stamps a session's refresh family
-when it signs in. Signing in again is the step-up: it replaces the cookies.
+and the UI asks for the passkey (or TOTP and passphrase) again. Each sign-in
+issues its tokens with forze's AuthnContext (how, amr, and when, auth_time),
+which a refresh carries unchanged, and forze's RecentAuthRequired checks it.
+Signing in again is the step-up: it replaces the cookies.
 
 Recovery codes, made after a step-up, sign in with the passphrase too, each
 once. Losing every factor: POST /api/auth/recovery/start prints a one-time code to the
@@ -43,17 +44,17 @@ from typing import Any
 from uuid import UUID
 
 import attrs
-import jwt
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
-from forze.application.contracts.authn import AuthnIdentity, AuthnSpec, IssuedTokens
+from forze.application.contracts.authn import AuthnContext, AuthnIdentity, AuthnSpec, IssuedTokens
 from forze.application.execution import ExecutionRuntime
+from forze.application.hooks.authn import RecentAuthRequired
 from forze.application.integrations.authn.lockout import LOCKED_LOGIN_CODE, LOCKED_LOGIN_MSG
 from forze.base.exceptions import CoreException, exc
+from forze.base.primitives import utcnow
 from forze_fastapi.middlewares import SecurityContextMiddleware
 from forze_fastapi.routes import attach_authn_routes
 from forze_fastapi.security import AuthnCookieCarrier, AuthnRequirement, CookieTokenAuthn
 from forze_identity.authn import AuthnDepsModule, AuthnKernelConfig
-from forze_identity.authn.application.specs import session_spec
 from forze_identity.authn.services import AccessTokenConfig, RefreshTokenConfig
 from forze_kits.aggregates.authn import AuthnKernelOp, AuthnTokenResponseDTO, build_authn_registry
 from pydantic import BaseModel, Field, SecretStr
@@ -69,7 +70,8 @@ SPEC = AuthnSpec(name="manager", enabled_methods=frozenset({"token"}))
 OPERATOR = AuthnIdentity(principal_id=UUID(int=1))
 # Failed checks one source may make in a window before it waits for the window's end.
 FAILS, WINDOW = 5, 900
-STEP_UP = 600  # seconds a sign-in counts as recent
+# How long a sign-in counts as recent.
+RECENT = RecentAuthRequired(max_age=timedelta(minutes=10))
 RECOVERY_TTL, RECOVERY_EVERY = 600, 60
 # Secure works on http://localhost: Chrome (89) and Firefox (75) take it as a
 # secure origin for cookies. Cookies for localhost are shared by every port, so
@@ -133,27 +135,23 @@ def _body(issued: IssuedTokens) -> AuthnTokenResponseDTO:
 class Auth:
     def __init__(self, runtime: ExecutionRuntime, vault: Vault, login: Login) -> None:
         self.runtime, self.vault, self.login = runtime, vault, login
-        self.checks: dict[UUID, float] = {}  # refresh family → when it last signed in
         self.recovery: tuple[str, float] | None = None  # the code from the log, and its expiry
         self.recovery_printed = -math.inf
         self.clock = time.monotonic
         self.throttle = Throttle(FAILS, WINDOW, lambda: self.clock())
         self.checking: set[str] = set()  # sources with a check under way
 
-    async def family(self, access_token: str) -> UUID:
-        # The middleware verified this token; its session names the refresh family.
-        sid = jwt.decode(access_token, options={"verify_signature": False})["sid"]
-        return (await self.runtime.get_context().doc.query(session_spec).get(UUID(sid))).family_id
-
-    async def sign_in(self, response: Response) -> AuthnTokenResponseDTO:
-        issued = await self.runtime.get_context().authn.token_lifecycle(SPEC).issue_tokens(OPERATOR)
-        self.checks[await self.family(issued.access.token.token)] = self.clock()
+    async def sign_in(self, response: Response, *amr: str) -> AuthnTokenResponseDTO:
+        """A session for the operator, whose sign-in used the methods amr (RFC 8176), now."""
+        identity = attrs.evolve(OPERATOR, context=AuthnContext(amr=frozenset(amr), auth_time=utcnow()))
+        issued = await self.runtime.get_context().authn.token_lifecycle(SPEC).issue_tokens(identity)
         return COOKIES.apply(response, _body(issued))
 
-    async def attempt(self, source: str, check: Callable[[], Awaitable[bool]],
-                      refused: CoreException | None = None) -> None:
+    async def attempt[T](self, source: str, check: Callable[[], Awaitable[T]],
+                         refused: CoreException | None = None) -> T:
         """Runs one check of a secret from source, within its limit and one at a
-        time. Every refusal is the same: refused, or a refused sign-in."""
+        time, and returns what it found. Every refusal is the same: refused, or a
+        refused sign-in."""
         if wait := self.throttle.wait(source):
             raise exc.throttled(LOCKED_LOGIN_MSG, code=LOCKED_LOGIN_CODE, details={"retry_after": wait})
         if source in self.checking:
@@ -167,18 +165,21 @@ class Auth:
             self.throttle.fail(source)
             raise refused or exc.authentication("Sign-in refused", code="manager.sign_in")
         self.throttle.forget(source)
+        return ok
 
-    async def require_recent(self, request: Request) -> None:
+    async def require_recent(self) -> None:
         # Only setup or a recovery makes a session with no factor, and there is
         # nothing to check again with: it enrols one first.
         if not self.login.has_factor:
             return
-        token = request.cookies.get(COOKIES.access_cookie)
-        if not token:
-            raise exc.authentication("Sign in first", code="auth_required")
-        if self.clock() - self.checks.get(await self.family(token), -math.inf) > STEP_UP:
+        try:
+            await RECENT(self.runtime.get_context())(None)
+        except CoreException as e:
+            if e.code != "insufficient_user_authentication":
+                raise
+            # 403, not forze's 401, which the UI answers with a refresh.
             raise exc.authorization("Sign in again: this asks for a check in the last 10 minutes",
-                                    code="manager.step_up")
+                                    code="manager.step_up") from None
 
     def start_recovery(self) -> None:
         """A code in the log: a new one, or the live one again, at most once a
@@ -204,13 +205,12 @@ class Auth:
         self.recovery = None
         await self.login.reset()
         await self.runtime.get_context().authn.token_lifecycle(SPEC).revoke_tokens(OPERATOR)
-        self.checks.clear()
 
 
 async def require_recent_auth(request: Request) -> None:
-    """forze#988's require_recent_auth, as a dependency: attach it to a route that
+    """forze's RecentAuthRequired, as a dependency: attach it to a route that
     publishes, shows a device's links or changes login factors."""
-    await request.app.state.auth.require_recent(request)
+    await request.app.state.auth.require_recent()
 
 
 class Ceremony(BaseModel):
@@ -276,9 +276,9 @@ def attach(app: FastAPI, auth: Auth, ctx_dep: Callable, anonymous: AbstractSet[s
 
     @r.post("/passkey", **signed_in)
     async def passkey(body: Assertion, request: Request, response: Response) -> AuthnTokenResponseDTO:
-        await auth.attempt(client(request),
-                           lambda: login.verify_webauthn(body.ceremony, body.credential, origin_of(request)))
-        return await auth.sign_in(response)
+        key = await auth.attempt(client(request),
+                                 lambda: login.verify_webauthn(body.ceremony, body.credential, origin_of(request)))
+        return await auth.sign_in(response, "swk" if key.backed_up else "hwk")
 
     async def code_then_passphrase(valid: bool, passphrase: SecretStr, spend: Callable[[], Awaitable[bool]]) -> bool:
         # The code first, which costs nothing, then the passphrase, an Argon2id;
@@ -289,14 +289,14 @@ def attach(app: FastAPI, auth: Auth, ctx_dep: Callable, anonymous: AbstractSet[s
     async def totp(body: TotpSignIn, request: Request, response: Response) -> AuthnTokenResponseDTO:
         await auth.attempt(client(request), lambda: code_then_passphrase(
             login.peek_totp(body.code), body.passphrase, lambda: login.verify_totp(body.code)))
-        return await auth.sign_in(response)
+        return await auth.sign_in(response, "otp", "pwd")
 
     @r.post("/recovery-code", **signed_in)
     async def recovery_code(body: CodeSignIn, request: Request, response: Response) -> AuthnTokenResponseDTO:
         code = body.code.get_secret_value()
         await auth.attempt(client(request), lambda: code_then_passphrase(
             login.has_code(code), body.passphrase, lambda: login.consume_code(code)))
-        return await auth.sign_in(response)
+        return await auth.sign_in(response, "recovery", "pwd")
 
     @r.post("/recovery/start", status_code=202)
     async def recovery_start() -> None:
@@ -305,7 +305,7 @@ def attach(app: FastAPI, auth: Auth, ctx_dep: Callable, anonymous: AbstractSet[s
     @r.post("/recovery/finish", **signed_in)
     async def recovery_finish(body: CodeSignIn, request: Request, response: Response) -> AuthnTokenResponseDTO:
         await auth.recover(client(request), body.code.get_secret_value(), body.passphrase.get_secret_value())
-        return await auth.sign_in(response)
+        return await auth.sign_in(response, "pwd")
 
     @r.get("/factors")
     async def factors() -> Factors:

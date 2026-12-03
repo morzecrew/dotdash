@@ -2,9 +2,12 @@
 kept in the sealed network aggregate (its login), so nothing of them is on disk
 in the clear.
 
-These are the in-app fallbacks for forze#986 (passkeys) and forze#987 (TOTP and
-recovery codes). The methods are named as those issues name them, so moving to
-forze's own is wiring. There is one operator, so they take no identity.
+forze 0.26 has passkeys, TOTP and recovery codes of its own, which this moves
+to once forze has what they need here: a store that keeps its rows sealed on
+disk across restarts (forze#1040), the passphrase as the knowledge factor
+beside a TOTP or recovery code (forze#1041), and one relying party per origin,
+localhost and the front's name (forze#1042). The methods are named as forze's
+ports, so moving is wiring. There is one operator, so they take no identity.
 
 - Passkeys: py_webauthn verifies each ceremony, with user verification
   required, attestation none and the RP id of the origin it came to:
@@ -111,7 +114,7 @@ class Totp(BaseModel):
 
 
 class Factors(BaseModel):
-    # forze#986: a random user handle, so what the authenticator keeps says nothing.
+    # A random user handle, as forze's, so what the authenticator keeps says nothing.
     user_handle: str = Field(default_factory=lambda: bytes_to_base64url(os.urandom(32)))
     passkeys: list[Passkey] = []
     totp: Totp | None = None
@@ -172,7 +175,7 @@ class Login:
                                               transports=[AuthenticatorTransport(t) for t in p.transports])
                 for p in self.factors.passkeys]
 
-    # forze#986: WebAuthnCeremonyPort and WebAuthnVerifierPort.
+    # forze's WebAuthn ceremonies.
 
     def begin_registration(self, origin: str) -> dict:
         options = generate_registration_options(
@@ -209,9 +212,9 @@ class Login:
                                                   user_verification=UserVerificationRequirement.REQUIRED)
         return {"ceremony": self._begin("login", options.challenge), "options": json.loads(options_to_json(options))}
 
-    async def verify_webauthn(self, ceremony: str, response: dict, origin: str) -> bool:
-        """Whether the assertion answers the ceremony with a registered passkey. Every
-        refusal looks the same to the caller; the log says which it was."""
+    async def verify_webauthn(self, ceremony: str, response: dict, origin: str) -> Passkey | None:
+        """The registered passkey whose assertion answers the ceremony, or None.
+        Every refusal looks the same to the caller; the log says which it was."""
         challenge = self._take(ceremony, "login")
         try:
             if challenge is None:
@@ -229,11 +232,11 @@ class Login:
                 credential_current_sign_count=passkey.sign_count, require_user_verification=True)
         except Exception as e:
             log.warning("passkey sign-in refused: %s", e)
-            return False
+            return None
         passkey.sign_count, passkey.backed_up = verified.new_sign_count, verified.credential_backed_up
         passkey.last_used_at = datetime.now(UTC)
         await self._save()
-        return True
+        return passkey
 
     async def revoke_passkey(self, id: str) -> None:
         if not any(p.id == id for p in self.factors.passkeys):
@@ -242,7 +245,7 @@ class Login:
         self.factors.passkeys = [p for p in self.factors.passkeys if p.id != id]
         await self._save()
 
-    # forze#987: TotpLifecyclePort and TotpVerifierPort.
+    # forze's TotpLifecyclePort.
 
     def begin_enrolment(self) -> dict:
         """The secret, shown this once, and its otpauth:// URI for a QR code."""
@@ -282,7 +285,7 @@ class Login:
         await self._save()
         return True
 
-    # forze#987: RecoveryCodesPort.
+    # forze's RecoveryCodesPort.
 
     async def generate_codes(self) -> list[str]:
         """Ten new codes, shown this once. They replace the codes before them."""

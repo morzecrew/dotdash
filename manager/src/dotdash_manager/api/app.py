@@ -117,7 +117,8 @@ class Guard:
     any Origin but its Host's with 403. While locked, it refuses every /api
     route except the vault's with 503 manager.locked. It caps the body of a
     route that reads one before any session. It adds the security headers to
-    every response, its own refusals included."""
+    every response, its own refusals included. forze_fastapi has none of these
+    checks yet but CSRF on cookie-bearing requests: forze#1044."""
 
     def __init__(self, app: ASGIApp, origins: dict[str, str], vault: Vault) -> None:
         self.app, self.vault = app, vault
@@ -246,7 +247,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
     async def setup(body: Setup, response: Response) -> Status:
         await vault.setup(body.code.get_secret_value(), body.passphrase.get_secret_value(), keyring())
         # Signed in, to enrol the first factor.
-        await auth.sign_in(response)
+        await auth.sign_in(response, "pwd")
         observer.start(runtime.get_context())
         return status()
 
@@ -258,7 +259,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
             await vault.restore(code, passphrase, keyring(), body.snapshot.key, body.snapshot.network)
         else:
             await vault.setup(code, passphrase, keyring(), load(body.network))
-        await auth.sign_in(response)
+        await auth.sign_in(response, "pwd")
         observer.start(runtime.get_context())
         return status()
 
