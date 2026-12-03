@@ -228,7 +228,8 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
     with started(tmp_path) as c:
         signed_up(c)
         assert c.post("/api/groups", json={"name": "a"}).json() == {"name": "a", "devices": [], "servers": [],
-                                                                    "relays": [], "live": False, "direct": None}
+                                                                    "relays": [], "live": False, "direct": None,
+                                                                    "direct_changed": False}
         assert c.patch("/api/groups/a", json={"direct": False}).json()["direct"] is False
         r = c.post("/api/groups", json={"name": "a"})
         assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.taken")
@@ -236,7 +237,7 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid") and "lowercase" in r.json()["detail"]
         assert c.post("/api/devices", json={"name": "phone", "desktop": True}).json() == {
             "id": "phone@a", "name": "phone", "group": "a", "desktop": True, "pools": [], "state": "added", "was": None,
-            "warnings": []}
+            "from": None, "warnings": []}
         assert c.patch("/api/devices/phone@a", json={"desktop": False}).json()["desktop"] is False
         assert c.put("/api/pools", json={"p": ["phone@a"]}).json() == {"p": ["phone@a"]}
         assert c.get("/api/devices").json()[0]["pools"] == ["p"]
@@ -298,6 +299,7 @@ def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path, m
             assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.step_up"), path
         assert c.get("/api/apply").status_code == 200 and c.post("/api/groups", json={"name": "a"}).status_code == 201, \
             "previews and edits ask for none"
+        assert c.post("/api/devices/x@a/keep").headers["x-error-code"] == "manager.no_device", "Keep, an edit, none"
 
 
 def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
@@ -325,7 +327,8 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
         newest = json.loads((tmp_path / "data/backups" / b["local"][0]["name"]).read_text())
         assert newest["reason"] == "publish" and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
         assert c.get("/api/devices").json()[1] == {"id": "tablet@a", "name": "tablet", "group": "a", "desktop": False, "pools": [],
-                                                   "state": "live", "was": None, "warnings": []}
+                                                   "state": "live", "was": None, "from": None,
+                                                   "warnings": []}
         links = c.get("/api/devices/tablet@a/links").json()
         assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
         assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '), \
@@ -334,6 +337,21 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
         r = c.get("/api/devices/tablet@a/links").json()
         assert r["links"] == links["links"] and r["pending"] == "renewed in the draft: Publish to change its links"
         r = c.get("/api/devices/nobody@a/links")
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
+        # Renamed, its links are live's until Publish, by the name live has.
+        c.delete("/api/draft")
+        c.post("/api/devices/tablet@a/rename", json={"name": "pad"})
+        r = c.get("/api/devices/pad@a/links").json()
+        assert r["links"] == links["links"] and r["pending"] == "renamed in the draft: Publish to change its links"
+        # Revoked, then kept: as live has it, its links as they were.
+        c.delete("/api/draft")
+        assert c.delete("/api/devices/tablet@a").status_code == 204
+        assert c.get("/api/devices").json()[1]["state"] == "revoked"
+        assert c.post("/api/devices/tablet@a/keep").json()["state"] == "live"
+        assert c.app.state.vault.network.draft == c.app.state.vault.network.live
+        r = c.post("/api/devices/tablet@a/keep")
+        assert (r.status_code, r.headers["x-error-code"]) == (409, "manager.not_revoked")
+        r = c.post("/api/devices/nobody@a/keep")
         assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_device")
 
 

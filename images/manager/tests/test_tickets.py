@@ -164,6 +164,7 @@ def test_only_a_tickets_two_routes_take_curl(tmp_path):
             r = c.request(method, path)
             assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.origin"), "a browser's: refused"
         assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "manager.origin"
+        assert bare.post("/api/devices/x@a/keep").headers["x-error-code"] == "manager.origin"
         assert bare.post("/api/t/short").headers["x-error-code"] == "manager.origin", "not a ticket's path"
         for path in "/api/machines", "/api/t/short/script", f"/api/t/{token}/other":
             assert bare.get(path).status_code == 401, path

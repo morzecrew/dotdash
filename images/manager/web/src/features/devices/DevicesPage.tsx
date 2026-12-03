@@ -91,6 +91,7 @@ const STATE_TONE: Record<Device['state'], StatusTone> = {
     changed: 'info',
     renewed: 'warn',
     renamed: 'info',
+    moved: 'warn',
     revoked: 'bad',
 }
 

@@ -197,6 +197,36 @@ def revoke_devices(net: Aggregate, devices: Sequence[str]) -> bool:
     return change(net, edit)
 
 
+def keep_device(net: Aggregate, key: str) -> bool:
+    """A device the draft revokes put back as live has it (Keep): in its
+    group, at its place there, with its desktop, the pools of its that the
+    draft still has, and its id, so its links. Refused for one live doesn't
+    have (published revoked, or never), and for one the draft doesn't revoke:
+    in it still, or its id gone on with it under another name or group."""
+    live, d = net.live, net.draft
+    if key not in live.roster.devices:
+        raise exc.not_found(f"No device {key} live: nothing to keep", code="manager.no_device")
+    if key in d.roster.devices or live.ids[key] in d.ids.values():
+        raise exc.conflict(f"{key} isn't revoked in the draft: nothing to keep", code="manager.not_revoked")
+    name, _, group = key.rpartition("@")
+
+    def back(have: list[str], item: str, had: list[str]) -> None:
+        """item into have after the last of those before it in had, so the order is live's."""
+        before = had[:had.index(item)]
+        have.insert(max((have.index(x) + 1 for x in before if x in have), default=0), item)
+
+    def edit(r: Roster) -> None:
+        g = _group(r, group)
+        back(g["devices"], name, next(x.devices for x in live.roster.group if x.name == group))
+        if key in live.roster.desktops:
+            back(r["desktops"], key, live.roster.desktops)
+        for p, members in live.roster.pools.items():
+            if key in members and p in r["pools"]:
+                back(r["pools"][p], key, members)
+
+    return change(net, edit, {**d.ids, key: live.ids[key]})
+
+
 def renew_device(net: Aggregate, key: str) -> bool:
     """A new id for a device whose link leaked: new links and subscription URL
     once published, and its old ones let no one in once every server and relay
@@ -328,7 +358,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
     return said
 
 
-def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False) -> bool:
+def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False, at: int | None = None) -> bool:
     """A machine renamed in both copies and in what the observe loop keeps,
     at once: nothing changes on it, and Discard doesn't undo it, but a rename
     back does. It stays in the folder on the target it joined under
@@ -337,7 +367,8 @@ def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False)
     its ids, and a client machine its password. The documents naming it (the
     canaries' lines, a canary's name on the servers) change with the next
     round's auto-apply, or Publish. Its history so far stays under the old
-    name, which the history reads as the new one (Observed.former).
+    name, which the history reads as the new one (Observed.former), from
+    at, when it was renamed (Observed.former_at): None, not known.
 
     links, for a relay: the name its devices' links show too, its link_name,
     in the draft for Publish, which changes it on every device through it at
@@ -367,7 +398,7 @@ def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False)
     except ValidationError as e:
         raise exc.validation("; ".join(_say(err) for err in e.errors()), code="manager.invalid") from None
     net.draft, net.live, net.revision = draft, live, net.revision + 1
-    _moved(net.observed, old, new)
+    _moved(net.observed, old, new, at)
     return True
 
 
@@ -391,14 +422,15 @@ def _renamed(c: Copy, old: str, new: str, links: bool | str | None = False) -> C
     return Copy(roster=Network.model_validate(r), keys=c.keys, ids=ids, passwords=passwords, rotation=c.rotation)
 
 
-def _moved(o: Observed, old: str, new: str) -> None:
+def _moved(o: Observed, old: str, new: str, at: int | None = None) -> None:
     """What the observe loop keeps by machine, under new: its facts, row and
     last document, a target's health, the verdicts naming it, its alerts and
     its counters, so it is judged on as it was; and old among its former
-    names, where its history so far is kept. The events and deployments are a
-    record, and keep the name they were made under."""
+    names, where its history so far is kept, left at at. The events and
+    deployments are a record, and keep the name they were made under."""
     n = lambda k: new if k == old else k
     o.former = {k: n(v) for k, v in o.former.items() if k != new} | {old: new}
+    o.former_at = {k: v for k, v in o.former_at.items() if k not in (old, new)} | ({} if at is None else {old: at})
     for field in ("facts", "problems", "rows", "serials", "published", "reported", "health", "hidden"):
         setattr(o, field, {n(k): v for k, v in getattr(o, field).items()})
     o.stands = {n(k): n(v) for k, v in o.stands.items()}

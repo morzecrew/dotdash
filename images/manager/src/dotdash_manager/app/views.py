@@ -552,13 +552,15 @@ class GroupView(BaseModel):
     live: bool
     # Its servers' direct, in place of the network's; None: the network's.
     direct: bool | None = None
+    # Whether that differs from live's, in a group live has: Publish changes it.
+    direct_changed: bool = False
 
 
 def groups(net: Aggregate) -> list[GroupView]:
-    r, live = net.draft.roster, {g.name for g in net.live.roster.group}
+    r, live = net.draft.roster, {g.name: g.direct for g in net.live.roster.group}
     return [GroupView(name=g.name, devices=g.devices, servers=[s.name for s in r.servers_of(g.name)],
                       relays=[x.name for x in r.relay if g.name in r.groups_of(x)], live=g.name in live,
-                      direct=g.direct)
+                      direct=g.direct, direct_changed=g.name in live and live[g.name] != g.direct)
             for g in r.group]
 
 
@@ -571,36 +573,47 @@ class DeviceView(BaseModel):
     desktop: bool
     pools: list[str]
     # live: as published; added, changed (its desktop), renewed (a new id),
-    # renamed (in its group, keeping its id, so its links) or revoked: in the
-    # draft, waiting for Publish. One moved to another group is added there,
-    # with its id, and revoked from its old one.
-    state: Literal["live", "added", "changed", "renewed", "renamed", "revoked"]
-    # A renamed one's live name.
+    # renamed (in its group, keeping its id, so its links), moved (to another
+    # group, keeping its id, but that group's links and subscription URL
+    # replace its own) or revoked: in the draft, waiting for Publish. One
+    # renamed and moved both is moved, with was.
+    state: Literal["live", "added", "changed", "renewed", "renamed", "moved", "revoked"]
+    # A renamed one's live name; a moved one's, where it had another.
     was: str | None = None
+    # A moved one's live group, which it leaves at Publish.
+    from_: str | None = Field(None, serialization_alias="from")
     # The last round's warnings naming it: unusual traffic, several addresses.
     warnings: list[str]
 
 
+def carried(net: Aggregate) -> dict[str, str]:
+    """Each device in the draft and not live that holds a live device's id,
+    with that one's key: renamed (draft.rename_device), moved to another
+    group (draft.edit_devices), or both. A copy's ids are unique, so it is
+    one at most."""
+    live = net.live
+    by_id = {live.ids[d]: d for d in live.roster.devices}
+    return {d: was for d in net.draft.roster.devices
+            if d not in live.roster.devices and (was := by_id.get(net.draft.ids[d]))}
+
+
 def devices(net: Aggregate) -> list[DeviceView]:
     """Every device in the draft, then those it revokes."""
-    draft, live = net.draft, net.live
-    # One new to live holding a live one's id in its group was renamed (draft.rename_device): by its new key.
-    by_id = {(live.ids[d], d.rpartition("@")[2]): d for d in live.roster.devices}
-    renamed = {d: was for d in draft.roster.devices if d not in live.roster.devices
-               and (was := by_id.get((draft.ids[d], d.rpartition("@")[2])))}
+    draft, live, held = net.draft, net.live, carried(net)
 
     def view(r: Network, key: str, ids: dict, state: str | None = None) -> DeviceView:
-        if state is None:
-            state = ("renamed" if key in renamed else "added" if key not in live.roster.devices
-                     else "renewed" if ids[key] != live.ids.get(key)
-                     else "changed" if (key in live.roster.desktops) != (key in r.desktops) else "live")
         name, _, group = key.rpartition("@")
+        was, _, left = held.get(key, "").rpartition("@")
+        if state is None:
+            state = ("moved" if left and left != group else "renamed" if was
+                     else "added" if key not in live.roster.devices else "renewed" if ids[key] != live.ids.get(key)
+                     else "changed" if (key in live.roster.desktops) != (key in r.desktops) else "live")
         return DeviceView(id=key, name=name, group=group, desktop=key in r.desktops,
                           pools=[p for p, ms in r.pools.items() if key in ms], state=state,
-                          was=renamed[key].rpartition("@")[0] if key in renamed else None,
+                          was=was if was and was != name else None, from_=left if left and left != group else None,
                           warnings=[v for v in net.observed.verdicts if v.startswith(f"{key}: ")])
 
-    gone = set(renamed.values())
+    gone = set(held.values())
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
             + [view(live.roster, d, live.ids, "revoked") for d in live.roster.devices
                if d not in draft.roster.devices and d not in gone])
@@ -647,10 +660,37 @@ class HistoryPoint(BaseModel):
     max: float
 
 
+class HistoryRename(BaseModel):
+    """A machine's rename, as Observed.former keeps it: when (None for one
+    before 0.27, which kept no time), the name it left, and the one it took."""
+    at: int | None = None
+    was: str
+    name: str
+
+
+def renames(former: dict[str, str], at: dict[str, int]) -> dict[str, list[HistoryRename]]:
+    """Each machine's renames, by the name it has now, oldest first, those
+    of no known time before the rest: former and at as Observed.former and
+    former_at keep them, former in the order they were made, which breaks a
+    tie within a second. The name each took is the next one it left, else
+    its name now."""
+    by: dict[str, list[str]] = {}
+    for old, now in former.items():
+        by.setdefault(now, []).append(old)
+    out = {}
+    for now, olds in by.items():
+        olds.sort(key=lambda n: (n in at, at.get(n, 0)))
+        out[now] = [HistoryRename(at=at.get(n), was=n, name=olds[i + 1] if i + 1 < len(olds) else now)
+                    for i, n in enumerate(olds)]
+    return out
+
+
 class HistoryView(BaseModel):
     start: int
     end: int
     step: int
+    # The machine's renames, oldest first, which its series go on across.
+    renames: list[HistoryRename] = []
     # By name: path/<path>, 1 through and 0 not, as its canaries' readings
     # found it, and path/<path>/ms, their latency; cdn/<name>, 1 or 0;
     # upstream/<tag>, 1 up and 0 down, and upstream/<tag>/ms; a relay's

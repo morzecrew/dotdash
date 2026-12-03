@@ -624,6 +624,7 @@ export const en = {
             changed: 'Changed',
             renewed: 'Renewed',
             renamed: 'Renamed',
+            moved: 'Moved',
             revoked: 'Revoked',
         } as Record<string, string>,
         was: (name: string) => `was ${name}`,
