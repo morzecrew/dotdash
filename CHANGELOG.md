@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The client's rules take `AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))`, matching only when all its conditions do (one name, one address and one port at most): GitHub's web through dotdash and its SSH around it, say.
+
 - **Diagnostics**, on Checks, makes one support snapshot to attach to an issue: every field allowlisted, machines and groups by pseudonym, no address, domain, key, id, URL or credential, previewed exactly as it saves as Markdown or JSON.
 
 - **Checks**, in the manager's sidebar, lists the fleet's security and recovery rule by rule, each with its evidence, the machines it names and a fix: documents refused or expiring, snapshots and backups, shared credentials, certificates, mixed releases, the manager's exposure.

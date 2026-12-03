@@ -38,6 +38,30 @@ sudo morzer config edit direct_rules
 sudo morzer config set --set-file direct_rules=rules.txt
 ```
 
+## Several conditions at once
+
+Each line is a rule of its own, and the first that matches, in the order
+above, decides. So a proxy rule for a name takes every port of it: with
+`DOMAIN-SUFFIX,github.com` in `proxy_rules`, SSH to GitHub goes through
+dotdash whatever `direct_rules` says. An `AND` line, in the apps' form,
+matches only when all its conditions do:
+
+```text
+# proxy_rules: GitHub's web through dotdash
+AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
+```
+
+```text
+# direct_rules: SSH around it, GitHub's included
+DST-PORT,22
+```
+
+An `AND` line holds at most one name condition (`DOMAIN`, `DOMAIN-SUFFIX`,
+`DOMAIN-KEYWORD`, `DOMAIN-REGEX`, `GEOSITE`), one address condition
+(`IP-CIDR`, `IP-CIDR6`, `GEOIP`) and one `DST-PORT`. Two of a kind stop the
+change: for either of two names, write two lines. `OR` and `NOT` aren't
+taken.
+
 ## Other geodata
 
 `GEOSITE` and `GEOIP` rules name lists in Xray's own `geosite.dat` and

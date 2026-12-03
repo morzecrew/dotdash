@@ -22,7 +22,12 @@ back.
 A rule line is a classical rule without its target ("DOMAIN-SUFFIX,
 example.com"), as the apps write them; "match" turns one into the fields of an
 Xray routing rule. An IP rule matches an address the app gave, never one
-looked up for a name (routing's domainStrategy AsIs), as no-resolve did. */ -}}
+looked up for a name (routing's domainStrategy AsIs), as no-resolve did.
+
+"rule" takes a line, which may be the apps' AND of several conditions
+("AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443))"): one Xray rule, whose
+fields Xray already ANDs. So it holds at most one condition of each field,
+domain, ip and port. */ -}}
 {{- define "match" -}}
 {{- $f := split "," . -}}
 {{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " .) "" }}{{ end -}}
@@ -38,6 +43,28 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- else if eq $t "GEOIP" }}"ip": [{{ quote (print "geoip:" (lower $v)) }}]
 {{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
 {{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " .) "" }}
+{{- end -}}
+{{- end -}}
+{{- define "rule" -}}
+{{- if not (and (ge (len .) 4) (eq (upper (slice . 0 4)) "AND,")) }}{{ template "match" . }}
+{{- else -}}
+{{- $in := replace (trim (slice . 4)) "), (" "),(" -}}
+{{- $form := print "an AND rule is AND,((TYPE,value),(TYPE,value)): " . -}}
+{{- if lt (len $in) 4 }}{{ required $form "" }}{{ end -}}
+{{- /* len of all but the first two: where the last two start. */ -}}
+{{- $end := len (slice $in 2) -}}
+{{- if or (ne (slice $in 0 2) "((") (ne (slice $in $end) "))") }}{{ required $form "" }}{{ end -}}
+{{- $seen := "," -}}
+{{- range $i, $c := split "),(" (slice $in 2 $end) -}}
+{{- if $i }}, {{ end }}{{ template "match" $c -}}
+{{- $t := upper (index (split "," $c) 0) -}}
+{{- $k := "port" -}}
+{{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
+{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}{{ end -}}
+{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP and one port condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- $seen = print $seen $k "," -}}
+{{- end -}}
+{{- if eq $seen "," }}{{ required $form "" }}{{ end -}}
 {{- end -}}
 {{- end -}}
 {{- $tun := has "tun" .Profiles -}}
@@ -151,15 +178,15 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
       {{- /* Each kept line of the rule parameters, blank and "#" lines
       skipped; backslashes doubled before quote, which escapes only quotes. */}}
       {{- range lines .Parameters.block_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "match" $l }}, "outboundTag": "block"},
+      {"type": "field", {{ template "rule" $l }}, "outboundTag": "block"},
       {{- end }}{{ end }}
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
       {{- range lines .Parameters.proxy_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "match" $l }}, "balancerTag": "dotdash"},
+      {"type": "field", {{ template "rule" $l }}, "balancerTag": "dotdash"},
       {{- end }}{{ end }}
       {{- range lines .Parameters.direct_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "match" $l }}, "outboundTag": "direct"},
+      {"type": "field", {{ template "rule" $l }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
       {"type": "field", "network": "tcp,udp", "balancerTag": "dotdash"}
     ]

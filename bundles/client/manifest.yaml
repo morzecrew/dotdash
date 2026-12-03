@@ -105,7 +105,7 @@ parameters:
   block_rules:
     type: text
     default: "# One rule per line, without its target, such as DOMAIN-SUFFIX,ads.example"
-    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up; \"#\" starts a comment"
+    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up, or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
     services: [xray]
   proxy_rules:
     type: text
