@@ -19,7 +19,7 @@ export function Logo({version}: {version?: string}) {
                     cx='10'
                     cy='16'
                     r='3.5'
-                    fill='var(--mz-primary-fg)'
+                    fill='#fff'
                 />
                 <rect
                     x='16'
@@ -27,7 +27,7 @@ export function Logo({version}: {version?: string}) {
                     width='10'
                     height='6'
                     rx='3'
-                    fill='var(--mz-primary-fg)'
+                    fill='#fff'
                 />
             </svg>
             <span className='mz-sidebar-hide-collapsed flex flex-col leading-none'>
