@@ -319,7 +319,10 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
         sent = c.post("/api/apply", json={"revision": p["revision"], "digest": p["digest"]}).json()["sent"]
         assert [s["name"] for s in sent] == ["a1", "r1", "r2", "c1"] and len(mz.sent) == 4
         b = c.get("/api/backups").json()
-        assert len(b["local"]) == 1 and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
+        # The newest is the publish's; the first observe took a daily one, a
+        # second earlier or overwritten within the same second.
+        newest = json.loads((tmp_path / "data/backups" / b["local"][0]["name"]).read_text())
+        assert newest["reason"] == "publish" and b["last_bucket"]["ok"] and (tmp_path / "bucket/backups/manager").is_dir()
         assert c.get("/api/devices").json()[1] == {"id": "tablet@a", "name": "tablet", "group": "a", "desktop": False, "pools": [],
                                                    "state": "live", "warnings": []}
         links = c.get("/api/devices/tablet@a/links").json()
