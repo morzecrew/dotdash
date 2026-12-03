@@ -6,7 +6,7 @@ import pytest
 from dotdash_manager import Refused
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.adapters.sealed import FLOOR, LockableKms
+from dotdash_manager.adapters.sealed import FLOOR
 from dotdash_manager.app import observe
 from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings
 from dotdash_manager.app.apply import preview
@@ -19,6 +19,7 @@ from dotdash_manager.core.roster import loads
 from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
 from forze.application.execution.context.drainable import Drainables
 from forze.application.integrations.crypto import Keyring
+from forze_kms.local import LockableKeyManagement
 
 PASS = "correct horse battery staple"
 NOW = 1_800_000_000
@@ -105,7 +106,7 @@ def keyring(kms) -> Keyring:
 
 
 async def unlocked(tmp_path, net: Aggregate) -> Vault:
-    kms = LockableKms()
+    kms = LockableKeyManagement()
     v = Vault(tmp_path, kms)
     await v.setup(v.code, PASS, keyring(kms))
     v.network = net
@@ -113,7 +114,7 @@ async def unlocked(tmp_path, net: Aggregate) -> Vault:
 
 
 async def reopened(tmp_path) -> Aggregate:
-    kms = LockableKms()
+    kms = LockableKeyManagement()
     v = Vault(tmp_path, kms)
     await v.unlock(PASS, keyring(kms))
     return v.network

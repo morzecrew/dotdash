@@ -11,11 +11,16 @@ Locking means the process exits, so there is nothing to purge.
 
 A new passphrase comes with a new master key, so a snapshot from before, which
 the old passphrase still opens, gives no key to what is sealed after it. The
-network is sealed to network.sealed.next under the new key, then manager.key is
-written, which commits the change, then the new file takes network.sealed's
-place: an unlock finds a change cut short by network.sealed.next, and finishes
-it if manager.key opens it, or drops it if not. history.db, beside it, is
-sealed again under the new key once manager.key is written (adapters.history).
+new key goes to manager.key.next and the network, sealed under it, to
+network.sealed.next; manager.key.next then takes manager.key's place, which
+commits the change, and network.sealed.next network.sealed's: an unlock finds
+a change cut short by network.sealed.next, and finishes it if manager.key opens
+it, or drops it if not. history.db, beside it, is sealed again under the new
+key once manager.key is written (adapters.history).
+
+A manager.key in the layout before 0.25 gets a new master key the same way,
+under the same passphrase, at the unlock or restore that opens it: from then
+on it is forze's.
 """
 
 import asyncio
@@ -30,11 +35,11 @@ from typing import Literal
 import attrs
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException, exc
-from forze_kms.local import LocalKeyManagement
+from forze_kms.local import LocalKeyManagement, LockableKeyManagement
 from pydantic import ValidationError
 
 from ..adapters.history import History
-from ..adapters.sealed import KEY_ID, WRONG_PASSPHRASE, LockableKms, PassphraseKeyFile, seal, unseal, write
+from ..adapters.sealed import WRONG_PASSPHRASE, create_keys, is_legacy, open_keys, seal, sync_dir, unseal, write
 from ..core.roster import _say
 from .aggregate import Aggregate
 
@@ -42,9 +47,9 @@ State = Literal["setup", "locked", "unlocked"]
 
 
 class Vault:
-    def __init__(self, data: Path, kms: LockableKms) -> None:
+    def __init__(self, data: Path, kms: LockableKeyManagement) -> None:
         self.key, self.sealed, self.kms = data / "manager.key", data / "network.sealed", kms
-        self.next = data / "network.sealed.next"
+        self.next, self.key_next = data / "network.sealed.next", data / "manager.key.next"
         # What the observe loop read, over time: opened with the keyring.
         self.history = History(data / "history.db")
         self.network: Aggregate | None = None
@@ -75,7 +80,9 @@ class Vault:
         network: a new one, or a recovery kit's."""
         async with self._busy:
             self._setting_up(code)
-            keys = await asyncio.to_thread(PassphraseKeyFile.create, self.key, passphrase)
+            # In setup, a manager.key here is one a setup cut short left.
+            self.key.unlink(missing_ok=True)
+            keys = await asyncio.to_thread(create_keys, self.key, passphrase)
             self.kms.unlock(keys)
             network = network or Aggregate()
             await seal(keyring, self.sealed, network.dump())
@@ -94,22 +101,27 @@ class Vault:
                 raise exc.validation("Not a snapshot: its key or network is not base64", code="manager.snapshot") from None
             # In setup, a manager.key here is one a setup cut short left.
             write(self.key, key_file)
+            legacy = is_legacy(self.key)
             try:
-                self.kms.unlock(await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase))
+                self.kms.unlock(await asyncio.to_thread(open_keys, self.key, passphrase))
                 network = load(await unseal(keyring, blob))
             except BaseException:
                 self.key.unlink(missing_ok=True)
                 raise
             write(self.sealed, blob)
             await self.history.open(keyring)
+            if legacy:
+                await self._rekey(passphrase, network, keyring)
             self.network, self.keyring, self.code = network, keyring, None
 
     async def unlock(self, passphrase: str, keyring: Keyring) -> None:
         async with self._busy:
             if self.state != "locked":
                 raise exc.conflict(f"Nothing to unlock: the manager is {self.state}", code=f"manager.{self.state}")
-            keys = await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase)
+            legacy = is_legacy(self.key)
+            keys = await asyncio.to_thread(open_keys, self.key, passphrase)
             self.kms.unlock(keys)
+            self.key_next.unlink(missing_ok=True)  # a change cut short before it committed
             if self.next.exists():  # a passphrase change cut short
                 try:
                     await unseal(keyring, self.next)
@@ -120,20 +132,31 @@ class Vault:
             network = Aggregate.load(await unseal(keyring, self.sealed))
             # Before the network, which opens every route, the history's among them.
             await self.history.open(keyring)
+            if legacy:
+                await self._rekey(passphrase, network, keyring)
             self.network, self.keyring = network, keyring
 
     async def change_passphrase(self, passphrase: str) -> None:
         """A new master key under passphrase, and the network sealed under it.
-        The caller checked the current passphrase, and exits the process next:
-        the keyring in use keeps data keys wrapped under the old master key."""
+        The caller checked the current passphrase, and exits the process next,
+        which ends every session."""
         async with self._busy, self.changes:
-            keys = {KEY_ID: os.urandom(32)}
-            # A keyring of its own: one with no data key cached yet.
-            new = attrs.evolve(self.keyring, kms=LocalKeyManagement(keys))
-            await seal(new, self.next, self.network.dump())
-            await asyncio.to_thread(PassphraseKeyFile.create, self.key, passphrase, keys)
-            os.replace(self.next, self.sealed)
-            await self.history.reseal(new)
+            await self._rekey(passphrase, self.network, self.keyring)
+
+    async def _rekey(self, passphrase: str, network: Aggregate, keyring: Keyring) -> None:
+        """A new master key in manager.key under passphrase, network and
+        history.db sealed under it, and the keyring on it from then on."""
+        self.key_next.unlink(missing_ok=True)  # a change cut short left it
+        keys = await asyncio.to_thread(create_keys, self.key_next, passphrase)
+        # A keyring of its own: one with no data key cached yet.
+        new = attrs.evolve(keyring, kms=LocalKeyManagement(keys))
+        await seal(new, self.next, network.dump())
+        os.replace(self.key_next, self.key)
+        sync_dir(self.key.parent)
+        os.replace(self.next, self.sealed)
+        await self.history.reseal(new)
+        # Drops the old keys, and with them every data key the keyring cached.
+        self.kms.unlock(keys)
 
     async def save(self) -> None:
         """Writes the network whole to network.sealed. Under changes."""
@@ -144,7 +167,7 @@ class Vault:
         or recovery code. The caller rate-limits attempts."""
         async with self._busy:
             try:
-                await asyncio.to_thread(PassphraseKeyFile.unlock, self.key, passphrase)
+                await asyncio.to_thread(open_keys, self.key, passphrase)
             except CoreException as e:
                 if e.code != WRONG_PASSPHRASE:
                     raise

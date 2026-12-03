@@ -5,11 +5,12 @@ import time
 import pytest
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.history import DAY, HOUR, Bucket, History, merge, summary
-from dotdash_manager.adapters.sealed import FLOOR, LockableKms
+from dotdash_manager.adapters.sealed import FLOOR
 from dotdash_manager.app.vault import Vault
 from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException
+from forze_kms.local import LockableKeyManagement
 from test_api import started
 
 PASS = "correct horse battery staple"
@@ -23,7 +24,7 @@ def floor_kdf(monkeypatch):
 
 
 def keyring(keys: dict) -> Keyring:
-    kms = LockableKms()
+    kms = LockableKeyManagement()
     kms.unlock(keys)
     return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
 
@@ -134,13 +135,13 @@ def test_a_new_passphrase_seals_the_history_again(tmp_path):
         return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
 
     async def main():
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         v = Vault(tmp_path, kms)
         await v.setup(v.code, PASS, ring(kms))
         for i in range(90):
             await v.history.append(H0 + 60 * i, {"row/a1/fresh": 1})
         await v.change_passphrase(PASS + " again")
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         w = Vault(tmp_path, kms)
         await w.unlock(PASS + " again", ring(kms))
         got = await w.history.series(ALL, H0, H0 + 2 * HOUR, HOUR)

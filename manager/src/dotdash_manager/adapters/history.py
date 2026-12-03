@@ -216,7 +216,7 @@ class History:
     async def reseal(self, cipher: Cipher) -> None:
         """Every row under cipher, at a passphrase change, in one transaction;
         where that fails, the file is set aside, as unlock would find it.
-        Never raises: manager.key is new already, and the caller exits next."""
+        Never raises: manager.key is new already."""
         if self._db is None or self._cipher is None:
             return
         db, old = self._db, self._cipher

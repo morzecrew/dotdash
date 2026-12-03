@@ -4,13 +4,14 @@ from datetime import date
 import pytest
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.adapters.sealed import FLOOR, LockableKms, PassphraseKeyFile, seal, unseal
+from dotdash_manager.adapters.sealed import FLOOR, create_keys, open_keys, seal, unseal
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Published, Settings
 from dotdash_manager.app.login import Factors, Totp
 from dotdash_manager.core.keys import SHARED_KEYS
 from dotdash_manager.core.roster import loads
 from forze.application.contracts.crypto import AesGcmAead, KeyRef, StaticKeyDirectory
 from forze.application.integrations.crypto import Keyring
+from forze_kms.local import LockableKeyManagement
 from pydantic import ValidationError
 
 PASS = "correct horse battery staple"
@@ -125,7 +126,7 @@ def full() -> Aggregate:
 
 
 def keyring(keys) -> Keyring:
-    kms = LockableKms()
+    kms = LockableKeyManagement()
     kms.unlock(keys)
     return Keyring(kms=kms, aead=AesGcmAead(), directory=StaticKeyDirectory(KeyRef(key_id="k1")))
 
@@ -133,12 +134,12 @@ def keyring(keys) -> Keyring:
 def test_the_whole_aggregate_comes_back_through_the_sealed_store(tmp_path, monkeypatch):
     monkeypatch.setattr(sealed, "KDF", FLOOR)
     net, path = full(), tmp_path / "network.sealed"
-    keys = PassphraseKeyFile.create(tmp_path / "manager.key", PASS)
+    keys = create_keys(tmp_path / "manager.key", PASS)
     asyncio.run(seal(keyring(keys), path, net.dump()))
     assert not any(s.encode() in path.read_bytes()
                    for s in ("manager", "own-a1", "s3://bucket", net.live.ids["phone@a"], "JBSWY3DPEHPK3PXP"))
     # A restart: the key file opened again, the network read whole.
-    back = Aggregate.load(asyncio.run(unseal(keyring(PassphraseKeyFile.unlock(tmp_path / "manager.key", PASS)), path)))
+    back = Aggregate.load(asyncio.run(unseal(keyring(open_keys(tmp_path / "manager.key", PASS)), path)))
     assert back == net
     assert back.live.roster.find("a1").address_since == date(2026, 11, 1), "a date, through JSON"
     assert back.login.user_handle == net.login.user_handle and back.login.totp.last_step == 7

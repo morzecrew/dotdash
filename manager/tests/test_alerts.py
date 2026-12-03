@@ -5,12 +5,12 @@ import pytest
 from test_observe import NOW, PASS, ROSTER, Fake, facts, keyring, network, unlocked
 
 from dotdash_manager.adapters import telegram
-from dotdash_manager.adapters.sealed import LockableKms
 from dotdash_manager.app.aggregate import Observed
 from dotdash_manager.app.observe import Observer
 from dotdash_manager.app.vault import Vault
 from dotdash_manager.core import alerts
 from dotdash_manager.core.roster import loads
+from forze_kms.local import LockableKeyManagement
 
 HOUR = 3600
 TOKEN = "123456:" + "A" * 35
@@ -101,7 +101,7 @@ def test_what_was_alerted_survives_a_restart(tmp_path):
         v, mz, tg = await alerting(tmp_path)
         mz.facts, mz.rows_ = facts(v.network), {"a1": row(stale=True)}
         await round_at(v, mz, tg, NOW)
-        kms = LockableKms()
+        kms = LockableKeyManagement()
         again = Vault(tmp_path, kms)
         await again.unlock(PASS, keyring(kms))
         assert again.network.observed.alerts == {"a1 row": ["stale", NOW]}

@@ -139,8 +139,9 @@ class Backups:
         except ValidationError:
             return Outcome(at=now, ok=False, said=f"{name} in {where} is not a snapshot this release reads")
         if snap.key != key:
-            return Outcome(at=now, ok=False, said=f"{name} in {where} was taken under an earlier passphrase, which alone "
-                                                  "opens it: Take a snapshot, then Verify")
+            return Outcome(at=now, ok=False, said=f"{name} in {where} was taken under an earlier master key, before a "
+                                                  "passphrase change or the move to 0.25's key file, which opens it "
+                                                  "alone: Take a snapshot, then Verify")
         try:
             restored = Aggregate.load(await unseal(self.vault.keyring, base64.b64decode(snap.network, validate=True)))
         except (CoreException, ValidationError, binascii.Error, ValueError) as e:
