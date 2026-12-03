@@ -228,7 +228,8 @@ def test_a_machines_history_goes_on_across_renames_as_target_and_as_canary(tmp_p
         assert c.app.state.vault.network.observed.former == {"r1": "edge2", "edge": "edge2", "c1": "watcher"}
 
         def series(**params) -> dict:
-            return {n: (sum(b["n"] for b in bs), sum(b["mean"] * b["n"] for b in bs))
+            # The means come rounded to 3 places (adapters.history).
+            return {n: (sum(b["n"] for b in bs), round(sum(b["mean"] * b["n"] for b in bs), 2))
                     for n, bs in c.get("/api/history", params=params).json()["series"].items()}
 
         # One query: the points from before each rename and after, as one series each.
@@ -236,6 +237,14 @@ def test_a_machines_history_goes_on_across_renames_as_target_and_as_canary(tmp_p
         assert series(machine="edge2", canary="watcher")["path/reality"] == (3, 2)
         assert series(machine="watcher") == {"path/edge2@a/reality": (3, 2), "fresh": (3, 2)}
         assert series(machine="r1") == {} and series(machine="c1") == {}
+        # Each rename, as History marks it: when, from which name to which.
+        renames = c.get("/api/history", params={"machine": "edge2"}).json()["renames"]
+        assert [(r["was"], r["name"]) for r in renames] == [("r1", "edge"), ("edge", "edge2")]
+        assert at < renames[0]["at"] <= renames[1]["at"] <= int(time.time())
+        assert [(r["was"], r["name"]) for r in c.get("/api/history", params={"machine": "watcher"}).json()["renames"]] \
+            == [("c1", "watcher")]
         # A former name taken by another machine (not its first, its folder's) reads as that one's.
         assert c.post("/api/machines", json={"name": "edge", "settings": {"kind": "relay", "groups": None}}).is_success
         assert series(machine="edge")["fresh"] == (1, 0) and series(machine="edge2")["fresh"] == (2, 2)
+        assert c.get("/api/history", params={"machine": "edge"}).json()["renames"] == []
+        assert c.get("/api/history", params={"machine": "edge2"}).json()["renames"] == renames, "its markers stay"

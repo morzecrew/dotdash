@@ -7,6 +7,7 @@ from dotdash_manager.app import apply, draft
 from dotdash_manager.app.aggregate import Aggregate, Copy, Settings
 from dotdash_manager.app.apply import diff, fingerprint
 from dotdash_manager.app.observe import Observer
+from dotdash_manager.core.keys import public_key
 from dotdash_manager.core.roster import loads
 from forze.base.exceptions import CoreException
 from test_observe import NOW, ROSTER, Fake, facts, unlocked
@@ -217,3 +218,25 @@ def test_a_kinds_release_goes_to_each_of_its_machines_without_its_own():
     v = views.network(net)
     assert (v.relay_release, v.server_release) == ("0.25.0", "0.25.0")
     assert v.offered == {"server": ["0.24.0"], "relay": ["0.25.0", "0.24.0"], "canary": ["0.24.0"]}
+
+
+def test_a_device_moved_shows_one_line_on_each_groups_server_and_in_the_deployment(tmp_path):
+    two = SUB.replace('[[server]]\nname = "a1"', '[[group]]\nname = "b"\ndevices = ["pad"]\n[[server]]\nname = "a1"\n'
+                      'group = "a"') + '[[server]]\nname = "b1"\nid = "inst_B1"\nkey = "RWb"\ngroup = "b"\n'
+    live = Copy(roster=loads(two))
+    net = Aggregate(authority=Authority(target="file:///t", key="k", identity="i"), live=live,
+                    draft=live.model_copy(deep=True), settings=Settings(auto_apply=False, recovery=RECIPIENT))
+    v, mz, ob = observed(tmp_path, net)
+    mz.facts["b1"] = {**mz.facts["a1"], "domain": "b1.example.net",
+                      "public_key": public_key(net.live.keys["b"]["reality_key"])}
+    asyncio.run(ob.observe())
+    p, _ = apply.preview(v.network)
+    asyncio.run(ob.publish(p.revision, p.digest))
+    draft.edit_devices(v.network, ["phone@a"], "b")
+    p, _ = apply.preview(v.network)
+    lines = {m.name: [(c.item, c.kind, c.summary) for c in m.changes if c.name == "vless_clients"] for m in p.machines}
+    assert (lines["a1"], lines["b1"]) == ([("phone", "removed", "moved to b")], [("phone", "added", "moved from a")])
+    asyncio.run(ob.publish(p.revision, p.digest))
+    shipped = {s.name: s.changes for s in v.network.observed.deployments[-1].machines}
+    assert "secrets vless_clients phone: moved from a" in shipped["b1"]
+    assert "secrets vless_clients phone: moved to b" in shipped["a1"]

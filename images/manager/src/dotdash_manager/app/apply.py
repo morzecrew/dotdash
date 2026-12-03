@@ -34,6 +34,7 @@ from ..core import health
 from ..core.render import applied_keys, kept_pools, render, subscription_urls
 from ..core.roster import Machine, Network
 from .aggregate import Aggregate, Copy, Observed, Published
+from .views import carried
 
 # Lines of a document's value, by the word naming each: a device in
 # vless_clients, a relay in relays and via, a group in a relay's servers, a
@@ -232,10 +233,17 @@ def changed(o: Observed, roster: Network, docs: dict) -> dict[str, dict]:
             if m.joined and m.name in docs and ((p := last(o, m)) is None or p.digest != digest(docs[m.name]))}
 
 
+def moves(net: Aggregate) -> dict[str, tuple[str, str]]:
+    """The devices the draft moves to another group, by their id: the key
+    live has, and the draft's (views.carried)."""
+    return {net.live.ids[was]: (was, now) for now, was in carried(net).items()
+            if was.rpartition("@")[2] != now.rpartition("@")[2]}
+
+
 def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     """The draft's documents against the last published, and those Publish
     would send."""
-    o, draft = net.observed, net.draft
+    o, draft, moved = net.observed, net.draft, moves(net)
     docs, waiting, said = documents(draft, facts(net), o)
     send = changed(o, draft.roster, docs)
     machines = []
@@ -243,7 +251,8 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
         p, doc, report = last(o, m), send.get(m.name), held(o, m)
         state = ("not joined" if not m.joined else "waiting" if m.name not in docs
                  else "unchanged" if doc is None else "first" if p is None else "changed")
-        changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc)
+        changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc,
+                                                                                               moved)
         machines.append(MachineChanges(name=m.name, kind=m.kind, state=state, changes=changes,
                                        against="last" if p else "reported" if report is not None else None,
                                        digest=doc and digest(doc)))
@@ -258,10 +267,10 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
                    blocked=blocked), send
 
 
-def diff(old: dict | None, new: dict) -> list[Change]:
+def diff(old: dict | None, new: dict, moved: dict[str, tuple[str, str]] | None = None) -> list[Change]:
     """What changes from old to new, a document's parameters and secrets by
     name: a name left out of a document keeps the machine's value, an unset
-    one removes it."""
+    one removes it. moved: the devices moved to another group (moves)."""
     old = old or {}
     out = []
     for section in ("parameters", "secrets"):
@@ -276,7 +285,7 @@ def diff(old: dict | None, new: dict) -> list[Change]:
                                   summary="unset" if name in unset else "no longer sent: the machine keeps its value"))
             # A server's servers parameter is one line of domains, not a relay's lines by group.
             elif name in KEYED and (section, name) != ("parameters", "servers"):
-                out += lines(section, name, x, y)
+                out += lines(section, name, x, y, moved)
             elif section == "secrets":
                 out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
                                   summary=fingerprint(y) if x is None else f"{fingerprint(x)} → {fingerprint(y)}"))
@@ -293,8 +302,12 @@ def diff(old: dict | None, new: dict) -> list[Change]:
     return out
 
 
-def lines(section: str, name: str, old: str | None, new: str) -> list[Change]:
-    """A value of lines, line by line, by the word naming each (KEYED)."""
+def lines(section: str, name: str, old: str | None, new: str,
+          moved: dict[str, tuple[str, str]] | None = None) -> list[Change]:
+    """A value of lines, line by line, by the word naming each (KEYED). A
+    device moved to another group (moved, by its id: its live key and the
+    draft's) leaves one group's servers and comes to the other's: each line
+    says where to, or from."""
     def keyed(value: str | None) -> dict[str, list[str]]:
         return {w[KEYED[name]]: w for line in (value or "").splitlines() if len(w := line.split()) > KEYED[name]}
 
@@ -310,6 +323,10 @@ def lines(section: str, name: str, old: str | None, new: str) -> list[Change]:
         kind = "added" if x is None else "removed" if y is None else "changed"
         if name in SHOWN:
             summary = " ".join(y or x) if kind != "changed" else f"{' '.join(x)} → {' '.join(y)}"
+        elif name == "vless_clients" and kind != "changed" and (m := (moved or {}).get((y or x)[0])):
+            (had, _, left), (has, _, to) = (k.rpartition("@") for k in m)
+            summary = (f"moved from {left}{f', renamed from {had}' if had != has else ''}" if kind == "added"
+                       else f"moved to {to}{f' as {has}' if had != has else ''}")
         elif name == "vless_clients" and kind == "changed":
             # id name [desktop]
             summary = ", ".join([*([f"renamed from {was[item]}"] if item in was else []),

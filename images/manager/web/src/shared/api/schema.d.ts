@@ -650,6 +650,27 @@ export interface paths {
         patch: operations["edit_device"];
         trace?: never;
     };
+    "/api/devices/{key}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Device
+         * @description A device the draft revokes kept: back as live has it, with its id, so
+         *     its links.
+         */
+        post: operations["keep_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{key}/renew": {
         parameters: {
             query?: never;
@@ -700,7 +721,8 @@ export interface paths {
         /**
          * Device Links
          * @description A device's subscription URLs as live's servers serve them: its
-         *     credentials, shown here and kept nowhere.
+         *     credentials, shown here and kept nowhere. A renamed or moved one's, by
+         *     the key live has, until Publish.
          */
         get: operations["device_links"];
         put?: never;
@@ -1483,6 +1505,8 @@ export interface components {
             revision?: number | null;
             /** Machines */
             machines: components["schemas"]["Shipped"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** DeviceEdit */
         DeviceEdit: {
@@ -1517,9 +1541,11 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "live" | "added" | "changed" | "renewed" | "renamed" | "revoked";
+            state: "live" | "added" | "changed" | "renewed" | "renamed" | "moved" | "revoked";
             /** Was */
             was?: string | null;
+            /** From */
+            from?: string | null;
             /** Warnings */
             warnings: string[];
         };
@@ -1659,6 +1685,11 @@ export interface components {
             live: boolean;
             /** Direct */
             direct?: boolean | null;
+            /**
+             * Direct Changed
+             * @default false
+             */
+            direct_changed?: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1704,6 +1735,19 @@ export interface components {
             /** Max */
             max: number;
         };
+        /**
+         * HistoryRename
+         * @description A machine's rename, as Observed.former keeps it: when (None for one
+         *     before 0.27, which kept no time), the name it left, and the one it took.
+         */
+        HistoryRename: {
+            /** At */
+            at?: number | null;
+            /** Was */
+            was: string;
+            /** Name */
+            name: string;
+        };
         /** HistoryView */
         HistoryView: {
             /** Start */
@@ -1712,6 +1756,11 @@ export interface components {
             end: number;
             /** Step */
             step: number;
+            /**
+             * Renames
+             * @default []
+             */
+            renames?: components["schemas"]["HistoryRename"][];
             /** Series */
             series: {
                 [key: string]: components["schemas"]["HistoryPoint"][];
@@ -4130,6 +4179,37 @@ export interface operations {
                 "application/json": components["schemas"]["DeviceEdit"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -90,17 +90,19 @@ def took(row: dict | None, serial: int) -> bool:
     return any((sync.get(k) or {}).get("serial", 0) >= serial for k in ("applied", "refused"))
 
 
-def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str], dict, dict, set[str], dict, list[str]]:
+def judge(net: Aggregate, o: Observed, facts: dict,
+          now: int) -> tuple[set[str], dict, dict, set[str], dict, list[str], list[list]]:
     """The canaries' new readings into o: health, events, stands, the relays
     devices don't get (out) and those some pools' don't (hidden), traffic and
     addresses, judged against live. Returns the relays to leave out, the
     paths off, the spares standing in, who gets the hello split, the relays
-    hidden from some pools, and the warnings."""
+    hidden from some pools, the warnings and the round's events."""
     live = net.live.roster
     before = copy.deepcopy(o.health)
     health.judge(live, facts, o.health, o.rows, now)
     out, off, stands, split, hidden, said = apply.verdicts(live, facts, o)
-    o.events += health.events(before, o.health, o.stands, stands, now, {t.name for t in [*live.server, *live.relay]})
+    fresh = health.events(before, o.health, o.stands, stands, now, {t.name for t in [*live.server, *live.relay]})
+    o.events += fresh
     del o.events[:-health.EVENTS]
     o.stands, o.out, o.hidden = stands, sorted(out), hidden
     # Relays count devices by pseudonym, which names maps back.
@@ -111,7 +113,7 @@ def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[set[str],
     addresses.record(o.addresses, facts, now, names)
     said += addresses.seen(o.addresses, since=now - 86400)
     said += health.certs(live, facts)
-    return out, off, stands, split, hidden, said
+    return out, off, stands, split, hidden, said, fresh
 
 
 def alerting(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple | None:
@@ -247,7 +249,7 @@ class Observer:
         async with self.vault.changes:
             net = self.vault.network
             o = net.observed.model_copy(deep=True)
-            o.at, o.problems, o.rows = now, problems, rows
+            since, o.at, o.problems, o.rows = o.at, now, problems, rows
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.
@@ -256,12 +258,13 @@ class Observer:
             o.published = {n: p for n, p in o.published.items() if n in names}
             o.reported = {n: r for n, r in o.reported.items() if n in names}
             live, valid = net.live.roster, net.settings.valid_days * DAY
-            out, off, stands, split, hidden, more = judge(net, o, facts, now)
+            out, off, stands, split, hidden, more, events = judge(net, o, facts, now)
             # As apply.documents renders the preview: a failing server leads no group here either.
             docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
                                      health.failing(live, o.health, o.rows), hidden=hidden)
-            sent = await self.send(mz, live, o, apply.changed(o, live, docs) if net.settings.auto_apply else {},
-                                   valid, now, "auto-apply")
+            docs = apply.changed(o, live, docs) if net.settings.auto_apply else {}
+            sent = await self.send(mz, live, o, docs, valid, now, "auto-apply",
+                                   reason=deployments.reason(o, live, docs, events, since))
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
             o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
             due = alerting(net, o, facts, now)
@@ -308,15 +311,18 @@ class Observer:
         return self.hinted
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
-                   now: int, cause: Literal["publish", "auto-apply"], revision: int | None = None) -> list[Sent]:
+                   now: int, cause: Literal["publish", "auto-apply"], revision: int | None = None,
+                   reason: str | None = None, moved: dict[str, tuple[str, str]] | None = None) -> list[Sent]:
         """Publishes each document, valid for valid seconds, keeps each that
-        went out as its machine's last, and logs the deployment. Under the lock."""
+        went out as its machine's last, and logs the deployment, with an
+        auto-apply's reason; moved, the devices a Publish moves (apply.moves).
+        Under the lock."""
         sent, log_ = [], []
         for m in roster.machines:
             if (doc := docs.get(m.name)) is None:
                 continue
             last = apply.last(o, m)
-            lines = deployments.changes(last and last.document, doc)
+            lines = deployments.changes(last and last.document, doc, moved)
             serial, why = await asyncio.to_thread(mz.publish, m, doc, valid)
             if serial:
                 o.published[m.name] = Published(id=m.id, serial=serial, at=now, expires_at=now + valid,
@@ -325,7 +331,7 @@ class Observer:
             sent.append(Sent(name=m.name, serial=serial or None, error=why or None))
             log_.append(deployments.shipped(m, serial, why, lines))
         o.split = sorted(n for n, p in o.published.items() if "hello_split" in p.document.get("parameters", {}))
-        deployments.record(o, cause, now, log_, revision)
+        deployments.record(o, cause, now, log_, revision, reason)
         return sent
 
     async def renew(self, mz: Morzer, live: Network, o: Observed, valid: int, now: int) -> list[str]:
@@ -351,7 +357,7 @@ class Observer:
         meanwhile would keep its facts by the old name, and render live
         without them."""
         async with self.round, self.vault.changes:
-            if draft.rename(self.vault.network, old, new, links):
+            if draft.rename(self.vault.network, old, new, links, int(self.clock())):
                 await self.vault.save()
         self.awaited = {new if n == old else n: s for n, s in self.awaited.items()}
 
@@ -374,7 +380,8 @@ class Observer:
                 raise exc.conflict("; ".join(p.blocked), code="manager.waiting")
             o = net.observed.model_copy(deep=True)
             sent = await self.send(self.morzer(net.signer, net.machines()), net.draft.roster, o, docs,
-                                   net.settings.valid_days * DAY, int(self.clock()), "publish", net.revision)
+                                   net.settings.valid_days * DAY, int(self.clock()), "publish", net.revision,
+                                   moved=apply.moves(net))
             net.live, net.observed = net.draft.model_copy(deep=True), o
             await self.vault.save()
         self.awaited = {s.name: s.serial for s in sent if s.serial}

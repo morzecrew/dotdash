@@ -49,3 +49,19 @@ def test_change_lines_are_apply_s_and_capped():
     many = {"parameters": {f"p{i:02}": "1" for i in range(30)}}
     capped = deployments.changes(None, many)
     assert len(capped) == deployments.LINES + 1 and capped[-1] == "and 10 more"
+
+
+def test_an_auto_apply_says_what_set_it_off_else_the_names_its_documents_change():
+    from dotdash_manager.app.aggregate import Published
+
+    o = Observed(former={"r9": "r2"}, former_at={"r9": NOW - 10})
+    doc = {"secrets": {"relays": "relay/1 r1 n1 198.51.100.1 s pk sid enc"}, "parameters": {"name": "a"}}
+    o.published = {"a1": Published(id="inst_A1", serial=1, at=1, expires_at=2, digest="d", document=doc)}
+    new = {"secrets": {"relays": "relay/1 r1 n1 198.51.100.9 s pk sid enc"}, "parameters": {"name": "a"}}
+    assert deployments.reason(o, net, {}, [], NOW) is None, "nothing sent"
+    assert deployments.reason(o, net, {"a1": new}, [], NOW) == "new facts: relays r1"
+    assert deployments.reason(o, net, {"a1": new}, [], NOW - 10) == "r9 renamed r2", "renamed since the round before"
+    events = [[NOW, "r1", "burnt"], [NOW, "r1", "on:xhttp"], [NOW, "r2", "stands-in:r1"], [NOW, "r2", "waits"]]
+    assert deployments.reason(o, net, {"a1": new, "r1": new}, events, NOW) == (
+        "r1 burnt; r1's xhttp back on; r2 stands in for r1; r2 stands in no more; first document for r1")
+    assert deployments.reason(o, net, {"a1": new}, events * 2, NOW).endswith("; 3 more")

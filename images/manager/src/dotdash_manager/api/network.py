@@ -195,6 +195,7 @@ async def get_history(
         start = (end - span) // step * step
         got = await request.app.state.vault.history.series(name, start, end, step)
     return views.HistoryView(start=start, end=end, step=step,
+                             renames=views.renames(net.observed.former, net.observed.former_at).get(machine, []),
                              series={n: [views.HistoryPoint(**b._asdict()) for b in bs] for n, bs in got.items()})
 
 
@@ -326,6 +327,13 @@ async def revoke_device(key: str, request: Request) -> None:
     await edit(request, lambda n: draft.revoke_devices(n, [key]))
 
 
+@router.post("/devices/{key}/keep")
+async def keep_device(key: str, request: Request) -> views.DeviceView:
+    """A device the draft revokes kept: back as live has it, with its id, so
+    its links."""
+    return found(await edit(request, lambda n: draft.keep_device(n, key)), [key])[0]
+
+
 @router.post("/devices/{key}/renew")
 async def renew_device(key: str, request: Request) -> views.DeviceView:
     """A new id, for a device whose link leaked."""
@@ -369,12 +377,13 @@ def qr(url: str) -> str:
 @router.get("/devices/{key}/links", dependencies=recent)
 def device_links(key: str, request: Request) -> Links:
     """A device's subscription URLs as live's servers serve them: its
-    credentials, shown here and kept nowhere."""
+    credentials, shown here and kept nowhere. A renamed or moved one's, by
+    the key live has, until Publish."""
     net = network_of(request)
     if not (got := found(net, [key])):
         raise exc.not_found(f"No device {key}", code="manager.no_device")
     try:
-        urls = apply.links(net, key)
+        urls = apply.links(net, views.carried(net).get(key, key))
     except ValueError as e:
         raise exc.conflict(str(e), code="manager.no_links") from None
     return Links(device=key, links=[Link(url=u, relay=r, qr=qr(u)) for u, r in urls],

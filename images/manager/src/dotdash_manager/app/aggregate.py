@@ -182,6 +182,9 @@ class Deployment(Model):
     cause: Literal["publish", "auto-apply", "renewal"]
     revision: int | None = None
     machines: list[Shipped]
+    # An auto-apply's: what set it off, as its round tells (deployments.reason).
+    # None for the others, and for one before 0.27.
+    reason: str | None = None
 
 
 class Kept(Model):
@@ -249,6 +252,8 @@ class Observed(Model):
     # The names machines had before a rename, each with the one it has now
     # (app.draft.rename): the history keeps their points under the old one.
     former: dict[str, str] = {}
+    # When each of those names was left, by it; none for a rename before 0.27.
+    former_at: dict[str, int] = {}
 
 
 class Aggregate(BaseModel):

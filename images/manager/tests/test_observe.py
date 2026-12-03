@@ -239,6 +239,9 @@ def test_auto_apply_publishes_what_the_canaries_change_and_never_the_draft(tmp_p
         assert "r1 off=" in mz.sent[-1][1]["parameters"]["relay_flags"]
         assert not [n for n, doc, _ in mz.sent if "tablet" in json.dumps(doc)], "the draft's device goes nowhere"
         assert v.network.observed.published["a1"].document == mz.sent[-1][1]
+        # Each auto-apply says what set it off.
+        assert [d.reason for d in v.network.observed.deployments] == [
+            "r1 watched; first document for a1, r1, r2, c1", "r1 burnt; r1's reality off"]
     asyncio.run(main())
 
 
@@ -426,7 +429,7 @@ def test_a_burnt_relay_renamed_stays_burnt_and_only_its_canarys_line_changes(tmp
     naming it anew, and nothing else changes."""
     async def main():
         v = await unlocked(tmp_path, network(auto_apply=True))
-        mz, ob = Fake({}), Observer(v, Fake({}), lambda: NOW)
+        mz, ob = Fake({}), Observer(v, Fake({}), lambda: NOW + 3 * 3600 + 120)
         for i in range(4):
             mz.facts = facts(v.network, NOW + i * 3600, through=i == 0)
             await Observer(v, mz, lambda i=i: NOW + i * 3600 + 60).observe()
@@ -440,5 +443,7 @@ def test_a_burnt_relay_renamed_stays_burnt_and_only_its_canarys_line_changes(tmp
         await Observer(v, mz, lambda: NOW + 4 * 3600 + 60).observe()
         assert [n for n, _, _ in mz.sent[sent:]] == ["c1"], "the servers' documents stay as they were"
         assert "canary/1 edge@a " in json.dumps(mz.sent[-1][1]) and net.observed.published["a1"].document == a1
+        assert net.observed.deployments[-1].reason == "r1 renamed edge"
+        assert net.observed.former_at == {"r1": NOW + 3 * 3600 + 120}
         assert v.network.observed.health["edge"]["fails"] == 3
     asyncio.run(main())

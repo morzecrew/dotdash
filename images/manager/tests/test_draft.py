@@ -217,13 +217,144 @@ def test_a_device_renamed_reads_as_one_row_and_one_line_renamed():
     draft.add_device(net, "phone", None, False)
     assert {d.id: (d.state, d.was) for d in views.devices(net)}["phone@a"] == ("renewed", None)
     assert {d.id: (d.state, d.was) for d in views.devices(net)}["mobile@a"] == ("renamed", "phone")
-    # Moved to another group, it gets that group's links: added there, revoked here.
-    net = network()
-    draft.add_group(net, "b")
-    draft.edit_devices(net, ["phone@a"], "b")
-    assert {d.id: d.state for d in views.devices(net)} == {"laptop@a": "live", "phone@b": "added", "phone@a": "revoked"}
     # Apply: its vless_clients line changes, by its id, in place of one gone and one new.
     got = apply.lines("secrets", "vless_clients", "id1 phone\nid2 laptop\nid3 old",
                       "id1 mobile desktop\nid2 laptop\nid4 new")
     assert [(c.item, c.kind, c.summary) for c in got] == [
         ("mobile", "changed", "renamed from phone, desktop on"), ("new", "added", "added"), ("old", "removed", "removed")]
+
+
+def rows(net: Aggregate) -> dict:
+    return {d.id: (d.state, d.was, d.from_) for d in views.devices(net)}
+
+
+def test_a_device_moved_reads_as_one_row_moved_from_its_group_renamed_too_or_back():
+    net = network()
+    draft.add_group(net, "b")
+    assert draft.edit_devices(net, ["laptop@a"], "b")
+    assert rows(net) == {"phone@a": ("live", None, None), "laptop@b": ("moved", None, "a")}, "no revoked row in a"
+    assert views.devices(net)[1].model_dump(by_alias=True)["from"] == "a"
+    # Renamed as well, before or after: moved, and was says its live name.
+    assert draft.rename_device(net, "laptop@b", "desk")
+    assert rows(net)["desk@b"] == ("moved", "laptop", "a")
+    net2 = network()
+    draft.add_group(net2, "b")
+    draft.rename_device(net2, "laptop@a", "desk")
+    draft.edit_devices(net2, ["desk@a"], "b")
+    assert rows(net2) == rows(net)
+    # Back to its group: renamed alone; and its name too: live again.
+    draft.edit_devices(net, ["desk@b"], "a")
+    assert rows(net)["desk@a"] == ("renamed", "laptop", None)
+    draft.rename_device(net, "desk@a", "laptop")
+    assert rows(net)["laptop@a"] == ("live", None, None)
+    # Moved, then revoked there: one row, revoked from where live has it.
+    draft.edit_devices(net, ["laptop@a"], "b")
+    draft.revoke_devices(net, ["laptop@b"])
+    assert rows(net) == {"phone@a": ("live", None, None), "laptop@a": ("revoked", None, None)}
+    # Moved, and a new one by its name where it was: that one is new, the moved one stays moved.
+    net = network()
+    draft.add_group(net, "b")
+    draft.edit_devices(net, ["laptop@a"], "b")
+    draft.add_device(net, "laptop", "a", False)
+    assert rows(net) == {"phone@a": ("live", None, None), "laptop@a": ("renewed", None, None),
+                         "laptop@b": ("moved", None, "a")}
+
+
+def test_apply_says_a_moved_device_moved_on_each_side_by_its_id():
+    net = network()
+    draft.add_group(net, "b")
+    draft.edit_devices(net, ["laptop@a"], "b")
+    i = net.live.ids["laptop@a"]
+    assert apply.moves(net) == {i: ("laptop@a", "laptop@b")}
+    draft.rename_device(net, "laptop@b", "desk")
+    moved = apply.moves(net)
+    assert moved == {i: ("laptop@a", "desk@b")}
+    got = apply.lines("secrets", "vless_clients", f"{i} laptop\nid2 phone", "id2 phone", moved)
+    assert [(c.item, c.kind, c.summary) for c in got] == [("laptop", "removed", "moved to b as desk")]
+    got = apply.lines("secrets", "vless_clients", "id3 pad", f"id3 pad\n{i} desk desktop", moved)
+    assert [(c.item, c.kind, c.summary) for c in got] == [("desk", "added", "moved from a, renamed from laptop")]
+    # A rename alone in its group is no move.
+    net = network()
+    draft.rename_device(net, "laptop@a", "desk")
+    assert apply.moves(net) == {}
+
+
+def test_keep_puts_a_revoked_device_back_exactly_as_live_has_it():
+    roster = ('desktops = ["phone@a", "laptop@a", "pad@a"]\n'
+              + ROSTER.replace('["phone", "laptop"]', '["phone", "laptop", "pad"]')
+              + '[pools]\np = ["pad@a", "laptop@a", "203.0.113.5"]\nq = ["laptop@a"]\n')
+    live = Copy(roster=loads(roster))
+    net = Aggregate(live=live, draft=live.model_copy(deep=True))
+    assert draft.revoke_devices(net, ["laptop@a"]) and "laptop@a" not in net.draft.ids
+    assert draft.keep_device(net, "laptop@a") and net.draft == net.live, "its place, desktop, pools and id"
+    assert net.revision == 2 and rows(net)["laptop@a"] == ("live", None, None)
+    assert "isn't revoked" in refused("manager.not_revoked", draft.keep_device, net, "laptop@a")
+    refused("manager.no_device", draft.keep_device, net, "nobody@a")
+    # A pool gone meanwhile stays gone; the edits since stay.
+    draft.revoke_devices(net, ["laptop@a", "pad@a"])
+    draft.set_pools(net, {"p": ["203.0.113.5"]})
+    assert draft.keep_device(net, "laptop@a")
+    r = net.draft.roster
+    assert (r.group[0].devices, r.desktops, r.pools) == (["phone", "laptop"], ["phone@a", "laptop@a"],
+                                                          {"p": ["laptop@a", "203.0.113.5"]})
+    assert rows(net)["pad@a"] == ("revoked", None, None)
+    # Its name taken again, or its id gone on with it moved: nothing to keep.
+    draft.add_device(net, "pad", None, False)
+    refused("manager.not_revoked", draft.keep_device, net, "pad@a")
+    draft.add_group(net, "b")
+    draft.edit_devices(net, ["laptop@a"], "b")
+    refused("manager.not_revoked", draft.keep_device, net, "laptop@a")
+    # Published revoked, it is gone.
+    net = Aggregate(live=live, draft=live.model_copy(deep=True))
+    draft.revoke_devices(net, ["laptop@a"])
+    net.live = net.draft.model_copy(deep=True)
+    refused("manager.no_device", draft.keep_device, net, "laptop@a")
+
+
+def test_a_groups_direct_says_when_the_draft_changes_it():
+    net = network()
+    draft.add_group(net, "b")
+    draft.edit_group(net, "b", False)
+    got = [(g.name, g.direct, g.direct_changed) for g in views.groups(net)]
+    assert got == [("a", None, False), ("b", False, False)], "b isn't live: added, not changed"
+    draft.edit_group(net, "a", False)
+    assert views.groups(net)[0].direct_changed
+    draft.edit_group(net, "a", None)
+    assert not views.groups(net)[0].direct_changed
+
+
+def test_a_rename_keeps_when_and_reads_as_a_chain_older_ones_without_a_time():
+    net = network()
+    assert draft.rename(net, "r1", "edge", at=10) and draft.rename(net, "edge", "r2", at=20)
+    o = net.observed
+    assert (o.former, o.former_at) == ({"r1": "r2", "edge": "r2"}, {"r1": 10, "edge": 20})
+    chain = lambda: {k: [(r.at, r.was, r.name) for r in v] for k, v in views.renames(o.former, o.former_at).items()}
+    assert chain() == {"r2": [(10, "r1", "edge"), (20, "edge", "r2")]}
+    # Back to its first name: that one is no former name now.
+    draft.rename(net, "r2", "r1", at=30)
+    assert chain() == {"r1": [(20, "edge", "r2"), (30, "r2", "r1")]}
+    # Two within a second: in the order made.
+    draft.rename(net, "r1", "x", at=40)
+    draft.rename(net, "x", "y", at=40)
+    assert chain()["y"][-2:] == [(40, "r1", "x"), (40, "x", "y")]
+    # As 0.26 kept it, with no time: first, its time unknown.
+    o.former, o.former_at = {"north-1": "north"}, {}
+    net.draft = net.live = Copy(roster=loads(ROSTER.replace('name = "r1"', 'name = "north"')))
+    draft.rename(net, "north", "south", at=50)
+    assert chain() == {"south": [(None, "north-1", "north"), (50, "north", "south")]}
+
+
+def test_state_written_by_0_26_loads():
+    """No former_at, no deployment reason: 0.26 wrote neither."""
+    net = network()
+    draft.rename(net, "r1", "edge", at=10)
+    from dotdash_manager.app import deployments
+    deployments.record(net.observed, "auto-apply", 10, [deployments.shipped(net.live.roster.find("a1"), 5, None)],
+                       reason="r1 burnt")
+    old = net.dump()
+    del old["observed"]["former_at"]
+    del old["observed"]["deployments"][0]["reason"]
+    got = Aggregate.load(old)
+    assert got.observed.former == {"r1": "edge"} and got.observed.former_at == {}
+    assert got.observed.deployments[0].reason is None
+    assert Aggregate.load(net.dump()) == net
