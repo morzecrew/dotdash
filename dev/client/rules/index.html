@@ -1703,6 +1703,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#several-conditions-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Several conditions at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-geodata" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2073,6 +2084,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#several-conditions-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Several conditions at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-geodata" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2257,6 +2279,23 @@ IP-CIDR,192.168.0.0/16
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>direct_rules
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">direct_rules</span><span class="o">=</span>rules.txt
 </code></pre></div>
+<h2 id="several-conditions-at-once">Several conditions at once<a class="headerlink" href="#several-conditions-at-once" title="Permanent link">&para;</a></h2>
+<p>Each line is a rule of its own, and the first that matches, in the order
+above, decides. So a proxy rule for a name takes every port of it: with
+<code>DOMAIN-SUFFIX,github.com</code> in <code>proxy_rules</code>, SSH to GitHub goes through
+dotdash whatever <code>direct_rules</code> says. An <code>AND</code> line, in the apps' form,
+matches only when all its conditions do:</p>
+<div class="highlight"><pre><span></span><code># proxy_rules: GitHub's web through dotdash
+AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
+</code></pre></div>
+<div class="highlight"><pre><span></span><code># direct_rules: SSH around it, GitHub's included
+DST-PORT,22
+</code></pre></div>
+<p>An <code>AND</code> line holds at most one name condition (<code>DOMAIN</code>, <code>DOMAIN-SUFFIX</code>,
+<code>DOMAIN-KEYWORD</code>, <code>DOMAIN-REGEX</code>, <code>GEOSITE</code>), one address condition
+(<code>IP-CIDR</code>, <code>IP-CIDR6</code>, <code>GEOIP</code>) and one <code>DST-PORT</code>. Two of a kind stop the
+change: for either of two names, write two lines. <code>OR</code> and <code>NOT</code> aren't
+taken.</p>
 <h2 id="other-geodata">Other geodata<a class="headerlink" href="#other-geodata" title="Permanent link">&para;</a></h2>
 <p><code>GEOSITE</code> and <code>GEOIP</code> rules name lists in Xray's own <code>geosite.dat</code> and
 <code>geoip.dat</code>. Lists of your choice need those files from elsewhere: give
