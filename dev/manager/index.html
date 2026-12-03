@@ -1910,6 +1910,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Serving it under a name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-front-of-yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behind a front of yours
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2474,6 +2491,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Serving it under a name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-front-of-yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behind a front of yours
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2966,6 +3000,11 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 <td>the name; empty runs no front, and nothing listens beyond loopback</td>
 </tr>
 <tr>
+<td><code>front</code></td>
+<td><code>caddy</code></td>
+<td><code>caddy</code>, the bundle's own, or <code>external</code>, a front of yours on the same machine (<a href="#behind-a-front-of-yours">below</a>)</td>
+</tr>
+<tr>
 <td><code>cert_issuer</code></td>
 <td><code>acme</code></td>
 <td><code>acme</code> (Let's Encrypt, which needs port 80 reachable while it checks), <code>acme-dns</code> (a wildcard over the name's parent, the <code>acme_dns</code> secret) or <code>internal</code> (Caddy's own CA, for a machine the internet can't reach)</td>
@@ -3018,10 +3057,36 @@ service too.</p>
   it caps request bodies at 32 MiB, cuts off a client that sends slowly, and
   speaks HTTP/1.1 and HTTP/2 alone. Under <code>acme</code> port 80 opens only while the
   CA checks; under <code>acme-dns</code> and <code>internal</code>, never.</li>
+</ul>
+<h4 id="behind-a-front-of-yours">Behind a front of yours<a class="headerlink" href="#behind-a-front-of-yours" title="Permanent link">&para;</a></h4>
+<p>Where a TLS front of yours already holds the machine's 443, such as a Caddy
+serving other names, <code>front=external</code> has the manager answer the name and
+runs no front of the bundle's: yours passes requests on to it.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">domain</span><span class="o">=</span>x7.m.example.net<span class="w"> </span><span class="nv">front</span><span class="o">=</span>external
+sudo<span class="w"> </span>morzer<span class="w"> </span>apply
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>x7.m.example.net<span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">request_body</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span>max_size<span class="w"> </span><span class="m">32MiB</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">reverse_proxy</span><span class="w"> </span>127.0.0.1:8470
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>On the same machine:</strong> the service listens on its loopback alone, so
+  yours runs there too, as a process or a container on the host's network.</li>
+<li><strong>As Caddy does by default:</strong> the browser's <code>Host</code> passed on, and
+  <code>X-Forwarded-For</code> set to the connection's address, replacing any the
+  client sent (no <code>trusted_proxies</code>). The manager trusts that header from
+  <code>127.0.0.1</code> alone and limits sign-in failures by it; a front that passes
+  a client's own lets anyone pick the address they're limited as.</li>
+<li><strong>The certificate, <code>allow</code> and the rest are yours:</strong> <code>cert_issuer</code> and
+  <code>allow</code> do nothing here. The same advice holds: a name under a parent of
+  its own, never under a wildcard the fleet's machines hold.</li>
+<li><strong>Another port:</strong> <code>https_port</code> names the one yours serves the name on, when
+  it isn't 443.</li>
 <li><strong>Without the bundle,</strong> with uv, serve it with <code>--origin https://&lt;name&gt;</code>
-  (or <code>DOTDASH_MANAGER_ORIGIN</code>) behind a TLS front of your own on the same
-  machine, which passes the name on as <code>Host</code>, sets <code>X-Forwarded-For</code> to the
-  client's address and drops the client's own.</li>
+  (or <code>DOTDASH_MANAGER_ORIGIN</code>) behind such a front.</li>
 </ul>
 <h3 id="for-development">For development<a class="headerlink" href="#for-development" title="Permanent link">&para;</a></h3>
 <p>From <code>manager/</code>, with morzer and age on your <code>PATH</code>:</p>

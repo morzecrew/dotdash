@@ -4784,6 +4784,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>The manager bundle can serve its name behind a TLS front of yours on the same machine, such as a Caddy already holding 443: <code>front=external</code> with <code>domain</code> runs no front of its own, and yours passes requests on to <code>127.0.0.1:8470</code>.</p>
+</li>
+<li>
 <p>The client's rules take <code>AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))</code>, matching only when all its conditions do (one name, one address and one port at most): GitHub's web through dotdash and its SSH around it, say.</p>
 </li>
 <li>
