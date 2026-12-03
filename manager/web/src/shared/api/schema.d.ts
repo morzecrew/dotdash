@@ -1591,8 +1591,8 @@ export interface components {
         /**
          * HistoryPoint
          * @description One step of a series, from at: how many points, their mean (the share
-         *     up, of a 1-or-0 series), median, p90 and max. A step of hours merges them:
-         *     its median and p90 are theirs weighted by count.
+         *     up, of a 1-or-0 series), median, p90 and max. The median and p90 are
+         *     within 5% of the points', over any step.
          */
         HistoryPoint: {
             /** At */
