@@ -12,6 +12,8 @@ own prefix, is said as a claim, never as verified. Pure: it reads nothing and
 writes nothing.
 """
 
+import hashlib
+import json
 import re
 from collections import defaultdict
 from typing import Literal
@@ -19,7 +21,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..core.health import CERT_DAYS
-from .aggregate import Aggregate, Outcome
+from .aggregate import Aggregate, Dismissal, Outcome
 from .views import epoch
 
 State = Literal["pass", "warning", "fail", "unknown", "na"]
@@ -34,6 +36,15 @@ EXPIRY = 7 * DAY
 # The first morzer that takes a release from the manager and reads the sync hint.
 MORZER = (0, 21)
 WORST: tuple[State, ...] = ("fail", "warning", "unknown", "pass", "na")
+# How long "for 7 days" sets a check aside.
+WEEK = 7 * DAY
+Until = Literal["change", "release", "week"]
+
+
+class Dismissed(BaseModel):
+    """How a check is set aside, while it is (holds)."""
+    until: Until
+    at: int
 
 
 class Check(BaseModel):
@@ -48,6 +59,8 @@ class Check(BaseModel):
     fix: str | None = None
     # When what it judged was seen: a round, a snapshot, a Verify.
     at: int | None = None
+    # Set aside by the operator, while that holds (mark).
+    dismissed: Dismissed | None = None
 
 
 def _version(text: str | None) -> tuple[int, int] | None:
@@ -296,3 +309,28 @@ def checks(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror
     """Every check, by area: documents, recovery, machines, the manager."""
     return [*documents(net, now), *recovery(net, local, bucket, mirror, newest, now), *machines(net),
             *manager(net, origin)]
+
+
+def fingerprint(c: Check) -> str:
+    """What a dismissal is keyed by: its state, what it said and the machines it named."""
+    return hashlib.sha256(json.dumps([c.state, c.said, sorted(c.machines)]).encode()).hexdigest()[:16]
+
+
+def holds(c: Check, d: Dismissal, release: str, now: int) -> bool:
+    """Whether a dismissal still sets a check aside: never a failing one, and
+    none once it says anything else (state, words, machines); "release" until
+    the manager's release changes, "week" for 7 days."""
+    return (c.state != "fail" and d.fingerprint == fingerprint(c)
+            and (d.until != "release" or d.release == release) and (d.until != "week" or now < d.at + WEEK))
+
+
+def passed(cs: list[Check], dismissed: dict[str, Dismissal]) -> set[str]:
+    """The dismissals whose check passes now (or has nothing to check): each
+    goes, so a warning that comes back later, even in the same words, shows."""
+    return {c.key for c in cs if c.key in dismissed and c.state in ("pass", "na")}
+
+
+def mark(cs: list[Check], dismissed: dict[str, Dismissal], release: str, now: int) -> list[Check]:
+    """The checks, each set aside that a dismissal still holds for."""
+    return [c.model_copy(update={"dismissed": Dismissed(until=d.until, at=d.at)})
+            if (d := dismissed.get(c.key)) and holds(c, d, release, now) else c for c in cs]

@@ -867,12 +867,39 @@ export interface paths {
         };
         /**
          * Get Checks
-         * @description The fleet's security and recovery posture, rule by rule (app.checks).
+         * @description The fleet's security and recovery posture, rule by rule. A check that
+         *     passes drops its dismissal, so one that comes back later shows: the nav
+         *     reads this each minute while the manager is open.
          */
         get: operations["get_checks"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/checks/{key}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Check
+         * @description A warning or an unknown set aside, for every operator: a failing check
+         *     stays until it passes (app.checks.holds).
+         */
+        post: operations["dismiss_check"];
+        /**
+         * Restore Check
+         * @description A check set aside shown again.
+         */
+        delete: operations["restore_check"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1400,6 +1427,7 @@ export interface components {
             fix?: string | null;
             /** At */
             at?: number | null;
+            dismissed?: components["schemas"]["Dismissed"] | null;
         };
         /** ClientSettings */
         ClientSettings: {
@@ -1526,6 +1554,28 @@ export interface components {
             };
             /** Markdown */
             markdown: string;
+        };
+        /** Dismiss */
+        Dismiss: {
+            /**
+             * Until
+             * @default change
+             * @enum {string}
+             */
+            until?: "change" | "release" | "week";
+        };
+        /**
+         * Dismissed
+         * @description How a check is set aside, while it is (holds).
+         */
+        Dismissed: {
+            /**
+             * Until
+             * @enum {string}
+             */
+            until: "change" | "release" | "week";
+            /** At */
+            at: number;
         };
         /**
          * ExitScore
@@ -4320,6 +4370,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Check"][];
+                };
+            };
+        };
+    };
+    dismiss_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dismiss"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Check"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Check"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

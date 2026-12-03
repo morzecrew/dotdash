@@ -144,6 +144,15 @@ class Settings(Model):
     hint_resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None = None
 
 
+class Dismissal(Model):
+    """A check the operator set aside (app.checks): for how long, when, what
+    it said then (its fingerprint) and the manager's release then."""
+    until: Literal["change", "release", "week"]
+    at: int
+    fingerprint: str
+    release: str
+
+
 class Outcome(Model):
     """How something the manager did went: when, whether it did, and what to say."""
     at: int
@@ -256,6 +265,8 @@ class Aggregate(BaseModel):
     # mirror): read back and opened, so a backup is known to restore, not
     # only to have gone up (app.backups).
     verified: dict[str, Outcome] = {}
+    # The checks set aside, by key (app.checks.holds): for every operator.
+    dismissed: dict[str, Dismissal] = {}
 
     @classmethod
     def load(cls, data: dict) -> "Aggregate":

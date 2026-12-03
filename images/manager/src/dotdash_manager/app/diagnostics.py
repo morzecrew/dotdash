@@ -90,7 +90,7 @@ def report(net: Aggregate, machines: list[MachineView], checks: list[Check], ver
             "alerts": bool(s.telegram_token and s.telegram_chat), "hint": s.hint is not None,
             "hint_resolver": s.hint_resolver is not None, "served_at_a_name": origin is not None,
             "verified": {w: {"ok": v.ok, "age": now - v.at} for w, v in net.verified.items()}},
-        "checks": [{"key": c.key, "area": c.area, "state": c.state,
+        "checks": [{"key": c.key, "area": c.area, "state": c.state, "dismissed": c.dismissed is not None,
                     "machines": sorted(alias.get(n, "?") for n in c.machines), "fix": c.fix} for c in checks],
         "machines": [machine(m, alias, now) for m in sorted(machines, key=lambda m: alias[m.name])],
         "deployments": [{"age": now - d.at, "cause": d.cause, "revision": d.revision,
@@ -110,7 +110,8 @@ def markdown(rep: dict) -> str:
              "## Network", "", *(f"- {k}: {_cell(v)}" for k, v in rep["network"].items()), "",
              "## The manager", "", *(f"- {k}: {_cell(v)}" for k, v in rep["manager_settings"].items()), "",
              "## Checks", "", "| check | area | state | machines |", "| --- | --- | --- | --- |",
-             *(f"| {c['key']} | {c['area']} | {c['state']} | {', '.join(c['machines'])} |" for c in rep["checks"]), "",
+             *(f"| {c['key']} | {c['area']} | {c['state']}{' (dismissed)' if c.get('dismissed') else ''} | "
+               f"{', '.join(c['machines'])} |" for c in rep["checks"]), "",
              "## Machines", ""]
     for m in rep["machines"]:
         lines += [f"### {m['machine']}", "", *(f"- {k}: {_cell(v)}" for k, v in m.items() if k != "machine"), ""]
