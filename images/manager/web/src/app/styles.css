@@ -1,6 +1,6 @@
 /* Layer order before the imports: the kit ships unlayered CSS, which beats layered CSS, so it goes into its own
    layer under Tailwind's utilities, and a utility passed through className still wins over it. */
-@layer theme, base, components, morze-ui, xyflow, utilities;
+@layer theme, base, components, morze-ui, soft, xyflow, utilities;
 
 @import 'tailwindcss';
 @import '@morze/ui/styles.css' layer(morze-ui);
@@ -16,6 +16,116 @@
     body {
         font-family: var(--mz-font-sans);
         font-variant-numeric: tabular-nums;
+    }
+}
+
+/* The manager's soft look over the kit's: flat surfaces with a hairline border, no bevels or coloured glows, a soft
+   tint for what is selected, and tooltips on an elevated surface rather than a filled one. Tokens first, so every
+   component follows; a few selectors where the kit fills a state with its tone. */
+@layer soft {
+    :root {
+        --mz-card-pad: 18px;
+        --mz-card-gap: 14px;
+        --mz-card-title-size: 15px;
+        --mz-card-title-weight: 600;
+        --mz-th-font-size: var(--mz-text-xs);
+        --mz-th-weight: 500;
+    }
+    :root,
+    [data-mz-theme] {
+        --mz-convex-top: transparent;
+        --mz-convex-bottom: transparent;
+        --mz-convex-hairline: transparent;
+        --mz-face-top: transparent;
+        --mz-th-bg: transparent;
+    }
+    /* The kit sets these on each component, where its tone is known. */
+    :where(
+        .mz-btn,
+        .mz-badge,
+        .mz-toggle,
+        .mz-toggle-group,
+        .mz-tabs-list,
+        .mz-alert,
+        .mz-tooltip-content,
+        .mz-sidebar__menu-button,
+        .mz-card,
+        .mz-stat
+    ) {
+        --mz-glow: 0 0 #0000;
+        --mz-glow-hover: 0 0 #0000;
+        --mz-glow-panel: 0 0 #0000;
+        --mz-glow-soft: 0 0 #0000;
+    }
+
+    .mz-card {
+        box-shadow: none;
+    }
+    .mz-card-description {
+        line-height: var(--mz-leading-sm);
+    }
+
+    .mz-badge--soft {
+        border-color: transparent;
+    }
+    .mz-badge--outline {
+        border-color: var(--mz-border);
+    }
+
+    .mz-alert {
+        background: color-mix(in srgb, var(--mz-surface), var(--mz-tone) 8%);
+        border-color: color-mix(in srgb, var(--mz-tone) 24%, transparent);
+    }
+
+    .mz-table__td {
+        border-bottom-color: color-mix(in srgb, var(--mz-ink) 7%, transparent);
+    }
+    /* A pinned header cell still needs a ground for the row scrolling under it. */
+    .mz-table__th[data-pinned] {
+        background: var(--mz-table-bg, var(--mz-surface));
+    }
+
+    /* Key figures as separate tiles, not one joined strip. */
+    .mz-stat-group {
+        gap: 12px;
+        border: 0;
+        background: transparent;
+        overflow: visible;
+    }
+    .mz-stat {
+        border: 1px solid var(--mz-border);
+        border-radius: var(--mz-radius-lg);
+        padding: 14px 16px;
+        gap: 4px;
+    }
+    .mz-stat::before {
+        border-radius: inherit;
+    }
+
+    /* The page you are on: a wash, not a filled block. */
+    .mz-sidebar__menu-button[data-active] {
+        color: var(--mz-text);
+        background: color-mix(in srgb, var(--mz-ink) 8%, transparent);
+        border-color: transparent;
+        text-shadow: none;
+        font-weight: 500;
+    }
+    .mz-sidebar__menu-button[data-active] > svg {
+        color: var(--mz-primary-text);
+    }
+
+    .mz-tooltip-content {
+        border-radius: var(--mz-radius);
+        background: var(--mz-elevated);
+        border-color: var(--mz-border-strong);
+        color: var(--mz-text);
+        box-shadow: var(--mz-shadow-2);
+        text-shadow: none;
+        line-height: 1.45;
+        padding: 8px 12px;
+    }
+    .mz-tooltip-arrow {
+        fill: var(--mz-elevated);
     }
 }
 
