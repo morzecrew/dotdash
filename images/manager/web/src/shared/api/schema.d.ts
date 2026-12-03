@@ -867,8 +867,9 @@ export interface paths {
         };
         /**
          * Get Checks
-         * @description The fleet's security and recovery posture, rule by rule (app.checks),
-         *     each the operator set aside marked while that holds.
+         * @description The fleet's security and recovery posture, rule by rule. A check that
+         *     passes drops its dismissal, so one that comes back later shows: the nav
+         *     reads this each minute while the manager is open.
          */
         get: operations["get_checks"];
         put?: never;

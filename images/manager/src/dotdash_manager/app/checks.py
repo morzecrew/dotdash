@@ -324,6 +324,12 @@ def holds(c: Check, d: Dismissal, release: str, now: int) -> bool:
             and (d.until != "release" or d.release == release) and (d.until != "week" or now < d.at + WEEK))
 
 
+def passed(cs: list[Check], dismissed: dict[str, Dismissal]) -> set[str]:
+    """The dismissals whose check passes now (or has nothing to check): each
+    goes, so a warning that comes back later, even in the same words, shows."""
+    return {c.key for c in cs if c.key in dismissed and c.state in ("pass", "na")}
+
+
 def mark(cs: list[Check], dismissed: dict[str, Dismissal], release: str, now: int) -> list[Check]:
     """The checks, each set aside that a dismissal still holds for."""
     return [c.model_copy(update={"dismissed": Dismissed(until=d.until, at=d.at)})

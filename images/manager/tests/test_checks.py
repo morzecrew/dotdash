@@ -159,3 +159,34 @@ def test_dismissing_and_restoring_a_check(tmp_path):
         r = c.delete("/api/checks/alerts/dismiss")
         assert r.status_code == 200 and {k["key"]: k for k in r.json()}["alerts"]["dismissed"] is None
         assert c.delete("/api/checks/alerts/dismiss").status_code == 200, "restoring twice changes nothing"
+
+
+def test_a_check_that_passes_drops_its_dismissal_so_it_shows_when_it_comes_back(tmp_path):
+    from test_api import signed_up, started
+
+    def alerts(c) -> dict:
+        return {k["key"]: k for k in c.get("/api/checks").json()}["alerts"]
+
+    with started(tmp_path) as c:
+        signed_up(c)
+        said = alerts(c)["said"]
+        c.post("/api/checks/alerts/dismiss", json={"until": "change"})
+        assert alerts(c)["dismissed"] is not None
+        c.put("/api/alerts", json={"chat": "-100123", "token": "1:" + "a" * 30})
+        assert alerts(c)["state"] == "pass" and "alerts" not in c.app.state.vault.network.dismissed, "passing: dropped"
+        c.put("/api/alerts", json={"chat": None, "token": ""})
+        back = alerts(c)
+        assert (back["state"], back["said"], back["dismissed"]) == ("warning", said, None), "same words, shown again"
+
+
+def test_diagnostics_marks_a_dismissed_check(tmp_path):
+    from test_api import signed_up, started
+
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.post("/api/checks/alerts/dismiss", json={})
+        r = c.get("/api/diagnostics")
+        assert r.status_code == 200
+        got = {k["key"]: k for k in r.json()["report"]["checks"]}
+        assert got["alerts"]["dismissed"] is True and got["authority"]["dismissed"] is False
+        assert "(dismissed)" in r.json()["markdown"]

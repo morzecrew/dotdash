@@ -480,13 +480,35 @@ def origin_of(request: Request) -> str | None:
     return next((o for o in request.app.state.origins.values() if o.startswith("https://")), None)
 
 
-@router.get("/checks")
-def get_checks(request: Request) -> list[checks.Check]:
-    """The fleet's security and recovery posture, rule by rule (app.checks),
-    each the operator set aside marked while that holds."""
+def current_checks(request: Request) -> list[checks.Check]:
+    """Every check (app.checks), each the operator set aside marked while that holds."""
     b, net, now = request.app.state.backups, network_of(request), int(time.time())
     return checks.mark(checks.checks(net, b.local, b.bucket, b.mirror, b.newest(), origin_of(request), now),
                        net.dismissed, request.app.version, now)
+
+
+def drop(gone: set[str]) -> Callable[[Aggregate], bool]:
+    """An edit that takes those checks' dismissals away, if any is kept."""
+    def change(net: Aggregate) -> bool:
+        if not gone & net.dismissed.keys():
+            return False
+        net.dismissed = {k: d for k, d in net.dismissed.items() if k not in gone}
+        return True
+
+    return change
+
+
+@router.get("/checks")
+async def get_checks(request: Request) -> list[checks.Check]:
+    """The fleet's security and recovery posture, rule by rule. A check that
+    passes drops its dismissal, so one that comes back later shows: the nav
+    reads this each minute while the manager is open."""
+    cs = current_checks(request)
+    # ponytail: pruned when read, not by the observe loop; a warning that passes and recurs while no page is
+    # open stays set aside if its words are the same. Move it into the round if that matters.
+    if gone := checks.passed(cs, network_of(request).dismissed):
+        await edit(request, drop(gone))
+    return cs
 
 
 class Dismiss(BaseModel):
@@ -498,7 +520,7 @@ class Dismiss(BaseModel):
 async def dismiss_check(key: str, body: Dismiss, request: Request) -> list[checks.Check]:
     """A warning or an unknown set aside, for every operator: a failing check
     stays until it passes (app.checks.holds)."""
-    c = next((c for c in get_checks(request) if c.key == key), None)
+    c = next((c for c in current_checks(request) if c.key == key), None)
     if c is None:
         raise exc.not_found(f"No check {key}", code="manager.no_check")
     if c.state not in ("warning", "unknown"):
@@ -512,20 +534,14 @@ async def dismiss_check(key: str, body: Dismiss, request: Request) -> list[check
         return True
 
     await edit(request, change)
-    return get_checks(request)
+    return current_checks(request)
 
 
 @router.delete("/checks/{key}/dismiss")
 async def restore_check(key: str, request: Request) -> list[checks.Check]:
     """A check set aside shown again."""
-    def change(net: Aggregate) -> bool:
-        if key not in net.dismissed:
-            return False
-        net.dismissed = {k: d for k, d in net.dismissed.items() if k != key}
-        return True
-
-    await edit(request, change)
-    return get_checks(request)
+    await edit(request, drop({key}))
+    return current_checks(request)
 
 
 class Diagnostics(BaseModel):
@@ -539,7 +555,7 @@ def get_diagnostics(request: Request) -> Diagnostics:
     """One support snapshot, machines and groups by pseudonym, every field
     allowlisted (app.diagnostics): what the operator previews, then saves."""
     net = network_of(request)
-    rep = diagnostics.report(net, views.machines(net), get_checks(request), request.app.version,
+    rep = diagnostics.report(net, views.machines(net), current_checks(request), request.app.version,
                              origin_of(request), int(time.time()))
     return Diagnostics(report=rep, markdown=diagnostics.markdown(rep))
 
