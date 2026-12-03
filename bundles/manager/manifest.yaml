@@ -35,9 +35,13 @@ secrets:
 compatibility:
   # 0.20.0: the proxy secret goes to the service as a variable (env).
   min_manager_version: "0.20.0"
-  rollback_safe: true
+  # 0.25.0's first unlock writes manager.key again in forze's key-file
+  # layout, under a new master key, which 0.24 can't open: going back past
+  # it is a restore of the pre-update backup, never morzer rollback. From
+  # 0.25.0 on, true again, with upgrade_from ">=0.25.0-0".
+  rollback_safe: false
   upgrade_from: ">=0.0.0-0"
-  # Its data is one sealed file and its backups, in the data volume.
+  # Its data is its sealed files and their backups, in the data volume.
   database: none
 
 requirements:

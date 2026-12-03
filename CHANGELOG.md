@@ -57,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay and a canary may now install a release unattended, as a server may: going back from this release to an earlier one loses nothing. A relay before 0.19.0, or a canary before 0.24.0, takes 0.24.0 by hand first.
 
-- The manager's `manager.key` is in forze's key-file layout now: the first unlock, or restore, on this release writes it again under the same passphrase, with a new master key. Snapshots from before still restore with their passphrase. Take a snapshot after that unlock, so Verify has one to open.
+- The manager's `manager.key` is in forze's key-file layout now: the first unlock, or restore, on this release writes it again with a new master key, so going back to 0.24 is a restore of the pre-update backup. Older snapshots still restore. Take a snapshot after that unlock, for Verify.
 
 - The manager counts a canary's reading once, by its `measured_at`, however often it is published, and a target the canary has not read yet neither for nor against it. Machines shows that target's chip plain, not red.
 
