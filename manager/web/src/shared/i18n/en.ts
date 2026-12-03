@@ -174,11 +174,11 @@ export const en = {
         spareHint: 'Kept out of what devices get until a burnt relay’s place needs it.',
         syncTunnel: 'Sync through its tunnel',
         release: 'Release',
-        releaseTimer: 'Its update timer decides',
+        releaseTimer: 'As its kind, under Settings, Network',
         releaseHold: 'Hold where it is',
         releaseVersion: (version: string) => `Install ${version}, then stay on it`,
         releaseHint:
-            'Out with the next Publish. A release its channel staged installs within a sync, if it may be rolled back, as its timer would; then the timer installs nothing else until you set it back. Needs morzer 0.21 and a Take over again.',
+            'Out with the next Publish, over its kind’s release under Settings, Network. A release its channel staged installs within a sync, if it may be rolled back, as its timer would; then the timer installs nothing else until you set it back. Needs morzer 0.21 and a Take over again.',
         syncTunnelHint:
             'It fetches its documents and sends its facts and backups through its own servers, so the bucket sees their exits, not this address. Set by Take over again while it has a live group; one run without undoes it.',
         standby: 'Standby',
@@ -454,6 +454,16 @@ export const en = {
         holdUpdates: 'Hold every machine’s updates',
         holdUpdatesHint:
             'Every server, relay and canary stays on the release it runs, whatever its own release setting says, until you turn this off and publish. Machines whose ticket let the manager decide (morzer 0.21 and later) follow it.',
+        kindRelease: {
+            server: 'Every server’s release',
+            relay: 'Every relay’s release',
+            canary: 'Every canary’s release',
+        },
+        kindReleaseHint:
+            'For each one whose own Release says its kind decides. Out with the next Publish: a release its channel staged installs within a sync, if it may be rolled back, as its timer would, then it stays on it. Needs morzer 0.21 and a Take over again.',
+        kindReleaseTimer: 'Their update timers decide',
+        kindReleaseHold: 'Hold where they are',
+        kindReleaseVersion: (version: string) => `Install ${version}, then stay on it`,
         cdnExtra: 'CDN extra',
         cdnExtraHint: 'Every server’s cdn_extra, by CDN name, as JSON. Empty for none.',
         cdnExtraInvalid: 'Not a JSON object of objects, by CDN name.',

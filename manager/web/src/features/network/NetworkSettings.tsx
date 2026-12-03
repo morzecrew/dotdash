@@ -36,6 +36,9 @@ const form = (n: NetworkView): Form => ({
     direct: n.direct,
     subscription_refresh: n.subscription_refresh,
     hold_updates: n.hold_updates,
+    server_release: n.server_release,
+    relay_release: n.relay_release,
+    canary_release: n.canary_release,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -56,6 +59,8 @@ export function parseCdnExtra(text: string): NetworkEdit['cdn_extra'] | undefine
     }
     return undefined
 }
+
+const KINDS = ['server', 'relay', 'canary'] as const
 
 const DIRECT = {on: true, off: false, servers: null} as const
 const directKey = (direct: boolean | null) => (direct === null ? 'servers' : direct ? 'on' : 'off')
@@ -214,6 +219,43 @@ export function NetworkSettings() {
                             onCheckedChange={(hold_updates) => set({hold_updates})}
                         />
                     </Setting>
+                    {KINDS.map((kind) => {
+                        const key = `${kind}_release` as const
+                        const value = f[key]
+                        const versions = [
+                            ...new Set(
+                                [...(network.offered?.[kind] ?? []), value].filter(
+                                    (v): v is string => !!v && v !== 'hold',
+                                ),
+                            ),
+                        ]
+                        return (
+                            <Setting
+                                key={kind}
+                                label={t.kindRelease[kind]}
+                                hint={t.kindReleaseHint}
+                                htmlFor={`${id}-${key}`}
+                            >
+                                <select
+                                    id={`${id}-${key}`}
+                                    className='mz-input w-64'
+                                    value={value ?? ''}
+                                    onChange={(e) => set({[key]: e.target.value || null})}
+                                >
+                                    <option value=''>{t.kindReleaseTimer}</option>
+                                    <option value='hold'>{t.kindReleaseHold}</option>
+                                    {versions.map((v) => (
+                                        <option
+                                            key={v}
+                                            value={v}
+                                        >
+                                            {t.kindReleaseVersion(v)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Setting>
+                        )
+                    })}
                     <Field>
                         <Label htmlFor={`${id}-cdn`}>{t.cdnExtra}</Label>
                         <Textarea

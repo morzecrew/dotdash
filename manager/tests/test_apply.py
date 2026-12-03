@@ -189,3 +189,31 @@ def test_a_document_holds_or_names_a_release_only_where_morzer_takes_one():
     assert changes({}, {"release": {"hold": True}}) == [("release", "added", "hold")]
     assert changes({"release": {"hold": True}}, {"release": {"version": "0.26.0"}}) == [("release", "changed", "hold → 0.26.0")]
     assert changes({"release": {"version": "0.26.0"}}, {}) == [("release", "removed", "its update timer decides again")]
+
+
+def test_a_kinds_release_goes_to_each_of_its_machines_without_its_own():
+    """Settings, Network names a release for every server, relay or canary:
+    a machine's own release wins over it, the network's hold over both.
+    Settings, Network offers the releases each kind runs or staged."""
+    from dotdash_manager.app import views
+
+    net = network(SUB.replace('key = "RWa"\n', 'key = "RWa"\nrelease = "hold"\n', 1))
+    for name in ("a1", "r1", "r2", "c1"):
+        net.observed.rows[name] = {"morzer": "0.21.0", "version": "0.24.0"}
+    net.observed.rows["r1"]["staged"] = "0.25.0"
+    r = lambda: net.draft.roster
+    releases = lambda: {m.name: apply.release_of(r(), m, k) for k in ("server", "relay", "canary") for m in getattr(r(), k)}
+    assert releases() == {"a1": {"hold": True}, "r1": None, "r2": None, "c1": None}
+    draft.set_shared(net, {"relay_release": "0.25.0", "canary_release": "hold"})
+    assert releases() == {"a1": {"hold": True}, "r1": {"version": "0.25.0"}, "r2": {"version": "0.25.0"},
+                          "c1": {"hold": True}}
+    draft.set_shared(net, {"server_release": "0.25.0"})
+    assert releases()["a1"] == {"hold": True}, "its own release wins over its kind's"
+    draft.edit_machine(net, "a1", {**r().find("a1").model_dump(exclude={"name", "id", "key", "credentials"}),
+                                   "kind": "server", "release": None}, None)
+    assert apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]["release"] == {"version": "0.25.0"}
+    draft.set_shared(net, {"hold_updates": True})
+    assert all(v == {"hold": True} for v in releases().values()), "the network's hold wins over both"
+    v = views.network(net)
+    assert (v.relay_release, v.server_release) == ("0.25.0", "0.25.0")
+    assert v.offered == {"server": ["0.24.0"], "relay": ["0.25.0", "0.24.0"], "canary": ["0.24.0"]}

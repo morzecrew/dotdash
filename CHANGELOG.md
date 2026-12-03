@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Deployments**, under Apply, lists each time documents went out (your Publish, auto-apply or a renewal) and what each machine did with its own: applied, refused with why, superseded by a later one, or still sent, with the changes Apply showed.
 
-- The manager can hold a release or name one: **Hold every machine's updates** under Settings, Network, or a machine's **Release**, which holds it or installs the release its channel staged and stays on it. It needs morzer 0.21 on the machine and a Take over again.
+- The manager can hold a release or name one: **Hold every machine's updates** or **Every server's release** (relay's, canary's) under Settings, Network, or a machine's own **Release**: hold, or install a staged release and stay on it. It needs morzer 0.21 on the machine and a Take over again.
 
 - The manager answers at a name of yours beside `localhost:8470`, behind a TLS front: `--origin https://<name>` or `DOTDASH_MANAGER_ORIGIN`. Ticket one-liners then run from any machine. A passkey works at the name it was enrolled at; TOTP with the passphrase and the SSH tunnel work at both.
 
