@@ -74,6 +74,7 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.keyboard.press('Escape')
 
         // A pool of tablet and r1, by the host r1's facts name: picked from what the manager knows.
+        await page.getByRole('tab', {name: /^Pools/}).click()
         await page.getByRole('button', {name: 'New pool'}).click()
         const editor = page.getByRole('dialog', {name: 'New pool'})
         await editor.getByLabel('Name', {exact: true}).fill('family')
@@ -81,6 +82,7 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await editor.getByRole('checkbox', {name: '203.0.113.1'}).check()
         await editor.getByRole('button', {name: 'Save'}).click()
         await expect(page.getByRole('region', {name: 'family'}).getByText('203.0.113.1')).toBeVisible()
+        await page.getByRole('tab', {name: /^Devices/}).click()
         await expect(tablet.getByText('family')).toBeVisible()
         expect(refused).toEqual([])
     } finally {
