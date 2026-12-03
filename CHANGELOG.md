@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-03
+
 ### Added
 
 - The manager bundle can serve its name behind a TLS front of yours on the same machine, such as a Caddy already holding 443: `front=external` with `domain` runs no front of its own, and yours passes requests on to `127.0.0.1:8470`.
