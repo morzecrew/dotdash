@@ -889,6 +889,8 @@ export const en = {
             time: 'Time',
             loading: 'Loading…',
             none: 'Nothing kept for this span yet',
+            canary: 'As this canary read it',
+            unwatched: 'No canary watches it: add it to a canary’s watches, under Machines',
             keys: 'Arrow keys step through time.',
             charts: {
                 paths: 'Through each path, as its canaries found it',

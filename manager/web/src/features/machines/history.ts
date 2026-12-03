@@ -10,10 +10,11 @@ export type Span = keyof typeof SPANS
 /** Which of a step's latencies a latency chart draws. */
 export type Stat = 'p50' | 'p90' | 'max'
 
-export const historyQuery = (machine: string, span: Span) =>
+/** A machine's history; with canary, its paths as that canary alone read them, as two canaries' latencies don't mix. */
+export const historyQuery = (machine: string, span: Span, canary?: string) =>
     queryOptions({
-        queryKey: ['history', machine, span],
-        queryFn: () => unwrap(api.GET('/api/history', {params: {query: {machine, span: SPANS[span]}}})),
+        queryKey: ['history', machine, span, canary ?? null],
+        queryFn: () => unwrap(api.GET('/api/history', {params: {query: {machine, span: SPANS[span], canary}}})),
         // The chart keeps its frame while another span loads.
         placeholderData: keepPreviousData,
         refetchInterval: 60_000,

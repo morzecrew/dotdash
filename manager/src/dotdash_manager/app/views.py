@@ -183,6 +183,9 @@ class MachineView(BaseModel):
     # own network reached the internet then and its time to its control URL,
     # and each target's reading, by its key (<machine>@<group>).
     watches: list[str] = []
+    # A server's or relay's: the canaries watching it, whose readings its
+    # history shows, one canary at a time.
+    watched_by: list[str] = []
     reading_at: int | None = None
     internet: bool | None = None
     direct_ms: int | None = None
@@ -308,6 +311,7 @@ def machines(net: Aggregate) -> list[MachineView]:
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
             burnt=burnt,
             watches=m.watches if isinstance(m, Canary) else [],
+            watched_by=[c.name for c in roster.canary if m.name in c.watches],
             reading_at=f.get("checked_at"), internet=f.get("internet"),
             direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
             readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
@@ -644,17 +648,20 @@ class HistoryView(BaseModel):
     series: dict[str, list[HistoryPoint]]
 
 
-def history_name(machine: str, group: str | None = None) -> Callable[[str], str | None]:
+def history_name(machine: str, group: str | None = None, canary: str | None = None) -> Callable[[str], str | None]:
     """A history key's series name on machine's page (HistoryView), from the
     keys observe.points makes; None for another machine's, or another
-    group's where group is given."""
+    group's where group is given, or another canary's reading where canary
+    is: one far from it and one near read different latencies, which one
+    series would mix."""
     def name(key: str) -> str | None:
         kind, _, rest = key.partition("/")
         if kind == "canary":
             target, _, rest = rest.partition("/")
             m, _, g = target.partition("@")
-            what, _, x = rest.partition("/")[2].partition("/")
-            if m != machine or group not in (None, g):
+            by, _, rest = rest.partition("/")
+            what, _, x = rest.partition("/")
+            if m != machine or group not in (None, g) or canary not in (None, by):
                 return None
             return {"path": f"path/{x}", "ms": f"path/{x}/ms", "cdn": f"cdn/{x}"}.get(what)
         m, _, rest = rest.partition("/")

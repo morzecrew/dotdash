@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager bundle with `front=external` no longer requires its `https_port` free, which your own front holds: an apply with the manager stopped refused it as taken.
 
+- A machine's history in the manager mixed every canary's readings, so a canary near it and one far averaged into one latency. It shows one canary's at a time now, with a choice where two or more watch it.
+
 ## [0.25.0] - 2026-12-03
 
 ### Added
