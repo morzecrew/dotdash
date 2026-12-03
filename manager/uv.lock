@@ -357,7 +357,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=45" },
-    { name = "forze", extras = ["authn", "fastapi"], specifier = "==0.25.0" },
+    { name = "forze", extras = ["authn", "fastapi"], specifier = "==0.26.0" },
     { name = "httpx", extras = ["socks"], specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.11" },
     { name = "pyyaml", specifier = ">=6" },
@@ -401,7 +401,7 @@ wheels = [
 
 [[package]]
 name = "forze"
-version = "0.25.0"
+version = "0.26.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -416,9 +416,9 @@ dependencies = [
     { name = "rich" },
     { name = "structlog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/31/b6396da4da2b25a95cf022b6b392d4c07409b53785c5173e8ebf6a693cb1/forze-0.25.0.tar.gz", hash = "sha256:483140de4cf5c5493d781c80fa4cc485471e39680913e14e0c83f8e711324346", size = 7899223, upload-time = "2026-11-27T18:44:33.775Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/72/1885ab54622c5599ecdb7dc5ad20127f5ac4df59d80edc640bf190e01108/forze-0.26.0.tar.gz", hash = "sha256:7e1eec88ba6b7601a134176903ad03f09c7f0bc932628bb018ccb31fb1d7ed05", size = 8284676, upload-time = "2026-12-03T01:29:00.741Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/da/706711f61fe731c9f868acdb8fbdeb4a33fb70ea34829ccf89cc80f097b8/forze-0.25.0-py3-none-any.whl", hash = "sha256:50554a97ac7c3341989bf730a22822b948fdd3dc9ce0db20e508c2d3037e471f", size = 4720541, upload-time = "2026-11-27T18:44:31.025Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/ae/b18f0cc885f5e2323045613d3141d47741b3da2978d0bbcdb3cf6b4a2b3f/forze-0.26.0-py3-none-any.whl", hash = "sha256:ad865fadba0a6321b6d32a7ddf7cac41d42669ca621e0ae521998e43c60811cf", size = 4934856, upload-time = "2026-12-03T01:28:58.862Z" },
 ]
 
 [package.optional-dependencies]
