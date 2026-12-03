@@ -67,6 +67,20 @@ async def edit_machine(name: str, body: MachineEdit, request: Request) -> views.
     return machine(request, name)
 
 
+class MachineRename(BaseModel):
+    name: str = Field(max_length=32)
+    # A relay's: the name its devices' links show too (draft.rename).
+    links: bool = False
+
+
+@router.post("/machines/{name}/rename")
+async def rename_machine(name: str, body: MachineRename, request: Request) -> views.MachineView:
+    """Renamed in the draft and live at once (draft.rename): nothing changes on
+    the machine; with links, a relay's name on its devices too, at Publish."""
+    await request.app.state.observer.rename(name, body.name, body.links)
+    return machine(request, body.name)
+
+
 @router.delete("/machines/{name}", status_code=204)
 async def remove_machine(name: str, request: Request) -> None:
     """Out of the draft: once published, it keeps what it applied, and its

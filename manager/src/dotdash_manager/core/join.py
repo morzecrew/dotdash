@@ -66,12 +66,13 @@ def _secret(mz: str, name: str, value: str) -> str:
 
 
 def _follow(name: str, mz: str, target: str, authority: str, recipient: str, recovery: str,
-            credentials: str | None, mirror: str | None = None, mirror_credentials: str | None = None) -> list[str]:
+            credentials: str | None, mirror: str | None = None, mirror_credentials: str | None = None,
+            folder: str | None = None) -> list[str]:
     """Points the installation at the manager, under its own prefix (home),
     backs it up to the mirror too where there is one, and names the recovery
     recipient."""
     cred, lines = "", []
-    backups = home(target, name)
+    backups = home(target, folder or name)
     if credentials is not None:
         lines += [_secret(mz, "sync_target", credentials), f"{mz} config set sync.credentials=sync_target"]
         cred = " --credentials sync_target"
@@ -91,7 +92,7 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
         # the first's). Its credential is a secret of its own, so the first's
         # stays. One that doesn't answer the add is said and skipped, so
         # another provider's outage doesn't stop a join.
-        copy, cred = home(mirror, name), ""
+        copy, cred = home(mirror, folder or name), ""
         if mirror_credentials is not None:
             lines.append(_secret(mz, "backup_mirror", mirror_credentials))
             cred = " --credentials backup_mirror"
@@ -128,7 +129,8 @@ TUNNEL = "http://127.0.0.1:10811"
 
 
 def _tunnel(state: str | None, name: str, mz: str, target: str, credentials: str | None,
-            mirror: str | None, mirror_credentials: str | None, resolver: str | None = None) -> list[str]:
+            mirror: str | None, mirror_credentials: str | None, resolver: str | None = None,
+            folder: str | None = None) -> list[str]:
     """A relay's documents, row, facts and backups through its own tunnel
     (Relay.sync_tunnel), so the store sees its servers' exits: on, each
     backup target added again with the tunnel as its proxy (morzer changes a
@@ -152,9 +154,9 @@ def _tunnel(state: str | None, name: str, mz: str, target: str, credentials: str
         hint = f"{mz} config set sync.hint_resolver={q(resolver)} || echo {q(old)}"
     else:
         hint = forget
-    targets = [(home(target, name), " --credentials sync_target" if credentials is not None else "")]
+    targets = [(home(target, folder or name), " --credentials sync_target" if credentials is not None else "")]
     if mirror:
-        targets.append((home(mirror, name), " --credentials backup_mirror" if mirror_credentials is not None else ""))
+        targets.append((home(mirror, folder or name), " --credentials backup_mirror" if mirror_credentials is not None else ""))
     if state == "on":
         return [
             f"echo {q(f'join: {name} fetches and reports through its own tunnel: the bucket sees its servers' + chr(39) + ' exits')}",
@@ -243,7 +245,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
     elif m.kind == "relay":
         # Its name and the nonce it makes at init are its relay/1 line's head,
         # which the servers derive its id from: its facts carry both.
-        init.append(f"--set name={shlex.quote(m.name)}")
+        init.append(f"--set name={shlex.quote(m.link_name or m.name)}")
         if domain:
             init.append(f"--domain {shlex.quote(domain)} --profile own-site")
         elif site and entry_host:
@@ -269,11 +271,11 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         "else",
         f"echo {shlex.quote(f'join: {product} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
         "fi",
-        *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
+        *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials, m.folder),
         *_updates(m.kind, mz),
         *_cadence(m.kind, mz),
         *_hint(hint, mz),
-        *_tunnel(tunnel, m.name, mz, target, credentials, mirror, mirror_credentials, resolver),
+        *_tunnel(tunnel, m.name, mz, target, credentials, mirror, mirror_credentials, resolver, m.folder),
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
@@ -283,7 +285,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
 
 def takeover(name: str, kind: str, read: str, target: str, authority: str, recipient: str, recovery: str,
              credentials: str | None = None, mirror: str | None = None, mirror_credentials: str | None = None,
-             hint: str | None = None, tunnel: str | None = None, resolver: str | None = None) -> str:
+             hint: str | None = None, tunnel: str | None = None, resolver: str | None = None,
+             folder: str | None = None) -> str:
     """The takeover script: read prints what the machine holds (to stdout,
     core.takeover.command), then it joins as an installed machine does. No
     document exists for it yet, so nothing changes on it."""
@@ -298,11 +301,11 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         f"{{ echo {shlex.quote(f'takeover: {product} is not installed here: is this {name}, a {kind}?')}; exit 1; }}",
         f"echo {shlex.quote(f'takeover: reading what {name} holds, for the manager alone')}",
         f"{{\n{read}\n}} >&3",
-        *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials),
+        *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials, folder),
         *_updates(kind, mz),
         *_cadence(kind, mz),
         *_hint(hint, mz),
-        *_tunnel(tunnel, name, mz, target, credentials, mirror, mirror_credentials, resolver),
+        *_tunnel(tunnel, name, mz, target, credentials, mirror, mirror_credentials, resolver, folder),
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"

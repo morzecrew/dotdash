@@ -460,7 +460,9 @@ device's menu, and moving, pools and revoking also for every device ticked in
 a group. Each goes to the draft and out with Publish. A device gets its id
 when it is added and keeps it from then on, moved to another group too, where
 it gets that group's links and subscription URL and its old ones stop
-working; one revoked and added again gets a new id, so new links.
+working; one revoked and added again gets a new id, so new links. **Rename**
+keeps its id too, so its links and subscription URL: only its name on the
+servers changes, with Publish.
 
 **Links** ask for a fresh sign-in, then show the device's subscription URLs as
 its servers serve them, each with a QR code, and say so while the draft
@@ -907,6 +909,36 @@ then restarts locked, ending every session, theirs too. What they saw while
 signed in stays seen: the bucket's credential is one to rotate, and the
 authority's signing key, which every machine pins, one only a new authority
 replaces.
+
+## Renaming a machine
+
+**Rename**, in a machine's Actions, renames it in the manager at once, and
+nothing changes on the machine itself:
+
+- It stays in the folder on the target it joined under, `backups/<old name>/`,
+  which its settings, its backup targets and its own credential name. Its
+  page shows the folder once it differs from its name, and a Take over again
+  keeps it there.
+- The canaries watching it and the relays going via it follow it; a canary
+  keeps its ids on the servers, and a client machine its password. It keeps
+  its record too: a burnt relay stays burnt.
+- The documents that name it, a watching canary's line and a canary's name on
+  the servers, go out with the next round's auto-apply, or with Publish while
+  auto-apply is off. A canary's readings of it pause until it takes its new
+  line, a round or two, which counts neither way.
+- Its history so far stays under the old name.
+
+No device sees a server's, canary's or client machine's name. They do see a
+relay's: its own name, given at install, is the `r1` in `r1 · reality`, and
+a rename in the manager alone leaves it as it was (its page says what devices
+see). **Also in its devices' links** sends the new name there too, with
+Publish: every device through it shows the new name at its next subscription
+refresh. The servers derive the relay's id from that name, so the relay and
+its servers change it in the same Publish; its devices may go without it for
+a minute or so while each applies its document.
+
+A group can't be renamed: its keys and every device's links are made from its
+name, so a renamed group is a new one.
 
 ## A rebuilt machine
 

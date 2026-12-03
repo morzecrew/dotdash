@@ -18,9 +18,10 @@ from ..core.health import BURN_AFTER, burnt_for, fronts, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
 from .aggregate import Aggregate
 
-# What a ticket or a script sets, never the operator: the installation, and
-# the credential, which only ever goes in.
-NOT_SETTINGS = {"name", "id", "key", "credentials"}
+# What a ticket, a script or a rename sets, never the settings form: the
+# installation, the credential, which only ever goes in, the folder on the
+# target and a relay's link_name.
+NOT_SETTINGS = {"name", "id", "key", "credentials", "folder", "link_name"}
 
 
 def _settings(cls: type[Machine]) -> type[BaseModel]:
@@ -135,6 +136,12 @@ class MachineView(BaseModel):
     # In the live copy, whose documents go out; else in the draft alone.
     live: bool
     joined: bool
+    # Its folder on the target, backups/<folder>/, where a rename left it
+    # under the name it joined with.
+    folder: str | None = None
+    # A relay's name in its devices' links (r1 in r1 · reality): its
+    # link_name, else its own as its facts say, else its roster name.
+    link_name: str | None = None
     # What its own fleet row says: its release, the one its channel staged,
     # how old the row is and whether it went quiet.
     release: str | None = None
@@ -284,7 +291,8 @@ def machines(net: Aggregate) -> list[MachineView]:
         op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
             name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
-            groups=groups_of(roster, m), live=m.name in live, joined=m.joined,
+            groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
+            link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), seen=row.get("age"),
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),

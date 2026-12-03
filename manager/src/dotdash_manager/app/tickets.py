@@ -158,8 +158,10 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     resolver = hint and net.settings.hint_resolver
     tunnel = tunnel_state(net, name) if kind == "relay" else None
     if action == "takeover":
+        # Taken over again, it stays in the folder it joined under (roster.Machine.folder).
+        m = net.draft.roster.find(name)
         return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror, hint=hint, tunnel=tunnel, resolver=resolver)
+                             *mirror, hint=hint, tunnel=tunnel, resolver=resolver, folder=m and m.folder)
     if action == "release":
         return join.release(name, kind)
     if action == "update":

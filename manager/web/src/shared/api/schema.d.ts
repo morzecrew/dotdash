@@ -668,6 +668,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{key}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename Device
+         * @description Renamed in its group, keeping its id, so its links and subscription URL.
+         */
+        post: operations["rename_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{key}/links": {
         parameters: {
             query?: never;
@@ -1063,6 +1083,27 @@ export interface paths {
          *     passphrase. Its recipient is kept, so every snapshot carries a kit too.
          */
         post: operations["recovery_kit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machines/{name}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename Machine
+         * @description Renamed in the draft and live at once (draft.rename): nothing changes on
+         *     the machine; with links, a relay's name on its devices too, at Publish.
+         */
+        post: operations["rename_machine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1681,6 +1722,16 @@ export interface components {
             /** Credentials */
             credentials?: string | null;
         };
+        /** MachineRename */
+        MachineRename: {
+            /** Name */
+            name: string;
+            /**
+             * Links
+             * @default false
+             */
+            links?: boolean;
+        };
         /** MachineView */
         MachineView: {
             /** Name */
@@ -1697,6 +1748,10 @@ export interface components {
             live: boolean;
             /** Joined */
             joined: boolean;
+            /** Folder */
+            folder?: string | null;
+            /** Link Name */
+            link_name?: string | null;
             /** Release */
             release?: string | null;
             /** Staged */
@@ -2310,6 +2365,11 @@ export interface components {
             why?: string | null;
             /** At */
             at?: number | null;
+        };
+        /** Rename */
+        Rename: {
+            /** Name */
+            name: string;
         };
         /** ResolverSet */
         ResolverSet: {
@@ -3943,6 +4003,41 @@ export interface operations {
             };
         };
     };
+    rename_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     device_links: {
         parameters: {
             query?: never;
@@ -4532,6 +4627,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryKit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_machine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineView"];
                 };
             };
             /** @description Validation Error */

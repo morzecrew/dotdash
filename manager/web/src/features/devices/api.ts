@@ -47,6 +47,10 @@ export const revokeDevices = (devices: string[]) => unwrap(api.POST('/api/device
 
 export const renewDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/renew', {params: {path: {key}}}))
 
+/** Renamed in its group, keeping its id: its links and subscription URL stay. */
+export const renameDevice = (key: string, name: string) =>
+    unwrap(api.POST('/api/devices/{key}/rename', {params: {path: {key}}, body: {name}}))
+
 /** A device's links: credentials, fetched on demand and kept in no cache. */
 export const deviceLinks = (key: string) => unwrap(api.GET('/api/devices/{key}/links', {params: {path: {key}}}))
 

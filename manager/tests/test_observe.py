@@ -418,3 +418,27 @@ def test_after_a_publish_rounds_come_every_fast_until_each_machine_took_it(tmp_p
         assert o.awaited and await rounds_in(mz, 0.1) == 0
         await ctx.drainables.stop_all(grace=2)
     asyncio.run(main())
+
+
+def test_a_burnt_relay_renamed_stays_burnt_and_only_its_canarys_line_changes(tmp_path):
+    """Renamed between rounds, a relay keeps its facts, its record and its
+    place in the servers' documents: auto-apply sends its canary the line
+    naming it anew, and nothing else changes."""
+    async def main():
+        v = await unlocked(tmp_path, network(auto_apply=True))
+        mz, ob = Fake({}), Observer(v, Fake({}), lambda: NOW)
+        for i in range(4):
+            mz.facts = facts(v.network, NOW + i * 3600, through=i == 0)
+            await Observer(v, mz, lambda i=i: NOW + i * 3600 + 60).observe()
+        a1, sent = mz.sent[-1][1], len(mz.sent)
+        await ob.rename("r1", "edge", False)
+        net = v.network
+        assert (net.live.roster.find("edge").folder, net.observed.health["edge"]["fails"]) == ("r1", 3)
+        assert net.observed.out == ["edge"] and "r1" not in net.observed.facts
+        # Its row and facts come from its folder, as the machine's name in the fake.
+        mz.facts = {("edge" if n == "r1" else n): f for n, f in facts(net, NOW + 4 * 3600, through=False).items()}
+        await Observer(v, mz, lambda: NOW + 4 * 3600 + 60).observe()
+        assert [n for n, _, _ in mz.sent[sent:]] == ["c1"], "the servers' documents stay as they were"
+        assert "canary/1 edge@a " in json.dumps(mz.sent[-1][1]) and net.observed.published["a1"].document == a1
+        assert v.network.observed.health["edge"]["fails"] == 3
+    asyncio.run(main())

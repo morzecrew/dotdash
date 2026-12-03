@@ -57,7 +57,7 @@ from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.render import render
 from ..core.roster import Network
-from . import apply, deployments, hint
+from . import apply, deployments, draft, hint
 from .aggregate import Aggregate, Kept, Observed, Published
 from .apply import Sent, digest
 from .backups import Backups, Outcome
@@ -345,6 +345,15 @@ class Observer:
             log_.append(deployments.shipped(m, serial, why))
         deployments.record(o, "renewal", now, log_)
         return said
+
+    async def rename(self, old: str, new: str, links: bool) -> None:
+        """A machine renamed (app.draft.rename) between rounds: one reading
+        meanwhile would keep its facts by the old name, and render live
+        without them."""
+        async with self.round, self.vault.changes:
+            if draft.rename(self.vault.network, old, new, links):
+                await self.vault.save()
+        self.awaited = {new if n == old else n: s for n, s in self.awaited.items()}
 
     async def publish(self, revision: int, preview: str) -> list[Sent]:
         """Publish: sends the documents Apply previewed at revision, whose

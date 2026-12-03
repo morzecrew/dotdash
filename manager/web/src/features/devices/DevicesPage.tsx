@@ -43,6 +43,7 @@ import {
     RefreshCw,
     Search,
     Smartphone,
+    TextCursorInput,
     Trash2,
     X,
 } from 'lucide-react'
@@ -492,6 +493,10 @@ function DeviceRow({device: d, checked, onCheck, onAction, onLinks, canMove}: Ro
                             <DropdownMenuItem onSelect={() => onAction({kind: 'pools', device: d})}>
                                 <Layers />
                                 {t.pools}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onAction({kind: 'rename', device: d})}>
+                                <TextCursorInput />
+                                {t.rename}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={() => onAction({kind: 'renew', device: d})}>

@@ -360,3 +360,19 @@ def test_restore_from_a_snapshot_or_a_kit_at_setup_alone(tmp_path):
             assert c.app.state.vault.network == net and c.get("/api/devices").json()[0]["name"] == "phone", "signed in"
             r = c.post("/api/restore", json={"code": code, "passphrase": PASS, **body})
             assert r.headers["x-error-code"] == "manager.set_up"
+
+
+def test_a_machine_or_device_is_renamed_through_the_api(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.post("/api/groups", json={"name": "a"})
+        c.post("/api/devices", json={"name": "phone"})
+        relay = {"kind": "relay", "groups": None}
+        assert c.post("/api/machines", json={"name": "r1", "settings": relay}).status_code == 201
+        r = c.post("/api/machines/r1/rename", json={"name": "edge", "links": True}).json()
+        assert (r["name"], r["folder"], r["link_name"]) == ("edge", "r1", "edge")
+        assert "link_name" not in r["settings"] and "folder" not in r["settings"]
+        r = c.post("/api/machines/nope/rename", json={"name": "x"})
+        assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.no_machine")
+        d = c.post("/api/devices/phone@a/rename", json={"name": "mobile"}).json()
+        assert (d["id"], d["name"]) == ("mobile@a", "mobile")

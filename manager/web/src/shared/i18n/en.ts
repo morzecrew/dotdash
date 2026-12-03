@@ -221,6 +221,16 @@ export const en = {
         removeTitle: (name: string) => `Remove ${name} from the draft?`,
         removeDescription: 'Once published, it keeps what it applied, and its document is no longer renewed.',
         removed: (name: string) => `${name} removed from the draft`,
+        rename: 'Rename',
+        renameTitle: (name: string) => `Rename ${name}`,
+        renameDescription:
+            'In the manager, at once: nothing changes on the machine, which stays in its folder on the target, and no device notices. The canaries watching it get their new lines with the next round, or with Publish while auto-apply is off. Its history so far stays under the old name.',
+        renameLinks: 'Also in its devices’ links',
+        renameLinksHint: (shown: string) =>
+            `Devices see ${shown} in this relay’s link titles. Checked, the new name goes to the draft for Publish: every device through it shows it at its next subscription refresh, and the relay and its servers change its id together, so its devices may go without it for a minute or so while each applies.`,
+        renamed: (name: string) => `Renamed to ${name}`,
+        folder: 'Folder on the target',
+        linkName: 'Devices see',
         actions: 'Actions',
         ticketNote:
             'A one-liner for your terminal, with ssh to the machine: valid 10 minutes, once. It carries a credential for the bucket, so it shows only once.',
@@ -540,6 +550,7 @@ export const en = {
         move: 'Move to group…',
         pools: 'Pools…',
         renew: 'Renew…',
+        rename: 'Rename…',
         revoke: 'Revoke…',
         bulk: {
             label: (group: string) => `The devices selected in ${group}`,
@@ -577,6 +588,11 @@ export const en = {
             'For a device whose link may have leaked. Once published, it gets new links and a new subscription URL, and its old ones stop working as soon as every server and relay applied it: give it its new links after Publish.',
         renewAction: 'Renew',
         renewed: (name: string) => `${name} renewed in the draft`,
+        renameTitle: (name: string) => `Rename ${name}`,
+        renameDescription:
+            'It keeps its id, so its links and subscription URL stay as they are. Its name on the servers changes once published. Its traffic and addresses so far stay under the old name.',
+        renameAction: 'Rename',
+        renamed: (name: string) => `Renamed ${name} in the draft`,
         revokeTitle: (names: string[]) =>
             names.length === 1 ? `Revoke ${names[0]}?` : `Revoke ${names.length} devices?`,
         revokeDescription: (names: string[]) =>

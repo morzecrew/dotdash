@@ -273,3 +273,15 @@ def test_a_ticket_lets_the_manager_hold_or_name_the_release_and_an_old_morzer_go
     stand_in(tmp_path, refuse="config set sync.allow_release")
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     assert "can't hold or name this machine's release" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+
+
+def test_a_renamed_machine_stays_in_the_folder_it_joined_under():
+    """Its sync.target, backup targets and own credential name that folder, so
+    a rename changes nothing on it: taken over again or installed, it stays."""
+    net = loads(ROSTER.replace('name = "r1"', 'name = "edge"\nfolder = "r1"\nlink_name = "shown"'))
+    s = join.script(net.find("edge"), "s3://b/net", "RWauth", "age1me", "age1me", None, site="s.example",
+                    entry_host="203.0.113.7", mirror="s3://m/net", tunnel="on")
+    assert "sync.target=s3://b/net/backups/r1 " in s and "backup target add s3://m/net/backups/r1" in s
+    assert "backups/edge" not in s and "--set name=shown " in s
+    t = join.takeover("edge", "relay", "echo read", "s3://b/net", "RWauth", "age1me", "age1me", folder="r1")
+    assert "sync.target=s3://b/net/backups/r1 " in t and "backups/edge" not in t

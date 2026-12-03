@@ -41,6 +41,7 @@ import {
     LogOut,
     RefreshCw,
     Terminal,
+    TextCursorInput,
     Trash2,
 } from 'lucide-react'
 import {useEffect, useId, useState, type ReactNode} from 'react'
@@ -62,7 +63,7 @@ import {
     type TicketRequest,
 } from './api'
 import {pollsEvery} from './health'
-import {useRemove} from './MachineEdit'
+import {RenameDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 
 const t = en.ticket
@@ -436,7 +437,7 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
 
 /**
  * A machine's actions, each behind a dialog that says what it does: install (the only one that asks for a domain
@@ -494,6 +495,10 @@ export function MachineActions({machine}: {machine: Machine}) {
                             {m.syncNow}…
                         </DropdownMenuItem>
                     )}
+                    <DropdownMenuItem onSelect={() => setOpen('rename')}>
+                        <TextCursorInput />
+                        {m.rename}…
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {machine.joined && (
                         <DropdownMenuItem
@@ -556,6 +561,12 @@ export function MachineActions({machine}: {machine: Machine}) {
                 action={m.remove}
                 onConfirm={() => remove.mutate(undefined, {onError: notifyError})}
             />
+            {open === 'rename' && (
+                <RenameDialog
+                    machine={machine}
+                    onOpenChange={shut}
+                />
+            )}
             <Dialog
                 open={open === 'sync'}
                 onOpenChange={shut}

@@ -344,7 +344,7 @@ class Morzer:
 
     def common(self, m: Machine) -> list[str]:
         """A machine's prefix on the target, and the roster of it alone."""
-        return ["--target", home(self.target, m.name), "--expect", Secret(roster([m])), *self.creds]
+        return ["--target", home(self.target, m.folder or m.name), "--expect", Secret(roster([m])), *self.creds]
 
     def each(self, read: Callable[[Machine], Any]) -> list[tuple[Machine, Any]]:
         """read of every machine that joined, READERS at a time."""
