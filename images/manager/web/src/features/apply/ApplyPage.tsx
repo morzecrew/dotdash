@@ -2,7 +2,6 @@ import {cn} from '@morze/ui'
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
-    Bird,
     Check,
     ChevronDown,
     ChevronRight,
@@ -10,11 +9,9 @@ import {
     CircleX,
     Clock,
     KeyRound,
-    Laptop,
     LogOut,
     Package,
     Pencil,
-    RadioTower,
     RefreshCw,
     Send,
     Server,
@@ -40,6 +37,7 @@ import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
+import {KIND_ICON} from '@/shared/ui/MachineTag'
 
 import {applyQuery, discardDraft, observeNow, publish, type MachineChanges, type Preview} from './api'
 import {Deployments, Rollout} from './Deployments'
@@ -52,7 +50,6 @@ type Change = NonNullable<MachineChanges['changes']>[number]
 const SENDS = new Set<MachineChanges['state']>(['first', 'changed'])
 /** What Apply shows a card for: a document to send, one waiting for facts, a machine leaving. The rest is one line. */
 const SHOWN = new Set<MachineChanges['state']>(['first', 'changed', 'waiting', 'removed'])
-export const KIND_ICON: Record<string, LucideIcon> = {server: Server, relay: RadioTower, canary: Bird, client: Laptop}
 const SECTION_ICON: Record<Change['section'], LucideIcon> = {
     parameters: SlidersHorizontal,
     secrets: KeyRound,
@@ -317,8 +314,8 @@ function ReadyLine({p, preview, recovery}: {p: Preflight; preview: Preview; reco
     )
 }
 
-// ponytail: local copy until shared IssueRow lands; then import it
-function IssueRow({
+/** A to-do before Publish, with its own icon (a clock while it waits); IssueRow is a check's, by tone. */
+function TodoRow({
     icon: Icon,
     title,
     evidence,
@@ -371,7 +368,7 @@ function BeforePublish({
         >
             <div className='k-rows'>
                 {p.authority === 'todo' && (
-                    <IssueRow
+                    <TodoRow
                         icon={TriangleAlert}
                         title={t.authority.todo}
                         evidence={t.authority.hint}
@@ -386,7 +383,7 @@ function BeforePublish({
                     />
                 )}
                 {p.kit === 'todo' && (
-                    <IssueRow
+                    <TodoRow
                         icon={TriangleAlert}
                         title={t.kit.todo}
                         evidence={t.kit.hint}
@@ -401,7 +398,7 @@ function BeforePublish({
                     />
                 )}
                 {p.takenOver.map((name) => (
-                    <IssueRow
+                    <TodoRow
                         key={name}
                         icon={Clock}
                         title={t.facts.waits(name)}
@@ -429,7 +426,7 @@ function BeforePublish({
                     />
                 ))}
                 {p.other.map((line) => (
-                    <IssueRow
+                    <TodoRow
                         key={line}
                         icon={TriangleAlert}
                         title={line}

@@ -11,6 +11,7 @@ import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
+import {Switch} from '@/shared/ui/Switch'
 
 import {
     addDevice,
@@ -60,31 +61,6 @@ export function Refused({error}: {error: unknown}) {
             <CircleX className='k-icon' />
             <span>{errorText(error)}</span>
         </div>
-    )
-}
-
-// ponytail: local copy until shared Switch lands; then import it
-export function Switch({
-    checked,
-    onChange,
-    label,
-    disabled,
-}: {
-    checked: boolean
-    onChange: (checked: boolean) => void
-    label: string
-    disabled?: boolean
-}) {
-    return (
-        <button
-            type='button'
-            role='switch'
-            aria-checked={checked}
-            aria-label={label}
-            className='k-switch'
-            disabled={disabled}
-            onClick={() => onChange(!checked)}
-        />
     )
 }
 
@@ -414,10 +390,10 @@ function SettingsDialog({
                     <span className='k-hint'>{t.desktopHint}</span>
                 </div>
                 <Switch
-                    label={t.desktop}
+                    aria-label={t.desktop}
                     checked={desktop.isPending ? !!desktop.variables : device.desktop}
                     disabled={desktop.isPending}
-                    onChange={(on) => desktop.mutate(on)}
+                    onCheckedChange={(on) => desktop.mutate(on)}
                 />
             </div>
         </DialogFrame>
@@ -816,9 +792,9 @@ export function AddDevice(context: Context) {
                         <span className='k-hint'>{t.desktopHint}</span>
                     </div>
                     <Switch
-                        label={t.desktop}
+                        aria-label={t.desktop}
                         checked={desktop}
-                        onChange={setDesktop}
+                        onCheckedChange={setDesktop}
                     />
                 </div>
                 <Refused error={add.error} />

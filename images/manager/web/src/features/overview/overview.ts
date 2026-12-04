@@ -2,7 +2,6 @@ import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
-import {Eye, RadioTower, Server, type LucideIcon} from 'lucide-react'
 
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
 export const ownRelease = (m: Machine): string | null => ('release' in m.settings ? (m.settings.release ?? null) : null)
@@ -95,7 +94,7 @@ export type Kind = (typeof KINDS)[number]
 
 /** Each kind's hour, fixed in its update timer: nothing in the API says it. */
 export const SCHEDULE: Record<Kind, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
-export const KIND_ICON: Record<string, LucideIcon> = {server: Server, relay: RadioTower, canary: Eye}
+export {KIND_ICON} from '@/shared/ui/MachineTag'
 
 /** Releases in their order: "0.9.0" before "0.10.0". */
 export const byVersion = (a: string, b: string) => a.localeCompare(b, 'en', {numeric: true})

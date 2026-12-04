@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The client's tun profile can answer connections from off its networks, such as SSH or HTTPS a router forwards: list the local TCP ports in `inbound_ports`. Only replies to those inbound connections leave by the physical uplink; everything this machine opens still goes through dotdash, and the kill switch stays closed.
+
+- The manager has a Slow path above setting, in Settings › General, 300 ms by default: every latency in the UI turns amber past it. It takes effect at once and never goes out to machines.
+
+- Settings › Updates shows each kind's newest release on its channel, with its date and whether it rolls back safely, and Update now installs it on that kind, which then stays on it until set back to Nightly. A machine's Release tile offers the update and follows it to done.
+
+- The Overview draws the fleet's path success and latency over 24 hours or 7 days against the span before, and a timeline of what happened: publishes, auto-applies and why, snapshots, verifies, renames and checks.
+
+- A device being revoked can be kept until Publish, and a device moved to another group reads as moving, from its old group, with its links changing at Publish.
+
+### Changed
+
+- The manager is redrawn on one design: graphite by default, one type scale and the same components on every page. Explanations sit in tooltips on the cells and terms they explain, not in legends under tables, and charts fade under their lines.
+
+- A device is edited in dialogs, not a side sheet: Links with its QR, Settings, Rename, Move, Pools, Renew and Revoke. Tables and cards only read; Groups' direct links are changed in an Edit dialog.
+
+- Diagnostics shows which pseudonym stands for which machine before you share the report. A machine's history marks when it was renamed, and a chart opens to a detail with every series, its median, p90 and max.
+
+- The backup passphrase moved to Settings › Backups and recovery, where each snapshot says why it was taken. Lock asks first, and the top bar has no search.
+
+### Fixed
+
+- A device renamed in the manager read as two rows, one added and one revoked; it is one Renamed row now, and one change in Apply. A machine's history continues across a rename, and Undo in the rename toast renames it back, its links' name included.
+
+- The manager said "None yet" beside snapshots it had taken before a restart, and counted canaries and clients among the machines to back up.
+
 ## [0.26.0] - 2026-12-03
 
 ### Added
