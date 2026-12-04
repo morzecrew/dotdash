@@ -21,6 +21,7 @@ with `sudo morzer config edit <name>`.
 | `ipv6` | `allow` | `block`: every IPv6 destination refused before any other rule, a direct rule's included, so apps fall back to IPv4; with `tun` it is still taken in, so nothing leaves around dotdash |
 | `gateway` | `false` | under `tun`, this machine is its LAN's gateway, and `doctor` checks the host for it ([gateway](tun.md#a-gateway-for-the-lan)) |
 | `dns_listen` | `none` | under `tun`, the address and port that answers the LAN's DNS, such as `192.168.1.10:53` ([gateway](tun.md#a-gateway-for-the-lan)) |
+| `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose connections from off the machine's networks, as its router forwards them, are answered the way they came, around TUN: replies alone, IPv4 ([a service the router forwards](tun.md#a-service-the-router-forwards)) |
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked directly, around dotdash, for dotdash's server names, the direct rules and the LAN's own names ([tun](tun.md)) |
 
 Profiles (`installation.profile`): `tun`, the [whole machine](tun.md);
@@ -44,5 +45,7 @@ Profiles (`installation.profile`): `tun`, the [whole machine](tun.md);
 
 `doctor` and each `apply` fetch `probe_url` through dotdash; under `tun`,
 check that the [kill switch](tun.md#the-kill-switch)'s rules are in place,
-IPv6's too, and its DNS table; and with `gateway=true`, check that the host
-forwards the LAN into TUN.
+IPv6's too, and its DNS table; with `inbound_ports`, its rules and table, and
+an `rp_filter` that lets its connections in
+([rp_filter](tun.md#rp_filter)); and with `gateway=true`, check that the
+host forwards the LAN into TUN.

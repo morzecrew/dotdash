@@ -22,14 +22,36 @@
 # 65531 (compose/tun.yaml). A resolver on this machine (systemd-resolved's
 # stub, dns_listen) answers as it is, and what it asks in turn is redirected.
 #
+# And, with inbound_ports, replies to TCP connections from off the machine's
+# networks, such as SSH its router forwards, which 9001 would send into TUN:
+# nft's table ip dotdash_inbound marks a connection (ct mark bit 0x10000000)
+# as it opens, in on an interface 9000 names, to a listed port on this
+# machine (after any DNAT). Its replies, while their port is still listed,
+# get the bit in their packet mark in a route chain, which routes them again:
+#
+#   8994  a packet with the bit looks up 9005, the routes main holds for 9000's
+#         interfaces, TUN's never;
+#   8995  and finding none there, it is unreachable, never on to 9000-9002.
+#
+# Nothing else gets the bit, and the route chain takes it off any other
+# packet: not a connection this machine opens, whatever its port, user or
+# process; not one in through TUN, lo or a container's bridge; not IPv6. A
+# port taken off the list stops its open connections' replies too. The bit on
+# a marked connection's packets in lets them past a strict rp_filter where
+# the interface has src_valid_mark=1. While Xray is down, the kernel finds a
+# reply no route (9002) before nft sees it, unless its socket took the bit
+# from its SYN (net.ipv4.tcp_fwmark_accept=1).
+#
 # A LAN device's traffic, with gateway on, takes the same path. `run` puts
-# back what is missing every 5 s, and the interface rules follow the default
-# routes as they change (another network, a reconnect). The rules stay when
-# the service stops, so an update, a restart or `morzer stop` never opens the
-# machine: `clean`, which the base files run as this service
-# (compose/compose.yaml), takes them out once the tun profile is left. By
-# hand, as root: ip rule del pref 9001; ip rule del pref 9002 (and the same
-# with ip -6); nft delete table inet dotdash.
+# back what is missing every 5 s, and the interface rules, 9005 and the
+# uplinks nft marks connections from follow the default routes as they change
+# (another network, a reconnect). The rules stay when the service stops, so
+# an update, a restart or `morzer stop` never opens the machine: `clean`,
+# which the base files run as this service (compose/compose.yaml), takes them
+# out once the tun profile is left. By hand, as root: ip rule del pref 9001;
+# ip rule del pref 9002 (and the same with ip -6); nft delete table inet
+# dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
+# rule del pref 8994; ip rule del pref 8995; ip route flush table 9005.
 set -eu
 
 # IPv6's rules too where the kernel has IPv6.
@@ -52,6 +74,43 @@ dns='table inet dotdash {
 	}
 }'
 
+# inbound_ports (compose/tun.yaml), as nft's list; anything but ports turns it off.
+ports=$(printf '%s' "${INBOUND_PORTS:-}" | tr , ' ')
+for p in $ports; do
+	case $p in 0* | *[!0-9]* | ??????*) p=0 ;; esac
+	[ "$p" -ge 1 ] && [ "$p" -le 65535 ] && continue
+	echo "killswitch: inbound_ports is not ports from 1 to 65535: ${INBOUND_PORTS}; inbound replies off" >&2
+	ports= && break
+done
+# shellcheck disable=SC2086 # a list
+ports=$(printf '%s\n' $ports | sort -un | paste -sd , -)
+m=0x10000000
+
+inbound() { # <uplink...>: the inbound table, marking connections in on those
+	up=
+	[ $# = 0 ] || up="elements = { $(printf '"%s"\n' "$@" | paste -sd , -) }; "
+	echo "table ip dotdash_inbound {
+	set ports { type inet_service; elements = { ${ports} }; }
+	set uplinks { type ifname; ${up}}
+	chain prerouting {
+		type filter hook prerouting priority filter; policy accept;
+		ct state new ct direction original iifname @uplinks fib daddr type local tcp dport @ports ct mark set ct mark | $m
+		ct direction original ct mark & $m == $m tcp dport @ports meta mark set meta mark | $m
+	}
+	chain output {
+		type route hook output priority mangle; policy accept;
+		ct direction reply ct mark & $m == $m tcp sport @ports meta mark set meta mark | $m accept
+		meta mark & $m == $m meta mark set meta mark & 0xefffffff
+	}
+}"
+}
+
+noinbound() { # what inbound_ports puts in, nft's marks first
+	nft delete table ip dotdash_inbound 2>/dev/null || true
+	del 8994 8995
+	ip -4 route flush table 9005 2>/dev/null || true
+}
+
 del() { # <pref...>: every rule at each pref, both families
 	for fam in $fams; do
 		for pref in "$@"; do
@@ -61,6 +120,7 @@ del() { # <pref...>: every rule at each pref, both families
 }
 
 off() {
+	noinbound
 	# 8996 to 8999: DNS rules a build before nft's table added.
 	del 8996 8997 8998 8999 9000 9001 9002
 	for fam in $fams; do
@@ -78,6 +138,7 @@ rule() { # <pref> <selector...>: the rule at pref, unless one is there
 sync() { # the interface rules, one per interface that holds a default route
 	for fam in $fams; do
 		want=$(ip "$fam" route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u)
+		[ "$fam" = -6 ] || uplinks=$want
 		have=$(ip "$fam" rule show pref 9000 | sed -n 's/.* oif \([^ ]*\).*/\1/p' | sort -u)
 		for dev in $want; do
 			echo "$have" | grep -qx "$dev" || ip "$fam" rule add pref 9000 oif "$dev" lookup main
@@ -97,6 +158,26 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 	done
 	# A table nft refuses leaves the rules in place, and the health check says so.
 	nft list table inet dotdash >/dev/null 2>&1 || printf '%s\n' "${dns}" | nft -f - || true
+	[ -n "$ports" ] || return 0
+	# inbound_ports: 9005 and 8995 before nft marks anything. A route 9005
+	# refuses is left out, and its replies unreachable.
+	# shellcheck disable=SC2086 # a list
+	routes=$(ip -4 route show table main | grep -E " dev ($(echo $uplinks | tr ' ' '|'))( |\$)" || true)
+	if [ "$routes" != "$(ip -4 route show table 9005 2>/dev/null)" ]; then
+		ip -4 route flush table 9005 2>/dev/null || true
+		# shellcheck disable=SC2086 # a route's words
+		echo "$routes" | sed 's/ linkdown//' | while read -r route; do
+			[ -z "$route" ] || ip -4 route replace $route table 9005 || true
+		done
+	fi
+	fam=-4
+	rule 8995 fwmark $m/$m unreachable
+	rule 8994 fwmark $m/$m lookup 9005
+	# shellcheck disable=SC2086 # a list
+	table=$(inbound $uplinks)
+	if [ "$table" != "${loaded:-}" ] || ! nft list table ip dotdash_inbound >/dev/null 2>&1; then
+		printf 'table ip dotdash_inbound {}\ndelete table ip dotdash_inbound\n%s\n' "$table" | nft -f - && loaded=$table || loaded=
+	fi
 }
 
 trap 'exit 0' TERM INT
@@ -112,6 +193,11 @@ clean)
 run)
 	echo "killswitch: on; nothing leaves around TUN but Xray's own connections"
 	del 8996 8997 8998 8999 # as in off
+	if [ -n "$ports" ]; then
+		echo "killswitch: replies to TCP connections in on ports $ports leave by the uplink"
+	else
+		noinbound
+	fi
 	while :; do
 		on
 		sleep 5 &
