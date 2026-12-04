@@ -2020,7 +2020,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0270-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.27.0] - 2026-12-04
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.27.0] - 2026-12-04">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3507,7 +3518,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0270-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        [0.27.0] - 2026-12-04
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.27.0] - 2026-12-04">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -5012,10 +5034,14 @@
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="0270-2026-12-04">[0.27.0] - 2026-12-04<a class="headerlink" href="#0270-2026-12-04" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>The client's tun profile can answer connections from off its networks, such as SSH or HTTPS a router forwards: list the local TCP ports in <code>inbound_ports</code>. Only replies to those inbound connections leave by the physical uplink; everything this machine opens still goes through dotdash, and the kill switch stays closed.</p>
+</li>
+<li>
+<p>The client runs on a Mac with Apple silicon and Docker Desktop, as a proxy port: apps set to use it go through dotdash, with the same rules. Nothing routes the rest of the Mac; the tun profile and its LAN gateway stay Linux-only, and a Mac refuses them.</p>
 </li>
 <li>
 <p>The manager has a Slow path above setting, in Settings › General, 300 ms by default: every latency in the UI turns amber past it. It takes effect at once and never goes out to machines.</p>
@@ -5032,6 +5058,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p>The client needs morzer 0.18.0 or later, up from 0.17.0: the first that reads which platforms a bundle and its profiles run on.</p>
+</li>
 <li>
 <p>The manager is redrawn on one design: graphite by default, one type scale and the same components on every page. Explanations sit in tooltips on the cells and terms they explain, not in legends under tables, and charts fade under their lines.</p>
 </li>
