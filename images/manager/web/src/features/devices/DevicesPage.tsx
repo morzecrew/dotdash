@@ -30,7 +30,7 @@ import {Button} from '@/shared/ui/Button'
 import {Card} from '@/shared/ui/Card'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
-import {SegmentedControl} from '@/shared/ui/SegmentedControl'
+import {MultiPicker} from '@/shared/ui/Picker'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tabs} from '@/shared/ui/Tabs'
 import {Hint, Tip} from '@/shared/ui/Tip'
@@ -45,9 +45,10 @@ import {PoolsTab} from './PoolsTab'
 const t = en.devices
 
 type Tab = 'devices' | 'pools' | 'groups'
+/** `group`: the groups shown, comma-separated (a group's name has no comma); none for every group. */
 type DevicesSearch = {tab?: Exclude<Tab, 'devices'>; group?: string}
 
-/** The tab and the group shown, in the URL so a link or Back lands on them; devices, the first, by default. */
+/** The tab and the groups shown, in the URL so a link or Back lands on them; devices, the first, by default. */
 export function readSearch(s: Record<string, unknown>): DevicesSearch {
     return {
         tab: s.tab === 'pools' || s.tab === 'groups' ? s.tab : undefined,
@@ -228,8 +229,14 @@ function DevicesTab() {
     const devices = useSuspenseQuery(devicesQuery).data
     const pools = useSuspenseQuery(poolsQuery).data
     const navigate = route.useNavigate()
-    const asked = route.useSearch().group
-    const group = asked && groups.length > 1 && groups.some((g) => g.name === asked) ? asked : 'all'
+    const names = groups.map((g) => g.name)
+    const asked =
+        route
+            .useSearch()
+            .group?.split(',')
+            .filter((g) => names.includes(g)) ?? []
+    // Every group unless the URL names some that exist.
+    const chosen = asked.length && groups.length > 1 ? asked : names
     const [query, setQuery] = useState('')
     // A pool's name, '' for in none, or null for any.
     const [pool, setPool] = useState<string | null>(null)
@@ -282,7 +289,7 @@ function DevicesTab() {
     const drafted = devices.filter((d) => d.state !== 'live').length
     const shown = devices.filter(
         (d) =>
-            (group === 'all' || d.group === group) &&
+            chosen.includes(d.group) &&
             (pool === null || (pool === '' ? !d.pools.length : d.pools.includes(pool))) &&
             (!draftOnly || d.state !== 'live') &&
             (!q || d.name.includes(q) || d.pools.some((p) => p.includes(q))),
@@ -295,14 +302,14 @@ function DevicesTab() {
     const picked = devices.filter((d) => mine.includes(d.id))
     const theirPools = Object.keys(pools).filter((p) => picked.some((d) => d.pools.includes(p)))
     const fromGroups = [...new Set(picked.map((d) => d.group))]
-    const filtered = !!q || group !== 'all' || pool !== null || draftOnly
+    const filtered = !!q || chosen.length < names.length || pool !== null || draftOnly
     const clear = () => {
         setQuery('')
         setPool(null)
         setDraftOnly(false)
         void navigate({search: {}})
     }
-    const counted = (g?: string) => devices.filter((d) => d.state !== 'revoked' && (!g || d.group === g)).length
+    const counted = (g: string) => devices.filter((d) => d.state !== 'revoked' && d.group === g).length
 
     return (
         <>
@@ -322,14 +329,14 @@ function DevicesTab() {
                     />
                 </div>
                 {groups.length > 1 && (
-                    <SegmentedControl
+                    <MultiPicker
                         aria-label={t.group}
-                        value={group}
-                        onChange={(g) => void navigate({search: {group: g === 'all' ? undefined : g}})}
-                        options={[
-                            {value: 'all', label: t.all, count: counted()},
-                            ...groups.map((g) => ({value: g.name, label: g.name, count: counted(g.name)})),
-                        ]}
+                        all={t.allGroups}
+                        value={chosen}
+                        onChange={(v) =>
+                            void navigate({search: {group: v.length === names.length ? undefined : v.join(',')}})
+                        }
+                        options={groups.map((g) => ({value: g.name, count: counted(g.name)}))}
                     />
                 )}
                 {Object.keys(pools).length > 0 && (

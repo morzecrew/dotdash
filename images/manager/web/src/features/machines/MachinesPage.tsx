@@ -1,6 +1,6 @@
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
-import {ChevronDown, ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
+import {ChevronDown, ChevronRight, CircleArrowUp, LoaderCircle, Search, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -319,14 +319,17 @@ function MachinesList({rows}: {rows: Row[]}) {
                             <ChevronDown className='k-icon' />
                         </span>
                     )}
-                    <input
-                        className='k-input w-50'
-                        type='search'
-                        aria-label={t.search}
-                        placeholder={t.search}
-                        value={search.q ?? ''}
-                        onChange={(e) => set({q: e.target.value || undefined})}
-                    />
+                    <div className='k-input-icon w-50'>
+                        <Search className='k-icon' />
+                        <input
+                            className='k-input'
+                            type='search'
+                            aria-label={t.search}
+                            placeholder={t.search}
+                            value={search.q ?? ''}
+                            onChange={(e) => set({q: e.target.value || undefined})}
+                        />
+                    </div>
                 </div>
             </div>
             <Card className='overflow-x-auto'>

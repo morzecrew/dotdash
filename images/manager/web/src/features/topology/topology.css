@@ -8,57 +8,17 @@
     --tp-ink: 21 21 43;
 }
 
-/* The graph takes the content's full width. */
-.k-content:has(.tp-page) {
-    max-width: none;
-}
-
 /* TopologyToolbar */
 .tp-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 24px;
+    gap: 12px;
     margin-bottom: 16px;
 }
-.tp-toolbar__group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.tp-toolbar__label {
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 500;
-    color: var(--mz-text-dim);
-}
-.tp-toolbar__rule {
-    width: 1px;
-    height: 20px;
-    background: var(--mz-border);
-}
 .tp-find {
-    cursor: text;
-}
-.tp-find input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    outline: none;
-    font-size: 13px;
-    color: var(--mz-text);
-}
-.tp-find input::placeholder {
-    color: var(--mz-text-muted);
-}
-.tp-find:focus-within {
-    box-shadow: var(--k-focus);
-}
-.tp-toolbar .k-chip.is-active .k-icon {
-    color: var(--mz-primary-text);
+    margin-left: auto;
+    width: 240px;
 }
 
 /* TopologyGraph: the card holds the pane and, while something is selected, the inspector beside it */

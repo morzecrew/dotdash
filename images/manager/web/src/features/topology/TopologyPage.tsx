@@ -1,4 +1,4 @@
-import {cn} from '@morze/ui'
+import {cn, DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
@@ -27,21 +27,24 @@ import {
     Network,
     Plus,
     Search,
+    SlidersHorizontal,
     Smartphone,
     TriangleAlert,
     Waypoints,
+    type LucideIcon,
 } from 'lucide-react'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 
 import {machinesQuery} from '@/features/machines/api'
 import {en} from '@/shared/i18n/en'
-import {buttonClass} from '@/shared/ui/Button'
+import {Button, buttonClass} from '@/shared/ui/Button'
 import {Card, Row, RowList, SectionHeader} from '@/shared/ui/Card'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {Legend, type LegendItem} from '@/shared/ui/Legend'
 import {PageHeader} from '@/shared/ui/PageHeader'
-import {SegmentedControl} from '@/shared/ui/SegmentedControl'
-import {Chip, Tag} from '@/shared/ui/StatusText'
+import {MenuContent} from '@/shared/ui/Menu'
+import {CheckItem, MultiPicker} from '@/shared/ui/Picker'
+import {Tag} from '@/shared/ui/StatusText'
 import {Hint} from '@/shared/ui/Tip'
 
 import {topologyQuery, type Topology} from './api'
@@ -311,6 +314,11 @@ function Refit({on}: {on: string}) {
 }
 
 type Layer = 'canaries' | 'upstreams'
+/** What Show adds beside the machines, each a toggle in its menu. */
+const LAYERS: {layer: Layer; icon: LucideIcon; label: string}[] = [
+    {layer: 'canaries', icon: Eye, label: en.topology.canaries},
+    {layer: 'upstreams', icon: Waypoints, label: en.topology.upstreamLines},
+]
 
 export function TopologyPage() {
     const topology = useSuspenseQuery(topologyQuery).data
@@ -375,7 +383,8 @@ type GraphProps = {topology: Topology; machines: Machines}
  * inspector is open), ranks stretched to fill the pane, fitted again whenever the pane or the layout changes.
  */
 function Graph({topology, machines}: GraphProps) {
-    const [group, setGroup] = useState('')
+    // The groups shown, or null for every group.
+    const [shown, setShown] = useState<string[] | null>(null)
     const [layers, setLayers] = useState<Layer[]>([])
     const [q, setQ] = useState('')
     const [picked, setPicked] = useState<string | null>(null)
@@ -398,7 +407,7 @@ function Graph({topology, machines}: GraphProps) {
         void fonts
         const measure = measurer()
         const opts = {
-            group: group || undefined,
+            groups: shown ?? undefined,
             canaries: layers.includes('canaries'),
             upstreams: layers.includes('upstreams'),
         }
@@ -409,7 +418,7 @@ function Graph({topology, machines}: GraphProps) {
         const spare = size.w - 2 * PAD.x - first.width
         const ranksep = Math.min(MAX_RANKSEP, Math.max(RANKSEP, RANKSEP + spare / (ranks - 1)))
         return ranksep === RANKSEP ? first : buildGraph(topology, opts, {machines, width, ranksep})
-    }, [topology, machines, group, layers, size.w, fonts])
+    }, [topology, machines, shown, layers, size.w, fonts])
 
     const selected = picked && graph.nodes.some((n) => n.id === picked) ? picked : null
     const chain = useMemo(() => (selected ? chainOf(graph.edges, selected) : null), [graph, selected])
@@ -484,47 +493,41 @@ function Graph({topology, machines}: GraphProps) {
                 aria-label={t.toolbar}
             >
                 {topology.groups.length > 1 && (
-                    <>
-                        <SegmentedControl
-                            aria-label={t.groups}
-                            value={group}
-                            onChange={setGroup}
-                            options={[
-                                {value: '', label: t.allGroups},
-                                ...topology.groups.map((g) => ({value: g, label: g})),
-                            ]}
-                        />
-                        <span
-                            className='tp-toolbar__rule'
-                            aria-hidden
-                        />
-                    </>
+                    <MultiPicker
+                        aria-label={t.groups}
+                        all={t.allGroups}
+                        value={shown ?? topology.groups}
+                        onChange={(v) => setShown(v.length === topology.groups.length ? null : v)}
+                        options={topology.groups.map((g) => ({value: g}))}
+                    />
                 )}
-                <div
-                    className='tp-toolbar__group'
-                    role='group'
-                    aria-label={t.layers}
-                >
-                    <span className='tp-toolbar__label'>{t.layers}</span>
-                    <Chip
-                        icon={Eye}
-                        active={layers.includes('canaries')}
-                        onClick={() => toggle('canaries')}
-                    >
-                        {t.canaries}
-                    </Chip>
-                    <Chip
-                        icon={Waypoints}
-                        active={layers.includes('upstreams')}
-                        onClick={() => toggle('upstreams')}
-                    >
-                        {t.upstreamLines}
-                    </Chip>
-                </div>
-                <label className='k-search tp-find'>
+                <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant='secondary'>
+                            <SlidersHorizontal className='k-icon k-icon--sm' />
+                            {t.layers}
+                            {layers.length > 0 && <span className='k-seg__count'>{layers.length}</span>}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <MenuContent align='start'>
+                        {LAYERS.map(({layer, icon: Icon, label}) => (
+                            <CheckItem
+                                key={layer}
+                                checked={layers.includes(layer)}
+                                keepOpen
+                                onSelect={() => toggle(layer)}
+                            >
+                                <Icon className='k-icon' />
+                                {label}
+                            </CheckItem>
+                        ))}
+                    </MenuContent>
+                </DropdownMenu>
+                <div className='k-input-icon tp-find'>
                     <Search className='k-icon' />
                     <input
                         type='search'
+                        className='k-input'
                         value={q}
                         placeholder={t.search}
                         aria-label={t.search}
@@ -533,7 +536,7 @@ function Graph({topology, machines}: GraphProps) {
                             if (e.key === 'Enter' && matches?.[0]) setPicked(matches[0].id)
                         }}
                     />
-                </label>
+                </div>
             </div>
             <section
                 className='k-card tp-graph'
@@ -549,7 +552,7 @@ function Graph({topology, machines}: GraphProps) {
                 >
                     <ReactFlow
                         // A new set of layers starts a new view; a selection keeps it.
-                        key={`${group}|${layers.join()}`}
+                        key={`${shown?.join() ?? ''}|${layers.join()}`}
                         nodes={nodes}
                         edges={edges}
                         nodeTypes={NODE_TYPES}
@@ -612,8 +615,8 @@ function Graph({topology, machines}: GraphProps) {
                         topology={topology}
                         machines={machines}
                         drawn={drawn}
-                        group={group}
-                        onGroup={setGroup}
+                        group={shown?.length === 1 ? (shown[0] ?? '') : ''}
+                        onGroup={(g) => setShown([g])}
                         onSelect={select}
                         onClose={() => setPicked(null)}
                     />

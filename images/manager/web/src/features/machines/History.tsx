@@ -8,6 +8,7 @@ import {en} from '@/shared/i18n/en'
 import {useCdnThrough} from '@/shared/slow'
 import {SectionHeader} from '@/shared/ui/Card'
 import {MetricCard} from '@/shared/ui/MetricCard'
+import {Picker} from '@/shared/ui/Picker'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 
 import {machinesQuery, type Machine} from './api'
@@ -118,19 +119,12 @@ export function Toolbar({
             )}
             {watchers.length > 1 && canary && (
                 <Control label={t.canary}>
-                    <SegmentedControl
+                    <Picker
                         aria-label={t.canary}
+                        icon={Eye}
                         value={canary}
                         onChange={onCanary}
-                        options={watchers.map((c) => ({
-                            value: c,
-                            label: (
-                                <>
-                                    <Eye className='k-icon k-icon--sm' />
-                                    {c}
-                                </>
-                            ),
-                        }))}
+                        options={watchers.map((c) => ({value: c}))}
                     />
                 </Control>
             )}

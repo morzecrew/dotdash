@@ -156,21 +156,6 @@
         gap: 8px 12px;
         margin: 20px 0 12px;
     }
-    .k-input-icon {
-        position: relative;
-        width: 260px;
-        max-width: 100%;
-    }
-    .k-input-icon > .k-icon {
-        position: absolute;
-        left: 10px;
-        top: 8px;
-        color: var(--mz-text-muted);
-        pointer-events: none;
-    }
-    .k-input-icon .k-input {
-        padding-left: 32px;
-    }
     .k-chip .k-seg__count {
         margin-left: -2px;
     }

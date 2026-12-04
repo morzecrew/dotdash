@@ -65,10 +65,11 @@ describe('buildGraph', () => {
         })
     })
 
-    it('narrows to one group: its relays and the relays in front of them, its servers', () => {
-        const ids = buildGraph(topology, {group: 'a', canaries: true}).nodes.map((n) => n.id)
+    it('narrows to some groups: their relays and the relays in front of them, their servers', () => {
+        const ids = buildGraph(topology, {groups: ['a'], canaries: true}).nodes.map((n) => n.id)
         expect(ids.sort()).toEqual(['canary:c1', 'group:a', 'relay:r1', 'relay:r2', 'server:a1', 'server:a2'])
-        expect(buildGraph(topology, {group: 'b', canaries: true}).nodes.map((n) => n.id)).toEqual([
+        expect(buildGraph(topology, {groups: ['a', 'b']}).nodes).toHaveLength(buildGraph(topology).nodes.length)
+        expect(buildGraph(topology, {groups: ['b'], canaries: true}).nodes.map((n) => n.id)).toEqual([
             'relay:r3',
             'group:b',
             'server:b1',

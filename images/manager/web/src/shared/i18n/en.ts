@@ -899,7 +899,7 @@ export const en = {
         search: 'Find a device or a pool',
         noMatch: (q: string) => `No device or pool matches “${q}”.`,
         clearFilters: 'Clear filters',
-        all: 'All',
+        allGroups: 'All groups',
         inDraft: 'In the draft',
         poolFilter: (pool: string) => `Pool: ${pool}`,
         anyPool: 'any',

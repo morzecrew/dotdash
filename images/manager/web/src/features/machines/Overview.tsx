@@ -539,7 +539,7 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                                 {l.state === 'starting' ? (
                                     <StatusText tone='info'>{en.topology.states.starting ?? l.state}</StatusText>
                                 ) : !servers.length ? (
-                                    <span className='k-muted'>·</span>
+                                    <span className='k-muted'>–</span>
                                 ) : live.length ? (
                                     t.servers(live.length, servers.length)
                                 ) : (
@@ -558,10 +558,10 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                             ) : leg != null ? (
                                 <LatencyCell ms={leg} />
                             ) : (
-                                <td className='k-muted'>·</td>
+                                <td className='k-muted'>–</td>
                             )}
-                            <td className={l.devices == null ? 'k-muted' : undefined}>{l.devices ?? '·'}</td>
-                            <td className='k-dim'>{l.list_age != null ? o.listAge(l.list_age) : '·'}</td>
+                            <td className={l.devices == null ? 'k-muted' : undefined}>{l.devices ?? '–'}</td>
+                            <td className='k-dim'>{l.list_age != null ? o.listAge(l.list_age) : '–'}</td>
                         </tr>
                     )
                 })}
