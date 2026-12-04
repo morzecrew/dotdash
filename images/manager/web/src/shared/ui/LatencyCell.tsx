@@ -10,7 +10,7 @@ type Props = {
     ms?: number | null
     /** Failed: a red dash, and why in its tip ("hysteria2 failed twice in a row: out of eu-b's links until it passes"). */
     failed?: ReactNode
-    /** Not tested: a "·", and why in its tip ("not tested: watch-2's network has no IPv6"). */
+    /** Not tested: a muted en dash, and why in its tip ("not tested: watch-2's network has no IPv6"). */
     untested?: ReactNode
     /** Who read it, and of what (`<name>@<group>` will do): the canary's own slow line there, else the default. */
     canary?: string
@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * A latency in a matrix, as a table cell: plain tabular ms when fine, amber past the slow line, a red dash when it
- * failed, a "·" when not tested. Every exception explains itself in a tip; the table needs no legend.
+ * failed, a muted en dash when not tested. Every exception explains itself in a tip; the table needs no legend.
  */
 export function LatencyCell({ms, failed, untested, canary, target, className}: Props) {
     const slow = useSlow()(canary, target)
@@ -33,7 +33,7 @@ export function LatencyCell({ms, failed, untested, canary, target, className}: P
     if (untested)
         return (
             <td className={cn('k-cell--untested', className)}>
-                <Tip content={untested}>·</Tip>
+                <Tip content={untested}>–</Tip>
             </td>
         )
     if (ms == null) return <td className={cn('k-cell--untested', className)}>{en.common.none}</td>

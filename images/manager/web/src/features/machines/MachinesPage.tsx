@@ -1,6 +1,6 @@
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
-import {ChevronDown, ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
+import {ChevronRight, CircleArrowUp, LoaderCircle, Search, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -9,6 +9,7 @@ import {Card} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {PageHeader} from '@/shared/ui/PageHeader'
+import {MultiPicker} from '@/shared/ui/Picker'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Hint} from '@/shared/ui/Tip'
@@ -27,7 +28,8 @@ const KINDS = ['all', 'server', 'relay', 'canary'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
-/** The list's filters, in the URL: back from a machine's page lands where it was. */
+/** The list's filters, in the URL: back from a machine's page lands where it was. `group`: the groups shown,
+ * comma-separated; none for every group. */
 export type MachinesSearch = {kind?: Kind; q?: string; group?: string; attention?: true; update?: true}
 
 export function readSearch(s: Record<string, unknown>): MachinesSearch {
@@ -256,6 +258,9 @@ function MachinesList({rows}: {rows: Row[]}) {
     const kind = search.kind ?? 'all'
     const state: State = search.attention ? 'attention' : search.update ? 'update' : 'any'
     const groups = [...new Set(rows.flatMap((r) => r.machine.groups))].sort()
+    const asked = search.group?.split(',').filter((g) => groups.includes(g)) ?? []
+    // Every group unless the URL names some that exist; a machine shows if it carries any of them.
+    const chosen = asked.length && groups.length > 1 ? asked : null
     const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
     const columns = [NAME, ...BY_KIND[kind], HEALTH, release(setUpdating), SEEN]
     const q = search.q?.toLowerCase()
@@ -264,7 +269,7 @@ function MachinesList({rows}: {rows: Row[]}) {
         ofKind(kind).filter(
             (r) =>
                 (!q || r.machine.name.includes(q)) &&
-                (!search.group || r.machine.groups.includes(search.group)) &&
+                (!chosen || r.machine.groups.some((g) => chosen.includes(g))) &&
                 inState(r, state),
         ),
         columns,
@@ -299,34 +304,25 @@ function MachinesList({rows}: {rows: Row[]}) {
                 />
                 <div className='mp-filters'>
                     {groups.length > 1 && (
-                        <span className='k-select-wrap w-34'>
-                            <select
-                                aria-label={c.group}
-                                className='k-select'
-                                value={search.group ?? ''}
-                                onChange={(e) => set({group: e.target.value || undefined})}
-                            >
-                                <option value=''>{t.allGroups}</option>
-                                {groups.map((g) => (
-                                    <option
-                                        key={g}
-                                        value={g}
-                                    >
-                                        {g}
-                                    </option>
-                                ))}
-                            </select>
-                            <ChevronDown className='k-icon' />
-                        </span>
+                        <MultiPicker
+                            aria-label={c.group}
+                            all={t.allGroups}
+                            value={chosen ?? groups}
+                            onChange={(v) => set({group: v.length === groups.length ? undefined : v.join(',')})}
+                            options={groups.map((g) => ({value: g}))}
+                        />
                     )}
-                    <input
-                        className='k-input w-50'
-                        type='search'
-                        aria-label={t.search}
-                        placeholder={t.search}
-                        value={search.q ?? ''}
-                        onChange={(e) => set({q: e.target.value || undefined})}
-                    />
+                    <div className='k-input-icon w-50'>
+                        <Search className='k-icon' />
+                        <input
+                            className='k-input'
+                            type='search'
+                            aria-label={t.search}
+                            placeholder={t.search}
+                            value={search.q ?? ''}
+                            onChange={(e) => set({q: e.target.value || undefined})}
+                        />
+                    </div>
                 </div>
             </div>
             <Card className='overflow-x-auto'>

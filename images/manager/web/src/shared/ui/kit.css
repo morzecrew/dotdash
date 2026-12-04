@@ -62,6 +62,7 @@
     --k-hover: rgba(238, 229, 254, 0.05);
     --k-press: rgba(238, 229, 254, 0.085);
     --k-well: #131220;
+    --k-raised: #38364d;
     --k-spark: #8f7bc0;
     --k-shadow: 0 16px 48px -16px rgba(3, 3, 10, 0.85), 0 2px 6px rgba(3, 3, 10, 0.45);
     --k-scrim: rgba(6, 5, 12, 0.62);
@@ -83,6 +84,7 @@
     --k-hover: rgba(255, 255, 255, 0.045);
     --k-press: rgba(255, 255, 255, 0.075);
     --k-well: #101013;
+    --k-raised: #36363d;
     --k-spark: #8f7bc0;
     --k-shadow: 0 16px 48px -16px rgba(0, 0, 0, 0.85), 0 2px 6px rgba(0, 0, 0, 0.45);
     --k-scrim: rgba(4, 4, 6, 0.62);
@@ -410,7 +412,6 @@
 }
 .k-content {
     width: 100%;
-    max-width: 1200px;
     padding: 0 32px 48px;
 }
 
@@ -1084,7 +1085,7 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--mz-text-dim);
+    color: var(--mz-text-muted);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
@@ -1092,13 +1093,18 @@
 .k-seg__item:hover {
     color: var(--mz-text);
 }
+/* The chosen one raised a step lighter, in full-strength text; the rest stay muted. */
 .k-seg__item.is-active,
 .k-seg__item[aria-pressed='true'] {
-    background: var(--mz-elevated);
+    background: var(--k-raised, var(--mz-elevated));
     color: var(--mz-text);
     box-shadow:
-        0 0 0 1px var(--mz-border),
-        0 1px 2px rgba(0, 0, 0, 0.35);
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 0 0 1px var(--mz-border-strong),
+        0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.k-seg__item[aria-pressed='true'] .k-seg__count {
+    color: var(--mz-text-dim);
 }
 .k-seg__count {
     font-weight: 400;
@@ -2380,11 +2386,18 @@
 .k .mz-root::before {
     background-image: none;
 }
-/* @morze/ui's portals, where the kit draws the panel: its glass, padding and tinted highlight go. */
+/* @morze/ui's portals, where the kit draws the panel: its glass, padding and tinted highlight go. Behind every modal,
+   the scrim over the page blurred. */
 .k .mz-dialog-overlay {
     background: var(--k-scrim);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+/* One dialog at a time: one opened over another (the step-up over Links, or any dialog a dialog opens) hides the one
+   under it, its scrim too, until it closes. Each Radix portal is a child of <body>, in the order they opened. */
+.k-dialog:has(~ .k-dialog[data-state='open']),
+.mz-dialog-overlay:has(~ .mz-dialog-overlay[data-state='open']) {
+    visibility: hidden;
 }
 .k-dialog.mz-dialog-content {
     padding: 0;
@@ -2460,11 +2473,14 @@
     max-width: 56px;
     padding: 16px 8px;
 }
+/* Collapsed: the mark centred over the rail, the expand button under it. */
+.k-sidebar--collapsed .k-sidebar__top {
+    flex-direction: column;
+    gap: 8px;
+}
 .k-sidebar--collapsed .k-brand {
-    padding: 0 4px;
-    border: 0;
-    background: none;
-    cursor: pointer;
+    justify-content: center;
+    padding: 0;
 }
 .k-sidebar--collapsed .k-nav__item {
     position: relative;
@@ -2517,6 +2533,64 @@
         animation-duration: 2.4s;
     }
 }
+/* Picker, MultiPicker: a select-like trigger for a choice that outgrows a segmented control (canaries, groups) */
+.k-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    min-width: 0;
+    max-width: 280px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--mz-border);
+    background: var(--k-well);
+    color: var(--mz-text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.k-picker:hover {
+    border-color: var(--mz-border-strong);
+}
+.k-picker[data-state='open'] {
+    border-color: var(--k-primary-line);
+}
+.k-picker > .k-icon {
+    color: var(--mz-text-muted);
+}
+.k-picker__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.k-picker__chev {
+    margin-left: auto;
+}
+.k-picker__menu {
+    min-width: max(var(--radix-dropdown-menu-trigger-width), 180px);
+}
+.k-menu__item > .k-menu__check {
+    color: var(--mz-text);
+}
+/* A search field: the icon inside, one focus ring (the input's own) for the whole field */
+.k-input-icon {
+    position: relative;
+    width: 260px;
+    max-width: 100%;
+}
+.k-input-icon > .k-icon {
+    position: absolute;
+    left: 10px;
+    top: 8px;
+    color: var(--mz-text-muted);
+    pointer-events: none;
+}
+.k-input-icon .k-input {
+    padding-left: 32px;
+}
+
 /* AuthCard: Locked, Unlock, Sign in, Setup */
 .lk-screen {
     display: flex;
@@ -2663,9 +2737,12 @@ a.k-kpi:hover {
     cursor: help;
     border-radius: 2px;
 }
-/* Button: busy, still its variant */
+/* Button: busy, still its variant; the spinner stands in for its icon */
 .k-btn[aria-busy='true'] {
     cursor: progress;
+}
+.k-btn[aria-busy='true'] > svg {
+    display: none;
 }
 /* Toast: the timer line runs down while it shows, and stops under the pointer */
 .k-toast__timer {

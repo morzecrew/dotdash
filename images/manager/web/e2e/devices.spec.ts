@@ -11,8 +11,25 @@ test('devices: links, rename, a group edited, a move, and a revoke kept, each in
         await setUp(page, service)
         await page.getByRole('link', {name: 'Devices'}).click()
 
-        // Links, a modal of its own: the QR code of the host picked, a copy button per host.
+        // Asked to confirm it is you first: one dialog at a time, Links hidden behind the step-up until it closes.
         const phone = page.getByRole('row', {name: /phone/})
+        await page.route('**/api/devices/*/links', (route) =>
+            route.fulfill({status: 403, headers: {'X-Error-Code': 'manager.step_up'}, json: {detail: 'step up'}}),
+        )
+        await phone.getByRole('button', {name: 'Actions for phone'}).click()
+        await page.getByRole('menuitem', {name: 'Show links…'}).click()
+        const stepUp = page.getByRole('dialog', {name: 'Confirm it is you'})
+        await expect(stepUp).toBeVisible()
+        // By its class, not its role: the step-up already hides it from assistive tech.
+        await expect(page.locator('.k-dialog').filter({hasText: 'Links for phone'})).toBeHidden()
+        await stepUp.getByRole('button', {name: 'Cancel'}).click()
+        await expect(
+            page.getByRole('dialog', {name: 'Links for phone'}).getByRole('button', {name: 'Show links'}),
+        ).toBeVisible()
+        await page.unroute('**/api/devices/*/links')
+        await page.keyboard.press('Escape')
+
+        // Links, a modal of its own: the QR code of the host picked, a copy button per host.
         await phone.getByRole('button', {name: 'Actions for phone'}).click()
         await page.getByRole('menuitem', {name: 'Show links…'}).click()
         const links = page.getByRole('dialog', {name: 'Links for phone'})
@@ -64,6 +81,19 @@ test('devices: links, rename, a group edited, a move, and a revoke kept, each in
         await page.keyboard.press('Escape')
         await expect(mobile.getByText('Moving from a')).toBeVisible()
         await expect(mobile.getByText('New links at Publish')).toBeVisible()
+
+        // Groups as a dropdown, every one chosen at first: b unticked hides its row, in the URL; a, the last, stays.
+        await page.getByRole('button', {name: 'Server group: All groups'}).click()
+        await page.getByRole('menuitemcheckbox', {name: /^b/}).click()
+        await expect(page.getByRole('menuitemcheckbox', {name: /^a/})).toBeDisabled()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('menu')).toBeHidden()
+        await expect(page).toHaveURL(/group=a/)
+        await expect(mobile).toBeHidden()
+        await page.getByRole('button', {name: 'Server group: a'}).click()
+        await page.getByRole('menuitemcheckbox', {name: /^All groups/}).click()
+        await page.keyboard.press('Escape')
+        await expect(mobile).toBeVisible()
 
         // Revoked, it leaves at Publish: Keep takes the revoke back, the device as live has it.
         await mobile.getByRole('button', {name: 'Actions for mobile'}).click()

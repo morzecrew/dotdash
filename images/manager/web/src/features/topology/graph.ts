@@ -39,8 +39,8 @@ export type GraphEdge = {
 
 export type Positioned = GraphNode & {x: number; y: number; width: number; height: number}
 
-/** Which parts to draw: one group's chain or all, and the canaries and upstream lines beside the machines. */
-export type Layers = {group?: string; canaries?: boolean; upstreams?: boolean}
+/** Which parts to draw: some groups' chains or all, and the canaries and upstream lines beside the machines. */
+export type Layers = {groups?: string[]; canaries?: boolean; upstreams?: boolean}
 
 export type Machines = Map<string, Machine>
 
@@ -64,9 +64,9 @@ export const nameOf = (n: GraphNode) =>
 /** A reading that finds a path through false or names what blocks it. */
 export const blocks = (r: Reading) => !!r.blocked_by || Object.values(r.paths ?? {}).some((through) => !through)
 
-/** The relays that lead to a group, the via chains before them included. */
-function relaysOf(t: Topology, group: string): Set<string> {
-    const keep = new Set(t.relays.filter((r) => r.links.some((l) => l.group === group)).map((r) => r.name))
+/** The relays that lead to these groups, the via chains before them included. */
+function relaysOf(t: Topology, groups: string[]): Set<string> {
+    const keep = new Set(t.relays.filter((r) => r.links.some((l) => groups.includes(l.group))).map((r) => r.name))
     // A relay through another: the one in front belongs to the chain too.
     for (let grown = true; grown;) {
         grown = false
@@ -88,17 +88,18 @@ function blockOf(machines: Machines | undefined, canary: string, target: string)
 /**
  * The network left to right: canaries when asked, relays (a relay through another before it), the server groups
  * each carries devices to, the servers of each group, their upstream lines when asked. Laid out by dagre in ranks,
- * so a chain reads in order. One group narrows it to that group's chain.
+ * so a chain reads in order. Some groups narrow it to their chains.
  */
 export function buildGraph(
     t: Topology,
     layers: Layers = {},
     {machines, width = (n) => 120 + nameOf(n).length * 4, ranksep = RANKSEP}: Options = {},
 ): {nodes: Positioned[]; edges: GraphEdge[]; width: number; height: number} {
-    const relays = layers.group ? relaysOf(t, layers.group) : null
+    const only = layers.groups
+    const relays = only ? relaysOf(t, only) : null
     const keptRelays = t.relays.filter((r) => !relays || relays.has(r.name))
-    const keptServers = t.servers.filter((s) => !layers.group || s.group === layers.group)
-    const keptGroups = t.groups.filter((g) => !layers.group || g === layers.group)
+    const keptServers = t.servers.filter((s) => !only || only.includes(s.group))
+    const keptGroups = t.groups.filter((g) => !only || only.includes(g))
     const kept = new Set([...keptRelays.map((r) => r.name), ...keptServers.map((s) => s.name)])
 
     const watchers = new Map<string, string[]>()

@@ -1,9 +1,6 @@
 /* Checks, as the v2 canvas draws it (ck-): the header's one line, the tabs, a failing check's muted word, a fix's
    commands, the passing list, the all-clear, and the diagnostics dialog. Imported by src/app/styles.css in the kit
    layer; the issue rows are the shared IssueRow's. */
-.k-content:has(.ck-page) {
-    max-width: 1024px;
-}
 .ck-page .k-page-header__status b {
     font-weight: 500;
     color: var(--mz-text);

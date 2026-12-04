@@ -200,34 +200,29 @@ function Sidebar({collapsed, onToggle}: {collapsed: boolean; onToggle: () => voi
     }
     return (
         <aside className={cn('k-sidebar', collapsed && 'k-sidebar--collapsed')}>
-            {collapsed ? (
+            <div className='k-sidebar__top'>
+                {collapsed ? (
+                    <span className='k-brand'>
+                        <span className='k-brand__mark' />
+                    </span>
+                ) : (
+                    <Logo version={version} />
+                )}
                 <Hint
-                    content={en.nav.expand}
+                    content={collapsed ? en.nav.expand : en.nav.collapse}
                     side='right'
                 >
-                    <button
-                        type='button'
-                        className='k-brand'
-                        aria-label={en.nav.expand}
-                        onClick={onToggle}
-                    >
-                        <span className='k-brand__mark' />
-                    </button>
-                </Hint>
-            ) : (
-                <div className='k-sidebar__top'>
-                    <Logo version={version} />
                     <Button
                         variant='ghost'
                         size='sm'
                         icon
-                        aria-label={en.nav.collapse}
+                        aria-label={collapsed ? en.nav.expand : en.nav.collapse}
                         onClick={onToggle}
                     >
                         <PanelLeft className='k-icon k-icon--sm' />
                     </Button>
-                </div>
-            )}
+                </Hint>
+            </div>
             <nav
                 aria-label={en.nav.label}
                 className='flex flex-1 flex-col gap-6'

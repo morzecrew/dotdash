@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay's leg cards in History name the server each reaches, with its host in the card's tooltip. Snapshot ages under Backups are a size smaller.
 
+- The manager's pages use the whole window width, and a modal blurs the page behind it. A dialog that opens another, such as the confirm-it-is-you prompt over Links, hides until the second closes, so only one shows at a time.
+
+- Canaries and server groups are picked from dropdowns that hold any number: As read by on a machine's history, and the group filter on Topology, Devices and Machines, where every group is chosen until you untick some. Topology's Canaries and Upstreams toggles moved into a Show menu.
+
+- The chosen segment of a segmented control stands out, the collapsed sidebar has an expand button, a busy button's spinner replaces its icon, and a path a canary didn't try reads as a muted dash.
+
 ### Fixed
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.
