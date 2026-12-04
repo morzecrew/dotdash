@@ -3333,14 +3333,16 @@ delete under <code>backups/</code>), and turn on versioning or Object Lock there
 <h2 id="tickets">Tickets<a class="headerlink" href="#tickets" title="Permanent link">&para;</a></h2>
 <p>Every machine is taken over, installed or released by a one-time ticket,
 which the manager shows as a one-liner for your terminal. On a machine's page
-each is an action of its own, behind a dialog that says what it does: Install
-alone asks for a domain and upstreams, Take over again reads the machine anew,
-and Release asks once more.</p>
+each is an item in <strong>Actions</strong>, under <strong>On the machine</strong>, behind a dialog that
+says what it does: Install alone asks for a domain and upstreams, Take over
+again reads the machine anew, Sync now fetches and applies its newest
+document, and Release from the manager asks once more.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;/script<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>root@&lt;host&gt;<span class="w"> </span>sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>--data-binary<span class="w"> </span>@-<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;
 </code></pre></div>
 <ul>
 <li><strong>ssh is yours</strong>: your keys, known hosts and prompts. The dialog's
-  <strong>Through</strong> field holds the <code>ssh</code> part, the machine's name to start with:
+  <strong>How you reach it as root</strong> field holds the <code>ssh</code> part, the machine's name
+  to start with:
   give its address, a port (<code>ssh -p 2222 root@&lt;host&gt; sh</code>),
   <code>ssh &lt;host&gt; sudo sh</code> where root can't log in, or a jump host
   (<code>ssh -J &lt;jump&gt; root@&lt;host&gt; sh</code>), so your own address stays out of the
@@ -3355,10 +3357,12 @@ and Release asks once more.</p>
   its output posted once, within 30 minutes of that. To run a script again,
   make a new ticket: every script is safe to run twice. Tickets live in the
   service's memory, so a restart ends them.</li>
-<li><strong>The dialog follows it</strong>: running once its script is fetched, then what
-  its output came to, or why it stopped, as your terminal shows it. If the
-  command stops before its output is posted, the manager never hears:
-  <strong>Cancel the ticket</strong> spends it, so its script can't be fetched again.</li>
+<li><strong>The dialog follows it</strong> in three steps: the command fetched, running on
+  the machine, then what its output came to, or why it stopped, as your
+  terminal shows it, with the time left on the ticket beside them. You can
+  close it: the run goes on. If the command stops before its output is
+  posted, the manager never hears: <strong>Cancel the ticket</strong> spends it, so its
+  script can't be fetched again.</li>
 </ul>
 <h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
 <p>Every machine a ticket installs or takes over follows its bundle's <code>:stable</code>
@@ -3402,14 +3406,18 @@ last answer it had; one never read says unknown. It reads nothing until the
 bucket and the authority are set up, and goes through the manager's proxy
 where it has one.</p>
 <p>A release that needs you first, as its notes say, declares it may not, and
-waits staged. Its machine's page then shows <strong>staged</strong> beside its release,
-and <strong>Actions → Update to …</strong> makes a ticket that installs it as
-<code>morzer update</code> does: a backup first, rolled back if it fails. The dialog
-says whether the release is marked safe to roll back, and the machine's
-tile and row say <strong>Updating to …</strong> while its ticket runs, then how it went,
-for half an hour after the dialog closes. Do what the
-notes ask before running it. A machine joined before this release takes the
-hours with <strong>Take over again</strong>.</p>
+waits staged. A machine's <strong>Release</strong> tile, its row on Machines (<strong>Update
+available</strong> lists them) and <strong>Actions</strong> then offer <strong>Update to …</strong>: the
+release its channel staged, or the channel's newest where that is past what
+the machine runs, to have it now rather than at its hour. Its dialog says
+what happens, in order: the command for your terminal, a backup and then the
+install, and a roll back to the release it runs if that fails. It says
+whether the release is marked safe to roll back, links its release notes,
+and makes a ticket that installs it as <code>morzer update</code> does. The tile and
+the row say the update waits for its command, then that it runs, then how it
+went, for half an hour after the dialog closes; a failed one says on hover
+what its script said. Do what the notes ask before running it. A machine
+joined before this release takes the hours with <strong>Take over again</strong>.</p>
 <h3 id="update-now">Update now<a class="headerlink" href="#update-now" title="Permanent link">&para;</a></h3>
 <p><strong>Update now</strong>, under Settings, Updates, or <strong>Update…</strong> on the Overview,
 installs a release now rather than at the kind's hour:</p>
@@ -3449,10 +3457,10 @@ morzer 0.21 or later whose ticket let it (its <code>sync.allow_release=gated</co
   kind's back to <strong>Nightly</strong>.</li>
 </ul>
 <p>The hold wins over both, and a machine's own release over its kind's. They
-go out with Publish. The machine's page shows what it made of them
-under <strong>Manager's release</strong>: installed, pending, held, or refused with why,
-such as <code>gate</code> for a release that needs you first, which still takes
-<strong>Update to …</strong>. A machine whose morzer is older gets no <code>release</code> in its
+go out with Publish. The machine's <strong>Document &amp; sync</strong> tab shows what it made
+of them: <strong>By itself</strong> says held, or refused with why, such as <code>gate</code> for a
+release that needs you first, which still takes <strong>Update to …</strong>, and
+<strong>Waits for …</strong> a release it is to install. A machine whose morzer is older gets no <code>release</code> in its
 document, which it would refuse whole, and Apply says so.</p>
 <h2 id="take-over-a-running-network">Take over a running network<a class="headerlink" href="#take-over-a-running-network" title="Permanent link">&para;</a></h2>
 <p>The machines were set up by hand, so the manager reads them rather than you
@@ -3819,17 +3827,23 @@ and how long it took, once per reading; each server's upstream lines, up or
 down and their delay; each relay's legs to its servers (to the next relay,
 with <code>via</code>), live or not and their time; and whether each machine's own row
 is fresh.</p>
-<p>A server's or relay's page charts it over 24 hours or 7 days: the share of
-readings through each path, the latency through each, a server's upstream
-lines, and a relay's legs, with a gap where a leg was down; and, where its
-facts carry them, the devices on a relay's list for each group, the devices
-connected to it (the <code>device-addresses</code> profile) and the bytes they moved
-(<code>device-traffic</code>). The Overview's trends are every canary's readings of
+<p>A machine's <strong>History</strong> tab charts it over 24 hours, 7 days or 30 days, a
+card per series with its latest value, its change since the period before
+and its trend: for a server or relay the latency through each path and each
+CDN's share through, a server's upstream lines, and a relay's legs; and,
+where its facts carry them, the devices on a relay's list for each group,
+the devices connected to it (the <code>device-addresses</code> profile) and the bytes
+they moved (<code>device-traffic</code>). A canary's tab has a card per target it
+reads. A card opens its family's full chart: every series of it, which a
+click hides or shows and a shift-click shows alone, the share through in
+place of latency, a readout of each series at an hour under the pointer or
+the arrow keys, a hatched band where nothing was read, and a table of each
+series' figures over the range. A rename shows as a mark on every chart. The Overview's trends are every canary's readings of
 every path as one: the share through and the median latency over the last
 24 hours or 7 days, against the period before. Latencies show
-by median, p90 or max, so a few slow requests stand out; <strong>Table</strong> shows the
-numbers. The paths show as one canary read them: where two or more watch the
-machine, pick which, as a canary near it and one far away read different
+by median, p90 or max, so a few slow requests stand out. The paths show as
+one canary read them: where two or more watch the machine, pick which under
+<strong>As read by</strong>, as a canary near it and one far away read different
 latencies. A machine no canary watches has no path charts: add it to a
 canary's watches. A server works too with <code>direct=false</code>, which keeps its
 address out of devices' links, not the canary out.</p>
@@ -4040,8 +4054,10 @@ signed in stays seen: the bucket's credential is one to rotate, and the
 authority's signing key, which every machine pins, one only a new authority
 replaces.</p>
 <h2 id="renaming-a-machine">Renaming a machine<a class="headerlink" href="#renaming-a-machine" title="Permanent link">&para;</a></h2>
-<p><strong>Rename</strong>, in a machine's Actions, renames it in the manager at once, and
-nothing changes on the machine itself. It isn't part of the draft, so Discard
+<p><strong>Rename…</strong>, in a machine's Actions (or R on its page), renames it in the
+manager at once, and nothing changes on the machine itself. Its dialog says
+as you type whether the name is free and well formed: lowercase letters,
+digits and dashes, up to 24 for a relay and 32 for the others. It isn't part of the draft, so Discard
 doesn't undo it: the <strong>Undo</strong> in its toast renames it back as it was, the name
 its devices see too.</p>
 <ul>
