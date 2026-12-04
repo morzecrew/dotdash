@@ -395,8 +395,9 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
 
 // --- A relay -----------------------------------------------------------------------------------------------------
 
-/** A server's name by its domain, as the relays' legs name it. */
-const serverAt = (host: string, all: Machine[]) => all.find((s) => s.server?.domain === host)?.name
+/** A machine's name by the host a relay's legs name it by: a server's domain, or with via the next relay's entry. */
+export const machineAt = (host: string, all: Machine[]) =>
+    all.find((m) => m.server?.domain === host || m.relay?.entry_host === host)?.name
 
 export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
     const r = m.relay
@@ -509,7 +510,7 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                     const servers = Object.entries(l.servers ?? {})
                     const live = servers.filter(([, ok]) => ok)
                     const host = (live[0] ?? servers[0])?.[0]
-                    const names = servers.map(([h]) => serverAt(h, all) ?? h)
+                    const names = servers.map(([h]) => machineAt(h, all) ?? h)
                     const leg = host ? l.ms?.[host] : undefined
                     const known = l.state !== 'absent' && l.state !== 'starting'
                     return (
@@ -608,6 +609,7 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
                         lines={lines}
                         bare
                         compact
+                        extras
                     />
                 ) : (
                     <div className='k-card__body k-dim'>{m.internet === false ? o.offline : t.noReading}</div>
@@ -693,7 +695,10 @@ function Cdns({lines}: {lines: Line[]}) {
 
 // --- Paths: one matrix -------------------------------------------------------------------------------------------
 
-/** Every reading in one matrix: rows by canary and group (on a canary's page, by target), columns by path. */
+/**
+ * A server's or relay's readings in one matrix: rows by canary and group, columns by path. A canary's own are on its
+ * Overview, in What it reaches.
+ */
 export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const slow = useSlow()
     const lines = linesOf(m, all)
@@ -701,14 +706,14 @@ export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) 
         return (
             <EmptyState
                 icon={KIND_ICON.canary}
-                title={m.kind === 'canary' ? t.noReading : m.watched_by?.length ? t.noReading : x.unwatched(m.name)}
+                title={m.watched_by?.length ? t.noReading : x.unwatched(m.name)}
             >
-                {m.kind === 'canary' ? undefined : x.unwatchedText}
+                {x.unwatchedText}
             </EmptyState>
         )
     const {off, total} = tally(lines, slow)
-    const addresses = lines.map((l) => l.reading.address).filter((a): a is string => !!a)
-    const common = m.kind === 'canary' ? null : mostOf(addresses)
+    // The address most readings reached it at: a reading that reached it elsewhere says so in its row's tip.
+    const common = mostOf(lines.map((l) => l.reading.address).filter((a): a is string => !!a))
     return (
         <section
             className='k-card'
@@ -716,16 +721,6 @@ export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) 
         >
             <CardHeader
                 title={x.title}
-                meta={
-                    common ? (
-                        <span className='inline-flex items-center gap-2'>
-                            {x.reached}
-                            <Code value={common} />
-                        </span>
-                    ) : m.kind === 'canary' ? (
-                        o.reachesMeta(lines.length, m.reading_at ? agoText(m.reading_at) : null)
-                    ) : undefined
-                }
                 actions={
                     off ? (
                         <StatusText
@@ -870,7 +865,7 @@ function CanaryRows({
     const pools = canary?.settings.kind === 'canary' ? (canary.settings.pools ?? []) : []
     const facts = [
         canary?.reading_at && x.read(agoText(canary.reading_at)),
-        pools.length ? o.speaksFor(and(pools) ?? '') : o.speaksForAll,
+        pools.length > 0 && o.speaksFor(and(pools) ?? ''),
         canary?.direct_ms != null && x.direct(canary.direct_ms),
     ].filter(Boolean)
     return (

@@ -9,7 +9,7 @@ import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {StatusText} from '@/shared/ui/StatusText'
 
 import type {Machine} from './api'
-import {agoText} from './health'
+import {agoText, fetchWell} from './health'
 import {TIMER, type Offer} from './release'
 import {SyncNowDialog, UpdateDialog} from './Tickets'
 
@@ -74,7 +74,7 @@ function DocumentCard({machine: m, onSync}: {machine: Machine; onSync: () => voi
     const serial = m.serial
     const refused = !!(s?.refused && serial && s.refused.serial >= serial)
     const applied = !!(s?.applied && serial && s.applied.serial >= serial)
-    const fetchBad = !!s?.fetch && s.fetch !== 'ok'
+    const fetchBad = !!s?.fetch && !fetchWell(s.fetch)
     const meta = !serial ? (
         t.doc.none
     ) : refused ? (

@@ -3,14 +3,14 @@ import {Eye, Pencil} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {errorText} from '@/shared/api/client'
-import {useCdnName} from '@/shared/cdn'
+import {cdnNamer} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useCdnThrough} from '@/shared/slow'
 import {SectionHeader} from '@/shared/ui/Card'
 import {MetricCard} from '@/shared/ui/MetricCard'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 
-import type {Machine} from './api'
+import {machinesQuery, type Machine} from './api'
 import {
     along,
     cards,
@@ -29,6 +29,7 @@ import {
     type Stat,
 } from './history'
 import {bytes, MetricDetailDialog, stamp, type Family} from './MetricDetail'
+import {machineAt} from './Overview'
 
 const t = en.machines.history
 
@@ -37,7 +38,7 @@ type Item = {
     family: Family
     id: string
     title: string
-    /** On hover and focus: what the title shortened, a CDN's host. */
+    /** On hover and focus: what the title shortened, a leg's or a CDN's host. */
     hint?: string
     value: number | null
     unit?: string
@@ -151,14 +152,14 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
     const watchers = own ? [] : (m.watched_by ?? [])
     const canary = picked && watchers.includes(picked) ? picked : watchers[0]
     const q = useQuery(historyQuery(m.name, span, canary))
-    const cdn = useCdnName()
+    const all = useQuery(machinesQuery).data ?? []
     const cdnThrough = useCdnThrough()
     const parts = q.data && halves(q.data, span)
     // Trends by the hour or more: canaries read about hourly, and a reading alone in its step reads as noise.
     const trend = parts && coarser(parts.current, SHARE_STEP[span])
     const rename = parts ? renameIn(q.data, parts.current.start, parts.current.end) : null
     const sections =
-        parts && trend ? sectionsOf(m, parts.current, parts.previous, trend, stat, cdn, cdnThrough, canary) : null
+        parts && trend ? sectionsOf(m, all, parts.current, parts.previous, trend, stat, cdnThrough, canary) : null
     const marker = (label: boolean) =>
         rename?.at != null && trend
             ? {
@@ -270,8 +271,12 @@ function skeleton(m: Machine): Section[] {
     return titles.map((title) => ({key: title, title, items: null}))
 }
 
-/** A card's title: a leg's `<group>/<host>` as "group · host". */
-const titleOf = (family: Family, id: string) => (family === 'leg' ? id.split('/').join(' · ') : id)
+/** A leg's `<group>/<host>` as "group · server", the host its hint; a host no machine has stays as it is. */
+function legTitle(id: string, all: Machine[]) {
+    const [group, host = ''] = id.split('/')
+    const name = machineAt(host, all)
+    return {title: `${group} · ${name ?? host}`, hint: name && host}
+}
 
 /** The ids under a family, from a history's series: `<family>/<id>`, not its `/ms`. */
 const idsOf = (h: History, family: string) =>
@@ -291,11 +296,11 @@ const avg = (ps: Point[]) => {
 
 function sectionsOf(
     m: Machine,
+    all: Machine[],
     current: History,
     previous: History,
     trend: History,
     stat: Stat,
-    cdn: (host: string) => string,
     cdnThrough: number,
     canary?: string,
 ) {
@@ -328,7 +333,7 @@ function sectionsOf(
             return {
                 family,
                 id: c.id,
-                title: titleOf(family, c.id),
+                ...(family === 'leg' ? legTitle(c.id, all) : {title: c.id}),
                 value: c.latest,
                 unit: 'ms',
                 delta: c.delta,
@@ -341,6 +346,7 @@ function sectionsOf(
                 ...(family === 'path' && {canary, target: m.name}),
             }
         })
+    const cdn = cdnNamer(all)
     const cdns = idsOf(current, 'cdn').map((id): Item => {
         const name = `cdn/${id}`
         const share = shareOf(current.series[name] ?? [])

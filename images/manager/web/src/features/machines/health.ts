@@ -31,6 +31,9 @@ export function verdict(m: Machine): Verdict {
     return 'ok'
 }
 
+/** A last fetch that is well: ok, or current, morzer's word for "the newest document is the one applied already". */
+export const fetchWell = (outcome: string) => outcome === 'ok' || outcome === 'current'
+
 export const needsAttention = (m: Machine) => ['warn', 'bad'].includes(verdict(m))
 
 /**
@@ -45,7 +48,7 @@ export function documentLine(m: Machine, now?: number, short = false): string {
     if (s.applied && s.applied.serial >= serial) return t.doc.applied(when(s.applied.at))
     if (s.refused && s.refused.serial >= serial)
         return t.doc.refused(when(s.refused.at), s.refused.why ?? s.refused.step ?? t.doc.noReason)
-    const fetch = s.fetch && s.fetch !== 'ok' ? `, ${t.doc.lastFetch(s.fetch)}` : ''
+    const fetch = s.fetch && !fetchWell(s.fetch) ? `, ${t.doc.lastFetch(s.fetch)}` : ''
     if (!m.published_at) return t.doc.pendingSince + fetch
     return (short ? t.doc.pendingShort : t.doc.pending)(when(m.published_at)) + fetch
 }

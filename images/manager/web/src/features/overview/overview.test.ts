@@ -6,7 +6,18 @@ import type {Machine} from '@/features/machines/api'
 
 import {slowOf} from '@/shared/slow'
 
-import {attention, fleet, lastPublish, overSlow, ownRelease, percent, pickedUp, releases, staged} from './overview'
+import {
+    attention,
+    fleet,
+    lastPublish,
+    overSlow,
+    ownRelease,
+    percent,
+    pickedUp,
+    releases,
+    shades,
+    staged,
+} from './overview'
 
 const server: Machine = {
     name: 'a1',
@@ -103,6 +114,28 @@ describe('releases and staged', () => {
     it('reads a machine’s own release, where its kind has one', () => {
         expect(ownRelease(server)).toBeNull()
         expect(ownRelease({...server, settings: {kind: 'server', release: 'hold'}} as Machine)).toBe('hold')
+    })
+})
+
+describe('shades', () => {
+    it('gives the newest the accent and older releases steps, the nearer the stronger', () => {
+        const on = (release: string, kind = 'server') => ({...server, release, kind}) as Machine
+        const network = {channels: {server: {newest: {version: '0.27.0'}}, relay: {newest: {version: '0.26.0'}}}}
+        const shade = shades(
+            ['0.27.0', '0.26.0', '0.25.0', '0.24.0', '0.9.0'].map((v) => on(v)),
+            network,
+        )
+        expect(['0.27.0', '0.26.0', '0.25.0', '0.24.0', '0.9.0'].map(shade)).toEqual([
+            'accent',
+            'old1',
+            'old2',
+            'old3',
+            'old3',
+        ])
+        // A row of relays alone: their own channel's newest.
+        expect(shades([on('0.26.0', 'relay'), on('0.25.0', 'relay')], network)('0.26.0')).toBe('accent')
+        // Before a channel was read, every release is a step.
+        expect(shades([on('0.26.0'), on('0.25.0')], {})('0.26.0')).toBe('old1')
     })
 })
 

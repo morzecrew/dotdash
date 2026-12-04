@@ -137,17 +137,17 @@ export function MachinePage({name}: {name: string}) {
     const offer = updateOffer(m, channel)
     const slow = useSlow()
     const off = reads ? offCount(m, all, slow) : 0
+    // A canary's paths are its Overview's table: only a server or relay has a Paths tab.
     const tabs = [
-        ...(reads
-            ? [
-                  {value: 'overview' as const, label: t.pageTabs.overview},
-                  {value: 'paths' as const, label: t.pageTabs.paths, count: off || undefined, warn: off > 0},
-                  {value: 'history' as const, label: t.pageTabs.history},
-              ]
+        ...(reads ? [{value: 'overview' as const, label: t.pageTabs.overview}] : []),
+        ...(reads && m.kind !== 'canary'
+            ? [{value: 'paths' as const, label: t.pageTabs.paths, count: off || undefined, warn: off > 0}]
             : []),
+        ...(reads ? [{value: 'history' as const, label: t.pageTabs.history}] : []),
         {value: 'document' as const, label: t.pageTabs.document},
     ]
-    const shown = tabs.some((x) => x.value === tab) ? tab : 'document'
+    // A tab this machine hasn't, kept from the page before (a relay's Paths, then a canary in it), opens its first.
+    const shown = tabs.some((x) => x.value === tab) ? tab : (tabs[0]?.value ?? 'document')
     const toPaths = () => setTab('paths')
     return (
         <div key={m.name}>

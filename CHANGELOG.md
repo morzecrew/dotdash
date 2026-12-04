@@ -19,9 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Overview's latency tile turns amber while any path's last reading is over its own slow line, and says how many, rather than comparing the fleet's median against one line.
 
+- A canary's page has no Paths tab: its Overview's table has every path, with burst, UDP, IPv6 and CDN. Paths tables no longer repeat the host the canaries reached, nor say a canary speaks for every device.
+
+- A relay's leg cards in History name the server each reaches, with its host in the card's tooltip. Snapshot ages under Backups are a size smaller.
+
 ### Fixed
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.
+
+- The Overview's group chains draw each relay's leg to its server as one line, with its time, and the upstream lines' delay as a range. A narrow card drops the kind word before a figure instead of cutting it off.
+
+- A machine whose last fetch says current, its newest document already applied, no longer shows that fetch as a warning.
+
+- The Updates bar on the Overview and in Settings › Updates drew every release the same grey. The newest is in the accent now, and each older one a step greyer, in the legend too.
 
 ## [0.27.0] - 2026-12-04
 

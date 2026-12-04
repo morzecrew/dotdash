@@ -46,6 +46,10 @@ describe('documentLine', () => {
         expect(documentLine({...m, serial: 8, sync: {...sync, fetch: 'unreachable'}}, now)).toBe(
             'sent 10 minutes ago, not applied yet, last fetch unreachable',
         )
+        // current: the newest it found is the one it applied already, as well as ok.
+        expect(documentLine({...m, serial: 8, sync: {...sync, fetch: 'current'}}, now)).toBe(
+            'sent 10 minutes ago, not applied yet',
+        )
         const refused = {...sync, refused: {serial: 8, at: now - 3600, why: 'unmanageable'}}
         expect(documentLine({...m, serial: 8, sync: refused}, now)).toBe('refused 1 hour ago: unmanageable')
         expect(documentLine({...m, serial: null, document: 'none published'}, now)).toBe('none published')
