@@ -7,6 +7,7 @@ import {devicesQuery, groupsQuery} from '@/features/devices/api'
 import {authorityQuery} from '@/features/firstrun/api'
 import {machinesQuery} from '@/features/machines/api'
 import {networkQuery} from '@/features/network/api'
+import {activityQuery, fleetHistoryQuery} from '@/features/overview/api'
 import {OverviewPage} from '@/features/overview/OverviewPage'
 
 export const Route = createFileRoute('/_app/overview')({
@@ -15,6 +16,8 @@ export const Route = createFileRoute('/_app/overview')({
         void queryClient.prefetchQuery(checksQuery)
         void queryClient.prefetchQuery(deploymentsQuery)
         void queryClient.prefetchQuery(applyQuery)
+        void queryClient.prefetchQuery(activityQuery)
+        void queryClient.prefetchQuery(fleetHistoryQuery('day'))
         return Promise.all([
             queryClient.ensureQueryData(machinesQuery),
             queryClient.ensureQueryData(groupsQuery),

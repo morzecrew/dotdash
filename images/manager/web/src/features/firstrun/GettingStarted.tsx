@@ -1,20 +1,18 @@
-import {
-    Alert,
-    AlertDescription,
-    Button,
-    Card,
-    CardContent,
-    Field,
-    InfoTip,
-    Input,
-    Label,
-    Progress,
-    Textarea,
-    toast,
-} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {Check, ClipboardPaste, FilePenLine, KeyRound, PlugZap, Sparkles} from 'lucide-react'
+import {
+    Archive,
+    Check,
+    ClipboardPaste,
+    FilePenLine,
+    KeyRound,
+    PlugZap,
+    Plus,
+    RefreshCw,
+    Rocket,
+    Server,
+    Sparkles,
+} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
@@ -24,10 +22,16 @@ import {devicesQuery} from '@/features/devices/api'
 import {machinesQuery} from '@/features/machines/api'
 import {AddMachineDialog, useChoices} from '@/features/machines/MachineEdit'
 import {TakeOverDialog} from '@/features/machines/Tickets'
+import {errorText} from '@/shared/api/client'
+import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
+import {Button, buttonClass} from '@/shared/ui/Button'
+import {Code} from '@/shared/ui/Code'
 import {CredentialField} from '@/shared/ui/CredentialField'
-import {FormError} from '@/shared/ui/FormError'
-import {KeyValue, KeyValueList} from '@/shared/ui/KeyValue'
+import {FormField} from '@/shared/ui/FormField'
+import {HealthLine} from '@/shared/ui/HealthLine'
+import {KeyValueList} from '@/shared/ui/KeyValueList'
+import {toast} from '@/shared/ui/Toast'
 
 import {authorityQuery, makeAuthority, published, setBucket, testBucket, type Authority} from './api'
 
@@ -55,27 +59,28 @@ function BucketForm({authority}: {authority: Authority}) {
     const test = useMutation({mutationFn: testBucket, onError: notifyError})
     return (
         <form
-            className='flex flex-col gap-4'
+            className='k-fields'
             onSubmit={(e) => {
                 e.preventDefault()
                 save.mutate(credentials || undefined, {onSuccess: () => setCredentials('')})
             }}
         >
-            <Field>
-                <span className='flex items-center gap-1.5'>
-                    <Label htmlFor={id}>{t.target}</Label>
-                    <InfoTip about={t.target}>{t.bucketDescription}</InfoTip>
-                </span>
-                <Input
+            <FormField
+                label={t.target}
+                info={t.bucketDescription}
+                htmlFor={id}
+                error={save.error ? errorText(save.error) : undefined}
+            >
+                <input
                     id={id}
-                    className='font-mono text-xs'
+                    className='k-input font-mono text-[13px]'
                     value={target}
                     placeholder={t.targetPlaceholder}
                     pattern='[a-z0-9]+://\S+'
                     required
                     onChange={(e) => setTarget(e.target.value)}
                 />
-            </Field>
+            </FormField>
             <CredentialField
                 label={t.credential}
                 hint={t.credentialHint}
@@ -86,33 +91,33 @@ function BucketForm({authority}: {authority: Authority}) {
                 onDrop={() => save.mutate('')}
                 dropLabel={t.dropCredential}
             />
-            <FormError error={save.error} />
-            <div className='flex flex-wrap gap-2'>
+            <div className='flex flex-wrap items-center gap-2'>
                 <Button
                     type='submit'
+                    variant='primary'
+                    size='sm'
                     loading={save.isPending}
                 >
                     {t.save}
                 </Button>
                 <Button
-                    type='button'
-                    variant='secondary'
+                    size='sm'
                     disabled={!authority.target}
                     loading={test.isPending}
                     onClick={() => test.mutate()}
                 >
-                    <PlugZap />
+                    <PlugZap className='k-icon k-icon--sm' />
                     {t.test}
                 </Button>
+                {test.data && (
+                    <span
+                        role='status'
+                        className={test.data.ok ? 'k-t-meta' : 'k-t-meta k-status--warn'}
+                    >
+                        {test.data.said}
+                    </span>
+                )}
             </div>
-            {test.data && (
-                <Alert
-                    tone={test.data.ok ? 'success' : 'warning'}
-                    live
-                >
-                    <AlertDescription>{test.data.said}</AlertDescription>
-                </Alert>
-            )}
         </form>
     )
 }
@@ -128,31 +133,31 @@ function AuthorityForm({authority}: {authority: Authority}) {
     )
     if (authority.public_key && authority.recipient)
         return (
-            <KeyValueList>
-                <KeyValue label={t.publicKey}>
-                    <code className='font-mono text-xs break-all'>{authority.public_key}</code>
-                </KeyValue>
-                <KeyValue label={t.recipient}>
-                    <code className='font-mono text-xs break-all'>{authority.recipient}</code>
-                </KeyValue>
-            </KeyValueList>
+            <KeyValueList
+                items={[
+                    {label: t.publicKey, value: <Code value={authority.public_key} />},
+                    {label: t.recipient, value: <Code value={authority.recipient} />},
+                ]}
+            />
         )
     return (
-        <div className='flex flex-col gap-4'>
-            <p className='text-xs text-(--mz-text-dim)'>{t.authorityDescription}</p>
+        <div className='k-fields'>
+            <p className='k-t-meta'>{t.authorityDescription}</p>
             {pasting ? (
                 <form
-                    className='flex flex-col gap-4'
+                    className='k-fields'
                     onSubmit={(e) => {
                         e.preventDefault()
                         make.mutate({key, identity})
                     }}
                 >
-                    <Field>
-                        <Label htmlFor={`${id}-key`}>{t.signingKey}</Label>
-                        <Textarea
+                    <FormField
+                        label={t.signingKey}
+                        htmlFor={`${id}-key`}
+                    >
+                        <textarea
                             id={`${id}-key`}
-                            className='font-mono text-xs'
+                            className='st-textarea'
                             rows={3}
                             value={key}
                             required
@@ -160,30 +165,35 @@ function AuthorityForm({authority}: {authority: Authority}) {
                             autoComplete='off'
                             onChange={(e) => setKey(e.target.value)}
                         />
-                    </Field>
-                    <Field>
-                        <Label htmlFor={`${id}-identity`}>{t.identity}</Label>
-                        <Input
+                    </FormField>
+                    <FormField
+                        label={t.identity}
+                        htmlFor={`${id}-identity`}
+                        error={make.error ? errorText(make.error) : undefined}
+                    >
+                        <input
                             id={`${id}-identity`}
                             type='password'
-                            className='font-mono text-xs'
+                            className='k-input font-mono text-[13px]'
                             value={identity}
                             required
                             autoComplete='off'
                             onChange={(e) => setIdentity(e.target.value)}
                         />
-                    </Field>
+                    </FormField>
                     <div className='flex gap-2'>
                         <Button
                             type='submit'
+                            variant='primary'
+                            size='sm'
                             loading={make.isPending}
                         >
-                            <KeyRound />
+                            <KeyRound className='k-icon k-icon--sm' />
                             {t.pasteSubmit}
                         </Button>
                         <Button
-                            type='button'
                             variant='ghost'
+                            size='sm'
                             onClick={() => setPasting(false)}
                         >
                             {en.common.cancel}
@@ -193,39 +203,54 @@ function AuthorityForm({authority}: {authority: Authority}) {
             ) : (
                 <div className='flex flex-wrap gap-2'>
                     <Button
+                        variant='primary'
+                        size='sm'
                         disabled={!authority.target}
                         loading={make.isPending}
                         onClick={() => make.mutate(undefined)}
                     >
-                        <Sparkles />
+                        <Sparkles className='k-icon k-icon--sm' />
                         {t.generate}
                     </Button>
                     <Button
-                        variant='secondary'
+                        size='sm'
                         disabled={!authority.target}
                         onClick={() => setPasting(true)}
                     >
-                        <ClipboardPaste />
+                        <ClipboardPaste className='k-icon k-icon--sm' />
                         {t.paste}
                     </Button>
+                    {make.error && !pasting && <span className='k-error'>{errorText(make.error)}</span>}
                 </div>
             )}
-            <FormError error={make.error} />
         </div>
     )
 }
 
-function Path({title, description, children}: {title: string; description: string; children?: ReactNode}) {
+function Choice({
+    icon: Icon,
+    title,
+    line,
+    children,
+}: {
+    icon: typeof Server
+    title: string
+    line: ReactNode
+    children?: ReactNode
+}) {
     return (
-        <div className='flex flex-col gap-2 rounded-lg border border-(--mz-border) p-3'>
-            <span className='text-sm font-medium'>{title}</span>
-            <p className='flex-1 text-xs text-(--mz-text-dim)'>{description}</p>
-            {children && <div className='flex flex-wrap gap-2'>{children}</div>}
+        <div className='fr-choice'>
+            <Icon className='k-icon' />
+            <div className='fr-step__main'>
+                <span className='fr-step__title'>{title}</span>
+                <span className='fr-step__meta'>{line}</span>
+            </div>
+            {children ?? <span />}
         </div>
     )
 }
 
-type Step = {title: string; line: ReactNode; done: boolean; summary?: ReactNode; body: ReactNode}
+type Step = {title: string; line: ReactNode; done: boolean; summary?: ReactNode; body: ReactNode; to?: '/apply'}
 
 /** Which steps are open: the current one, and each that was current since, until it is closed. */
 function useOpenSteps(current: number) {
@@ -256,13 +281,18 @@ export function SetupChecklist() {
     const choices = useChoices()
     const id = useId()
     const ready = !!authority.public_key && !!authority.recipient
-    const joined = machines.filter((m) => m.joined).length
+    const joined = machines.filter((m) => m.joined)
     const steps: Step[] = [
         {
             title: t.bucket,
             line: t.bucketLine,
             done: !!authority.target,
-            summary: <code className='font-mono'>{authority.target}</code>,
+            summary: (
+                <>
+                    <Code value={authority.target ?? ''} />
+                    {authority.credentials && ` · ${t.credentialKeptShort}`}
+                </>
+            ),
             body: <BucketForm authority={authority} />,
         },
         {
@@ -270,12 +300,17 @@ export function SetupChecklist() {
             line: t.authorityLine,
             done: ready,
             summary: (
-                <code
-                    data-testid='authority-public'
-                    className='font-mono'
-                >
-                    {authority.public_key}
-                </code>
+                <>
+                    <span className='k-code'>
+                        <span
+                            data-testid='authority-public'
+                            className='k-code__text'
+                        >
+                            {authority.public_key}
+                        </span>
+                    </span>
+                    {` · ${t.sealed}`}
+                </>
             ),
             body: <AuthorityForm authority={authority} />,
         },
@@ -283,33 +318,60 @@ export function SetupChecklist() {
             title: t.kit,
             line: t.kitLine,
             done: !!recovery,
-            summary: <code className='font-mono'>{recovery}</code>,
-            body: <KitMaker />,
+            summary: recovery && (
+                <>
+                    {t.kitTo} <Code value={recovery}>{`${recovery.slice(0, 8)}…${recovery.slice(-5)}`}</Code>
+                </>
+            ),
+            body: (
+                <div className='flex flex-wrap gap-2'>
+                    <KitMaker />
+                </div>
+            ),
         },
         {
             title: en.nav.machines,
-            line: t.machinesLine,
-            done: joined > 0,
-            summary: t.joined(joined),
+            line: joined.length ? `${t.machinesLine} · ${t.joined(joined.length)}` : t.machinesLine,
+            done: joined.length > 0,
+            summary: t.joined(joined.length),
             body: (
-                <div className='grid gap-3 lg:grid-cols-3'>
-                    <Path
+                <>
+                    <Choice
+                        icon={RefreshCw}
                         title={t.takeOver}
-                        description={t.takeOverDescription}
+                        line={t.takeOverDescription}
                     >
                         {ready && <TakeOverDialog choices={choices} />}
-                    </Path>
-                    <Path
+                    </Choice>
+                    <Choice
+                        icon={Plus}
                         title={t.fresh}
-                        description={t.freshDescription}
+                        line={t.freshDescription}
                     >
                         {ready && <AddMachineDialog />}
-                    </Path>
-                    <Path
+                    </Choice>
+                    <Choice
+                        icon={Archive}
                         title={t.restore}
-                        description={t.restoreDescription}
+                        line={t.restoreDescription}
                     />
-                </div>
+                    {joined.map((m) => (
+                        <Choice
+                            key={m.name}
+                            icon={Server}
+                            title={t.joinedOne(m.name)}
+                            line={[m.kind, m.facts_at && t.factsIn(ago(m.facts_at))].filter(Boolean).join(' · ')}
+                        >
+                            <Link
+                                to='/machines/$name'
+                                params={{name: m.name}}
+                                className={buttonClass({variant: 'ghost', size: 'sm'})}
+                            >
+                                {t.open}
+                            </Link>
+                        </Choice>
+                    ))}
+                </>
             ),
         },
         {
@@ -318,29 +380,38 @@ export function SetupChecklist() {
             done: devices.length > 0,
             summary: t.devicesDone(devices.length),
             body: (
-                <Button
-                    asChild
-                    variant='secondary'
-                    className='w-fit'
+                <Choice
+                    icon={Plus}
+                    title={t.freshAction}
+                    line={t.devicesLine}
                 >
-                    <Link to='/devices'>{t.freshAction}</Link>
-                </Button>
+                    <Link
+                        to='/devices'
+                        className={buttonClass({size: 'sm'})}
+                    >
+                        {t.openDevices}
+                    </Link>
+                </Choice>
             ),
         },
         {
             title: t.publish,
             line: t.publishDescription,
             done: published(machines),
+            to: '/apply',
             body: (
-                <Button
-                    asChild
-                    className='w-fit'
+                <Choice
+                    icon={FilePenLine}
+                    title={t.publish}
+                    line={t.publishDescription}
                 >
-                    <Link to='/apply'>
-                        <FilePenLine />
+                    <Link
+                        to='/apply'
+                        className={buttonClass({variant: 'primary', size: 'sm'})}
+                    >
                         {t.publishAction}
                     </Link>
-                </Button>
+                </Choice>
             ),
         },
     ]
@@ -348,69 +419,89 @@ export function SetupChecklist() {
     const current = steps.findIndex((s) => !s.done)
     const [open, toggle] = useOpenSteps(current)
     return (
-        <Card>
-            <CardContent className='flex flex-col gap-4'>
-                <div className='flex flex-col gap-2'>
-                    <h2 className='text-base font-semibold'>{t.title}</h2>
-                    <span className='text-xs text-(--mz-text-dim)'>{t.progress(done, steps.length)}</span>
-                    <Progress
-                        value={done}
-                        max={steps.length}
-                        aria-label={t.title}
-                    />
+        <>
+            <HealthLine
+                icon={Rocket}
+                title={t.title}
+                parts={[t.progress(done, steps.length), t.becomes]}
+            />
+            <div className='fr-progress'>
+                <div
+                    className='k-bar'
+                    role='img'
+                    aria-label={t.stepsDone(done, steps.length)}
+                >
+                    {steps.map((s, i) => (
+                        <span
+                            key={s.title}
+                            className={i < done ? 'k-bar__seg k-bar__seg--accent' : 'k-bar__seg'}
+                            style={{flex: 1}}
+                        />
+                    ))}
                 </div>
-                <ol className='flex flex-col'>
+                {current >= 0 && <span className='k-t-meta'>{t.next(steps[current]?.title ?? '')}</span>}
+            </div>
+            <section
+                className='k-card'
+                aria-label={t.steps}
+            >
+                <ol className='k-rows'>
                     {steps.map((step, i) => {
                         const body = `${id}-${i}`
                         const isOpen = open.has(i)
+                        const state = step.done
+                            ? 'fr-step fr-step--done'
+                            : i === current
+                              ? 'fr-step fr-step--now'
+                              : 'fr-step'
                         return (
                             <li
                                 key={step.title}
-                                className='flex gap-3 py-3 not-last:border-b not-last:border-(--mz-border)'
+                                className={state}
                             >
                                 <span
-                                    className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                                        step.done
-                                            ? 'bg-(--mz-success) text-(--mz-success-fg)'
-                                            : i === current
-                                              ? 'bg-(--mz-primary) text-(--mz-primary-fg)'
-                                              : 'bg-(--mz-well) text-(--mz-text-dim)'
-                                    }`}
+                                    className='fr-step__mark'
+                                    aria-label={step.done ? t.done : i === current ? t.now(i + 1) : t.todo(i + 1)}
                                 >
-                                    {step.done ? <Check className='size-3.5' /> : i + 1}
-                                    <span className='sr-only'>{step.done ? t.done : t.todo}</span>
+                                    {step.done ? <Check className='k-icon' /> : i + 1}
                                 </span>
-                                <div className='flex min-w-0 flex-1 flex-col gap-3'>
-                                    <div className='flex items-start justify-between gap-3'>
-                                        <div className='flex min-w-0 flex-col'>
-                                            <h3 className='text-sm font-medium'>{step.title}</h3>
-                                            <span className='truncate text-xs text-(--mz-text-dim)'>
-                                                {step.done && step.summary ? step.summary : step.line}
-                                            </span>
-                                        </div>
-                                        <Button
-                                            variant='ghost'
-                                            size='sm'
-                                            aria-expanded={isOpen}
-                                            aria-controls={body}
-                                            onClick={() => toggle(i)}
-                                        >
-                                            {isOpen ? t.close : step.done ? t.change : t.open}
-                                            <span className='sr-only'>: {step.title}</span>
-                                        </Button>
-                                    </div>
-                                    <div
-                                        id={body}
-                                        hidden={!isOpen}
+                                <div className='fr-step__main'>
+                                    <h3 className='fr-step__title'>{step.title}</h3>
+                                    <span className='fr-step__meta k-truncate'>
+                                        {step.done && step.summary ? step.summary : step.line}
+                                    </span>
+                                </div>
+                                {step.to && !step.done ? (
+                                    <Link
+                                        to={step.to}
+                                        className={buttonClass({variant: 'ghost', size: 'sm'})}
                                     >
-                                        {step.body}
-                                    </div>
+                                        {t.publishAction}
+                                    </Link>
+                                ) : (
+                                    <Button
+                                        variant='ghost'
+                                        size='sm'
+                                        aria-expanded={isOpen}
+                                        aria-controls={body}
+                                        onClick={() => toggle(i)}
+                                    >
+                                        {isOpen ? t.close : step.done ? t.change : t.open}
+                                        <span className='sr-only'>: {step.title}</span>
+                                    </Button>
+                                )}
+                                <div
+                                    id={body}
+                                    className={i >= 3 ? 'fr-step__open fr-step__open--choices' : 'fr-step__open'}
+                                    hidden={!isOpen}
+                                >
+                                    {step.body}
                                 </div>
                             </li>
                         )
                     })}
                 </ol>
-            </CardContent>
-        </Card>
+            </section>
+        </>
     )
 }

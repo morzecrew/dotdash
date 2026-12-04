@@ -47,9 +47,11 @@ describe('useStepUp', () => {
         const result = mount(action)
 
         await screen.findByText('Confirm it is you')
-        fireEvent.change(screen.getByLabelText('Code from your authenticator app'), {target: {value: '123456'}})
         fireEvent.change(screen.getByLabelText('Passphrase'), {target: {value: 'orbit candle maple tunnel'}})
-        await act(async () => fireEvent.click(screen.getByRole('button', {name: 'Sign in'})))
+        // No submit button: the sixth digit signs in.
+        await act(async () =>
+            fireEvent.change(screen.getByLabelText('Code from your authenticator app'), {target: {value: '123456'}}),
+        )
 
         await waitFor(() => expect(result).toHaveBeenCalledWith('done'))
         expect(signInWithTotp).toHaveBeenCalledWith('123456', 'orbit candle maple tunnel')

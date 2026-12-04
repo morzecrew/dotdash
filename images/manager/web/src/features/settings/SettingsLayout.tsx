@@ -1,10 +1,11 @@
-import {PageHeader} from '@morze/ui'
 import {useQuery} from '@tanstack/react-query'
 import {Link, Outlet} from '@tanstack/react-router'
 
 import {machinesQuery} from '@/features/machines/api'
-import {staged} from '@/features/overview/overview'
+import {networkQuery} from '@/features/network/api'
+import {outRelease} from '@/features/overview/overview'
 import {en} from '@/shared/i18n/en'
+import {PageHeader} from '@/shared/ui/PageHeader'
 
 const t = en.settings
 
@@ -19,38 +20,38 @@ const SECTIONS = [
 
 /** Settings, a section each on the left, each its own address: Apply links straight to the recovery kit. */
 export function SettingsLayout() {
-    const waiting = staged(useQuery(machinesQuery).data ?? [])[0]
+    const network = useQuery(networkQuery).data
+    const machines = useQuery(machinesQuery).data
+    const out = network && machines ? outRelease(network, machines) : null
     return (
-        <div className='flex flex-col gap-6'>
-            <PageHeader
-                as='h1'
-                title={t.title}
-            />
-            <div className='grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)]'>
+        <>
+            <PageHeader title={t.title} />
+            <div className='st-layout'>
                 <nav
-                    aria-label={t.title}
-                    className='flex gap-1 overflow-x-auto md:flex-col md:self-start'
+                    aria-label={t.sections}
+                    className='k-vtabs st-nav'
                 >
                     {SECTIONS.map((section) => (
                         <Link
                             key={section.to}
                             to={section.to}
-                            className='flex shrink-0 flex-col rounded-lg px-3 py-2 text-sm text-(--mz-text-dim) hover:bg-(--mz-well) hover:text-(--mz-text) aria-[current=page]:bg-(--mz-well) aria-[current=page]:font-medium aria-[current=page]:text-(--mz-text)'
+                            className='k-vtab'
+                            activeProps={{className: 'is-active'}}
                         >
                             {section.label}
-                            {section.to === '/settings/updates' && waiting && (
-                                <span className='text-xs font-normal text-(--mz-text-dim)'>
-                                    {' '}
-                                    {t.staged(waiting[0])}
+                            {section.to === '/settings/updates' && out?.behind ? (
+                                <span
+                                    className='st-nav__new'
+                                    title={t.out(out.version)}
+                                >
+                                    {out.version}
                                 </span>
-                            )}
+                            ) : null}
                         </Link>
                     ))}
                 </nav>
-                <div className='min-w-0'>
-                    <Outlet />
-                </div>
+                <Outlet />
             </div>
-        </div>
+        </>
     )
 }
