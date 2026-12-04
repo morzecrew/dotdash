@@ -3391,7 +3391,15 @@ it gets that group's links and subscription URL and its old ones stop
 working; one revoked and added again gets a new id, so new links. <strong>Rename</strong>
 keeps its id too, so its links and subscription URL: only its name on the
 servers changes, with Publish. Until then its row shows the new name, renamed,
-and what it was.</p>
+and what it was. A device moved stays one row too, moved, and says the group
+it leaves; one renamed as well says its old name beside it. Its old links
+keep working, and show under Links, until Publish.</p>
+<p>A device being revoked stays listed until Publish, with <strong>Keep</strong>, which takes
+the revoke back in the draft: the device returns as live has it, with its id,
+so its links, its desktop and its pools (those the draft still has). The rest
+of the draft stays as it is, where <strong>Discard</strong> would drop every edit. Keep
+can't bring back a device whose revoke is published: add it again, with a new
+id and new links.</p>
 <p><strong>Links</strong> ask for a fresh sign-in, then show the device's subscription URLs as
 its servers serve them, each with a QR code, and say so while the draft
 changes them: each server's of its group that applied the keys, one burnt or
@@ -3401,6 +3409,7 @@ links.</p>
 <p><strong>Direct links</strong> are the network's setting (Settings, General) unless a
 group sets its own, beside its name on Devices: so one group's devices may
 reach their servers straight while another's go through relays alone. A
+group whose setting the draft changes says so until Publish. A
 relay may likewise be <strong>standby</strong> in some of its groups and a regular relay
 in the rest (its settings, on Machines).</p>
 <p><strong>Pools</strong> limit which relays and CDN hosts a device gets: a device in a pool
@@ -3420,7 +3429,9 @@ made never goes out.</p>
 <p><strong>Apply</strong> shows what Publish would send, machine by machine, against the last
 document each was sent. Nothing secret shows: keys as 8-character
 fingerprints, <code>vless_clients</code> by device, <code>relays</code>, <code>servers</code> and <code>via</code> by
-relay or group, the rest as old → new. <strong>Publish</strong> asks for a fresh sign-in,
+relay or group, the rest as old → new. A device moved to another group is
+one line on each side: moved to the new group on its old group's servers,
+moved from the old group on its new group's. <strong>Publish</strong> asks for a fresh sign-in,
 sends exactly what Apply showed, and is refused when the draft or the facts
 moved since. Each machine pulls its document within its sync interval (2
 minutes as its ticket sets it, 5 for a canary, 15 on one joined before this
@@ -3443,7 +3454,11 @@ bucket per machine. Then it:</p>
   always wait for Publish.</li>
 </ul>
 <p><strong>Deployments</strong>, under Apply, lists each time documents went out, newest
-first: your Publish of a revision, auto-apply, or a renewal. Each machine's
+first: your Publish of a revision, auto-apply, or a renewal. An auto-apply
+says what set it off, as far as its round tells: the canaries' verdicts that
+changed (a relay burnt or back, a path off or on, a spare standing in), a
+machine renamed, a machine's first document; else the names its documents
+change with the facts and rows read. Each machine's
 part shows the document's serial and what changed, as Apply showed it, then
 what its row said at the rounds after: <strong>applied</strong>, <strong>refused</strong> with the step
 and why, <strong>superseded</strong> when it applied a later document first, or still
@@ -3820,7 +3835,9 @@ its devices see too.</p>
   auto-apply is off. A canary's readings of it pause until it takes its new
   line, a round or two, which counts neither way.</li>
 <li>Its history goes on: what was kept under its former names reads as its
-  own, as a target and, for a canary, as the one reading.</li>
+  own, as a target and, for a canary, as the one reading. Its charts mark
+  each rename, from this release on: one made before shows no mark, as the
+  manager kept no time for it.</li>
 </ul>
 <p>No device sees a server's, canary's or client machine's name. They do see a
 relay's: its own name, given at install, is the <code>r1</code> in <code>r1 · reality</code>, and
