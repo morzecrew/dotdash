@@ -845,8 +845,10 @@ is fresh.
 A machine's **History** tab charts it over 24 hours, 7 days or 30 days, a
 card per series with its latest value, its change since the period before
 and its trend: for a server or relay the latency through each path and each
-CDN's share through (red below the [CDN line](#the-slow-line)), a server's upstream lines, and a relay's legs; and,
-where its facts carry them, the devices on a relay's list for each group,
+CDN's share through (red below the [CDN line](#the-slow-line)), a server's
+upstream lines, and a relay's legs, each named by its group and the server it
+reaches, the host in the card's tooltip; and, where its facts carry them, the
+devices on a relay's list for each group,
 the devices connected to it (the `device-addresses` profile) and the bytes
 they moved (`device-traffic`). A canary's tab has a card per target it
 reads. A card opens its family's full chart: every series of it, which a
@@ -1032,10 +1034,12 @@ are on time, and when the facts were read. Under it:
   has no one line to compare against.
 - Tiles for machines healthy, relays live, devices, the newest snapshot and
   the nearest certificate, each opening its page.
-- **Groups**, each as a chain: its relays, the server, the upstream legs and
-  the exit.
+- **Groups**, each as a chain: its relays, each with its leg's time to the
+  server, the server, its upstream lines' delay and the exit.
 - **[Activity](#activity)**, the last few lines, and **Updates**: the
-  release out, who runs what, and when it installs.
+  release out, who runs what, and when it installs. In the bar of who runs
+  what, the newest release is in the accent and each older one a step
+  greyer than the one after it.
 
 ## Activity
 
