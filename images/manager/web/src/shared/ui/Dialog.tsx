@@ -24,6 +24,8 @@ type FrameProps<T extends string> = Open & {
     footer?: ReactNode
     /** The foot's muted line at its start: "Goes to the draft until Publish". */
     note?: ReactNode
+    /** The note's icon, Info by default: a file's for a download's name and size. */
+    noteIcon?: LucideIcon
     /** Makes body and foot one form: Enter submits it. */
     onSubmit?: (e: FormEvent<HTMLFormElement>) => void
     /** Side tabs, for a kind with many fields: the body shows the tab the caller picks. */
@@ -45,6 +47,7 @@ export function DialogFrame<T extends string>({
     children,
     footer,
     note,
+    noteIcon: NoteIcon = Info,
     onSubmit,
     tabs,
     className,
@@ -68,7 +71,7 @@ export function DialogFrame<T extends string>({
         <div className='k-dialog__foot'>
             {note && (
                 <span className='k-dialog__note'>
-                    <Info className='k-icon k-icon--sm' />
+                    <NoteIcon className='k-icon k-icon--sm' />
                     {note}
                 </span>
             )}

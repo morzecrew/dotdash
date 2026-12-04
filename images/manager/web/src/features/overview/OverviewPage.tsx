@@ -37,13 +37,13 @@ import {buttonClass} from '@/shared/ui/Button'
 import {Card, CardBody, RowList, SectionHeader} from '@/shared/ui/Card'
 import {Quiet} from '@/shared/ui/EmptyState'
 import {HealthLine} from '@/shared/ui/HealthLine'
+import {IssueRow} from '@/shared/ui/IssueRow'
 import {KpiTile, KpiTileLink} from '@/shared/ui/KpiTile'
 import {Sparkline} from '@/shared/ui/Sparkline'
 import {StatusText} from '@/shared/ui/StatusText'
 
 import {activityQuery, fleetHistoryQuery, type Activity, type FleetSpan} from './api'
 import {GroupChain} from './GroupChain'
-import {IssueRow} from './IssueRow'
 import {attention, byRelease, fleet, held, KIND_ICON, lastPublish, outRelease, SCHEDULE} from './overview'
 import {VersionBar} from './VersionBar'
 
@@ -112,21 +112,26 @@ function Dashboard({machines}: {machines: Machine[]}) {
                     className='k-card ov-attention'
                     aria-label={t.attention}
                 >
-                    <div className='k-rows'>
+                    <ul className='k-rows'>
                         {items.map((item) => (
                             <IssueRow
                                 key={item.key}
                                 tone={item.tone}
+                                toneLabel={en.checks.tones[item.tone === 'bad' ? 'fail' : 'warning'] ?? ''}
                                 title={item.machine ? `${item.machine}: ${item.detail ?? ''}` : item.title}
                                 evidence={item.machine ? undefined : item.detail}
-                                links={(item.machines ?? []).map((name) => (
-                                    <MachineLink
-                                        key={name}
-                                        name={name}
-                                        machines={machines}
-                                    />
-                                ))}
-                                action={
+                                links={
+                                    item.machines?.length
+                                        ? item.machines.map((name) => (
+                                              <MachineLink
+                                                  key={name}
+                                                  name={name}
+                                                  machines={machines}
+                                              />
+                                          ))
+                                        : undefined
+                                }
+                                actions={
                                     item.machine ? (
                                         <Link
                                             to='/machines/$name'
@@ -148,7 +153,7 @@ function Dashboard({machines}: {machines: Machine[]}) {
                                 }
                             />
                         ))}
-                    </div>
+                    </ul>
                 </section>
             )}
             <Kpis

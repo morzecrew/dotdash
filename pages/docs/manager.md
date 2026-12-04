@@ -772,12 +772,12 @@ working, and canaries take those paths off as if they were blocked.
 
 ## Exits
 
-With subscriptions on, Topology shows each server's upstream exit, its
-country's flag and IPv4, and beside it the exit's risk score, 0 to 100, as
-the server last [asked for it through its upstream](server/operations.md#the-exits-score):
-green to 25, amber to 50, red above. Its tooltip names the network's type
-and whether the exit is listed as a proxy, a VPN or hosting. The manager
-asks no such service itself; it reads the servers' facts.
+With subscriptions on, a server's panel on Topology shows its upstream
+exit's IPv4 and the exit's risk score, 0 to 100, as the server last
+[asked for it through its upstream](server/operations.md#the-exits-score):
+plain to 25, amber above, red above 50. Its tooltip names the network's
+type and whether the exit is listed as a proxy, a VPN or hosting. The
+manager asks no such service itself; it reads the servers' facts.
 
 A server's page shows each of its
 [upstreams lines](server/upstreams.md#order-and-modes) by its tag, up with
@@ -930,6 +930,15 @@ snapshots and their last Verify, and asks nothing of any machine.
 - **The manager:** whether it is served beyond localhost (the front's
   `allow` isn't visible to it, so that one says unknown), the recovery codes
   left, and alerts.
+
+The page's tabs are **Needs attention**, worst first, **Dismissed** and
+**Passing**; with nothing to look at and nothing dismissed, it says so and
+keeps the passing list behind one line. A warning or an unknown you have
+looked into can be dismissed, for every operator: until it changes, until
+the next release of the manager, or for a week. Whichever you pick, it comes
+back as soon as it says anything else (its state, its words or the machines
+it names), and a check that passes drops its dismissal. **Restore** shows it
+again at once. A fail can't be dismissed: it stays until it passes.
 
 **Diagnostics**, on the same page, makes one support snapshot to attach to
 an issue or hand to someone helping: versions, sync and document state,

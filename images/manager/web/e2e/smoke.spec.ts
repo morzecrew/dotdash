@@ -242,3 +242,69 @@ test('settings: the slow line moves the latency tile, Update now asks first, the
         await service.dispose()
     }
 })
+
+test('checks: a fail stays, a warning is set aside for a while, and diagnostics shows its pseudonyms', async ({
+    page,
+}) => {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        // The seeded network fails no check: one is made to fail, and another unknown, on its way to the page (the list
+        // and the dismissals alike). From the start: the shell's nav count asks for the checks before the page does,
+        // and that answer is kept.
+        await page.route(/\/api\/checks(\/[^/]+\/dismiss)?$/, async (route) => {
+            const response = await route.fetch()
+            const checks = (await response.json()) as {key: string; state: string}[]
+            const state: Record<string, string> = {rows: 'fail', alerts: 'unknown'}
+            await route.fulfill({response, json: checks.map((c) => (state[c.key] ? {...c, state: state[c.key]} : c))})
+        })
+        await setUp(page, service)
+        await page.getByRole('link', {name: /^Checks/}).click()
+        const attention = page.getByRole('tabpanel', {name: 'Needs attention'})
+        const fail = attention.getByRole('listitem').filter({hasText: "Every machine's row verifies"})
+        await expect(fail.getByRole('img', {name: 'Failing'})).toBeVisible()
+        await expect(fail.getByText('Stays until it passes')).toBeVisible()
+        await expect(fail.getByRole('button', {name: /^Dismiss/})).toHaveCount(0)
+
+        // A warning (and an unknown) is dismissed until it changes, until the next release, or for a week.
+        const unknown = attention.getByRole('listitem').filter({hasText: 'Someone is told'})
+        await expect(unknown.getByRole('img', {name: 'Unknown'})).toBeVisible()
+        await expect(unknown.getByRole('button', {name: 'Dismiss Someone is told'})).toBeVisible()
+        await attention.getByRole('button', {name: 'Dismiss Sign-in has a way back'}).click()
+        const menu = page.getByRole('menu', {name: 'Dismiss Sign-in has a way back'})
+        await expect(menu.getByRole('menuitem')).toHaveText([
+            /^Until it changes/,
+            /^Until the next release/,
+            /^For a week/,
+        ])
+        await menu.getByRole('menuitem', {name: /^For a week/}).click()
+        await expect(page.getByText('Dismissed for a week')).toBeVisible()
+        await expect(attention.getByText('Sign-in has a way back')).toBeHidden()
+        await page.getByRole('tab', {name: /Dismissed/}).click()
+        const dismissed = page.getByRole('tabpanel', {name: 'Dismissed'})
+        await expect(dismissed.getByText(/^For a week, back on /)).toBeVisible()
+        await dismissed.getByRole('button', {name: 'Restore Sign-in has a way back'}).click()
+        await expect(dismissed.getByText('Nothing is set aside.')).toBeVisible()
+        await page.getByRole('tab', {name: /Needs attention/}).click()
+        await expect(attention.getByText('Sign-in has a way back')).toBeVisible()
+
+        // Diagnostics: which pseudonym stands for which machine, before the report is saved.
+        await page.getByRole('button', {name: 'Diagnostics'}).click()
+        const names = page
+            .getByRole('dialog', {name: 'Diagnostics'})
+            .getByRole('region', {name: 'Names go by pseudonym'})
+        for (const [real, pseudonym] of [
+            ['a1', 'server-1'],
+            ['r2', 'relay-2'],
+            ['c1', 'canary-1'],
+            ['a', 'group-1'],
+        ])
+            await expect(names.getByRole('row', {name: `${real} ${pseudonym}`, exact: true})).toBeVisible()
+        await expect(page.getByRole('dialog', {name: 'Diagnostics'}).locator('pre')).toContainText('relay-2')
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})
