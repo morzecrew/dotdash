@@ -1,43 +1,38 @@
 import {cn} from '@morze/ui'
 import type {ReactNode} from 'react'
 
-/** How a state reads at a glance: fine, worth a look, wrong, not known yet, or news. */
+import {StatusText as KitStatusText, type Tone} from './StatusText'
+
+// Legacy: the 0.26 status API on the kit's classes, so the pages not yet redone keep compiling. Page agents move to
+// StatusText.tsx (StatusText, tones ok · warn · bad · unknown · info) and delete this file with its last import.
+
+/** @deprecated StatusText.tsx's Tone: idle is unknown. */
 export type StatusTone = 'ok' | 'warn' | 'bad' | 'idle' | 'info'
 
-const DOT: Record<StatusTone, string> = {
-    ok: 'bg-(--mz-success) ring-3 ring-(--mz-success)/25',
-    warn: 'bg-(--mz-warning) ring-3 ring-(--mz-warning)/25',
-    bad: 'bg-(--mz-danger) ring-3 ring-(--mz-danger)/25',
-    info: 'bg-(--mz-info) ring-3 ring-(--mz-info)/25',
-    idle: 'bg-(--mz-text-muted)',
-}
+const TONE: Record<StatusTone, Tone> = {ok: 'ok', warn: 'warn', bad: 'bad', idle: 'unknown', info: 'info'}
 
-/** The text colour of each tone; idle is the page's own. */
+/** @deprecated The kit's tone classes: ok is plain text. */
 export const STATUS_TEXT: Record<StatusTone, string> = {
-    ok: 'text-(--mz-success-text)',
-    warn: 'text-(--mz-warning-text)',
-    bad: 'text-(--mz-danger-text)',
-    info: 'text-(--mz-info-text)',
-    idle: '',
+    ok: '',
+    warn: 'k-status--warn',
+    bad: 'k-status--bad',
+    info: 'k-status--info',
+    idle: 'k-status--unknown',
 }
 
-/** An 8 px dot in a state's colour. Decoration: the words beside it carry the state. */
+/** @deprecated A kit dot in a tone's colour; ok's is the summary green. */
 export function Dot({tone, className}: {tone: StatusTone; className?: string}) {
     return (
         <span
             aria-hidden
-            className={cn('inline-block size-2 shrink-0 rounded-full', DOT[tone], className)}
+            className={cn('k-dot', tone === 'ok' ? 'k-dot--ok' : STATUS_TEXT[tone], className)}
         />
     )
 }
 
-/**
- * A state as a dot and its words, in place of a badge: "live", "3 of 3 up". The words keep the page's colour unless
- * `colored`, for a state that should stand out in a list of quiet ones.
- */
+/** @deprecated StatusText.tsx's StatusText: ok drops its dot, and every other tone is coloured. */
 export function StatusText({
     tone,
-    colored,
     className,
     children,
 }: {
@@ -47,9 +42,11 @@ export function StatusText({
     children: ReactNode
 }) {
     return (
-        <span className={cn('inline-flex min-w-0 items-center gap-2', colored && STATUS_TEXT[tone], className)}>
-            <Dot tone={tone} />
-            <span className='min-w-0 truncate'>{children}</span>
-        </span>
+        <KitStatusText
+            tone={TONE[tone]}
+            className={className}
+        >
+            {children}
+        </KitStatusText>
     )
 }

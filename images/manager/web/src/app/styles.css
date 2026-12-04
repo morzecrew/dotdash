@@ -1,27 +1,31 @@
-/* Layer order before the imports: the kit ships unlayered CSS, which beats layered CSS, so it goes into its own
-   layer under Tailwind's utilities, and a utility passed through className still wins over it. */
-@layer theme, base, components, morze-ui, soft, xyflow, utilities;
+/* Layer order before the imports: each library's unlayered CSS would beat layered CSS, so each goes into a layer of its
+   own under Tailwind's utilities, and a utility passed through className still wins over it. The kit (the v2 canvases'
+   stylesheet) sits over @morze/ui: where a component borrows @morze/ui's behaviour, the kit's look wins. */
+@layer theme, base, components, morze-ui, soft, kit, xyflow, utilities;
 
 @import 'tailwindcss';
 @import '@morze/ui/styles.css' layer(morze-ui);
-/* Golos Text, self-hosted with the kit: nothing is fetched from another origin. */
+/* Golos Text and JetBrains Mono, self-hosted: nothing is fetched from another origin. */
 @import '@morze/ui/fonts.css' layer(morze-ui);
+@import '@fontsource-variable/jetbrains-mono' layer(kit);
+@import '../shared/ui/kit.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);
 
 @theme inline {
-    --font-mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+    --font-mono: var(--k-mono);
 }
 
+/* kit.css's focus ring, beside Tailwind's preflight: under @morze/ui's components, which keep their own. */
 @layer base {
-    body {
-        font-family: var(--mz-font-sans);
-        font-variant-numeric: tabular-nums;
+    .k :focus-visible {
+        outline: none;
+        box-shadow: var(--k-focus);
     }
 }
 
-/* The manager's soft look over the kit's: flat surfaces with a hairline border, no bevels or coloured glows, a soft
-   tint for what is selected, and tooltips on an elevated surface rather than a filled one. Tokens first, so every
-   component follows; a few selectors where the kit fills a state with its tone. */
+/* The 0.26 look over @morze/ui's own, for the pages not yet redone in the kit: flat surfaces with a hairline border, no
+   bevels or coloured glows, and tooltips on an elevated surface. Each page agent removes what its last @morze/ui
+   card, badge, alert, table, stat or InfoTip leaves unused, and the layer goes with the last of them. */
 @layer soft {
     :root {
         --mz-card-pad: 18px;
@@ -48,7 +52,6 @@
         .mz-tabs-list,
         .mz-alert,
         .mz-tooltip-content,
-        .mz-sidebar__menu-button,
         .mz-card,
         .mz-stat
     ) {
@@ -100,18 +103,6 @@
     }
     .mz-stat::before {
         border-radius: inherit;
-    }
-
-    /* The page you are on: a wash, not a filled block. */
-    .mz-sidebar__menu-button[data-active] {
-        color: var(--mz-text);
-        background: color-mix(in srgb, var(--mz-ink) 8%, transparent);
-        border-color: transparent;
-        text-shadow: none;
-        font-weight: 500;
-    }
-    .mz-sidebar__menu-button[data-active] > svg {
-        color: var(--mz-primary-text);
     }
 
     .mz-tooltip-content {

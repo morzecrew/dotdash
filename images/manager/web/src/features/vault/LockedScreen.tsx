@@ -1,11 +1,11 @@
-import {Spinner} from '@morze/ui'
 import {useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Lock} from 'lucide-react'
+import {CircleAlert} from 'lucide-react'
 import {useEffect, useState} from 'react'
 
 import {en} from '@/shared/i18n/en'
 import {AuthCard} from '@/shared/ui/AuthCard'
+import {Code} from '@/shared/ui/Code'
 
 import {statusQuery, type Status} from './api'
 
@@ -41,10 +41,23 @@ export function LockedScreen() {
             title={en.locked.title}
             description={en.locked.description}
         >
-            <div className='flex items-center gap-3 text-sm text-(--mz-text-dim)'>
-                {gone ? <Lock className='size-4 shrink-0' /> : <Spinner label={null} />}
-                {gone ? en.locked.gone : en.locked.waiting}
-            </div>
+            {gone ? (
+                <>
+                    <p className='k-callout'>
+                        <CircleAlert className='k-icon' />
+                        <span>{en.locked.gone}</span>
+                    </p>
+                    <Code
+                        block
+                        value={en.locked.serve}
+                    />
+                </>
+            ) : (
+                <p className='lk-wait'>
+                    <span className='k-spin' />
+                    {en.locked.waiting}
+                </p>
+            )}
         </AuthCard>
     )
 }

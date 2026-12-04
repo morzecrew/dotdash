@@ -1,6 +1,9 @@
-import {Button, Field, FieldHint, Input, Label, Meter, type Tone} from '@morze/ui'
-import {ArrowBigUp, Eye, EyeOff} from 'lucide-react'
+import {cn, Meter, type Tone} from '@morze/ui'
+import {ArrowBigUp, CircleX, Eye, EyeOff} from 'lucide-react'
+import type {ReactNode} from 'react'
 import {useId, useState, type KeyboardEvent} from 'react'
+
+import {Button} from './Button'
 
 import {en} from '@/shared/i18n/en'
 
@@ -16,6 +19,8 @@ type Props = {
     /** A new passphrase: its strength under it, and the browser offers to keep it. */
     choosing?: boolean
     autoFocus?: boolean
+    /** Why the last try failed, under the field ("Wrong passphrase"); the field reads invalid while it shows. */
+    error?: ReactNode
 }
 
 export function PassphraseField({
@@ -25,48 +30,68 @@ export function PassphraseField({
     onChange,
     choosing,
     autoFocus,
+    error,
 }: Props) {
     const id = useId()
     const [shown, setShown] = useState(false)
     const [caps, setCaps] = useState(false)
     const score = strength(value)
     const keys = (e: KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState('CapsLock'))
+    const described = [error && `${id}-error`, choosing && `${id}-hint`].filter(Boolean).join(' ')
     return (
-        <Field>
-            <Label htmlFor={id}>{label}</Label>
-            <Input
-                id={id}
-                name={name}
-                type={shown ? 'text' : 'password'}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                onKeyDown={keys}
-                onKeyUp={keys}
-                onBlur={() => setCaps(false)}
-                autoComplete={choosing ? 'new-password' : 'current-password'}
-                minLength={choosing ? 12 : undefined}
-                maxLength={1024}
-                required
-                autoFocus={autoFocus}
-                aria-describedby={choosing ? `${id}-hint` : undefined}
-                end={
-                    <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-xs'
-                        aria-label={shown ? en.passphrase.hide : en.passphrase.show}
-                        onClick={() => setShown(!shown)}
-                    >
-                        {shown ? <EyeOff /> : <Eye />}
-                    </Button>
-                }
-            />
+        <div className={cn('k-field', !!error && 'is-invalid')}>
+            <label
+                className='k-label'
+                htmlFor={id}
+            >
+                {label}
+            </label>
+            <div className='relative'>
+                <input
+                    id={id}
+                    name={name}
+                    className='k-input pr-9'
+                    type={shown ? 'text' : 'password'}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    onKeyDown={keys}
+                    onKeyUp={keys}
+                    onBlur={() => setCaps(false)}
+                    autoComplete={choosing ? 'new-password' : 'current-password'}
+                    minLength={choosing ? 12 : undefined}
+                    maxLength={1024}
+                    required
+                    autoFocus={autoFocus}
+                    aria-invalid={!!error || undefined}
+                    aria-describedby={described || undefined}
+                />
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    icon
+                    className='absolute top-0.5 right-0.5'
+                    aria-label={shown ? en.passphrase.hide : en.passphrase.show}
+                    onClick={() => setShown(!shown)}
+                >
+                    {shown ? <EyeOff className='k-icon k-icon--sm' /> : <Eye className='k-icon k-icon--sm' />}
+                </Button>
+            </div>
+            {error && (
+                <p
+                    id={`${id}-error`}
+                    role='alert'
+                    className='k-error'
+                >
+                    <CircleX className='k-icon' />
+                    {error}
+                </p>
+            )}
             {caps && (
                 <p
                     role='status'
-                    className='flex items-center gap-1.5 text-sm text-(--mz-warning-text)'
+                    className='k-hint flex items-center gap-1.5 text-(--mz-warning-text)'
                 >
-                    <ArrowBigUp className='size-4' />
+                    <ArrowBigUp className='k-icon k-icon--sm' />
                     {en.passphrase.capsLock}
                 </p>
             )}
@@ -80,13 +105,16 @@ export function PassphraseField({
                             tone={TONES[score]}
                             aria-label={en.passphrase.strengthLabel}
                         />
-                        <span className='w-16 text-right text-xs text-(--mz-text-dim)'>
-                            {value && en.passphrase.strength[score]}
-                        </span>
+                        <span className='k-hint w-16 text-right'>{value && en.passphrase.strength[score]}</span>
                     </div>
-                    <FieldHint id={`${id}-hint`}>{en.passphrase.hint}</FieldHint>
+                    <p
+                        id={`${id}-hint`}
+                        className='k-hint'
+                    >
+                        {en.passphrase.hint}
+                    </p>
                 </>
             )}
-        </Field>
+        </div>
     )
 }

@@ -16,7 +16,8 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('link', {name: 'Login'}).click()
         await expect(page.getByText('Smoke key')).toBeVisible()
 
-        await page.getByRole('button', {name: 'Lock'}).click()
+        await page.getByRole('button', {name: 'Lock the manager'}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Lock'}).click()
         await expect(page.getByRole('heading', {name: 'Locked'})).toBeVisible()
         // No supervisor here: the test starts it again, as Compose or morzer would.
         await service.exited()

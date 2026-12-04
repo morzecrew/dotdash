@@ -15,10 +15,11 @@
             type="image/svg+xml"
         />
         <title>dotdash manager</title>
-        <!-- The theme before the first paint. A file, not inline: the service's CSP runs no inline script. -->
-        <script src="/theme.js"></script>
     </head>
-    <body>
+    <body class="k theme-b">
+        <!-- The theme before the first paint, first in <body> to set its kit class too. A file, not inline: the
+             service's CSP runs no inline script. -->
+        <script src="/theme.js"></script>
         <div id="root"></div>
         <script
             type="module"

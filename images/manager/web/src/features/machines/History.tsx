@@ -223,11 +223,10 @@ function TrendCard({
             value={c.latest ?? en.common.none}
             unit={c.latest === null ? undefined : target ? '%' : 'ms'}
             delta={c.delta}
-            higherIsBetter={target}
-            sub={c.share !== null && !target ? t.share[family](c.share) : undefined}
+            foot={c.share !== null && !target ? t.share[family](c.share) : undefined}
             series={c.trend}
             seriesLabel={t.trend(c.id, t.spans[span])}
-            selected={selected}
+            className={selected ? 'border-(--mz-primary)' : undefined}
             onClick={onClick}
         />
     )

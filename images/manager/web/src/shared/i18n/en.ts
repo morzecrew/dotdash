@@ -26,9 +26,45 @@ export const en = {
         apply: 'Apply',
         drafted: 'The draft has changes to publish',
         settings: 'Settings',
-        lock: 'Lock',
+        applyCount: (n: number) => `${n} ${n === 1 ? 'change' : 'changes'} in the draft`,
+        collapse: 'Collapse the sidebar',
+        expand: 'Expand the sidebar',
+        breadcrumb: 'Breadcrumb',
+        lock: 'Lock the manager',
+        account: 'Account',
+        signedIn: (host: string) => `Signed in to ${host}`,
+        loginFactors: 'Login and factors',
+        theme: 'Theme',
+        dark: 'Dark',
+        light: 'Light',
         signOut: 'Sign out',
-        theme: 'Switch theme',
+    },
+
+    /** The top bar's draft pill: what Publish would send, or what it last sent. */
+    draftPill: {
+        draft: (n: number) => (n ? `Draft · ${n} ${n === 1 ? 'change' : 'changes'}` : 'Draft'),
+        publish: 'Publish',
+        blocked: 'Blocked',
+        publishing: (done: number, of: number) => `Publishing · ${done} of ${of} applied`,
+        published: (revision: number, ago: string) => `Revision ${revision} · published ${ago}`,
+    },
+
+    lock: {
+        title: 'Lock the manager?',
+        description:
+            'It exits and starts again locked. Every session ends until someone unlocks it with the passphrase. Machines keep running on their last documents.',
+        confirm: 'Lock',
+    },
+
+    /** The shared components' own words. */
+    kit: {
+        close: 'Close',
+        undo: 'Undo',
+        copyValue: (value: string) => `Copy ${value}`,
+        collecting: (n: number) => `Collecting · ${n} ${n === 1 ? 'reading' : 'readings'}`,
+        trendAfter: 'a trend after 3',
+        readings: (n: number) => `${n.toLocaleString('en')} readings`,
+        slow: (ms: number, over: number) => `${ms} ms · slow, over ${over} ms`,
     },
 
     errors: {
@@ -399,7 +435,8 @@ export const en = {
         title: 'Locked',
         description: 'The manager exits to lock, and its supervisor starts it again, locked.',
         waiting: 'Waiting for it to come back…',
-        gone: 'It has not come back. Start it again (dotdash-manager serve), and this page goes on to Unlock.',
+        gone: 'It has not come back. Start it again on its host, and this page goes on to Unlock.',
+        serve: 'dotdash-manager serve',
     },
 
     signIn: {

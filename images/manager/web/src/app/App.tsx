@@ -1,7 +1,7 @@
-import {MorzeThemeProvider, Toaster} from '@morze/ui'
+import {MorzeThemeProvider, useMorzeTheme} from '@morze/ui'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {createRouter, RouterProvider} from '@tanstack/react-router'
-import {StrictMode} from 'react'
+import {StrictMode, useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 
 import {StepUpProvider} from '@/features/auth/StepUp'
@@ -9,6 +9,7 @@ import {routeTree} from '@/routeTree.gen'
 import {ApiError} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {Problem} from '@/shared/ui/Problem'
+import {Toaster} from '@/shared/ui/Toast'
 
 import './styles.css'
 
@@ -41,15 +42,26 @@ declare module '@tanstack/react-router' {
     }
 }
 
+/** The kit's theme class on <body>, where portalled dialogs and menus sit too, in step with @morze/ui's (theme.js). */
+function KitTheme() {
+    const dark = useMorzeTheme().resolvedTheme === 'dark'
+    useLayoutEffect(() => {
+        document.body.classList.toggle('theme-b', dark)
+        document.body.classList.toggle('theme-light', !dark)
+    }, [dark])
+    return null
+}
+
 export function renderApp(root: HTMLElement) {
     createRoot(root).render(
         <StrictMode>
             <MorzeThemeProvider defaultTheme='system'>
+                <KitTheme />
                 <QueryClientProvider client={queryClient}>
                     <StepUpProvider>
                         <RouterProvider router={router} />
                     </StepUpProvider>
-                    <Toaster position='bottom-right' />
+                    <Toaster />
                 </QueryClientProvider>
             </MorzeThemeProvider>
         </StrictMode>,

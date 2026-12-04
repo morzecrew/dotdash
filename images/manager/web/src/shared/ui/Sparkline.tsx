@@ -1,20 +1,22 @@
 import {cn} from '@morze/ui'
-
-import type {StatusTone} from './status'
+import {useId} from 'react'
 
 const W = 100
+const H = 32
+const TOP = 4
+const BOTTOM = 28
 
 /**
- * A series as SVG path data in a W × `height` box, scaled from its own lowest to highest value (a flat series sits in
- * the middle). Nulls break the line; a point with no neighbour becomes a dot, as a path of one point draws nothing.
+ * A series as SVG path data in the kit's 100 × 32 box: lowest value at y 28, highest at 4, the area closed down to the
+ * baseline at 32 (a flat series sits in the middle). Nulls break the line; a point with no neighbour becomes a dot, as
+ * a path of one point draws nothing. `mark`: the threshold's y, when the series crosses it.
  */
-export function sparkPaths(values: (number | null)[], height: number) {
+export function sparkPaths(values: (number | null)[], threshold?: number) {
     const known = values.filter((v): v is number => v != null)
     const lo = Math.min(...known)
     const hi = Math.max(...known)
-    const pad = 1.5
     const x = (i: number) => (values.length > 1 ? (i / (values.length - 1)) * W : W / 2)
-    const y = (v: number) => (hi > lo ? pad + (1 - (v - lo) / (hi - lo)) * (height - 2 * pad) : height / 2)
+    const y = (v: number) => (hi > lo ? BOTTOM - ((v - lo) / (hi - lo)) * (BOTTOM - TOP) : H / 2)
     const runs: [number, number][][] = []
     let run: [number, number][] = []
     values.forEach((v, i) => {
@@ -27,67 +29,83 @@ export function sparkPaths(values: (number | null)[], height: number) {
     const fix = (n: number) => Number(n.toFixed(2))
     const lines = runs.filter((r) => r.length > 1)
     const line = lines.map((r) => r.map(([px, py], i) => `${i ? 'L' : 'M'}${fix(px)} ${fix(py)}`).join(' ')).join(' ')
-    // x only grows along a run: its first point is its leftmost, its last its rightmost.
     const area = lines
         .map((r) => {
             const xs = r.map(([px]) => fix(px))
             const top = r.map(([px, py]) => `L${fix(px)} ${fix(py)}`).join(' ')
-            return `M${Math.min(...xs)} ${height} ${top} L${Math.max(...xs)} ${height} Z`
+            return `M${Math.min(...xs)} ${H} ${top} L${Math.max(...xs)} ${H} Z`
         })
         .join(' ')
     const dots = runs.flatMap((r) => (r.length === 1 ? r : []))
-    return {line, area, dots}
-}
-
-const STROKE: Record<StatusTone, string> = {
-    ok: 'var(--mz-success)',
-    warn: 'var(--mz-warning)',
-    bad: 'var(--mz-danger)',
-    info: 'var(--mz-info)',
-    idle: 'var(--mz-primary)',
+    const mark = threshold != null && hi > lo && threshold >= lo && threshold <= hi ? fix(y(threshold)) : null
+    return {line, area, dots, mark}
 }
 
 type Props = {
     values: (number | null)[]
-    /** What the line says, for a screen reader: "Latency over 24 hours, 31 to 44 ms". */
-    ariaLabel: string
-    tone?: StatusTone
-    /** A soft fill under the line. */
-    area?: boolean
-    height?: number
+    tone?: 'warn' | 'bad'
+    /** A dashed line at this value, drawn where the series crosses it: the slow line, say. */
+    threshold?: number
+    /** What the line says, for a screen reader: "Latency over 24 hours, 31 to 44 ms". Without, it is decoration. */
+    ariaLabel?: string
     className?: string
 }
 
-/** A small trend line, as wide as its box; idle draws in the primary colour. Nothing to draw, nothing shown. */
-export function Sparkline({values, ariaLabel, tone = 'idle', area, height = 28, className}: Props) {
+/**
+ * A small trend, as wide as its box: a crisp line over an area that fades from the line's colour to nothing at the
+ * baseline. Nothing known, nothing drawn.
+ */
+export function Sparkline({values, tone, threshold, ariaLabel, className}: Props) {
+    const fade = useId()
     if (!values.some((v) => v != null)) return null
-    const {line, area: fill, dots} = sparkPaths(values, height)
-    const stroke = STROKE[tone]
+    const {line, area, dots, mark} = sparkPaths(values, threshold)
     return (
         <svg
-            role='img'
-            aria-label={ariaLabel}
-            viewBox={`0 0 ${W} ${height}`}
+            viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio='none'
-            className={cn('block w-full overflow-visible', className)}
-            style={{height}}
+            className={cn('k-spark', tone && `k-spark--${tone}`, className)}
+            {...(ariaLabel ? {role: 'img', 'aria-label': ariaLabel} : {'aria-hidden': true})}
         >
-            {area && fill && (
+            <defs>
+                <linearGradient
+                    id={fade}
+                    x1='0'
+                    y1='0'
+                    x2='0'
+                    y2='1'
+                >
+                    <stop
+                        offset='0'
+                        className='k-spark__stop'
+                        stopOpacity={0.28}
+                    />
+                    <stop
+                        offset='1'
+                        className='k-spark__stop'
+                        stopOpacity={0}
+                    />
+                </linearGradient>
+            </defs>
+            {area && (
                 <path
-                    d={fill}
-                    fill={stroke}
-                    fillOpacity={0.12}
+                    className='k-spark__area k-spark__area--fade'
+                    d={area}
+                    style={{fill: `url("#${fade}")`}}
+                />
+            )}
+            {mark != null && (
+                <line
+                    className='k-spark__mark'
+                    x1='0'
+                    x2={W}
+                    y1={mark}
+                    y2={mark}
                 />
             )}
             {line && (
                 <path
+                    className='k-spark__line'
                     d={line}
-                    fill='none'
-                    stroke={stroke}
-                    strokeWidth={1.5}
-                    strokeLinejoin='round'
-                    strokeLinecap='round'
-                    vectorEffect='non-scaling-stroke'
                 />
             )}
             {/* A round cap on a zero-length stroke: a circle would stretch with the box. */}
@@ -95,10 +113,8 @@ export function Sparkline({values, ariaLabel, tone = 'idle', area, height = 28, 
                 <path
                     key={`${cx},${cy}`}
                     d={`M${cx} ${cy}h0`}
-                    stroke={stroke}
-                    strokeWidth={3}
-                    strokeLinecap='round'
-                    vectorEffect='non-scaling-stroke'
+                    className='k-spark__line'
+                    style={{strokeWidth: 3}}
                 />
             ))}
         </svg>
