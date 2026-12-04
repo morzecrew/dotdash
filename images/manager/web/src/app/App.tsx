@@ -16,8 +16,15 @@ import {Toaster} from '@/shared/ui/Toast'
 
 const queryClient = new QueryClient({
     defaultOptions: {
-        // A 4xx answers the same way again: retry only what may be transient.
-        queries: {retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status < 500)},
+        // The service is this page's own origin, on localhost or through a tunnel: the browser's `offline` (a sleep, a
+        // VPN's reconnect) says nothing about reaching it. React Query's default would pause every request until an
+        // `online` that may never come, and the UI would sit there until a reload.
+        queries: {
+            networkMode: 'always',
+            // A 4xx answers the same way again: retry only what may be transient.
+            retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status < 500),
+        },
+        mutations: {networkMode: 'always'},
     },
 })
 
