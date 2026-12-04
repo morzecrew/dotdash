@@ -49,7 +49,7 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         )
         await expect(ticket.getByText(/^Expires in (10:00|9:\d\d)$/)).toBeVisible()
         await expect(ticket.getByText('a1 has no credential of its own')).toBeVisible()
-        await expect(ticket.getByText('Waiting for the machine to join')).toBeVisible()
+        await expect(ticket.getByText('Waiting for you to run it')).toBeVisible()
         // The one-liner's first half: curl fetches the script, once, with no session and no Origin.
         const script = await request.get(`${command.split(' ')[2]}`)
         expect(script.status()).toBe(200)

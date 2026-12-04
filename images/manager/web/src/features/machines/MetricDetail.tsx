@@ -1,0 +1,721 @@
+import {cn} from '@morze/ui'
+import {useQuery} from '@tanstack/react-query'
+import {Clock} from 'lucide-react'
+import {useId, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react'
+
+import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
+import {DialogFrame} from '@/shared/ui/Dialog'
+import {EmptyState} from '@/shared/ui/EmptyState'
+import {formatDelta} from '@/shared/ui/MetricCard'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
+
+import type {Machine} from './api'
+import {
+    chart,
+    change,
+    coarser,
+    halves,
+    historyQuery,
+    mean,
+    nearest,
+    niceMax,
+    pick,
+    SHARE_STEP,
+    shareOf,
+    total,
+    type Chart,
+    type History,
+    type Line,
+    type Point,
+    type Span,
+    type Stat,
+} from './history'
+import {Control, renameIn, Toolbar} from './History'
+
+const t = en.machines.history
+const d = en.machines.detail
+
+/** What a card shows, and its dialog: a family of series. */
+export type Family = 'path' | 'upstream' | 'leg' | 'target' | 'devices' | 'connected' | 'traffic'
+type Show = 'ms' | 'up'
+
+/** Categorical slots that never read as status: blue, violet, pink, light grey, then lighter of each. */
+const PALETTE = ['#4c8fe8', '#9a8cf0', '#d9608c', '#c4c4cc', '#8db8f2', '#c3b9f7', '#eba3bd', '#8e8e98']
+/** Past this many series, the rest start hidden. */
+const ON = 4
+/** A stretch of nothing read this long, between readings, is drawn as a gap. */
+const GAP_BAND = 4 * 3600
+/** Under this many known points a series is collecting. */
+const TREND_FROM = 3
+
+const colour = (slot: number) => PALETTE[slot % PALETTE.length]
+
+/** A byte count in its unit: [12.4, 'GB', 1e9]. */
+export function bytes(n: number): [number, string, number] {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB']
+    const i = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log10(Math.max(1, n)) / 3)))
+    const scale = 1000 ** i
+    return [Math.round((n / scale) * 10) / 10, units[i] ?? 'B', scale]
+}
+
+/** "Thu 3 Dec, 17:00", local. */
+export const stamp = (at: number) =>
+    new Date(at * 1000).toLocaleString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+    })
+
+/** The x axis's labels: every 3 hours over a day, each midnight over a week, every fifth midnight over a month. */
+function ticks(start: number, end: number, span: Span): {at: number; label: string}[] {
+    const out = []
+    const d0 = new Date(start * 1000)
+    d0.setMinutes(0, 0, 0)
+    let days = 0
+    for (; d0.getTime() <= end * 1000; d0.setHours(d0.getHours() + 1)) {
+        const at = d0.getTime() / 1000
+        if (at < start) continue
+        if (span === 'day') {
+            if (d0.getHours() % 3 === 0)
+                out.push({at, label: d0.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})})
+        } else if (d0.getHours() === 0) {
+            if (span === 'week' || days % 5 === 0)
+                out.push({at, label: d0.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric'})})
+            days++
+        }
+    }
+    return out
+}
+
+/** A series' name in the history, from its family and its line's id. */
+function seriesOf(family: Family, id: string) {
+    if (id.startsWith('cdn:')) return `cdn/${id.slice(4)}`
+    if (family === 'connected' || family === 'traffic') return family
+    return `${family === 'target' ? 'path' : family}/${id}`
+}
+
+/** The quantile q of values, by rank. */
+function quantile(values: number[], q: number) {
+    const s = [...values].sort((a, b) => a - b)
+    return s.length ? (s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? null) : null
+}
+
+type Format = (v: number | null) => ReactNode
+
+const fig = (v: number | null, unit?: string): ReactNode =>
+    v == null ? (
+        en.common.none
+    ) : (
+        <>
+            {Math.round(v * 10) / 10}
+            {unit && <span className='k-unit'>{unit}</span>}
+        </>
+    )
+
+/**
+ * What a MetricCard opens: its family's chart, large. Range, what it shows (latency or share through) and the stat;
+ * series toggles by name (shift-click shows one alone); a crosshair with every series shown at that step, moved by
+ * pointer or arrow keys; and each series' figures under it. One series shown, the area under it fades; several,
+ * lines alone.
+ */
+export function MetricDetailDialog({
+    machine: m,
+    family,
+    id,
+    span: initialSpan,
+    stat: initialStat,
+    canary: initialCanary,
+    onClose,
+}: {
+    machine: Machine
+    family: Family
+    id: string
+    span: Span
+    stat: Stat
+    canary?: string
+    onClose: () => void
+}) {
+    const [span, setSpan] = useState(initialSpan)
+    const [stat, setStat] = useState(initialStat)
+    const [canary, setCanary] = useState(initialCanary)
+    const latencyFamily = family === 'path' || family === 'upstream' || family === 'leg' || family === 'target'
+    const [show, setShow] = useState<Show>(latencyFamily && !id.startsWith('cdn:') ? 'ms' : 'up')
+    const [picked, setPicked] = useState<Set<string> | null>(null)
+    const watchers = m.kind === 'canary' ? [] : (m.watched_by ?? [])
+    const q = useQuery(historyQuery(m.name, span, canary))
+    const parts = q.data && halves(q.data, span)
+    const view = parts && build(parts.current, parts.previous, family, id, show, stat, span)
+    const lines = view?.chart.lines ?? []
+    // The card's own series first among those on; past ON, the rest start hidden.
+    const on = picked ?? new Set(lines.filter((l, i) => i < ON || l.id === id).map((l) => l.id))
+    const visible = lines.filter((l) => on.has(l.id))
+    const toggle = (line: string, e: MouseEvent) => {
+        if (e.shiftKey) return setPicked(new Set([line]))
+        const next = new Set(on)
+        if (next.has(line)) next.delete(line)
+        else next.add(line)
+        setPicked(next)
+    }
+    const counts = family === 'devices' || family === 'connected' || family === 'traffic'
+    const title =
+        family === 'target'
+            ? id.replace('@', ' · ')
+            : counts
+              ? d.titles[family]
+              : t.charts[show][family === 'path' || family === 'upstream' || family === 'leg' ? family : 'path']
+    const by = canary && m.kind !== 'canary' ? d.asReadBy(m.name, canary) : m.name
+    const opened = id.startsWith('cdn:') ? t.cdnTitle(id.slice(4)) : id.split('/').join(' · ')
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(o) => !o && onClose()}
+            size='lg'
+            className='md-dialog'
+            title={title}
+            description={counts || family === 'target' ? by : `${by} · ${d.openedFrom(opened)}`}
+            note={
+                <span className='md-keys'>
+                    <span className='k-kbd'>←</span>
+                    <span className='k-kbd'>→</span> {d.keys.step}
+                    <span className='k-sep'>·</span>
+                    <span className='k-kbd'>Home</span>
+                    <span className='k-kbd'>End</span> {d.keys.ends}
+                    <span className='k-sep'>·</span>
+                    <span className='k-kbd'>Esc</span> {d.keys.close}
+                </span>
+            }
+            footer={
+                <Button
+                    variant='ghost'
+                    onClick={onClose}
+                >
+                    {en.kit.close}
+                </Button>
+            }
+        >
+            <div className='md-tools'>
+                <Toolbar
+                    span={span}
+                    onSpan={setSpan}
+                    stat={latencyFamily && show === 'ms' ? stat : undefined}
+                    onStat={setStat}
+                    canary={canary}
+                    watchers={watchers}
+                    onCanary={setCanary}
+                >
+                    {latencyFamily && (
+                        <Control label={d.show}>
+                            <SegmentedControl
+                                aria-label={d.show}
+                                value={show}
+                                onChange={setShow}
+                                options={[
+                                    {value: 'ms', label: d.shows.ms},
+                                    {value: 'up', label: d.shows.up},
+                                ]}
+                            />
+                        </Control>
+                    )}
+                </Toolbar>
+            </div>
+            {lines.length > 1 && (
+                <div
+                    className='md-series'
+                    role='group'
+                    aria-label={d.series}
+                >
+                    {lines.map((l) => (
+                        <button
+                            key={l.id}
+                            type='button'
+                            className={cn('k-chip', on.has(l.id) && 'is-active')}
+                            aria-pressed={on.has(l.id)}
+                            onClick={(e) => toggle(l.id, e)}
+                        >
+                            <span
+                                className='md-sw'
+                                style={{background: colour(l.slot)}}
+                            />
+                            {name(l.id)}
+                        </button>
+                    ))}
+                    <span className='k-t-meta ml-2'>{d.toggles}</span>
+                </div>
+            )}
+            {!view ? (
+                <div className='md-chart'>
+                    <div />
+                    <div className='md-plot' />
+                </div>
+            ) : !visible.some((l) => l.values.filter((v) => v != null).length >= TREND_FROM) ? (
+                <EmptyState
+                    icon={Clock}
+                    title={
+                        lines.length
+                            ? en.kit.collecting(
+                                  Math.max(0, ...visible.map((l) => l.values.filter((v) => v != null).length)),
+                              )
+                            : t.none
+                    }
+                    className='mt-6 rounded-lg border border-dashed border-(--mz-border)'
+                >
+                    {lines.length ? d.collecting : undefined}
+                </EmptyState>
+            ) : (
+                <>
+                    <Plot
+                        chart={{...view.chart, lines: visible}}
+                        history={view.source}
+                        family={family}
+                        show={show}
+                        span={span}
+                        format={view.format}
+                        title={title}
+                        rename={renameIn(
+                            q.data,
+                            view.chart.start,
+                            view.chart.start + view.chart.times.length * view.chart.step,
+                        )}
+                        renamedTo={m.name}
+                    />
+                    <Stats
+                        lines={visible}
+                        rows={view.rows}
+                        span={span}
+                    />
+                </>
+            )}
+        </DialogFrame>
+    )
+}
+
+/** A line's name as its chip and readout say it. */
+const name = (id: string) => (id.startsWith('cdn:') ? t.cdnTitle(id.slice(4)) : id.split('/').join(' · '))
+
+type Row = {label: string; cell: (line: Line) => ReactNode}
+
+/** The chart, the history its readout counts readings in, how its values read, and the table's columns. */
+function build(
+    current: History,
+    previous: History,
+    family: Family,
+    id: string,
+    show: Show,
+    stat: Stat,
+    span: Span,
+): {chart: Chart; source: History; format: Format; rows: Row[]} {
+    const target = family === 'target'
+    const base = target ? pick(current, id) : current
+    const before = target ? pick(previous, id) : previous
+    const fam = target ? 'path' : family
+    const points = (h: History, line: Line, ms = false) => h.series[`${seriesOf(fam, line.id)}${ms ? '/ms' : ''}`] ?? []
+    if (family === 'traffic' || family === 'devices' || family === 'connected') {
+        const traffic = family === 'traffic'
+        const source = coarser(base, SHARE_STEP[span])
+        const value = traffic ? total : (p: Point) => Math.round(p.mean * 10) / 10
+        const c = chart(source, [family], null, value)
+        const sum = (ps: Point[]) => ps.reduce((n, p) => n + total(p), 0)
+        const avg = (ps: Point[]) => mean(ps.map((p) => p.mean))
+        const format: Format = traffic
+            ? (v) => (v == null ? en.common.none : fig(...(bytes(v).slice(0, 2) as [number, string])))
+            : (v) => fig(v)
+        const rows: Row[] = traffic
+            ? [
+                  {label: d.cols.total, cell: (l) => format(sum(points(base, l)))},
+                  {
+                      label: d.cols.vs(t.spans[span]),
+                      cell: (l) => {
+                          const [, unit, scale] = bytes(sum(points(base, l)))
+                          const was = points(before, l)
+                          return delta(was.length ? (sum(points(base, l)) - sum(was)) / scale : null, unit)
+                      },
+                  },
+              ]
+            : [
+                  {label: d.cols.latest, cell: (l) => fig(points(base, l).at(-1)?.mean ?? null)},
+                  {label: d.cols.max, cell: (l) => fig(Math.max(0, ...points(base, l).map((p) => p.max)))},
+                  {
+                      label: d.cols.vs(t.spans[span]),
+                      cell: (l) => delta(change(avg(points(base, l)), avg(points(before, l))), ''),
+                  },
+              ]
+        return {chart: c, source, format, rows}
+    }
+    if (show === 'up') {
+        const source = coarser(base, SHARE_STEP[span])
+        const c = chart(source, fam === 'path' ? ['path', 'cdn'] : [fam])
+        const format: Format = (v) => fig(v, '%')
+        const rows: Row[] = [
+            {label: d.cols.latest, cell: (l) => fig(l.values.findLast((v) => v != null) ?? null, '%')},
+            {label: d.cols.through, cell: (l) => fig(shareOf(points(base, l)), '%')},
+            {
+                label: d.cols.vs(t.spans[span]),
+                cell: (l) => delta(change(shareOf(points(base, l)), shareOf(points(before, l))), '%'),
+            },
+        ]
+        return {chart: c, source, format, rows}
+    }
+    const c = chart(base, [fam], stat)
+    const format: Format = (v) => fig(v, 'ms')
+    const ms = (h: History, l: Line) => points(h, l, true)
+    const rows: Row[] = [
+        {label: d.cols.latest, cell: (l) => fig(ms(base, l).at(-1)?.[stat] ?? null, 'ms')},
+        // ponytail: the median of the steps' medians and the p90 of their p90s, near the readings' own.
+        {
+            label: d.cols.p50,
+            cell: (l) =>
+                fig(
+                    quantile(
+                        ms(base, l).map((p) => p.p50),
+                        0.5,
+                    ),
+                    'ms',
+                ),
+        },
+        {
+            label: d.cols.p90,
+            cell: (l) =>
+                fig(
+                    quantile(
+                        ms(base, l).map((p) => p.p90),
+                        0.9,
+                    ),
+                    'ms',
+                ),
+        },
+        {
+            label: d.cols.max,
+            cell: (l) => fig(ms(base, l).length ? Math.max(...ms(base, l).map((p) => p.max)) : null, 'ms'),
+        },
+        {label: d.cols.through, cell: (l) => fig(shareOf(points(base, l)), '%')},
+        {
+            label: d.cols.vs(t.spans[span]),
+            cell: (l) =>
+                delta(change(mean(ms(base, l).map((p) => p[stat])), mean(ms(before, l).map((p) => p[stat]))), 'ms'),
+        },
+    ]
+    return {chart: c, source: base, format, rows}
+}
+
+const delta = (v: number | null, unit: string) =>
+    v == null ? (
+        <span className='k-muted'>{en.common.none}</span>
+    ) : (
+        <span className='k-delta'>{formatDelta(v, unit)}</span>
+    )
+
+/** Each series' figures over the range. */
+function Stats({lines, rows, span}: {lines: Line[]; rows: Row[]; span: Span}) {
+    return (
+        <table className='k-matrix md-stats'>
+            <thead>
+                <tr>
+                    <th
+                        scope='col'
+                        className='is-left'
+                    >
+                        {d.cols.over(t.spans[span])}
+                    </th>
+                    {rows.map((r) => (
+                        <th
+                            key={r.label}
+                            scope='col'
+                        >
+                            {r.label}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {lines.map((l) => (
+                    <tr key={l.id}>
+                        <th
+                            scope='row'
+                            className='k-matrix__row is-left'
+                        >
+                            <span className='inline-flex items-center'>
+                                <span
+                                    className='md-sw'
+                                    style={{background: colour(l.slot)}}
+                                />
+                                {name(l.id)}
+                            </span>
+                        </th>
+                        {rows.map((r) => (
+                            <td key={r.label}>{r.cell(l)}</td>
+                        ))}
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    )
+}
+
+const W = 1000
+const H = 300
+
+/** The plot: grid, lines (a fade under one alone), gaps hatched, the rename marked, a crosshair with its readout. */
+function Plot({
+    chart: c,
+    history,
+    family,
+    show,
+    span,
+    format,
+    title,
+    rename,
+    renamedTo,
+}: {
+    chart: Chart
+    history: History
+    family: Family
+    show: Show
+    span: Span
+    format: Format
+    title: string
+    rename: {at?: number | null; was: string} | null
+    renamedTo: string
+}) {
+    const fade = useId()
+    const [at, setAt] = useState<number | null>(null)
+    const {times, start, step, lines} = c
+    const last = Math.max(1, times.length - 1)
+    // A share through runs 0 to 100 in fives; else a nice step, about five of them, up to the highest value.
+    const percent = show === 'up' && family !== 'traffic' && family !== 'devices' && family !== 'connected'
+    const most = Math.max(0, ...lines.flatMap((l) => l.values.filter((v): v is number => v != null)))
+    const tick = percent ? 20 : niceMax([most / 5])
+    const top = percent ? 100 : Math.max(1, Math.ceil(most / tick)) * tick
+    const x = (i: number) => (i / last) * W
+    const y = (v: number) => H * (1 - v / top)
+    const pct = (i: number) => `${(i / last) * 100}%`
+    const end = start + last * step
+    const point = (e: PointerEvent<HTMLDivElement>) => {
+        const box = e.currentTarget.getBoundingClientRect()
+        setAt(nearest(c, Math.round(((e.clientX - box.left) / (box.width || 1)) * last)))
+    }
+    const key = (e: KeyboardEvent) => {
+        const move: Record<string, () => number | null> = {
+            ArrowLeft: () => (at == null ? nearest(c, last) : (nearest(c, at, -1) ?? at)),
+            ArrowRight: () => (at == null ? nearest(c, 0) : (nearest(c, at, 1) ?? at)),
+            Home: () => nearest(c, 0),
+            End: () => nearest(c, last),
+        }
+        const to = move[e.key]
+        if (!to) return
+        e.preventDefault()
+        setAt(to())
+    }
+    // Steps with nothing read in any series shown, between readings, a band at least GAP_BAND long.
+    const read = times.map((_, i) => lines.some((l) => l.values[i] != null))
+    const firstRead = read.indexOf(true)
+    const lastRead = read.lastIndexOf(true)
+    const gaps: [number, number][] = []
+    for (let i = firstRead + 1; i < lastRead; i++) {
+        if (read[i]) continue
+        let j = i
+        while (j < lastRead && !read[j]) j++
+        if ((j - i + 1) * step >= GAP_BAND) gaps.push([i - 1, j])
+        i = j
+    }
+    const yTicks = Array.from({length: Math.round(top / tick) + 1}, (_, k) => k * tick)
+    const n = at == null ? 0 : Math.max(0, ...lines.map((l) => countAt(history, family, l.id, show, times[at] ?? 0)))
+    const frac = at == null ? 0 : at / last
+    return (
+        <div
+            className='md-chart'
+            tabIndex={0}
+            role='group'
+            aria-label={`${title}. ${d.keysLabel}`}
+            onKeyDown={key}
+            onBlur={() => setAt(null)}
+        >
+            <div
+                className='md-y'
+                aria-hidden
+            >
+                {yTicks.map((v) => (
+                    <span
+                        key={v}
+                        style={{top: `${(1 - v / top) * 100}%`}}
+                    >
+                        {format(v)}
+                    </span>
+                ))}
+            </div>
+            <div
+                className='md-plot'
+                onPointerMove={point}
+                onPointerLeave={() => setAt(null)}
+            >
+                {gaps.map(([a, b]) => (
+                    <span
+                        key={a}
+                        className='md-gap'
+                        style={{left: pct(a), width: `${((b - a) / last) * 100}%`}}
+                        aria-hidden
+                    />
+                ))}
+                <svg
+                    viewBox={`0 0 ${W} ${H}`}
+                    preserveAspectRatio='none'
+                    aria-hidden
+                >
+                    <defs>
+                        <linearGradient
+                            id={fade}
+                            x1='0'
+                            x2='0'
+                            y1='0'
+                            y2='1'
+                        >
+                            <stop
+                                offset='0%'
+                                stopColor={colour(lines[0]?.slot ?? 0)}
+                                stopOpacity={0.28}
+                            />
+                            <stop
+                                offset='100%'
+                                stopColor={colour(lines[0]?.slot ?? 0)}
+                                stopOpacity={0}
+                            />
+                        </linearGradient>
+                    </defs>
+                    {yTicks.map((v) => (
+                        <line
+                            key={v}
+                            x1={0}
+                            x2={W}
+                            y1={y(v)}
+                            y2={y(v)}
+                            className='md-grid'
+                        />
+                    ))}
+                    {lines.length === 1 &&
+                        lines[0]?.runs
+                            .filter((r) => r.length > 1)
+                            .map((r) => (
+                                <path
+                                    key={`fill-${r[0]?.[0]}`}
+                                    d={`M${x(r[0]?.[0] ?? 0)} ${H} ${r.map(([i, v]) => `L${x(i)} ${y(v)}`).join(' ')} L${x(r.at(-1)?.[0] ?? 0)} ${H} Z`}
+                                    fill={`url(#${fade})`}
+                                />
+                            ))}
+                    {lines.map((l) =>
+                        l.runs.map((r) =>
+                            r.length === 1 ? (
+                                <circle
+                                    key={`${l.id}-${r[0]?.[0]}`}
+                                    cx={x(r[0]?.[0] ?? 0)}
+                                    cy={y(r[0]?.[1] ?? 0)}
+                                    r={2.5}
+                                    fill={colour(l.slot)}
+                                />
+                            ) : (
+                                <path
+                                    key={`${l.id}-${r[0]?.[0]}`}
+                                    d={r.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ')}
+                                    stroke={colour(l.slot)}
+                                    className='md-line'
+                                />
+                            ),
+                        ),
+                    )}
+                </svg>
+                {rename?.at != null && rename.at >= start && rename.at <= end && (
+                    <span
+                        className='k-marker'
+                        style={{left: `${((rename.at - start) / (end - start || 1)) * 100}%`}}
+                    >
+                        <span className='k-marker__label'>{t.renamedMark(rename.was, renamedTo)}</span>
+                    </span>
+                )}
+                {at != null && (
+                    <>
+                        <span
+                            className='md-cross'
+                            style={{left: pct(at)}}
+                        />
+                        {lines.map((l) => {
+                            const v = l.values[at]
+                            return v == null ? null : (
+                                <span
+                                    key={l.id}
+                                    className='md-dot'
+                                    style={{left: pct(at), top: `${(1 - v / top) * 100}%`, background: colour(l.slot)}}
+                                />
+                            )
+                        })}
+                        <div
+                            className='k-tooltip md-readout'
+                            style={
+                                frac > 0.5
+                                    ? {right: `calc(${(1 - frac) * 100}% + 16px)`}
+                                    : {left: `calc(${frac * 100}% + 16px)`}
+                            }
+                        >
+                            <span className='md-readout__time'>{stamp(times[at] ?? 0)}</span>
+                            {lines.map((l) => {
+                                const v = l.values[at] ?? null
+                                return (
+                                    <span
+                                        key={l.id}
+                                        className='md-readout__row'
+                                    >
+                                        <span
+                                            className='md-sw'
+                                            style={{background: colour(l.slot)}}
+                                        />
+                                        {name(l.id)}
+                                        <b
+                                            className={
+                                                show === 'up' &&
+                                                v != null &&
+                                                v < 100 &&
+                                                family !== 'traffic' &&
+                                                family !== 'devices' &&
+                                                family !== 'connected'
+                                                    ? 'k-status--bad'
+                                                    : undefined
+                                            }
+                                        >
+                                            {format(v)}
+                                        </b>
+                                    </span>
+                                )
+                            })}
+                            <span className='k-muted'>{d.readingsIn(n, step)}</span>
+                        </div>
+                    </>
+                )}
+            </div>
+            <div
+                className='md-x'
+                aria-hidden
+            >
+                {ticks(start, end, span).map((tk) => (
+                    <span
+                        key={tk.at}
+                        style={{left: `${((tk.at - start) / (end - start || 1)) * 100}%`}}
+                    >
+                        {tk.label}
+                    </span>
+                ))}
+            </div>
+        </div>
+    )
+}
+
+/** How many readings a line's step at `at` holds. */
+function countAt(h: History, family: Family, id: string, show: Show, at: number) {
+    const ms =
+        show === 'ms' &&
+        !id.startsWith('cdn:') &&
+        family !== 'traffic' &&
+        family !== 'devices' &&
+        family !== 'connected'
+    const fam = family === 'target' ? 'path' : family
+    return h.series[`${seriesOf(fam, id)}${ms ? '/ms' : ''}`]?.find((p) => p.at === at)?.n ?? 0
+}

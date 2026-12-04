@@ -60,6 +60,45 @@ export function every(seconds: number): string {
 /** How often it fetches its document: its row's interval where it says, else morzer's default. */
 export const pollsEvery = (m: Machine) => (m.sync?.interval ? t.polls(every(m.sync.interval)) : t.pollsDefault)
 
+/** "4 min ago" as its figure and its unit, for a tile: [4, 'min ago']; [6, 'h ago']; [3, 'days ago']. */
+export function agoParts(at: number, now = Date.now() / 1000): [number, string] {
+    const s = Math.max(0, now - at)
+    const w = t.when
+    if (s < 60) return [Math.floor(s), w.s]
+    if (s < 3600) return [Math.floor(s / 60), w.min]
+    if (s < 86400) return [Math.floor(s / 3600), w.h]
+    const d = Math.floor(s / 86400)
+    return [d, d === 1 ? w.day : w.days]
+}
+
+/** "4 min ago", "6 h ago": a time in a line, short. */
+export const agoText = (at: number, now?: number) => agoParts(at, now).join(' ')
+
+export type Health = {tone: 'ok' | 'warn' | 'bad' | 'unknown'; word: string; detail?: string}
+
+/**
+ * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
+ * otherwise, red for what stops it (no fresh row, burnt, document refused), amber for what wants a look.
+ */
+export function healthOf(m: Machine, now?: number): Health {
+    const h = t.health
+    if (!m.joined) return {tone: 'unknown', word: h.notJoined, detail: h.notJoinedDetail}
+    if (!m.seen) return {tone: 'bad', word: h.noRow, detail: h.noRowDetail}
+    if (m.stale)
+        return {tone: 'bad', word: m.seen_at ? h.staleFor(agoParts(m.seen_at, now).join(' ')) : h.stale, detail: m.seen}
+    if (m.burnt) return {tone: 'bad', word: h.burnt, detail: h.burntDetail}
+    if (m.document_state === 'bad') return {tone: 'bad', word: h.refused, detail: m.document}
+    const counted = m.services != null && m.running != null
+    if (counted && (m.running ?? 0) < (m.services ?? 0))
+        return {tone: 'warn', word: h.running(m.running ?? 0, m.services ?? 0), detail: h.someDown}
+    if (m.relay?.burnt_for?.length) return {tone: 'warn', word: h.burntFor(m.relay.burnt_for.join(', '))}
+    if ((m.cert_days ?? CERT_WARN) < CERT_WARN) return {tone: 'warn', word: h.cert(m.cert_days ?? 0)}
+    if (m.document_state === 'pending') return {tone: 'warn', word: h.waiting, detail: m.document}
+    if (m.problems?.length) return {tone: 'warn', word: h.problem, detail: m.problems.join(' · ')}
+    if (m.down) return {tone: 'warn', word: h.down, detail: m.health}
+    return {tone: 'ok', word: h.healthy, detail: counted ? h.allRunning(m.running ?? 0, m.services ?? 0) : undefined}
+}
+
 /** Its fleet row's word on it, short: "5/5 up", "stale", "not joined"; and its tone. */
 export function healthWord(m: Machine): {text: string; tone?: Tone} {
     const h = t.healthWords

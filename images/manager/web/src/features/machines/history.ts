@@ -5,7 +5,7 @@ import {api, unwrap, type Schemas} from '@/shared/api/client'
 export type History = Schemas['HistoryView']
 export type Point = Schemas['HistoryPoint']
 
-export const SPANS = {day: 86_400, week: 7 * 86_400} as const
+export const SPANS = {day: 86_400, week: 7 * 86_400, month: 30 * 86_400} as const
 export type Span = keyof typeof SPANS
 /** Which of a step's latencies a latency chart draws. */
 export type Stat = 'p50' | 'p90' | 'max'
@@ -56,7 +56,7 @@ export const byPath = (a: string, b: string) => rank(a) - rank(b) || a.localeCom
 const steps = (h: History) => Math.ceil((h.end - h.start) / h.step)
 
 /** One value per step of h from points: null where none fell. */
-function along(h: History, points: Point[] | undefined, value: (p: Point) => number) {
+export function along(h: History, points: Point[] | undefined, value: (p: Point) => number) {
     const out: (number | null)[] = Array.from({length: steps(h)}, () => null)
     for (const p of points ?? []) {
         const i = Math.round((p.at - h.start) / h.step)
@@ -70,7 +70,12 @@ function along(h: History, points: Point[] | undefined, value: (p: Point) => num
  * `<family>/<id>/ms`, as that latency, split where `<family>/<id>` has a point and it none: everything read
  * then was down. Lines keep one slot whether a chart shows them up or by latency.
  */
-export function chart(h: History, families: string[], stat: Stat | null = null): Chart {
+export function chart(
+    h: History,
+    families: string[],
+    stat: Stat | null = null,
+    value: (p: Point) => number = (p) => Math.round(p.mean * 1000) / 10,
+): Chart {
     const times = Array.from({length: steps(h)}, (_, i) => h.start + i * h.step)
     const ids = new Map<string, {family: number; id: string}>()
     for (const name of Object.keys(h.series)) {
@@ -78,14 +83,14 @@ export function chart(h: History, families: string[], stat: Stat | null = null):
         const f = families.indexOf(family)
         if (f < 0) continue
         const id = rest.at(-1) === 'ms' ? rest.slice(0, -1).join('/') : rest.join('/')
-        ids.set(`${family}/${id}`, {family: f, id: family === 'cdn' ? `cdn:${id}` : id})
+        ids.set(id ? `${family}/${id}` : family, {family: f, id: family === 'cdn' ? `cdn:${id}` : id || family})
     }
     const order = [...ids.entries()].sort(
         ([, a], [, b]) => a.family - b.family || rank(a.id) - rank(b.id) || a.id.localeCompare(b.id),
     )
     // ponytail: past SLOTS lines the rest are left out; fold them into one if a machine ever has that many.
     const lines = order.slice(0, SLOTS).map(([series, {id}], slot) => {
-        const up = along(h, h.series[series], (p) => Math.round(p.mean * 1000) / 10)
+        const up = along(h, h.series[series], value)
         const values = stat ? along(h, h.series[`${series}/ms`], (p) => Math.round(p[stat])) : up
         const runs: [number, number][][] = []
         let run: [number, number][] = []
@@ -106,7 +111,13 @@ export function chart(h: History, families: string[], stat: Stat | null = null):
 }
 
 /** A share-up chart's step for each span: an hourly reading, 0 or 1, alone in its step reads as noise. */
-export const SHARE_STEP: Record<Span, number> = {day: 3600, week: 6 * 3600}
+export const SHARE_STEP: Record<Span, number> = {day: 3600, week: 6 * 3600, month: 24 * 3600}
+
+/** How many readings a series holds over a history. */
+export const readingsIn = (h: History, name: string) => (h.series[name] ?? []).reduce((n, p) => n + p.n, 0)
+
+/** A step's total, for a series kept as a mean per round: traffic moved, its rounds' bytes summed. */
+export const total = (p: Point) => p.mean * p.n
 
 /** A history in steps of every seconds at least: each step's points merged, their mean weighted by count. */
 export function coarser(h: History, every: number): History {
@@ -181,13 +192,13 @@ export const targets = (h: History) =>
         .sort()
 
 /** What was read up, in %, weighted by count; null with nothing read. */
-function shareOf(points: Point[]): number | null {
+export function shareOf(points: Point[]): number | null {
     const n = points.reduce((sum, p) => sum + p.n, 0)
     return n ? Math.round((points.reduce((sum, p) => sum + p.mean * p.n, 0) / n) * 1000) / 10 : null
 }
 
-const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
-const change = (now: number | null, before: number | null) =>
+export const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
+export const change = (now: number | null, before: number | null) =>
     now === null || before === null ? null : Math.round((now - before) * 10) / 10
 
 export interface Card {

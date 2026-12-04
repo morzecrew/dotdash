@@ -302,16 +302,18 @@ delete under `backups/`), and turn on versioning or Object Lock there too.
 
 Every machine is taken over, installed or released by a one-time ticket,
 which the manager shows as a one-liner for your terminal. On a machine's page
-each is an action of its own, behind a dialog that says what it does: Install
-alone asks for a domain and upstreams, Take over again reads the machine anew,
-and Release asks once more.
+each is an item in **Actions**, under **On the machine**, behind a dialog that
+says what it does: Install alone asks for a domain and upstreams, Take over
+again reads the machine anew, Sync now fetches and applies its newest
+document, and Release from the manager asks once more.
 
 ```sh
 curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- http://localhost:8470/api/t/<ticket>
 ```
 
 - **ssh is yours**: your keys, known hosts and prompts. The dialog's
-  **Through** field holds the `ssh` part, the machine's name to start with:
+  **How you reach it as root** field holds the `ssh` part, the machine's name
+  to start with:
   give its address, a port (`ssh -p 2222 root@<host> sh`),
   `ssh <host> sudo sh` where root can't log in, or a jump host
   (`ssh -J <jump> root@<host> sh`), so your own address stays out of the
@@ -326,10 +328,12 @@ curl -fsS http://localhost:8470/api/t/<ticket>/script | ssh root@<host> sh | cur
   its output posted once, within 30 minutes of that. To run a script again,
   make a new ticket: every script is safe to run twice. Tickets live in the
   service's memory, so a restart ends them.
-- **The dialog follows it**: running once its script is fetched, then what
-  its output came to, or why it stopped, as your terminal shows it. If the
-  command stops before its output is posted, the manager never hears:
-  **Cancel the ticket** spends it, so its script can't be fetched again.
+- **The dialog follows it** in three steps: the command fetched, running on
+  the machine, then what its output came to, or why it stopped, as your
+  terminal shows it, with the time left on the ticket beside them. You can
+  close it: the run goes on. If the command stops before its output is
+  posted, the manager never hears: **Cancel the ticket** spends it, so its
+  script can't be fetched again.
 
 ## Updates
 
@@ -362,14 +366,18 @@ bucket and the authority are set up, and goes through the manager's proxy
 where it has one.
 
 A release that needs you first, as its notes say, declares it may not, and
-waits staged. Its machine's page then shows **staged** beside its release,
-and **Actions → Update to …** makes a ticket that installs it as
-`morzer update` does: a backup first, rolled back if it fails. The dialog
-says whether the release is marked safe to roll back, and the machine's
-tile and row say **Updating to …** while its ticket runs, then how it went,
-for half an hour after the dialog closes. Do what the
-notes ask before running it. A machine joined before this release takes the
-hours with **Take over again**.
+waits staged. A machine's **Release** tile, its row on Machines (**Update
+available** lists them) and **Actions** then offer **Update to …**: the
+release its channel staged, or the channel's newest where that is past what
+the machine runs, to have it now rather than at its hour. Its dialog says
+what happens, in order: the command for your terminal, a backup and then the
+install, and a roll back to the release it runs if that fails. It says
+whether the release is marked safe to roll back, links its release notes,
+and makes a ticket that installs it as `morzer update` does. The tile and
+the row say the update waits for its command, then that it runs, then how it
+went, for half an hour after the dialog closes; a failed one says on hover
+what its script said. Do what the notes ask before running it. A machine
+joined before this release takes the hours with **Take over again**.
 
 ### Update now
 
@@ -413,10 +421,10 @@ morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
   kind's back to **Nightly**.
 
 The hold wins over both, and a machine's own release over its kind's. They
-go out with Publish. The machine's page shows what it made of them
-under **Manager's release**: installed, pending, held, or refused with why,
-such as `gate` for a release that needs you first, which still takes
-**Update to …**. A machine whose morzer is older gets no `release` in its
+go out with Publish. The machine's **Document & sync** tab shows what it made
+of them: **By itself** says held, or refused with why, such as `gate` for a
+release that needs you first, which still takes **Update to …**, and
+**Waits for …** a release it is to install. A machine whose morzer is older gets no `release` in its
 document, which it would refuse whole, and Apply says so.
 
 ## Take over a running network
@@ -822,17 +830,23 @@ down and their delay; each relay's legs to its servers (to the next relay,
 with `via`), live or not and their time; and whether each machine's own row
 is fresh.
 
-A server's or relay's page charts it over 24 hours or 7 days: the share of
-readings through each path, the latency through each, a server's upstream
-lines, and a relay's legs, with a gap where a leg was down; and, where its
-facts carry them, the devices on a relay's list for each group, the devices
-connected to it (the `device-addresses` profile) and the bytes they moved
-(`device-traffic`). The Overview's trends are every canary's readings of
+A machine's **History** tab charts it over 24 hours, 7 days or 30 days, a
+card per series with its latest value, its change since the period before
+and its trend: for a server or relay the latency through each path and each
+CDN's share through, a server's upstream lines, and a relay's legs; and,
+where its facts carry them, the devices on a relay's list for each group,
+the devices connected to it (the `device-addresses` profile) and the bytes
+they moved (`device-traffic`). A canary's tab has a card per target it
+reads. A card opens its family's full chart: every series of it, which a
+click hides or shows and a shift-click shows alone, the share through in
+place of latency, a readout of each series at an hour under the pointer or
+the arrow keys, a hatched band where nothing was read, and a table of each
+series' figures over the range. A rename shows as a mark on every chart. The Overview's trends are every canary's readings of
 every path as one: the share through and the median latency over the last
 24 hours or 7 days, against the period before. Latencies show
-by median, p90 or max, so a few slow requests stand out; **Table** shows the
-numbers. The paths show as one canary read them: where two or more watch the
-machine, pick which, as a canary near it and one far away read different
+by median, p90 or max, so a few slow requests stand out. The paths show as
+one canary read them: where two or more watch the machine, pick which under
+**As read by**, as a canary near it and one far away read different
 latencies. A machine no canary watches has no path charts: add it to a
 canary's watches. A server works too with `direct=false`, which keeps its
 address out of devices' links, not the canary out.
@@ -1062,8 +1076,10 @@ replaces.
 
 ## Renaming a machine
 
-**Rename**, in a machine's Actions, renames it in the manager at once, and
-nothing changes on the machine itself. It isn't part of the draft, so Discard
+**Rename…**, in a machine's Actions (or R on its page), renames it in the
+manager at once, and nothing changes on the machine itself. Its dialog says
+as you type whether the name is free and well formed: lowercase letters,
+digits and dashes, up to 24 for a relay and 32 for the others. It isn't part of the draft, so Discard
 doesn't undo it: the **Undo** in its toast renames it back as it was, the name
 its devices see too.
 
