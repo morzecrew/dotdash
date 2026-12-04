@@ -26,12 +26,12 @@ from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
-from ..app import apply, checks, diagnostics, draft, hint, views
-from ..app.aggregate import CHAT, RESOLVER, TOKEN, Aggregate, Deployment, Dismissal
+from ..app import activity, apply, checks, diagnostics, draft, hint, views
+from ..app.aggregate import CHAT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
-from ..app.backups import Outcome
+from ..app.backups import Outcome, reason, taken
 from ..app.observe import when
 from .auth import require_recent_auth
 
@@ -139,14 +139,19 @@ async def make_authority(body: NewAuthority, request: Request) -> views.Authorit
     return views.authority(await edit(request, change))
 
 
+def machine_views(request: Request) -> list[views.MachineView]:
+    """Every machine, with its staged release's rollback safety and its update ticket."""
+    return views.machines(network_of(request), request.app.state.releases.known, request.app.state.tickets.updates())
+
+
 @router.get("/machines")
 def list_machines(request: Request) -> list[views.MachineView]:
-    return views.machines(network_of(request))
+    return machine_views(request)
 
 
 @router.get("/machines/{name}")
 def get_machine(name: str, request: Request) -> views.MachineView:
-    found = next((m for m in views.machines(network_of(request)) if m.name == name), None)
+    found = next((m for m in machine_views(request) if m.name == name), None)
     if found is None:
         raise exc.not_found(f"No machine {name}", code="manager.no_machine")
     return found
@@ -199,27 +204,61 @@ async def get_history(
                              series={n: [views.HistoryPoint(**b._asdict()) for b in bs] for n, bs in got.items()})
 
 
+@router.get("/history/fleet")
+async def get_fleet_history(request: Request,
+                            span: Annotated[int, Query(ge=HOUR, le=30 * DAY)] = DAY) -> views.FleetHistory:
+    """Every canary's path readings across the network over the last span
+    seconds, by a step of a whole hour or more (about 24 of them), and the
+    span before it, for the delta: what the Overview's trends draw."""
+    step = max(HOUR, span // 24 // HOUR * HOUR)
+    span = -(-span // step) * step
+    end = int(time.time())
+    top = -(-end // step) * step
+    cut = top - span
+    got = await request.app.state.vault.history.series(views.fleet_name, cut - (top - cut), end, step)
+    halves = {n: ([views.HistoryPoint(**b._asdict()) for b in bs if b.at >= cut],
+                  [views.HistoryPoint(**b._asdict()) for b in bs if b.at < cut]) for n, bs in got.items()}
+    (success, was), (latency, then) = halves.get("success", ([], [])), halves.get("latency", ([], []))
+    return views.FleetHistory(span=span, step=step, start=cut, end=end, success=success, latency=latency,
+                              now=views.period(success, latency), before=views.period(was, then))
+
+
+@router.get("/activity")
+def get_activity(request: Request) -> list[Activity]:
+    """The activity log, newest first: deployments, snapshots and Verifies,
+    renames and checks changing state, of the last 30 days (app.activity)."""
+    net = network_of(request)
+    return activity.timeline(net.observed, net.machines(), int(time.time()))
+
+
 @router.get("/topology")
 def get_topology(request: Request) -> views.Topology:
     return views.topology(network_of(request))
 
 
+def network_view(request: Request) -> views.NetworkView:
+    return views.network(network_of(request), request.app.state.releases.channels)
+
+
 @router.get("/network")
 def get_network(request: Request) -> views.NetworkView:
-    return views.network(network_of(request))
+    return network_view(request)
 
 
 @router.put("/network")
 async def put_network(body: views.NetworkEdit, request: Request) -> views.NetworkView:
-    """The shared settings to the draft; auto_apply, valid_days and observe_every at once."""
+    """The shared settings to the draft; auto_apply, valid_days, observe_every
+    and slow_ms (unset keeps it) at once."""
     def change(net: Aggregate) -> bool:
         edited = draft.set_shared(net, body.model_dump(include=set(views.Shared.model_fields)))
         settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days,
-                                                   "observe_every": body.observe_every})
+                                                   "observe_every": body.observe_every,
+                                                   "slow_ms": body.slow_ms or net.settings.slow_ms})
         edited, net.settings = edited or settings != net.settings, settings
         return edited
 
-    return views.network(await edit(request, change))
+    await edit(request, change)
+    return network_view(request)
 
 
 class NewGroup(BaseModel):
@@ -445,6 +484,10 @@ async def observe_now(request: Request) -> None:
 class BackupFile(BaseModel):
     name: str
     size: int
+    # When it was taken, by its name, and why, as it says: publish,
+    # auto-apply, daily, or asked (by hand); None, a file it doesn't read.
+    at: int | None = None
+    reason: str | None = None
 
 
 class BackupsView(BaseModel):
@@ -467,7 +510,8 @@ class BackupsView(BaseModel):
 
 def backups_view(request: Request) -> BackupsView:
     b, s = request.app.state.backups, network_of(request).settings
-    return BackupsView(local=[BackupFile(name=f.name, size=f.stat().st_size) for f in b.files()],
+    return BackupsView(local=[BackupFile(name=f.name, size=f.stat().st_size, at=taken(f.name), reason=reason(f))
+                              for f in b.files()],
                        last_local=b.local, last_bucket=b.bucket, last_mirror=b.mirror, recovery=s.recovery,
                        mirror=s.mirror, mirror_credentials=s.mirror_credentials is not None,
                        verified=network_of(request).verified)
@@ -567,6 +611,9 @@ class Diagnostics(BaseModel):
     # The report as JSON, and the same as Markdown, for an issue's text.
     report: dict[str, Any]
     markdown: str
+    # Each machine's and group's real name, and its pseudonym in the report,
+    # for the operator's preview: never in the report itself.
+    aliases: dict[str, str]
 
 
 @router.get("/diagnostics")
@@ -574,9 +621,10 @@ def get_diagnostics(request: Request) -> Diagnostics:
     """One support snapshot, machines and groups by pseudonym, every field
     allowlisted (app.diagnostics): what the operator previews, then saves."""
     net = network_of(request)
-    rep = diagnostics.report(net, views.machines(net), current_checks(request), request.app.version,
-                             origin_of(request), int(time.time()))
-    return Diagnostics(report=rep, markdown=diagnostics.markdown(rep))
+    machines = views.machines(net)
+    rep = diagnostics.report(net, machines, current_checks(request), request.app.version, origin_of(request),
+                             int(time.time()))
+    return Diagnostics(report=rep, markdown=diagnostics.markdown(rep), aliases=diagnostics.aliases(net, machines))
 
 
 @router.post("/backups/verify")

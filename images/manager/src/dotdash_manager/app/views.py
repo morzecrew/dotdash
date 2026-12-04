@@ -17,6 +17,7 @@ from ..core import status
 from ..core.health import BURN_AFTER, burnt_for, fronts, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
 from .aggregate import Aggregate
+from .releases import Channel, ReleaseInfo
 
 # What a ticket, a script or a rename sets, never the settings form: the
 # installation, the credential, which only ever goes in, the folder on the
@@ -123,6 +124,15 @@ class Reading(BaseModel):
     burst: bool | None = None
 
 
+class UpdateTicket(BaseModel):
+    """Its newest update ticket (app.tickets), while the manager keeps it:
+    pending (its script not fetched yet), running, done, failed or expired,
+    the release it installs, and its ref for GET /api/tickets/{ref}."""
+    state: Literal["pending", "running", "done", "failed", "expired"]
+    version: str
+    ref: str
+
+
 class MachineView(BaseModel):
     name: str
     kind: str
@@ -146,6 +156,11 @@ class MachineView(BaseModel):
     # how old the row is and whether it went quiet.
     release: str | None = None
     staged: str | None = None
+    # Whether that staged release is marked safe to roll back, from its
+    # manifest as its channel offered it (app.releases); None: not read.
+    staged_rollback_safe: bool | None = None
+    # Its update ticket's state, made from Actions (UpdateTicket).
+    update: UpdateTicket | None = None
     # Its morzer's release: 0.21 and later take one from the manager.
     morzer: str | None = None
     seen: str | None = None
@@ -276,8 +291,12 @@ def groups_of(net: Network, m: Machine) -> list[str]:
     return [net.group_of(m)]
 
 
-def machines(net: Aggregate) -> list[MachineView]:
-    """Every machine in either copy, the draft's where both have it."""
+def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = None,
+             updates: dict[str, tuple[str, str, str]] | None = None) -> list[MachineView]:
+    """Every machine in either copy, the draft's where both have it; with
+    the releases read by kind and version (Releases.known) and each machine's
+    update ticket (Tickets.updates)."""
+    known, updates = known or {}, updates or {}
     o, live = net.observed, {m.name for m in net.live.roster.machines}
     out = []
     for m in net.machines():
@@ -297,6 +316,8 @@ def machines(net: Aggregate) -> list[MachineView]:
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
             link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), seen=row.get("age"),
+            staged_rollback_safe=(r := known.get((m.kind, row.get("staged")))) and r.rollback_safe,
+            update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]),
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),
             operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
@@ -510,11 +531,18 @@ class NetworkEdit(Shared):
     valid_days: int = Field(ge=1, le=365)
     # Seconds between the observe loop's reads of every machine.
     observe_every: int = Field(60, ge=30, le=3600)
+    # Above it, in milliseconds, the UI calls a path slow: the UI's alone,
+    # never published. Unset keeps it.
+    slow_ms: Annotated[int, Field(ge=50, le=5000)] | None = None
 
 
 class NetworkView(NetworkEdit):
+    slow_ms: int = 300
+    # By kind, its channel and the newest release there (app.releases).
+    channels: dict[str, Channel] = {}
     # By kind, the releases its machines run or their channels staged, as
-    # their rows say, newest first: what each kind's release may name.
+    # their rows say, and the channel's newest, newest first: what each
+    # kind's release may name.
     offered: dict[str, list[str]] = {}
     # The target documents go to, set up with the authority.
     target: str | None
@@ -524,16 +552,18 @@ class NetworkView(NetworkEdit):
     revision: int
 
 
-def network(net: Aggregate) -> NetworkView:
-    r, s = net.draft.roster, net.settings
+def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> NetworkView:
+    r, s, channels = net.draft.roster, net.settings, channels or {}
     rows = net.observed.rows
+    newest = {k: [c.newest.version] if c.newest else [] for k, c in channels.items()}
     offered = {k: sorted({v for m in getattr(r, k) for v in ((rows.get(m.name) or {}).get("version"),
-                                                              (rows.get(m.name) or {}).get("staged")) if v},
-                         key=_version, reverse=True) for k in ("server", "relay", "canary")}
+                                                              (rows.get(m.name) or {}).get("staged")) if v}
+                         | {*newest.get(k, [])}, key=_version, reverse=True) for k in ("server", "relay", "canary")}
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
-                       canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days, observe_every=s.observe_every,
+                       canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       observe_every=s.observe_every, slow_ms=s.slow_ms, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 
 
@@ -695,7 +725,10 @@ class HistoryView(BaseModel):
     # found it, and path/<path>/ms, their latency; cdn/<name>, 1 or 0;
     # upstream/<tag>, 1 up and 0 down, and upstream/<tag>/ms; a relay's
     # leg/<group>/<host>, 1 live and 0 not, and leg/<group>/<host>/ms; fresh,
-    # 1 while its own fleet row is fresh. On a canary's page, its own readings
+    # 1 while its own fleet row is fresh; a relay's devices/<group>, the
+    # devices on its list for it; connected, a server's or relay's devices
+    # at an address; traffic, the bytes they moved, a step's total its mean
+    # times n (observe.points). On a canary's page, its own readings
     # by target: path/<target>@<group>/<path>, its /ms, and
     # cdn/<target>@<group>/<name>. Steps with no points are left out.
     series: dict[str, list[HistoryPoint]]
@@ -734,7 +767,50 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
         m, _, rest = rest.partition("/")
         if now(m, m) != machine:
             return None
-        if kind == "relay":
-            return f"leg/{rest}" if group in (None, rest.partition("/")[0]) else None
-        return {"upstream": f"upstream/{rest}", "row": rest}.get(kind)
+        if kind in ("relay", "devices"):
+            return f"{'leg' if kind == 'relay' else kind}/{rest}" if group in (None, rest.partition("/")[0]) else None
+        return {"upstream": f"upstream/{rest}", "row": rest, "connected": "connected", "traffic": "traffic"}.get(kind)
     return name
+
+
+class FleetPeriod(BaseModel):
+    """A period across the whole network: its path readings, the share of
+    them through, and the median latency of those through, in ms (the
+    median of its steps' medians, by their readings: near the readings')."""
+    readings: int
+    success: float | None = None
+    latency_ms: float | None = None
+
+
+class FleetHistory(BaseModel):
+    """Every canary's readings of every path, as one: span seconds to end,
+    by step, and the period before it, for the delta."""
+    span: int
+    step: int
+    start: int
+    end: int
+    # Per step: the share through (mean), and the latency (p50 the median).
+    success: list[HistoryPoint]
+    latency: list[HistoryPoint]
+    now: FleetPeriod
+    before: FleetPeriod
+
+
+def fleet_name(key: str) -> str | None:
+    """A canary's reading of a path (observe.points), any target's, any
+    canary's: success, 1 or 0; latency, its ms. A CDN's are left out."""
+    kind, *parts = key.split("/")
+    return {"path": "success", "ms": "latency"}.get(parts[2]) if kind == "canary" and len(parts) == 4 else None
+
+
+def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPeriod:
+    n = sum(p.n for p in success)
+    by = sorted((p.p50, p.n) for p in latency)
+    half, seen, median = sum(w for _, w in by) / 2, 0, None
+    for v, w in by:
+        seen += w
+        if seen >= half:
+            median = v
+            break
+    return FleetPeriod(readings=n, success=round(sum(p.mean * p.n for p in success) / n, 4) if n else None,
+                       latency_ms=median)

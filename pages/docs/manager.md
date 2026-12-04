@@ -209,7 +209,8 @@ passing `/api` on to the service.
 
 ### Through a proxy
 
-Every request the manager makes, to the bucket, to Telegram and to acme-dns,
+Every request the manager makes, to the bucket, to Telegram, to acme-dns and
+to the registry it reads each kind's newest release from,
 can leave through a proxy instead of its own address, so the bucket's log
 names the proxy's: `http://`, `socks5://` or `socks5h://`, with a login
 before `@` or none. Nothing then goes directly, and its own loopback stays
@@ -347,10 +348,25 @@ Each machine waits a fixed offset of up to 30 minutes past its hour. The
 manager itself updates by hand, as every start leaves it locked: update it
 before the night after a release.
 
+### What is out
+
+The manager reads each kind's channel itself, about hourly, anonymously
+over HTTPS as morzer does, from the registry the bundles are published to:
+the newest release, when it was published, whether it can be rolled back,
+and whether a machine's timer installs it by itself. Settings, Updates and
+the Overview say it as soon as it is out, before any machine staged it, and
+**Update now** offers it. Offline, or refused, it says why and keeps the
+last answer it had; one never read says unknown. It reads nothing until the
+bucket and the authority are set up, and goes through the manager's proxy
+where it has one.
+
 A release that needs you first, as its notes say, declares it may not, and
 waits staged. Its machine's page then shows **staged** beside its release,
 and **Actions → Update to …** makes a ticket that installs it as
-`morzer update` does: a backup first, rolled back if it fails. Do what the
+`morzer update` does: a backup first, rolled back if it fails. The dialog
+says whether the release is marked safe to roll back, and the machine's
+tile and row say **Updating to …** while its ticket runs, then how it went,
+for half an hour after the dialog closes. Do what the
 notes ask before running it. A machine joined before this release takes the
 hours with **Take over again**.
 
@@ -366,7 +382,7 @@ morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
 - **Release by kind**, for servers, relays and canaries, under Settings,
   Updates: **Hold where they are**, or **Install 1.2.3, then stay**,
   offered once a machine of the kind
-  runs or staged 1.2.3. Each machine of the kind installs it once its own
+  runs or staged 1.2.3, or the kind's channel has it as its newest. Each machine of the kind installs it once its own
   channel offers it, so moving every server to a release is one setting and
   one Publish.
 - **Release** in a machine's settings: **Hold where it is**, or
@@ -759,7 +775,12 @@ is fresh.
 
 A server's or relay's page charts it over 24 hours or 7 days: the share of
 readings through each path, the latency through each, a server's upstream
-lines, and a relay's legs, with a gap where a leg was down. Latencies show
+lines, and a relay's legs, with a gap where a leg was down; and, where its
+facts carry them, the devices on a relay's list for each group, the devices
+connected to it (the `device-addresses` profile) and the bytes they moved
+(`device-traffic`). The Overview's trends are every canary's readings of
+every path as one: the share through and the median latency over the last
+24 hours or 7 days, against the period before. Latencies show
 by median, p90 or max, so a few slow requests stand out; **Table** shows the
 numbers. The paths show as one canary read them: where two or more watch the
 machine, pick which, as a canary near it and one far away read different
@@ -852,6 +873,8 @@ Dropping it turns alerts off.
   passphrase, or the kit decrypted
   (`age -d -i <identity> dotdash-manager-recovery-kit.age`) and a new
   passphrase.
+- **Each snapshot** says why it was taken: after a publish, after
+  auto-apply, daily, or by hand.
 - **Verify**, on the Snapshots card, reads the newest snapshot back from the
   bucket and from the mirror and opens it as Restore would, with the master
   key the unlocked manager holds: a copy that went up is then known to
@@ -890,7 +913,24 @@ settings as on or off. Machines and groups go by pseudonym (`server-1`,
 `relay-2`, `group-1`), alike from one report to the next, and every field is
 on an allowlist: no address, domain, key, id, URL or credential goes in, and
 a problem a machine wrote is only said to be there. You see exactly what
-saves, as Markdown or JSON.
+saves, as Markdown or JSON, and which machine each pseudonym is: that table
+is for you, and never goes in the file.
+
+## Activity
+
+The Overview's activity is what happened to the network, newest first, each
+with when, how it went and the machines it names: every publish, auto-apply
+and renewal with how many machines applied it, each snapshot and where it
+went, each Verify, each machine renamed, and each check going from pass to
+a warning or a fail, and back. It keeps the last 500, of 30 days at most, in
+the sealed store. A machine renamed since a line is named by its name now.
+
+## The slow line
+
+**Slow path above**, under Settings, General, is the latency in milliseconds
+above which the manager's pages call a path slow, in every table and chart:
+300 by default, from 50 to 5000. It is the manager's own, saves at once, and
+is never published to a machine.
 
 ## Locking
 

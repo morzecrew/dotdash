@@ -248,3 +248,35 @@ def test_a_machines_history_goes_on_across_renames_as_target_and_as_canary(tmp_p
         assert series(machine="edge")["fresh"] == (1, 0) and series(machine="edge2")["fresh"] == (2, 2)
         assert c.get("/api/history", params={"machine": "edge"}).json()["renames"] == []
         assert c.get("/api/history", params={"machine": "edge2"}).json()["renames"] == renames, "its markers stay"
+
+
+def test_the_fleets_trends_are_every_canarys_path_readings_as_one_with_the_period_before(tmp_path):
+    from dotdash_manager.app.views import history_name
+
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        end = int(time.time())
+        cut = -(-end // HOUR) * HOUR - DAY
+        h = c.app.state.vault.history
+        c.portal.call(h.append, end - 600, {
+            "canary/r1@a/c1/path/reality": 1, "canary/r1@a/c1/path/xhttp": 1, "canary/a1@a/c2/path/reality": 1,
+            "canary/r1@a/c1/ms/reality": 40, "canary/r1@a/c1/ms/xhttp": 50, "canary/a1@a/c2/ms/reality": 60,
+            # A CDN, an upstream and a row are no path.
+            "canary/r1@a/c1/cdn/cdn.example.net": 0, "upstream/a1/upstream-0": 0, "row/a1/fresh": 0})
+        c.portal.call(h.append, cut - 2 * HOUR, {"canary/r1@a/c1/path/reality": 0, "canary/r1@b/c1/path/reality": 1,
+                                                 "canary/r1@b/c1/ms/reality": 100})
+        c.portal.call(h.append, cut - DAY - HOUR, {"canary/r1@a/c1/path/reality": 0})
+        got = c.get("/api/history/fleet").json()
+        week = c.get("/api/history/fleet", params={"span": 7 * DAY}).json()
+        assert c.get("/api/history/fleet", params={"span": 31 * DAY}).status_code == 422
+    assert (got["span"], got["step"], got["start"]) == (DAY, HOUR, cut)
+    assert [(p["n"], p["mean"]) for p in got["success"]] == [(3, 1.0)] and len(got["latency"]) == 1
+    assert got["now"]["readings"] == 3 and got["now"]["success"] == 1.0
+    assert got["now"]["latency_ms"] == pytest.approx(50, rel=0.05)
+    assert got["before"] == {"readings": 2, "success": 0.5, "latency_ms": pytest.approx(100, rel=0.05)}, \
+        "a day before it, not two"
+    assert week["step"] == 7 * HOUR and week["now"]["readings"] == 6 and week["before"]["readings"] == 0
+    # A server's or relay's devices and traffic, on its page.
+    name = history_name("r1", group="a")
+    assert [name(k) for k in ("devices/r1/a", "devices/r1/b", "connected/r1", "traffic/r1", "traffic/r2")] == \
+        ["devices/a", None, "connected", "traffic", None]

@@ -441,3 +441,31 @@ def test_a_relay_syncs_through_its_tunnel_only_while_a_group_carries_it():
     assert tunnel_state(net, "r1") == "waits"
     net.observed.facts["r1"] = Kept(id="inst_1", at=0, facts={"groups": {"g": {"state": "live"}}})
     assert tunnel_state(net, "r1") == "on"
+
+
+def test_each_machines_update_ticket_shows_on_it_until_the_manager_forgets_it():
+    from dotdash_manager.app import views
+    from test_views import network
+
+    now = [0.0]
+    t = Tickets(clock=lambda: now[0])
+    v = {"version": "0.26.0"}
+    t.issue("a", "install", "server", "SCRIPT", {})
+    token, _ = t.issue("a", "update", "server", "SCRIPT", v)
+    assert t.updates() == {"a": ("pending", "0.26.0", ref(token))}, "an install is no update"
+    t.script(token, "x")
+    assert t.updates()["a"][0] == "running"
+    by = {m.name: m for m in views.machines(network(), updates=t.updates())}
+    assert by["a"].update == views.UpdateTicket(state="running", version="0.26.0", ref=ref(token))
+    assert by["r1"].update is None
+    t.end(t.result(token, "x"), True, "a: updated to 0.26.0")
+    now[0] += 1
+    other, _ = t.issue("r1", "update", "relay", "SCRIPT", {"version": "0.26.1"})
+    assert t.updates() == {"a": ("done", "0.26.0", ref(token)), "r1": ("pending", "0.26.1", ref(other))}
+    now[0] += 1
+    t.cancel(ref(t.issue("a", "update", "server", "SCRIPT", v)[0]))
+    assert "a" not in t.updates(), "the newest cancelled: nothing under way"
+    now[0] += TTL + 1
+    assert t.updates()["r1"][0] == "expired"
+    now[0] += RUN
+    assert t.updates() == {}

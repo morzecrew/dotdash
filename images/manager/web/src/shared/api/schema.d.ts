@@ -510,6 +510,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/history/fleet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fleet History
+         * @description Every canary's path readings across the network over the last span
+         *     seconds, by a step of a whole hour or more (about 24 of them), and the
+         *     span before it, for the delta: what the Overview's trends draw.
+         */
+        get: operations["get_fleet_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Activity
+         * @description The activity log, newest first: deployments, snapshots and Verifies,
+         *     renames and checks changing state, of the last 30 days (app.activity).
+         */
+        get: operations["get_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topology": {
         parameters: {
             query?: never;
@@ -538,7 +581,8 @@ export interface paths {
         get: operations["get_network"];
         /**
          * Put Network
-         * @description The shared settings to the draft; auto_apply, valid_days and observe_every at once.
+         * @description The shared settings to the draft; auto_apply, valid_days, observe_every
+         *     and slow_ms (unset keeps it) at once.
          */
         put: operations["put_network"];
         post?: never;
@@ -1256,6 +1300,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Activity
+         * @description One line of the activity log (app.activity): when, what happened, the
+         *     word for which (a deployment's cause, a snapshot's reason, a check's key,
+         *     a renamed machine's old name), how it went, a short text and the machines
+         *     it names.
+         */
+        Activity: {
+            /** At */
+            at: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deployment" | "snapshot" | "verify" | "rename" | "check";
+            /** What */
+            what?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ok" | "warning" | "failed" | "pending";
+            /** Said */
+            said: string;
+            /**
+             * Machines
+             * @default []
+             */
+            machines?: string[];
+        };
         /** Alerts */
         Alerts: {
             /** Chat */
@@ -1341,6 +1415,10 @@ export interface components {
             name: string;
             /** Size */
             size: number;
+            /** At */
+            at?: number | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** BackupsView */
         BackupsView: {
@@ -1423,6 +1501,25 @@ export interface components {
             summary: string;
             /** Reason */
             reason?: string | null;
+        };
+        /** Channel */
+        Channel: {
+            /** Channel */
+            channel: string;
+            /**
+             * State
+             * @default unknown
+             * @enum {string}
+             */
+            state?: "ok" | "stale" | "unknown";
+            newest?: components["schemas"]["ReleaseInfo"] | null;
+            /** Read At */
+            read_at?: number | null;
+            /**
+             * Why
+             * @default not read yet
+             */
+            why?: string | null;
         };
         /** Check */
         Check: {
@@ -1584,6 +1681,10 @@ export interface components {
             };
             /** Markdown */
             markdown: string;
+            /** Aliases */
+            aliases: {
+                [key: string]: string;
+            };
         };
         /** Dismiss */
         Dismiss: {
@@ -1633,6 +1734,41 @@ export interface components {
             totp: boolean;
             /** Recovery Codes */
             recovery_codes: number;
+        };
+        /**
+         * FleetHistory
+         * @description Every canary's readings of every path, as one: span seconds to end,
+         *     by step, and the period before it, for the delta.
+         */
+        FleetHistory: {
+            /** Span */
+            span: number;
+            /** Step */
+            step: number;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Success */
+            success: components["schemas"]["HistoryPoint"][];
+            /** Latency */
+            latency: components["schemas"]["HistoryPoint"][];
+            now: components["schemas"]["FleetPeriod"];
+            before: components["schemas"]["FleetPeriod"];
+        };
+        /**
+         * FleetPeriod
+         * @description A period across the whole network: its path readings, the share of
+         *     them through, and the median latency of those through, in ms (the
+         *     median of its steps' medians, by their readings: near the readings').
+         */
+        FleetPeriod: {
+            /** Readings */
+            readings: number;
+            /** Success */
+            success?: number | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
         };
         /** GroupEdit */
         GroupEdit: {
@@ -1862,6 +1998,9 @@ export interface components {
             release?: string | null;
             /** Staged */
             staged?: string | null;
+            /** Staged Rollback Safe */
+            staged_rollback_safe?: boolean | null;
+            update?: components["schemas"]["UpdateTicket"] | null;
             /** Morzer */
             morzer?: string | null;
             /** Seen */
@@ -2024,6 +2163,8 @@ export interface components {
              * @default 60
              */
             observe_every?: number;
+            /** Slow Ms */
+            slow_ms?: number | null;
         };
         /** NetworkView */
         NetworkView: {
@@ -2064,6 +2205,18 @@ export interface components {
              * @default 60
              */
             observe_every?: number;
+            /**
+             * Slow Ms
+             * @default 300
+             */
+            slow_ms?: number;
+            /**
+             * Channels
+             * @default {}
+             */
+            channels?: {
+                [key: string]: components["schemas"]["Channel"];
+            };
             /**
              * Offered
              * @default {}
@@ -2456,6 +2609,17 @@ export interface components {
              */
             via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
         };
+        /** ReleaseInfo */
+        ReleaseInfo: {
+            /** Version */
+            version: string;
+            /** Released At */
+            released_at?: number | null;
+            /** Rollback Safe */
+            rollback_safe: boolean;
+            /** Unattended */
+            unattended: boolean;
+        };
         /**
          * ReleaseSeen
          * @description What became of the release the applied document named, or of its
@@ -2506,6 +2670,9 @@ export interface components {
             release?: string | null;
             /** Staged */
             staged?: string | null;
+            /** Staged Rollback Safe */
+            staged_rollback_safe?: boolean | null;
+            update?: components["schemas"]["UpdateTicket"] | null;
             /** Morzer */
             morzer?: string | null;
             /** Seen */
@@ -2920,6 +3087,23 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /**
+         * UpdateTicket
+         * @description Its newest update ticket (app.tickets), while the manager keeps it:
+         *     pending (its script not fetched yet), running, done, failed or expired,
+         *     the release it installs, and its ref for GET /api/tickets/{ref}.
+         */
+        UpdateTicket: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "done" | "failed" | "expired";
+            /** Version */
+            version: string;
+            /** Ref */
+            ref: string;
         };
         /**
          * Upstream
@@ -3825,6 +4009,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fleet_history: {
+        parameters: {
+            query?: {
+                span?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"][];
                 };
             };
         };

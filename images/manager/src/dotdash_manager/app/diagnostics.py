@@ -34,6 +34,16 @@ def pseudonyms(machines: list[MachineView], groups: list[str]) -> dict[str, str]
     return out
 
 
+def groups_of(net: Aggregate) -> list[str]:
+    return sorted({g.name for g in net.live.roster.group} | {g.name for g in net.draft.roster.group})
+
+
+def aliases(net: Aggregate, machines: list[MachineView]) -> dict[str, str]:
+    """Each machine's and group's pseudonym in the report, by its real name:
+    the operator's preview shows it beside the report, never in it."""
+    return pseudonyms(machines, groups_of(net))
+
+
 def _age(now: int, at: int | None) -> int | None:
     return now - at if at is not None else None
 
@@ -71,7 +81,7 @@ def machine(m: MachineView, alias: dict[str, str], now: int) -> dict:
 
 def report(net: Aggregate, machines: list[MachineView], checks: list[Check], version: str, origin: str | None,
            now: int) -> dict:
-    groups = sorted({g.name for g in net.live.roster.group} | {g.name for g in net.draft.roster.group})
+    groups = groups_of(net)
     alias = pseudonyms(machines, groups)
     s, r, o = net.settings, net.live.roster, net.observed
     return {

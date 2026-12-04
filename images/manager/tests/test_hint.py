@@ -114,10 +114,13 @@ def test_a_round_that_sent_a_document_changes_the_hint_and_one_that_sent_none_do
     async def nudge():
         nudged.append(1)
 
+    async def watch():
+        pass
+
     for sent in (True, False, None):
         async def _observe(sent=sent):
             return sent
-        o._observe, o.nudge = _observe, nudge
+        o._observe, o.nudge, o.watch = _observe, nudge, watch
         asyncio.run(o.observe())
     assert nudged == [1]
 

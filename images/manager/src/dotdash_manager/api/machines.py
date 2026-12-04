@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from .. import Refused
 from ..app import draft, tickets, views
 from .auth import client, origin_of, require_recent_auth
-from .network import edit, network_of
+from .network import edit, machine_views, network_of
 
 router = APIRouter(prefix="/api")
 recent = [Depends(require_recent_auth)]
@@ -48,7 +48,7 @@ class MachineEdit(BaseModel):
 
 
 def machine(request: Request, name: str) -> views.MachineView:
-    return next(m for m in views.machines(network_of(request)) if m.name == name)
+    return next(m for m in machine_views(request) if m.name == name)
 
 
 @router.post("/machines", status_code=201)

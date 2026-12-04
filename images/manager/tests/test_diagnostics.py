@@ -53,3 +53,14 @@ def test_pseudonyms_are_stable_by_kind_then_name():
     first = diagnostics.pseudonyms(views.machines(net), ["a"])
     assert first == {"a1": "server-1", "r1": "relay-1", "r2": "relay-2", "c1": "canary-1", "a": "group-1"}
     assert diagnostics.pseudonyms(list(reversed(views.machines(net))), ["a"]) == first
+
+
+def test_the_route_gives_the_pseudonyms_beside_the_report_never_in_it(tmp_path):
+    from test_api import signed_up, started
+
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.app.state.vault.network = healthy()
+        got = c.get("/api/diagnostics").json()
+    assert got["aliases"] == {"a1": "server-1", "r1": "relay-1", "r2": "relay-2", "c1": "canary-1", "a": "group-1"}
+    assert "aliases" not in got["report"] and not {"a1", "r1", "r2", "c1"} & set(strings(got["report"]))

@@ -447,3 +447,27 @@ def test_a_burnt_relay_renamed_stays_burnt_and_only_its_canarys_line_changes(tmp
         assert net.observed.former_at == {"r1": NOW + 3 * 3600 + 120}
         assert v.network.observed.health["edge"]["fails"] == 3
     asyncio.run(main())
+
+
+def test_devices_and_their_traffic_are_kept_in_the_history_round_by_round(tmp_path):
+    async def main():
+        v = await unlocked(tmp_path, network())
+        f = facts(v.network)
+        f["r1"]["groups"] = {"a": {"state": "live", "servers": {"a1.example.net": True}, "devices": 4}}
+        f["r1"]["addresses"] = {"at": NOW, "devices": {"phone": 1, "pad": 2, "relay-r2": 1}}
+        f["a1"]["traffic"] = {"started": NOW - 3600, "devices": {"phone": 1000, "relay-r1": 500}}
+        mz = Fake(f)
+        await Observer(v, mz, lambda: NOW).observe()
+        mz.facts = {**f, "a1": {**f["a1"], "traffic": {"started": NOW - 3600,
+                                                       "devices": {"phone": 1500, "relay-r1": 700, "pad": 10}}}}
+        await Observer(v, mz, lambda: NOW + 60).observe()
+        # Xray restarted: its counters from zero.
+        mz.facts = {**f, "a1": {**f["a1"], "traffic": {"started": NOW + 100, "devices": {"phone": 30}}}}
+        await Observer(v, mz, lambda: NOW + 120).observe()
+        got = await v.history.series(lambda k: k if k.split("/")[0] in ("devices", "connected", "traffic") else None,
+                                     NOW, NOW + 180, 60)
+        assert {k: [b.mean for b in bs] for k, bs in got.items()} == {
+            "devices/r1/a": [4] * 3, "connected/r1": [2] * 3,
+            # The first read starts the counters: nothing before them to tell.
+            "traffic/a1": [710, 30]}
+    asyncio.run(main())

@@ -135,6 +135,7 @@ def test_a_snapshot_is_kept_here_and_in_the_bucket_the_newest_of_each(tmp_path, 
     assert b.due(now[0])
     for _ in range(3):
         now[0] += 60
+        sealed = v.sealed.read_bytes()
         asyncio.run(b.snapshot("asked"))
     names = [f.name for f in b.files()]
     assert names == ["snapshot-20270115T080300Z.json", "snapshot-20270115T080200Z.json"]
@@ -142,7 +143,9 @@ def test_a_snapshot_is_kept_here_and_in_the_bucket_the_newest_of_each(tmp_path, 
     assert b.local.said == f"kept {names[0]}; no recovery kit in it: none is set up"
     assert b.bucket.said == f"kept {names[0]} in the bucket" and not b.due(now[0])
     snap = Snapshot.model_validate_json(b.files()[0].read_text())
-    assert base64.b64decode(snap.key) == v.key.read_bytes() and base64.b64decode(snap.network) == v.sealed.read_bytes()
+    # As they were on disk, before its line in the activity log was kept.
+    assert base64.b64decode(snap.key) == v.key.read_bytes() and base64.b64decode(snap.network) == sealed
+    assert [(a.kind, a.what, a.outcome) for a in v.network.observed.activity] == [("snapshot", "asked", "ok")] * 3
     text = b.files()[0].read_text()
     assert "RWsecret" not in text and "file://" not in text, "nothing readable without the passphrase"
 
@@ -258,6 +261,13 @@ def restore(path, passphrase: str, snap: Snapshot) -> Vault:
     return asyncio.run(main())
 
 
+def before_its_line(net: Aggregate) -> Aggregate:
+    """The network a snapshot holds: as it was before the snapshot's line in the activity log."""
+    out = net.model_copy(deep=True)
+    out.observed.activity = out.observed.activity[:-1]
+    return out
+
+
 def test_a_snapshot_restores_with_its_passphrase_and_nothing_else(tmp_path):
     (tmp_path / "a").mkdir()
     v = setup_vault(tmp_path / "a", network("file:///t"))
@@ -273,7 +283,7 @@ def test_a_snapshot_restores_with_its_passphrase_and_nothing_else(tmp_path):
         restore(tmp_path / "b", PASS, snap.model_copy(update={"key": "not base64!"}))
     assert e.value.code == "manager.snapshot"
     back = restore(tmp_path / "b", PASS, snap)
-    assert back.state == "unlocked" and back.network == v.network
+    assert back.state == "unlocked" and back.network == before_its_line(v.network)
     with pytest.raises(CoreException) as e:
         restore(tmp_path / "b", PASS, snap)
     assert e.value.code == "manager.set_up", "a set-up manager restores nothing over itself"
@@ -307,7 +317,7 @@ def test_a_recovery_kit_opens_with_its_identity_alone_and_restores(tmp_path):
     # Every snapshot carries one, of the network as it was then.
     asyncio.run(b.snapshot("daily"))
     inside = Snapshot.model_validate_json(b.files()[0].read_text()).kit
-    assert opened(inside) == v.network.dump()
+    assert opened(inside) == before_its_line(v.network).dump()
 
     async def from_kit():
         kms = LockableKeyManagement()
@@ -315,7 +325,7 @@ def test_a_recovery_kit_opens_with_its_identity_alone_and_restores(tmp_path):
         await w.setup(w.code, "a brand new passphrase", keyring(kms), load(opened(kit)))
         return w
     (tmp_path / "b").mkdir()
-    assert asyncio.run(from_kit()).network == v.network
+    assert asyncio.run(from_kit()).network == before_its_line(v.network)
     with pytest.raises(CoreException) as e:
         load({"draft": {"roster": {"group": [{"name": "Not A Name"}]}}})
     assert e.value.code == "manager.snapshot"
