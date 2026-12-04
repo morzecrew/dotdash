@@ -3802,12 +3802,12 @@ has left. Under 14, the manager warns: renewal has been failing. Once it runs
 out, XHTTP on the site, Hysteria2 and the CDN links stop while REALITY keeps
 working, and canaries take those paths off as if they were blocked.</p>
 <h2 id="exits">Exits<a class="headerlink" href="#exits" title="Permanent link">&para;</a></h2>
-<p>With subscriptions on, Topology shows each server's upstream exit, its
-country's flag and IPv4, and beside it the exit's risk score, 0 to 100, as
-the server last <a href="../server/operations/#the-exits-score">asked for it through its upstream</a>:
-green to 25, amber to 50, red above. Its tooltip names the network's type
-and whether the exit is listed as a proxy, a VPN or hosting. The manager
-asks no such service itself; it reads the servers' facts.</p>
+<p>With subscriptions on, a server's panel on Topology shows its upstream
+exit's IPv4 and the exit's risk score, 0 to 100, as the server last
+<a href="../server/operations/#the-exits-score">asked for it through its upstream</a>:
+plain to 25, amber above, red above 50. Its tooltip names the network's
+type and whether the exit is listed as a proxy, a VPN or hosting. The
+manager asks no such service itself; it reads the servers' facts.</p>
 <p>A server's page shows each of its
 <a href="../server/upstreams/#order-and-modes">upstreams lines</a> by its tag, up with
 its last probe's time or down, and Topology how many of them are up. A
@@ -3952,6 +3952,14 @@ snapshots and their last Verify, and asks nothing of any machine.</p>
   <code>allow</code> isn't visible to it, so that one says unknown), the recovery codes
   left, and alerts.</li>
 </ul>
+<p>The page's tabs are <strong>Needs attention</strong>, worst first, <strong>Dismissed</strong> and
+<strong>Passing</strong>; with nothing to look at and nothing dismissed, it says so and
+keeps the passing list behind one line. A warning or an unknown you have
+looked into can be dismissed, for every operator: until it changes, until
+the next release of the manager, or for a week. Whichever you pick, it comes
+back as soon as it says anything else (its state, its words or the machines
+it names), and a check that passes drops its dismissal. <strong>Restore</strong> shows it
+again at once. A fail can't be dismissed: it stays until it passes.</p>
 <p><strong>Diagnostics</strong>, on the same page, makes one support snapshot to attach to
 an issue or hand to someone helping: versions, sync and document state,
 backups, canary paths, the checks, recent deployments, and the manager's
