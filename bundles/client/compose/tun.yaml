@@ -39,6 +39,8 @@ services:
         bind: {create_host_path: false}
 
   # The base files' killswitch service (compose.yaml), running the rules
-  # rather than taking them out.
+  # rather than taking them out, and inbound_ports' with them.
   killswitch:
     command: ["run"]
+    environment:
+      INBOUND_PORTS: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}

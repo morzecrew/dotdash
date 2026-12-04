@@ -4,8 +4,11 @@
 # gateway; a start with no links gets its subscription; DNS to a LAN
 # resolver lands in Xray's DNS, the machine's and a container's; with dotdash
 # gone, with Xray itself gone, and with the kill switch stopped too, nothing
-# gets out directly instead, DNS included; and back on the base files, the
-# machine's own routes and DNS are as before.
+# gets out directly instead, DNS included; with inbound_ports, a service the
+# router forwards answers a peer off the machine's networks, Xray down too,
+# and nothing else gets out that way; and back on the base files, the
+# machine's own routes and DNS are as before, and nothing of inbound_ports is
+# left.
 #
 # TUN binds Xray's own sockets to the main interface, so this stand-in sits on
 # the rig's own network, reached over eth0, with a subscription of its link
@@ -50,6 +53,7 @@ through() { # <tries>: poll, 2 s apart, for a plain request reaching tun-target.
 }
 routes() { # what decides where a plain request goes, for a failure's message
   { echo "--- ip rule"; ip rule; echo "--- ip route"; ip route; echo "--- ip -6 route"; ip -6 route
+    echo "--- table 9005"; ip route show table 9005 2>&1
     echo "--- nft"; sudo docker exec "$(service_container killswitch)" nft list ruleset 2>&1 || true
     echo "--- resolv.conf"; cat /etc/resolv.conf; echo "--- tun-target.test"; getent hosts tun-target.test || true; } >&2
 }
@@ -253,9 +257,138 @@ sleep 2
 [ "$(ip rule show pref 9001 | grep -c .)" = 1 ] || { routes; die "the kill switch's start added its rules twice"; }
 through 15 || { routes; die "with the kill switch and Xray back, a plain request did not go through TUN and dotdash"; }
 
+# inbound_ports: a service on this machine that its router forwards, reached
+# from off the machine's networks. The router, a network namespace behind a
+# veth, takes the machine's default route for the test, as a home router
+# holds it, and forwards its port 2222 to this machine's 8022 and 2223 to
+# 8023, for a peer behind it on 203.0.113.0/24, a network the machine is not
+# on. A service on 8022 and 8023 sends a banner and echoes a line. 8022 is
+# listed: its replies leave by the router; 8023's go into TUN as before and
+# never reach the peer. A strict rp_filter fails doctor until src_valid_mark
+# is on; then, with Xray stopped too and tcp_fwmark_accept on, the peer still
+# gets its answers, and nothing this machine opens gets out, from port 8022
+# or any other. The value goes in while eth0 still holds the default route,
+# loose as systemd sets it, so the change's health checks see the machine as
+# it was.
+inbound=/rig/client/tun/inbound.py
+sudo tee "${inbound}" >/dev/null <<'EOF'
+import socket, sys, threading
+def serve(port):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    s.bind(("0.0.0.0", port))
+    s.listen(8)
+    while True:
+        c = s.accept()[0]
+        threading.Thread(target=talk, args=(c, port), daemon=True).start()
+def talk(c, port):
+    with c:
+        c.sendall(b"banner %d\n" % port)
+        c.sendall(c.recv(64))
+if sys.argv[1] == "serve":  # serve <port...>
+    for port in sys.argv[2:]:
+        threading.Thread(target=serve, args=(int(port),)).start()
+else:  # talk <host> <port> [<local port>]: the banner and the echo
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    if len(sys.argv) > 4:
+        s.bind(("0.0.0.0", int(sys.argv[4])))
+    s.settimeout(5)
+    s.connect((sys.argv[2], int(sys.argv[3])))
+    f = s.makefile("rb")
+    banner = f.readline()
+    s.sendall(b"echo\n")
+    print(banner.decode().strip(), f.readline().decode().strip())
+EOF
+talk() { # <netns, or - for this machine> <host> <port> [<local port>]: what the service there answers, or nothing
+  local ns=$1
+  shift
+  if [ "${ns}" = - ]; then
+    sudo python3 "${inbound}" talk "$@" 2>/dev/null || true
+  else
+    sudo ip netns exec "${ns}" python3 "${inbound}" talk "$@" 2>/dev/null || true
+  fi
+}
+sysctls=$(sysctl net.ipv4.conf.all.rp_filter net.ipv4.conf.eth0.rp_filter net.ipv4.tcp_fwmark_accept | tr -d ' ')
+sudo sysctl -qw net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.eth0.rp_filter=2
+sudo morzer config set inbound_ports=8022 >/dev/null || die "inbound_ports=8022 was refused"
+sudo ip netns add inbwan
+sudo ip netns add inbpeer
+sudo ip link add wan0 type veth peer name wanlan
+sudo ip link set wanlan netns inbwan
+sudo ip addr add 10.97.0.2/24 dev wan0 && sudo ip link set wan0 up
+sudo sysctl -qw net.ipv4.conf.wan0.rp_filter=2
+sudo ip netns exec inbwan sh -c 'ip link set lo up && ip addr add 10.97.0.1/24 dev wanlan && ip link set wanlan up
+  ip link add wanext type veth peer name peerif && ip link set peerif netns inbpeer
+  ip addr add 203.0.113.1/24 dev wanext && ip link set wanext up && sysctl -qw net.ipv4.ip_forward=1
+  iptables -t nat -A PREROUTING -p tcp --dport 2222 -j DNAT --to-destination 10.97.0.2:8022
+  iptables -t nat -A PREROUTING -p tcp --dport 2223 -j DNAT --to-destination 10.97.0.2:8023'
+sudo ip netns exec inbpeer sh -c 'ip link set lo up && ip addr add 203.0.113.10/24 dev peerif && ip link set peerif up
+  ip route add default via 203.0.113.1'
+sudo python3 "${inbound}" serve 8022 8023 >/dev/null 2>&1 &
+sudo ip netns exec inbpeer python3 "${inbound}" serve 9000 >/dev/null 2>&1 &
+default=$(ip -4 route show default)
+sudo ip route del default
+sudo ip route add default via 10.97.0.1 dev wan0
+uplinks() { # what nft marks connections in on, by the kill switch's nft
+  sudo docker exec "$(service_container killswitch)" nft list set ip dotdash_inbound uplinks 2>&1 || true
+}
+# The kill switch's nft table follows last, and TUN stays up.
+for _ in $(seq 15); do grep -q '"wan0"' <<<"$(uplinks)" && ip -o link show Meta >/dev/null 2>&1 && break; sleep 1; done
+grep -q '"wan0"' <<<"$(uplinks)" || { routes; die "inbound_ports' nft table did not follow the default route to the router: $(uplinks)"; }
+ip route show table 9005 | grep -q '^default via 10.97.0.1 dev wan0' \
+  || { routes; die "inbound_ports' table 9005 did not follow the default route to the router"; }
+ip -o link show Meta >/dev/null 2>&1 || die "with the router holding the default route, the TUN interface went"
+[ "$(talk inbwan 10.97.0.2 8022)" = "banner 8022 echo" ] \
+  || { routes; die "with inbound_ports, the router itself, on the machine's network, got no answer from 8022"; }
+got=$(talk inbpeer 203.0.113.1 2222)
+[ "${got}" = "banner 8022 echo" ] \
+  || { routes; die "with inbound_ports=8022, a peer off the machine's networks got no answer through the router: ${got:-nothing}"; }
+got=$(talk inbpeer 203.0.113.1 2223)
+[ -z "${got}" ] || { routes; die "port 8023 is not in inbound_ports, but the peer got its answer: ${got}"; }
+
+sudo sysctl -qw net.ipv4.conf.wan0.rp_filter=1
+out=$(sudo morzer doctor 2>&1) && die "doctor passes with a strict rp_filter on the router's interface"
+tr -s '[:space:]' ' ' <<<"${out}" | grep -qF 'net.ipv4.conf.wan0.src_valid_mark=1' \
+  || die "doctor failed, but not naming src_valid_mark for a strict rp_filter: ${out}"
+sudo sysctl -qw net.ipv4.conf.wan0.src_valid_mark=1
+out=$(sudo morzer doctor 2>&1) || true
+tr -s '[:space:]' ' ' <<<"${out}" | grep -qF 'rp_filter is strict' && die "doctor still names a strict rp_filter with src_valid_mark on: ${out}"
+got=$(talk inbpeer 203.0.113.1 2222)
+[ "${got}" = "banner 8022 echo" ] \
+  || { routes; die "with a strict rp_filter and src_valid_mark, the peer got no answer: ${got:-nothing}"; }
+
+sudo sysctl -qw net.ipv4.tcp_fwmark_accept=1
+client=$(service_container xray)
+sudo docker stop "${client}" >/dev/null
+ip -o link show Meta >/dev/null 2>&1 && die "with Xray stopped, its TUN interface is still there"
+got=$(talk inbpeer 203.0.113.1 2222)
+[ "${got}" = "banner 8022 echo" ] || { routes; die "with Xray gone, the peer got no answer from 8022: ${got:-nothing}"; }
+got=$(talk - 203.0.113.10 9000)
+[ -z "${got}" ] || { routes; die "with Xray gone, this machine reached the peer directly: ${got}"; }
+got=$(talk - 203.0.113.10 9000 8022)
+[ -z "${got}" ] || { routes; die "with Xray gone, a connection this machine opened from port 8022 reached the peer directly: ${got}"; }
+
+sudo ip route del default
+# shellcheck disable=SC2086 # the route's words
+sudo ip route add ${default}
+sudo docker start "${client}" >/dev/null
+sudo pkill -f "${inbound} serve" || true
+sudo ip netns pids inbpeer | xargs -r sudo kill
+sudo ip netns del inbpeer
+sudo ip netns del inbwan
+sudo ip link del wan0 2>/dev/null || true
+# shellcheck disable=SC2086 # name=value pairs
+sudo sysctl -qw ${sysctls}
+through 15 || { routes; die "with inbound_ports, back on eth0's default route, a plain request did not go through TUN and dotdash"; }
+
 sudo morzer config unset installation.profile >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "back on the base files, the TUN interface is still there"
-ip rule | grep -qE '^(899[6-9]|900[0-2]):' && { routes; die "back on the base files, the kill switch's rules are still there"; }
+ip rule | grep -qE '^(899[4-9]|900[0-2]):' && { routes; die "back on the base files, the kill switch's rules are still there"; }
+[ -z "$(ip route show table 9005 2>/dev/null)" ] || { routes; die "back on the base files, inbound_ports' table 9005 is still there"; }
+tables=$(sudo docker exec "$(service_container killswitch)" nft list tables 2>&1)
+grep -q dotdash <<<"${tables}" && die "back on the base files, the kill switch's nft tables are still there: ${tables}"
+sudo morzer config unset inbound_ports >/dev/null
 direct || { routes; die "back on the base files, DNS does not reach the LAN resolver as before: $(leak)"; }
 printf 'http://%s:8088/sub' "${host}" | sudo morzer secret set subscription_url >/dev/null
 sudo morzer config unset probe_url >/dev/null
@@ -267,4 +400,4 @@ sudo ip netns pids dnslan | xargs -r sudo kill
 sudo ip netns del dnslan
 sudo ip link del dnsbr 2>/dev/null || true
 [ "$(plain https://www.gstatic.com/generate_204)" = 204 ] || die "back on the base files, the rig's own requests don't get out"
-echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, with Xray down too; back to the base files cleanly"
+echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, with Xray down too; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"
