@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A CDN in front of a relay goes by a name in the manager, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.
+- A CDN in front of a relay goes by a name everywhere the manager lists it, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.
 
 - The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
 
@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The chosen segment of a segmented control stands out, the collapsed sidebar has an expand button, a busy button's spinner replaces its icon, and a path a canary didn't try reads as a muted dash.
 
 ### Fixed
+
+- A request the manager never answers, as over a half-dead SSH tunnel, fails after 30 s for a page and 10 minutes for an action, saying so, and the page can try again. Before, it held its page or its button until a reload.
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.
 
