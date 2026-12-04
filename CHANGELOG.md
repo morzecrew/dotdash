@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A CDN in front of a relay goes by a name in the manager, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.
 
+### Fixed
+
+- The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.
+
 ## [0.27.0] - 2026-12-04
 
 ### Added
