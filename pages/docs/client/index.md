@@ -2,7 +2,7 @@
 
 The `dotdash-client` bundle (`ghcr.io/morzecrew/dotdash/client`) runs on a
 Linux machine on the client side: a home server, a Raspberry Pi, an office
-VM. It runs Xray from one device's subscription URL and sends traffic
+VM; or [on a Mac](mac.md), as a proxy port alone. It runs Xray from one device's subscription URL and sends traffic
 through dotdash, over whichever of that device's links answers fastest.
 
 ![Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it](../assets/diagrams/client.light.svg#only-light)
@@ -24,7 +24,8 @@ OpenFlux instead, to the same server.
 ## Install
 
 The machine needs Docker, sops, age and morzer
-([`bootstrap.sh`](../index.md#what-every-machine-needs)).
+([`bootstrap.sh`](../index.md#what-every-machine-needs)); a Mac,
+[what it needs](mac.md#what-the-mac-needs).
 
 1. **On the server**, with [subscriptions](../server/devices.md#subscriptions)
    on, add a device for this machine, a `<uuid> home` line in

@@ -12,7 +12,7 @@ one tag:
 | --- | --- | --- |
 | **[dotdash](server/index.md)** | a server outside the restricted network | Xray REALITY on 443 in front of a cover site; everything leaves through your upstream proxy |
 | **[dotdash-relay](relay/index.md)** | a machine inside the restricted network | carries phones, clients and canaries on to their own server group while only some addresses get through |
-| **[dotdash-client](client/index.md)** | a Linux machine on the client side | a proxy port, the whole machine, or a whole LAN through dotdash |
+| **[dotdash-client](client/index.md)** | a Linux machine or a Mac on the client side | a proxy port, the whole machine, or a whole LAN through dotdash |
 | **[dotdash-canary](canary/index.md)** | a machine inside the restricted network | connects as a device would, and alerts when it can't get through |
 | **[dotdash-manager](manager.md)** | your own machine, or a server or VM of yours | runs the network from a web UI: groups, devices, servers, relays and canaries |
 

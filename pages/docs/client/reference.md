@@ -24,8 +24,8 @@ with `sudo morzer config edit <name>`.
 | `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose connections from off the machine's networks, as its router forwards them, are answered the way they came, around TUN: replies alone, IPv4 ([a service the router forwards](tun.md#a-service-the-router-forwards)) |
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked directly, around dotdash, for dotdash's server names, the direct rules and the LAN's own names ([tun](tun.md)) |
 
-Profiles (`installation.profile`): `tun`, the [whole machine](tun.md);
-`openflux`, the [OpenFlux fallback](openflux.md).
+Profiles (`installation.profile`): `tun`, the [whole machine](tun.md),
+Linux-only; `openflux`, the [OpenFlux fallback](openflux.md).
 
 ## Secrets
 

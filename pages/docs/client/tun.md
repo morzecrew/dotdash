@@ -2,7 +2,8 @@
 
 The `tun` profile sends every connection on the machine through dotdash,
 with no proxy settings: its Docker containers' and IPv6 included. The proxy
-port and the [rules](rules.md) stay as they are.
+port and the [rules](rules.md) stay as they are. It is Linux-only: a
+[Mac](mac.md) refuses it, as TUN there would route Docker Desktop's VM.
 
 ```sh
 sudo morzer config set installation.profile=tun
