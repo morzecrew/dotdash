@@ -568,7 +568,7 @@ function Graph({topology, machines}: GraphProps) {
                         <Background
                             variant={BackgroundVariant.Dots}
                             gap={20}
-                            size={1.2}
+                            size={2}
                             color='rgb(var(--tp-ink) / 0.07)'
                             bgColor='var(--mz-bg-2)'
                         />
