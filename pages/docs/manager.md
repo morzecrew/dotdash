@@ -471,49 +471,64 @@ brings the rest.
 
 ## Devices
 
-Under Devices, each group with its servers, relays and devices: add a device
-to a group, move it, mark it a desktop (no CDN link), put it in pools, revoke
-it, or renew it, a new id for one whose link may have leaked. Each is in a
-device's menu, and moving, pools and revoking also for every device ticked in
-a group. Each goes to the draft and out with Publish. A device gets its id
-when it is added and keeps it from then on, moved to another group too, where
-it gets that group's links and subscription URL and its old ones stop
-working; one revoked and added again gets a new id, so new links. **Rename**
-keeps its id too, so its links and subscription URL: only its name on the
-servers changes, with Publish. Until then its row shows the new name, renamed,
-and what it was. A device moved stays one row too, moved, and says the group
-it leaves; one renamed as well says its old name beside it. Its old links
-keep working, and show under Links, until Publish.
+Devices has three tabs: **Devices**, **Pools** and **Groups**. The device
+table only reads: each device with its group, its pools and where its links
+stand (live, kept, after Publish, new links at Publish, stop at Publish).
+Every change is a dialog, from the row's menu: **Show links…**,
+**Settings…** (its group, its pools and whether it is a desktop, so no CDN
+link), **Rename…**, **Move to group…**, **Pools…**, **Renew link…** (a new
+id for one whose link may have leaked) and **Revoke…**. Tick devices to move,
+pool or revoke them together from the bar that shows under the table; Esc
+clears the selection. **Add device** asks for its name, checked as you type,
+its group, its pools and Desktop. Each goes to the draft and out with
+Publish.
 
-A device being revoked stays listed until Publish, with **Keep**, which takes
-the revoke back in the draft: the device returns as live has it, with its id,
-so its links, its desktop and its pools (those the draft still has). The rest
-of the draft stays as it is, where **Discard** would drop every edit. Keep
-can't bring back a device whose revoke is published: add it again, with a new
-id and new links.
+A device gets its id when it is added and keeps it from then on, moved to
+another group too, where it gets that group's links and subscription URL and
+its old ones stop working; one revoked and added again gets a new id, so new
+links. **Rename** keeps its id too, so its links and subscription URL: only
+its name on the servers changes, with Publish. Until then its row shows the
+new name, renamed, and what it was. A device moved stays one row too, and
+says the group it is moving from; one renamed as well says its old name
+beside it. Its old links keep working, and show under its links, until
+Publish.
 
-**Links** ask for a fresh sign-in, then show the device's subscription URLs as
-its servers serve them, each with a QR code, and say so while the draft
-changes them: each server's of its group that applied the keys, one burnt or
-whose row says down last, then each own-site relay's. Every one serves the
-same subscription. A client machine gets them all, and tries each in turn. With subscriptions off, `client-config` on a server prints its
-links.
+A device being revoked moves under **Leaving at Publish** at the table's
+foot, with **Keep**, which takes the revoke back in the draft: the device
+returns as live has it, with its id, so its links, its desktop and its pools
+(those the draft still has). The rest of the draft stays as it is, where
+**Discard** would drop every edit. Keep can't bring back a device whose
+revoke is published: add it again, with a new id and new links. If the list
+was out of date (the revoke taken back elsewhere, or the device gone), Keep
+says so and the list shows the device as it is now.
 
-**Direct links** are the network's setting (Settings, General) unless a
-group sets its own, beside its name on Devices: so one group's devices may
-reach their servers straight while another's go through relays alone. A
-group whose setting the draft changes says so until Publish. A
-relay may likewise be **standby** in some of its groups and a regular relay
-in the rest (its settings, on Machines).
+**Show links…** asks for a fresh sign-in, then shows the device's
+subscription URLs in a dialog of their own, one per host it enters through,
+with the QR code of the one picked and a copy button on each; the URL itself
+is copied, never printed. It says so while the draft changes them: each
+server's of its group that applied the keys, one burnt or whose row says
+down last, then each own-site relay's. Every one serves the same
+subscription. A client machine gets them all, and tries each in turn. With
+subscriptions off, `client-config` on a server prints its links.
+
+**Groups** shows a card per server group: the relays that carry it, its
+devices and the servers it reaches, and its **Direct links**. Those are the
+network's setting (Settings, General) unless the group sets its own, with
+**Edit…** in the card's menu: so one group's devices may reach their servers
+straight while another's go through relays alone. A group whose setting the
+draft changes says so until Publish. A group with no device left can be
+removed from the same menu. A relay may likewise be **standby** in some of
+its groups and a regular relay in the rest (its settings, on Machines).
 
 **Pools** limit which relays and CDN hosts a device gets: a device in a pool
 gets its pools' and those in no pool, as the servers'
 [`pools`](server/devices.md#pools) takes them. Their members are picked, never
-typed: the devices, each relay's own host and the CDNs in front of it, which
-the manager knows from the relay's facts, so a relay shows there once its
-facts are read, and each server's CDN hosts. A pool also shows the relays held
-from it: [burnt for that pool](#burnt-for-a-pool) by the canaries speaking
-for it.
+typed, in the pool's dialog (**New pool**, or **Edit** on its card): the
+devices, each relay's own host and the CDNs in front of it, which the manager
+knows from the relay's facts, so a relay shows there once its facts are read,
+and each server's CDN hosts. A pool also shows the relays held from it:
+[burnt for that pool](#burnt-for-a-pool) by the canaries speaking for it.
+**In no pool** lists the devices in none and the hosts every device gets.
 
 ## Apply and Publish
 
@@ -523,18 +538,32 @@ was last published,
 and between publishes the manager renders from live alone, so an edit half
 made never goes out.
 
-**Apply** shows what Publish would send, machine by machine, against the last
-document each was sent. Nothing secret shows: keys as 8-character
+**Apply** first says whether Publish can go. When it can, one line: Ready,
+with what was checked (bucket, recovery kit, facts; hover each for its line)
+and the canary verdicts that go out with it. When it can't, **Before
+Publish** lists only what is still open, each with what clears it: set up the
+bucket and authority, make a recovery kit, or read the facts of a machine
+taken over that Publish waits for; Publish is off and says how many things it
+waits for.
+
+Below, Apply shows what Publish would send, machine by machine, against the
+last document each was sent; machines whose documents don't change fold into
+one line. Nothing secret shows: keys as 8-character
 fingerprints, `vless_clients` by device, `relays`, `servers` and `via` by
 relay or group, the rest as old → new. A device moved to another group is
 one line on each side: moved to the new group on its old group's servers,
-moved from the old group on its new group's. **Publish** asks for a fresh sign-in,
-sends exactly what Apply showed, and is refused when the draft or the facts
-moved since. Each machine pulls its document within its sync interval (2
+moved from the old group on its new group's. **Publish** asks once, in a
+dialog listing the machines it sends to and, for device owners, what to do
+once applied (new links to hand over, access ending, a name changing); then
+it asks for a fresh sign-in, sends exactly what Apply showed, and is refused
+when the draft or the facts moved since. Each machine pulls its document within its sync interval (2
 minutes as its ticket sets it, 5 for a canary, 15 on one joined before this
-release until Take over again) and applies it, or refuses it and says why. Apply then shows each machine waiting to pick its
-document up, and the manager reads their rows every 30 seconds until each says
-it applied or refused it, for 10 minutes at most. No document sets the
+release until Take over again) and applies it, or refuses it and says why.
+Apply then tracks the rollout on top: each machine waiting to pick its
+document up and how often it polls, a refusal first with its reason, and the
+time each applied (hover it for the document's serial). The manager reads
+their rows every 30 seconds until each says it applied or refused it, for 10
+minutes at most; the tracker folds once nothing waits, unless one refused. No document sets the
 interval: it stays the machine's own. On a machine, `sudo morzer sync now`
 fetches and applies its document at once.
 
@@ -556,12 +585,12 @@ first: your Publish of a revision, auto-apply, or a renewal. An auto-apply
 says what set it off, as far as its round tells: the canaries' verdicts that
 changed (a relay burnt or back, a path off or on, a spare standing in), a
 machine renamed, a machine's first document; else the names its documents
-change with the facts and rows read. Each machine's
-part shows the document's serial and what changed, as Apply showed it, then
-what its row said at the rounds after: **applied**, **refused** with the step
+change with the facts and rows read. Each entry opens to each machine's
+part: what changed, as Apply showed it, and what its row said at the rounds
+after (hover its time for the document's serial): **applied**, **refused** with the step
 and why, **superseded** when it applied a later document first, or still
-**sent**. A document in the bucket is not yet one a machine runs, so a
-machine left on sent is one to look at. The newest 100 are kept, in the
+**waiting**. A document in the bucket is not yet one a machine runs, so a
+machine left waiting is one to look at. The newest 100 are kept, in the
 sealed store, never a document itself.
 
 ## Sync hint

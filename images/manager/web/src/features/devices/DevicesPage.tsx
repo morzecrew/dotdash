@@ -1,99 +1,70 @@
-import {
-    Button,
-    Card,
-    Checkbox,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-    Empty,
-    EmptyActions,
-    EmptyDescription,
-    EmptyMedia,
-    EmptyTitle,
-    InfoTip,
-    Input,
-    Label,
-    PageHeader,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-    Tabs,
-    TabsList,
-    TabsTrigger,
-    toast,
-    ToggleGroup,
-    ToggleGroupItem,
-} from '@morze/ui'
-import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
+import {cn, DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
+import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {getRouteApi} from '@tanstack/react-router'
 import {
     ArrowRightLeft,
     Boxes,
     Check,
+    ChevronDown,
+    Ellipsis,
     Layers,
+    LogOut,
     Monitor,
-    MoreHorizontal,
     Pencil,
     Plus,
     QrCode,
     RefreshCw,
     Search,
+    SlidersHorizontal,
     Smartphone,
-    TextCursorInput,
     Trash2,
+    TriangleAlert,
     X,
 } from 'lucide-react'
-import {useId, useState} from 'react'
+import {Fragment, useEffect, useState, type ReactNode} from 'react'
 
-import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {machinesQuery} from '@/features/machines/api'
 import {draftChanged} from '@/features/network/api'
-import {errorText} from '@/shared/api/client'
+import {errorText, isCode} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
-import {StatusText, type StatusTone} from '@/shared/ui/status'
+import {Button} from '@/shared/ui/Button'
+import {Card} from '@/shared/ui/Card'
+import {EmptyState} from '@/shared/ui/EmptyState'
+import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
+import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {Tabs} from '@/shared/ui/Tabs'
+import {Hint, Tip} from '@/shared/ui/Tip'
+import {toast} from '@/shared/ui/Toast'
 
-import {
-    deviceLinks,
-    devicesQuery,
-    groupsQuery,
-    poolsQuery,
-    renameDevice,
-    type Device,
-    type Group,
-    type Links,
-} from './api'
+import {devicesQuery, groupsQuery, keepDevice, poolsQuery, type Device} from './api'
 import {AddDevice, AddGroup, DeviceAction, type Action} from './DeviceDialogs'
+import './devices.css'
 import {GroupsTab} from './GroupsTab'
-import {LinksDialog} from './LinksDialog'
 import {PoolsTab} from './PoolsTab'
-import {checkName} from './rename'
 
 const t = en.devices
 
 type Tab = 'devices' | 'pools' | 'groups'
-type DevicesSearch = {tab?: Exclude<Tab, 'devices'>}
+type DevicesSearch = {tab?: Exclude<Tab, 'devices'>; group?: string}
 
-/** The tab, in the URL so a link or Back lands on it; devices, the first, by default. */
+/** The tab and the group shown, in the URL so a link or Back lands on them; devices, the first, by default. */
 export function readSearch(s: Record<string, unknown>): DevicesSearch {
-    return {tab: s.tab === 'pools' || s.tab === 'groups' ? s.tab : undefined}
+    return {
+        tab: s.tab === 'pools' || s.tab === 'groups' ? s.tab : undefined,
+        group: typeof s.group === 'string' && s.group ? s.group : undefined,
+    }
 }
 
 const route = getRouteApi('/_app/devices')
 
-const STATE_TONE: Record<Device['state'], StatusTone> = {
-    live: 'ok',
-    added: 'info',
-    changed: 'info',
-    renewed: 'warn',
-    renamed: 'info',
-    moved: 'warn',
-    revoked: 'bad',
-}
+/** A status sentence's parts, joined by the kit's muted dot. */
+export const sentence = (parts: ReactNode[]) =>
+    parts.filter(Boolean).map((p, i) => (
+        <Fragment key={i}>
+            {i > 0 && <span className='k-sep'>·</span>}
+            {p}
+        </Fragment>
+    ))
 
 /** Devices, pools and server groups, a tab each: devices first, since they are what changes most. */
 export function DevicesPage() {
@@ -107,67 +78,55 @@ export function DevicesPage() {
     const kept = devices.filter((d) => d.state !== 'revoked')
     const drafted = devices.filter((d) => d.state !== 'live').length
     const pooled = new Set(Object.values(pools).flat())
-    const context = {groups, pools, devices}
+    const names = Object.keys(pools)
+
+    const status =
+        tab === 'pools'
+            ? sentence([
+                  en.pools.count(names.length),
+                  names.length > 0 && en.pools.inOne(kept.filter((d) => pooled.has(d.id)).length, kept.length),
+              ])
+            : tab === 'groups'
+              ? sentence([t.groupCount(groups.length), t.deviceCount(kept.length)])
+              : sentence([t.count(kept.length, groups.length), drafted > 0 && t.drafted(drafted)])
 
     return (
-        <div className='flex flex-col gap-5'>
-            <PageHeader
-                as='h1'
-                title={t.title}
-                description={
-                    tab === 'pools'
-                        ? en.pools.count(
-                              Object.keys(pools).length,
-                              kept.filter((d) => pooled.has(d.id)).length,
-                              kept.length,
-                          )
-                        : [t.count(kept.length, groups.length), drafted > 0 && t.drafted(drafted)]
-                              .filter(Boolean)
-                              .join(' · ')
-                }
-                actions={
-                    tab === 'devices' ? (
-                        groups.length > 0 && <AddDevice {...context} />
-                    ) : tab === 'pools' ? (
-                        <Button onClick={() => setEditing(null)}>
-                            <Plus />
+        <>
+            <div className='k-page-header'>
+                <div className='k-page-header__body'>
+                    <h1 className='k-page-header__title'>{t.title}</h1>
+                    <p className='k-page-header__status'>{status}</p>
+                </div>
+                <div className='k-page-header__actions'>
+                    {tab === 'devices' && groups.length > 0 && (
+                        <AddDevice
+                            groups={groups}
+                            pools={pools}
+                            devices={devices}
+                        />
+                    )}
+                    {tab === 'pools' && (
+                        <Button
+                            variant='primary'
+                            onClick={() => setEditing(null)}
+                        >
+                            <Plus className='k-icon' />
                             {en.pools.add}
                         </Button>
-                    ) : (
-                        <AddGroup />
-                    )
-                }
-            />
+                    )}
+                    {tab === 'groups' && <AddGroup primary />}
+                </div>
+            </div>
             <Tabs
+                aria-label={t.sections}
                 value={tab}
-                onValueChange={(v) =>
-                    void navigate({search: {tab: v === 'devices' ? undefined : (v as DevicesSearch['tab'])}})
-                }
-            >
-                <TabsList
-                    variant='line'
-                    aria-label={t.sections}
-                >
-                    <TabsTrigger
-                        value='devices'
-                        count={kept.length}
-                    >
-                        {t.tabs.devices}
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value='pools'
-                        count={Object.keys(pools).length}
-                    >
-                        {t.tabs.pools}
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value='groups'
-                        count={groups.length}
-                    >
-                        {t.tabs.groups}
-                    </TabsTrigger>
-                </TabsList>
-            </Tabs>
+                onChange={(v) => void navigate({search: {tab: v === 'devices' ? undefined : v}})}
+                tabs={[
+                    {value: 'devices', label: t.tabs.devices, count: kept.length},
+                    {value: 'pools', label: t.tabs.pools, count: names.length},
+                    {value: 'groups', label: t.tabs.groups, count: groups.length},
+                ]}
+            />
             {tab === 'devices' && <DevicesTab />}
             {tab === 'pools' && (
                 <PoolsTab
@@ -176,109 +135,366 @@ export function DevicesPage() {
                 />
             )}
             {tab === 'groups' && <GroupsTab />}
+        </>
+    )
+}
+
+/** What the draft does to a device's links at Publish, from its state alone: amber only where it needs new ones. */
+function LinkState({device: d}: {device: Device}) {
+    switch (d.state) {
+        case 'live':
+        case 'changed':
+            return <>{t.linkState.live}</>
+        case 'renamed':
+            return <Tip content={t.linkState.keptHint}>{t.linkState.kept}</Tip>
+        case 'added':
+            return <span className='k-muted'>{t.linkState.after}</span>
+        case 'moved':
+        case 'renewed':
+            return (
+                <StatusText
+                    tone='warn'
+                    icon
+                >
+                    {t.linkState.renew}
+                </StatusText>
+            )
+        case 'revoked':
+            return <span className='k-status k-status--bad'>{t.linkState.stop}</span>
+    }
+}
+
+/** The one draft tag a device carries, after its name (and the name it had, renamed); live carries none. */
+function DraftTag({device: d}: {device: Device}) {
+    const was = d.was && <span className='k-device__was'>{t.was(d.was)}</span>
+    switch (d.state) {
+        case 'live':
+            return null
+        case 'renamed':
+            return (
+                <>
+                    {was}
+                    <Tag tone='info'>{t.states.renamed}</Tag>
+                </>
+            )
+        case 'moved':
+            return (
+                <>
+                    {was}
+                    <Tag tone='draft'>{t.movingFrom(d.from ?? '')}</Tag>
+                </>
+            )
+        case 'revoked':
+            return <Tag tone='bad'>{t.states.revoked}</Tag>
+        default:
+            return <Tag tone='draft'>{t.states[d.state]}</Tag>
+    }
+}
+
+function DeviceCell({device: d}: {device: Device}) {
+    const Icon = d.desktop ? Monitor : Smartphone
+    const meta = [d.desktop && t.desktop, d.state === 'revoked' && t.stopsOncePublished].filter(Boolean).join(' · ')
+    return (
+        <div className='k-device'>
+            <span className='k-device__glyph'>
+                <Icon className='k-icon' />
+            </span>
+            <div className='k-device__text'>
+                <span className='k-device__line'>
+                    <span className='k-device__name'>{d.name}</span>
+                    <DraftTag device={d} />
+                </span>
+                {meta && <span className='k-device__meta'>{meta}</span>}
+                {d.warnings.map((w) => (
+                    <span
+                        key={w}
+                        className='k-device__warn'
+                    >
+                        <TriangleAlert className='k-icon' />
+                        {w}
+                    </span>
+                ))}
+            </div>
         </div>
     )
 }
 
-/** Every group's devices in one table, filtered by group or by what the draft changed; every edit an action. */
+const Pools = ({device: d}: {device: Device}) =>
+    d.pools.length ? <>{d.pools.join(', ')}</> : <span className='k-muted'>{t.noPools}</span>
+
+/** Every group's devices in one table, filtered by name, group, pool or the draft; every edit behind an action. */
 function DevicesTab() {
     const groups = useSuspenseQuery(groupsQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
     const pools = useSuspenseQuery(poolsQuery).data
+    const navigate = route.useNavigate()
+    const asked = route.useSearch().group
+    const group = asked && groups.length > 1 && groups.some((g) => g.name === asked) ? asked : 'all'
     const [query, setQuery] = useState('')
-    const [filter, setFilter] = useState('all')
+    // A pool's name, '' for in none, or null for any.
+    const [pool, setPool] = useState<string | null>(null)
+    const [draftOnly, setDraftOnly] = useState(false)
     const [selected, setSelected] = useState<string[]>([])
-    const [renaming, setRenaming] = useState<string | null>(null)
     const [action, setAction] = useState<Action | null>(null)
-    const [links, setLinks] = useState<Links | null>(null)
-    const stepUp = useStepUp()
-    const showLinks = useMutation({
-        mutationFn: (id: string) => stepUp(() => deviceLinks(id)),
-        onSuccess: setLinks,
-        onError: notifyError,
+    const queryClient = useQueryClient()
+    const keep = useMutation({
+        mutationFn: (d: Device) => keepDevice(d.id),
+        onSuccess: async (_, d) => {
+            await draftChanged(queryClient)
+            toast({title: t.keptBack(d.name), tone: 'success'})
+        },
+        onError: async (error) => {
+            // The list was out of date: say why Keep did nothing, and show it as it is now.
+            const said = isCode(error, 'manager.not_revoked')
+                ? t.keepRefused.notRevoked
+                : isCode(error, 'manager.no_device')
+                  ? t.keepRefused.noDevice
+                  : errorText(error)
+            toast({title: said, tone: 'danger'})
+            await draftChanged(queryClient)
+        },
     })
-    const context = {groups, pools, devices}
+
+    // Esc clears the selection, as the bar's × does.
+    useEffect(() => {
+        if (!selected.length || action) return
+        const esc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !e.defaultPrevented) setSelected([])
+        }
+        window.addEventListener('keydown', esc)
+        return () => window.removeEventListener('keydown', esc)
+    }, [selected.length, action])
 
     if (!groups.length)
         return (
-            <Card>
-                <Empty>
-                    <EmptyMedia>
-                        <Boxes />
-                    </EmptyMedia>
-                    <EmptyTitle>{t.noGroups}</EmptyTitle>
-                    <EmptyDescription>{t.noGroupsDescription}</EmptyDescription>
-                    <EmptyActions>
-                        <AddGroup />
-                    </EmptyActions>
-                </Empty>
+            <Card className='mt-6'>
+                <EmptyState
+                    icon={Boxes}
+                    title={t.noGroups}
+                    actions={<AddGroup />}
+                >
+                    {t.noGroupsDescription}
+                </EmptyState>
             </Card>
         )
 
     const q = query.trim().toLowerCase()
-    const inFilter = (d: Device) =>
-        filter === 'all' || (filter === 'draft' ? d.state !== 'live' : d.group === filter.slice('group:'.length))
-    const shown = devices.filter((d) => inFilter(d) && (!q || d.name.includes(q) || d.pools.some((p) => p.includes(q))))
-    const selectable = shown.filter((d) => d.state !== 'revoked').map((d) => d.id)
+    const drafted = devices.filter((d) => d.state !== 'live').length
+    const shown = devices.filter(
+        (d) =>
+            (group === 'all' || d.group === group) &&
+            (pool === null || (pool === '' ? !d.pools.length : d.pools.includes(pool))) &&
+            (!draftOnly || d.state !== 'live') &&
+            (!q || d.name.includes(q) || d.pools.some((p) => p.includes(q))),
+    )
+    const staying = shown.filter((d) => d.state !== 'revoked')
+    const leaving = shown.filter((d) => d.state === 'revoked')
+    const selectable = staying.map((d) => d.id)
     const mine = selected.filter((id) => selectable.includes(id))
     const all = mine.length > 0 && mine.length === selectable.length
     const picked = devices.filter((d) => mine.includes(d.id))
     const theirPools = Object.keys(pools).filter((p) => picked.some((d) => d.pools.includes(p)))
     const fromGroups = [...new Set(picked.map((d) => d.group))]
-    const counted = (n: number) => <span className='tabular-nums opacity-60'>{n}</span>
+    const filtered = !!q || group !== 'all' || pool !== null || draftOnly
+    const clear = () => {
+        setQuery('')
+        setPool(null)
+        setDraftOnly(false)
+        void navigate({search: {}})
+    }
+    const counted = (g?: string) => devices.filter((d) => d.state !== 'revoked' && (!g || d.group === g)).length
 
     return (
-        <div className='flex flex-col gap-3'>
-            <div className='flex flex-wrap items-center gap-3'>
-                <div className='relative w-full max-w-72'>
-                    <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-(--mz-text-dim)' />
-                    <Input
+        <>
+            <div
+                className='k-toolbar'
+                role='search'
+            >
+                <div className='k-input-icon'>
+                    <Search className='k-icon' />
+                    <input
                         type='search'
+                        className='k-input'
                         aria-label={t.search}
                         placeholder={t.search}
-                        className='pl-9'
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
                 </div>
-                <ToggleGroup
-                    type='single'
-                    appearance='spaced'
-                    size='sm'
-                    aria-label={t.filter}
-                    value={filter}
-                    onValueChange={(v) => setFilter(v || 'all')}
-                >
-                    <ToggleGroupItem value='all'>
-                        {t.all} {counted(devices.length)}
-                    </ToggleGroupItem>
-                    {groups.length > 1 &&
-                        groups.map((g) => (
-                            <ToggleGroupItem
-                                key={g.name}
-                                value={`group:${g.name}`}
-                            >
-                                {g.name} {counted(devices.filter((d) => d.group === g.name).length)}
-                            </ToggleGroupItem>
-                        ))}
-                    {devices.some((d) => d.state !== 'live') && (
-                        <ToggleGroupItem value='draft'>
-                            {t.inDraft} {counted(devices.filter((d) => d.state !== 'live').length)}
-                        </ToggleGroupItem>
-                    )}
-                </ToggleGroup>
+                {groups.length > 1 && (
+                    <SegmentedControl
+                        aria-label={t.group}
+                        value={group}
+                        onChange={(g) => void navigate({search: {group: g === 'all' ? undefined : g}})}
+                        options={[
+                            {value: 'all', label: t.all, count: counted()},
+                            ...groups.map((g) => ({value: g.name, label: g.name, count: counted(g.name)})),
+                        ]}
+                    />
+                )}
+                {Object.keys(pools).length > 0 && (
+                    <PoolFilter
+                        value={pool}
+                        onChange={setPool}
+                    />
+                )}
+                {drafted > 0 && (
+                    <button
+                        type='button'
+                        className='k-chip'
+                        aria-pressed={draftOnly}
+                        onClick={() => setDraftOnly(!draftOnly)}
+                    >
+                        {t.inDraft} <span className='k-seg__count'>{drafted}</span>
+                    </button>
+                )}
             </div>
-            <Card className='gap-0 overflow-hidden p-0'>
-                {mine.length > 0 && (
+            <Card>
+                <div className='k-table-wrap'>
+                    <table className='k-table'>
+                        <colgroup>
+                            <col className='k-table__check' />
+                            <col />
+                            <col style={{width: 120}} />
+                            <col style={{width: 180}} />
+                            <col style={{width: 200}} />
+                            <col className='k-table__actions' />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope='col'>
+                                    <input
+                                        type='checkbox'
+                                        className='k-check'
+                                        aria-label={t.selectAll}
+                                        disabled={!selectable.length}
+                                        checked={all}
+                                        ref={(el) => {
+                                            if (el) el.indeterminate = mine.length > 0 && !all
+                                        }}
+                                        onChange={() => setSelected(all ? [] : selectable)}
+                                    />
+                                </th>
+                                <th scope='col'>{t.columns.device}</th>
+                                <th scope='col'>{t.columns.group}</th>
+                                <th scope='col'>{t.columns.pools}</th>
+                                <th scope='col'>{t.columns.links}</th>
+                                <th scope='col'>
+                                    <span className='sr-only'>{t.columns.actions}</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {staying.map((d) => (
+                                <tr
+                                    key={d.id}
+                                    className={cn(mine.includes(d.id) && 'is-selected')}
+                                >
+                                    <td>
+                                        <input
+                                            type='checkbox'
+                                            className='k-check'
+                                            aria-label={t.select(d.name, d.group)}
+                                            checked={mine.includes(d.id)}
+                                            onChange={(e) =>
+                                                setSelected(
+                                                    e.target.checked ? [...mine, d.id] : mine.filter((n) => n !== d.id),
+                                                )
+                                            }
+                                        />
+                                    </td>
+                                    <td>
+                                        <DeviceCell device={d} />
+                                    </td>
+                                    <td>{d.group}</td>
+                                    <td>
+                                        <Pools device={d} />
+                                    </td>
+                                    <td>
+                                        <LinkState device={d} />
+                                    </td>
+                                    <td>
+                                        <RowMenu
+                                            device={d}
+                                            moves={groups.length > 1}
+                                            onAction={setAction}
+                                        />
+                                    </td>
+                                </tr>
+                            ))}
+                            {shown.length === 0 && (
+                                <tr className='k-table__empty'>
+                                    <td />
+                                    <td colSpan={5}>
+                                        {filtered ? (
+                                            <span className='flex items-center gap-3'>
+                                                {q ? t.noMatch(query.trim()) : t.noneShown}
+                                                <Button
+                                                    variant='ghost'
+                                                    size='sm'
+                                                    onClick={clear}
+                                                >
+                                                    {t.clearFilters}
+                                                </Button>
+                                            </span>
+                                        ) : (
+                                            t.noDevices
+                                        )}
+                                    </td>
+                                </tr>
+                            )}
+                            {leaving.length > 0 && (
+                                <tr className='k-table__sub'>
+                                    <td />
+                                    <td colSpan={5}>
+                                        <LogOut className='k-icon' />
+                                        {t.leaving(leaving.length)}
+                                    </td>
+                                </tr>
+                            )}
+                            {leaving.map((d) => (
+                                <tr key={d.id}>
+                                    <td />
+                                    <td>
+                                        <DeviceCell device={d} />
+                                    </td>
+                                    <td>{d.group}</td>
+                                    <td>
+                                        <Pools device={d} />
+                                    </td>
+                                    <td>
+                                        <LinkState device={d} />
+                                    </td>
+                                    <td>
+                                        <Hint content={t.keepHint}>
+                                            <Button
+                                                variant='ghost'
+                                                size='sm'
+                                                aria-label={t.keepLabel(d.name)}
+                                                loading={keep.isPending && keep.variables?.id === d.id}
+                                                onClick={() => keep.mutate(d)}
+                                            >
+                                                {t.keep}
+                                            </Button>
+                                        </Hint>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
+            {mine.length > 0 && (
+                <div className='k-bulk'>
                     <div
+                        className='k-bulkbar'
                         role='toolbar'
                         aria-label={t.bulk.label}
-                        className='flex flex-wrap items-center gap-2 border-b border-(--mz-border) bg-(--mz-primary)/6 px-4 py-2'
                     >
-                        <span className='mr-2 text-sm font-medium'>{t.bulk.selected(mine.length)}</span>
+                        <span className='k-bulkbar__count'>{t.bulk.selected(mine.length)}</span>
                         <Button
+                            variant='ghost'
                             size='sm'
-                            variant='secondary'
                             disabled={groups.length < 2}
                             onClick={() =>
                                 setAction({
@@ -288,327 +504,169 @@ function DevicesTab() {
                                 })
                             }
                         >
-                            <ArrowRightLeft />
+                            <ArrowRightLeft className='k-icon' />
                             {t.bulk.move}
                         </Button>
                         <Button
+                            variant='ghost'
                             size='sm'
-                            variant='secondary'
                             disabled={!Object.keys(pools).length}
                             onClick={() => setAction({kind: 'join', ids: mine})}
                         >
-                            <Layers />
+                            <Layers className='k-icon' />
                             {t.bulk.join}
                         </Button>
                         <Button
+                            variant='ghost'
                             size='sm'
-                            variant='secondary'
                             disabled={!theirPools.length}
                             onClick={() => setAction({kind: 'leave', ids: mine, pools: theirPools})}
                         >
                             {t.bulk.leave}
                         </Button>
+                        <span
+                            className='k-bulkbar__sep'
+                            aria-hidden
+                        />
                         <Button
-                            size='sm'
                             variant='ghost'
-                            tone='danger'
+                            size='sm'
+                            className='k-btn--danger-text'
                             onClick={() => setAction({kind: 'revoke', ids: mine})}
                         >
-                            <Trash2 />
+                            <Trash2 className='k-icon' />
                             {t.bulk.revoke}
                         </Button>
+                        <span
+                            className='k-bulkbar__sep'
+                            aria-hidden
+                        />
                         <Button
-                            size='sm'
                             variant='ghost'
-                            className='ml-auto'
+                            size='sm'
+                            icon
+                            aria-label={t.bulk.clear}
                             onClick={() => setSelected([])}
                         >
-                            <X />
-                            {t.bulk.clear}
+                            <X className='k-icon' />
                         </Button>
                     </div>
-                )}
-                {shown.length === 0 ? (
-                    <p className='px-5 py-4 text-sm text-(--mz-text-dim)'>
-                        {q ? t.noMatch(query.trim()) : t.noDevices}
-                    </p>
-                ) : (
-                    <div className='overflow-x-auto'>
-                        <Table className='min-w-[44rem] table-fixed'>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className='w-12 pl-4'>
-                                        <Checkbox
-                                            aria-label={t.selectAll}
-                                            disabled={!selectable.length}
-                                            checked={all ? true : mine.length ? 'indeterminate' : false}
-                                            onCheckedChange={() => setSelected(all ? [] : selectable)}
-                                        />
-                                    </TableHead>
-                                    <TableHead>{t.columns.device}</TableHead>
-                                    <TableHead className='w-32'>{t.columns.group}</TableHead>
-                                    <TableHead className='w-[26%]'>{t.columns.pools}</TableHead>
-                                    <TableHead className='w-32'>{t.columns.state}</TableHead>
-                                    <TableHead className='w-14 pr-4'>
-                                        <span className='sr-only'>{t.columns.actions}</span>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {shown.map((d) => (
-                                    <DeviceRow
-                                        key={d.id}
-                                        device={d}
-                                        checked={mine.includes(d.id)}
-                                        onCheck={(on) =>
-                                            setSelected(on ? [...mine, d.id] : mine.filter((n) => n !== d.id))
-                                        }
-                                        renaming={renaming === d.id}
-                                        onRename={(on) => setRenaming(on ? d.id : null)}
-                                        onRenamed={() => {
-                                            setRenaming(null)
-                                            setSelected((was) => was.filter((n) => n !== d.id))
-                                        }}
-                                        onAction={setAction}
-                                        onLinks={() => showLinks.mutate(d.id)}
-                                        groups={groups}
-                                    />
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
-            </Card>
+                </div>
+            )}
             <DeviceAction
-                {...context}
+                groups={groups}
+                pools={pools}
+                devices={devices}
                 action={action}
-                onClose={() => setAction(null)}
+                onAction={setAction}
                 onDone={(ids) => setSelected((was) => was.filter((n) => !ids.includes(n)))}
             />
-            <LinksDialog
-                links={links}
-                onClose={() => setLinks(null)}
-            />
-        </div>
+        </>
     )
 }
 
-type RowProps = {
-    device: Device
-    checked: boolean
-    onCheck: (checked: boolean) => void
-    renaming: boolean
-    onRename: (on: boolean) => void
-    onRenamed: () => void
-    onAction: (action: Action) => void
-    onLinks: () => void
-    groups: Group[]
-}
-
-function DeviceRow({device: d, checked, onCheck, renaming, onRename, onRenamed, onAction, onLinks, groups}: RowProps) {
-    const revoked = d.state === 'revoked'
-    const Icon = d.desktop ? Monitor : Smartphone
-    return (
-        <TableRow
-            data-state={checked ? 'selected' : undefined}
-            className={revoked ? 'opacity-60' : undefined}
+/** Any pool, one of them, or none: a chip that opens the list, each with its devices counted. */
+function PoolFilter({value, onChange}: {value: string | null; onChange: (pool: string | null) => void}) {
+    const devices = useSuspenseQuery(devicesQuery).data.filter((d) => d.state !== 'revoked')
+    const pools = Object.keys(useSuspenseQuery(poolsQuery).data)
+    const item = (pool: string | null, label: string, count?: number) => (
+        <MenuItem
+            key={pool ?? 'any'}
+            role='menuitemradio'
+            aria-checked={value === pool}
+            onSelect={() => onChange(pool)}
+            hint={count}
         >
-            <TableCell className='pl-4 align-top'>
-                {!revoked && (
-                    <Checkbox
-                        aria-label={t.select(d.name)}
-                        checked={checked}
-                        onCheckedChange={(on) => onCheck(on === true)}
-                    />
-                )}
-            </TableCell>
-            <TableCell className='align-top'>
-                {renaming ? (
-                    <RenameField
-                        device={d}
-                        onCancel={() => onRename(false)}
-                        onDone={onRenamed}
-                    />
-                ) : (
-                    <div className='flex items-center gap-2.5'>
-                        {/* A phone is the usual; only a desktop is said. */}
-                        <Icon
-                            aria-label={d.desktop ? t.desktop : undefined}
-                            aria-hidden={!d.desktop}
-                            className='size-4 shrink-0 text-(--mz-text-dim)'
-                        />
-                        <span className={`truncate font-medium ${revoked ? 'line-through' : ''}`}>{d.name}</span>
-                        {d.was && <span className='truncate text-xs text-(--mz-text-muted)'>{t.was(d.was)}</span>}
-                        {d.state !== 'live' && (
-                            <span
-                                title={t.pending}
-                                className='size-1.5 shrink-0 rounded-full bg-(--mz-primary)'
-                            >
-                                <span className='sr-only'>{t.pending}</span>
-                            </span>
-                        )}
-                    </div>
-                )}
-                {d.warnings.map((w) => (
-                    <p
-                        key={w}
-                        className='mt-1 pl-6.5 text-xs text-(--mz-warning-text)'
-                    >
-                        {w}
-                    </p>
-                ))}
-            </TableCell>
-            <TableCell className='align-top text-sm'>{d.group}</TableCell>
-            <TableCell className='align-top text-sm'>
-                {d.pools.length ? d.pools.join(', ') : <span className='text-(--mz-text-muted)'>{t.noPools}</span>}
-            </TableCell>
-            <TableCell className='align-top text-sm'>
-                <StatusText tone={STATE_TONE[d.state]}>{t.states[d.state]}</StatusText>
-            </TableCell>
-            <TableCell className='pr-4 text-right align-top'>
-                {!revoked && (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                variant='ghost'
-                                size='icon-sm'
-                                aria-label={t.actionsFor(d.name)}
-                            >
-                                <MoreHorizontal />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align='end'
-                            className='min-w-48'
-                        >
-                            <DropdownMenuItem onSelect={onLinks}>
-                                <QrCode />
-                                {t.links}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => onRename(true)}>
-                                <TextCursorInput />
-                                {t.rename}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                disabled={groups.length < 2}
-                                onSelect={() => onAction({kind: 'move', ids: [d.id], from: d.group})}
-                            >
-                                <ArrowRightLeft />
-                                {t.move}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => onAction({kind: 'pools', device: d})}>
-                                <Layers />
-                                {t.pools}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => onAction({kind: 'edit', device: d})}>
-                                <Pencil />
-                                {t.edit}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => onAction({kind: 'renew', device: d})}>
-                                <RefreshCw />
-                                {t.renew}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                variant='destructive'
-                                onSelect={() => onAction({kind: 'revoke', ids: [d.id]})}
-                            >
-                                <Trash2 />
-                                {t.revoke}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                )}
-            </TableCell>
-        </TableRow>
+            {value === pool ? <Check className='k-icon' /> : <span className='w-4' />}
+            {label}
+        </MenuItem>
     )
-}
-
-/** A device's name, typed in place: checked as it is typed, saved with Enter, given up with Escape. */
-function RenameField({device, onCancel, onDone}: {device: Device; onCancel: () => void; onDone: () => void}) {
-    const id = useId()
-    const devices = useSuspenseQuery(devicesQuery).data
-    // Machines' names are the roster's too; the server checks again either way.
-    const machines = (useQuery(machinesQuery).data ?? []).map((m) => m.name)
-    const [name, setName] = useState(device.name)
-    const queryClient = useQueryClient()
-    const save = useMutation({
-        mutationFn: () => renameDevice(device.id, name.trim()),
-        onSuccess: async () => {
-            await draftChanged(queryClient)
-            toast({title: t.renamed(device.name, name.trim()), tone: 'success'})
-            onDone()
-        },
-    })
-    const check = checkName(name.trim(), device, devices, machines)
-    const bad = !check.ok && name.trim() !== device.name
     return (
-        <form
-            className='flex flex-col gap-1'
-            onSubmit={(e) => {
-                e.preventDefault()
-                if (check.ok) save.mutate()
-            }}
-        >
-            <div className='flex items-center gap-1.5'>
-                <Label
-                    htmlFor={id}
-                    className='sr-only'
-                >
-                    {t.renaming.label(device.name)}
-                </Label>
-                <Input
-                    id={id}
-                    inputSize='sm'
-                    className='max-w-56 font-medium'
-                    value={name}
-                    autoFocus
-                    maxLength={32}
-                    aria-invalid={bad || !!save.error || undefined}
-                    aria-describedby={`${id}-hint`}
-                    onChange={(e) => {
-                        save.reset()
-                        setName(e.target.value)
-                    }}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
-                            e.preventDefault()
-                            onCancel()
-                        }
-                    }}
-                />
-                <Button
-                    type='submit'
-                    size='icon-sm'
-                    aria-label={t.renaming.save}
-                    disabled={!check.ok}
-                    loading={save.isPending}
-                >
-                    <Check />
-                </Button>
-                <Button
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button
                     type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t.renaming.cancel}
-                    onClick={onCancel}
+                    className='k-chip'
+                    aria-pressed={value !== null}
                 >
-                    <X />
-                </Button>
-                <InfoTip
-                    about={t.renaming.about}
-                    size='sm'
-                >
-                    {t.renaming.kept}
-                </InfoTip>
-            </div>
-            <p
-                id={`${id}-hint`}
-                role={bad || save.error ? 'alert' : undefined}
-                className={`text-xs ${bad || save.error ? 'text-(--mz-danger-text)' : 'text-(--mz-text-dim)'}`}
+                    {t.poolFilter(value === null ? t.anyPool : value || t.noPools)}
+                    <ChevronDown className='k-icon k-icon--sm' />
+                </button>
+            </DropdownMenuTrigger>
+            <MenuContent
+                align='start'
+                className='w-52'
             >
-                {save.error ? errorText(save.error) : check.hint}
-            </p>
-        </form>
+                <MenuLabel>{t.columns.pool}</MenuLabel>
+                {item(null, t.anyPoolItem)}
+                {pools.map((p) => item(p, p, devices.filter((d) => d.pools.includes(p)).length))}
+                <MenuSeparator />
+                {item('', t.noPools, devices.filter((d) => !d.pools.length).length)}
+            </MenuContent>
+        </DropdownMenu>
+    )
+}
+
+function RowMenu({device: d, moves, onAction}: {device: Device; moves: boolean; onAction: (action: Action) => void}) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    icon
+                    aria-label={t.actionsFor(d.name)}
+                >
+                    <Ellipsis className='k-icon' />
+                </Button>
+            </DropdownMenuTrigger>
+            <MenuContent className='w-56'>
+                <MenuItem
+                    icon={QrCode}
+                    onSelect={() => onAction({kind: 'links', device: d})}
+                >
+                    {t.menu.links}
+                </MenuItem>
+                <MenuItem
+                    icon={SlidersHorizontal}
+                    onSelect={() => onAction({kind: 'settings', id: d.id})}
+                >
+                    {t.menu.settings}
+                </MenuItem>
+                <MenuItem
+                    icon={Pencil}
+                    onSelect={() => onAction({kind: 'rename', device: d})}
+                >
+                    {t.menu.rename}
+                </MenuItem>
+                <MenuItem
+                    icon={ArrowRightLeft}
+                    disabled={!moves}
+                    onSelect={() => onAction({kind: 'move', ids: [d.id], from: d.group})}
+                >
+                    {t.menu.move}
+                </MenuItem>
+                <MenuItem
+                    icon={Layers}
+                    onSelect={() => onAction({kind: 'pools', device: d})}
+                >
+                    {t.menu.pools}
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem
+                    icon={RefreshCw}
+                    onSelect={() => onAction({kind: 'renew', device: d})}
+                >
+                    {t.menu.renew}
+                </MenuItem>
+                <MenuItem
+                    icon={Trash2}
+                    danger
+                    onSelect={() => onAction({kind: 'revoke', ids: [d.id]})}
+                >
+                    {t.menu.revoke}
+                </MenuItem>
+            </MenuContent>
+        </DropdownMenu>
     )
 }

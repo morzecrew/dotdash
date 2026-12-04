@@ -74,23 +74,22 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(page.getByRole('row', {name: /phone/}).getByText('Live')).toBeVisible()
         await page.getByRole('button', {name: 'Add device'}).click()
         await page.getByLabel('Name', {exact: true}).fill('tablet')
-        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('button', {name: 'Add to draft'}).click()
         await expect(page.getByRole('row', {name: /tablet/}).getByText('Added')).toBeVisible()
 
         await page.getByRole('link', {name: 'Apply'}).click()
         await expect(page.getByText('First document')).toHaveCount(4)
         await page.getByRole('button', {name: 'Expand all'}).click()
-        await expect(page.getByText('vless_clients').first()).toBeVisible()
+        await expect(page.getByRole('region', {name: 'a1'}).getByText('tablet')).toBeVisible()
         await page.getByRole('button', {name: 'Publish'}).click()
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
         // Each machine picks it up within its sync interval: waiting until its row says it applied it. The rollout
         // comes from the deployment log, so it is there again after a reload.
         const rollout = page.getByRole('region', {name: /^Rolling out revision/})
-        await expect(rollout.getByText('0 of 4 picked up')).toBeVisible()
+        await expect(rollout.getByText('0 of 4 applied')).toBeVisible()
         await expect(rollout.getByText(/^waiting · /).first()).toBeVisible()
-        await expect(rollout.getByText('document 101')).toBeVisible()
         await page.reload()
-        await expect(rollout.getByText('0 of 4 picked up')).toBeVisible()
+        await expect(rollout.getByText('0 of 4 applied')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Nothing to publish'})).toBeDisabled()
 
         await page.getByRole('link', {name: 'Devices'}).click()
@@ -100,7 +99,7 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('menuitem', {name: 'Links…'}).click()
         const links = page.getByRole('dialog', {name: 'Links for tablet'})
         await expect(links.getByRole('img', {name: 'QR code of link 1'}).locator('svg')).toBeVisible()
-        await expect(links.getByText(/^https:\/\/a1\.example\.net\//)).toBeVisible()
+        await expect(links.getByText('a1.example.net')).toBeVisible()
         await page.keyboard.press('Escape')
 
         // A pool of tablet and r1, by the host r1's facts name: picked from what the manager knows.
@@ -118,8 +117,8 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         // A live device renamed keeps its id: one row, renamed, saying what it was.
         await tablet.getByRole('button', {name: 'Actions for tablet'}).click()
         await page.getByRole('menuitem', {name: 'Rename'}).click()
-        await page.getByLabel('New name for tablet').fill('pad')
-        await page.getByLabel('New name for tablet').press('Enter')
+        await page.getByRole('dialog', {name: 'Rename tablet'}).getByLabel('New name').fill('pad')
+        await page.getByRole('dialog', {name: 'Rename tablet'}).getByLabel('New name').press('Enter')
         const pad = page.getByRole('row', {name: /pad/})
         await expect(pad).toHaveCount(1)
         await expect(pad.getByText('Renamed')).toBeVisible()

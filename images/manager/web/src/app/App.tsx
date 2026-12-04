@@ -1,3 +1,6 @@
+// First: its layer order has to come before the CSS any route's module imports, which would set the order otherwise.
+import './styles.css'
+
 import {MorzeThemeProvider, useMorzeTheme} from '@morze/ui'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {createRouter, RouterProvider} from '@tanstack/react-router'
@@ -10,8 +13,6 @@ import {ApiError} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {Problem} from '@/shared/ui/Problem'
 import {Toaster} from '@/shared/ui/Toast'
-
-import './styles.css'
 
 const queryClient = new QueryClient({
     defaultOptions: {

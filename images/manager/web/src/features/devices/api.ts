@@ -45,6 +45,9 @@ export const editDevices = (body: Schemas['DevicesEdit']) => unwrap(api.PATCH('/
 /** Devices go by id, <name>@<group>: two groups may each have a device of one name. */
 export const revokeDevices = (devices: string[]) => unwrap(api.POST('/api/devices/revoke', {body: {devices}}))
 
+/** A revoke the draft holds, taken back: the device as live has it, with its id, so its links. */
+export const keepDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/keep', {params: {path: {key}}}))
+
 export const renewDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/renew', {params: {path: {key}}}))
 
 /** Renamed in its group, keeping its id: its links and subscription URL stay. */
