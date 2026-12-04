@@ -309,14 +309,6 @@ tr:hover .mp-release .k-btn--link,
     gap: 8px;
     margin-left: auto;
 }
-.mp-filters .k-select,
-.mp-filters .k-input {
-    height: 30px;
-    font-size: 13px;
-}
-.mp-filters .k-select-wrap > .k-icon {
-    top: 7px;
-}
 
 /* MetricDetailDialog */
 .k-dialog.md-dialog {
