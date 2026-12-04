@@ -8,7 +8,7 @@
 
 # inbound_ports is ports alone, checked first, so a wrong one fails
 # `config set` under any profile.
-ports=$(echo "${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}" | tr , ' ')
+ports=$(printf '%s' "${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}" | tr , ' ')
 for p in $ports; do
   case $p in 0* | *[!0-9]* | ??????*) p=0 ;; esac
   [ "$p" -ge 1 ] && [ "$p" -le 65535 ] \

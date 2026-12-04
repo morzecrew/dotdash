@@ -75,7 +75,7 @@ dns='table inet dotdash {
 }'
 
 # inbound_ports (compose/tun.yaml), as nft's list; anything but ports turns it off.
-ports=$(echo "${INBOUND_PORTS:-}" | tr , ' ')
+ports=$(printf '%s' "${INBOUND_PORTS:-}" | tr , ' ')
 for p in $ports; do
 	case $p in 0* | *[!0-9]* | ??????*) p=0 ;; esac
 	[ "$p" -ge 1 ] && [ "$p" -le 65535 ] && continue
