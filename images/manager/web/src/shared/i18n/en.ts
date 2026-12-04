@@ -77,6 +77,7 @@ export const en = {
         notFound: 'No such page',
         retry: 'Try again',
         offline: 'The manager does not answer. Is it running?',
+        timeout: 'The manager took too long to answer. Try again; if it keeps happening, check the connection to it.',
     },
 
     /** By the API's error code: what the operator reads instead of the backend's own words. */

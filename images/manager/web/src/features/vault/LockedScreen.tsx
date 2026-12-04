@@ -24,7 +24,7 @@ export function LockedScreen() {
         const timer = setInterval(async () => {
             setGone(Date.now() - since > PATIENCE)
             // The plain fetch: no refresh and no redirect while the service is away.
-            const status: Status | null = await fetch('/api/status')
+            const status: Status | null = await fetch('/api/status', {signal: AbortSignal.timeout(EVERY)})
                 .then((r) => (r.ok ? r.json() : null))
                 .catch(() => null)
             if (status?.state !== 'locked') return

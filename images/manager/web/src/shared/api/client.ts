@@ -52,6 +52,8 @@ export async function unwrap<D>(request: Promise<{data?: D; error?: unknown; res
 export function errorText(error: unknown): string {
     if (error instanceof ApiError)
         return (error.code ? en.apiErrors[error.code] : undefined) ?? error.detail ?? en.errors.generic
+    // By name, not instanceof: the abort reason may come from another realm's DOMException.
+    if ((error as {name?: unknown} | null)?.name === 'TimeoutError') return en.errors.timeout
     if (error instanceof TypeError) return en.errors.offline
     return error instanceof Error ? error.message : en.errors.generic
 }

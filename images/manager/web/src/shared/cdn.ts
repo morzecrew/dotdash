@@ -23,3 +23,18 @@ export const useCdnName = () => cdnNamer(useQuery(machinesQuery).data ?? [])
 /** A path as a label says it: cdn:<host> by its CDN's name ("CDN · edge"), the rest as they are. */
 export const pathLabel = (path: string, cdn: (host: string) => string) =>
     path.startsWith('cdn:') ? en.machines.history.cdnTitle(cdn(path.slice(4))) : path
+
+/** One tag of a relay's entries: what it reads, and the CDN's host behind a name. */
+export type EntryTag = {label: string; host?: string}
+
+/**
+ * A relay's entries as tags. The service writes its fronts as "cdn <host>,<host>" and "origin <host>,<host>"
+ * (app/views.py): those become one tag per CDN, by its name, its host kept for the tooltip. The rest stay as they are.
+ */
+export function entryTags(entries: string[], cdn: (host: string) => string): EntryTag[] {
+    return entries.flatMap((entry) => {
+        const [kind, hosts] = entry.split(' ', 2)
+        if ((kind !== 'cdn' && kind !== 'origin') || !hosts) return [{label: entry}]
+        return hosts.split(',').map((host) => ({label: `${kind} · ${cdn(host)}`, host}))
+    })
+}
