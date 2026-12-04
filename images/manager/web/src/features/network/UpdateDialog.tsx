@@ -5,7 +5,8 @@ import {useId, useState} from 'react'
 
 import {applyQuery} from '@/features/apply/api'
 import {notifyError} from '@/features/auth/StepUp'
-import {editMachine, machinesQuery, type Machine, type Settings} from '@/features/machines/api'
+import {machinesQuery} from '@/features/machines/api'
+import {canOwn, nameRelease, within} from '@/features/machines/release'
 import {TicketDialog, useTickets} from '@/features/machines/Tickets'
 import {byVersion, KIND_ICON, KINDS, newestOf, ownRelease, SCHEDULE, type Kind} from '@/features/overview/overview'
 import {en} from '@/shared/i18n/en'
@@ -34,14 +35,6 @@ export function UpdateDialog({open, onOpenChange, kind}: Props) {
         />
     ) : null
 }
-
-/** "within a minute of Publish", "within 15 min of Publish": by its sync interval, 15 minutes when unset. */
-const within = (m: Machine) => {
-    const every = m.sync?.interval ?? 900
-    return every <= 60 ? t.withinMinute : t.withinMinutes(Math.round(every / 60))
-}
-
-const canOwn = (m: Machine) => 'release' in m.settings
 
 function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const id = useId()
@@ -85,9 +78,7 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
             if (mode === 'kind') {
                 const set = Object.fromEntries((pick === 'all' ? kinds : [pick]).map((k) => [`${k}_release`, version]))
                 await saveNetwork({...asEdit(network), ...set})
-            } else
-                for (const m of targets.filter(canOwn))
-                    await editMachine(m.name, {settings: {...m.settings, release: version} as Settings})
+            } else await nameRelease(targets, version)
         },
         onSuccess: async () => {
             await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])

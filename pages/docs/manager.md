@@ -370,14 +370,26 @@ waits staged. A machine's **Release** tile, its row on Machines (**Update
 available** lists them) and **Actions** then offer **Update to …**: the
 release its channel staged, or the channel's newest where that is past what
 the machine runs, to have it now rather than at its hour. Its dialog says
-what happens, in order: the command for your terminal, a backup and then the
-install, and a roll back to the release it runs if that fails. It says
-whether the release is marked safe to roll back, links its release notes,
-and makes a ticket that installs it as `morzer update` does. The tile and
-the row say the update waits for its command, then that it runs, then how it
-went, for half an hour after the dialog closes; a failed one says on hover
-what its script said. Do what the notes ask before running it. A machine
-joined before this release takes the hours with **Take over again**.
+which way it goes and why, then what happens, in order, whether the release
+is marked safe to roll back, and links its release notes:
+
+- **Through its document**, where the machine can take a named release
+  (see [Holding a release, or naming one](#holding-a-release-or-naming-one)):
+  its **Release** goes to the draft as **Install 1.2.3, then stay on it**,
+  Apply opens, and after Publish it backs itself up and installs it within
+  its sync interval, rolling back if that fails. No command to run.
+- **Through a command** otherwise: a release that needs you first, which
+  fails morzer's gate; a morzer before 0.21; a machine whose sync is off, or
+  that refused the last release its document named (its
+  `sync.allow_release` is off); or while every update is held. The dialog
+  makes a ticket that installs it as `morzer update` does: a backup, the
+  install, and a roll back if it fails. The tile and the row say the update
+  waits for its command, then that it runs, then how it went, for half an
+  hour after the dialog closes; a failed one says on hover what its script
+  said. Do what the notes ask before running it.
+
+A machine joined before this release takes the hours with **Take over
+again**.
 
 ### Update now
 
@@ -833,7 +845,7 @@ is fresh.
 A machine's **History** tab charts it over 24 hours, 7 days or 30 days, a
 card per series with its latest value, its change since the period before
 and its trend: for a server or relay the latency through each path and each
-CDN's share through, a server's upstream lines, and a relay's legs; and,
+CDN's share through (red below the [CDN line](#the-slow-line)), a server's upstream lines, and a relay's legs; and,
 where its facts carry them, the devices on a relay's list for each group,
 the devices connected to it (the `device-addresses` profile) and the bytes
 they moved (`device-traffic`). A canary's tab has a card per target it
@@ -1015,7 +1027,9 @@ are on time, and when the facts were read. Under it:
   act on it. Nothing to say, no section.
 - **Path success** and **median latency** across every canary's readings,
   over the last 24 hours or 7 days, each against the period before. The
-  latency tile reads amber above the [slow line](#the-slow-line).
+  latency tile reads amber while any path's last reading is over its own
+  [slow line](#the-slow-line), and says how many: the median of every path
+  has no one line to compare against.
 - Tiles for machines healthy, relays live, devices, the newest snapshot and
   the nearest certificate, each opening its page.
 - **Groups**, each as a chain: its relays, the server, the upstream legs and
@@ -1034,11 +1048,23 @@ the sealed store. A machine renamed since a line is named by its name now.
 
 ## The slow line
 
-**Slow path above**, under Settings, General, This manager, is the latency
-in milliseconds above which the manager's pages call a path slow, in every
-table and chart and on the Overview's latency tile: 300 by default, from 50
-to 5000. It is the manager's own: it saves at once, outside the save bar,
-and is never published to a machine.
+Latency depends on where a canary and its target sit, so the line above
+which the manager's pages call a path slow is per canary and target:
+
+- **Slow lines**, in a canary's Settings, one per server or relay it
+  watches, in milliseconds from 50 to 5000. Empty, the target takes the
+  default.
+- **Slow path above, by default**, under Settings, General, This manager:
+  the line of every target without its own, and of what no canary reads (a
+  server's upstream lines, a relay's legs). 300 by default.
+
+Every paths table, metric card, chart and the Topology's readings hold a
+latency to the line of the canary that read it. **CDN through below**, beside
+the default, is the share through, in percent, under which a CDN's card and
+chart read red: 80 by default, as some CDNs get through 80 to 90 % of the
+time, and that is normal. All of them are the manager's own: they save at
+once, outside the save bar and the draft, and are never published to a
+machine. A rename carries a canary's lines along.
 
 ## Locking
 

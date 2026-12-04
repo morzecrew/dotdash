@@ -581,8 +581,8 @@ export interface paths {
         get: operations["get_network"];
         /**
          * Put Network
-         * @description The shared settings to the draft; auto_apply, valid_days, observe_every
-         *     and slow_ms (unset keeps it) at once.
+         * @description The shared settings to the draft; auto_apply, valid_days, observe_every,
+         *     slow_ms and cdn_through (unset keeps either) at once.
          */
         put: operations["put_network"];
         post?: never;
@@ -1961,6 +1961,10 @@ export interface components {
             settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"]) | null;
             /** Credentials */
             credentials?: string | null;
+            /** Slow */
+            slow?: {
+                [key: string]: number;
+            } | null;
         };
         /** MachineRename */
         MachineRename: {
@@ -2165,6 +2169,8 @@ export interface components {
             observe_every?: number;
             /** Slow Ms */
             slow_ms?: number | null;
+            /** Cdn Through */
+            cdn_through?: number | null;
         };
         /** NetworkView */
         NetworkView: {
@@ -2210,6 +2216,20 @@ export interface components {
              * @default 300
              */
             slow_ms?: number;
+            /**
+             * Cdn Through
+             * @default 80
+             */
+            cdn_through?: number;
+            /**
+             * Slow Lines
+             * @default {}
+             */
+            slow_lines?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
             /**
              * Channels
              * @default {}

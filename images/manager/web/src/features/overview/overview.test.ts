@@ -4,7 +4,9 @@ import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Machine} from '@/features/machines/api'
 
-import {attention, fleet, lastPublish, ownRelease, percent, pickedUp, releases, staged} from './overview'
+import {slowOf} from '@/shared/slow'
+
+import {attention, fleet, lastPublish, overSlow, ownRelease, percent, pickedUp, releases, staged} from './overview'
 
 const server: Machine = {
     name: 'a1',
@@ -42,6 +44,27 @@ describe('fleet', () => {
         const n = fleet(machines, [check('x', 'fail'), check('y', 'warning'), check('z', 'pass')])
         expect(n).toMatchObject({machines: 4, joined: 3, healthy: 1, bad: 2, relays: 2, relaysLive: 0})
         expect(n).toMatchObject({relaysBurnt: 1, paths: 6, through: 4, failing: 1, warnings: 1})
+    })
+})
+
+describe('overSlow', () => {
+    it('holds each reading to its canary’s own line for the target, else the default', () => {
+        const canary = (name: string, readings: Machine['readings']): Machine => ({
+            ...server,
+            name,
+            kind: 'canary',
+            settings: {kind: 'canary', watches: ['a1', 'r1']},
+            readings,
+        })
+        const machines = [
+            server,
+            canary('c1', {'a1@a': {latency_ms: {reality: 250, xhttp: 350}}, 'r1@a': {latency_ms: {reality: 420}}}),
+            canary('c2', {'r1@a': {latency_ms: {reality: 420}}}),
+        ]
+        expect(overSlow(machines, slowOf({slow_ms: 300}))).toBe(3)
+        // c1's own line for r1: its 420 ms there is fine, c2's still slow; a1 keeps the default.
+        expect(overSlow(machines, slowOf({slow_ms: 300, slow_lines: {c1: {r1: 500}}}))).toBe(2)
+        expect(overSlow(machines, slowOf({slow_ms: 200, slow_lines: {c1: {r1: 500}}}))).toBe(3)
     })
 })
 

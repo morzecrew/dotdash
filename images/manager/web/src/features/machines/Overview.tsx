@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 
 import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {Card, CardHeader, Row, RowList, RowLink} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
@@ -66,25 +66,25 @@ const linesOf = (m: Machine, all: Machine[]): Line[] =>
         ? Object.entries(m.readings ?? {}).map(([target, reading]) => ({canary: m.name, target, reading}))
         : readingsOf(m, all)
 
-/** Its matrix's cells off, and of how many: the Paths tab's count and the summaries'. */
-function tally(lines: Line[], slow: number) {
+/** Its matrix's cells off, and of how many, each line against its own slow line: the Paths tab's count and the summaries'. */
+function tally(lines: Line[], slow: SlowOf) {
     const paths = pathsOf(lines.map((l) => l.reading))
     let off = 0
     let total = 0
     const what = new Map<string, string>()
-    for (const {reading} of lines)
+    for (const {canary, target, reading} of lines)
         for (const p of paths) {
             const c = cell(reading, p)
             if (c.state === 'none') continue
             total++
-            if (!isOff(c, slow)) continue
+            if (!isOff(c, slow(canary, target))) continue
             off++
             what.set(p, c.state === 'blocked' ? x.failed : c.state === 'frozen' ? x.froze : x.slow)
         }
     return {paths, off, total, what: [...what].map(([p, w]) => `${p} ${w}`).join(', ')}
 }
 
-export const offCount = (m: Machine, all: Machine[], slow: number) => tally(linesOf(m, all), slow).off
+export const offCount = (m: Machine, all: Machine[], slow: SlowOf) => tally(linesOf(m, all), slow).off
 
 // --- Small parts ---------------------------------------------------------------------------------------------------
 
@@ -109,13 +109,15 @@ const ms = (n: number) => (
 
 /** The one calm line for its paths, or the rows at fault; who watches it at its foot. */
 function PathsSummary({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
-    const slow = useSlowMs()
+    const slow = useSlow()
     const lines = linesOf(m, all)
     const {paths, off, total, what} = tally(lines, slow)
     const groups = [...new Set(lines.map((l) => l.target.split('@')[1] ?? ''))].filter(Boolean)
     const read = Math.max(0, ...lines.map((l) => all.find((c) => c.name === l.canary)?.reading_at ?? 0))
     const watchers = m.watched_by ?? []
-    const faulty = lines.filter((l) => pathsOf([l.reading]).some((p) => isOff(cell(l.reading, p), slow)))
+    const faulty = lines.filter((l) =>
+        pathsOf([l.reading]).some((p) => isOff(cell(l.reading, p), slow(l.canary, l.target))),
+    )
     return (
         <Card>
             <div className='mp-summary'>
@@ -242,7 +244,8 @@ function lineOf(tag: string) {
 const UPSTREAM_ORDER = (tag: string) => (tag.startsWith('ipv6') ? 2 : /-b\d+$/.test(tag) ? 1 : 0)
 
 export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
-    const slow = useSlowMs()
+    // Its upstreams' delays and the relays' legs: no canary reads them, so the default line.
+    const slow = useSlow()()
     const s = m.server
     if (!s) return null
     const upstreams = Object.entries(s.upstreams ?? {}).sort(
@@ -569,7 +572,7 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
 // --- A canary ----------------------------------------------------------------------------------------------------
 
 export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all: Machine[]; onEdit: () => void}) {
-    const slow = useSlowMs()
+    const slow = useSlow()
     const lines = linesOf(m, all)
     const {off, total} = tally(lines, slow)
     const slowOnly = lines.every(({reading}) =>
@@ -692,7 +695,7 @@ function Cdns({lines}: {lines: Line[]}) {
 
 /** Every reading in one matrix: rows by canary and group (on a canary's page, by target), columns by path. */
 export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const slow = useSlowMs()
+    const slow = useSlow()
     const lines = linesOf(m, all)
     if (!lines.length)
         return (
@@ -1009,6 +1012,8 @@ function MatrixRow({
                     <LatencyCell
                         key={p}
                         ms={c.ms}
+                        canary={canary}
+                        target={target}
                     />
                 )
             })}

@@ -8,7 +8,7 @@ import type {Schemas} from '@/shared/api/client'
 import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow} from '@/shared/slow'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
 import {MachineTag} from '@/shared/ui/MachineTag'
@@ -616,7 +616,13 @@ function describe(ctx: Ctx): View {
                                     id: `${isRelay ? 'relay' : 'server'}:${target}`,
                                     icon: isRelay ? RadioTower : Server,
                                     title: key.replace('@', ' · '),
-                                    meta: <Latencies reading={r} />,
+                                    meta: (
+                                        <Latencies
+                                            reading={r}
+                                            canary={node.name}
+                                            target={key}
+                                        />
+                                    ),
                                     end: bad.length ? (
                                         <StatusText
                                             tone='bad'
@@ -662,9 +668,9 @@ function throughNames(r: Schemas['Reading']): string {
     return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
 }
 
-/** What a reading got through, each with its latency: amber past the slow line, which says so in its tip. */
-function Latencies({reading}: {reading: Schemas['Reading']}) {
-    const slow = useSlowMs()
+/** What a reading got through, each with its latency: amber past its slow line, which says so in its tip. */
+function Latencies({reading, canary, target}: {reading: Schemas['Reading']; canary: string; target: string}) {
+    const slow = useSlow()(canary, target)
     const parts = Object.entries(reading.paths ?? {})
         .filter(([, ok]) => ok)
         .map(([p]) => [p, reading.latency_ms?.[p]] as const)

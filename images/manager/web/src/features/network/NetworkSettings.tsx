@@ -9,7 +9,7 @@ import {VersionBar} from '@/features/overview/VersionBar'
 import {SaveBar, SettingsSection} from '@/features/settings/Section'
 import {errorText} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
-import {SLOW_MS} from '@/shared/slow'
+import {CDN_THROUGH, SLOW_MS} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {Card, RowList, RowLink} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
@@ -26,7 +26,7 @@ import {UpdateDialog} from './UpdateDialog'
 
 const t = en.network
 
-type Form = Omit<NetworkEdit, 'cdn_extra' | 'slow_ms'> & {cdn_extra: string}
+type Form = Omit<NetworkEdit, 'cdn_extra' | 'slow_ms' | 'cdn_through'> & {cdn_extra: string}
 type Key = keyof Form
 
 const form = (n: NetworkView): Form => ({
@@ -244,61 +244,109 @@ export function GeneralSettings() {
             </h3>
             <Card>
                 <div className='k-card__body st-rows'>
-                    <SlowPath />
+                    <OwnNumber
+                        field='slow_ms'
+                        fallback={SLOW_MS}
+                        min={50}
+                        max={5000}
+                        step={10}
+                        unit={t.ms}
+                        label={t.slow}
+                        info={t.slowHint}
+                        invalid={t.slowInvalid}
+                        saved={t.slowSaved}
+                    />
+                    <OwnNumber
+                        field='cdn_through'
+                        fallback={CDN_THROUGH}
+                        min={1}
+                        max={100}
+                        step={1}
+                        unit={t.pct}
+                        label={t.cdnThrough}
+                        info={t.cdnThroughHint}
+                        invalid={t.cdnThroughInvalid}
+                        saved={t.cdnThroughSaved}
+                    />
                 </div>
             </Card>
         </SettingsSection>
     )
 }
 
-/** The slow line: the manager's own, read by this UI alone, saved as soon as it is left or Enter is pressed. */
-function SlowPath() {
+/**
+ * A number of the manager's own, read by this UI alone (the default slow line, the CDN line), saved as soon as it is
+ * left or Enter is pressed.
+ */
+function OwnNumber({
+    field,
+    fallback,
+    min,
+    max,
+    step,
+    unit,
+    label,
+    info,
+    invalid,
+    saved: said,
+}: {
+    field: 'slow_ms' | 'cdn_through'
+    fallback: number
+    min: number
+    max: number
+    step: number
+    unit: string
+    label: string
+    info: string
+    invalid: string
+    saved: (n: number) => string
+}) {
     const id = useId()
     const network = useSuspenseQuery(networkQuery).data
-    const saved = network.slow_ms ?? SLOW_MS
+    const saved = network[field] ?? fallback
     const [typed, setTyped] = useState<string | null>(null)
     const value = typed ?? String(saved)
-    const ms = Number(value)
-    const valid = value !== '' && Number.isInteger(ms) && ms >= 50 && ms <= 5000
+    const n = Number(value)
+    const valid = value !== '' && Number.isInteger(n) && n >= min && n <= max
     const queryClient = useQueryClient()
     const save = useMutation({
-        mutationFn: () => saveNetwork({...asEdit(network), slow_ms: ms}),
+        mutationFn: () => saveNetwork({...asEdit(network), [field]: n}),
         onSuccess: (view) => {
             queryClient.setQueryData(networkQuery.queryKey, view)
             setTyped(null)
-            toast({title: t.slowSaved(ms), tone: 'success'})
+            toast({title: said(n), tone: 'success'})
         },
         onError: notifyError,
     })
     const commit = () => {
         if (typed === null) return
-        if (valid && ms !== saved) save.mutate()
+        if (valid && n !== saved) save.mutate()
         else if (valid) setTyped(null)
     }
     return (
         <FormField
             row
-            label={t.slow}
-            info={t.slowHint}
+            label={label}
+            info={info}
             htmlFor={id}
             line={t.slowLine}
-            error={!valid && t.slowInvalid}
+            error={!valid && invalid}
         >
             <span className='st-num'>
                 <input
                     id={id}
                     className='k-input'
                     type='number'
-                    min={50}
-                    max={5000}
-                    step={10}
+                    min={min}
+                    max={max}
+                    step={step}
                     value={value}
                     aria-invalid={!valid}
                     onChange={(e) => setTyped(e.target.value)}
                     onBlur={commit}
                     onKeyDown={(e) => e.key === 'Enter' && commit()}
                 />
-                <span className='k-unit'>{t.ms}</span>
+                <span className='k-unit'>{unit}</span>
             </span>
         </FormField>
     )

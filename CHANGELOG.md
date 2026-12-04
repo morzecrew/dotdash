@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A CDN in front of a relay goes by a name in the manager, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.
 
+- The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
+
+### Changed
+
+- Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.
+
+- The Overview's latency tile turns amber while any path's last reading is over its own slow line, and says how many, rather than comparing the fleet's median against one line.
+
 ### Fixed
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.

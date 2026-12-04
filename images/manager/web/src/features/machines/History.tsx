@@ -5,6 +5,7 @@ import {useState, type ReactNode} from 'react'
 import {errorText} from '@/shared/api/client'
 import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
+import {useCdnThrough} from '@/shared/slow'
 import {SectionHeader} from '@/shared/ui/Card'
 import {MetricCard} from '@/shared/ui/MetricCard'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
@@ -47,6 +48,9 @@ type Item = {
     readings?: number
     tone?: 'bad'
     latency?: boolean
+    /** A path's latency: the canary that read it and its target, whose own slow line it is held to. */
+    canary?: string
+    target?: string
 }
 
 type Section = {key: string; title: string; meta?: string; items: Item[] | null; empty?: string}
@@ -148,11 +152,13 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
     const canary = picked && watchers.includes(picked) ? picked : watchers[0]
     const q = useQuery(historyQuery(m.name, span, canary))
     const cdn = useCdnName()
+    const cdnThrough = useCdnThrough()
     const parts = q.data && halves(q.data, span)
     // Trends by the hour or more: canaries read about hourly, and a reading alone in its step reads as noise.
     const trend = parts && coarser(parts.current, SHARE_STEP[span])
     const rename = parts ? renameIn(q.data, parts.current.start, parts.current.end) : null
-    const sections = parts && trend ? sectionsOf(m, parts.current, parts.previous, trend, stat, cdn, canary) : null
+    const sections =
+        parts && trend ? sectionsOf(m, parts.current, parts.previous, trend, stat, cdn, cdnThrough, canary) : null
     const marker = (label: boolean) =>
         rename?.at != null && trend
             ? {
@@ -218,6 +224,8 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                                                   readings={c.readings}
                                                   tone={c.tone}
                                                   latency={c.latency}
+                                                  canary={c.canary}
+                                                  target={c.target}
                                                   marker={marker(c === first)}
                                                   onClick={() => setOpen({family: c.family, id: c.id})}
                                               />
@@ -288,6 +296,7 @@ function sectionsOf(
     trend: History,
     stat: Stat,
     cdn: (host: string) => string,
+    cdnThrough: number,
     canary?: string,
 ) {
     if (m.kind === 'canary') {
@@ -328,6 +337,8 @@ function sectionsOf(
                 readings: readingsIn(current, name),
                 tone: last && last.mean < 1 ? 'bad' : undefined,
                 latency: true,
+                // A path is a canary's reading of this machine; an upstream or a leg is the machine's own, held to the default.
+                ...(family === 'path' && {canary, target: m.name}),
             }
         })
     const cdns = idsOf(current, 'cdn').map((id): Item => {
@@ -345,7 +356,7 @@ function sectionsOf(
             series: along(trend, trend.series[name], (p) => Math.round(p.mean * 1000) / 10),
             foot: t.cdnFoot,
             readings: readingsIn(current, name),
-            tone: share != null && share < 100 ? 'bad' : undefined,
+            tone: share != null && share < cdnThrough ? 'bad' : undefined,
         }
     })
     const counted = (name: string, family: Family, title: string, foot: string): Item | null => {

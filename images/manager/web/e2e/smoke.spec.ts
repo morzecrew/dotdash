@@ -183,7 +183,7 @@ function fleetAt(ms: number) {
     }
 }
 
-test('settings: the slow line moves the latency tile, Update now asks first, the passphrase is under Backups', async ({
+test('settings: the slow lines move the latency tile, Update now asks first, the passphrase is under Backups', async ({
     page,
 }) => {
     const service = new Service(true)
@@ -197,25 +197,51 @@ test('settings: the slow line moves the latency tile, Update now asks first, the
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
         await expect(page.getByText(/within (its|their) sync interval/).first()).toBeVisible()
 
-        // 120 ms everywhere: under the default 300 ms line the latency tile is quiet.
+        // 120 ms everywhere, c1's reading of r1 too: under the default 300 ms line the latency tile is quiet.
         await page.route('**/api/history/fleet*', (route) => route.fulfill({json: fleetAt(120)}))
+        const at120 = (m: {name: string; readings?: Record<string, object>}) =>
+            m.name === 'c1'
+                ? {
+                      ...m,
+                      readings: {'r1@a': {...m.readings?.['r1@a'], paths: {reality: true}, latency_ms: {reality: 120}}},
+                  }
+                : m
+        await page.route(/\/api\/machines(\/c1)?$/, async (route) => {
+            if (route.request().method() !== 'GET') return route.fallback()
+            const got = await route.fetch()
+            const json = (await got.json()) as Parameters<typeof at120>[0] | Parameters<typeof at120>[0][]
+            await route.fulfill({response: got, json: Array.isArray(json) ? json.map(at120) : at120(json)})
+        })
         await page.getByRole('link', {name: 'Overview'}).click()
         const latency = page.locator('.k-kpi', {hasText: 'Median latency'})
         await expect(latency).toContainText('120')
         await expect(latency).not.toHaveClass(/k-kpi--warn/)
 
-        // Slow path above: saved at once, outside the save bar, and kept.
+        // The default slow line: saved at once, outside the save bar, and kept; the CDN line beside it, at 80 %.
         await page.goto(`${service.url}/settings/general`)
-        const slow = page.getByLabel('Slow path above', {exact: true})
+        const slow = page.getByLabel('Slow path above, by default', {exact: true})
+        await expect(page.getByLabel('CDN through below', {exact: true})).toHaveValue('80')
         await slow.fill('100')
         await slow.press('Enter')
-        await expect(page.getByText('Slow path above 100 ms').first()).toBeVisible()
+        await expect(page.getByText('Slow path above 100 ms by default').first()).toBeVisible()
         await expect(page.getByRole('region', {name: /changes?$/})).toBeHidden()
         await page.reload()
         await expect(slow).toHaveValue('100')
-        // The tile follows the new line: 120 ms now reads slow.
+        // The tile counts the paths over their own line: c1's 120 ms to r1 is over the new default.
         await page.getByRole('link', {name: 'Overview'}).click()
         await expect(latency).toHaveClass(/k-kpi--warn/)
+        await expect(latency).toContainText('1 path over its slow line')
+
+        // c1's own line for r1, in its Settings: saved at once, not to the draft, and the tile is quiet again.
+        await page.goto(`${service.url}/machines/c1`)
+        await page.getByRole('button', {name: 'Settings', exact: true}).click()
+        const settings = page.getByRole('dialog', {name: 'Settings · c1'})
+        await expect(settings.getByLabel('Slow line for r1')).toHaveAttribute('placeholder', '100')
+        await settings.getByLabel('Slow line for r1').fill('200')
+        await settings.getByRole('button', {name: 'Save'}).click()
+        await expect(page.getByText('Saved', {exact: true}).first()).toBeVisible()
+        await page.getByRole('link', {name: 'Overview'}).click()
+        await expect(latency).not.toHaveClass(/k-kpi--warn/)
 
         // Update now: the release and the kind, then a confirm that says when each installs and that the kind stays.
         await page.goto(`${service.url}/settings/updates`)
@@ -281,6 +307,8 @@ test('a machine page: the Release tile through an update, and a history card’s
                     series: {
                         'path/reality/ms': points,
                         'path/reality': points.map((p) => ({...p, mean: 1, p50: 1, p90: 1, max: 1})),
+                        // Through 85 % of the time: over the CDN line's 80 %, so not failing.
+                        'cdn/cdn.example.net': points.map((p) => ({...p, mean: 0.85})),
                     },
                 },
             }),
@@ -295,6 +323,9 @@ test('a machine page: the Release tile through an update, and a history card’s
             'href',
             /\/releases\/tag\/v0\.27\.0$/,
         )
+        // Its row names no morzer that takes a release from the manager: a command, and why.
+        await expect(update.getByText('Through a command.')).toBeVisible()
+        await expect(update.getByText(/takes no release from the manager/)).toBeVisible()
         await update.getByRole('button', {name: 'Cancel'}).click()
         // Its ticket waiting, running, failed with what it said, then done.
         for (const [state, text] of [
@@ -315,6 +346,9 @@ test('a machine page: the Release tile through an update, and a history card’s
 
         // A history card opens the family's chart: its figures, and a readout by keyboard.
         await page.getByRole('tab', {name: 'History'}).click()
+        const cdn = page.locator('.k-metric', {hasText: 'up or down, no latency'})
+        await expect(cdn).toContainText('85')
+        await expect(cdn.locator('.k-status--bad')).toHaveCount(0)
         await page.getByRole('button', {name: /^reality/}).click()
         const detail = page.getByRole('dialog', {name: 'Latency through each path'})
         await expect(detail.getByRole('rowheader', {name: 'reality'})).toBeVisible()
@@ -327,6 +361,17 @@ test('a machine page: the Release tile through an update, and a history card’s
         await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeHidden()
         await page.keyboard.press('Escape')
         await expect(detail).toBeHidden()
+
+        // On a morzer that takes a release from the manager, the same update goes through its document instead.
+        row = {...row, morzer: '0.21.0', update: null}
+        await page.reload()
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: /^Update to 0\.27\.0/}).click()
+        await expect(update.getByText('Through its document.')).toBeVisible()
+        await expect(update.getByText('a1’s release goes to the draft')).toBeVisible()
+        await update.getByRole('button', {name: 'Add to draft and open Apply'}).click()
+        await expect(page).toHaveURL(/\/apply$/)
+        await expect(page.getByText('a1 updates to 0.27.0 after Publish').first()).toBeVisible()
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

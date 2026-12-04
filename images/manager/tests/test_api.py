@@ -445,6 +445,40 @@ def test_the_slow_line_is_the_managers_own_and_saves_at_once(tmp_path):
         assert c.put("/api/network", json=edit).json()["slow_ms"] == 450, "unset keeps it"
         for bad in (49, 5001):
             assert c.put("/api/network", json={**edit, "slow_ms": bad}).status_code == 422
+        # The CDN line likewise: 80 % through by default, kept when unset.
+        assert n["cdn_through"] == 80
+        assert c.put("/api/network", json={**edit, "cdn_through": 90}).json()["cdn_through"] == 90
+        assert c.put("/api/network", json=edit).json()["cdn_through"] == 90
+        for bad in (0, 101):
+            assert c.put("/api/network", json={**edit, "cdn_through": bad}).status_code == 422
+
+
+def test_a_canarys_own_slow_lines_save_at_once_and_follow_renames(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.post("/api/groups", json={"name": "a"})
+        for name, settings in (("a1", {"kind": "server", "group": "a"}), ("r1", {"kind": "relay", "groups": None}),
+                               ("c1", {"kind": "canary", "watches": ["a1", "r1"]})):
+            assert c.post("/api/machines", json={"name": name, "settings": settings}).status_code == 201
+        net = c.app.state.vault.network
+        revision = net.revision
+        assert c.patch("/api/machines/c1", json={"slow": {"r1": 450}}).status_code == 200
+        assert c.get("/api/network").json()["slow_lines"] == {"c1": {"r1": 450}}
+        assert net.revision == revision, "not the draft's: nothing to publish"
+        # Whole: a target left out takes the default again; none left, no entry.
+        c.patch("/api/machines/c1", json={"slow": {"a1": 120}})
+        assert net.settings.slow_lines == {"c1": {"a1": 120}}
+        # A target it stops watching in the same edit can't keep one; refused, nothing changes.
+        r = c.patch("/api/machines/c1", json={"settings": {"kind": "canary", "watches": ["r1"]}, "slow": {"a1": 120}})
+        assert r.status_code == 422 and net.settings.slow_lines == {"c1": {"a1": 120}} and net.revision == revision
+        for bad in ({"slow": {"a1": 49}}, {"slow": {"nope": 300}}):
+            assert c.patch("/api/machines/c1", json=bad).status_code == 422
+        assert c.patch("/api/machines/r1", json={"slow": {"a1": 300}}).headers["x-error-code"] == "manager.invalid"
+        # Renamed, canary or target, the lines follow.
+        c.post("/api/machines/a1/rename", json={"name": "a2"})
+        c.post("/api/machines/c1/rename", json={"name": "c2"})
+        assert net.settings.slow_lines == {"c2": {"a2": 120}}
+        assert c.patch("/api/machines/c2", json={"slow": {}}).status_code == 200 and net.settings.slow_lines == {}
 
 
 def test_what_0_26_kept_opens_in_this_release():
@@ -454,6 +488,8 @@ def test_what_0_26_kept_opens_in_this_release():
     old = Aggregate().dump()
     for gone in ("activity", "checks"):
         del old["observed"][gone]
-    del old["settings"]["slow_ms"]
+    for gone in ("slow_ms", "slow_lines", "cdn_through"):
+        del old["settings"][gone]
     net = Aggregate.load(old)
     assert net.observed == Observed() and net.settings == Settings() and net.settings.slow_ms == 300
+    assert (net.settings.slow_lines, net.settings.cdn_through) == ({}, 80)

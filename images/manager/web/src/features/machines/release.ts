@@ -1,6 +1,7 @@
 import type {NetworkView} from '@/features/network/api'
+import {en} from '@/shared/i18n/en'
 
-import type {Machine} from './api'
+import {editMachine, type Machine, type Settings} from './api'
 
 export type Channel = NonNullable<NetworkView['channels']>[string]
 
@@ -15,8 +16,11 @@ export function compareVersions(a: string, b: string): number {
     return 0
 }
 
-/** The release Update offers a machine, where it came from, and whether it rolls back by itself (null: not known). */
-export type Offer = {version: string; from: 'staged' | 'channel'; rollbackSafe: boolean | null}
+/**
+ * The release Update offers a machine, where it came from, and whether it rolls back by itself (null: not known);
+ * from its channel, whether it installs unattended too.
+ */
+export type Offer = {version: string; from: 'staged' | 'channel'; rollbackSafe: boolean | null; unattended?: boolean}
 
 /**
  * What Update installs on a joined machine: the newer of the release its channel staged on it and the channel's newest
@@ -32,10 +36,53 @@ export function updateOffer(m: Machine, channel?: Channel | null): Offer | null 
     const newest = channel?.newest
     const fresh: Offer | null =
         newest && channel.state !== 'unknown' && compareVersions(newest.version, run) > 0
-            ? {version: newest.version, from: 'channel', rollbackSafe: newest.rollback_safe}
+            ? {
+                  version: newest.version,
+                  from: 'channel',
+                  rollbackSafe: newest.rollback_safe,
+                  unattended: newest.unattended,
+              }
             : null
     if (staged && fresh) return compareVersions(fresh.version, staged.version) > 0 ? fresh : staged
     return staged ?? fresh
+}
+
+/** Whether its morzer is 0.21 or later, which takes a document naming its release (app/apply.py takes_release). */
+export function takesRelease(morzer?: string | null): boolean {
+    const [, major = '', minor = ''] = /^(\d+)\.(\d+)\./.exec(morzer ?? '') ?? []
+    return major !== '' && (Number(major) > 0 || Number(minor) >= 21)
+}
+
+/** Why an update goes by ticket, not through the document. */
+export type TicketWhy = 'needsYou' | 'morzer' | 'syncOff' | 'notAllowed' | 'held'
+
+/**
+ * Why a machine's update to the offer takes a ticket, or null when its document can name it (RFC 0068): a release that
+ * needs you first fails morzer's gate; an older morzer, a sync switched off or a sync.allow_release it last refused by
+ * takes no named release; and while every release is held, its document names the hold.
+ */
+export function ticketWhy(m: Machine, offer: Offer, held: boolean): TicketWhy | null {
+    if (offer.rollbackSafe === false || offer.unattended === false) return 'needsYou'
+    if (!takesRelease(m.morzer)) return 'morzer'
+    if (m.sync?.enabled === false) return 'syncOff'
+    if (m.sync?.release?.state === 'refused' && m.sync.release.why === 'not-allowed') return 'notAllowed'
+    if (held) return 'held'
+    return null
+}
+
+/** "within a minute of Publish", "within 15 min of Publish": by its sync interval, 15 minutes when unset. */
+export function within(m: Machine): string {
+    const every = m.sync?.interval ?? 900
+    return every <= 60 ? en.network.update.withinMinute : en.network.update.withinMinutes(Math.round(every / 60))
+}
+
+/** Whether its settings take a release of its own: a server's, a relay's and a canary's. */
+export const canOwn = (m: Machine) => 'release' in m.settings
+
+/** Each machine's own release set to version in the draft: after Publish it installs it at its next sync, then stays. */
+export async function nameRelease(machines: Machine[], version: string) {
+    for (const m of machines.filter(canOwn))
+        await editMachine(m.name, {settings: {...m.settings, release: version} as Settings})
 }
 
 /** The hour its update timer installs releases by itself, in UTC, by kind (core/join.py SCHEDULES). */

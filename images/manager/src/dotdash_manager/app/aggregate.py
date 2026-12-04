@@ -143,8 +143,16 @@ class Settings(Model):
     # https URL with no login, query or fragment. None: the local resolver.
     hint_resolver: Annotated[str, Field(pattern=RESOLVER, max_length=300)] | None = None
     # The latency above which the UI calls a path slow, in milliseconds: read
-    # by the UI alone, never published to a machine.
+    # by the UI alone, never published to a machine. The default for a
+    # target without a line of its own in slow_lines.
     slow_ms: int = Field(300, ge=50, le=5000)
+    # A canary's own slow line for a target it watches, by canary then
+    # target: latency depends on where the two sit. The UI's alone, as slow_ms.
+    slow_lines: dict[str, dict[str, Annotated[int, Field(ge=50, le=5000)]]] = {}
+    # The share through, in percent, under which the UI calls a CDN failing:
+    # some CDNs get through 80 to 90 % of the time, and that is normal. The
+    # UI's alone, as slow_ms.
+    cdn_through: int = Field(80, ge=1, le=100)
 
 
 class Dismissal(Model):

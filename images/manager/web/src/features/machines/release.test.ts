@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import type {Machine} from './api'
 import {healthOf} from './health'
 import {checkRename} from './MachineEdit'
-import {compareVersions, updateOffer} from './release'
+import {compareVersions, takesRelease, ticketWhy, updateOffer} from './release'
 
 const base: Machine = {
     name: 'r1',
@@ -46,11 +46,42 @@ describe('updateOffer', () => {
             version: '0.27.0',
             from: 'channel',
             rollbackSafe: true,
+            unattended: true,
         })
         expect(updateOffer(base, channel('0.25.0'))).toBeNull()
         expect(updateOffer(base, channel('0.27.0', true, 'unknown'))).toBeNull()
         expect(updateOffer({...base, joined: false}, channel('0.27.0'))).toBeNull()
         expect(updateOffer({...base, release: null}, channel('0.27.0'))).toBeNull()
+    })
+})
+
+describe('ticketWhy', () => {
+    const offer = {version: '0.27.0', from: 'staged', rollbackSafe: true} as const
+    const takes = {...base, morzer: '0.21.0', sync: {enabled: true}}
+    it('reads morzer 0.21 and later as taking a named release', () => {
+        expect([null, '', '0.20.9', '0.21.0', '0.30.1', '1.0.0'].map(takesRelease)).toEqual([
+            false,
+            false,
+            false,
+            true,
+            true,
+            true,
+        ])
+    })
+    it('goes through the document unless the release or the machine needs a ticket', () => {
+        expect(ticketWhy(takes, offer, false)).toBeNull()
+        expect(ticketWhy(takes, {...offer, rollbackSafe: null}, false)).toBeNull()
+        expect(ticketWhy(takes, {...offer, rollbackSafe: false}, false)).toBe('needsYou')
+        expect(ticketWhy(takes, {...offer, unattended: false}, false)).toBe('needsYou')
+        expect(ticketWhy({...takes, morzer: '0.20.1'}, offer, false)).toBe('morzer')
+        expect(ticketWhy({...takes, morzer: null}, offer, false)).toBe('morzer')
+        expect(ticketWhy({...takes, sync: {enabled: false}}, offer, false)).toBe('syncOff')
+        const refused = {enabled: true, release: {version: '0.26.0', hold: false, state: 'refused', why: 'not-allowed'}}
+        expect(ticketWhy({...takes, sync: refused}, offer, false)).toBe('notAllowed')
+        expect(
+            ticketWhy({...takes, sync: {...refused, release: {...refused.release, why: 'gate'}}}, offer, false),
+        ).toBeNull()
+        expect(ticketWhy(takes, offer, true)).toBe('held')
     })
 })
 

@@ -29,8 +29,11 @@ export const addMachine = (name: string, settings: Settings, credentials?: strin
     unwrap(api.POST('/api/machines', {body: {name, settings, credentials}}))
 
 /** Its settings whole, and its own credential: unset keeps it, "" drops it. */
-export const editMachine = (name: string, body: {settings?: Settings; credentials?: string}) =>
-    unwrap(api.PATCH('/api/machines/{name}', {params: {path: {name}}, body}))
+/** Its settings into the draft; a canary's own slow lines (slow), the manager's own, at once. */
+export const editMachine = (
+    name: string,
+    body: {settings?: Settings; credentials?: string; slow?: Record<string, number>},
+) => unwrap(api.PATCH('/api/machines/{name}', {params: {path: {name}}, body}))
 
 export const removeMachine = (name: string) => unwrap(api.DELETE('/api/machines/{name}', {params: {path: {name}}}))
 

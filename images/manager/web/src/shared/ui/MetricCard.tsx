@@ -3,7 +3,7 @@ import {CircleX, Maximize2, TriangleAlert} from 'lucide-react'
 import type {ReactNode} from 'react'
 
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow} from '@/shared/slow'
 
 import {Skeleton} from './EmptyState'
 import {Sparkline} from './Sparkline'
@@ -41,6 +41,9 @@ type Props = {
     tone?: 'warn' | 'bad'
     /** A latency in ms: the slow line over the trend, and amber past it (unless `tone` says otherwise). */
     latency?: boolean
+    /** Who read the latency, and of what: the canary's own slow line there, else the default. */
+    canary?: string
+    target?: string
     /** A moment on the trend, 0 to 1 along it: a rename, say. */
     marker?: {at: number; label?: ReactNode}
     /** Makes the whole card a button that opens the detail; the caller draws the dialog. */
@@ -66,12 +69,14 @@ export function MetricCard({
     readings,
     tone,
     latency,
+    canary,
+    target,
     marker,
     onClick,
     loading,
     className,
 }: Props) {
-    const slow = useSlowMs()
+    const slow = useSlow()(canary, target)
     const known = series?.filter((v): v is number => v != null) ?? []
     const collecting = !!series && known.length < TREND_FROM
     const latest = known.at(-1)
