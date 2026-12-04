@@ -1,0 +1,77 @@
+import type {Machine} from '@/features/machines/api'
+import type {NetworkView} from '@/features/network/api'
+import {en} from '@/shared/i18n/en'
+
+import {byRelease, held} from './overview'
+
+const t = en.overview
+
+/**
+ * What runs where, as one bar: a segment per release, hatched where its machines are held, and a legend under it with
+ * each release's count, or with names its machines.
+ */
+export function VersionBar({machines, network, names}: {machines: Machine[]; network: NetworkView; names?: boolean}) {
+    const groups = byRelease(machines)
+    if (!groups.length) return null
+    const parts = groups.map(([version, ms]) => ({version, ms, held: ms.filter((m) => held(m, network))}))
+    const bar = (
+        <div
+            className='k-bar'
+            role='img'
+            aria-label={parts.map((p) => t.onRelease(p.ms.length, p.version, p.held.length)).join(', ')}
+        >
+            {parts.flatMap((p) => [
+                p.ms.length > p.held.length && (
+                    <span
+                        key={p.version}
+                        className='k-bar__seg'
+                        style={{flex: p.ms.length - p.held.length}}
+                    />
+                ),
+                p.held.length > 0 && (
+                    <span
+                        key={`${p.version}-held`}
+                        className='k-bar__seg k-bar__seg--held'
+                        style={{flex: p.held.length}}
+                    />
+                ),
+            ])}
+        </div>
+    )
+    // With names it sits in an Updates kind row, whose grid places the bar and the legend side by side.
+    if (names)
+        return (
+            <>
+                {bar}
+                <div className='up-kind__legend'>
+                    {parts.map((p) => {
+                        const all = p.held.length === p.ms.length
+                        return (
+                            <span key={p.version}>
+                                <span className={all ? 'k-swatch k-swatch--held' : 'k-swatch'} />
+                                <b>{p.version}</b>
+                                {p.ms.map((m) => m.name).join(', ')}
+                                {all && `, ${t.heldWord}`}
+                            </span>
+                        )
+                    })}
+                </div>
+            </>
+        )
+    return (
+        <div className='flex flex-col gap-2'>
+            {bar}
+            <div className='k-legend'>
+                {parts.map((p) => (
+                    <span
+                        key={p.version}
+                        className='k-legend__item'
+                    >
+                        <span className={p.held.length === p.ms.length ? 'k-swatch k-swatch--held' : 'k-swatch'} />
+                        {t.legendCount(p.version, p.ms.length, p.held.length)}
+                    </span>
+                ))}
+            </div>
+        </div>
+    )
+}

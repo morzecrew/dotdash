@@ -50,24 +50,26 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
 
         // Telegram alerts: the token is write-only, and dropping it turns them off. No Test: it would reach Telegram.
         await page.getByRole('link', {name: 'Alerts', exact: true}).click()
-        await page.getByLabel('Bot token').fill(`123456:${'A'.repeat(35)}`)
+        await page.getByLabel('Bot token', {exact: true}).fill(`123456:${'A'.repeat(35)}`)
         await page.getByLabel('Chat', {exact: true}).fill('-100123')
         await page.getByRole('button', {name: 'Save'}).click()
         await expect(page.getByText('Alerts on', {exact: true}).first()).toBeVisible()
         await page.reload()
-        await expect(page.getByLabel('Bot token')).toHaveValue('')
-        await expect(page.getByText('Kept. Paste a new one to replace it.')).toBeVisible()
+        await expect(page.getByLabel('Bot token', {exact: true})).toBeHidden()
+        await expect(page.getByText('Kept', {exact: true})).toBeVisible()
         await expect(page.getByLabel('Chat', {exact: true})).toHaveValue('-100123')
-        await page.getByRole('button', {name: 'Drop the token: no alerts'}).click()
-        await expect(page.getByRole('button', {name: 'Test'})).toBeDisabled()
+        await page.getByRole('button', {name: 'More for the bot token'}).click()
+        await page.getByRole('menuitem', {name: 'Drop the token: no alerts'}).click()
+        await expect(page.getByLabel('Bot token', {exact: true})).toHaveValue('')
+        await expect(page.getByRole('button', {name: 'Send a test'})).toBeHidden()
 
         // A network setting: the bar counts the change, and Save sends it to the draft.
         await page.getByRole('link', {name: 'General', exact: true}).click()
         await page.getByLabel('Subscription URLs', {exact: true}).click()
         await page.getByLabel('Subscription refresh', {exact: true}).fill('12')
         const bar = page.getByRole('region', {name: '2 changes'})
-        await expect(bar.getByText('goes to the draft, out with the next Publish')).toBeVisible()
-        await bar.getByRole('button', {name: 'Save', exact: true}).click()
+        await expect(bar.getByText('goes out with Publish')).toBeVisible()
+        await bar.getByRole('button', {name: 'Save to draft', exact: true}).click()
         await expect(page.getByText('Saved', {exact: true})).toBeVisible()
         await expect(bar).toBeHidden()
         await page.reload()
@@ -148,6 +150,93 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         const before = page.getByRole('region', {name: 'Before Publish'})
         await expect(before.getByText('Set them up first')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Publish'})).toBeDisabled()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})
+
+/** The fleet's last day, every reading at `ms`: what the Overview's latency tile reads. */
+function fleetAt(ms: number) {
+    const end = Math.floor(Date.now() / 1000)
+    const points = Array.from({length: 12}, (_, i) => ({
+        at: end - (12 - i) * 3600,
+        n: 40,
+        mean: ms,
+        p50: ms,
+        p90: ms,
+        max: ms,
+    }))
+    const period = {readings: 480, success: 1, latency_ms: ms}
+    return {
+        span: 86400,
+        step: 3600,
+        start: end - 86400,
+        end,
+        success: points.map((p) => ({...p, mean: 1, p50: 1})),
+        latency: points,
+        now: period,
+        before: period,
+    }
+}
+
+test('settings: the slow line moves the latency tile, Update now asks first, the passphrase is under Backups', async ({
+    page,
+}) => {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        await page.getByRole('link', {name: 'Open Apply'}).click()
+        await page.getByRole('button', {name: 'Publish'}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
+        await expect(page.getByText(/picked up/).first()).toBeVisible()
+
+        // 120 ms everywhere: under the default 300 ms line the latency tile is quiet.
+        await page.route('**/api/history/fleet*', (route) => route.fulfill({json: fleetAt(120)}))
+        await page.getByRole('link', {name: 'Overview'}).click()
+        const latency = page.locator('.k-kpi', {hasText: 'Median latency'})
+        await expect(latency).toContainText('120')
+        await expect(latency).not.toHaveClass(/k-kpi--warn/)
+
+        // Slow path above: saved at once, outside the save bar, and kept.
+        await page.goto(`${service.url}/settings/general`)
+        const slow = page.getByLabel('Slow path above', {exact: true})
+        await slow.fill('100')
+        await slow.press('Enter')
+        await expect(page.getByText('Slow path above 100 ms').first()).toBeVisible()
+        await expect(page.getByRole('region', {name: /changes?$/})).toBeHidden()
+        await page.reload()
+        await expect(slow).toHaveValue('100')
+        // The tile follows the new line: 120 ms now reads slow.
+        await page.getByRole('link', {name: 'Overview'}).click()
+        await expect(latency).toHaveClass(/k-kpi--warn/)
+
+        // Update now: the release and the kind, then a confirm that says when each installs and that the kind stays.
+        await page.goto(`${service.url}/settings/updates`)
+        await page.getByRole('button', {name: 'Update now…'}).click()
+        await page.getByRole('dialog', {name: 'Update now'}).getByRole('button', {name: 'Continue'}).click()
+        const confirm = page.getByRole('dialog', {name: 'Update 1 server to 0.27.0?'})
+        await expect(confirm.getByText('Can be rolled back.')).toBeVisible()
+        await expect(confirm.getByText('Then they stay on 0.27.0.')).toBeVisible()
+        await confirm.getByRole('button', {name: 'Add to draft and open Apply'}).click()
+        await expect(page).toHaveURL(/\/apply$/)
+        await expect(page.getByText('Servers update to 0.27.0 after Publish').first()).toBeVisible()
+
+        // The passphrase sits under Backups and recovery; Login points there.
+        await page.goto(`${service.url}/settings/login`)
+        await page
+            .getByText('The passphrase, which also seals the store, is under')
+            .getByRole('link', {name: 'Backups and recovery'})
+            .click()
+        await expect(page).toHaveURL(/\/settings\/backups$/)
+        await page.locator('.k-row', {hasText: 'Passphrase'}).getByRole('button', {name: 'Change…'}).click()
+        const change = page.getByRole('dialog', {name: 'Change the passphrase'})
+        await expect(change.getByLabel('Current passphrase', {exact: true})).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(change).toBeHidden()
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

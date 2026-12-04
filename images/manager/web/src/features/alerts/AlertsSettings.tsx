@@ -1,131 +1,215 @@
-import {
-    Alert,
-    AlertDescription,
-    Button,
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-    Field,
-    FieldHint,
-    InfoTip,
-    Input,
-    Label,
-    toast,
-} from '@morze/ui'
+import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {PlugZap} from 'lucide-react'
+import {CircleHelp, Ellipsis, Lock, Send, Shield, Trash2, TriangleAlert} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {OutcomeLine} from '@/features/backups/BackupsSettings'
+import {SaveBar, SettingsSection} from '@/features/settings/Section'
+import {errorText} from '@/shared/api/client'
+import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {CredentialField} from '@/shared/ui/CredentialField'
-import {FormError} from '@/shared/ui/FormError'
+import {Button} from '@/shared/ui/Button'
+import {Card} from '@/shared/ui/Card'
+import {FormField} from '@/shared/ui/FormField'
+import {MenuContent, MenuItem} from '@/shared/ui/Menu'
+import {StatusText} from '@/shared/ui/StatusText'
+import {Hint} from '@/shared/ui/Tip'
+import {toast} from '@/shared/ui/Toast'
 
 import {alertsQuery, setAlerts, testAlerts} from './api'
 
 const t = en.alerts
+const CHAT = '-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}'
 
-/** Settings → Alerts: a Telegram bot's token, write-only, and the chat its alerts go to. */
+/** Settings › Alerts: a Telegram bot's token, write-only, and the chat its alerts go to; the last send as proof. */
 export function AlertsSettings() {
     const id = useId()
     const alerts = useSuspenseQuery(alertsQuery).data
     const [chat, setChat] = useState(alerts.chat ?? '')
     const [token, setToken] = useState('')
+    const [replacing, setReplacing] = useState(false)
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
-    const test = useMutation({mutationFn: testAlerts, onError: notifyError})
+    const test = useMutation({
+        mutationFn: testAlerts,
+        onSuccess: () => queryClient.invalidateQueries({queryKey: alertsQuery.queryKey}),
+        onError: notifyError,
+    })
     const save = useMutation({
         mutationFn: (body: {chat: string | null; token?: string}) => stepUp(() => setAlerts(body)),
         onSuccess: (view) => {
             queryClient.setQueryData(alertsQuery.queryKey, view)
             setChat(view.chat ?? '')
             setToken('')
+            setReplacing(false)
             test.reset()
             toast({title: view.token && view.chat ? t.on : t.off, tone: 'success'})
         },
     })
+    const on = alerts.token && !!alerts.chat
+    const changes = [token.trim() !== '', chat.trim() !== (alerts.chat ?? '')].filter(Boolean).length
+    const failed = alerts.failed && (!alerts.sent || alerts.failed.at > alerts.sent.at) ? alerts.failed : null
+    const discard = () => {
+        setChat(alerts.chat ?? '')
+        setToken('')
+        setReplacing(false)
+    }
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-center gap-1.5'>
-                    {t.title}
-                    <InfoTip about={t.title}>{t.description}</InfoTip>
-                </CardTitle>
-                <CardDescription>{t.line}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        save.mutate({chat: chat.trim() || null, token: token.trim() || undefined})
-                    }}
+        <SettingsSection
+            title={t.title}
+            line={t.line}
+            applies={
+                <>
+                    {t.applies} <b>{en.network.whenSavedWord}</b>.
+                </>
+            }
+        >
+            <form
+                className='contents'
+                onSubmit={(e) => {
+                    e.preventDefault()
+                    save.mutate({chat: chat.trim() || null, token: token.trim() || undefined})
+                }}
+            >
+                <Card
+                    title={
+                        <span className='inline-flex items-center gap-2'>
+                            {t.telegram}
+                            <Hint content={t.description}>
+                                <button
+                                    type='button'
+                                    className='k-info'
+                                    aria-label={t.whatItSends}
+                                >
+                                    <CircleHelp className='k-icon' />
+                                </button>
+                            </Hint>
+                        </span>
+                    }
+                    actions={
+                        failed ? (
+                            <StatusText
+                                tone='warn'
+                                icon={TriangleAlert}
+                                className='ov-state'
+                            >
+                                {t.notDelivered}
+                            </StatusText>
+                        ) : (
+                            <span className='ov-state'>{on ? en.network.on : en.network.off}</span>
+                        )
+                    }
+                    foot={
+                        (alerts.token || alerts.sent || failed) && (
+                            <>
+                                {failed ? (
+                                    <span className='k-status--warn'>{t.failedLine(ago(failed.at), failed.said)}</span>
+                                ) : alerts.sent ? (
+                                    <span>{t.sentLine(ago(alerts.sent.at), alerts.sent.said)}</span>
+                                ) : (
+                                    <span>{t.neverSent}</span>
+                                )}
+                                <Button
+                                    size='sm'
+                                    className='ml-auto'
+                                    disabled={!on}
+                                    loading={test.isPending}
+                                    onClick={() => test.mutate()}
+                                >
+                                    <Send className='k-icon k-icon--sm' />
+                                    {t.sendTest}
+                                </Button>
+                            </>
+                        )
+                    }
                 >
-                    <p className='text-xs text-(--mz-text-dim)'>{t.privacy}</p>
-                    <CredentialField
-                        label={t.token}
-                        hint={t.tokenHint}
-                        kept={alerts.token}
-                        keptHint={t.tokenKept}
-                        value={token}
-                        onChange={setToken}
-                        onDrop={() => save.mutate({chat: alerts.chat, token: ''})}
-                        dropLabel={t.dropToken}
-                    />
-                    <Field>
-                        <Label htmlFor={id}>{t.chat}</Label>
-                        <Input
-                            id={id}
-                            className='font-mono text-xs'
-                            value={chat}
-                            placeholder='-1001234567890'
-                            pattern='-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}'
-                            onChange={(e) => setChat(e.target.value)}
-                        />
-                        <FieldHint>{t.chatHint}</FieldHint>
-                    </Field>
-                    <FormError error={save.error} />
-                    <div className='flex flex-wrap gap-2'>
-                        <Button
-                            type='submit'
-                            loading={save.isPending}
+                    <div className='k-card__body st-rows'>
+                        <FormField
+                            row
+                            label={t.token}
+                            info={t.tokenHint}
+                            htmlFor={alerts.token && !replacing ? undefined : `${id}-token`}
+                            changed={token.trim() !== ''}
                         >
-                            {en.common.save}
-                        </Button>
-                        <Button
-                            type='button'
-                            variant='secondary'
-                            disabled={!(alerts.token && alerts.chat)}
-                            loading={test.isPending}
-                            onClick={() => test.mutate()}
+                            {alerts.token && !replacing ? (
+                                <>
+                                    <span className='st-kept'>
+                                        <Lock className='k-icon' />
+                                        {t.kept}
+                                    </span>
+                                    <Button
+                                        variant='ghost'
+                                        size='sm'
+                                        onClick={() => setReplacing(true)}
+                                    >
+                                        {t.replace}
+                                    </Button>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button
+                                                variant='ghost'
+                                                size='sm'
+                                                icon
+                                                aria-label={t.moreToken}
+                                            >
+                                                <Ellipsis className='k-icon k-icon--sm' />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <MenuContent>
+                                            <MenuItem
+                                                icon={Trash2}
+                                                danger
+                                                onSelect={() => save.mutate({chat: alerts.chat, token: ''})}
+                                            >
+                                                {t.dropToken}
+                                            </MenuItem>
+                                        </MenuContent>
+                                    </DropdownMenu>
+                                </>
+                            ) : (
+                                <input
+                                    id={`${id}-token`}
+                                    className='k-input w-60'
+                                    type='password'
+                                    autoComplete='off'
+                                    placeholder='123456:ABC…'
+                                    value={token}
+                                    onChange={(e) => setToken(e.target.value)}
+                                />
+                            )}
+                        </FormField>
+                        <FormField
+                            row
+                            label={t.chat}
+                            info={t.chatHint}
+                            htmlFor={`${id}-chat`}
+                            changed={chat.trim() !== (alerts.chat ?? '')}
                         >
-                            <PlugZap />
-                            {en.start.test}
-                        </Button>
+                            <input
+                                id={`${id}-chat`}
+                                className='k-input w-60 font-mono text-[13px]'
+                                value={chat}
+                                placeholder={t.chatPlaceholder}
+                                pattern={CHAT}
+                                onChange={(e) => setChat(e.target.value)}
+                            />
+                        </FormField>
                     </div>
-                    {test.data && (
-                        <Alert
-                            tone={test.data.ok ? 'success' : 'warning'}
-                            live
-                        >
-                            <AlertDescription>{test.data.said}</AlertDescription>
-                        </Alert>
-                    )}
-                    <OutcomeLine
-                        label={t.sent}
-                        outcome={alerts.sent}
+                </Card>
+                {changes > 0 && (
+                    <SaveBar
+                        count={changes}
+                        says={en.network.whenSaved}
+                        error={save.error && errorText(save.error)}
+                        saving={save.isPending}
+                        onDiscard={discard}
                     />
-                    {alerts.failed && (
-                        <OutcomeLine
-                            label={t.failed}
-                            outcome={alerts.failed}
-                        />
-                    )}
-                </form>
-            </CardContent>
-        </Card>
+                )}
+            </form>
+            <p className='st-pointer'>
+                <Shield className='k-icon' />
+                <span>{t.privacy}</span>
+            </p>
+        </SettingsSection>
     )
 }

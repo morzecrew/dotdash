@@ -12,6 +12,35 @@ export const networkQuery = queryOptions({
 
 export const saveNetwork = (body: NetworkEdit) => unwrap(api.PUT('/api/network', {body}))
 
+/** The network document as the service has it, for a save that changes one thing of it and leaves the rest. */
+export const asEdit = ({
+    subscription,
+    ipv6,
+    direct,
+    subscription_refresh,
+    cdn_extra,
+    hold_updates,
+    server_release,
+    relay_release,
+    canary_release,
+    auto_apply,
+    valid_days,
+    observe_every,
+}: NetworkView): NetworkEdit => ({
+    subscription,
+    ipv6,
+    direct,
+    subscription_refresh,
+    cdn_extra,
+    hold_updates,
+    server_release,
+    relay_release,
+    canary_release,
+    auto_apply,
+    valid_days,
+    observe_every,
+})
+
 /**
  * Every read a draft edit changes: the network's settings, groups, devices, pools and the Apply preview sit under
  * one key, so an edit refreshes them all.

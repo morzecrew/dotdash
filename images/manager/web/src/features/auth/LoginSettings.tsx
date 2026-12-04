@@ -1,52 +1,66 @@
-import {
-    Badge,
-    Button,
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    SectionHeader,
-    toast,
-} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Copy, Download, KeyRound, ListChecks} from 'lucide-react'
-import {useContext, useState} from 'react'
+import {Link} from '@tanstack/react-router'
+import {Copy, Download, Fingerprint, KeyRound, Lock, Plus} from 'lucide-react'
+import {useId, useState} from 'react'
 
-import {ago, dateTime} from '@/shared/format'
+import {SettingsSection} from '@/features/settings/Section'
+import {errorText, type Schemas} from '@/shared/api/client'
+import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {Confirm} from '@/shared/ui/Confirm'
-import {FormError} from '@/shared/ui/FormError'
-import {PassphraseField} from '@/shared/ui/PassphraseField'
+import {Button} from '@/shared/ui/Button'
+import {Card, RowList} from '@/shared/ui/Card'
+import {CodeCells} from '@/shared/ui/CodeCells'
+import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
+import {Quiet} from '@/shared/ui/EmptyState'
+import {FormField} from '@/shared/ui/FormField'
+import {Qr} from '@/shared/ui/Qr'
+import {Tag} from '@/shared/ui/StatusText'
+import {toast} from '@/shared/ui/Toast'
 
-import {changePassphrase, Locking} from '../vault/api'
-
-import {factorsQuery, makeRecoveryCodes, removePasskey, removeTotp, type Passkey} from './api'
-import {PasskeyEnrol, TotpEnrol} from './Enrol'
+import {
+    addPasskey,
+    beginTotp,
+    confirmTotp,
+    factorsQuery,
+    makeRecoveryCodes,
+    removePasskey,
+    removeTotp,
+    type Passkey,
+} from './api'
 import {notifyError, useStepUp} from './StepUp'
+import {passkeysSupported} from './webauthn'
 
-/** Settings → Login: how the operator signs in. */
+const t = en.settings
+
+/** Settings › Login: how the operator signs in. Everything takes effect at once; the passphrase is under Backups. */
 export function LoginSettings() {
     return (
-        <section className='flex flex-col gap-4'>
-            <SectionHeader
-                title={en.settings.login}
-                description={en.settings.loginDescription}
-            />
+        <SettingsSection
+            title={t.login}
+            line={t.loginLine}
+            applies={
+                <>
+                    {t.loginApplies[0]} <b>{t.atOnceWord}</b>
+                    {t.loginApplies[1]}
+                </>
+            }
+        >
             <Passkeys />
-            <div className='grid gap-4 lg:grid-cols-2'>
-                <Totp />
-                <RecoveryCodes />
-            </div>
-            <Passphrase />
-        </section>
+            <SecondFactors />
+            <p className='st-pointer'>
+                <Lock className='k-icon' />
+                <span>
+                    {t.passphraseAt}{' '}
+                    <Link
+                        to='/settings/backups'
+                        className='k-link'
+                    >
+                        {t.backups}
+                    </Link>
+                    .
+                </span>
+            </p>
+        </SettingsSection>
     )
 }
 
@@ -64,29 +78,40 @@ function useRemoval(remove: () => Promise<unknown>, done: string) {
     })
 }
 
+const created = (iso: string) => new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})
+
 function Passkeys() {
     const {passkeys} = useSuspenseQuery(factorsQuery).data
+    const [adding, setAdding] = useState(false)
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{en.passkeys.title}</CardTitle>
-                <CardDescription>{en.passkeys.description}</CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-4'>
-                {passkeys.length === 0 ? (
-                    <p className='text-sm text-(--mz-text-dim)'>{en.passkeys.none}</p>
-                ) : (
-                    <ul className='flex flex-col divide-y divide-(--mz-border)'>
-                        {passkeys.map((p) => (
-                            <PasskeyRow
-                                key={p.id}
-                                passkey={p}
-                            />
-                        ))}
-                    </ul>
-                )}
-                <PasskeyEnrol />
-            </CardContent>
+        <Card
+            title={en.passkeys.title}
+            meta={en.passkeys.main}
+            actions={
+                passkeysSupported() && (
+                    <Button
+                        size='sm'
+                        onClick={() => setAdding(true)}
+                    >
+                        <Plus className='k-icon k-icon--sm' />
+                        {en.passkeys.add}
+                    </Button>
+                )
+            }
+        >
+            {passkeys.length === 0 ? (
+                <Quiet className='border-t border-(--k-divider)'>{en.passkeys.none}</Quiet>
+            ) : (
+                <RowList>
+                    {passkeys.map((p) => (
+                        <PasskeyRow
+                            key={p.id}
+                            passkey={p}
+                        />
+                    ))}
+                </RowList>
+            )}
+            {adding && <AddPasskey onClose={() => setAdding(false)} />}
         </Card>
     )
 }
@@ -97,71 +122,263 @@ function PasskeyRow({passkey}: {passkey: Passkey}) {
         ? en.passkeys.used(ago(Date.parse(passkey.last_used_at) / 1000))
         : en.passkeys.neverUsed
     return (
-        <li className='flex flex-wrap items-center gap-3 py-3 first:pt-0'>
-            <span className='grid size-9 place-items-center rounded-lg bg-(--mz-well) text-(--mz-primary-text)'>
-                <KeyRound className='size-4' />
+        <div className='k-row'>
+            <span className='k-row__lead'>
+                <KeyRound className='k-icon' />
             </span>
-            <div className='flex min-w-0 flex-1 flex-col'>
-                <span className='flex items-center gap-2 font-medium'>
+            <span className='k-row__main'>
+                <span className='k-row__title'>
                     {passkey.label}
-                    {passkey.backed_up && (
-                        <Badge
-                            variant='soft'
-                            tone='info'
-                        >
-                            {en.passkeys.synced}
-                        </Badge>
-                    )}
+                    {passkey.backed_up && <Tag>{en.passkeys.synced}</Tag>}
                 </span>
-                <span className='text-xs text-(--mz-text-dim)'>
-                    {en.passkeys.created(dateTime(passkey.created_at))} · {used}
-                    {passkey.transports?.length ? ` · ${passkey.transports.join(', ')}` : ''}
+                <span className='k-row__meta'>
+                    {en.passkeys.created(created(passkey.created_at))} · {used}
                 </span>
-            </div>
-            <Confirm
+            </span>
+            <ConfirmDialog
                 title={en.passkeys.removeTitle(passkey.label)}
                 description={en.passkeys.removeDescription}
-                action={en.passkeys.remove}
+                confirm={en.passkeys.remove}
+                danger
                 onConfirm={() => remove.mutate()}
+                trigger={
+                    <Button
+                        variant='ghost'
+                        size='sm'
+                        aria-label={`${en.passkeys.remove} ${passkey.label}`}
+                    >
+                        {en.passkeys.remove}
+                    </Button>
+                }
             />
-        </li>
+        </div>
     )
 }
 
-function Totp() {
-    const {totp} = useSuspenseQuery(factorsQuery).data
-    const remove = useRemoval(removeTotp, en.totp.removed)
+/** A name, then the browser's own passkey prompt. */
+function AddPasskey({onClose}: {onClose: () => void}) {
+    const id = useId()
+    const [label, setLabel] = useState('')
+    const queryClient = useQueryClient()
+    const stepUp = useStepUp()
+    const add = useMutation({
+        mutationFn: () => stepUp(() => addPasskey(label.trim() || en.passkeys.defaultLabel)),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({queryKey: ['auth']})
+            toast({title: en.passkeys.added, tone: 'success'})
+            onClose()
+        },
+    })
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{en.totp.title}</CardTitle>
-                <CardDescription>{en.totp.description}</CardDescription>
-                <CardAction>
-                    <Badge
-                        variant='soft'
-                        tone={totp ? 'success' : undefined}
+        <DialogFrame
+            open
+            onOpenChange={(open) => !open && onClose()}
+            size='sm'
+            title={en.passkeys.add}
+            description={en.passkeys.description}
+            onSubmit={(e) => {
+                e.preventDefault()
+                add.mutate()
+            }}
+            footer={
+                <>
+                    <Button
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={onClose}
                     >
-                        {totp ? en.totp.on : en.totp.off}
-                    </Badge>
-                </CardAction>
-            </CardHeader>
-            <CardContent className='flex flex-wrap items-start gap-3'>
-                <TotpEnrol start={totp ? en.totp.replace : en.totp.enrol} />
-                {totp && (
-                    <Confirm
-                        title={en.totp.removeTitle}
-                        description={en.totp.removeDescription}
-                        action={en.totp.remove}
-                        onConfirm={() => remove.mutate()}
-                    />
-                )}
-            </CardContent>
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={add.isPending}
+                    >
+                        <Fingerprint className='k-icon k-icon--sm' />
+                        {en.passkeys.create}
+                    </Button>
+                </>
+            }
+        >
+            <FormField
+                label={en.passkeys.label}
+                htmlFor={id}
+                error={
+                    add.error &&
+                    !(add.error instanceof Error && add.error.name === 'StepUpCancelled') &&
+                    errorText(add.error)
+                }
+            >
+                <input
+                    id={id}
+                    className='k-input'
+                    value={label}
+                    placeholder={en.passkeys.labelPlaceholder}
+                    maxLength={64}
+                    autoFocus
+                    onChange={(e) => setLabel(e.target.value)}
+                />
+            </FormField>
+        </DialogFrame>
+    )
+}
+
+function SecondFactors() {
+    const {totp, recovery_codes} = useSuspenseQuery(factorsQuery).data
+    const left = recovery_codes ?? 0
+    const removeT = useRemoval(removeTotp, en.totp.removed)
+    return (
+        <Card
+            title={t.secondFactors}
+            meta={t.secondFactorsMeta}
+        >
+            <div className='k-card__body st-rows'>
+                <FormField
+                    row
+                    label={en.totp.app}
+                    info={en.totp.description}
+                    line={totp ? en.totp.onLine : en.totp.off}
+                >
+                    <TotpSetup start={totp ? en.totp.replace : en.totp.setUp} />
+                    {totp && (
+                        <ConfirmDialog
+                            title={en.totp.removeTitle}
+                            description={en.totp.removeDescription}
+                            confirm={en.totp.remove}
+                            danger
+                            onConfirm={() => removeT.mutate()}
+                            trigger={
+                                <Button
+                                    variant='ghost'
+                                    size='sm'
+                                >
+                                    {en.totp.remove}
+                                </Button>
+                            }
+                        />
+                    )}
+                </FormField>
+                <FormField
+                    row
+                    label={en.recoveryCodes.title}
+                    info={en.recoveryCodes.description}
+                    line={
+                        left ? (
+                            en.recoveryCodes.leftLine(left)
+                        ) : (
+                            <span className='k-status--warn'>{en.recoveryCodes.noneLeft}</span>
+                        )
+                    }
+                >
+                    <RecoveryCodes left={left} />
+                </FormField>
+            </div>
         </Card>
     )
 }
 
-function RecoveryCodes() {
-    const left = useSuspenseQuery(factorsQuery).data.recovery_codes ?? 0
+/** The key as a QR code and as text, then a code from the app confirms it: in a dialog, from the row's button. */
+function TotpSetup({start}: {start: string}) {
+    const id = useId()
+    const [enrolment, setEnrolment] = useState<Schemas['TotpEnrolment'] | null>(null)
+    const [code, setCode] = useState('')
+    const queryClient = useQueryClient()
+    const stepUp = useStepUp()
+    const begin = useMutation({mutationFn: () => stepUp(beginTotp), onSuccess: setEnrolment, onError: notifyError})
+    const confirm = useMutation({
+        mutationFn: () => stepUp(() => confirmTotp(enrolment?.enrolment ?? '', code)),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({queryKey: ['auth']})
+            toast({title: en.totp.enrolled, tone: 'success'})
+            setEnrolment(null)
+            setCode('')
+        },
+    })
+    const close = () => {
+        setEnrolment(null)
+        setCode('')
+        confirm.reset()
+    }
+    return (
+        <>
+            <Button
+                variant={start === en.totp.setUp ? 'secondary' : 'ghost'}
+                size='sm'
+                loading={begin.isPending}
+                onClick={() => begin.mutate()}
+            >
+                {start}
+            </Button>
+            {enrolment && (
+                <DialogFrame
+                    open
+                    onOpenChange={(open) => !open && close()}
+                    title={en.totp.title}
+                    description={en.totp.scan}
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        confirm.mutate()
+                    }}
+                    footer={
+                        <>
+                            <Button
+                                variant='ghost'
+                                className='ml-auto'
+                                onClick={close}
+                            >
+                                {en.common.cancel}
+                            </Button>
+                            <Button
+                                type='submit'
+                                variant='primary'
+                                disabled={code.length < 6}
+                                loading={confirm.isPending}
+                            >
+                                {en.totp.confirm}
+                            </Button>
+                        </>
+                    }
+                >
+                    <div className='flex flex-wrap items-start gap-4'>
+                        <Qr
+                            text={enrolment.uri}
+                            label={en.totp.qr}
+                        />
+                        <div className='k-fields min-w-0 flex-1'>
+                            <FormField label={en.totp.secret}>
+                                <span className='k-codeblock'>
+                                    <span className='k-code__text'>{enrolment.secret.match(/.{1,4}/g)?.join(' ')}</span>
+                                    <button
+                                        type='button'
+                                        className='k-code__copy'
+                                        aria-label={en.recoveryCodes.copy}
+                                        onClick={() => void navigator.clipboard.writeText(enrolment.secret)}
+                                    >
+                                        <Copy className='k-icon k-icon--sm' />
+                                    </button>
+                                </span>
+                            </FormField>
+                            <FormField
+                                label={en.totp.confirmCode}
+                                htmlFor={id}
+                                error={confirm.error && errorText(confirm.error)}
+                            >
+                                <CodeCells
+                                    id={id}
+                                    value={code}
+                                    onChange={setCode}
+                                    autoFocus
+                                />
+                            </FormField>
+                        </div>
+                    </div>
+                </DialogFrame>
+            )}
+        </>
+    )
+}
+
+function RecoveryCodes({left}: {left: number}) {
     const [codes, setCodes] = useState<string[] | null>(null)
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
@@ -184,158 +401,59 @@ function RecoveryCodes() {
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{en.recoveryCodes.title}</CardTitle>
-                <CardDescription>{en.recoveryCodes.description}</CardDescription>
-                <CardAction>
-                    <Badge
-                        variant='soft'
-                        tone={left ? 'success' : 'warning'}
-                    >
-                        {left ? en.recoveryCodes.left(left) : en.recoveryCodes.none}
-                    </Badge>
-                </CardAction>
-            </CardHeader>
-            <CardContent>
-                <Button
-                    variant='secondary'
-                    loading={make.isPending}
-                    onClick={() => make.mutate()}
-                >
-                    <ListChecks />
-                    {left ? en.recoveryCodes.regenerate : en.recoveryCodes.generate}
-                </Button>
-            </CardContent>
+        <>
+            <Button
+                variant={left ? 'ghost' : 'secondary'}
+                size='sm'
+                loading={make.isPending}
+                onClick={() => make.mutate()}
+            >
+                {left ? en.recoveryCodes.regenerate : en.recoveryCodes.generate}
+            </Button>
             {/* Shown once: closing it drops them from the page. */}
-            <Dialog
+            <DialogFrame
                 open={codes !== null}
                 onOpenChange={(open) => !open && setCodes(null)}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>{en.recoveryCodes.title}</DialogTitle>
-                        <DialogDescription>{en.recoveryCodes.shownOnce}</DialogDescription>
-                    </DialogHeader>
-                    <ol className='grid grid-cols-2 gap-2 font-mono text-sm'>
-                        {codes?.map((code) => (
-                            <li
-                                key={code}
-                                className='rounded-md bg-(--mz-well) px-3 py-2 text-center'
-                            >
-                                {code}
-                            </li>
-                        ))}
-                    </ol>
-                    <DialogFooter>
+                title={en.recoveryCodes.title}
+                description={en.recoveryCodes.shownOnce}
+                footer={
+                    <>
                         <Button
                             variant='ghost'
+                            className='ml-auto'
                             onClick={() =>
                                 void navigator.clipboard
                                     .writeText(text)
                                     .then(() => toast({title: en.recoveryCodes.copied}))
                             }
                         >
-                            <Copy />
+                            <Copy className='k-icon k-icon--sm' />
                             {en.recoveryCodes.copy}
                         </Button>
-                        <Button
-                            variant='secondary'
-                            onClick={download}
-                        >
-                            <Download />
+                        <Button onClick={download}>
+                            <Download className='k-icon k-icon--sm' />
                             {en.recoveryCodes.download}
                         </Button>
-                        <Button onClick={() => setCodes(null)}>{en.recoveryCodes.done}</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </Card>
-    )
-}
-
-function Passphrase() {
-    const [open, setOpen] = useState(false)
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{en.newPassphrase.title}</CardTitle>
-                <CardDescription>{en.newPassphrase.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Button
-                    variant='secondary'
-                    onClick={() => setOpen(true)}
-                >
-                    <KeyRound />
-                    {en.newPassphrase.change}
-                </Button>
-            </CardContent>
-            <Dialog
-                open={open}
-                onOpenChange={setOpen}
+                        <Button
+                            variant='primary'
+                            onClick={() => setCodes(null)}
+                        >
+                            {en.recoveryCodes.done}
+                        </Button>
+                    </>
+                }
             >
-                {/* Mounted only while open, so closing it drops what was typed. */}
-                <DialogContent>{open && <PassphraseForm />}</DialogContent>
-            </Dialog>
-        </Card>
-    )
-}
-
-function PassphraseForm() {
-    const [current, setCurrent] = useState('')
-    const [passphrase, setPassphrase] = useState('')
-    const [again, setAgain] = useState('')
-    const stepUp = useStepUp()
-    const locking = useContext(Locking)
-    const change = useMutation({
-        mutationFn: () => stepUp(() => changePassphrase(current, passphrase)),
-        onSuccess: locking,
-    })
-    const mismatch = again.length > 0 && again !== passphrase
-    return (
-        <form
-            className='flex flex-col gap-4'
-            onSubmit={(e) => {
-                e.preventDefault()
-                if (!mismatch) change.mutate()
-            }}
-        >
-            <DialogHeader>
-                <DialogTitle>{en.newPassphrase.change}</DialogTitle>
-                <DialogDescription>{en.newPassphrase.dialog}</DialogDescription>
-            </DialogHeader>
-            <PassphraseField
-                name='current'
-                label={en.newPassphrase.current}
-                value={current}
-                onChange={setCurrent}
-                autoFocus
-            />
-            <PassphraseField
-                name='new'
-                label={en.newPassphrase.new}
-                value={passphrase}
-                onChange={setPassphrase}
-                choosing
-            />
-            <PassphraseField
-                name='again'
-                label={en.passphrase.confirm}
-                value={again}
-                onChange={setAgain}
-            />
-            {mismatch && <p className='text-sm text-(--mz-danger-text)'>{en.passphrase.mismatch}</p>}
-            <FormError error={change.error} />
-            <DialogFooter>
-                <Button
-                    type='submit'
-                    loading={change.isPending}
-                    disabled={!current || mismatch || passphrase.length < 12}
-                >
-                    {en.newPassphrase.submit}
-                </Button>
-            </DialogFooter>
-        </form>
+                <ol className='grid grid-cols-2 gap-2 font-mono text-sm'>
+                    {codes?.map((code) => (
+                        <li
+                            key={code}
+                            className='k-codeblock justify-center'
+                        >
+                            {code}
+                        </li>
+                    ))}
+                </ol>
+            </DialogFrame>
+        </>
     )
 }

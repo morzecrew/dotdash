@@ -301,7 +301,12 @@ function Crumbs() {
         >
             {sub && section ? (
                 <>
-                    <Link to={section.to}>{title}</Link>
+                    <Link
+                        to={section.to}
+                        className='text-inherit hover:text-(--mz-text)'
+                    >
+                        {title}
+                    </Link>
                     <ChevronRight className='k-icon k-icon--sm' />
                     <span aria-current='page'>{sub}</span>
                 </>

@@ -1,45 +1,52 @@
-import {
-    Alert,
-    AlertDescription,
-    Badge,
-    Button,
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-    Checkbox,
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    Field,
-    FieldHint,
-    InfoTip,
-    Input,
-    Label,
-    Separator,
-    toast,
-} from '@morze/ui'
+import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Archive, Copy, Download, KeyRound, PlugZap, ShieldCheck, Sparkles} from 'lucide-react'
-import {useId, useState} from 'react'
+import {
+    Archive,
+    CircleHelp,
+    Cloud,
+    Copy,
+    Download,
+    Ellipsis,
+    Info,
+    KeyRound,
+    Lock,
+    PlugZap,
+    ShieldCheck,
+    Sparkles,
+    TriangleAlert,
+} from 'lucide-react'
+import {useContext, useId, useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {Command} from '@/features/machines/Tickets'
-import type {Schemas} from '@/shared/api/client'
+import {SettingsSection} from '@/features/settings/Section'
+import {changePassphrase, Locking} from '@/features/vault/api'
+import {errorText, type Schemas} from '@/shared/api/client'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {CredentialField} from '@/shared/ui/CredentialField'
-import {FormError} from '@/shared/ui/FormError'
+import {Button} from '@/shared/ui/Button'
+import {Card, RowList} from '@/shared/ui/Card'
+import {Code} from '@/shared/ui/Code'
+import {DialogFrame} from '@/shared/ui/Dialog'
+import {FormField} from '@/shared/ui/FormField'
+import {MenuContent, MenuItem} from '@/shared/ui/Menu'
+import {Hint} from '@/shared/ui/Tip'
+import {toast} from '@/shared/ui/Toast'
 
-import {backupsQuery, makeKit, setMirror, takeSnapshot, testMirror, verifySnapshots, type RecoveryKit} from './api'
+import {
+    backupsQuery,
+    makeKit,
+    setMirror,
+    takeSnapshot,
+    testMirror,
+    verifySnapshots,
+    type Backups,
+    type RecoveryKit,
+} from './api'
 
 const t = en.backups
 const RECIPIENT = '^age1[02-9ac-hj-np-z]{58}$'
+
+type Outcome = Schemas['Outcome']
 
 export function download(name: string, text: string) {
     const link = document.createElement('a')
@@ -49,280 +56,375 @@ export function download(name: string, text: string) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-/** Settings → Backups and recovery kit. */
+/** "3 h" and "ago": a snapshot's age as a figure and its unit. */
+export function age(at: number, now = Date.now() / 1000): [string, string] {
+    const minutes = Math.floor((now - at) / 60)
+    if (minutes < 1) return [t.justNow, '']
+    if (minutes < 60) return [`${minutes} min`, t.ago]
+    const hours = Math.floor(minutes / 60)
+    if (hours < 48) return [`${hours} h`, t.ago]
+    return [`${Math.floor(hours / 24)} d`, t.ago]
+}
+
+/** "4 Dec, 10:05 UTC". */
+const stamp = (at: number) =>
+    `${new Date(at * 1000).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC'})} UTC`
+
+/** 2.2 MB, or 163 KB under a megabyte. */
+const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : t.size(bytes))
+
+/** Settings › Backups and recovery: the snapshots as status, and the ways back: the kit, the mirror, the passphrase. */
 export function BackupsSettings() {
-    return (
-        <div className='flex flex-col gap-4'>
-            <RecoveryKitCard />
-            <SnapshotsCard />
-            <MirrorCard />
-        </div>
-    )
-}
-
-/**
- * The mirror: a second target every machine's backups and the snapshots go to. Scripts add it and never remove one,
- * so clearing or replacing it shows the command that takes the old one off each joined machine.
- */
-function MirrorCard() {
-    const id = useId()
     const backups = useSuspenseQuery(backupsQuery).data
-    const [target, setTarget] = useState(backups.mirror ?? '')
-    const [credentials, setCredentials] = useState('')
-    const [remove, setRemove] = useState<Record<string, string>>({})
-    const queryClient = useQueryClient()
-    const stepUp = useStepUp()
-    const test = useMutation({mutationFn: testMirror, onError: notifyError})
-    const save = useMutation({
-        mutationFn: (body: {target: string | null; credentials?: string}) => stepUp(() => setMirror(body)),
-        onSuccess: ({remove: commands, ...view}) => {
-            queryClient.setQueryData(backupsQuery.queryKey, view)
-            setRemove(commands)
-            setTarget(view.mirror ?? '')
-            setCredentials('')
-            test.reset()
-            toast({title: view.mirror ? t.mirrorSaved : t.mirrorCleared, tone: 'success'})
-        },
-    })
+    const [mirroring, setMirroring] = useState(false)
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-center gap-1.5'>
-                    {t.mirror}
-                    <InfoTip about={t.mirror}>{t.mirrorDescription}</InfoTip>
-                </CardTitle>
-                <CardDescription>{t.mirrorLine}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        save.mutate({target: target.trim(), credentials: credentials || undefined})
-                    }}
-                >
-                    <Field>
-                        <Label htmlFor={id}>{t.mirrorTarget}</Label>
-                        <Input
-                            id={id}
-                            className='font-mono text-xs'
-                            value={target}
-                            placeholder={t.mirrorPlaceholder}
-                            pattern='[a-z0-9]+://\S+'
-                            required
-                            onChange={(e) => setTarget(e.target.value)}
-                        />
-                    </Field>
-                    <CredentialField
-                        label={t.mirrorCredential}
-                        hint={t.mirrorCredentialHint}
-                        kept={backups.mirror_credentials}
-                        keptHint={en.start.credentialKept}
-                        value={credentials}
-                        onChange={setCredentials}
-                        onDrop={() => save.mutate({target: backups.mirror ?? null, credentials: ''})}
-                        dropLabel={en.start.dropCredential}
-                    />
-                    <FormError error={save.error} />
-                    <div className='flex flex-wrap gap-2'>
-                        <Button
-                            type='submit'
-                            loading={save.isPending}
-                        >
-                            {en.start.save}
-                        </Button>
-                        <Button
-                            type='button'
-                            variant='secondary'
-                            disabled={!backups.mirror}
-                            loading={test.isPending}
-                            onClick={() => test.mutate()}
-                        >
-                            <PlugZap />
-                            {en.start.test}
-                        </Button>
-                        {backups.mirror && (
-                            <Button
-                                type='button'
-                                variant='ghost'
-                                onClick={() => save.mutate({target: null})}
-                            >
-                                {t.clearMirror}
-                            </Button>
-                        )}
-                    </div>
-                    {test.data && (
-                        <Alert
-                            tone={test.data.ok ? 'success' : 'warning'}
-                            live
-                        >
-                            <AlertDescription>{test.data.said}</AlertDescription>
-                        </Alert>
-                    )}
-                    {backups.mirror && <p className='text-xs text-(--mz-text-dim)'>{t.mirrorJoined}</p>}
-                    {Object.keys(remove).length > 0 && (
-                        <Alert tone='warning'>
-                            <AlertDescription className='flex flex-col gap-2'>
-                                {t.mirrorRemove}
-                                {Object.entries(remove).map(([name, command]) => (
-                                    <span
-                                        key={name}
-                                        className='flex flex-col gap-1'
-                                    >
-                                        <span className='text-xs'>{name}</span>
-                                        <Command text={command} />
-                                    </span>
-                                ))}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                </form>
-            </CardContent>
-        </Card>
-    )
-}
-
-export function OutcomeLine({label, outcome}: {label: string; outcome: Schemas['Outcome'] | null | undefined}) {
-    return (
-        <div className='flex flex-wrap items-baseline gap-2 text-sm'>
-            <span className='w-16 text-(--mz-text-dim)'>{label}</span>
-            {outcome ? (
+        <SettingsSection
+            title={t.title}
+            line={t.line}
+            applies={
                 <>
-                    <Badge
-                        variant='soft'
-                        tone={outcome.ok ? 'success' : 'warning'}
-                    >
-                        {ago(outcome.at)}
-                    </Badge>
-                    <span className={outcome.ok ? undefined : 'text-(--mz-warning-text)'}>{outcome.said}</span>
+                    {t.applies[0]} <b>{t.atOnceWord}</b>
+                    {t.applies[1]}
                 </>
-            ) : (
-                <span className='text-(--mz-text-dim)'>{t.never}</span>
+            }
+        >
+            <Snapshots
+                backups={backups}
+                onMirror={() => setMirroring(true)}
+            />
+            <Card
+                title={t.recovery}
+                meta={t.recoveryMeta}
+            >
+                <RowList>
+                    <KitRow recipient={backups.recovery} />
+                    <MirrorRow
+                        backups={backups}
+                        onChange={() => setMirroring(true)}
+                    />
+                    <PassphraseRow />
+                </RowList>
+            </Card>
+            {mirroring && (
+                <MirrorDialog
+                    backups={backups}
+                    onClose={() => setMirroring(false)}
+                />
             )}
+        </SettingsSection>
+    )
+}
+
+function WhereCell({label, outcome}: {label: string; outcome: Outcome | null | undefined}) {
+    if (!outcome)
+        return (
+            <div
+                className='bk-where__cell'
+                role='listitem'
+                aria-label={label}
+            >
+                <span className='bk-where__label'>{label}</span>
+                <span className='bk-where__value bk-where__value--none'>{t.never}</span>
+            </div>
+        )
+    const [value, unit] = age(outcome.at)
+    return (
+        <div
+            className={outcome.ok ? 'bk-where__cell' : 'bk-where__cell bk-where__cell--warn'}
+            role='listitem'
+            aria-label={label}
+        >
+            <span className='bk-where__label'>{label}</span>
+            <span className='bk-where__value'>
+                {value}
+                {unit && <span className='k-unit'>{unit}</span>}
+            </span>
+            <span
+                className='bk-where__meta'
+                title={outcome.ok ? outcome.said : undefined}
+            >
+                {outcome.ok ? stamp(outcome.at) : outcome.said}
+            </span>
         </div>
     )
 }
 
-function SnapshotsCard() {
-    const backups = useSuspenseQuery(backupsQuery).data
+function Snapshots({backups, onMirror}: {backups: Backups; onMirror: () => void}) {
     const queryClient = useQueryClient()
+    const [listing, setListing] = useState(false)
     const take = useMutation({
         mutationFn: takeSnapshot,
         onSuccess: (view) => {
             queryClient.setQueryData(backupsQuery.queryKey, view)
-            toast({title: t.taken, tone: 'success'})
+            toast({title: t.taken, description: view.mirror ? t.takenMirror : t.takenBucket, icon: Archive})
         },
         onError: notifyError,
     })
     const verify = useMutation({
         mutationFn: verifySnapshots,
-        onSuccess: (view) => queryClient.setQueryData(backupsQuery.queryKey, view),
+        onSuccess: (view) => {
+            queryClient.setQueryData(backupsQuery.queryKey, view)
+            toast({title: t.verified, description: t.verifiedLine, icon: ShieldCheck})
+        },
         onError: notifyError,
     })
+    const {bucket, mirror} = backups.verified ?? {}
+    const checked = [bucket, mirror].filter((o): o is Outcome => !!o)
+    const failed = mirror && !mirror.ok ? 'mirror' : bucket && !bucket.ok ? 'bucket' : null
+    const newest = Math.max(...checked.map((o) => o.at))
+    const total = backups.local.reduce((n, f) => n + f.size, 0)
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-center gap-1.5'>
+        <Card
+            title={
+                <span className='inline-flex items-center gap-2'>
                     {t.snapshots}
-                    <InfoTip about={t.snapshots}>{t.snapshotsDescription}</InfoTip>
-                </CardTitle>
-                <CardDescription>{t.snapshotsLine}</CardDescription>
-                <CardAction className='flex flex-wrap gap-2'>
+                    <Hint content={t.snapshotsDescription}>
+                        <button
+                            type='button'
+                            className='k-info'
+                            aria-label={en.kit.about(t.snapshots)}
+                        >
+                            <CircleHelp className='k-icon' />
+                        </button>
+                    </Hint>
+                </span>
+            }
+            actions={
+                <>
                     <Button
-                        variant='secondary'
-                        loading={take.isPending}
-                        onClick={() => take.mutate()}
-                    >
-                        <Archive />
-                        {t.take}
-                    </Button>
-                    <Button
-                        variant='secondary'
+                        variant='ghost'
+                        size='sm'
                         loading={verify.isPending}
                         onClick={() => verify.mutate()}
                     >
-                        <ShieldCheck />
+                        <ShieldCheck className='k-icon k-icon--sm' />
                         {t.verify}
                     </Button>
-                </CardAction>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-3'>
-                <OutcomeLine
+                    <Button
+                        size='sm'
+                        loading={take.isPending}
+                        onClick={() => take.mutate()}
+                    >
+                        <Archive className='k-icon k-icon--sm' />
+                        {t.take}
+                    </Button>
+                </>
+            }
+        >
+            <div
+                className='bk-where'
+                role='list'
+                aria-label={t.where}
+            >
+                <WhereCell
                     label={t.here}
                     outcome={backups.last_local}
                 />
-                <OutcomeLine
+                <WhereCell
                     label={t.bucket}
                     outcome={backups.last_bucket}
                 />
-                {backups.mirror && (
-                    <OutcomeLine
+                {backups.mirror ? (
+                    <WhereCell
                         label={t.mirror}
                         outcome={backups.last_mirror}
                     />
-                )}
-                <Separator />
-                <span className='flex items-center gap-1.5 text-sm font-medium'>
-                    {t.verified}
-                    <InfoTip about={t.verified}>{t.verifyDescription}</InfoTip>
-                </span>
-                <OutcomeLine
-                    label={t.bucket}
-                    outcome={backups.verified?.bucket}
-                />
-                {backups.mirror && (
-                    <OutcomeLine
-                        label={t.mirror}
-                        outcome={backups.verified?.mirror}
-                    />
-                )}
-                <Separator />
-                {backups.local.length === 0 ? (
-                    <p className='text-sm text-(--mz-text-dim)'>{t.none}</p>
                 ) : (
-                    <ul className='flex flex-col gap-1 font-mono text-xs'>
-                        {backups.local.map((f) => (
-                            <li
-                                key={f.name}
-                                className='flex justify-between gap-4'
-                            >
-                                <span>{f.name}</span>
-                                <span className='text-(--mz-text-dim)'>{t.size(f.size)}</span>
-                            </li>
-                        ))}
-                    </ul>
+                    <div
+                        className='bk-where__cell'
+                        role='listitem'
+                        aria-label={t.mirror}
+                    >
+                        <span className='bk-where__label'>{t.mirror}</span>
+                        <span className='bk-where__value bk-where__value--none'>{t.noMirror}</span>
+                        <Button
+                            variant='link'
+                            className='text-xs'
+                            onClick={onMirror}
+                        >
+                            {t.setUpMirror}
+                        </Button>
+                    </div>
                 )}
-            </CardContent>
+            </div>
+            <RowList>
+                <div className='k-row'>
+                    <span className={failed ? 'k-row__lead text-(--mz-warning)' : 'k-row__lead'}>
+                        {failed ? <TriangleAlert className='k-icon' /> : <ShieldCheck className='k-icon' />}
+                    </span>
+                    <span className='k-row__main'>
+                        <span className={failed ? 'k-row__title k-status--warn' : 'k-row__title'}>
+                            {!checked.length
+                                ? t.notVerified
+                                : failed
+                                  ? t.verifyFailed(failed === 'mirror' ? t.mirrorWord : t.bucketWord)
+                                  : mirror
+                                    ? t.verifyBoth
+                                    : t.verifyBucket}
+                        </span>
+                        <span className='k-row__meta'>
+                            {checked.length
+                                ? [
+                                      failed === 'mirror' && bucket?.ok
+                                          ? t.bucketOpened
+                                          : mirror && !failed && t.verifyWhat,
+                                      ago(newest),
+                                      !failed && t.daily,
+                                  ]
+                                      .filter(Boolean)
+                                      .join(' · ')
+                                : t.verifyDescription}
+                        </span>
+                    </span>
+                    {failed === 'mirror' && (
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={onMirror}
+                        >
+                            {t.checkMirror}
+                        </Button>
+                    )}
+                </div>
+                <div className='k-row'>
+                    <span className='k-row__lead'>
+                        <Archive className='k-icon' />
+                    </span>
+                    <span className='k-row__main'>
+                        <span className='k-row__title'>
+                            {backups.local.length ? t.count(backups.local.length, size(total)) : t.none}
+                        </span>
+                        <span className='k-row__meta'>{t.kept}</span>
+                    </span>
+                    {backups.local.length > 0 && (
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() => setListing(true)}
+                        >
+                            {t.showAll(backups.local.length)}
+                        </Button>
+                    )}
+                </div>
+            </RowList>
+            {listing && (
+                <SnapshotsDialog
+                    backups={backups}
+                    total={size(total)}
+                    onClose={() => setListing(false)}
+                />
+            )}
         </Card>
     )
 }
 
-export function RecoveryKitCard() {
+const now = () => Date.now() / 1000
+const utcDay = (at: number) => new Date(at * 1000).toISOString().slice(0, 10)
+
+/** The snapshots here by day and time, newest first, with why each was taken: never by file name. */
+function SnapshotsDialog({backups, total, onClose}: {backups: Backups; total: string; onClose: () => void}) {
+    const files = backups.local.filter((f): f is typeof f & {at: number} => f.at != null).sort((a, b) => b.at - a.at)
+    const today = utcDay(now())
+    const yesterday = utcDay(now() - 86_400)
+    const days = new Map<string, typeof files>()
+    for (const f of files) days.set(utcDay(f.at), [...(days.get(utcDay(f.at)) ?? []), f])
+    const label = (d: string) => {
+        const name = new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+        })
+        return d === today ? t.today(name) : d === yesterday ? t.yesterday(name) : name
+    }
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-center gap-1.5'>
+        <DialogFrame
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={t.listTitle}
+            description={t.listLine(backups.local.length, total)}
+            note={t.kept30}
+            footer={
+                <Button
+                    variant='ghost'
+                    onClick={onClose}
+                >
+                    {en.kit.close}
+                </Button>
+            }
+        >
+            {[...days].map(([d, list]) => (
+                <div key={d}>
+                    <p className='bk-day'>{label(d)}</p>
+                    {list.map((f) => (
+                        <div
+                            key={f.name}
+                            className='bk-file'
+                        >
+                            <span>
+                                {new Date(f.at * 1000).toLocaleTimeString('en-GB', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hourCycle: 'h23',
+                                    timeZone: 'UTC',
+                                })}
+                            </span>
+                            <span className='k-dim'>{t.reasons[f.reason as keyof typeof t.reasons] ?? f.reason}</span>
+                            <span className='bk-file__size'>{t.size(f.size)}</span>
+                        </div>
+                    ))}
+                </div>
+            ))}
+        </DialogFrame>
+    )
+}
+
+/** The recipient's ends, as wide as a row allows: "age1qz8n…v7k3f". */
+const short = (recipient: string) => `${recipient.slice(0, 8)}…${recipient.slice(-5)}`
+
+function KitRow({recipient}: {recipient: string | null}) {
+    return (
+        <div className='k-row'>
+            <span className='k-row__lead'>
+                <KeyRound className='k-icon' />
+            </span>
+            <span className='k-row__main'>
+                <span className='k-row__title'>
                     {t.kit}
-                    <InfoTip about={t.kit}>{t.kitDescription}</InfoTip>
-                </CardTitle>
-                <CardDescription>{t.kitLine}</CardDescription>
-            </CardHeader>
-            <CardContent>
+                    <Hint content={t.kitDescription}>
+                        <button
+                            type='button'
+                            className='k-info'
+                            aria-label={en.kit.about(t.kit)}
+                        >
+                            <CircleHelp className='k-icon' />
+                        </button>
+                    </Hint>
+                </span>
+                {recipient ? (
+                    <span className='k-row__meta flex items-center gap-1.5'>
+                        {t.to}
+                        <Code value={recipient}>{short(recipient)}</Code>· {t.everySnapshot}
+                    </span>
+                ) : (
+                    <span className='k-row__meta k-status--warn'>{t.noRecipient}</span>
+                )}
+            </span>
+            <span className='k-row__end gap-1'>
                 <KitMaker />
-            </CardContent>
-        </Card>
+            </span>
+        </div>
     )
 }
 
 /**
- * The recovery kit's recipient and the ways to make one. Keep it mounted while a kit may be in the making: a new
- * identity shows in its dialog, once.
+ * The ways to make a recovery kit: again to the recipient set up, to a new identity shown once, or to your own
+ * recipient. Keep it mounted while a kit may be in the making: a new identity shows in its dialog, once.
  */
 export function KitMaker() {
-    const id = useId()
     const recipient = useSuspenseQuery(backupsQuery).data.recovery
-    const [own, setOwn] = useState('')
     const [generated, setGenerated] = useState<RecoveryKit | null>(null)
+    const [owning, setOwning] = useState(false)
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
     const kit = useMutation({
@@ -337,86 +439,149 @@ export function KitMaker() {
             else {
                 download(made.name, made.kit)
                 toast({title: t.made, tone: 'success'})
-                setOwn('')
+                setOwning(false)
             }
         },
         onError: notifyError,
     })
-
+    const generating = kit.isPending && !!kit.variables?.generate
     return (
-        <div className='flex flex-col gap-5'>
-            <div className='flex flex-col gap-1'>
-                <span className='text-sm text-(--mz-text-dim)'>{t.recipient}</span>
-                {recipient ? (
-                    <code className='font-mono text-xs break-all'>{recipient}</code>
-                ) : (
-                    <Alert tone='warning'>
-                        <AlertDescription>{t.noRecipient}</AlertDescription>
-                    </Alert>
-                )}
-            </div>
-            <div className='grid gap-5 lg:grid-cols-2'>
-                <div className='flex flex-col items-start gap-2'>
+        <>
+            {recipient ? (
+                <>
                     <Button
-                        variant={recipient ? 'secondary' : 'primary'}
-                        loading={kit.isPending && kit.variables?.generate}
-                        onClick={() => kit.mutate({generate: true})}
+                        size='sm'
+                        loading={kit.isPending && !kit.variables?.generate && !kit.variables?.recipient}
+                        onClick={() => kit.mutate({})}
                     >
-                        <Sparkles />
-                        {t.generate}
+                        <Download className='k-icon k-icon--sm' />
+                        {t.again}
                     </Button>
-                    <span className='text-xs text-(--mz-text-dim)'>{t.generateHint}</span>
-                    {recipient && (
-                        <>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                             <Button
                                 variant='ghost'
-                                loading={kit.isPending && !kit.variables?.generate && !kit.variables?.recipient}
-                                onClick={() => kit.mutate({})}
+                                size='sm'
+                                icon
+                                aria-label={t.otherWays}
                             >
-                                <Download />
-                                {t.again}
+                                <Ellipsis className='k-icon k-icon--sm' />
                             </Button>
-                            <span className='text-xs text-(--mz-text-dim)'>{t.againHint}</span>
-                        </>
-                    )}
-                </div>
-                <form
-                    className='flex flex-col gap-2'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        kit.mutate({recipient: own.trim()})
-                    }}
-                >
-                    <Field>
-                        <Label htmlFor={id}>{t.own}</Label>
-                        <div className='flex gap-2'>
-                            <Input
-                                id={id}
-                                className='flex-1 font-mono text-xs'
-                                value={own}
-                                placeholder={t.ownPlaceholder}
-                                pattern={RECIPIENT}
-                                required
-                                onChange={(e) => setOwn(e.target.value)}
-                            />
-                            <Button
-                                type='submit'
-                                variant='secondary'
-                                loading={kit.isPending && !!kit.variables?.recipient}
+                        </DropdownMenuTrigger>
+                        <MenuContent className='w-70'>
+                            <MenuItem
+                                icon={Sparkles}
+                                desc={t.generateHint}
+                                onSelect={() => kit.mutate({generate: true})}
                             >
-                                <KeyRound />
-                                {t.makeOwn}
-                            </Button>
-                        </div>
-                        <FieldHint>{t.ownHint}</FieldHint>
-                    </Field>
-                </form>
-            </div>
+                                {t.generateNew}
+                            </MenuItem>
+                            <MenuItem
+                                icon={KeyRound}
+                                desc={t.ownHint}
+                                onSelect={() => setOwning(true)}
+                            >
+                                {t.own}…
+                            </MenuItem>
+                        </MenuContent>
+                    </DropdownMenu>
+                </>
+            ) : (
+                <>
+                    <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => setOwning(true)}
+                    >
+                        {t.own}…
+                    </Button>
+                    <Button
+                        variant='primary'
+                        size='sm'
+                        loading={generating}
+                        onClick={() => kit.mutate({generate: true})}
+                    >
+                        <Sparkles className='k-icon k-icon--sm' />
+                        {t.generate}
+                    </Button>
+                </>
+            )}
+            {owning && (
+                <OwnRecipient
+                    pending={kit.isPending}
+                    error={kit.error}
+                    onMake={(r) => kit.mutate({recipient: r})}
+                    onClose={() => setOwning(false)}
+                />
+            )}
             <SaveIdentity
                 kit={generated}
                 onDone={() => setGenerated(null)}
             />
-        </div>
+        </>
+    )
+}
+
+function OwnRecipient({
+    pending,
+    error,
+    onMake,
+    onClose,
+}: {
+    pending: boolean
+    error: unknown
+    onMake: (recipient: string) => void
+    onClose: () => void
+}) {
+    const id = useId()
+    const [own, setOwn] = useState('')
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={t.own}
+            description={t.ownHint}
+            onSubmit={(e) => {
+                e.preventDefault()
+                onMake(own.trim())
+            }}
+            footer={
+                <>
+                    <Button
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={onClose}
+                    >
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={pending}
+                    >
+                        <KeyRound className='k-icon k-icon--sm' />
+                        {t.makeOwn}
+                    </Button>
+                </>
+            }
+        >
+            <FormField
+                label={t.recipient}
+                htmlFor={id}
+                error={error ? errorText(error) : undefined}
+            >
+                <input
+                    id={id}
+                    className='k-input font-mono text-[13px]'
+                    value={own}
+                    placeholder={t.ownPlaceholder}
+                    pattern={RECIPIENT}
+                    required
+                    autoFocus
+                    onChange={(e) => setOwn(e.target.value)}
+                />
+            </FormField>
+        </DialogFrame>
     )
 }
 
@@ -428,35 +593,39 @@ function SaveIdentity({kit, onDone}: {kit: RecoveryKit | null; onDone: () => voi
     const id = useId()
     const [saved, setSaved] = useState(false)
     const identity = kit?.identity ?? ''
-    const hold = (e: Event) => e.preventDefault()
+    const done = () => {
+        setSaved(false)
+        onDone()
+    }
     return (
-        <Dialog
+        <DialogFrame
             open={kit !== null}
-            onOpenChange={(open) => {
-                if (!open && saved) {
-                    setSaved(false)
-                    onDone()
-                }
-            }}
+            onOpenChange={(open) => !open && saved && done()}
+            title={t.saveTitle}
+            description={t.saveDescription}
+            footer={
+                <Button
+                    variant='primary'
+                    className='ml-auto'
+                    disabled={!saved}
+                    onClick={done}
+                >
+                    {t.done}
+                </Button>
+            }
         >
-            <DialogContent
-                showCloseButton={false}
-                onEscapeKeyDown={hold}
-                onInteractOutside={hold}
-            >
-                <DialogHeader>
-                    <DialogTitle>{t.saveTitle}</DialogTitle>
-                    <DialogDescription>{t.saveDescription}</DialogDescription>
-                </DialogHeader>
-                <div className='flex flex-col gap-2'>
-                    <span className='text-sm text-(--mz-text-dim)'>{t.identity}</span>
-                    <code
+            <div className='k-fields'>
+                <FormField
+                    label={t.identity}
+                    line={t.restoreHint}
+                >
+                    <span
                         data-testid='identity'
-                        className='rounded-md bg-(--mz-well) px-3 py-2 font-mono text-xs break-all'
+                        className='k-codeblock font-mono text-xs break-all'
                     >
                         {identity}
-                    </code>
-                    <div className='flex flex-wrap gap-2'>
+                    </span>
+                    <span className='flex flex-wrap gap-2'>
                         <Button
                             variant='ghost'
                             size='sm'
@@ -466,50 +635,396 @@ function SaveIdentity({kit, onDone}: {kit: RecoveryKit | null; onDone: () => voi
                                     .then(() => toast({title: en.common.copied}))
                             }
                         >
-                            <Copy />
+                            <Copy className='k-icon k-icon--sm' />
                             {en.common.copy}
                         </Button>
                         <Button
-                            variant='secondary'
                             size='sm'
                             onClick={() =>
                                 download('dotdash-manager-recovery-identity.txt', `# ${kit?.recipient}\n${identity}\n`)
                             }
                         >
-                            <Download />
+                            <Download className='k-icon k-icon--sm' />
                             {t.saveIdentity}
                         </Button>
                         <Button
-                            variant='secondary'
                             size='sm'
                             onClick={() => kit && download(kit.name, kit.kit)}
                         >
-                            <Download />
+                            <Download className='k-icon k-icon--sm' />
                             {t.saveKit}
                         </Button>
-                    </div>
-                    <p className='text-xs text-(--mz-text-dim)'>{t.restoreHint}</p>
-                </div>
-                <div className='flex items-center gap-2'>
-                    <Checkbox
+                    </span>
+                </FormField>
+                <label className='k-checkline'>
+                    <input
                         id={id}
+                        type='checkbox'
+                        className='k-check'
                         checked={saved}
-                        onCheckedChange={(on) => setSaved(on === true)}
+                        onChange={(e) => setSaved(e.target.checked)}
                     />
-                    <Label htmlFor={id}>{t.saved}</Label>
-                </div>
-                <DialogFooter>
+                    {t.saved}
+                </label>
+            </div>
+        </DialogFrame>
+    )
+}
+
+function MirrorRow({backups, onChange}: {backups: Backups; onChange: () => void}) {
+    const test = useMutation({mutationFn: testMirror, onError: notifyError})
+    return (
+        <div className='k-row'>
+            <span className='k-row__lead'>
+                <Cloud className='k-icon' />
+            </span>
+            <span className='k-row__main'>
+                <span className='k-row__title'>
+                    {t.mirror}
+                    <Hint content={t.mirrorDescription}>
+                        <button
+                            type='button'
+                            className='k-info'
+                            aria-label={en.kit.about(t.mirror)}
+                        >
+                            <CircleHelp className='k-icon' />
+                        </button>
+                    </Hint>
+                </span>
+                {backups.mirror ? (
+                    <span className='k-row__meta flex items-center gap-1.5'>
+                        <Code value={backups.mirror} />
+                        {backups.mirror_credentials && <>· {t.credentialKept}</>}
+                        {test.data && (
+                            <>
+                                {' · '}
+                                <span className={test.data.ok ? undefined : 'k-status--warn'}>{test.data.said}</span>
+                            </>
+                        )}
+                    </span>
+                ) : (
+                    <span className='k-row__meta'>{t.mirrorNone}</span>
+                )}
+            </span>
+            <span className='k-row__end gap-1'>
+                {backups.mirror && (
                     <Button
-                        disabled={!saved}
-                        onClick={() => {
-                            setSaved(false)
-                            onDone()
-                        }}
+                        variant='ghost'
+                        size='sm'
+                        loading={test.isPending}
+                        onClick={() => test.mutate()}
+                    >
+                        <PlugZap className='k-icon k-icon--sm' />
+                        {en.start.test}
+                    </Button>
+                )}
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    onClick={onChange}
+                >
+                    {backups.mirror ? t.change : t.setUp}
+                </Button>
+            </span>
+        </div>
+    )
+}
+
+/**
+ * The mirror: a second target every machine's backups and the snapshots go to. Scripts add it and never remove one,
+ * so clearing or replacing it shows the command that takes the old one off each joined machine.
+ */
+function MirrorDialog({backups, onClose}: {backups: Backups; onClose: () => void}) {
+    const id = useId()
+    const [target, setTarget] = useState(backups.mirror ?? '')
+    const [credentials, setCredentials] = useState('')
+    const [replacing, setReplacing] = useState(!backups.mirror_credentials)
+    const [remove, setRemove] = useState<Record<string, string> | null>(null)
+    const queryClient = useQueryClient()
+    const stepUp = useStepUp()
+    const test = useMutation({mutationFn: testMirror, onError: notifyError})
+    const save = useMutation({
+        mutationFn: (body: {target: string | null; credentials?: string}) => stepUp(() => setMirror(body)),
+        onSuccess: ({remove: commands, ...view}) => {
+            queryClient.setQueryData(backupsQuery.queryKey, view)
+            toast({title: view.mirror ? t.mirrorSaved : t.mirrorCleared, tone: 'success'})
+            if (Object.keys(commands).length) setRemove(commands)
+            else onClose()
+        },
+    })
+    const close = (open: boolean) => !open && onClose()
+    if (remove)
+        return (
+            <DialogFrame
+                open
+                onOpenChange={close}
+                title={t.mirrorSaved}
+                description={t.mirrorRemove}
+                footer={
+                    <Button
+                        variant='primary'
+                        className='ml-auto'
+                        onClick={onClose}
                     >
                         {t.done}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                }
+            >
+                <div className='k-fields gap-3'>
+                    {Object.entries(remove).map(([name, command]) => (
+                        <FormField
+                            key={name}
+                            label={name}
+                        >
+                            <Code
+                                value={command}
+                                block
+                            />
+                        </FormField>
+                    ))}
+                    <p className='k-t-meta'>{t.mirrorJoined}</p>
+                </div>
+            </DialogFrame>
+        )
+    return (
+        <DialogFrame
+            open
+            onOpenChange={close}
+            title={t.mirror}
+            description={t.mirrorDescription}
+            onSubmit={(e) => {
+                e.preventDefault()
+                save.mutate({target: target.trim(), credentials: credentials || undefined})
+            }}
+            footer={
+                <>
+                    {backups.mirror && (
+                        <Button
+                            variant='ghost'
+                            className='mr-auto text-(--mz-danger-text)'
+                            onClick={() => save.mutate({target: null})}
+                        >
+                            {t.clearMirror}
+                        </Button>
+                    )}
+                    <Button
+                        variant='ghost'
+                        className={backups.mirror ? undefined : 'ml-auto'}
+                        onClick={onClose}
+                    >
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={save.isPending}
+                    >
+                        {en.common.save}
+                    </Button>
+                </>
+            }
+        >
+            <div className='k-fields'>
+                <FormField
+                    label={t.target}
+                    htmlFor={`${id}-target`}
+                    error={
+                        save.error && !(save.error instanceof Error && save.error.name === 'StepUpCancelled')
+                            ? errorText(save.error)
+                            : undefined
+                    }
+                >
+                    <input
+                        id={`${id}-target`}
+                        className='k-input font-mono text-[13px]'
+                        value={target}
+                        placeholder={t.mirrorPlaceholder}
+                        pattern='[a-z0-9]+://\S+'
+                        required
+                        onChange={(e) => setTarget(e.target.value)}
+                    />
+                </FormField>
+                <FormField
+                    label={t.credential}
+                    info={t.credentialInfo}
+                    htmlFor={replacing ? `${id}-cred` : undefined}
+                    line={t.mirrorCredentialHint}
+                >
+                    {replacing ? (
+                        <textarea
+                            id={`${id}-cred`}
+                            className='st-textarea'
+                            rows={3}
+                            value={credentials}
+                            autoComplete='off'
+                            spellCheck={false}
+                            onChange={(e) => setCredentials(e.target.value)}
+                        />
+                    ) : (
+                        <span className='flex items-center gap-1'>
+                            <span className='st-kept'>
+                                <Lock className='k-icon' />
+                                {t.keptWord}
+                            </span>
+                            <Button
+                                variant='ghost'
+                                size='sm'
+                                onClick={() => setReplacing(true)}
+                            >
+                                {t.replace}
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='sm'
+                                onClick={() => save.mutate({target: backups.mirror ?? null, credentials: ''})}
+                            >
+                                {t.drop}
+                            </Button>
+                        </span>
+                    )}
+                </FormField>
+                {backups.mirror && (
+                    <p className='k-t-meta flex items-center gap-2'>
+                        <PlugZap className='k-icon k-icon--sm' />
+                        {test.data ? test.data.said : t.notTested}
+                        <Button
+                            variant='link'
+                            className='text-xs'
+                            loading={test.isPending}
+                            onClick={() => test.mutate()}
+                        >
+                            {test.data ? t.testAgain : en.start.test}
+                        </Button>
+                    </p>
+                )}
+            </div>
+        </DialogFrame>
+    )
+}
+
+function PassphraseRow() {
+    const [open, setOpen] = useState(false)
+    return (
+        <div className='k-row'>
+            <span className='k-row__lead'>
+                <Lock className='k-icon' />
+            </span>
+            <span className='k-row__main'>
+                <span className='k-row__title'>{en.newPassphrase.title}</span>
+                <span className='k-row__meta'>{en.newPassphrase.description}</span>
+            </span>
+            <Button
+                variant='ghost'
+                size='sm'
+                onClick={() => setOpen(true)}
+            >
+                {t.change}
+            </Button>
+            {/* Mounted only while open, so closing it drops what was typed. */}
+            {open && <PassphraseDialog onClose={() => setOpen(false)} />}
+        </div>
+    )
+}
+
+function PassphraseDialog({onClose}: {onClose: () => void}) {
+    const id = useId()
+    const [current, setCurrent] = useState('')
+    const [passphrase, setPassphrase] = useState('')
+    const [again, setAgain] = useState('')
+    const stepUp = useStepUp()
+    const locking = useContext(Locking)
+    const change = useMutation({
+        mutationFn: () => stepUp(() => changePassphrase(current, passphrase)),
+        onSuccess: locking,
+    })
+    const mismatch = again.length > 0 && again !== passphrase
+    const short = passphrase.length > 0 && passphrase.length < 12
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={en.newPassphrase.change}
+            description={en.newPassphrase.dialogLine}
+            onSubmit={(e) => {
+                e.preventDefault()
+                if (!mismatch) change.mutate()
+            }}
+            footer={
+                <>
+                    <Button
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={onClose}
+                    >
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={change.isPending}
+                        disabled={!current || mismatch || passphrase.length < 12}
+                    >
+                        <Lock className='k-icon k-icon--sm' />
+                        {en.newPassphrase.submit}
+                    </Button>
+                </>
+            }
+        >
+            <div className='k-fields'>
+                <FormField
+                    label={en.newPassphrase.current}
+                    htmlFor={`${id}-current`}
+                    error={
+                        change.error && !(change.error instanceof Error && change.error.name === 'StepUpCancelled')
+                            ? errorText(change.error)
+                            : undefined
+                    }
+                >
+                    <input
+                        id={`${id}-current`}
+                        className='k-input'
+                        type='password'
+                        autoComplete='current-password'
+                        autoFocus
+                        value={current}
+                        onChange={(e) => setCurrent(e.target.value)}
+                    />
+                </FormField>
+                <FormField
+                    label={en.newPassphrase.new}
+                    htmlFor={`${id}-new`}
+                    error={short && en.newPassphrase.tooShort}
+                >
+                    <input
+                        id={`${id}-new`}
+                        className='k-input'
+                        type='password'
+                        autoComplete='new-password'
+                        value={passphrase}
+                        onChange={(e) => setPassphrase(e.target.value)}
+                    />
+                </FormField>
+                <FormField
+                    label={en.passphrase.confirm}
+                    htmlFor={`${id}-again`}
+                    error={mismatch && en.passphrase.mismatch}
+                >
+                    <input
+                        id={`${id}-again`}
+                        className='k-input'
+                        type='password'
+                        autoComplete='new-password'
+                        value={again}
+                        onChange={(e) => setAgain(e.target.value)}
+                    />
+                </FormField>
+                <p className='k-callout'>
+                    <Info className='k-icon' />
+                    <span>
+                        <strong>{en.newPassphrase.newKey}</strong> {en.newPassphrase.dialog}
+                    </span>
+                </p>
+            </div>
+        </DialogFrame>
     )
 }

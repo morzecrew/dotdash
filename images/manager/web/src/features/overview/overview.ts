@@ -2,6 +2,7 @@ import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
+import {Eye, RadioTower, Server, type LucideIcon} from 'lucide-react'
 
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
 export const ownRelease = (m: Machine): string | null => ('release' in m.settings ? (m.settings.release ?? null) : null)
@@ -30,7 +31,15 @@ export function fleet(machines: Machine[], checks: Check[]) {
 /** A share as a whole percentage, or null when there is nothing to share. */
 export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null)
 
-export type Attention = {key: string; tone: 'bad' | 'warn'; title: string; detail?: string; machine?: string}
+export type Attention = {
+    key: string
+    tone: 'bad' | 'warn'
+    title: string
+    detail?: string
+    machine?: string
+    /** The machines it names. */
+    machines?: string[]
+}
 
 /** What wants looking at, worst first: machines gone wrong or worth a look, then checks failing. */
 export function attention(machines: Machine[], checks: Check[]): Attention[] {
@@ -42,11 +51,20 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
             ...(m.problems ?? []),
             ...(m.warnings ?? []),
         ]
-        return [{key: `m:${m.name}`, tone: v, title: m.name, detail: lines[0] ?? m.health, machine: m.name}]
+        return [
+            {
+                key: `m:${m.name}`,
+                tone: v,
+                title: m.name,
+                detail: lines[0] ?? m.health,
+                machine: m.name,
+                machines: [m.name],
+            },
+        ]
     })
     const fromChecks = checks
         .filter((c) => c.state === 'fail')
-        .map((c): Attention => ({key: `c:${c.key}`, tone: 'bad', title: c.title, detail: c.said}))
+        .map((c): Attention => ({key: `c:${c.key}`, tone: 'bad', title: c.title, detail: c.said, machines: c.machines}))
     const rank = (a: Attention) => (a.tone === 'bad' ? 0 : 1)
     return [...fromMachines, ...fromChecks].sort((a, b) => rank(a) - rank(b))
 }
@@ -70,4 +88,51 @@ export const lastPublish = (deployments: Deployment[]) => deployments.find((d) =
 export function pickedUp(d: Deployment) {
     const sent = d.machines.filter((m) => m.state !== 'failed')
     return {applied: sent.filter((m) => m.state === 'applied').length, of: sent.length}
+}
+
+export const KINDS = ['server', 'relay', 'canary'] as const
+export type Kind = (typeof KINDS)[number]
+
+/** Each kind's hour, fixed in its update timer: nothing in the API says it. */
+export const SCHEDULE: Record<Kind, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
+export const KIND_ICON: Record<string, LucideIcon> = {server: Server, relay: RadioTower, canary: Eye}
+
+/** Releases in their order: "0.9.0" before "0.10.0". */
+export const byVersion = (a: string, b: string) => a.localeCompare(b, 'en', {numeric: true})
+
+type NetworkReleases = {
+    channels?: Record<string, {newest?: {version: string} | null} | undefined>
+}
+
+/** Each kind's newest on its channel, where it was read. */
+export const newestOf = (network: NetworkReleases, kind: string) => network.channels?.[kind]?.newest?.version ?? null
+
+/**
+ * What is out: the newest release any kind's channel offers, and how many joined machines of the kinds that offer it
+ * run something older. Null before a channel was read.
+ */
+export function outRelease(network: NetworkReleases, machines: Machine[]) {
+    const versions = KINDS.map((k) => newestOf(network, k)).filter((v): v is string => !!v)
+    const version = versions.sort(byVersion).at(-1)
+    if (!version) return null
+    const behind = machines.filter((m) => {
+        const newest = newestOf(network, m.kind)
+        return m.joined && !!m.release && !!newest && byVersion(m.release, newest) < 0
+    }).length
+    return {version, behind}
+}
+
+type HoldReleases = {hold_updates?: boolean | null} & Partial<Record<`${Kind}_release`, string | null>>
+
+/** Whether a machine stays where it is: by its own release, its kind's, or every update held. */
+export const held = (m: Machine, network: HoldReleases) =>
+    !!network.hold_updates ||
+    ownRelease(m) === 'hold' ||
+    (KINDS.includes(m.kind as Kind) && network[`${m.kind as Kind}_release`] === 'hold')
+
+/** Machines by the release they run, most first, then newest: each version with its machines. */
+export function byRelease(machines: Machine[]): [string, Machine[]][] {
+    const out = new Map<string, Machine[]>()
+    for (const m of machines) if (m.release) out.set(m.release, [...(out.get(m.release) ?? []), m])
+    return [...out].sort((a, b) => b[1].length - a[1].length || byVersion(b[0], a[0]))
 }
