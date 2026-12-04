@@ -2013,6 +2013,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#update-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Update now
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#holding-a-release-or-naming-one" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2209,6 +2220,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Overview
       </span>
     </span>
   </a>
@@ -2638,6 +2660,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#update-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Update now
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#holding-a-release-or-naming-one" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2834,6 +2867,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Overview
       </span>
     </span>
   </a>
@@ -3218,9 +3262,9 @@ machine can set the manager up before you. Then:</p>
    passkey, so a security key, a phone, or a password manager's passkeys; TOTP
    alone is fine.</li>
 <li>The rest is a checklist on the Overview, the page the manager opens on,
-   until the first Publish. <strong>A recovery kit</strong> must exist before that
-   Publish: make it in the checklist, or under Settings, Backups and
-   recovery.</li>
+   until the first Publish: each step done, the next one open, and what
+   each unlocks. <strong>A recovery kit</strong> must exist before that Publish: make it
+   in the checklist, or under Settings, Backups and recovery.</li>
 <li><strong>The bucket</strong>: the target every machine reaches (<code>s3://&lt;bucket&gt;/&lt;prefix&gt;</code>),
    and the manager's credential for it, morzer's credential document. Test
    reads the target with it. No credential is ever shown again.</li>
@@ -3351,8 +3395,9 @@ before the night after a release.</p>
 over HTTPS as morzer does, from the registry the bundles are published to:
 the newest release, when it was published, whether it can be rolled back,
 and whether a machine's timer installs it by itself. Settings, Updates and
-the Overview say it as soon as it is out, before any machine staged it, and
-<strong>Update now</strong> offers it. Offline, or refused, it says why and keeps the
+the Overview say it as soon as it is out, before any machine staged it, with
+a row per kind: its newest release, the day it came out, and whether a
+timer installs it unattended. Offline, or refused, it says why and keeps the
 last answer it had; one never read says unknown. It reads nothing until the
 bucket and the authority are set up, and goes through the manager's proxy
 where it has one.</p>
@@ -3365,26 +3410,43 @@ tile and row say <strong>Updating to …</strong> while its ticket runs, then ho
 for half an hour after the dialog closes. Do what the
 notes ask before running it. A machine joined before this release takes the
 hours with <strong>Take over again</strong>.</p>
+<h3 id="update-now">Update now<a class="headerlink" href="#update-now" title="Permanent link">&para;</a></h3>
+<p><strong>Update now</strong>, under Settings, Updates, or <strong>Update…</strong> on the Overview,
+installs a release now rather than at the kind's hour:</p>
+<ol>
+<li><strong>Choose</strong> the release, then a kind (or every kind) or chosen machines.
+   A machine with its own release keeps it unless you choose it by name.</li>
+<li><strong>Confirm</strong>: each machine, the release it goes from and to, and when it
+   installs it, within its sync interval of Publish (15 minutes unless set),
+   not at its hour; whether the release can be rolled back; and that the
+   kind, or the machines, then stay on it until set back to <strong>Nightly</strong>.</li>
+<li>It goes to the draft as <strong>Install 1.2.3, then stay</strong>, the kind's release
+   or each machine's own, and Apply opens with it. Publish sends it.</li>
+</ol>
+<p>A release that needs you first stops at the confirm: it offers each
+machine's update ticket instead of the draft, as <strong>Update to …</strong> on its page
+does.</p>
 <h3 id="holding-a-release-or-naming-one">Holding a release, or naming one<a class="headerlink" href="#holding-a-release-or-naming-one" title="Permanent link">&para;</a></h3>
 <p>The manager's document can decide instead of the timer, on a machine with
 morzer 0.21 or later whose ticket let it (its <code>sync.allow_release=gated</code>;
 <strong>Take over again</strong> sets it on one joined before):</p>
 <ul>
-<li><strong>Hold every machine's updates</strong>, under Settings, Updates: every server,
+<li><strong>Hold every update</strong>, under Settings, Updates: every server,
   relay and canary stays on the release it runs. A bad release caught on
   the servers at 02:00 then never reaches the relays at 04:00.</li>
 <li><strong>Release by kind</strong>, for servers, relays and canaries, under Settings,
-  Updates: <strong>Hold where they are</strong>, or <strong>Install 1.2.3, then stay</strong>,
-  offered once a machine of the kind
-  runs or staged 1.2.3, or the kind's channel has it as its newest. Each machine of the kind installs it once its own
-  channel offers it, so moving every server to a release is one setting and
-  one Publish.</li>
+  Updates: <strong>Nightly</strong>, their update timers deciding, or <strong>Stay where they
+  are</strong>. <strong>Install 1.2.3, then stay</strong> is what Update now sets, offered
+  once a machine of the kind runs or staged 1.2.3, or the kind's channel
+  has it as its newest; <strong>Back to nightly</strong> clears it. Each machine of the
+  kind installs it once its own channel offers it, so moving every server
+  to a release is one setting and one Publish.</li>
 <li><strong>Release</strong> in a machine's settings: <strong>Hold where it is</strong>, or
   <strong>Install 1.2.3, then stay on it</strong>, offered once its channel staged
   1.2.3, over its kind's. It installs within a sync, as its timer would:
   only a release that can be rolled back, a backup first. Its timer then
   installs nothing else until you set it back to <strong>As its kind</strong>, and the
-  kind's back to <strong>Their update timers decide</strong>.</li>
+  kind's back to <strong>Nightly</strong>.</li>
 </ul>
 <p>The hold wins over both, and a machine's own release over its kind's. They
 go out with Publish. The machine's page shows what it made of them
@@ -3790,8 +3852,8 @@ address, a domain, a key or an id. A CDN in front of a relay is "a CDN".</p>
    channel, then open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> in a
    browser and read <code>chat.id</code> (a group's or channel's starts with <code>-100</code>). A
    public channel may be given as <code>@name</code> instead.</li>
-<li>Paste both under Settings, Alerts, save, and press <strong>Test</strong>: the chat gets
-   a test message, or the card says why it didn't.</li>
+<li>Paste both under Settings, Alerts, save, and press <strong>Send a test</strong>: the
+   chat gets a test message, or the card says why it didn't.</li>
 </ol>
 <p>The token is write-only, as the mirror's credential: no read shows it again.
 Dropping it turns alerts off.</p>
@@ -3801,7 +3863,7 @@ Dropping it turns alerts off.</p>
   and kept in the data volume's <code>backups/</code> (the newest 30) and in the bucket
   under <code>backups/manager/</code> (the newest 30), when the manager's credential may
   write there. Each opens with the passphrase as it was when it was taken.</li>
-<li><strong>A mirror</strong>, under Settings, Backups and recovery kit: a second bucket, at
+<li><strong>A mirror</strong>, under Settings, Backups and recovery: a second bucket, at
   another provider or in another jurisdiction, so one bucket lost loses no
   backup. The snapshots go there too, and each machine's script adds it as a
   second backup target under the same <code>backups/&lt;name&gt;/</code>, its credential in a
@@ -3827,7 +3889,12 @@ Dropping it turns alerts off.</p>
   (<code>age -d -i &lt;identity&gt; dotdash-manager-recovery-kit.age</code>) and a new
   passphrase.</li>
 <li><strong>Each snapshot</strong> says why it was taken: after a publish, after
-  auto-apply, daily, or by hand.</li>
+  auto-apply, daily, or by hand. <strong>Show all</strong> lists the ones kept here by
+  day and time, in UTC.</li>
+<li><strong>The passphrase</strong> changes under Settings, Backups and recovery, beside
+  the kit, as it seals every snapshot: the current one, then the new one
+  twice. The manager then restarts locked; see
+  <a href="#sharing-it-and-taking-someone-off">Sharing it</a>.</li>
 <li><strong>Verify</strong>, on the Snapshots card, reads the newest snapshot back from the
   bucket and from the mirror and opens it as Restore would, with the master
   key the unlocked manager holds: a copy that went up is then known to
@@ -3867,6 +3934,23 @@ on an allowlist: no address, domain, key, id, URL or credential goes in, and
 a problem a machine wrote is only said to be there. You see exactly what
 saves, as Markdown or JSON, and which machine each pseudonym is: that table
 is for you, and never goes in the file.</p>
+<h2 id="the-overview">The Overview<a class="headerlink" href="#the-overview" title="Permanent link">&para;</a></h2>
+<p>After the first Publish the Overview is the network at a glance. Its first
+line says whether anything needs you, how many paths go through and machines
+are on time, and when the facts were read. Under it:</p>
+<ul>
+<li><strong>Needs attention</strong>: each problem, with the machines it names and where to
+  act on it. Nothing to say, no section.</li>
+<li><strong>Path success</strong> and <strong>median latency</strong> across every canary's readings,
+  over the last 24 hours or 7 days, each against the period before. The
+  latency tile reads amber above the <a href="#the-slow-line">slow line</a>.</li>
+<li>Tiles for machines healthy, relays live, devices, the newest snapshot and
+  the nearest certificate, each opening its page.</li>
+<li><strong>Groups</strong>, each as a chain: its relays, the server, the upstream legs and
+  the exit.</li>
+<li><strong><a href="#activity">Activity</a></strong>, the last few lines, and <strong>Updates</strong>: the
+  release out, who runs what, and when it installs.</li>
+</ul>
 <h2 id="activity">Activity<a class="headerlink" href="#activity" title="Permanent link">&para;</a></h2>
 <p>The Overview's activity is what happened to the network, newest first, each
 with when, how it went and the machines it names: every publish, auto-apply
@@ -3875,15 +3959,17 @@ went, each Verify, each machine renamed, and each check going from pass to
 a warning or a fail, and back. It keeps the last 500, of 30 days at most, in
 the sealed store. A machine renamed since a line is named by its name now.</p>
 <h2 id="the-slow-line">The slow line<a class="headerlink" href="#the-slow-line" title="Permanent link">&para;</a></h2>
-<p><strong>Slow path above</strong>, under Settings, General, is the latency in milliseconds
-above which the manager's pages call a path slow, in every table and chart:
-300 by default, from 50 to 5000. It is the manager's own, saves at once, and
-is never published to a machine.</p>
+<p><strong>Slow path above</strong>, under Settings, General, This manager, is the latency
+in milliseconds above which the manager's pages call a path slow, in every
+table and chart and on the Overview's latency tile: 300 by default, from 50
+to 5000. It is the manager's own: it saves at once, outside the save bar,
+and is never published to a machine.</p>
 <h2 id="locking">Locking<a class="headerlink" href="#locking" title="Permanent link">&para;</a></h2>
 <p>Every start leaves the manager locked: an update, a reboot, a crash. Until the
 passphrase unlocks it, it answers nothing but its status, setup, restore and
 unlock, and <strong>nothing renews</strong>. Sessions don't survive a restart either. Lock,
-in the UI, ends the process, and Compose starts it again, locked.</p>
+in the UI's top bar, asks once, then ends the process, and Compose starts it
+again, locked.</p>
 <p>A machine whose document passes its expiry keeps running what it applied: it
 refuses only a new document that has expired already. Documents are valid for
 30 days and renewed every 3, so a machine has weeks left whenever the laptop
@@ -3910,7 +3996,8 @@ code once (a shared password-manager vault holds both), and have them enrol a
 passkey of their own under Settings, Login, from their own browser. Each
 passkey revokes on its own.</p>
 <p>To take someone off, revoke their passkey, turn TOTP off and enrol it again,
-make new recovery codes, then <strong>Change passphrase</strong> under Settings, Login. A
+make new recovery codes, then <strong>Change…</strong> the passphrase under Settings,
+Backups and recovery. A
 new passphrase comes with a new master key, so a snapshot from before, which
 the old passphrase still opens, opens nothing sealed after it. The manager
 then restarts locked, ending every session, theirs too. What they saw while
