@@ -1,150 +1,162 @@
-import {
-    Alert,
-    AlertDescription,
-    Badge,
-    Button,
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    RadioGroup,
-    RadioGroupItem,
-} from '@morze/ui'
-import {Check, Copy, Server, Waypoints} from 'lucide-react'
-import {useEffect, useState} from 'react'
+import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
+import {Check, Clock, Copy, Lock, QrCode} from 'lucide-react'
+import {useState} from 'react'
 
+import {useStepUp} from '@/features/auth/StepUp'
+import {errorText} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
+import {DialogFrame} from '@/shared/ui/Dialog'
+import {Skeleton} from '@/shared/ui/EmptyState'
+import {toast} from '@/shared/ui/Toast'
 
-import type {Links} from './api'
+import {deviceLinks, poolHostsQuery, type Device, type Links} from './api'
+import {RadioList} from './Choices'
 
 const t = en.devices
 
 type Link = Links['links'][number]
 
 /**
- * A device's links and their QR codes, as the service draws them (SVG documents of paths alone, from segno): shown
- * while the dialog is open, kept in no cache, gone when it closes.
+ * A device's links, its own modal: each subscription URL by the host it enters through, the QR code of the one picked
+ * (the service's SVG, paths alone, from segno), and a copy button on each. They are credentials: fetched after a
+ * step-up, kept in no cache, gone when it closes, and the URL itself is copied, never printed.
  */
-export function LinksDialog({links, onClose}: {links: Links | null; onClose: () => void}) {
+export function LinksDialog({device, onClose}: {device: Device; onClose: () => void}) {
+    const stepUp = useStepUp()
+    const links = useQuery({
+        queryKey: ['links', device.id],
+        queryFn: () => stepUp(() => deviceLinks(device.id)),
+        gcTime: 0,
+        staleTime: Infinity,
+        retry: false,
+        refetchOnWindowFocus: false,
+    })
+    const cancelled = links.error instanceof Error && links.error.name === 'StepUpCancelled'
     return (
-        <Dialog
-            open={links !== null}
+        <DialogFrame
+            open
             onOpenChange={(open) => !open && onClose()}
+            size='md'
+            title={t.linksTitle(device.name)}
+            description={[device.group, device.desktop && t.desktop, links.data && t.linkCount(links.data.links.length)]
+                .filter(Boolean)
+                .join(' · ')}
         >
-            <DialogContent size='lg'>
-                <DialogHeader>
-                    <DialogTitle>{links && t.linksTitle(links.device)}</DialogTitle>
-                    <DialogDescription>{t.linksDescription}</DialogDescription>
-                </DialogHeader>
-                {links?.pending && (
-                    <Alert tone='warning'>
-                        <AlertDescription>{links.pending}</AlertDescription>
-                    </Alert>
+            <div className='k-fields'>
+                {links.isPending && (
+                    <div className='k-links'>
+                        <Skeleton className='h-38 w-38 rounded-[10px]' />
+                        <div className='flex flex-col gap-3'>
+                            <Skeleton className='h-5 w-3/4' />
+                            <Skeleton className='h-5 w-1/2' />
+                        </div>
+                    </div>
                 )}
-                {links && links.links.length > 0 && (
-                    <Picker
-                        // A new device's links start at its first.
-                        key={links.device}
-                        links={links.links}
-                    />
+                {cancelled && (
+                    <div className='k-locked'>
+                        {t.linksLocked}
+                        <Button onClick={() => void links.refetch()}>
+                            <QrCode className='k-icon' />
+                            {t.showLinks}
+                        </Button>
+                    </div>
                 )}
-            </DialogContent>
-        </Dialog>
+                {links.isError && !cancelled && (
+                    <div
+                        className='k-callout'
+                        role='status'
+                    >
+                        <Clock className='k-icon' />
+                        <span>{errorText(links.error)}</span>
+                    </div>
+                )}
+                {links.data?.pending && (
+                    <div className='k-callout'>
+                        <Clock className='k-icon' />
+                        <span>{links.data.pending}</span>
+                    </div>
+                )}
+                {!!links.data?.links.length && <Picker links={links.data.links} />}
+                {!!links.data?.links.length && (
+                    <div className='k-callout'>
+                        <Lock className='k-icon' />
+                        <span>{t.credential(device.name)}</span>
+                    </div>
+                )}
+            </div>
+        </DialogFrame>
     )
 }
 
-const host = (url: string) => new URL(url).host
+const hostOf = (url: string) => new URL(url).hostname
 
-function Kind({relay}: {relay: boolean}) {
-    const Icon = relay ? Waypoints : Server
-    return (
-        <Badge
-            variant='soft'
-            tone={relay ? 'info' : undefined}
-            className='shrink-0 gap-1'
-        >
-            <Icon className='size-3' />
-            {relay ? t.throughRelay : t.direct}
-        </Badge>
-    )
-}
-
-/** The QR code of the link picked, beside every link to pick from; then the link itself, to copy. */
+/** The QR code of the link picked, beside every link to pick from, each copied whole by its own button. */
 function Picker({links}: {links: Link[]}) {
+    const hosts = useSuspenseQuery(poolHostsQuery).data
     const [i, setI] = useState(0)
     const link = links[i]
     if (!link) return null
+    // Through a relay: the relay whose entry the host is, when the manager knows it from its facts.
+    const via = (l: Link) => {
+        if (!l.relay) return t.directLink
+        const relay = hosts.find((h) => h.kind === 'relay' && h.host === hostOf(l.url))?.of
+        return relay ? t.throughRelay(relay) : t.throughARelay
+    }
     return (
-        <div className='grid items-start gap-6 sm:grid-cols-[15rem_1fr]'>
-            <div className='flex flex-col items-center gap-2.5'>
+        <div className='k-links'>
+            <div>
                 <div
+                    className='k-qr'
                     role='img'
                     aria-label={t.qr(i + 1)}
-                    className='aspect-square w-60 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.25)] ring-1 ring-black/5 [&>svg]:block [&>svg]:size-full'
                     // The service's own SVG: a QR code's paths, and nothing that runs (the CSP runs no inline script).
                     dangerouslySetInnerHTML={{__html: link.qr}}
                 />
-                <p className='text-center text-xs text-(--mz-text-dim)'>{t.scan}</p>
+                <p className='k-links__caption'>{t.scan}</p>
             </div>
-            <div className='flex min-w-0 flex-col gap-3'>
-                {links.length > 1 && (
-                    <RadioGroup
-                        aria-label={t.linkChoice}
-                        value={String(i)}
-                        onValueChange={(v) => setI(Number(v))}
-                        className='gap-1.5'
-                    >
-                        {links.map((l, j) => (
-                            <label
-                                key={l.url}
-                                className='flex cursor-pointer items-center gap-3 rounded-xl border border-(--mz-border) px-3 py-2.5 transition-colors hover:bg-(--mz-row-hover) has-[[data-state=checked]]:border-(--mz-primary)/60 has-[[data-state=checked]]:bg-(--mz-primary)/8'
-                            >
-                                <RadioGroupItem value={String(j)} />
-                                <span className='min-w-0 flex-1 truncate font-mono text-sm'>{host(l.url)}</span>
-                                <Kind relay={l.relay} />
-                            </label>
-                        ))}
-                    </RadioGroup>
-                )}
-                <div className='flex flex-col gap-2.5 rounded-xl bg-(--mz-well) p-3.5'>
-                    <div className='flex items-center justify-between gap-2'>
-                        {links.length > 1 ? (
-                            <span className='text-xs font-medium tracking-wide text-(--mz-text-dim) uppercase'>
-                                {t.linkChoice}
-                            </span>
-                        ) : (
-                            <Kind relay={link.relay} />
-                        )}
-                        <CopyButton
-                            key={link.url}
-                            text={link.url}
+            <RadioList
+                label={t.linkChoice}
+                value={String(i)}
+                onChange={(v) => setI(Number(v))}
+                options={links.map((l, j) => ({
+                    value: String(j),
+                    label: (
+                        <span className='k-code'>
+                            <span className='k-code__text'>{hostOf(l.url)}</span>
+                        </span>
+                    ),
+                    hint: via(l),
+                    end: (
+                        <CopyLink
+                            url={l.url}
+                            label={t.copyLink(via(l))}
                         />
-                    </div>
-                    <code className='font-mono text-xs leading-relaxed break-all text-(--mz-text) select-all'>
-                        {link.url}
-                    </code>
-                </div>
-            </div>
+                    ),
+                }))}
+            />
         </div>
     )
 }
 
-function CopyButton({text}: {text: string}) {
+function CopyLink({url, label}: {url: string; label: string}) {
     const [copied, setCopied] = useState(false)
-    useEffect(() => {
-        if (!copied) return
-        const timer = setTimeout(() => setCopied(false), 2000)
-        return () => clearTimeout(timer)
-    }, [copied])
+    const Icon = copied ? Check : Copy
     return (
         <Button
-            variant='secondary'
+            variant='ghost'
             size='sm'
-            onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
+            icon
+            aria-label={label}
+            onClick={() =>
+                void navigator.clipboard.writeText(url).then(() => {
+                    setCopied(true)
+                    toast({title: en.common.copied, icon: Check})
+                    setTimeout(() => setCopied(false), 2000)
+                })
+            }
         >
-            {copied ? <Check /> : <Copy />}
-            {copied ? en.common.copied : en.common.copy}
+            <Icon className='k-icon' />
         </Button>
     )
 }

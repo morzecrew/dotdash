@@ -129,6 +129,12 @@ type ConfirmProps = Open & {
     /** A removal: the confirming button in red. */
     danger?: boolean
     onConfirm: () => void
+    /** sm by default; md when it lists what happens (Publish's machines). */
+    size?: 'sm' | 'md'
+    /** Under the description: the names it acts on, what follows. */
+    children?: ReactNode
+    /** The foot's muted line at its start, its icon included: "Asks you to confirm it is you". */
+    note?: ReactNode
 }
 
 /**
@@ -145,6 +151,9 @@ export function ConfirmDialog({
     icon: Icon,
     danger,
     onConfirm,
+    size = 'sm',
+    children,
+    note,
 }: ConfirmProps) {
     return (
         <Dialog
@@ -155,7 +164,7 @@ export function ConfirmDialog({
             <DialogContent
                 role='alertdialog'
                 showCloseButton={false}
-                className='k-dialog k-dialog--sm'
+                className={cn('k-dialog', `k-dialog--${size}`)}
                 onInteractOutside={(e) => e.preventDefault()}
             >
                 <div className='k-dialog__head'>
@@ -164,11 +173,13 @@ export function ConfirmDialog({
                         <DialogDescription className='k-dialog__desc'>{description}</DialogDescription>
                     </div>
                 </div>
-                <div className='k-dialog__foot mt-4'>
+                {children && <div className='k-dialog__body'>{children}</div>}
+                <div className={cn('k-dialog__foot', !children && 'mt-4')}>
+                    {note && <span className='k-dialog__note'>{note}</span>}
                     <DialogClose asChild>
                         <Button
                             variant='ghost'
-                            className='ml-auto'
+                            className={note ? undefined : 'ml-auto'}
                         >
                             {en.common.cancel}
                         </Button>
