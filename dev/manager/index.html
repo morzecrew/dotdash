@@ -2225,6 +2225,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cdn-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CDN names
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#telegram-alerts" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2865,6 +2876,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         History
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cdn-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CDN names
       </span>
     </span>
   </a>
@@ -3892,6 +3914,16 @@ address out of devices' links, not the canary out.</p>
   old one when you like. Snapshots and the recovery kit don't carry it, so a
   restored manager starts its history anew.</li>
 </ul>
+<h2 id="cdn-names">CDN names<a class="headerlink" href="#cdn-names" title="Permanent link">&para;</a></h2>
+<p>A CDN in front of a relay goes by a name in the manager: on its History
+card and in its chart, in a canary's CDNs card, on a topology node and in
+the pools. Name it under the relay's <strong>Settings</strong>, <strong>Links</strong>, <strong>CDN
+names</strong>, a field for each CDN its facts name (its <code>cdn_hosts</code> and
+<code>http_origin_host</code>). One without a name goes by its domain: <code>example.net</code>
+for <code>q0.edge.example.net</code>. The host stays in the card's tooltip, in the
+chart's table and in Topology's entry list. The name is the manager's own:
+it saves to the draft with the relay's other settings and shows at once,
+and Publish sends it to no machine.</p>
 <h2 id="telegram-alerts">Telegram alerts<a class="headerlink" href="#telegram-alerts" title="Permanent link">&para;</a></h2>
 <p>Opt-in: with a Telegram bot's token and a chat set, under Settings, Alerts,
 each observe round ends with one message saying what changed since the last
