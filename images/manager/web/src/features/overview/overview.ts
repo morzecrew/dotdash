@@ -121,6 +121,22 @@ type NetworkReleases = {
 export const newestOf = (network: NetworkReleases, kind: string) => network.channels?.[kind]?.newest?.version ?? null
 
 /**
+ * Each release's shade in a VersionBar, its segment's and its swatch's alike: the newest the machines' channels offer
+ * in the accent, older ones in neutral steps (old1 to old3), the nearer the newest the stronger.
+ */
+export function shades(machines: Machine[], network: NetworkReleases) {
+    const newest = machines
+        .map((m) => newestOf(network, m.kind))
+        .filter((v): v is string => !!v)
+        .sort(byVersion)
+        .at(-1)
+    const older = [...new Set(machines.flatMap((m) => (m.release && m.release !== newest ? [m.release] : [])))].sort(
+        (a, b) => byVersion(b, a),
+    )
+    return (version: string) => (version === newest ? 'accent' : `old${Math.min(older.indexOf(version) + 1, 3)}`)
+}
+
+/**
  * What is out: the newest release any kind's channel offers, and how many joined machines of the kinds that offer it
  * run something older. Null before a channel was read.
  */

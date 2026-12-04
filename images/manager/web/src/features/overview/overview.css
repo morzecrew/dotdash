@@ -75,17 +75,27 @@
     }
 }
 
-/* GroupChain: relays, joined by a bracket, to the group's servers, then their upstreams */
+/* GroupChain: relays, joined by a bracket, to the group's servers, then their upstreams. A leg's line sits on its
+   row's middle, its time above it, so a relay's leg runs on into the join as one line; a leg is never narrower than its
+   time, and a narrow card shortens the relays' lines first, rather than pushing the exit out of it. */
 .ov-chain {
     display: grid;
-    grid-template-columns: minmax(0, max-content) minmax(56px, 1fr) 20px max-content minmax(56px, 1fr) max-content;
+    grid-template-columns:
+        minmax(0, max-content) minmax(min-content, 1fr) 16px max-content minmax(min-content, 1fr)
+        max-content;
     align-items: center;
     row-gap: 0;
+    container-type: inline-size;
 }
-/* A narrow card shortens the relays' lines first, rather than pushing the exit out of it. */
 .ov-chain .k-chain__fig {
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* A card too narrow for "relay · 4 devices" says "4 devices": the glyph already says relay. */
+@container (max-width: 560px) {
+    .ov-chain__kind {
+        display: none;
+    }
 }
 .ov-chain .k-chain__node {
     grid-column: 1;
@@ -93,11 +103,15 @@
 }
 .ov-chain .k-chain__link {
     grid-column: 2;
+    align-self: stretch;
+    display: grid;
+    grid-template-rows: 1fr 1px 1fr;
+    row-gap: 4px;
     padding: 0 0 0 12px;
 }
-.ov-chain .k-chain__link::after {
-    content: '';
-    height: 16px;
+.ov-chain .k-chain__label {
+    align-self: end;
+    justify-self: center;
 }
 .ov-chain .k-chain__link .k-chain__line::after {
     display: none;
@@ -116,17 +130,18 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 50%;
+    top: calc(50% - 0.5px);
     height: 1px;
     background: var(--mz-border-strong);
 }
+/* The bracket runs from the first relay's line to the last one's. */
 .ov-chain--many .ov-chain__join::before {
     content: '';
     position: absolute;
     left: 0;
     width: 8px;
-    top: 25%;
-    bottom: 25%;
+    top: calc(50% / var(--rows) - 0.5px);
+    bottom: calc(50% / var(--rows) - 0.5px);
     border: 1px solid var(--mz-border-strong);
     border-left: 0;
     border-radius: 0 6px 6px 0;
@@ -159,7 +174,8 @@
     border-color: transparent;
 }
 
-/* VersionBar extras: a held machine is hatched */
+/* VersionBar extras: the newest release in the accent, older ones in neutral steps, the nearer the stronger; a held
+   machine is hatched. A swatch matches its segment. */
 .k-bar__seg--held {
     background: repeating-linear-gradient(135deg, var(--mz-border-strong) 0 2px, transparent 2px 5px);
     box-shadow: inset 0 0 0 1px var(--mz-border);
@@ -174,6 +190,21 @@
 .k-swatch--held {
     background: repeating-linear-gradient(135deg, var(--mz-border-strong) 0 2px, transparent 2px 4px);
     box-shadow: inset 0 0 0 1px var(--mz-border-strong);
+}
+.k-swatch--accent {
+    background: var(--mz-primary);
+}
+.k-bar__seg--old1,
+.k-swatch--old1 {
+    background: color-mix(in srgb, var(--mz-text) 60%, transparent);
+}
+.k-bar__seg--old2,
+.k-swatch--old2 {
+    background: color-mix(in srgb, var(--mz-text) 34%, transparent);
+}
+.k-bar__seg--old3,
+.k-swatch--old3 {
+    background: color-mix(in srgb, var(--mz-text) 18%, transparent);
 }
 
 /* SetupChecklist */
@@ -535,11 +566,11 @@
     font-weight: 500;
     color: var(--mz-text-dim);
 }
+/* An age inside a card: a step under a KPI tile's figure, the section title's size. */
 .bk-where__value {
-    font-size: 20px;
-    line-height: 24px;
+    font-size: 15px;
+    line-height: 20px;
     font-weight: 600;
-    letter-spacing: -0.005em;
 }
 .bk-where__value .k-unit {
     font-size: 13px;

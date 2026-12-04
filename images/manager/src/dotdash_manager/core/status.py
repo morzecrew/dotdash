@@ -22,7 +22,8 @@ def document(published: int, sync: dict | None) -> tuple[str, str]:
     if refused.get("serial", 0) >= published:
         why = refused["class"] or refused["step"] or "refused"
         return f"REFUSED {published} {why}" + (f": {', '.join(refused['names'])}" if refused["names"] else ""), "bad"
-    fetch = f", last fetch {sync['fetch']}" if sync["fetch"] not in (None, "ok") else ""
+    # current: morzer's word for "the newest document is the one applied already", as well as ok.
+    fetch = f", last fetch {sync['fetch']}" if sync["fetch"] not in (None, "ok", "current") else ""
     return f"pending {published}{fetch}", "pending"
 
 

@@ -187,6 +187,10 @@ def test_a_document_applied_refused_or_waited_for():
     assert overview.document(5, sync(applied=doc(5), refused=doc(4))) == ("applied 5", "ok")
     assert overview.document(5, sync(applied=doc(4), refused=doc(5))) == ("REFUSED 5 check", "bad")
     assert overview.document(5, sync(applied=doc(4), pending=["x"])) == ("pending 5", "pending")
+    # current is morzer's "the newest is the one applied already": well, as ok is; any other outcome is said.
+    assert overview.document(5, sync(applied=doc(4), fetch="current")) == ("pending 5", "pending")
+    assert overview.document(5, sync(applied=doc(4), fetch="unreachable")) == ("pending 5, last fetch unreachable",
+                                                                            "pending")
     assert overview.document(5, sync(applied=doc(5), pending=["x"])) == ("applied 5; for the update: x", "ok")
 
 

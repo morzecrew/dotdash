@@ -2,7 +2,7 @@ import type {Machine} from '@/features/machines/api'
 import type {NetworkView} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 
-import {byRelease, held} from './overview'
+import {byRelease, held, shades} from './overview'
 
 const t = en.overview
 
@@ -13,7 +13,15 @@ const t = en.overview
 export function VersionBar({machines, network, names}: {machines: Machine[]; network: NetworkView; names?: boolean}) {
     const groups = byRelease(machines)
     if (!groups.length) return null
-    const parts = groups.map(([version, ms]) => ({version, ms, held: ms.filter((m) => held(m, network))}))
+    const shade = shades(machines, network)
+    const parts = groups.map(([version, ms]) => ({
+        version,
+        ms,
+        held: ms.filter((m) => held(m, network)),
+        shade: shade(version),
+    }))
+    const swatch = (p: (typeof parts)[number]) =>
+        p.held.length === p.ms.length ? 'k-swatch k-swatch--held' : `k-swatch k-swatch--${p.shade}`
     const bar = (
         <div
             className='k-bar'
@@ -24,7 +32,7 @@ export function VersionBar({machines, network, names}: {machines: Machine[]; net
                 p.ms.length > p.held.length && (
                     <span
                         key={p.version}
-                        className='k-bar__seg'
+                        className={`k-bar__seg k-bar__seg--${p.shade}`}
                         style={{flex: p.ms.length - p.held.length}}
                     />
                 ),
@@ -48,7 +56,7 @@ export function VersionBar({machines, network, names}: {machines: Machine[]; net
                         const all = p.held.length === p.ms.length
                         return (
                             <span key={p.version}>
-                                <span className={all ? 'k-swatch k-swatch--held' : 'k-swatch'} />
+                                <span className={swatch(p)} />
                                 <b>{p.version}</b>
                                 {p.ms.map((m) => m.name).join(', ')}
                                 {all && `, ${t.heldWord}`}
@@ -67,7 +75,7 @@ export function VersionBar({machines, network, names}: {machines: Machine[]; net
                         key={p.version}
                         className='k-legend__item'
                     >
-                        <span className={p.held.length === p.ms.length ? 'k-swatch k-swatch--held' : 'k-swatch'} />
+                        <span className={swatch(p)} />
                         {t.legendCount(p.version, p.ms.length, p.held.length)}
                     </span>
                 ))}

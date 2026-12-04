@@ -54,15 +54,15 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('button', {name: 'Undo'}).click()
         await expect(page).toHaveURL(/\/machines\/r2$/)
         await expect(page.getByText('Renamed to r2').first()).toBeVisible()
-        // A canary: what it reaches, by target and path, a reading per target, and what it watches ticked.
+        // A canary: what it reaches, by target and path, a reading per target, on its Overview alone (no Paths
+        // tab), and what it watches ticked.
         await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Machines'}).click()
         await page.getByRole('searchbox', {name: 'Filter by name'}).fill('c1')
         await page.getByRole('link', {name: 'c1', exact: true}).click()
         await expect(
             page.getByRole('region', {name: 'What it reaches'}).getByRole('rowheader', {name: 'r1 · a'}),
         ).toBeVisible()
-        await page.getByRole('tab', {name: /^Paths/}).click()
-        await expect(page.getByRole('region', {name: 'Paths'}).getByRole('rowheader', {name: 'r1 · a'})).toBeVisible()
+        await expect(page.getByRole('tab', {name: /^Paths/})).toHaveCount(0)
         await page.getByRole('tab', {name: 'History'}).click()
         await expect(page.getByRole('region', {name: 'Targets'})).toBeVisible()
         await page.getByRole('button', {name: 'Actions'}).click()

@@ -26,6 +26,7 @@ const failing = (m: Machine) =>
 function Node({
     icon: Icon,
     name,
+    kind,
     fig,
     tone,
     className,
@@ -33,6 +34,8 @@ function Node({
 }: {
     icon: LucideIcon
     name: string
+    /** "relay · ": before a calm figure, dropped in a narrow card. */
+    kind?: string
     fig: ReactNode
     tone?: Tone
     className: string
@@ -45,7 +48,10 @@ function Node({
             </span>
             <span className='k-chain__text'>
                 <span className='k-chain__name'>{name}</span>
-                <span className={tone ? `k-chain__fig k-status--${tone}` : 'k-chain__fig'}>{fig}</span>
+                <span className={tone ? `k-chain__fig k-status--${tone}` : 'k-chain__fig'}>
+                    {kind && <span className='ov-chain__kind'>{kind}</span>}
+                    {fig}
+                </span>
             </span>
         </>
     )
@@ -81,17 +87,21 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
     const ups = Object.values(server?.server?.upstreams ?? {})
     const alive = ups.filter((u) => u.alive).length
     const delays = ups.flatMap((u) => (u.alive && u.delay_ms != null ? [Math.round(u.delay_ms)] : []))
+    const low = Math.min(...delays)
+    const high = Math.max(...delays)
     const rows = Math.max(relays.length, 1)
     const exitTone: Tone = ups.length && alive < ups.length ? (alive ? 'warn' : 'bad') : undefined
     return (
         <div
             className={relays.length > 1 ? 'ov-chain ov-chain--many' : 'ov-chain'}
-            style={{gridTemplateRows: `repeat(${rows}, auto)`}}
+            style={{gridTemplateRows: `repeat(${rows}, auto)`, '--rows': rows} as CSSProperties}
         >
             {relays.length ? (
                 relays.map((r, i) => {
                     const link = r.relay?.links.find((l) => l.group === group.name)
-                    const ms = server && link?.ms?.[server.name]
+                    // A leg's time is keyed by the server's host, as the relay's gateway reaches it.
+                    const host = server?.server?.domain
+                    const ms = host ? link?.ms?.[host] : undefined
                     const row = {gridRow: i + 1}
                     const broken = failing(r)
                     const tone = toneOf(r) ?? (broken.length ? 'bad' : undefined)
@@ -101,6 +111,7 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                             icon={RadioTower}
                             name={r.name}
                             tone={tone}
+                            kind={tone ? undefined : t.chainKind.relay}
                             fig={
                                 toneOf(r)
                                     ? fault(r)
@@ -151,6 +162,7 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                     icon={Server}
                     name={server.name}
                     tone={toneOf(server)}
+                    kind={toneOf(server) ? undefined : t.chainKind.server}
                     fig={toneOf(server) ? fault(server) : t.serverFig(Object.keys(server.paths ?? {}).length)}
                     className='ov-chain__mid ov-chain__server'
                 />
@@ -158,7 +170,7 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                 <span className='ov-chain__mid ov-chain__server k-dim'>{t.noServer}</span>
             )}
             <Leg
-                label={delays.length > 0 && `${delays.join(' · ')} ms`}
+                label={delays.length > 0 && `${low === high ? low : `${low}–${high}`} ms`}
                 className='ov-chain__mid ov-chain__up'
             />
             <div className='k-chain__node ov-chain__mid ov-chain__exit'>
