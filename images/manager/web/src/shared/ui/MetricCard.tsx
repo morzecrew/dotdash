@@ -7,6 +7,7 @@ import {useSlowMs} from '@/shared/slow'
 
 import {Skeleton} from './EmptyState'
 import {Sparkline} from './Sparkline'
+import {Hint} from './Tip'
 
 /** A change since the previous span, signed with a real minus: "+4 ms", "−3 ms", "±0". */
 export function formatDelta(delta: number, unit = ''): string {
@@ -21,6 +22,8 @@ const TREND_FROM = 3
 
 type Props = {
     title: ReactNode
+    /** The card's tooltip, on hover and focus: what its title shortened, a host behind a name. */
+    hint?: ReactNode
     /** The latest value; a dash when there is none. */
     value: ReactNode
     unit?: string
@@ -52,6 +55,7 @@ type Props = {
  */
 export function MetricCard({
     title,
+    hint,
     value,
     unit,
     delta,
@@ -83,7 +87,7 @@ export function MetricCard({
                 <Skeleton className='h-2.5 w-30' />
             </div>
         )
-    return (
+    const card = (
         <Box
             {...(onClick ? {type: 'button', onClick} : {})}
             className={cls}
@@ -139,4 +143,5 @@ export function MetricCard({
             )}
         </Box>
     )
+    return hint ? <Hint content={hint}>{card}</Hint> : card
 }

@@ -3,6 +3,7 @@ import {useQuery} from '@tanstack/react-query'
 import {Clock} from 'lucide-react'
 import {useId, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react'
 
+import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {DialogFrame} from '@/shared/ui/Dialog'
@@ -167,7 +168,8 @@ export function MetricDetailDialog({
               ? d.titles[family]
               : t.charts[show][family === 'path' || family === 'upstream' || family === 'leg' ? family : 'path']
     const by = canary && m.kind !== 'canary' ? d.asReadBy(m.name, canary) : m.name
-    const opened = id.startsWith('cdn:') ? t.cdnTitle(id.slice(4)) : id.split('/').join(' · ')
+    const name = useLineName()
+    const opened = name(id)
     return (
         <DialogFrame
             open
@@ -292,8 +294,11 @@ export function MetricDetailDialog({
     )
 }
 
-/** A line's name as its chip and readout say it. */
-const name = (id: string) => (id.startsWith('cdn:') ? t.cdnTitle(id.slice(4)) : id.split('/').join(' · '))
+/** A line's name as its chip and readout say it: a CDN's by the name its relay gives it. */
+function useLineName() {
+    const cdn = useCdnName()
+    return (id: string) => (id.startsWith('cdn:') ? t.cdnTitle(cdn(id.slice(4))) : id.split('/').join(' · '))
+}
 
 type Row = {label: string; cell: (line: Line) => ReactNode}
 
@@ -409,6 +414,7 @@ const delta = (v: number | null, unit: string) =>
 
 /** Each series' figures over the range. */
 function Stats({lines, rows, span}: {lines: Line[]; rows: Row[]; span: Span}) {
+    const name = useLineName()
     return (
         <table className='k-matrix md-stats'>
             <thead>
@@ -442,6 +448,7 @@ function Stats({lines, rows, span}: {lines: Line[]; rows: Row[]; span: Span}) {
                                     style={{background: colour(l.slot)}}
                                 />
                                 {name(l.id)}
+                                {l.id.startsWith('cdn:') && <span className='k-mono k-dim ml-2'>{l.id.slice(4)}</span>}
                             </span>
                         </th>
                         {rows.map((r) => (
@@ -479,6 +486,7 @@ function Plot({
     rename: {at?: number | null; was: string} | null
     renamedTo: string
 }) {
+    const name = useLineName()
     const fade = useId()
     const [at, setAt] = useState<number | null>(null)
     const {times, start, step, lines} = c

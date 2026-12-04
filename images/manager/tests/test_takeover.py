@@ -8,7 +8,7 @@ import subprocess
 import pytest
 from dotdash_manager import Refused
 from dotdash_manager.adapters.morzer import Authority
-from dotdash_manager.app import apply, draft
+from dotdash_manager.app import apply, draft, views
 from dotdash_manager.app.aggregate import Aggregate, Kept, Reported, Settings
 from dotdash_manager.core import takeover
 from dotdash_manager.core.keys import SHARED_KEYS, public_key
@@ -208,10 +208,13 @@ def test_a_server_pins_its_relays_flags_and_order():
     assert said == ["a canary not taken over yet, whose line goes unless it is: canary-c1",
                     "relays not taken over yet, which leave g's relays and relay_flags at Publish: r9: take them "
                     "over first, then a1 again"]
-    # Taken over again, a relay keeps its pins and its place.
+    # Taken over again, a relay keeps its pins, its place and its CDNs' names.
+    draft.edit_machine(net, "r1", {**views.settings(r.find("r1")).model_dump(), "cdn_names": {"e.example.net": "edge"}},
+                       None)
     taken(net, "r1", "relay", relay_read(R1, server_link="reality", tunnel_group="g"))
     r = net.draft.roster
     assert [x.name for x in r.relay] == ["r1", "r2"] and (r.find("r1").off, r.find("r1").server_link) == (["mkcp"], "reality")
+    assert r.find("r1").cdn_names == {"e.example.net": "edge"}
     assert r.find("r1").tunnel_group == ["g"] and r.find("r2").tunnel_group is None
 
 

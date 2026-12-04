@@ -2608,6 +2608,13 @@ export interface components {
              * @enum {string}
              */
             via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
+            /**
+             * Cdn Names
+             * @default {}
+             */
+            cdn_names?: {
+                [key: string]: string;
+            };
         };
         /** ReleaseInfo */
         ReleaseInfo: {

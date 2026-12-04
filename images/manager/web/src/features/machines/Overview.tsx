@@ -3,6 +3,7 @@ import {Link} from '@tanstack/react-router'
 import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
 import type {ReactNode} from 'react'
 
+import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useSlowMs} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
@@ -640,8 +641,9 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
     )
 }
 
-/** Each CDN host once, merged over the targets it fronts: reachable from n of n, or where it failed and why. */
+/** Each CDN once, by its name, merged over the targets it fronts: reachable from n of n, or where it failed and why. */
 function Cdns({lines}: {lines: Line[]}) {
+    const cdn = useCdnName()
     const hosts = new Map<string, {targets: Set<string>; failed: {target: string; why: string}[]; of: number}>()
     for (const {target, reading} of lines)
         for (const [host, ok] of Object.entries(reading.cdn ?? {})) {
@@ -662,7 +664,7 @@ function Cdns({lines}: {lines: Line[]}) {
                     <Row
                         key={host}
                         icon={Cloud}
-                        title={<span className='k-mono k-muted'>{host}</span>}
+                        title={<Tip content={host}>{cdn(host)}</Tip>}
                         meta={o.inFront(and([...h.targets]) ?? '')}
                         end={
                             h.failed.length ? (
@@ -1036,6 +1038,7 @@ function ExtraCell({
     sep: boolean
 }) {
     const cls = sep ? 'mp-sep' : undefined
+    const cdn = useCdnName()
     const check = (tip?: string) => (
         <td className={cn('mp-ok', cls)}>
             {tip ? (
@@ -1077,7 +1080,7 @@ function ExtraCell({
             <LatencyCell
                 className={cls}
                 failed={failed
-                    .map(([host]) => `${host}: ${t.cdnWhy[r.cdn_why?.[host] ?? ''] ?? t.cdnWhy.unreachable}`)
+                    .map(([host]) => `${cdn(host)}: ${t.cdnWhy[r.cdn_why?.[host] ?? ''] ?? t.cdnWhy.unreachable}`)
                     .join(' · ')}
             />
         ) : (

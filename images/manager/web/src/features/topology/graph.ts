@@ -2,6 +2,7 @@ import dagre from '@dagrejs/dagre'
 
 import type {Machine, Reading} from '@/features/machines/api'
 import type {Schemas} from '@/shared/api/client'
+import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 
 import type {Topology} from './api'
@@ -238,7 +239,10 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         const failing = Object.entries(m?.paths ?? {}).filter(([, s]) => s !== 'ok')
         if (failing.length)
             return {
-                text: failing.length === 1 ? tt.blocked(failing[0]?.[0] ?? '') : tt.pathsBlocked(failing.length),
+                text:
+                    failing.length === 1
+                        ? tt.blocked(pathLabel(failing[0]?.[0] ?? '', cdnNamer(machines?.values() ?? [])))
+                        : tt.pathsBlocked(failing.length),
                 tone: 'warn',
             }
         const bad = r.links.filter(troubled).length
