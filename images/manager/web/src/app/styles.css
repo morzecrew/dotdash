@@ -10,6 +10,7 @@
 @import '@fontsource-variable/jetbrains-mono' layer(kit);
 @import '../shared/ui/kit.css' layer(kit);
 @import '../features/overview/overview.css' layer(kit);
+@import '../features/machines/machines.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);
 
 @theme inline {
@@ -76,14 +77,6 @@
     .mz-alert {
         background: color-mix(in srgb, var(--mz-surface), var(--mz-tone) 8%);
         border-color: color-mix(in srgb, var(--mz-tone) 24%, transparent);
-    }
-
-    .mz-table__td {
-        border-bottom-color: color-mix(in srgb, var(--mz-ink) 7%, transparent);
-    }
-    /* A pinned header cell still needs a ground for the row scrolling under it. */
-    .mz-table__th[data-pinned] {
-        background: var(--mz-table-bg, var(--mz-surface));
     }
 
     /* Key figures as separate tiles, not one joined strip. */

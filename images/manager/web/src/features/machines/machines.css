@@ -1,0 +1,512 @@
+/* The machine pages' own rules over kit.css, from the machine-pages canvas (mp-*, md-*): imported by
+   src/app/styles.css into the kit's layer. */
+.mp-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.mp-cols--even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.mp-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.mp-kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+    .mp-kpis {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+    .mp-cols {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.mp-tabs {
+    margin-top: 24px;
+}
+.mp-body {
+    padding-top: 24px;
+}
+.mp-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.mp-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -6px -4px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--mz-text-muted);
+    cursor: pointer;
+}
+.mp-icon-btn:hover {
+    background: var(--k-hover);
+    color: var(--mz-text);
+}
+.mp-tile-action {
+    justify-content: flex-start;
+    height: auto;
+    font-size: 12px;
+    line-height: 16px;
+}
+.mp-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.mp-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 20px 20px;
+}
+.mp-entry__addr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.mp-entry__addr .k-code {
+    font-size: 14px;
+    color: var(--mz-text);
+}
+.mp-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+}
+.mp-table th {
+    padding: 0 16px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+    text-align: right;
+    white-space: nowrap;
+}
+.mp-table--top th {
+    padding-top: 14px;
+}
+.mp-table th button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.mp-table th button:hover,
+.mp-table th[aria-sort] button {
+    color: var(--mz-text-dim);
+}
+.mp-table td {
+    height: 52px;
+    padding: 0 16px;
+    text-align: right;
+    white-space: nowrap;
+    border-top: 1px solid var(--k-divider);
+}
+.mp-table th:first-child,
+.mp-table td:first-child {
+    padding-left: 20px;
+    text-align: left;
+}
+.mp-table th:last-child,
+.mp-table td:last-child {
+    padding-right: 20px;
+}
+.mp-table .is-left {
+    text-align: left;
+}
+.mp-table tr.k-row--link {
+    cursor: pointer;
+}
+.mp-table tr.k-row--link:hover td {
+    background: var(--k-hover);
+}
+.mp-cellmain {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.mp-cellmain__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+}
+.mp-cellmain__meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+}
+.mp-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 500;
+}
+.mp-name .k-icon {
+    color: var(--mz-text-muted);
+}
+.mp-name a:hover {
+    color: var(--mz-primary-text);
+}
+.mp-release {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mp-release .k-btn--link {
+    height: auto;
+    font-size: 12px;
+    opacity: 0;
+}
+tr:hover .mp-release .k-btn--link,
+.mp-release .k-btn--link:focus-visible {
+    opacity: 1;
+}
+.mp-matrix th.mp-sep,
+.mp-matrix td.mp-sep {
+    border-left: 1px solid var(--k-divider);
+}
+.mp-matrix thead th {
+    vertical-align: bottom;
+}
+.mp-matrix tbody th,
+.md-stats tbody th {
+    height: 40px;
+    padding: 0 16px 0 20px;
+    font-size: 14px;
+    color: var(--mz-text);
+    border-top: 1px solid var(--k-divider);
+}
+.mp-matrix .is-left {
+    text-align: left;
+}
+.mp-matrix__group td {
+    height: 36px;
+    font-size: 13px;
+    color: var(--mz-text-dim);
+}
+.mp-matrix__group .k-mlink {
+    padding: 0;
+    background: none;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--mz-primary-text);
+}
+.mp-matrix__target {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mp-matrix__target .k-icon {
+    color: var(--mz-text-muted);
+}
+.mp-matrix__target a:hover {
+    color: var(--mz-primary-text);
+}
+.mp-ok {
+    color: var(--mz-text-muted);
+}
+.mp-ok .k-icon {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+}
+.mp-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 56px;
+    padding: 16px 20px;
+}
+.mp-summary__text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--mz-text-dim);
+}
+.mp-summary__text strong {
+    font-weight: 500;
+    color: var(--mz-text);
+}
+.mp-summary > .k-btn {
+    margin-left: auto;
+}
+.mp-watched {
+    gap: 8px;
+}
+.mp-watch {
+    border-top: 1px solid var(--k-divider);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 20px;
+}
+.mp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+}
+.mp-ctl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mp-ctl__label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--mz-text-dim);
+}
+.mp-renamed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mz-text-dim);
+}
+.mp-renamed b {
+    font-weight: 500;
+    color: var(--mz-text);
+}
+.mp-renamed .k-icon {
+    color: var(--mz-text-muted);
+}
+.mp-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 32px;
+}
+.mp-section .k-section {
+    margin: 0;
+}
+.mp-filters {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+.mp-filters .k-select,
+.mp-filters .k-input {
+    height: 30px;
+    font-size: 13px;
+}
+.mp-filters .k-select-wrap > .k-icon {
+    top: 7px;
+}
+
+/* MetricDetailDialog */
+.k-dialog.md-dialog {
+    max-width: 1120px;
+}
+.md-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+}
+.md-tools .mp-ctl:last-child:not(:first-child) {
+    margin-left: auto;
+}
+.md-series {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.md-sw {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex: none;
+}
+.k-chip[aria-pressed='false'] .md-sw {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1.5px var(--mz-text-muted);
+}
+.k-chip[aria-pressed='false'] {
+    color: var(--mz-text-muted);
+}
+.md-chart {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: 320px 28px;
+    margin-top: 24px;
+}
+.md-chart:focus-visible {
+    outline: none;
+}
+.md-y {
+    position: relative;
+}
+.md-y > span {
+    position: absolute;
+    right: 10px;
+    transform: translateY(-50%);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+    white-space: nowrap;
+}
+.md-plot {
+    position: relative;
+    border-bottom: 1px solid var(--mz-border);
+    touch-action: none;
+}
+.md-chart:focus-visible .md-plot {
+    box-shadow: var(--k-focus);
+    border-radius: 4px;
+}
+.md-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.md-grid {
+    stroke: var(--k-divider);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.md-line {
+    fill: none;
+    stroke-width: 1.75;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.md-x {
+    grid-column: 2;
+    position: relative;
+}
+.md-x > span {
+    position: absolute;
+    top: 8px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+    white-space: nowrap;
+}
+.md-cross {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--mz-border-strong);
+    pointer-events: none;
+}
+.md-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--mz-elevated);
+    pointer-events: none;
+}
+.md-readout {
+    position: absolute;
+    top: 16px;
+    z-index: 2;
+    min-width: 200px;
+    max-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    pointer-events: none;
+}
+.md-readout__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.md-readout__row b {
+    margin-left: auto;
+    padding-left: 16px;
+    font-weight: 600;
+}
+.md-readout__time {
+    font-weight: 500;
+}
+.md-stats {
+    margin-top: 24px;
+}
+.md-stats .md-sw {
+    margin-right: 8px;
+}
+.md-gap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.035) 6px 12px);
+}
+.md-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+}
+
+/* The update dialog and the ticket's progress */
+.mp-versions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+.mp-versions .k-link {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+}
+.mp-callout--warn {
+    background: var(--k-warn-wash);
+}
+.mp-callout--warn > .k-icon {
+    color: var(--mz-warning);
+}
+.k-tl__icon.is-running {
+    color: var(--mz-info);
+    background: var(--k-info-wash);
+    border-color: transparent;
+}
+.k-tl.is-waiting .k-tl__icon,
+.k-tl.is-waiting .k-tl__text {
+    color: var(--k-text-disabled);
+}
+.mp-spin {
+    animation: k-spin 0.8s linear infinite;
+}

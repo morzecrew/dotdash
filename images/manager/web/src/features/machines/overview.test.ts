@@ -90,10 +90,13 @@ describe('sentence', () => {
             server,
             {...base, name: 'r1', kind: 'relay', relay: {...relay, links: [{group: 'a', state: 'live'}]}},
         ]
-        expect(sentence(server, all)).toBe('Serves 2 transports through 1 relay to 1 device.')
-        expect(sentence({...server, joined: false}, all)).toBe('Not joined yet: Install makes its ticket.')
+        expect(sentence(server, all)).toBe('Serves a through r1 for 1 device')
+        expect(sentence({...server, joined: false}, all)).toBe('Not joined yet: Install makes its command')
         const r = all[1] as Machine
-        expect(sentence(r, all)).toBe('Carries a.')
-        expect(sentence(canary('c1', {}), all)).toBe('Watches 0 machines.')
+        expect(sentence(r, all)).toBe('Carries a')
+        expect(sentence(canary('c1', {}), all)).toBe('No reading yet')
+        expect(sentence(canary('c1', {'a1@a': reading, 'r1@a': reading, 'r1@b': reading}), all)).toBe(
+            'Reads 3 targets on 2 machines',
+        )
     })
 })

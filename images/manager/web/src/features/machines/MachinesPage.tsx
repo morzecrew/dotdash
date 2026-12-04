@@ -1,46 +1,34 @@
-import {
-    Badge,
-    Button,
-    Card,
-    Empty,
-    EmptyDescription,
-    EmptyMedia,
-    EmptyTitle,
-    Input,
-    PageHeader,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-    Tabs,
-    TabsList,
-    TabsTrigger,
-    Toggle,
-} from '@morze/ui'
-import {useSuspenseQuery} from '@tanstack/react-query'
-import {getRouteApi, Link} from '@tanstack/react-router'
-import {ArrowRight, Search, Server, TriangleAlert} from 'lucide-react'
+import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
+import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
+import {ChevronDown, ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
-import {ago} from '@/shared/format'
+import {networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
+import {Card} from '@/shared/ui/Card'
+import {Code} from '@/shared/ui/Code'
+import {EmptyState} from '@/shared/ui/EmptyState'
+import {PageHeader} from '@/shared/ui/PageHeader'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
+import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {Hint} from '@/shared/ui/Tip'
 
 import {machinesQuery, type Machine} from './api'
-import {CertDays, Chips, DocumentStatus, HealthWord, Hint, linkTone, StatusDot, TEXT} from './badges'
-import {needsAttention, verdict, type Verdict} from './health'
+import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
-import {TakeOverDialog} from './Tickets'
+import {KIND_ICON} from './MachinePage'
+import {updateOffer, type Offer} from './release'
+import {TakeOverDialog, UpdateDialog} from './Tickets'
 
 const t = en.machines
 const c = t.columns
 
 const KINDS = ['all', 'server', 'relay', 'canary'] as const
 type Kind = (typeof KINDS)[number]
+type State = 'any' | 'attention' | 'update'
 
-/** The list's tab and filters, in the URL: back from a machine's page lands where it was. */
-export type MachinesSearch = {kind?: Kind; q?: string; group?: string; attention?: true}
+/** The list's filters, in the URL: back from a machine's page lands where it was. */
+export type MachinesSearch = {kind?: Kind; q?: string; group?: string; attention?: true; update?: true}
 
 export function readSearch(s: Record<string, unknown>): MachinesSearch {
     return {
@@ -48,279 +36,192 @@ export function readSearch(s: Record<string, unknown>): MachinesSearch {
         q: typeof s.q === 'string' && s.q ? s.q : undefined,
         group: typeof s.group === 'string' && s.group ? s.group : undefined,
         attention: s.attention === true || undefined,
+        update: (s.update === true && s.attention !== true) || undefined,
     }
 }
 
 const route = getRouteApi('/_app/machines/')
 
+type Row = {machine: Machine; offer: Offer | null}
+
 type Column = {
     id: string
     label: string
-    cell: (m: Machine) => ReactNode
-    /** What the column sorts by; none, it doesn't. */
-    sort?: (m: Machine) => string | number
-    numeric?: boolean
+    cell: (r: Row) => ReactNode
+    /** What the column sorts by. */
+    sort: (r: Row) => string | number
+    left?: boolean
 }
 
-const RANK: Record<Verdict, number> = {bad: 0, warn: 1, idle: 2, ok: 3}
-const DOC_RANK: Record<Machine['document_state'], number> = {bad: 0, pending: 1, ok: 2}
-const dim = (text: ReactNode) => <span className='text-xs text-(--mz-text-dim)'>{text}</span>
-const none = <span className='text-(--mz-text-muted)'>{t.none}</span>
+const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3}
+const HEALTH_RANK = {bad: 0, warn: 1, unknown: 2, ok: 3}
+const muted = <span className='k-muted'>{t.none}</span>
 
 const NAME: Column = {
     id: 'name',
     label: c.name,
-    sort: (m) => m.name,
-    cell: (m) => (
-        <span className='flex items-center gap-2.5'>
-            <StatusDot machine={m} />
-            <Link
-                to='/machines/$name'
-                params={{name: m.name}}
-                className='font-medium whitespace-nowrap hover:text-(--mz-primary-text)'
-            >
-                {m.name}
-            </Link>
-            {!m.live && <Badge variant='outline'>{t.draft}</Badge>}
-        </span>
-    ),
-}
-
-const COMMON: Column[] = [
-    {
-        id: 'health',
-        label: c.health,
-        sort: (m) => RANK[verdict(m)],
-        cell: (m) => (
-            <HealthWord
-                machine={m}
-                seen
-            />
-        ),
-    },
-    {
-        id: 'release',
-        label: c.release,
-        sort: (m) => m.release ?? '',
-        cell: (m) => (
-            <span className='flex flex-col gap-0.5 text-xs whitespace-nowrap'>
-                <span className='font-mono'>{m.release ?? t.none}</span>
-                {m.staged && m.staged !== m.release && (
-                    <span className='flex items-center gap-1 text-(--mz-info-text)'>
-                        <ArrowRight className='size-3' />
-                        {t.staged(m.staged)}
-                    </span>
-                )}
+    left: true,
+    sort: ({machine: m}) => m.name,
+    cell: ({machine: m}) => {
+        const Icon = KIND_ICON[m.kind] ?? Server
+        return (
+            <span className='mp-name'>
+                <Icon className='k-icon' />
+                <Link
+                    to='/machines/$name'
+                    params={{name: m.name}}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    {m.name}
+                </Link>
+                {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
             </span>
-        ),
+        )
     },
-    {
-        id: 'document',
-        label: c.document,
-        sort: (m) => DOC_RANK[m.document_state],
-        cell: (m) => (
-            <DocumentStatus
-                machine={m}
-                short
-            />
-        ),
-    },
-]
-
-const CERT: Column = {
-    id: 'cert',
-    label: c.cert,
-    numeric: true,
-    sort: (m) => m.cert_days ?? Infinity,
-    cell: (m) => <CertDays days={m.cert_days} />,
 }
 
-/** The columns each kind's tab adds between the name and the common ones. */
+const KIND: Column = {
+    id: 'kind',
+    label: c.kind,
+    left: true,
+    sort: ({machine: m}) => KIND_ORDER[m.kind] ?? 9,
+    cell: ({machine: m}) => <span className='k-dim'>{en.forms.kinds[m.kind] ?? m.kind}</span>,
+}
+
+const GROUPS: Column = {
+    id: 'groups',
+    label: c.groups,
+    left: true,
+    sort: ({machine: m}) => m.groups.join(),
+    cell: ({machine: m}) => (m.groups.length ? <span className='k-dim'>{m.groups.join(', ')}</span> : muted),
+}
+
+const HEALTH: Column = {
+    id: 'health',
+    label: c.health,
+    left: true,
+    sort: ({machine: m}) => HEALTH_RANK[healthOf(m).tone],
+    cell: ({machine: m}) => {
+        const h = healthOf(m)
+        if (h.tone === 'ok') return h.word
+        const text = (
+            <StatusText
+                tone={h.tone}
+                icon={h.tone !== 'unknown'}
+                dot={h.tone === 'unknown'}
+            >
+                {h.word}
+            </StatusText>
+        )
+        return h.detail ? (
+            <Hint content={h.detail}>
+                <span tabIndex={0}>{text}</span>
+            </Hint>
+        ) : (
+            text
+        )
+    },
+}
+
+const SEEN: Column = {
+    id: 'seen',
+    label: c.seen,
+    sort: ({machine: m}) => -(m.seen_at ?? 0),
+    cell: ({machine: m}) => (m.seen_at ? <span className='k-dim'>{agoText(m.seen_at)}</span> : muted),
+}
+
+const code = (value?: string | null) => (value ? <Code value={value} /> : muted)
+
+/** The columns a kind filter puts in Kind's place: its own. */
 const BY_KIND: Record<Kind, Column[]> = {
-    all: [
-        {id: 'kind', label: c.kind, sort: (m) => m.kind, cell: (m) => dim(en.forms.kinds[m.kind] ?? m.kind)},
-        {id: 'groups', label: c.groups, sort: (m) => m.groups.join(), cell: (m) => dim(m.groups.join(', ') || t.none)},
-    ],
+    all: [KIND, GROUPS],
     server: [
-        {id: 'group', label: c.group, sort: (m) => m.groups.join(), cell: (m) => m.groups.join(', ')},
+        {...GROUPS, label: c.group},
         {
-            // Its exit beneath its domain: the address the sites devices visit see, by the name devices reach.
             id: 'domain',
             label: c.domain,
-            sort: (m) => m.server?.domain ?? '',
-            cell: (m) =>
-                m.server?.domain ? (
-                    <span className='flex flex-col gap-0.5 text-xs whitespace-nowrap'>
-                        <span className='font-mono'>{m.server.domain}</span>
-                        {m.server.exit && (
-                            <Hint
-                                hint={en.topology.exitHint}
-                                className='w-fit text-(--mz-text-dim)'
-                            >
-                                {en.topology.exit(m.server.exit)}
-                            </Hint>
-                        )}
-                    </span>
-                ) : (
-                    none
-                ),
+            left: true,
+            sort: ({machine: m}) => m.server?.domain ?? '',
+            cell: ({machine: m}) => code(m.server?.domain),
         },
-        {
-            id: 'transports',
-            label: c.transports,
-            cell: (m) => (
-                <Chips
-                    items={m.server?.serves ?? []}
-                    max={2}
-                />
-            ),
-        },
-        CERT,
     ],
     relay: [
-        {
-            id: 'groups',
-            label: c.groups,
-            sort: (m) => m.groups.join(),
-            cell: (m) => (
-                <span className='flex gap-1'>
-                    {(m.relay?.links ?? []).map((l) => {
-                        const state = en.topology.states[l.state] ?? l.state
-                        return (
-                            <Hint
-                                key={l.group}
-                                hint={t.relayIn(l.group, state)}
-                            >
-                                <Badge
-                                    variant={linkTone(l.state) ? 'soft' : 'outline'}
-                                    tone={linkTone(l.state)}
-                                >
-                                    {l.group}
-                                </Badge>
-                            </Hint>
-                        )
-                    })}
-                </span>
-            ),
-        },
+        GROUPS,
         {
             id: 'entry',
             label: c.entry,
-            sort: (m) => m.relay?.entry_host ?? '',
-            cell: (m) => (m.relay?.entry_host ? <span className='font-mono text-xs'>{m.relay.entry_host}</span> : none),
+            left: true,
+            sort: ({machine: m}) => m.relay?.entry_host ?? '',
+            cell: ({machine: m}) => code(m.relay?.entry_host),
         },
-        {
-            id: 'entries',
-            label: c.entries,
-            cell: (m) => (
-                <Chips
-                    items={m.relay?.entries ?? []}
-                    max={2}
-                />
-            ),
-        },
-        CERT,
     ],
     canary: [
         {
             id: 'watches',
             label: c.watches,
-            sort: (m) => (m.watches ?? []).join(' '),
-            cell: (m) =>
-                m.watches?.length ? (
-                    <span className='flex flex-wrap gap-x-2'>
-                        {m.watches.map((w) => (
-                            <Link
-                                key={w}
-                                to='/machines/$name'
-                                params={{name: w}}
-                                className='text-(--mz-primary-text) hover:underline'
-                            >
-                                {w}
-                            </Link>
-                        ))}
-                    </span>
-                ) : (
-                    none
-                ),
-        },
-        {
-            id: 'reading',
-            label: c.reading,
-            sort: (m) => m.reading_at ?? 0,
-            cell: (m) =>
-                dim(
-                    <span className='whitespace-nowrap'>
-                        {m.reading_at ? ago(m.reading_at, undefined, true) : t.none}
-                    </span>,
-                ),
-        },
-        {
-            id: 'paths',
-            label: c.paths,
-            sort: (m) =>
-                Object.values(m.readings ?? {})
-                    .flatMap((r) => Object.values(r.paths ?? {}))
-                    .filter((ok) => !ok).length,
-            cell: (m) => {
-                // A chip per target, <machine>@<group>: every path through, some, or none; plain while not read.
-                const readings = Object.entries(m.readings ?? {})
-                return readings.length ? (
-                    <span className='flex flex-wrap gap-1'>
-                        {readings.map(([key, r]) => {
-                            const paths = Object.entries(r.paths ?? {})
-                            const through = paths.filter(([, ok]) => ok).length
-                            const tone = !through ? 'danger' : through < paths.length ? 'warning' : 'success'
-                            return (
-                                <Hint
-                                    key={key}
-                                    hint={
-                                        paths
-                                            .map(([path, ok]) => `${path}: ${ok ? t.through : t.blocked}`)
-                                            .join(', ') || t.noReading
-                                    }
-                                >
-                                    <Badge
-                                        variant='soft'
-                                        tone={paths.length ? tone : undefined}
-                                        className='font-mono text-[11px]'
-                                    >
-                                        {key}
-                                    </Badge>
-                                </Hint>
-                            )
-                        })}
-                    </span>
-                ) : (
-                    none
-                )
-            },
+            left: true,
+            sort: ({machine: m}) => (m.watches ?? []).join(' '),
+            cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
         },
     ],
 }
 
 type Sort = {id: string; desc: boolean} | null
 
-function sorted(machines: Machine[], columns: Column[], sort: Sort): Machine[] {
+const compare = (k: (r: Row) => string | number) => (a: Row, b: Row) => {
+    const x = k(a)
+    const y = k(b)
+    return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+}
+
+/** By the column picked, then name; else by kind, then name. */
+function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
     const key = sort && columns.find((col) => col.id === sort.id)?.sort
-    if (!key || !sort) return machines
-    const by = (a: Machine, b: Machine) => {
-        const x = key(a)
-        const y = key(b)
-        return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
-    }
-    return [...machines].sort((a, b) => (sort.desc ? by(b, a) : by(a, b)))
+    const byName = compare(NAME.sort)
+    if (!key || !sort) return [...rows].sort((a, b) => compare(KIND.sort)(a, b) || byName(a, b))
+    return [...rows].sort((a, b) => (sort.desc ? compare(key)(b, a) : compare(key)(a, b)) || byName(a, b))
 }
 
 export function MachinesPage() {
     const machines = useSuspenseQuery(machinesQuery).data
+    const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
+    const rows = machines.map((m) => ({machine: m, offer: updateOffer(m, channels?.[m.kind])}))
+    const attention = machines.filter(needsAttention).length
+    const offers = rows.flatMap((r) => (r.offer ? [r.offer.version] : []))
+    const sep = <span className='k-sep'>·</span>
     return (
-        <div className='flex flex-col gap-6'>
+        <div>
             <PageHeader
-                as='h1'
                 title={t.title}
-                description={t.description}
+                status={
+                    machines.length > 0 && (
+                        <>
+                            <span>{t.count(machines.length)}</span>
+                            {attention > 0 && (
+                                <>
+                                    {sep}
+                                    <StatusText
+                                        tone='warn'
+                                        dot
+                                    >
+                                        {t.needYou(attention)}
+                                    </StatusText>
+                                </>
+                            )}
+                            {offers.length > 0 && (
+                                <>
+                                    {sep}
+                                    <span>
+                                        {new Set(offers).size === 1
+                                            ? t.updateOn(offers[0] ?? '', offers.length)
+                                            : t.updatesOn(offers.length)}
+                                    </span>
+                                </>
+                            )}
+                        </>
+                    )
+                }
                 actions={
                     <>
                         <TakeOverDialog choices={choices} />
@@ -330,177 +231,219 @@ export function MachinesPage() {
             />
             {machines.length === 0 ? (
                 <Card>
-                    <Empty>
-                        <EmptyMedia>
-                            <Server />
-                        </EmptyMedia>
-                        <EmptyTitle>{t.empty}</EmptyTitle>
-                        <EmptyDescription>{t.emptyDescription}</EmptyDescription>
-                    </Empty>
+                    <EmptyState
+                        icon={Server}
+                        title={t.empty}
+                    >
+                        {t.emptyDescription}
+                    </EmptyState>
                 </Card>
             ) : (
-                <MachinesList machines={machines} />
+                <MachinesList rows={rows} />
             )}
         </div>
     )
 }
 
-function MachinesList({machines}: {machines: Machine[]}) {
+function MachinesList({rows}: {rows: Row[]}) {
     const search = route.useSearch()
     const navigate = route.useNavigate()
+    const go = useNavigate()
     const set = (change: Partial<MachinesSearch>) =>
         void navigate({search: (s) => ({...s, ...change}), replace: true, resetScroll: false})
     const [sort, setSort] = useState<Sort>(null)
+    const [updating, setUpdating] = useState<Row | null>(null)
     const kind = search.kind ?? 'all'
-    const groups = [...new Set(machines.flatMap((m) => m.groups))].sort()
-    const ofKind = (k: Kind) => machines.filter((m) => k === 'all' || m.kind === k)
-    const columns = [NAME, ...BY_KIND[kind], ...COMMON]
+    const state: State = search.attention ? 'attention' : search.update ? 'update' : 'any'
+    const groups = [...new Set(rows.flatMap((r) => r.machine.groups))].sort()
+    const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
+    const columns = [NAME, ...BY_KIND[kind], HEALTH, release(setUpdating), SEEN]
     const q = search.q?.toLowerCase()
+    const inState = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
     const shown = sorted(
         ofKind(kind).filter(
-            (m) =>
-                (!q || m.name.includes(q)) &&
-                (!search.group || m.groups.includes(search.group)) &&
-                (!search.attention || needsAttention(m)),
+            (r) =>
+                (!q || r.machine.name.includes(q)) &&
+                (!search.group || r.machine.groups.includes(search.group)) &&
+                inState(r, state),
         ),
         columns,
         sort,
     )
-    const attention = ofKind(kind).filter(needsAttention).length
-    const filtered = !!(search.q || search.group || search.attention)
-
+    const count = (s: State) => ofKind(kind).filter((r) => inState(r, s)).length || undefined
+    const toggle = (id: string) =>
+        setSort((s) => (s?.id === id ? (s.desc ? null : {id, desc: true}) : {id, desc: false}))
     return (
-        <div className='flex flex-col gap-3'>
-            <div className='flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-(--mz-border)'>
-                <Tabs
+        <>
+            <div className='mp-toolbar mb-4'>
+                <SegmentedControl
+                    aria-label={c.kind}
                     value={kind}
-                    onValueChange={(k) => {
+                    onChange={(k) => {
                         setSort(null)
-                        set({kind: k === 'all' ? undefined : (k as Kind)})
+                        set({kind: k === 'all' ? undefined : k})
                     }}
-                >
-                    <TabsList
-                        variant='line'
-                        className='w-auto border-b-0'
-                    >
-                        {KINDS.map((k) => (
-                            <TabsTrigger
-                                key={k}
-                                value={k}
-                                count={ofKind(k).length}
+                    options={KINDS.map((k) => ({value: k, label: t.tabs[k], count: ofKind(k).length}))}
+                />
+                <SegmentedControl
+                    aria-label={t.state}
+                    value={state}
+                    onChange={(s) =>
+                        set({attention: s === 'attention' || undefined, update: s === 'update' || undefined})
+                    }
+                    options={[
+                        {value: 'any', label: t.states.any},
+                        {value: 'attention', label: t.states.attention, count: count('attention')},
+                        {value: 'update', label: t.states.update, count: count('update')},
+                    ]}
+                />
+                <div className='mp-filters'>
+                    {groups.length > 1 && (
+                        <span className='k-select-wrap w-34'>
+                            <select
+                                aria-label={c.group}
+                                className='k-select'
+                                value={search.group ?? ''}
+                                onChange={(e) => set({group: e.target.value || undefined})}
                             >
-                                {t.tabs[k]}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
-                <div className='ml-auto flex flex-wrap items-center gap-2 pb-2'>
-                    <Input
-                        inputSize='sm'
+                                <option value=''>{t.allGroups}</option>
+                                {groups.map((g) => (
+                                    <option
+                                        key={g}
+                                        value={g}
+                                    >
+                                        {g}
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown className='k-icon' />
+                        </span>
+                    )}
+                    <input
+                        className='k-input w-50'
                         type='search'
-                        className='w-44'
                         aria-label={t.search}
                         placeholder={t.search}
-                        start={<Search />}
                         value={search.q ?? ''}
                         onChange={(e) => set({q: e.target.value || undefined})}
                     />
-                    {groups.length > 1 && (
-                        <select
-                            aria-label={c.group}
-                            className='mz-input mz-input--sm w-auto'
-                            value={search.group ?? ''}
-                            onChange={(e) => set({group: e.target.value || undefined})}
-                        >
-                            <option value=''>{t.allGroups}</option>
-                            {groups.map((g) => (
-                                <option
-                                    key={g}
-                                    value={g}
-                                >
-                                    {g}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                    <Toggle
-                        size='sm'
-                        variant='outline'
-                        tone='warning'
-                        pressed={!!search.attention}
-                        onPressedChange={(on) => set({attention: on || undefined})}
-                    >
-                        <TriangleAlert />
-                        {t.attention}
-                        <span className={`tabular-nums ${attention ? TEXT.warning : 'text-(--mz-text-dim)'}`}>
-                            {attention}
-                        </span>
-                    </Toggle>
                 </div>
             </div>
-            <Card className='p-0'>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            {columns.map((col) => (
-                                <TableHead
-                                    key={col.id}
-                                    pinned={col === NAME}
-                                    numeric={col.numeric}
-                                    sortable={!!col.sort}
-                                    sorted={sort?.id === col.id ? (sort.desc ? 'desc' : 'asc') : false}
-                                    sortLabel={t.sortBy(col.label)}
-                                    onSort={() =>
-                                        setSort(
-                                            sort?.id !== col.id
-                                                ? {id: col.id, desc: false}
-                                                : sort.desc
-                                                  ? null
-                                                  : {id: col.id, desc: true},
-                                        )
-                                    }
-                                >
-                                    {col.label}
-                                </TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {shown.map((m) => (
-                            <TableRow key={m.name}>
+            <Card className='overflow-x-auto'>
+                {shown.length ? (
+                    <table className='mp-table mp-table--top'>
+                        <thead>
+                            <tr>
                                 {columns.map((col) => (
-                                    <TableCell
+                                    <th
                                         key={col.id}
-                                        pinned={col === NAME}
-                                        numeric={col.numeric}
+                                        scope='col'
+                                        className={col.left ? 'is-left' : undefined}
+                                        aria-sort={
+                                            sort?.id === col.id ? (sort.desc ? 'descending' : 'ascending') : undefined
+                                        }
                                     >
-                                        {col.cell(m)}
-                                    </TableCell>
-                                ))}
-                            </TableRow>
-                        ))}
-                        {shown.length === 0 && (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={columns.length}
-                                    className='py-8 text-center text-sm text-(--mz-text-dim)'
-                                >
-                                    {t.noMatch}{' '}
-                                    {filtered && (
-                                        <Button
-                                            variant='link'
-                                            size='sm'
-                                            onClick={() => set({q: undefined, group: undefined, attention: undefined})}
+                                        <button
+                                            type='button'
+                                            title={t.sortBy(col.label)}
+                                            onClick={() => toggle(col.id)}
                                         >
-                                            {t.clear}
-                                        </Button>
-                                    )}
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
+                                            {col.label}
+                                        </button>
+                                    </th>
+                                ))}
+                                <th
+                                    scope='col'
+                                    aria-label={t.open}
+                                />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {shown.map((r) => (
+                                <tr
+                                    key={r.machine.name}
+                                    className='k-row--link'
+                                    onClick={() => void go({to: '/machines/$name', params: {name: r.machine.name}})}
+                                >
+                                    {columns.map((col) => (
+                                        <td
+                                            key={col.id}
+                                            className={col.left ? 'is-left' : undefined}
+                                        >
+                                            {col.cell(r)}
+                                        </td>
+                                    ))}
+                                    <td className='k-muted'>
+                                        <ChevronRight className='k-icon k-icon--sm' />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                ) : (
+                    <EmptyState title={t.noMatch}>
+                        <button
+                            type='button'
+                            className='k-btn k-btn--link'
+                            onClick={() =>
+                                set({q: undefined, group: undefined, attention: undefined, update: undefined})
+                            }
+                        >
+                            {t.clear}
+                        </button>
+                    </EmptyState>
+                )}
             </Card>
-        </div>
+            {updating?.offer && (
+                <UpdateDialog
+                    machine={updating.machine}
+                    offer={updating.offer}
+                    onClose={() => setUpdating(null)}
+                />
+            )}
+        </>
     )
 }
+
+/** Its release; the one Update offers as an info tag, Update… on the row's hover; while its ticket runs, updating. */
+const release = (onUpdate: (r: Row) => void): Column => ({
+    id: 'release',
+    label: c.release,
+    left: true,
+    sort: ({machine: m}) => m.release ?? '',
+    cell: (r) => {
+        const {machine: m, offer} = r
+        const u = m.update
+        if (u && (u.state === 'pending' || u.state === 'running'))
+            return (
+                <span className='k-status k-status--info'>
+                    <LoaderCircle className='k-icon k-icon--sm mp-spin' />
+                    {t.updating(u.version)}
+                </span>
+            )
+        if (!m.release) return muted
+        if (!offer) return m.release
+        return (
+            <span className='mp-release'>
+                {m.release}
+                <Tag
+                    tone='info'
+                    title={t.offerHint(offer.version, offer.from)}
+                >
+                    <CircleArrowUp className='k-icon k-icon--sm' />
+                    {offer.version}
+                </Tag>
+                <button
+                    type='button'
+                    className='k-btn k-btn--link'
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        onUpdate(r)
+                    }}
+                >
+                    {t.update}
+                </button>
+            </span>
+        )
+    },
+})

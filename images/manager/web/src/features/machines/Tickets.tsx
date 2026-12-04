@@ -1,15 +1,6 @@
 import {
-    Alert,
-    AlertDescription,
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    Button,
+    Button as UiButton,
+    cn,
     Dialog,
     DialogContent,
     DialogDescription,
@@ -18,40 +9,49 @@ import {
     DialogTitle,
     DialogTrigger,
     DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
     Field,
     FieldHint,
     Input,
     Label,
-    Spinner,
-    Textarea,
-    toast,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
-    ArrowUpCircle,
+    Archive,
+    ArrowRight,
+    Check,
     ChevronDown,
-    CircleCheck,
+    CircleArrowUp,
+    CircleX,
     Copy,
     Download,
+    ExternalLink,
+    LoaderCircle,
     LogOut,
     Pencil,
     RefreshCw,
+    RotateCcw,
+    Settings as Gear,
+    ShieldCheck,
     Terminal,
-    TextCursorInput,
     Trash2,
+    TriangleAlert,
+    UserCheck,
+    type LucideIcon,
 } from 'lucide-react'
-import {useEffect, useId, useState, type ReactNode} from 'react'
+import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
+import {Button, buttonClass} from '@/shared/ui/Button'
+import {Code} from '@/shared/ui/Code'
 import {CredentialField} from '@/shared/ui/CredentialField'
+import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
+import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
+import {toast} from '@/shared/ui/Toast'
 
 import {
     cancelTicket,
@@ -66,21 +66,24 @@ import {
 import {pollsEvery} from './health'
 import {RenameDialog, SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
+import {releaseNotes, TIMER, type Offer} from './release'
 
 const t = en.ticket
 const m = en.machine
 const f = en.forms
 
-type Issued = {name: string; action: TicketRequest['action']; ticket: Ticket}
+type Issued = {name: string; action: TicketRequest['action']; ticket: Ticket; version?: string; from?: string | null}
 
 /** Makes a ticket behind the step-up, and holds the one made for its dialog. */
 export function useTickets() {
     const stepUp = useStepUp()
     const [issued, setIssued] = useState<Issued | null>(null)
     const make = useMutation({
-        mutationFn: async ({name, body}: {name: string; body: TicketRequest}) => ({
+        mutationFn: async ({name, body, from}: {name: string; body: TicketRequest; from?: string | null}) => ({
             name,
             action: body.action,
+            version: body.version ?? undefined,
+            from,
             ticket: await stepUp(() => makeTicket(name, body)),
         }),
         onSuccess: setIssued,
@@ -104,10 +107,12 @@ export const settled = (action: TicketRequest['action'], machine: Machine | unde
 /** The states after which a ticket's dialog stops polling it. */
 const ENDED = new Set(['done', 'failed', 'expired', 'cancelled'])
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
 /**
  * A ticket's one-liner, its expiry counting down and its warnings; then, while the operator runs it, the ticket and
- * the machine polled: the script's failure, as its post said, or the machine joined with its facts in (or released),
- * for Apply to show its diff. Cancel spends it unused.
+ * the machine polled, as three steps: fetched, running, done (or what failed, as its post said). Cancel spends it
+ * unused; closing leaves the run going, and an update's tile follows it.
  */
 export function TicketDialog({issued, onClose}: {issued: Issued | null; onClose: () => void}) {
     return issued ? (
@@ -118,6 +123,8 @@ export function TicketDialog({issued, onClose}: {issued: Issued | null; onClose:
         />
     ) : null
 }
+
+type Step = {icon: LucideIcon; state: 'done' | 'running' | 'waiting' | 'bad'; text: ReactNode; meta?: ReactNode}
 
 function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) {
     const id = useId()
@@ -131,6 +138,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     }).data
     const state = ticket?.state ?? 'open'
     const ended = state === 'failed' || state === 'expired' || state === 'cancelled'
+    const update = issued.action === 'update'
     // A machine taken over is in the draft only once its script's output is in: 404 until then.
     const machine = useQuery({
         ...machineQuery(issued.name),
@@ -139,10 +147,22 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         retry: false,
     }).data
     // An update is done once its script says so: the row shows the release at the manager's next round.
-    const done = issued.action === 'update' ? state === 'done' : settled(issued.action, machine)
+    const done = update ? state === 'done' : settled(issued.action, machine)
+    const told = useRef(false)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
-    }, [done, queryClient])
+        if (!update || told.current || (!done && state !== 'failed')) return
+        told.current = true
+        void queryClient.invalidateQueries({queryKey: ['machines']})
+        if (done)
+            toast({title: t.updatedTo(issued.name, issued.version ?? ''), description: t.updatedNext, tone: 'success'})
+        else
+            toast({
+                title: t.updateFailed(issued.name, issued.from ?? null),
+                description: ticket?.said ?? undefined,
+                tone: 'danger',
+            })
+    }, [done, state, update, issued, ticket?.said, queryClient])
     const cancel = useMutation({
         mutationFn: () => cancelTicket(issued.ticket.ref),
         onSuccess: onClose,
@@ -150,103 +170,67 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     })
     const command = ticketCommand(issued.ticket.url, via || `ssh root@${issued.name} sh`)
     const left = Math.max(0, Math.round(issued.ticket.expires_at - now / 1000))
+    const fetched = state !== 'open' && state !== 'expired' && state !== 'cancelled'
+    const final =
+        issued.action === 'release' ? t.steps.released : update ? t.steps.runs(issued.version ?? '') : t.steps.joined
+    const steps: Step[] = [
+        {
+            icon: fetched ? Check : Terminal,
+            state: fetched ? 'done' : state === 'open' ? 'running' : 'waiting',
+            text: fetched ? <strong>{t.steps.fetched}</strong> : t.steps.waitingYou,
+            meta: state === 'open' ? t.expiresIn(left) : undefined,
+        },
+        {
+            icon: state === 'failed' ? CircleX : state === 'done' || done ? Check : LoaderCircle,
+            state:
+                state === 'failed'
+                    ? 'bad'
+                    : state === 'done' || done
+                      ? 'done'
+                      : state === 'running'
+                        ? 'running'
+                        : 'waiting',
+            text: (
+                <>
+                    <strong>{t.steps.running(issued.name)}</strong>
+                    {update && state === 'running' && ` · ${t.steps.installing}`}
+                </>
+            ),
+            meta:
+                state === 'running'
+                    ? t.steps.waitingOutput
+                    : state === 'failed'
+                      ? (ticket?.said ?? t.failed)
+                      : undefined,
+        },
+        {
+            icon: issued.action === 'release' ? LogOut : update ? CircleArrowUp : UserCheck,
+            state: done ? 'done' : 'waiting',
+            text: done ? <strong>{final}</strong> : final,
+            meta: done && update ? t.updatedNext : undefined,
+        },
+    ]
     return (
-        <Dialog
+        <DialogFrame
             open
             onOpenChange={(open) => !open && onClose()}
-        >
-            <DialogContent size='lg'>
-                <DialogHeader>
-                    <DialogTitle>{t.title(t.actions[issued.action] ?? issued.action, issued.name)}</DialogTitle>
-                    <DialogDescription>{t.description}</DialogDescription>
-                </DialogHeader>
-                <Field>
-                    <Label htmlFor={`${id}-via`}>{t.via}</Label>
-                    <Input
-                        id={`${id}-via`}
-                        className='font-mono text-xs'
-                        value={via}
-                        spellCheck={false}
-                        autoComplete='off'
-                        onChange={(e) => setVia(e.target.value)}
-                    />
-                    <FieldHint>{t.viaHint}</FieldHint>
-                </Field>
-                <pre
-                    data-testid='ticket-command'
-                    className='rounded-lg bg-(--mz-well) p-3 font-mono text-xs break-all whitespace-pre-wrap'
-                >
-                    {command}
-                </pre>
-                <div className='flex flex-wrap items-center justify-between gap-3'>
-                    <span
-                        className={`text-sm tabular-nums ${state === 'open' && left < 60 ? 'text-(--mz-warning-text)' : 'text-(--mz-text-dim)'}`}
-                    >
-                        {state === 'open' ? t.expiresIn(left) : state === 'running' ? t.running : null}
-                    </span>
-                    <Button
-                        variant='secondary'
-                        size='sm'
-                        onClick={() =>
-                            void navigator.clipboard.writeText(command).then(() => toast({title: en.common.copied}))
-                        }
-                    >
-                        <Copy />
-                        {en.common.copy}
-                    </Button>
-                </div>
-                {issued.ticket.warnings.map((w) => (
-                    <Alert
-                        key={w}
-                        tone='warning'
-                    >
-                        <AlertDescription>{w}</AlertDescription>
-                    </Alert>
-                ))}
-                {state === 'failed' && (
-                    <Alert tone='danger'>
-                        <AlertDescription className='whitespace-pre-wrap'>
-                            {ticket?.said ?? t.failed}
-                            {'\n'}
-                            {t.failedHint}
-                        </AlertDescription>
-                    </Alert>
-                )}
-                {state === 'expired' && (
-                    <Alert tone='warning'>
-                        <AlertDescription>{t.expired}</AlertDescription>
-                    </Alert>
-                )}
-                {!ended && (
-                    <div className='flex items-center gap-2 text-sm'>
-                        {done ? (
-                            <>
-                                <CircleCheck className='size-4 text-(--mz-success-text)' />
-                                {issued.action === 'release'
-                                    ? t.released
-                                    : issued.action === 'update'
-                                      ? (ticket?.said ?? t.updated)
-                                      : t.joined}
-                            </>
-                        ) : (
-                            <>
-                                <Spinner label={null} />
-                                <span className='text-(--mz-text-dim)'>
-                                    {issued.action === 'release'
-                                        ? t.waitingRelease
-                                        : issued.action === 'update'
-                                          ? t.waitingUpdate
-                                          : t.waiting}
-                                </span>
-                            </>
-                        )}
-                    </div>
-                )}
-                <DialogFooter>
-                    {done && issued.action !== 'release' && issued.action !== 'update' && (
-                        <Button asChild>
-                            <Link to='/apply'>{t.openApply}</Link>
-                        </Button>
+            size='lg'
+            title={
+                update
+                    ? m.updateTitle(issued.name, issued.version ?? '')
+                    : t.title(t.actions[issued.action] ?? issued.action, issued.name)
+            }
+            description={t.description(issued.name)}
+            note={state === 'open' || state === 'running' ? t.closeNote(update) : undefined}
+            footer={
+                <>
+                    {done && issued.action !== 'release' && !update && (
+                        <Link
+                            to='/apply'
+                            className={buttonClass({variant: 'primary'})}
+                        >
+                            {t.openApply}
+                        </Link>
                     )}
                     {(state === 'open' || state === 'running') && (
                         <Button
@@ -263,9 +247,81 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                     >
                         {t.close}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </>
+            }
+        >
+            <div className='k-fields'>
+                <div className='k-field'>
+                    <label
+                        className='k-label'
+                        htmlFor={`${id}-via`}
+                    >
+                        {t.via}
+                    </label>
+                    <input
+                        id={`${id}-via`}
+                        className='k-input k-mono'
+                        value={via}
+                        spellCheck={false}
+                        autoComplete='off'
+                        onChange={(e) => setVia(e.target.value)}
+                    />
+                    <span className='k-hint'>{t.viaHint}</span>
+                </div>
+                <div data-testid='ticket-command'>
+                    <Code
+                        block
+                        value={command}
+                    />
+                </div>
+            </div>
+            {issued.ticket.warnings.map((w) => (
+                <div
+                    key={w}
+                    className='k-callout mp-callout--warn mt-4'
+                >
+                    <TriangleAlert className='k-icon' />
+                    <span>{w}</span>
+                </div>
+            ))}
+            {state === 'expired' || state === 'cancelled' ? (
+                <div className='k-callout mp-callout--warn mt-4'>
+                    <TriangleAlert className='k-icon' />
+                    <span>{state === 'expired' ? t.expired : t.cancelled}</span>
+                </div>
+            ) : (
+                <div
+                    className='k-timeline mt-4'
+                    aria-live='polite'
+                >
+                    {steps.map((s, i) => (
+                        <div
+                            key={i}
+                            className={cn(
+                                'k-tl',
+                                s.state === 'bad' && 'k-tl--bad',
+                                s.state === 'waiting' && 'is-waiting',
+                            )}
+                        >
+                            <span className={cn('k-tl__icon', s.state === 'running' && 'is-running')}>
+                                <s.icon
+                                    className={cn(
+                                        'k-icon',
+                                        s.state === 'running' && s.icon === LoaderCircle && 'mp-spin',
+                                    )}
+                                />
+                            </span>
+                            <div className='k-tl__main'>
+                                <p className='k-tl__text'>{s.text}</p>
+                                {s.meta && <p className='k-tl__meta whitespace-pre-wrap'>{s.meta}</p>}
+                            </div>
+                            <span className='k-tl__time'>{i === 0 && state === 'open' ? clock(left) : null}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {state === 'failed' && <p className='k-hint mt-2'>{t.failedHint}</p>}
+        </DialogFrame>
     )
 }
 
@@ -288,8 +344,8 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                 onOpenChange={setOpen}
             >
                 <DialogTrigger asChild>
-                    <Button variant='secondary'>
-                        <Download />
+                    <Button>
+                        <Download className='k-icon' />
                         {m.takeOver}
                     </Button>
                 </DialogTrigger>
@@ -399,13 +455,13 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                         />
                         <FormError error={make.error} />
                         <DialogFooter>
-                            <Button
+                            <UiButton
                                 type='submit'
                                 loading={make.isPending}
                             >
                                 <Terminal />
                                 {m.makeTicket}
-                            </Button>
+                            </UiButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
@@ -423,14 +479,14 @@ export function Command({text}: {text: string}) {
     return (
         <div className='flex items-center gap-2 rounded-lg bg-(--mz-well) py-1.5 pr-1.5 pl-3'>
             <code className='min-w-0 flex-1 font-mono text-xs break-all'>{text}</code>
-            <Button
+            <UiButton
                 variant='ghost'
                 size='icon-sm'
                 aria-label={`${en.common.copy}: ${text}`}
                 onClick={() => void navigator.clipboard.writeText(text).then(() => toast({title: en.common.copied}))}
             >
                 <Copy />
-            </Button>
+            </UiButton>
         </div>
     )
 }
@@ -438,14 +494,34 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'settings' | 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
+
+/** Whether a key press is the page's own: not typed into a field, nor under a dialog or a menu. */
+const pageKey = (e: KeyboardEvent) =>
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !(
+        e.target instanceof HTMLElement &&
+        e.target.closest('input, textarea, select, [contenteditable], [role=dialog], [role=menu]')
+    )
 
 /**
- * A machine's actions, each behind a dialog that says what it does: its settings, install (the only one that asks
- * for a domain and upstreams), take over again, apply now, release, and remove from the draft. Install stands out
- * for a machine not joined yet.
+ * Its header's actions: Install, the one primary, while it is not joined; Settings; and the menu, in two groups:
+ * what changes in the manager (settings, rename), then what runs on the machine through a command (update, sync, take
+ * over again), with release and remove last, in red. S and R open settings and rename while the page has focus.
  */
-export function MachineActions({machine}: {machine: Machine}) {
+export function MachineActions({
+    machine,
+    offer,
+    settings,
+    onSettings,
+}: {
+    machine: Machine
+    offer: Offer | null
+    settings: boolean
+    onSettings: (open: boolean) => void
+}) {
     const [open, setOpen] = useState<Action | null>(null)
     const {make, issued, close} = useTickets()
     const remove = useRemove(machine.name)
@@ -453,78 +529,118 @@ export function MachineActions({machine}: {machine: Machine}) {
         make.mutate({name: machine.name, body}, {onSuccess: () => setOpen(null), onError: notifyError})
     const shut = (o: boolean) => !o && setOpen(null)
     const client = machine.kind === 'client'
-    // The release its channel staged and its update timer left: one that doesn't install by itself.
-    const staged =
-        machine.joined && !client && machine.staged && machine.staged !== machine.release ? machine.staged : null
+    const joined = machine.joined && !client
+    useEffect(() => {
+        const key = (e: KeyboardEvent) => {
+            if (!pageKey(e) || open || settings) return
+            if (e.key === 's' && !client) onSettings(true)
+            else if (e.key === 'r') setOpen('rename')
+            else return
+            e.preventDefault()
+        }
+        document.addEventListener('keydown', key)
+        return () => document.removeEventListener('keydown', key)
+    }, [open, settings, client, onSettings])
     return (
         <>
             {!machine.joined && !client && (
-                <Button onClick={() => setOpen('install')}>
-                    <Terminal />
-                    {m.install}
+                <Button
+                    variant='primary'
+                    onClick={() => setOpen('install')}
+                >
+                    <Terminal className='k-icon' />
+                    {m.install}…
+                </Button>
+            )}
+            {!client && (
+                <Button onClick={() => onSettings(true)}>
+                    <Gear className='k-icon' />
+                    {m.settings}
                 </Button>
             )}
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
-                    <Button variant='secondary'>
+                    <Button>
                         {m.actions}
-                        <ChevronDown />
+                        <ChevronDown className='k-icon k-icon--sm' />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
+                <MenuContent
+                    aria-label={m.actionsFor(machine.name)}
+                    className='w-75'
+                >
                     {!client && (
-                        <DropdownMenuItem onSelect={() => setOpen('settings')}>
-                            <Pencil />
+                        <MenuItem
+                            icon={Gear}
+                            hint='S'
+                            onSelect={() => onSettings(true)}
+                        >
                             {m.editSettings}…
-                        </DropdownMenuItem>
+                        </MenuItem>
                     )}
-                    {!client && <DropdownMenuSeparator />}
-                    {!client && (
-                        <DropdownMenuItem onSelect={() => setOpen('install')}>
-                            <Terminal />
-                            {m.install}…
-                        </DropdownMenuItem>
-                    )}
-                    {machine.joined && !client && (
-                        <DropdownMenuItem onSelect={() => setOpen('takeover')}>
-                            <Download />
-                            {m.takeOverAgain}…
-                        </DropdownMenuItem>
-                    )}
-                    {staged && (
-                        <DropdownMenuItem onSelect={() => setOpen('update')}>
-                            <ArrowUpCircle />
-                            {m.updateTo(staged)}…
-                        </DropdownMenuItem>
-                    )}
-                    {machine.joined && (
-                        <DropdownMenuItem onSelect={() => setOpen('sync')}>
-                            <RefreshCw />
-                            {m.syncNow}…
-                        </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onSelect={() => setOpen('rename')}>
-                        <TextCursorInput />
+                    <MenuItem
+                        icon={Pencil}
+                        hint='R'
+                        onSelect={() => setOpen('rename')}
+                    >
                         {m.rename}…
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                    </MenuItem>
+                    {joined && (
+                        <>
+                            <MenuSeparator />
+                            <MenuLabel>{m.onTheMachine}</MenuLabel>
+                            {offer && (
+                                <MenuItem
+                                    icon={CircleArrowUp}
+                                    desc={m.updateDesc(offer.from, machine.release ?? '')}
+                                    onSelect={() => setOpen('update')}
+                                >
+                                    {m.updateTo(offer.version)}…
+                                </MenuItem>
+                            )}
+                            <MenuItem
+                                icon={RefreshCw}
+                                desc={m.syncNowDesc}
+                                onSelect={() => setOpen('sync')}
+                            >
+                                {m.syncNow}…
+                            </MenuItem>
+                            <MenuItem
+                                icon={Download}
+                                desc={m.takeOverAgainDesc}
+                                onSelect={() => setOpen('takeover')}
+                            >
+                                {m.takeOverAgain}…
+                            </MenuItem>
+                        </>
+                    )}
+                    {!machine.joined && !client && (
+                        <MenuItem
+                            icon={Terminal}
+                            onSelect={() => setOpen('install')}
+                        >
+                            {m.install}…
+                        </MenuItem>
+                    )}
+                    <MenuSeparator />
                     {machine.joined && (
-                        <DropdownMenuItem
-                            variant='destructive'
+                        <MenuItem
+                            icon={LogOut}
+                            danger
                             onSelect={() => setOpen('release')}
                         >
-                            <LogOut />
-                            {m.release}…
-                        </DropdownMenuItem>
+                            {m.releaseItem}…
+                        </MenuItem>
                     )}
-                    <DropdownMenuItem
-                        variant='destructive'
+                    <MenuItem
+                        icon={Trash2}
+                        danger
+                        desc={m.removeDesc}
                         onSelect={() => setOpen('remove')}
                     >
-                        <Trash2 />
-                        {m.remove}…
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
+                        {m.removeItem}…
+                    </MenuItem>
+                </MenuContent>
             </DropdownMenu>
             {/* Mounted while open: the upstreams typed, credentials, go with it. */}
             {open === 'install' && (
@@ -532,69 +648,63 @@ export function MachineActions({machine}: {machine: Machine}) {
                     machine={machine}
                     onOpenChange={shut}
                     pending={make.isPending}
+                    error={make.error}
                     onTicket={ticket}
                 />
             )}
-            <Ask
+            <ConfirmDialog
                 open={open === 'takeover'}
                 onOpenChange={shut}
-                title={`${m.takeOverAgain}: ${machine.name}`}
-                description={m.takeOverAgainDescription}
-                action={m.makeTicket}
-                tone='primary'
+                title={m.takeOverAgainTitle(machine.name)}
+                description={`${m.takeOverAgainDescription} ${m.ticketNote}`}
+                confirm={m.makeTicket}
+                icon={Terminal}
                 onConfirm={() => ticket({action: 'takeover'})}
             />
-            <Ask
-                open={open === 'update'}
-                onOpenChange={shut}
-                title={m.updateTitle(machine.name, staged ?? '')}
-                description={m.updateDescription}
-                action={m.makeTicket}
-                tone='primary'
-                onConfirm={() => staged && ticket({action: 'update', version: staged})}
-            />
-            <Ask
+            <ConfirmDialog
                 open={open === 'release'}
                 onOpenChange={shut}
                 title={m.releaseTitle(machine.name)}
                 description={m.releaseDescription}
-                action={m.releaseAction}
+                confirm={m.releaseAction}
+                danger
                 onConfirm={() => ticket({action: 'release'})}
             />
-            <Ask
+            <ConfirmDialog
                 open={open === 'remove'}
                 onOpenChange={shut}
                 title={m.removeTitle(machine.name)}
                 description={m.removeDescription}
-                action={m.remove}
+                confirm={m.remove}
+                icon={Trash2}
+                danger
                 onConfirm={() => remove.mutate(undefined, {onError: notifyError})}
             />
+            {open === 'update' && offer && (
+                <UpdateDialog
+                    machine={machine}
+                    offer={offer}
+                    onClose={() => setOpen(null)}
+                />
+            )}
+            {open === 'sync' && (
+                <SyncNowDialog
+                    machine={machine}
+                    onClose={() => setOpen(null)}
+                />
+            )}
             {open === 'rename' && (
                 <RenameDialog
                     machine={machine}
                     onOpenChange={shut}
                 />
             )}
-            {open === 'settings' && (
+            {settings && (
                 <SettingsDialog
                     machine={machine}
-                    onOpenChange={shut}
+                    onOpenChange={onSettings}
                 />
             )}
-            <Dialog
-                open={open === 'sync'}
-                onOpenChange={shut}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>{m.syncNowTitle(machine.name)}</DialogTitle>
-                        <DialogDescription>{m.syncNowDescription(pollsEvery(machine))}</DialogDescription>
-                    </DialogHeader>
-                    <Command text={SYNC_NOW} />
-                    <p className='text-sm text-(--mz-text-dim)'>{m.syncFaster}</p>
-                    <Command text={SYNC_INTERVAL} />
-                </DialogContent>
-            </Dialog>
             <TicketDialog
                 issued={issued}
                 onClose={close}
@@ -603,46 +713,144 @@ export function MachineActions({machine}: {machine: Machine}) {
     )
 }
 
-/** An action asked once more, opened from a menu: what Confirm is, without its own trigger. */
-function Ask({
-    open,
-    onOpenChange,
-    title,
-    description,
-    action,
-    onConfirm,
-    tone = 'danger',
-}: {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    title: string
-    description: ReactNode
-    action: string
-    onConfirm: () => void
-    tone?: 'danger' | 'primary'
-}) {
+/** Sync now: the command that fetches and applies its newest document, and the one that fetches more often. */
+export function SyncNowDialog({machine, onClose}: {machine: Machine; onClose: () => void}) {
     return (
-        <AlertDialog
-            open={open}
-            onOpenChange={onOpenChange}
+        <DialogFrame
+            open
+            onOpenChange={(o) => !o && onClose()}
+            title={m.syncNowTitle(machine.name)}
+            description={m.syncNowDescription(pollsEvery(machine))}
+            footer={
+                <Button
+                    variant='ghost'
+                    className='ml-auto'
+                    onClick={onClose}
+                >
+                    {t.close}
+                </Button>
+            }
         >
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
-                    <AlertDialogDescription>{description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <p className='text-xs text-(--mz-text-dim)'>{m.ticketNote}</p>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{en.common.cancel}</AlertDialogCancel>
-                    <AlertDialogAction
-                        tone={tone}
-                        onClick={onConfirm}
+            <div className='k-fields'>
+                <Code
+                    block
+                    value={SYNC_NOW}
+                />
+                <p className='k-hint'>{m.syncFaster}</p>
+                <Code
+                    block
+                    value={SYNC_INTERVAL}
+                />
+            </div>
+        </DialogFrame>
+    )
+}
+
+/**
+ * Update to a release: what happens, in what order and how long, and whether it rolls back by itself; then its
+ * ticket, the command and the run.
+ */
+export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer: Offer; onClose: () => void}) {
+    const {make, issued} = useTickets()
+    const u = m.updating
+    const from = machine.release ?? ''
+    const timer = TIMER[machine.kind]
+    if (issued)
+        return (
+            <TicketDialog
+                issued={issued}
+                onClose={onClose}
+            />
+        )
+    const steps: {icon: LucideIcon; text: string; meta: string; time?: string}[] = [
+        {icon: Terminal, text: u.step1(machine.name), meta: u.step1Meta, time: u.now},
+        {icon: Archive, text: u.step2(offer.version), meta: u.step2Meta(machine.kind, machine.name), time: u.minutes},
+        {icon: RotateCcw, text: u.step3(from), meta: u.step3Meta},
+    ]
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(o) => !o && onClose()}
+            title={m.updateTitle(machine.name, offer.version)}
+            description={u.description(en.forms.kinds[machine.kind] ?? machine.kind, from, offer.from)}
+            note={u.signIn}
+            onSubmit={(e) => {
+                e.preventDefault()
+                make.mutate(
+                    {name: machine.name, body: {action: 'update', version: offer.version}, from},
+                    {onError: notifyError},
+                )
+            }}
+            footer={
+                <>
+                    <Button
+                        variant='ghost'
+                        onClick={onClose}
                     >
-                        {action}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={make.isPending}
+                    >
+                        <Terminal className='k-icon k-icon--sm' />
+                        {u.make}
+                    </Button>
+                </>
+            }
+        >
+            <div className='mp-versions'>
+                <span className='k-t-figure'>{from}</span>
+                <ArrowRight className='k-icon k-icon--sm' />
+                <span className='k-t-figure'>{offer.version}</span>
+                <a
+                    className='k-link'
+                    href={releaseNotes(offer.version)}
+                    target='_blank'
+                    rel='noreferrer'
+                >
+                    {u.notes}
+                    <ExternalLink className='k-icon k-icon--sm' />
+                </a>
+            </div>
+            <p className='k-form-section__title'>{u.what}</p>
+            <div className='k-timeline mt-1'>
+                {steps.map((s) => (
+                    <div
+                        key={s.text}
+                        className='k-tl'
+                    >
+                        <span className='k-tl__icon'>
+                            <s.icon className='k-icon' />
+                        </span>
+                        <div className='k-tl__main'>
+                            <p className='k-tl__text'>
+                                <strong>{s.text}</strong>
+                            </p>
+                            <p className='k-tl__meta'>{s.meta}</p>
+                        </div>
+                        <span className='k-tl__time'>{s.time}</span>
+                    </div>
+                ))}
+            </div>
+            {offer.rollbackSafe === true && (
+                <div className='k-callout mt-4'>
+                    <ShieldCheck className='k-icon' />
+                    <span>
+                        <strong>{u.safe(offer.version)}</strong> {timer ? u.safeTimer(timer) : null}
+                    </span>
+                </div>
+            )}
+            {offer.rollbackSafe === false && (
+                <div className='k-callout mp-callout--warn mt-4'>
+                    <TriangleAlert className='k-icon' />
+                    <span>
+                        <strong>{u.unsafe(offer.version)}</strong> {u.unsafeText}
+                    </span>
+                </div>
+            )}
+        </DialogFrame>
     )
 }
 
@@ -651,11 +859,13 @@ function InstallDialog({
     machine,
     onOpenChange,
     pending,
+    error,
     onTicket,
 }: {
     machine: Machine
     onOpenChange: (open: boolean) => void
     pending: boolean
+    error: unknown
     onTicket: (body: TicketRequest) => void
 }) {
     const id = useId()
@@ -665,77 +875,95 @@ function InstallDialog({
     const [upstreams, setUpstreams] = useState('')
     const kind = machine.kind
     const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
-        <Field>
-            <Label htmlFor={`${id}-${key}`}>{label}</Label>
-            <Input
+        <div className='k-field'>
+            <label
+                className='k-label'
+                htmlFor={`${id}-${key}`}
+            >
+                {label}
+            </label>
+            <input
                 id={`${id}-${key}`}
+                className='k-input'
                 value={value}
+                spellCheck={false}
                 onChange={(e) => set(e.target.value)}
             />
-            {hint && <FieldHint>{hint}</FieldHint>}
-        </Field>
+            {hint && <span className='k-hint'>{hint}</span>}
+        </div>
     )
     return (
-        <Dialog
+        <DialogFrame
             open
             onOpenChange={onOpenChange}
+            size='lg'
+            title={m.installTitle(machine.name)}
+            description={m.installDescription}
+            note={m.ticketNoteShort}
+            onSubmit={(e) => {
+                e.preventDefault()
+                onTicket({
+                    action: 'install',
+                    domain: domain || null,
+                    site: site || null,
+                    entry_host: entryHost || null,
+                    upstreams: upstreams || null,
+                })
+            }}
+            footer={
+                <>
+                    <Button
+                        variant='ghost'
+                        onClick={() => onOpenChange(false)}
+                    >
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        type='submit'
+                        variant='primary'
+                        loading={pending}
+                    >
+                        <Terminal className='k-icon k-icon--sm' />
+                        {m.makeTicket}
+                    </Button>
+                </>
+            }
         >
-            <DialogContent size='lg'>
-                <DialogHeader>
-                    <DialogTitle>{m.installTitle(machine.name)}</DialogTitle>
-                    <DialogDescription>{m.installDescription}</DialogDescription>
-                </DialogHeader>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        onTicket({
-                            action: 'install',
-                            domain: domain || null,
-                            site: site || null,
-                            entry_host: entryHost || null,
-                            upstreams: upstreams || null,
-                        })
-                    }}
-                >
-                    <Alert tone={machine.joined ? 'warning' : 'info'}>
-                        <AlertDescription>{m.installWarning}</AlertDescription>
-                    </Alert>
-                    {kind === 'server' && field('domain', m.domain, domain, setDomain, m.domainHint)}
-                    {kind === 'relay' && (
-                        <div className='grid gap-4 sm:grid-cols-3'>
-                            {field('domain', m.domain, domain, setDomain, m.domainHint)}
-                            {field('site', m.site, site, setSite, m.siteHint)}
-                            {field('entry', m.entryHost, entryHost, setEntryHost, m.entryHostHint)}
-                        </div>
-                    )}
-                    {kind === 'server' && (
-                        <Field>
-                            <Label htmlFor={`${id}-upstreams`}>{m.upstreams}</Label>
-                            <Textarea
-                                id={`${id}-upstreams`}
-                                className='font-mono text-xs'
-                                rows={3}
-                                value={upstreams}
-                                spellCheck={false}
-                                onChange={(e) => setUpstreams(e.target.value)}
-                            />
-                            <FieldHint>{m.upstreamsHint}</FieldHint>
-                        </Field>
-                    )}
-                    {kind === 'canary' && <p className='text-sm text-(--mz-text-dim)'>{m.nothingToAsk}</p>}
-                    <p className='text-xs text-(--mz-text-dim)'>{m.ticketNote}</p>
-                    <DialogFooter>
-                        <Button
-                            type='submit'
-                            loading={pending}
+            <div className='k-fields'>
+                <div className={cn('k-callout', machine.joined && 'mp-callout--warn')}>
+                    <TriangleAlert className='k-icon' />
+                    <span>{m.installWarning}</span>
+                </div>
+                {kind === 'server' && field('domain', m.domain, domain, setDomain, m.domainHint)}
+                {kind === 'relay' && (
+                    <div className='grid gap-4 sm:grid-cols-3'>
+                        {field('domain', m.domain, domain, setDomain, m.domainHint)}
+                        {field('site', m.site, site, setSite, m.siteHint)}
+                        {field('entry', m.entryHost, entryHost, setEntryHost, m.entryHostHint)}
+                    </div>
+                )}
+                {kind === 'server' && (
+                    <div className='k-field'>
+                        <label
+                            className='k-label'
+                            htmlFor={`${id}-upstreams`}
                         >
-                            <Terminal />
-                            {m.makeTicket}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                            {m.upstreams}
+                        </label>
+                        <textarea
+                            id={`${id}-upstreams`}
+                            className='k-input k-mono h-auto py-2'
+                            rows={3}
+                            value={upstreams}
+                            spellCheck={false}
+                            onChange={(e) => setUpstreams(e.target.value)}
+                        />
+                        <span className='k-hint'>{m.upstreamsHint}</span>
+                    </div>
+                )}
+                {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
+                <FormError error={error} />
+            </div>
+        </DialogFrame>
     )
 }

@@ -242,3 +242,90 @@ test('settings: the slow line moves the latency tile, Update now asks first, the
         await service.dispose()
     }
 })
+
+test('a machine page: the Release tile through an update, and a history card’s detail', async ({page}) => {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    // What the fleet row and an update ticket would say, over the seeded a1: no machine here runs morzer.
+    let row: Record<string, unknown> = {joined: true, release: '0.26.0', staged: '0.27.0', staged_rollback_safe: true}
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        await page.route('**/api/machines/a1', async (route) => {
+            const got = await route.fetch()
+            await route.fulfill({response: got, json: {...(await got.json()), ...row}})
+        })
+        await page.route('**/api/tickets/t1', (route) =>
+            route.fulfill({json: {state: 'failed', said: 'a1’s update stopped before its last line'}}),
+        )
+        const hour = 3600
+        const end = Math.floor(Date.now() / 1000 / hour) * hour
+        const points = Array.from({length: 48}, (_, i) => ({
+            at: end - (47 - i) * hour,
+            n: 1,
+            mean: 30 + (i % 5),
+            p50: 30 + (i % 5),
+            p90: 34 + (i % 5),
+            max: 40,
+        }))
+        await page.route('**/api/history?*', (route) =>
+            route.fulfill({
+                json: {
+                    start: end - 47 * hour,
+                    end,
+                    step: hour,
+                    series: {
+                        'path/reality/ms': points,
+                        'path/reality': points.map((p) => ({...p, mean: 1, p50: 1, p90: 1, max: 1})),
+                    },
+                },
+            }),
+        )
+        await page.goto(`${service.url}/machines/a1`)
+
+        // Staged past its release: the tile offers the update, and its dialog says what happens.
+        await page.getByRole('button', {name: 'Update to 0.27.0'}).click()
+        const update = page.getByRole('dialog', {name: 'Update a1 to 0.27.0'})
+        await expect(update.getByText('0.27.0 is marked safe to roll back.')).toBeVisible()
+        await expect(update.getByRole('link', {name: 'Release notes'})).toHaveAttribute(
+            'href',
+            /\/releases\/tag\/v0\.27\.0$/,
+        )
+        await update.getByRole('button', {name: 'Cancel'}).click()
+        // Its ticket waiting, running, failed with what it said, then done.
+        for (const [state, text] of [
+            ['pending', 'update to 0.27.0 waits for its command'],
+            ['running', 'updating to 0.27.0'],
+            ['failed', 'update to 0.27.0 failed'],
+            ['done', 'updated to 0.27.0 · its row follows at the next round'],
+        ] as const) {
+            row = {...row, update: {state, version: '0.27.0', ref: 't1'}}
+            await page.reload()
+            await expect(page.getByText(text)).toBeVisible()
+            await expect(page.getByRole('button', {name: 'Update to 0.27.0'})).toBeHidden()
+        }
+        row = {...row, update: {state: 'failed', version: '0.27.0', ref: 't1'}}
+        await page.reload()
+        await page.getByText('update to 0.27.0 failed').hover()
+        await expect(page.getByRole('tooltip')).toContainText('a1’s update stopped before its last line')
+
+        // A history card opens the family's chart: its figures, and a readout by keyboard.
+        await page.getByRole('tab', {name: 'History'}).click()
+        await page.getByRole('button', {name: /^reality/}).click()
+        const detail = page.getByRole('dialog', {name: 'Latency through each path'})
+        await expect(detail.getByRole('rowheader', {name: 'reality'})).toBeVisible()
+        await detail.getByRole('group', {name: /Arrow keys step between readings/}).focus()
+        await page.keyboard.press('End')
+        await expect(detail.getByText('1 reading in this hour')).toBeVisible()
+        // The share through in place of latency: no latency figures in its table.
+        await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeVisible()
+        await detail.getByRole('button', {name: 'Through'}).click()
+        await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeHidden()
+        await page.keyboard.press('Escape')
+        await expect(detail).toBeHidden()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})

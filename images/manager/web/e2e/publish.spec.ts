@@ -19,20 +19,22 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('link', {name: 'Machines', exact: true}).click()
         for (const name of ['a1', 'r1', 'r2', 'c1'])
             await expect(page.getByRole('link', {name, exact: true})).toBeVisible()
-        // A tab per kind, and a search by name.
-        await page.getByRole('tab', {name: /Relays/}).click()
+        // A filter per kind, and one by name.
+        await page
+            .getByRole('group', {name: 'Kind'})
+            .getByRole('button', {name: /Relays/})
+            .click()
         await expect(page.getByRole('link', {name: 'r1', exact: true})).toBeVisible()
         await expect(page.getByRole('link', {name: 'a1', exact: true})).toBeHidden()
-        await page.getByRole('searchbox', {name: 'Search by name'}).fill('r2')
+        await page.getByRole('searchbox', {name: 'Filter by name'}).fill('r2')
         await expect(page.getByRole('link', {name: 'r1', exact: true})).toBeHidden()
         await page.getByRole('link', {name: 'r2', exact: true}).click()
         // Read by default, in tabs; each ticket and the settings behind their own dialogs.
         await expect(page.getByRole('tab', {name: 'Overview'})).toHaveAttribute('aria-selected', 'true')
         await expect(page.getByRole('region', {name: 'Groups it carries'})).toBeVisible()
         await page.getByRole('button', {name: 'Actions'}).click()
-        await page.getByRole('menuitem', {name: 'Install…'}).click()
-        const install = page.getByRole('dialog', {name: 'Install r2'})
-        await expect(install.getByText('On a machine installed already, it only joins')).toBeVisible()
+        await page.getByRole('menuitem', {name: /^Take over again…/}).click()
+        await expect(page.getByRole('alertdialog', {name: 'Take over r2 again?'})).toBeVisible()
         await page.keyboard.press('Escape')
         await page.getByRole('button', {name: 'Actions'}).click()
         await page.getByRole('menuitem', {name: 'Edit settings…'}).click()
@@ -54,13 +56,13 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(page.getByText('Renamed to r2').first()).toBeVisible()
         // A canary: what it reaches, by target and path, a reading per target, and what it watches ticked.
         await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Machines'}).click()
-        await page.getByRole('searchbox', {name: 'Search by name'}).fill('c1')
+        await page.getByRole('searchbox', {name: 'Filter by name'}).fill('c1')
         await page.getByRole('link', {name: 'c1', exact: true}).click()
         await expect(
-            page.getByRole('region', {name: 'What it reaches'}).getByRole('rowheader', {name: 'r1@a'}),
+            page.getByRole('region', {name: 'What it reaches'}).getByRole('rowheader', {name: 'r1 · a'}),
         ).toBeVisible()
-        await page.getByRole('tab', {name: 'Paths'}).click()
-        await expect(page.getByRole('region', {name: 'r1@a'})).toBeVisible()
+        await page.getByRole('tab', {name: /^Paths/}).click()
+        await expect(page.getByRole('region', {name: 'Paths'}).getByRole('rowheader', {name: 'r1 · a'})).toBeVisible()
         await page.getByRole('tab', {name: 'History'}).click()
         await expect(page.getByRole('region', {name: 'Targets'})).toBeVisible()
         await page.getByRole('button', {name: 'Actions'}).click()

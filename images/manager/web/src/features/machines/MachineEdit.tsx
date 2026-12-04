@@ -1,5 +1,6 @@
 import {
     Button,
+    cn,
     Dialog,
     DialogContent,
     DialogDescription,
@@ -11,16 +12,10 @@ import {
     FieldHint,
     Input,
     Label,
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-    toast,
-    ToastAction,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Plus} from 'lucide-react'
+import {Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -28,8 +23,11 @@ import {groupsQuery, poolsQuery} from '@/features/devices/api'
 import {CheckChoice, CheckList} from '@/features/devices/Choices'
 import {draftChanged} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
+import {Button as KitButton} from '@/shared/ui/Button'
 import {CredentialField} from '@/shared/ui/CredentialField'
+import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
+import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
 import {blank, changedParts, MachineForm, type Choices, type Kind, type Part} from './MachineForm'
@@ -82,10 +80,10 @@ export function AddMachineDialog() {
             onOpenChange={setOpen}
         >
             <DialogTrigger asChild>
-                <Button>
-                    <Plus />
+                <KitButton variant='primary'>
+                    <Plus className='k-icon' />
                     {m.add}
-                </Button>
+                </KitButton>
             </DialogTrigger>
             <DialogContent size='lg'>
                 <DialogHeader>
@@ -158,12 +156,14 @@ export function AddMachineDialog() {
 }
 
 /**
- * A machine's settings and own credential, edited into the draft, a tab per part. Mounted while open, so each edit
- * starts afresh; a tab with something changed carries a dot.
+ * A machine's settings and own credential, edited into the draft. A relay's many fields sit under side tabs, a tab
+ * with something changed marked; a server's and a canary's in one scroll. Mounted while open, so each edit starts
+ * afresh.
  */
 export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpenChange: (open: boolean) => void}) {
     const [edited, setEdited] = useState<Settings | null>(null)
     const [credentials, setCredentials] = useState('')
+    const [tab, setTab] = useState<Part>('general')
     const choices = useChoices(machine.name)
     const queryClient = useQueryClient()
     const save = useMutation({
@@ -174,99 +174,85 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             onOpenChange(false)
         },
     })
-    const parts: Part[] = [
-        'general',
-        ...(machine.kind === 'relay' ? (['links'] as const) : []),
-        'release',
-        'credential',
-    ]
+    const relay = machine.kind === 'relay'
+    const parts: Part[] = ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
     const changed = changedParts(machine.settings, edited, credentials)
+    const part = (p: Part) =>
+        p === 'credential' ? (
+            <CredentialField
+                label={f.credentials}
+                hint={f.credentialsHint}
+                kept={machine.own_credentials}
+                keptHint={f.credentialsKept}
+                value={credentials}
+                onChange={setCredentials}
+                onDrop={() => save.mutate({credentials: ''})}
+                dropLabel={f.dropCredentials}
+            />
+        ) : (
+            <MachineForm
+                value={edited ?? machine.settings}
+                onChange={setEdited}
+                choices={choices}
+                staged={machine.staged}
+                part={p}
+            />
+        )
     return (
-        <Dialog
+        <DialogFrame
             open
             onOpenChange={onOpenChange}
-        >
-            <DialogContent size='lg'>
-                <DialogHeader>
-                    <DialogTitle>{m.editTitle(machine.name)}</DialogTitle>
-                </DialogHeader>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
-                    }}
-                >
-                    <Tabs
-                        orientation='vertical'
-                        defaultValue='general'
-                        className='items-start gap-6'
+            size={relay ? 'lg' : 'md'}
+            title={m.editTitle(machine.name)}
+            note={m.toDraft}
+            tabs={
+                relay
+                    ? {
+                          items: parts.map((p) => ({value: p, label: m.parts[p], mark: changed.has(p)})),
+                          value: tab,
+                          onChange: setTab,
+                      }
+                    : undefined
+            }
+            onSubmit={(e) => {
+                e.preventDefault()
+                save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
+            }}
+            footer={
+                <>
+                    <KitButton
+                        variant='ghost'
+                        onClick={() => onOpenChange(false)}
                     >
-                        <TabsList
-                            aria-label={m.parts.label}
-                            className='w-36 shrink-0'
-                        >
-                            {parts.map((p) => (
-                                <TabsTrigger
-                                    key={p}
-                                    value={p}
-                                    className='justify-between'
-                                    count={changed.has(p) ? <span aria-label={m.changed}>•</span> : undefined}
-                                >
-                                    {m.parts[p]}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                        {parts.map((p) => (
-                            <TabsContent
-                                key={p}
-                                value={p}
-                                className='flex min-h-72 min-w-0 flex-col gap-4'
-                            >
-                                {p === 'credential' ? (
-                                    <CredentialField
-                                        label={f.credentials}
-                                        hint={f.credentialsHint}
-                                        kept={machine.own_credentials}
-                                        keptHint={f.credentialsKept}
-                                        value={credentials}
-                                        onChange={setCredentials}
-                                        onDrop={() => save.mutate({credentials: ''})}
-                                        dropLabel={f.dropCredentials}
-                                    />
-                                ) : (
-                                    <MachineForm
-                                        value={edited ?? machine.settings}
-                                        onChange={setEdited}
-                                        choices={choices}
-                                        staged={machine.staged}
-                                        part={p}
-                                    />
-                                )}
-                            </TabsContent>
-                        ))}
-                    </Tabs>
-                    <FormError error={save.error} />
-                    <DialogFooter className='items-center'>
-                        <DialogDescription className='mr-auto text-xs'>{m.toDraft}</DialogDescription>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            onClick={() => onOpenChange(false)}
-                        >
-                            {en.common.cancel}
-                        </Button>
-                        <Button
-                            type='submit'
-                            disabled={!changed.size}
-                            loading={save.isPending}
-                        >
-                            {en.common.save}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                        {en.common.cancel}
+                    </KitButton>
+                    <KitButton
+                        type='submit'
+                        variant='primary'
+                        disabled={!changed.size}
+                        loading={save.isPending}
+                    >
+                        {en.common.save}
+                    </KitButton>
+                </>
+            }
+        >
+            <div className='flex min-h-72 flex-col gap-4'>
+                {relay
+                    ? part(tab)
+                    : parts.map((p) => (
+                          <section
+                              key={p}
+                              className='k-form-section'
+                              aria-label={m.parts[p]}
+                          >
+                              <h3 className='k-form-section__title'>{m.parts[p]}</h3>
+                              {part(p)}
+                          </section>
+                      ))}
+                <FormError error={save.error} />
+            </div>
+        </DialogFrame>
     )
 }
 
@@ -284,6 +270,19 @@ export function useRemove(name: string) {
     })
 }
 
+/** A machine's name, as the roster takes it: a relay's at most 24, as its devices' link titles carry it. */
+const NAME = /^[a-z0-9][a-z0-9-]*$/
+
+/** Whether a machine may take a name, and the line under the field that says why, checked as it is typed. */
+export function checkRename(name: string, machine: Machine, names: string[]): {ok: boolean; hint: string} {
+    const most = machine.kind === 'relay' ? 24 : 32
+    if (name === machine.name) return {ok: false, hint: m.renaming.same}
+    if (!NAME.test(name)) return {ok: false, hint: m.renaming.pattern}
+    if (name.length > most) return {ok: false, hint: m.renaming.long(most)}
+    if (names.includes(name)) return {ok: false, hint: m.renaming.taken(name)}
+    return {ok: true, hint: m.renaming.free}
+}
+
 /**
  * Rename: in the manager at once, then to its new page; a relay's name on its devices too, if asked, for Publish.
  * Outside the draft, so its toast offers Undo, which renames it back as it was.
@@ -292,8 +291,10 @@ export function RenameDialog({machine, onOpenChange}: {machine: Machine; onOpenC
     const id = useId()
     const [name, setName] = useState(machine.name)
     const [links, setLinks] = useState(false)
+    const names = (useQuery(machinesQuery).data ?? []).map((x) => x.name)
     const queryClient = useQueryClient()
     const navigate = useNavigate()
+    const check = checkRename(name, machine, names)
     const to = async (from: string, body: Parameters<typeof renameMachine>[1]) => {
         const renamed = await renameMachine(from, body)
         await navigate({to: '/machines/$name', params: {name: body.name}})
@@ -305,80 +306,93 @@ export function RenameDialog({machine, onOpenChange}: {machine: Machine; onOpenC
         onSuccess: ({name: now, undo}) => {
             toast({
                 title: m.renamed(now),
-                tone: 'success',
+                icon: Pencil,
                 action: (
-                    <ToastAction
-                        altText={m.undo}
-                        onClick={() =>
-                            to(now, undo).then(() => toast({title: m.renamed(undo.name), tone: 'success'}), notifyError)
+                    <ToastUndo
+                        onUndo={() =>
+                            void to(now, undo).then(
+                                () => toast({title: m.renamed(undo.name), icon: Pencil}),
+                                notifyError,
+                            )
                         }
-                    >
-                        {m.undo}
-                    </ToastAction>
+                    />
                 ),
             })
             onOpenChange(false)
         },
     })
+    const typed = name !== machine.name
     return (
-        <Dialog
+        <DialogFrame
             open
             onOpenChange={onOpenChange}
+            size={machine.kind === 'relay' ? 'md' : 'sm'}
+            title={m.renameTitle(machine.name)}
+            description={m.renameDescription}
+            onSubmit={(e) => {
+                e.preventDefault()
+                if (check.ok) rename.mutate()
+            }}
+            footer={
+                <>
+                    <KitButton
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={() => onOpenChange(false)}
+                    >
+                        {en.common.cancel}
+                    </KitButton>
+                    <KitButton
+                        type='submit'
+                        variant='primary'
+                        disabled={!check.ok}
+                        loading={rename.isPending}
+                    >
+                        {m.rename}
+                    </KitButton>
+                </>
+            }
         >
-            <DialogContent size='md'>
-                <DialogHeader>
-                    <DialogTitle>{m.renameTitle(machine.name)}</DialogTitle>
-                    <DialogDescription>{m.renameDescription}</DialogDescription>
-                </DialogHeader>
-                <form
-                    className='flex flex-col gap-4'
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        rename.mutate()
-                    }}
-                >
-                    <Field>
-                        <Label htmlFor={`${id}-name`}>{f.name}</Label>
-                        <Input
-                            id={`${id}-name`}
-                            value={name}
-                            pattern={
-                                machine.kind === 'relay' ? '[a-z0-9][a-z0-9\\-]{0,23}' : '[a-z0-9][a-z0-9\\-]{0,31}'
-                            }
-                            required
-                            autoFocus
-                            onChange={(e) => setName(e.target.value)}
+            <div className='k-fields'>
+                <div className={cn('k-field', typed && !check.ok && 'is-invalid')}>
+                    <label
+                        className='k-label'
+                        htmlFor={`${id}-name`}
+                    >
+                        {f.name}
+                    </label>
+                    <input
+                        id={`${id}-name`}
+                        className='k-input'
+                        value={name}
+                        required
+                        autoFocus
+                        spellCheck={false}
+                        autoComplete='off'
+                        aria-invalid={typed && !check.ok}
+                        aria-describedby={`${id}-hint`}
+                        onChange={(e) => setName(e.target.value.toLowerCase())}
+                    />
+                    <span
+                        id={`${id}-hint`}
+                        className={typed && !check.ok ? 'k-error' : 'k-hint'}
+                        aria-live='polite'
+                    >
+                        {typed ? check.hint : m.renaming.rules(machine.kind === 'relay' ? 24 : 32)}
+                    </span>
+                </div>
+                {machine.kind === 'relay' && (
+                    <CheckList label={m.renameLinks}>
+                        <CheckChoice
+                            checked={links}
+                            onChange={setLinks}
+                            label={m.renameLinks}
+                            hint={m.renameLinksHint(machine.link_name ?? machine.name)}
                         />
-                    </Field>
-                    {machine.kind === 'relay' && (
-                        <CheckList label={m.renameLinks}>
-                            <CheckChoice
-                                checked={links}
-                                onChange={setLinks}
-                                label={m.renameLinks}
-                                hint={m.renameLinksHint(machine.link_name ?? machine.name)}
-                            />
-                        </CheckList>
-                    )}
-                    <FormError error={rename.error} />
-                    <DialogFooter>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            onClick={() => onOpenChange(false)}
-                        >
-                            {en.common.cancel}
-                        </Button>
-                        <Button
-                            type='submit'
-                            disabled={!name || name === machine.name}
-                            loading={rename.isPending}
-                        >
-                            {m.rename}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                    </CheckList>
+                )}
+                <FormError error={rename.error} />
+            </div>
+        </DialogFrame>
     )
 }

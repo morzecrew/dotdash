@@ -1,104 +1,29 @@
-import {
-    cn,
-    InfoTip,
-    Meter,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-    ToggleGroup,
-    ToggleGroupItem,
-} from '@morze/ui'
+import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {useState, type ReactNode} from 'react'
+import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
+import type {ReactNode} from 'react'
 
-import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {KeyValue, KeyValueList} from '@/shared/ui/KeyValue'
-import {MetricCard} from '@/shared/ui/MetricCard'
-import {Dot, StatusText, type StatusTone} from '@/shared/ui/status'
+import {useSlowMs} from '@/shared/slow'
+import {Button} from '@/shared/ui/Button'
+import {Card, CardHeader, Row, RowList, RowLink} from '@/shared/ui/Card'
+import {Code} from '@/shared/ui/Code'
+import {EmptyState} from '@/shared/ui/EmptyState'
+import {KeyValueList} from '@/shared/ui/KeyValueList'
+import {LatencyCell} from '@/shared/ui/LatencyCell'
+import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {Tip} from '@/shared/ui/Tip'
 
 import type {Machine, Reading} from './api'
+import {agoText} from './health'
 import {byPath} from './history'
+import {and, KIND_ICON} from './MachinePage'
 
 const t = en.machines
 const o = t.overview
+const x = t.matrix
 
-/** A relay link's state as a tone: live, down or refused, starting. */
-const LINK: Record<string, StatusTone> = {live: 'ok', down: 'bad', refused: 'bad', starting: 'info'}
-export const linkState = (state: string) => (
-    <StatusText tone={LINK[state] ?? 'idle'}>{en.topology.states[state] ?? state}</StatusText>
-)
-
-export function MachineLink({name}: {name: string}) {
-    return (
-        <Link
-            to='/machines/$name'
-            params={{name}}
-            className='text-(--mz-primary-text) hover:underline'
-        >
-            {name}
-        </Link>
-    )
-}
-
-/** A block of the overview: a titled card, its ⓘ, and what sits at its right. */
-export function Panel({
-    title,
-    info,
-    aside,
-    className,
-    children,
-}: {
-    title: string
-    info?: ReactNode
-    aside?: ReactNode
-    className?: string
-    children: ReactNode
-}) {
-    return (
-        <section
-            aria-label={title}
-            className={cn(
-                'flex min-w-0 flex-col gap-3 rounded-(--mz-radius-lg) border border-(--mz-border) bg-(--mz-surface) p-4',
-                className,
-            )}
-        >
-            <div className='flex min-h-6 flex-wrap items-center gap-2'>
-                <h2 className='text-sm font-semibold'>{title}</h2>
-                {info && (
-                    <InfoTip
-                        size='sm'
-                        about={title}
-                    >
-                        {info}
-                    </InfoTip>
-                )}
-                {aside && <div className='ml-auto text-xs text-(--mz-text-dim)'>{aside}</div>}
-            </div>
-            {children}
-        </section>
-    )
-}
-
-const Quiet = ({children}: {children: ReactNode}) => <p className='text-sm text-(--mz-text-dim)'>{children}</p>
-
-/** The overview's two columns: the wide one, and its side, each stacked on its own so neither leaves gaps. */
-function Columns({waiting, main, side}: {waiting?: boolean; main: ReactNode; side: ReactNode}) {
-    return (
-        <div className='flex flex-col gap-4'>
-            {waiting && <Quiet>{o.waiting}</Quiet>}
-            <div className='grid items-start gap-4 lg:grid-cols-3'>
-                <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>{main}</div>
-                <div className='flex min-w-0 flex-col gap-4'>{side}</div>
-            </div>
-        </div>
-    )
-}
-const mono = (text?: string | null) => (text ? <span className='font-mono text-xs'>{text}</span> : null)
-const yesNo = (v?: boolean | null) => (v == null ? null : v ? t.yes : t.no)
+// --- Readings ----------------------------------------------------------------------------------------------------
 
 /** Each canary's reading of a server or relay, in each group it read it in: `<machine>@<group>`. */
 export function readingsOf(m: Machine, all: Machine[]) {
@@ -111,7 +36,7 @@ export function readingsOf(m: Machine, all: Machine[]) {
         )
 }
 
-/** A path in one reading, as the matrix and the cards show it: through with its time, blocked, frozen, or unread. */
+/** A path in one reading, as the matrix shows it: through with its time, blocked, frozen, or unread. */
 export type Cell = {state: 'through' | 'blocked' | 'frozen' | 'none'; ms?: number; note?: string}
 
 export function cell(r: Reading, path: string): Cell {
@@ -124,628 +49,1062 @@ export function cell(r: Reading, path: string): Cell {
     return ok ? {state: 'through', ms} : {state: 'blocked'}
 }
 
-const CELL_TONE: Record<Cell['state'], StatusTone> = {through: 'ok', blocked: 'bad', frozen: 'warn', none: 'idle'}
-
 /** Every path any of the readings tried, in the order devices try them. */
 export const pathsOf = (readings: Reading[]) =>
     [...new Set(readings.flatMap((r) => Object.keys(r.paths ?? {})))].sort(byPath)
 
+/** A cell is off when it failed, froze or went slow. */
+const isOff = (c: Cell, slow: number) => c.state === 'blocked' || c.state === 'frozen' || (c.ms ?? 0) > slow
+
+type Line = {canary: string; target: string; reading: Reading}
+
+/** The readings a machine's matrix shows: a canary's own, or every canary's of it. */
+const linesOf = (m: Machine, all: Machine[]): Line[] =>
+    m.kind === 'canary'
+        ? Object.entries(m.readings ?? {}).map(([target, reading]) => ({canary: m.name, target, reading}))
+        : readingsOf(m, all)
+
+/** Its matrix's cells off, and of how many: the Paths tab's count and the summaries'. */
+function tally(lines: Line[], slow: number) {
+    const paths = pathsOf(lines.map((l) => l.reading))
+    let off = 0
+    let total = 0
+    const what = new Map<string, string>()
+    for (const {reading} of lines)
+        for (const p of paths) {
+            const c = cell(reading, p)
+            if (c.state === 'none') continue
+            total++
+            if (!isOff(c, slow)) continue
+            off++
+            what.set(p, c.state === 'blocked' ? x.failed : c.state === 'frozen' ? x.froze : x.slow)
+        }
+    return {paths, off, total, what: [...what].map(([p, w]) => `${p} ${w}`).join(', ')}
+}
+
+export const offCount = (m: Machine, all: Machine[], slow: number) => tally(linesOf(m, all), slow).off
+
+// --- Small parts ---------------------------------------------------------------------------------------------------
+
+/** A machine as a quiet chip that opens its page, with its kind's icon. */
+// ponytail: local copy until shared MachineTag lands (#449); then import it
+export function MachineChip({name, all}: {name: string; all: Machine[]}) {
+    const Icon = KIND_ICON[all.find((a) => a.name === name)?.kind ?? ''] ?? Globe
+    return (
+        <Link
+            to='/machines/$name'
+            params={{name}}
+            className='k-mlink'
+        >
+            <Icon className='k-icon' />
+            {name}
+        </Link>
+    )
+}
+
+export function MachineLink({name}: {name: string}) {
+    return (
+        <Link
+            to='/machines/$name'
+            params={{name}}
+            className='k-link'
+        >
+            {name}
+        </Link>
+    )
+}
+
+const ms = (n: number) => (
+    <span>
+        <span className='k-row__fig'>{n}</span>
+        <span className='k-unit'>ms</span>
+    </span>
+)
+
+/** The one calm line for its paths, or the rows at fault; who watches it at its foot. */
+function PathsSummary({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
+    const slow = useSlowMs()
+    const lines = linesOf(m, all)
+    const {paths, off, total, what} = tally(lines, slow)
+    const groups = [...new Set(lines.map((l) => l.target.split('@')[1] ?? ''))].filter(Boolean)
+    const read = Math.max(0, ...lines.map((l) => all.find((c) => c.name === l.canary)?.reading_at ?? 0))
+    const watchers = m.watched_by ?? []
+    const faulty = lines.filter((l) => pathsOf([l.reading]).some((p) => isOff(cell(l.reading, p), slow)))
+    return (
+        <Card>
+            <div className='mp-summary'>
+                <h2 className='k-section-title'>{x.title}</h2>
+                <span className='mp-summary__text'>
+                    {!lines.length ? (
+                        watchers.length ? (
+                            t.noReading
+                        ) : (
+                            t.noPaths
+                        )
+                    ) : off ? (
+                        <>
+                            <StatusText
+                                tone='warn'
+                                icon
+                            >
+                                {x.off(off, total)}
+                            </StatusText>
+                            <span>{what}</span>
+                        </>
+                    ) : (
+                        <>
+                            <StatusText dot>
+                                <strong>{x.allPaths(paths.length)}</strong>
+                            </StatusText>
+                            {groups.length > 0 && <span>{x.inGroups(and(groups) ?? '')}</span>}
+                            {read > 0 && (
+                                <>
+                                    <span className='k-sep'>·</span>
+                                    <span>{x.read(agoText(read))}</span>
+                                </>
+                            )}
+                        </>
+                    )}
+                </span>
+                {lines.length > 0 && (
+                    <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={onPaths}
+                    >
+                        {x.open}
+                        <ChevronRight className='k-icon k-icon--sm' />
+                    </Button>
+                )}
+            </div>
+            {faulty.length > 0 && (
+                <PathMatrix
+                    machine={m}
+                    all={all}
+                    lines={faulty}
+                    bare
+                    flat
+                />
+            )}
+            {watchers.length > 0 && (
+                <div className='k-card__foot mp-watched'>
+                    <span>{o.watchedBy}</span>
+                    {watchers.map((w) => (
+                        <MachineChip
+                            key={w}
+                            name={w}
+                            all={all}
+                        />
+                    ))}
+                </div>
+            )}
+        </Card>
+    )
+}
+
+/** The address and the entries or transports on it, once: the address muted with copy, the rest quiet tags. */
+function Address({
+    title,
+    host,
+    tags,
+    children,
+}: {
+    title: string
+    host?: string | null
+    tags: string[]
+    children?: ReactNode
+}) {
+    if (!host && !tags.length) return null
+    return (
+        <Card title={title}>
+            <div className='mp-entry'>
+                {host && (
+                    <div className='mp-entry__addr'>
+                        <Code value={host} />
+                    </div>
+                )}
+                {tags.length > 0 && (
+                    <div
+                        className='mp-tags'
+                        aria-label={o.entries}
+                    >
+                        {tags.map((tag) => (
+                            <Tag
+                                key={tag}
+                                tone='ghost'
+                            >
+                                {tag}
+                            </Tag>
+                        ))}
+                    </div>
+                )}
+                {children}
+            </div>
+        </Card>
+    )
+}
+
 // --- A server ----------------------------------------------------------------------------------------------------
 
-export function ServerOverview({machine: m, all}: {machine: Machine; all: Machine[]}) {
+/** An upstream line's kind and place, from its tag: upstream-0 the first, upstream-b1 the next, ipv6-… IPv6. */
+function lineOf(tag: string) {
+    const v6 = tag.startsWith('ipv6')
+    const backup = /-b\d+$/.test(tag)
+    return `${v6 ? 'IPv6' : 'IPv4'} · ${backup ? o.lineNext : o.lineFirst}`
+}
+
+const UPSTREAM_ORDER = (tag: string) => (tag.startsWith('ipv6') ? 2 : /-b\d+$/.test(tag) ? 1 : 0)
+
+export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
+    const slow = useSlowMs()
     const s = m.server
     if (!s) return null
-    const upstreams = Object.entries(s.upstreams ?? {})
+    const upstreams = Object.entries(s.upstreams ?? {}).sort(
+        ([a], [b]) => UPSTREAM_ORDER(a) - UPSTREAM_ORDER(b) || a.localeCompare(b),
+    )
+    const down = upstreams.filter(([, u]) => !u.alive).length
     const relays = all.flatMap((r) => {
         const link = r.relay?.links.find((l) => l.group === s.group)
         return link ? [{name: r.name, link}] : []
     })
+    const score = s.exit_score
+    const listed = (['proxy', 'vpn', 'hosting'] as const).filter((k) => score?.[k]).map((k) => o.flags[k])
     return (
-        <Columns
-            waiting={!s.facts}
-            main={
-                <>
-                    <Panel
+        <div className='mp-cols'>
+            <div className='mp-stack'>
+                {!s.facts && <p className='k-quiet'>{o.waiting}</p>}
+                {upstreams.length > 0 && (
+                    <Card
                         title={o.upstreams}
-                        info={o.upstreamsInfo}
+                        meta={o.upstreamsMeta(upstreams.length, m.facts_at ? agoText(m.facts_at) : null)}
+                        actions={
+                            down > 0 && (
+                                <StatusText
+                                    tone='bad'
+                                    icon
+                                >
+                                    {o.upstreamsDown(down, upstreams.length)}
+                                </StatusText>
+                            )
+                        }
                     >
-                        {upstreams.length ? (
-                            <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-                                {upstreams.map(([tag, u]) => (
-                                    <MetricCard
-                                        key={tag}
-                                        title={tag}
-                                        tone={u.alive ? undefined : 'bad'}
-                                        value={u.alive ? (u.delay_ms ?? o.up) : t.down}
-                                        unit={u.alive && u.delay_ms != null ? 'ms' : undefined}
-                                    />
-                                ))}
-                            </div>
-                        ) : (
-                            <Quiet>{t.none}</Quiet>
-                        )}
-                    </Panel>
-                    <PathsNow
-                        machine={m}
-                        all={all}
-                    />
-                </>
-            }
-            side={
-                <>
-                    <Exit machine={m} />
-                    <RelaysTo
-                        relays={relays}
-                        domain={s.domain}
-                    />
-                </>
-            }
-        />
-    )
-}
-
-function RelaysTo({
-    relays,
-    domain,
-}: {
-    relays: {name: string; link: NonNullable<Machine['relay']>['links'][number]}[]
-    domain?: string | null
-}) {
-    return (
-        <Panel
-            title={o.relays}
-            aside={relays.length ? o.legToIt : undefined}
-        >
-            {relays.length ? (
-                <ul className='flex flex-col gap-2 text-sm'>
-                    {relays.map(({name, link}) => {
-                        const ms = domain ? link.ms?.[domain] : undefined
-                        return (
-                            <li
-                                key={name}
-                                className='grid grid-cols-[1fr_auto_auto] items-center gap-3'
-                            >
-                                <span className='flex min-w-0 items-center gap-2'>
-                                    <Dot tone={LINK[link.state] ?? 'idle'} />
-                                    <MachineLink name={name} />
-                                    <span className='sr-only'>{en.topology.states[link.state] ?? link.state}</span>
-                                </span>
-                                <span className='text-xs text-(--mz-text-dim)'>
-                                    {link.devices != null ? en.topology.devices(link.devices) : ''}
-                                </span>
-                                <span className='text-xs tabular-nums'>{ms != null ? t.ms(ms) : t.none}</span>
-                            </li>
-                        )
-                    })}
-                </ul>
-            ) : (
-                <Quiet>{t.none}</Quiet>
-            )}
-        </Panel>
-    )
-}
-
-/** The proxycheck.io risk bands: to 25 low, to 50 middling, above it high. */
-const riskTone = (risk: number) => (risk <= 25 ? 'success' : risk <= 50 ? 'warning' : 'danger')
-
-function Exit({machine: m}: {machine: Machine}) {
-    const s = m.server
-    const score = s?.exit_score
-    const flags = (['proxy', 'vpn', 'hosting'] as const).filter((k) => score?.[k] != null)
-    const listed = flags.filter((k) => score?.[k]).map((k) => o.flags[k])
-    return (
-        <Panel
-            title={o.exit}
-            info={o.exitInfo}
-        >
-            <span className='font-mono text-base'>{s?.exit ?? t.none}</span>
-            {score?.risk != null && (
-                <div className='flex flex-col gap-1.5'>
-                    <span className='flex justify-between text-xs'>
-                        <span className='text-(--mz-text-dim)'>{o.risk}</span>
-                        <span className='tabular-nums'>{o.riskOf(score.risk)}</span>
-                    </span>
-                    <Meter
-                        value={score.risk}
-                        max={100}
-                        tone={riskTone(score.risk)}
-                        aria-label={o.risk}
-                    />
-                </div>
-            )}
-            <KeyValueList>
-                {score?.type && <KeyValue label={o.network}>{score.type}</KeyValue>}
-                {flags.length > 0 && (
-                    <KeyValue label={o.listed}>{listed.length ? listed.join(', ') : o.unlisted}</KeyValue>
+                        <RowList>
+                            {upstreams.map(([tag, u]) => (
+                                <Row
+                                    key={tag}
+                                    icon={Globe}
+                                    title={tag}
+                                    meta={lineOf(tag)}
+                                    end={
+                                        !u.alive ? (
+                                            <StatusText tone='bad'>{t.down}</StatusText>
+                                        ) : u.delay_ms == null ? (
+                                            o.up
+                                        ) : u.delay_ms > slow ? (
+                                            <Tip content={en.kit.slow(u.delay_ms, slow)}>
+                                                <StatusText
+                                                    tone='warn'
+                                                    icon
+                                                >
+                                                    {t.ms(u.delay_ms)}
+                                                </StatusText>
+                                            </Tip>
+                                        ) : (
+                                            ms(u.delay_ms)
+                                        )
+                                    }
+                                />
+                            ))}
+                        </RowList>
+                    </Card>
                 )}
-                <KeyValue label={o.serves}>{s?.serves?.join(' · ')}</KeyValue>
-            </KeyValueList>
-        </Panel>
-    )
-}
-
-/** A server's or relay's paths, now, as one canary read them; a picker where two or more watch it. */
-function PathsNow({machine: m, all, className}: {machine: Machine; all: Machine[]; className?: string}) {
-    const readings = readingsOf(m, all)
-    const canaries = [...new Set(readings.map((r) => r.canary))]
-    const [picked, setPicked] = useState<string | null>(null)
-    const canary = picked && canaries.includes(picked) ? picked : canaries[0]
-    const shown = readings.filter((r) => r.canary === canary)
-    const off = Object.entries(m.paths ?? {}).filter(([, state]) => state !== 'ok')
-    return (
-        <Panel
-            title={o.pathsNow}
-            info={o.pathsInfo}
-            className={className}
-            aside={
-                canaries.length > 1 && canary ? (
-                    <ToggleGroup
-                        type='single'
-                        appearance='segmented'
-                        size='sm'
-                        aria-label={t.history.canary}
-                        value={canary}
-                        onValueChange={(v) => v && setPicked(v)}
-                    >
-                        {canaries.map((c) => (
-                            <ToggleGroupItem
-                                key={c}
-                                value={c}
-                            >
-                                {c}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                ) : canary ? (
-                    <MachineLink name={canary} />
-                ) : undefined
-            }
-        >
-            {(m.burnt || off.length > 0) && (
-                <p className='text-sm text-(--mz-danger-text)'>
-                    {m.burnt ? t.burnt : o.takenOff(off.map(([path, state]) => `${path} ${state}`).join(', '))}
-                </p>
-            )}
-            {!shown.length ? (
-                <Quiet>{(m.watched_by ?? []).length ? t.noReading : t.noPaths}</Quiet>
-            ) : (
-                shown.map(({target, reading: r}) => (
-                    <div
-                        key={target}
-                        className='flex flex-col gap-2'
-                    >
-                        {shown.length > 1 && <span className='text-xs text-(--mz-text-dim)'>{target}</span>}
-                        <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-                            {pathsOf([r]).map((p) => {
-                                const c = cell(r, p)
+                <Card
+                    title={o.relaysFor(s.group)}
+                    meta={relays.length ? o.legToIt : undefined}
+                >
+                    <RowList>
+                        {relays.length ? (
+                            relays.map(({name, link}) => {
+                                const leg = s.domain ? link.ms?.[s.domain] : undefined
                                 return (
-                                    <MetricCard
-                                        key={p}
-                                        title={p}
-                                        tone={c.state === 'blocked' ? 'bad' : c.state === 'frozen' ? 'warn' : undefined}
-                                        value={
-                                            c.ms ??
-                                            (c.state === 'blocked'
-                                                ? t.blocked
-                                                : c.state === 'none'
-                                                  ? en.common.none
-                                                  : t.through)
+                                    <RowLink
+                                        key={name}
+                                        to='/machines/$name'
+                                        params={{name}}
+                                        icon={KIND_ICON.relay}
+                                        title={name}
+                                        meta={link.devices != null ? o.onList(link.devices, s.group) : undefined}
+                                        end={
+                                            link.state === 'down' || link.state === 'refused' ? (
+                                                <StatusText tone='bad'>{en.topology.states[link.state]}</StatusText>
+                                            ) : leg != null ? (
+                                                leg > slow ? (
+                                                    <span className='k-cell--slow'>{t.ms(leg)}</span>
+                                                ) : (
+                                                    ms(leg)
+                                                )
+                                            ) : undefined
                                         }
-                                        unit={c.ms != null ? 'ms' : undefined}
-                                        foot={c.note}
                                     />
                                 )
-                            })}
+                            })
+                        ) : (
+                            <Row
+                                icon={Info}
+                                title={<span className='k-dim'>{o.noRelay(s.group, m.name)}</span>}
+                            />
+                        )}
+                    </RowList>
+                </Card>
+                <PathsSummary
+                    machine={m}
+                    all={all}
+                    onPaths={onPaths}
+                />
+            </div>
+            <div className='mp-stack'>
+                <Address
+                    title={o.address}
+                    host={s.domain}
+                    tags={s.serves ?? []}
+                />
+                {(s.exit || score) && (
+                    <Card
+                        title={o.exit}
+                        meta={o.exitMeta}
+                    >
+                        <div className='k-card__body'>
+                            <KeyValueList
+                                items={[
+                                    !!s.exit && {
+                                        label: o.address,
+                                        value: <span className='k-mono k-muted'>{s.exit}</span>,
+                                    },
+                                    score?.risk != null && {
+                                        label: o.risk,
+                                        value: (
+                                            <span className={score.risk > 50 ? 'k-status--warn' : undefined}>
+                                                <span className='k-t-figure'>{score.risk}</span>{' '}
+                                                <span className='k-muted'>{o.riskOf(score.risk)}</span>
+                                            </span>
+                                        ),
+                                    },
+                                    listed.length > 0 && {
+                                        label: o.listed,
+                                        value: <span className='k-status--warn'>{o.listedAs(listed.join(', '))}</span>,
+                                    },
+                                    !!score?.type && {label: o.network, value: score.type},
+                                ]}
+                            />
                         </div>
-                    </div>
-                ))
-            )}
-        </Panel>
+                    </Card>
+                )}
+            </div>
+        </div>
     )
 }
 
 // --- A relay -----------------------------------------------------------------------------------------------------
 
-export function RelayOverview({machine: m, all}: {machine: Machine; all: Machine[]}) {
+/** A server's name by its domain, as the relays' legs name it. */
+const serverAt = (host: string, all: Machine[]) => all.find((s) => s.server?.domain === host)?.name
+
+export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all: Machine[]; onPaths: () => void}) {
     const r = m.relay
     if (!r) return null
     const settings = m.settings.kind === 'relay' ? m.settings : null
-    const standby = r.standby === true ? t.yes : Array.isArray(r.standby) ? r.standby.join(', ') : t.no
+    const devices = r.links.reduce((n, l) => n + (l.devices ?? 0), 0)
+    const standby =
+        r.standby === true
+            ? o.standbyAll
+            : Array.isArray(r.standby) && r.standby.length
+              ? o.standbyIn(and(r.standby) ?? '')
+              : null
+    const reaches = r.via.length
+        ? o.viaRelays(and(r.via) ?? '', r.via_link)
+        : settings?.server_link && settings.server_link !== 'xhttp-reality'
+          ? o.directOver(settings.server_link)
+          : null
+    const role = [
+        r.spare && {label: o.spare, value: o.spareValue},
+        !!standby && {label: o.standby, value: standby},
+        !!r.standing_in_for && {
+            label: o.standsIn,
+            value: [r.standing_in_for, ...(r.standing_in_pools ?? [])].join(' · '),
+        },
+        !!r.cdn_only && {label: o.cdnOnly, value: o.cdnOnlyValue},
+        !!reaches && {label: o.via, value: reaches},
+        !!r.off?.length && {label: o.off, value: r.off.join(', ')},
+        !!settings?.split && {label: o.split, value: o.splitValue},
+        !!settings?.sync_tunnel && {label: o.syncTunnel, value: o.syncTunnelValue},
+    ]
     return (
-        <Columns
-            waiting={!r.facts}
-            main={
-                <>
-                    <Panel title={o.groups}>
-                        {r.links.length ? (
-                            <div className='grid gap-3 sm:grid-cols-2'>
-                                {r.links.map((l) => {
-                                    const servers = Object.entries(l.servers ?? {})
-                                    return (
-                                        <article
-                                            key={l.group}
-                                            aria-label={l.group}
-                                            className='flex flex-col gap-2 rounded-(--mz-radius) border border-(--mz-border) p-3 text-sm'
-                                        >
-                                            <div className='flex items-center justify-between gap-2'>
-                                                <span className='font-medium'>{l.group}</span>
-                                                <span className='text-xs'>{linkState(l.state)}</span>
-                                            </div>
-                                            {servers.length > 0 && (
-                                                <span className='text-xs text-(--mz-text-dim)'>
-                                                    {t.servers(servers.filter(([, ok]) => ok).length, servers.length)}
-                                                </span>
-                                            )}
-                                            {servers.length > 0 && (
-                                                <ul className='flex flex-col gap-1'>
-                                                    {servers.map(([host, ok]) => (
-                                                        <li
-                                                            key={host}
-                                                            className='flex items-center justify-between gap-2'
-                                                        >
-                                                            <span className='flex min-w-0 items-center gap-2'>
-                                                                <Dot tone={ok ? 'ok' : 'bad'} />
-                                                                <span className='truncate font-mono text-xs'>
-                                                                    {host}
-                                                                </span>
-                                                            </span>
-                                                            <span className='text-xs tabular-nums'>
-                                                                {l.ms?.[host] != null
-                                                                    ? t.ms(l.ms[host])
-                                                                    : ok
-                                                                      ? t.none
-                                                                      : t.down}
-                                                            </span>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            )}
-                                            {l.devices != null && (
-                                                <span className='text-xs text-(--mz-text-dim)'>
-                                                    {l.list_age != null
-                                                        ? t.listed(l.devices, l.list_age)
-                                                        : en.topology.devices(l.devices)}
-                                                </span>
-                                            )}
-                                        </article>
-                                    )
-                                })}
-                            </div>
-                        ) : (
-                            <Quiet>{t.none}</Quiet>
-                        )}
-                    </Panel>
-                    <PathsNow
-                        machine={m}
-                        all={all}
+        <div className='mp-cols'>
+            <div className='mp-stack'>
+                {!r.facts && <p className='k-quiet'>{o.waiting}</p>}
+                <Card
+                    title={o.groups}
+                    meta={r.links.length ? o.groupsMeta(r.links.length, devices) : undefined}
+                >
+                    {r.links.length ? (
+                        <GroupLinks
+                            machine={m}
+                            all={all}
+                        />
+                    ) : (
+                        <div className='k-card__body k-dim'>{o.noGroups}</div>
+                    )}
+                </Card>
+                <PathsSummary
+                    machine={m}
+                    all={all}
+                    onPaths={onPaths}
+                />
+            </div>
+            <div className='mp-stack'>
+                <Address
+                    title={o.entry}
+                    host={r.entry_host}
+                    tags={r.entries ?? []}
+                >
+                    <KeyValueList
+                        className='mt-1'
+                        items={[
+                            !!r.site &&
+                                r.site !== r.entry_host && {
+                                    label: o.site,
+                                    value: <Code value={r.site} />,
+                                },
+                            !!m.link_name && m.link_name !== m.name && {label: en.machine.linkName, value: m.link_name},
+                            !!m.addresses && {
+                                label: o.connected,
+                                value: (
+                                    <>
+                                        {en.topology.devices(m.addresses.devices)}{' '}
+                                        <span className='k-muted'>· {agoText(m.addresses.at)}</span>
+                                    </>
+                                ),
+                            },
+                        ]}
                     />
-                </>
-            }
-            side={
-                <>
-                    <Panel title={o.entry}>
-                        <span className='font-mono text-base'>{r.entry_host ?? t.none}</span>
-                        <KeyValueList>
-                            <KeyValue label={o.site}>{mono(r.site)}</KeyValue>
-                            <KeyValue label={o.entries}>{r.entries?.join(' · ')}</KeyValue>
-                            {m.link_name && <KeyValue label={en.machine.linkName}>{m.link_name}</KeyValue>}
-                            <KeyValue label={o.traffic}>
-                                {m.traffic && t.counted(m.traffic.devices, ago(m.traffic.at))}
-                            </KeyValue>
-                            <KeyValue label={o.addresses}>
-                                {m.addresses && t.countedAt(m.addresses.devices, ago(m.addresses.at))}
-                            </KeyValue>
-                        </KeyValueList>
-                    </Panel>
-                    <Panel title={o.role}>
-                        <KeyValueList>
-                            <KeyValue label={o.spare}>{yesNo(r.spare)}</KeyValue>
-                            <KeyValue label={o.standby}>{standby}</KeyValue>
-                            {r.standing_in_for && (
-                                <KeyValue label={o.standsIn}>
-                                    {[r.standing_in_for, ...(r.standing_in_pools ?? [])].join(' · ')}
-                                </KeyValue>
-                            )}
-                            {r.cdn_only && <KeyValue label={o.cdnOnly}>{t.yes}</KeyValue>}
-                            <KeyValue label={o.via}>
-                                {r.via.length > 0 ? (
-                                    <span className='flex flex-wrap items-center gap-x-2'>
-                                        {r.via.map((v) => (
-                                            <MachineLink
-                                                key={v}
-                                                name={v}
-                                            />
-                                        ))}
-                                        <span className='text-xs text-(--mz-text-dim)'>{r.via_link}</span>
-                                    </span>
-                                ) : (
-                                    (settings?.server_link ?? 'xhttp-reality')
-                                )}
-                            </KeyValue>
-                            <KeyValue label={o.off}>{r.off?.join(', ')}</KeyValue>
-                            <KeyValue label={o.split}>{yesNo(settings?.split)}</KeyValue>
-                            <KeyValue label={o.syncTunnel}>{yesNo(settings?.sync_tunnel)}</KeyValue>
-                            <KeyValue label={o.watchedBy}>
-                                <Names names={m.watched_by ?? []} />
-                            </KeyValue>
-                        </KeyValueList>
-                    </Panel>
-                </>
-            }
-        />
+                </Address>
+                {role.some(Boolean) && (
+                    <Card title={o.role}>
+                        <div className='k-card__body'>
+                            <KeyValueList items={role} />
+                        </div>
+                    </Card>
+                )}
+            </div>
+        </div>
     )
 }
 
-function Names({names}: {names: string[]}) {
-    if (!names.length) return null
+/** The groups a relay carries as rows: its servers live, its leg, its devices and how old their list is. */
+function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const r = m.relay
+    if (!r) return null
     return (
-        <span className='flex flex-wrap gap-x-2'>
-            {names.map((n) => (
-                <MachineLink
-                    key={n}
-                    name={n}
-                />
-            ))}
-        </span>
+        <table className='mp-table'>
+            <thead>
+                <tr>
+                    <th scope='col'>{o.cols.group}</th>
+                    <th scope='col'>{o.cols.live}</th>
+                    <th scope='col'>{o.cols.leg}</th>
+                    <th scope='col'>{o.cols.devices}</th>
+                    <th scope='col'>{o.cols.list}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {r.links.map((l) => {
+                    const servers = Object.entries(l.servers ?? {})
+                    const live = servers.filter(([, ok]) => ok)
+                    const host = (live[0] ?? servers[0])?.[0]
+                    const names = servers.map(([h]) => serverAt(h, all) ?? h)
+                    const leg = host ? l.ms?.[host] : undefined
+                    const known = l.state !== 'absent' && l.state !== 'starting'
+                    return (
+                        <tr key={l.group}>
+                            <td>
+                                <span className='mp-cellmain'>
+                                    <span className='mp-cellmain__title'>{l.group}</span>
+                                    <span className='mp-cellmain__meta'>
+                                        {names.length ? (
+                                            <>
+                                                {o.to}{' '}
+                                                {names.map((n, i) => (
+                                                    <span key={n}>
+                                                        {i > 0 && ', '}
+                                                        {all.some((a) => a.name === n) ? <MachineLink name={n} /> : n}
+                                                    </span>
+                                                ))}
+                                            </>
+                                        ) : (
+                                            o.noFacts
+                                        )}
+                                    </span>
+                                </span>
+                            </td>
+                            <td>
+                                {l.state === 'starting' ? (
+                                    <StatusText tone='info'>{en.topology.states.starting ?? l.state}</StatusText>
+                                ) : !servers.length ? (
+                                    <span className='k-muted'>·</span>
+                                ) : live.length ? (
+                                    t.servers(live.length, servers.length)
+                                ) : (
+                                    <StatusText
+                                        tone='bad'
+                                        icon
+                                    >
+                                        {t.servers(0, servers.length)}
+                                    </StatusText>
+                                )}
+                            </td>
+                            {!known ? (
+                                <LatencyCell untested={o.noLeg} />
+                            ) : l.state === 'down' || l.state === 'refused' || (host && !live.length) ? (
+                                <LatencyCell failed={o.legDown(l.group, en.topology.states[l.state] ?? l.state)} />
+                            ) : leg != null ? (
+                                <LatencyCell ms={leg} />
+                            ) : (
+                                <td className='k-muted'>·</td>
+                            )}
+                            <td className={l.devices == null ? 'k-muted' : undefined}>{l.devices ?? '·'}</td>
+                            <td className='k-dim'>{l.list_age != null ? o.listAge(l.list_age) : '·'}</td>
+                        </tr>
+                    )
+                })}
+            </tbody>
+        </table>
     )
 }
 
 // --- A canary ----------------------------------------------------------------------------------------------------
 
-export function CanaryOverview({machine: m}: {machine: Machine}) {
-    const readings = Object.entries(m.readings ?? {})
-    const paths = pathsOf(readings.map(([, r]) => r))
-    const blocked = readings.filter(([, r]) => r.blocked_by)
-    const cdns = readings.flatMap(([target, r]) =>
-        Object.entries(r.cdn ?? {}).map(([name, ok]) => ({target, name, ok, why: r.cdn_why?.[name]})),
+export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all: Machine[]; onEdit: () => void}) {
+    const slow = useSlowMs()
+    const lines = linesOf(m, all)
+    const {off, total} = tally(lines, slow)
+    const slowOnly = lines.every(({reading}) =>
+        pathsOf([reading]).every((p) => {
+            const c = cell(reading, p)
+            return c.state !== 'blocked' && c.state !== 'frozen'
+        }),
     )
+    const pools = m.settings.kind === 'canary' ? (m.settings.pools ?? []) : []
     return (
-        <div className='grid items-start gap-4 lg:grid-cols-3'>
-            <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>
-                <Panel
-                    title={o.reaches}
-                    aside={m.reading_at ? o.readingAt(ago(m.reading_at)) : undefined}
-                >
-                    {readings.length ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{o.target}</TableHead>
-                                    {paths.map((p) => (
-                                        <TableHead
-                                            key={p}
-                                            className='font-mono text-xs'
-                                        >
-                                            {p}
-                                        </TableHead>
-                                    ))}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {readings.map(([target, r]) => (
-                                    <TableRow key={target}>
-                                        {/* A row's header, in a body cell's face: the kit's TableHead is a column's. */}
-                                        <th
-                                            scope='row'
-                                            className='mz-table__td text-left font-mono text-xs font-medium'
-                                        >
-                                            {target}
-                                        </th>
-                                        {paths.map((p) => {
-                                            const c = cell(r, p)
-                                            return (
-                                                <TableCell
-                                                    key={p}
-                                                    className='text-xs whitespace-nowrap'
-                                                >
-                                                    {c.state === 'none' ? (
-                                                        <span className='text-(--mz-text-muted)'>{t.none}</span>
-                                                    ) : (
-                                                        <StatusText
-                                                            tone={CELL_TONE[c.state]}
-                                                            colored={c.state !== 'through'}
-                                                        >
-                                                            {c.state === 'blocked'
-                                                                ? t.blocked
-                                                                : c.state === 'frozen'
-                                                                  ? c.note
-                                                                  : c.ms != null
-                                                                    ? t.ms(c.ms)
-                                                                    : t.through}
-                                                        </StatusText>
-                                                    )}
-                                                </TableCell>
-                                            )
-                                        })}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+        <div className='mp-stack'>
+            <Card
+                title={o.reaches}
+                meta={o.reachesMeta(lines.length, m.reading_at ? agoText(m.reading_at) : null)}
+                actions={
+                    total > 0 &&
+                    (off ? (
+                        <StatusText
+                            tone='warn'
+                            icon
+                        >
+                            {slowOnly ? x.slowCount(off) : x.off(off, total)}
+                        </StatusText>
                     ) : (
-                        <Quiet>{t.noReading}</Quiet>
-                    )}
-                </Panel>
-                {blocked.length > 0 && (
-                    <Panel title={o.why}>
-                        <ul className='flex flex-col gap-2 text-sm'>
-                            {blocked.map(([target, r]) => (
-                                <li
-                                    key={target}
-                                    className='flex flex-col gap-0.5 rounded-(--mz-radius) border-l-2 border-(--mz-danger) bg-(--mz-well) px-3 py-2'
-                                >
-                                    <span>
-                                        <span className='font-mono text-xs'>{target}</span> ·{' '}
-                                        {o.stoppedBy(t.blockedBy[r.blocked_by ?? ''] ?? r.blocked_by ?? '')}
-                                    </span>
-                                    <span className='text-xs text-(--mz-text-dim)'>
-                                        {[
-                                            r.reality_split != null && o.splitHelped(r.reality_split),
-                                            r.burst != null && o.burstWent(!r.burst),
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
+                        <StatusText dot>{x.allThrough(total)}</StatusText>
+                    ))
+                }
+            >
+                {lines.length ? (
+                    <PathMatrix
+                        machine={m}
+                        all={all}
+                        lines={lines}
+                        bare
+                        compact
+                    />
+                ) : (
+                    <div className='k-card__body k-dim'>{m.internet === false ? o.offline : t.noReading}</div>
                 )}
-            </div>
-            <div className='flex min-w-0 flex-col gap-4'>
-                <Panel
-                    title={o.own}
-                    aside={
-                        m.internet != null && (
-                            <StatusText
-                                tone={m.internet ? 'ok' : 'bad'}
-                                colored={!m.internet}
-                            >
-                                {m.internet ? t.reached : t.down}
-                            </StatusText>
-                        )
+            </Card>
+            <div className='mp-cols mp-cols--even'>
+                <Cdns lines={lines} />
+                <Card
+                    title={o.watches}
+                    meta={pools.length ? o.speaksFor(and(pools) ?? '') : o.speaksForAll}
+                    actions={
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={onEdit}
+                        >
+                            <Pencil className='k-icon k-icon--sm' />
+                            {o.edit}
+                        </Button>
                     }
                 >
-                    <span className='flex items-baseline gap-1.5'>
-                        <span className='text-lg font-semibold tabular-nums'>{m.direct_ms ?? t.none}</span>
-                        {m.direct_ms != null && <span className='text-xs text-(--mz-text-dim)'>{o.direct}</span>}
-                    </span>
-                </Panel>
-                {cdns.length > 0 && (
-                    <Panel title={o.cdns}>
-                        <ul className='flex flex-col gap-1.5 text-sm'>
-                            {cdns.map((c) => (
-                                <li
-                                    key={`${c.target}/${c.name}`}
-                                    className='flex items-center justify-between gap-2'
-                                >
-                                    <span className='min-w-0 truncate font-mono text-xs'>{c.name}</span>
-                                    <StatusText
-                                        tone={c.ok ? 'ok' : 'bad'}
-                                        colored={!c.ok}
-                                    >
-                                        {c.ok ? o.reachable : (t.cdnWhy[c.why ?? ''] ?? t.cdnWhy.unreachable)}
-                                    </StatusText>
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
-                )}
-                <Panel title={o.watches}>
-                    <Names names={m.watches ?? []} />
-                    <KeyValueList>
-                        <KeyValue label={o.pools}>
-                            {m.settings.kind === 'canary' &&
-                                (m.settings.pools?.length ? m.settings.pools.join(', ') : t.everyDevice)}
-                        </KeyValue>
-                    </KeyValueList>
-                </Panel>
+                    <div className='mp-watch'>
+                        {(m.watches ?? []).map((w) => (
+                            <MachineChip
+                                key={w}
+                                name={w}
+                                all={all}
+                            />
+                        ))}
+                    </div>
+                </Card>
             </div>
         </div>
     )
 }
 
-// --- Paths: every reading in full --------------------------------------------------------------------------------
-
-/** Every reading in full: a canary's of each target; a server's or relay's, each canary's of it. */
-export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const readings =
-        m.kind === 'canary'
-            ? Object.entries(m.readings ?? {}).map(([target, reading]) => ({title: target, reading}))
-            : readingsOf(m, all).map(({canary, target, reading}) => ({title: `${canary} · ${target}`, reading}))
-    if (!readings.length) return <Quiet>{m.kind === 'canary' || m.watched_by?.length ? t.noReading : t.noPaths}</Quiet>
+/** Each CDN host once, merged over the targets it fronts: reachable from n of n, or where it failed and why. */
+function Cdns({lines}: {lines: Line[]}) {
+    const hosts = new Map<string, {targets: Set<string>; failed: {target: string; why: string}[]; of: number}>()
+    for (const {target, reading} of lines)
+        for (const [host, ok] of Object.entries(reading.cdn ?? {})) {
+            const h = hosts.get(host) ?? {targets: new Set<string>(), failed: [], of: 0}
+            h.targets.add(target.split('@')[0] || target)
+            h.of++
+            if (!ok) h.failed.push({target, why: t.cdnWhy[reading.cdn_why?.[host] ?? ''] ?? 'unreachable'})
+            hosts.set(host, h)
+        }
+    if (!hosts.size) return null
     return (
-        <div className='grid items-start gap-4 xl:grid-cols-2'>
-            {readings.map(({title, reading}) => (
-                <TargetReading
-                    key={title}
-                    title={title}
-                    reading={reading}
-                />
-            ))}
-        </div>
+        <Card
+            title={o.cdns}
+            meta={o.cdnsMeta}
+        >
+            <RowList>
+                {[...hosts].map(([host, h]) => (
+                    <Row
+                        key={host}
+                        icon={Cloud}
+                        title={<span className='k-mono k-muted'>{host}</span>}
+                        meta={o.inFront(and([...h.targets]) ?? '')}
+                        end={
+                            h.failed.length ? (
+                                <StatusText
+                                    tone='bad'
+                                    icon
+                                >
+                                    {o.cdnFailed(
+                                        h.failed[0]?.why ?? '',
+                                        h.failed.map((f) => f.target.replace('@', ' · ')).join(', '),
+                                    )}
+                                </StatusText>
+                            ) : (
+                                <span className='k-dim'>{o.reachableFrom(h.of, h.of)}</span>
+                            )
+                        }
+                    />
+                ))}
+            </RowList>
+        </Card>
     )
 }
 
-/** One reading: what it reached, what stops REALITY, each path through or not, its UDP and IPv6. */
-function TargetReading({title, reading: r}: {title: string; reading: Reading}) {
-    const paths = pathsOf([r])
-    const cdn = Object.entries(r.cdn ?? {})
-    const flag = (ok?: boolean) =>
-        ok == null ? (
-            <span className='text-(--mz-text-muted)'>{t.none}</span>
-        ) : (
-            <span className={ok ? 'text-(--mz-success-text)' : 'text-(--mz-danger-text)'}>{ok ? t.yes : t.no}</span>
+// --- Paths: one matrix -------------------------------------------------------------------------------------------
+
+/** Every reading in one matrix: rows by canary and group (on a canary's page, by target), columns by path. */
+export function PathsTab({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const slow = useSlowMs()
+    const lines = linesOf(m, all)
+    if (!lines.length)
+        return (
+            <EmptyState
+                icon={KIND_ICON.canary}
+                title={m.kind === 'canary' ? t.noReading : m.watched_by?.length ? t.noReading : x.unwatched(m.name)}
+            >
+                {m.kind === 'canary' ? undefined : x.unwatchedText}
+            </EmptyState>
         )
+    const {off, total} = tally(lines, slow)
+    const addresses = lines.map((l) => l.reading.address).filter((a): a is string => !!a)
+    const common = m.kind === 'canary' ? null : mostOf(addresses)
     return (
-        <Panel title={title}>
-            <KeyValueList>
-                <KeyValue label={o.address}>{mono(r.address)}</KeyValue>
-                {r.blocked_by && (
-                    <KeyValue label={o.realityStopped}>
-                        <span className='text-(--mz-danger-text)'>{t.blockedBy[r.blocked_by] ?? r.blocked_by}</span>
-                    </KeyValue>
-                )}
-                <KeyValue label={o.split}>{yesNo(r.reality_split)}</KeyValue>
-                <KeyValue label={o.burst}>{r.burst == null ? null : r.burst ? t.blocked : t.through}</KeyValue>
-                {cdn.length > 0 && (
-                    <KeyValue label={o.cdns}>
-                        <span className='flex flex-col gap-1'>
-                            {cdn.map(([name, ok]) => (
-                                <StatusText
-                                    key={name}
-                                    tone={ok ? 'ok' : 'bad'}
-                                >
-                                    <span className='font-mono text-xs'>{name}</span>
-                                    {!ok && ` · ${t.cdnWhy[r.cdn_why?.[name] ?? ''] ?? t.cdnWhy.unreachable}`}
-                                </StatusText>
-                            ))}
+        <section
+            className='k-card'
+            aria-label={x.title}
+        >
+            <CardHeader
+                title={x.title}
+                meta={
+                    common ? (
+                        <span className='inline-flex items-center gap-2'>
+                            {x.reached}
+                            <Code value={common} />
                         </span>
-                    </KeyValue>
-                )}
-            </KeyValueList>
-            {paths.length ? (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t.pathColumns.path}</TableHead>
-                            <TableHead>{t.pathColumns.result}</TableHead>
-                            <TableHead numeric>{t.pathColumns.latency}</TableHead>
-                            <TableHead>{t.pathColumns.udp}</TableHead>
-                            <TableHead>{t.pathColumns.ipv6}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {paths.map((p) => {
-                            const c = cell(r, p)
-                            const ok = r.paths?.[p]
-                            return (
-                                <TableRow key={p}>
-                                    <TableCell className='font-mono text-xs'>{p}</TableCell>
-                                    <TableCell className='text-xs'>
-                                        <StatusText
-                                            tone={ok ? 'ok' : 'bad'}
-                                            colored={!ok}
-                                        >
-                                            {ok ? t.through : t.blocked}
-                                            {c.note && ` · ${c.note}`}
-                                        </StatusText>
-                                    </TableCell>
-                                    <TableCell
-                                        numeric
-                                        className='text-xs'
-                                    >
-                                        {c.ms != null ? t.ms(c.ms) : t.none}
-                                    </TableCell>
-                                    <TableCell className='text-xs'>{flag(r.udp?.[p])}</TableCell>
-                                    <TableCell className='text-xs'>{flag(r.ipv6?.[p])}</TableCell>
-                                </TableRow>
-                            )
-                        })}
-                    </TableBody>
-                </Table>
-            ) : (
-                <Quiet>{t.noReading}</Quiet>
-            )}
-        </Panel>
+                    ) : m.kind === 'canary' ? (
+                        o.reachesMeta(lines.length, m.reading_at ? agoText(m.reading_at) : null)
+                    ) : undefined
+                }
+                actions={
+                    off ? (
+                        <StatusText
+                            tone='warn'
+                            icon
+                        >
+                            {x.off(off, total)}
+                        </StatusText>
+                    ) : (
+                        <StatusText dot>{x.allThrough(total)}</StatusText>
+                    )
+                }
+            />
+            <PathMatrix
+                machine={m}
+                all={all}
+                lines={lines}
+                address={common}
+                extras
+            />
+        </section>
     )
+}
+
+const mostOf = (values: string[]) => {
+    const n = new Map<string, number>()
+    for (const v of values) n.set(v, (n.get(v) ?? 0) + 1)
+    return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+}
+
+type Extra = 'burst' | 'udp' | 'ipv6' | 'cdn'
+const EXTRAS: Extra[] = ['burst', 'udp', 'ipv6', 'cdn']
+
+/** Whether a reading carries anything for an extra column. */
+function has(r: Reading, e: Extra) {
+    if (e === 'burst') return r.burst != null
+    return Object.keys(r[e] ?? {}).length > 0
+}
+
+/**
+ * The matrix: a row per reading, a column per path, then (with extras) burst, UDP, IPv6 and the CDN. Plain figures when
+ * fine; amber past the slow line, a red dash when failed, a dot when not tested, each with its tip; a row's notes
+ * (what stopped REALITY, a different address, a CDN's failure) in its label's tip. No legend, no footnotes.
+ */
+function PathMatrix({
+    machine: m,
+    all,
+    lines,
+    address,
+    extras,
+    bare,
+    compact,
+    flat,
+}: {
+    machine: Machine
+    all: Machine[]
+    lines: Line[]
+    address?: string | null
+    extras?: boolean
+    /** Inside a card that has its own head. */
+    bare?: boolean
+    /** A canary's: rows by target, no canary rows. */
+    compact?: boolean
+    /** A few rows alone: each named by its canary and group, no canary rows. */
+    flat?: boolean
+}) {
+    const paths = pathsOf(lines.map((l) => l.reading))
+    const cols = extras ? EXTRAS.filter((e) => lines.some((l) => has(l.reading, e))) : []
+    const own = m.kind === 'canary'
+    const canaries = [...new Set(lines.map((l) => l.canary))]
+    const span = 1 + paths.length + cols.length
+    const rows = (canary: string) =>
+        lines
+            .filter((l) => l.canary === canary)
+            .map((l) => (
+                <MatrixRow
+                    key={`${l.canary}/${l.target}`}
+                    line={l}
+                    paths={paths}
+                    cols={cols}
+                    machine={m}
+                    all={all}
+                    address={address}
+                    own={own}
+                    flat={flat}
+                />
+            ))
+    return (
+        <table className={cn('k-matrix mp-matrix', bare && 'mt-0')}>
+            <thead>
+                <tr>
+                    <th scope='col'>{own ? x.target : x.canaryGroup}</th>
+                    {paths.map((p) => (
+                        <th
+                            key={p}
+                            scope='col'
+                        >
+                            {p}
+                        </th>
+                    ))}
+                    {cols.map((c, i) => (
+                        <th
+                            key={c}
+                            scope='col'
+                            className={i === 0 ? 'mp-sep' : undefined}
+                        >
+                            {x.extras[c]}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {own || compact || flat
+                    ? canaries.flatMap((c) => rows(c))
+                    : canaries.map((c) => (
+                          <CanaryRows
+                              key={c}
+                              canary={all.find((a) => a.name === c)}
+                              name={c}
+                              span={span}
+                          >
+                              {rows(c)}
+                          </CanaryRows>
+                      ))}
+            </tbody>
+        </table>
+    )
+}
+
+/** A canary's line over its rows: when it read, whom it speaks for, its own network. */
+function CanaryRows({
+    canary,
+    name,
+    span,
+    children,
+}: {
+    canary?: Machine
+    name: string
+    span: number
+    children: ReactNode
+}) {
+    const pools = canary?.settings.kind === 'canary' ? (canary.settings.pools ?? []) : []
+    const facts = [
+        canary?.reading_at && x.read(agoText(canary.reading_at)),
+        pools.length ? o.speaksFor(and(pools) ?? '') : o.speaksForAll,
+        canary?.direct_ms != null && x.direct(canary.direct_ms),
+    ].filter(Boolean)
+    return (
+        <>
+            <tr className='mp-matrix__group'>
+                <td colSpan={span}>
+                    <span className='inline-flex items-center gap-2'>
+                        <Link
+                            to='/machines/$name'
+                            params={{name}}
+                            className='k-mlink'
+                        >
+                            {name}
+                        </Link>
+                        {facts.join(' · ')}
+                    </span>
+                </td>
+            </tr>
+            {children}
+        </>
+    )
+}
+
+function MatrixRow({
+    line: {canary, target, reading: r},
+    paths,
+    cols,
+    machine: m,
+    all,
+    address,
+    own,
+    flat,
+}: {
+    line: Line
+    paths: string[]
+    cols: Extra[]
+    machine: Machine
+    all: Machine[]
+    address?: string | null
+    own: boolean
+    flat?: boolean
+}) {
+    const [name = target, group = ''] = target.split('@')
+    const of = own ? all.find((a) => a.name === name) : m
+    const Icon = KIND_ICON[of?.kind ?? ''] ?? Globe
+    const notes = [
+        r.blocked_by && o.stoppedBy(t.blockedBy[r.blocked_by] ?? r.blocked_by),
+        r.reality_split != null && o.splitHelped(r.reality_split),
+        address && r.address && r.address !== address && x.otherAddress(r.address),
+    ].filter((n): n is string => !!n)
+    const label = own ? (
+        <span className='mp-matrix__target'>
+            <Icon className='k-icon' />
+            {of ? (
+                <Link
+                    to='/machines/$name'
+                    params={{name}}
+                >
+                    {name}
+                </Link>
+            ) : (
+                name
+            )}
+            <span className='k-muted'>· {group}</span>
+        </span>
+    ) : flat ? (
+        `${canary} · ${group}`
+    ) : (
+        group
+    )
+    const fail = (p: string) => {
+        const state = of?.paths?.[p]
+        return state === 'off'
+            ? x.failedOff(p, group)
+            : state && state !== 'ok'
+              ? x.failedTimes(p, state)
+              : x.failedOnce(p)
+    }
+    return (
+        <tr>
+            <th
+                scope='row'
+                className='k-matrix__row is-left'
+            >
+                {notes.length ? (
+                    <Tip
+                        content={
+                            <span className='flex flex-col gap-1'>
+                                {notes.map((n) => (
+                                    <span key={n}>{n}</span>
+                                ))}
+                            </span>
+                        }
+                    >
+                        {label}
+                    </Tip>
+                ) : (
+                    label
+                )}
+            </th>
+            {paths.map((p) => {
+                const c = cell(r, p)
+                if (c.state === 'blocked')
+                    return (
+                        <LatencyCell
+                            key={p}
+                            failed={fail(p)}
+                        />
+                    )
+                if (c.state === 'none')
+                    return (
+                        <LatencyCell
+                            key={p}
+                            untested={x.untested(p, canary)}
+                        />
+                    )
+                if (c.state === 'frozen')
+                    return (
+                        <td
+                            key={p}
+                            className='k-cell--slow'
+                        >
+                            <Tip content={c.note}>{x.frozen}</Tip>
+                        </td>
+                    )
+                if (c.ms == null)
+                    return (
+                        <td
+                            key={p}
+                            className='mp-ok'
+                        >
+                            <Check
+                                className='k-icon'
+                                aria-label={t.through}
+                            />
+                        </td>
+                    )
+                return (
+                    <LatencyCell
+                        key={p}
+                        ms={c.ms}
+                    />
+                )
+            })}
+            {cols.map((e, i) => (
+                <ExtraCell
+                    key={e}
+                    extra={e}
+                    reading={r}
+                    canary={canary}
+                    sep={i === 0}
+                />
+            ))}
+        </tr>
+    )
+}
+
+/** Burst, UDP, IPv6 or the CDN for one reading: a muted check through, a red dash failed, a dot not tested. */
+function ExtraCell({
+    extra: e,
+    reading: r,
+    canary,
+    sep,
+}: {
+    extra: Extra
+    reading: Reading
+    canary: string
+    sep: boolean
+}) {
+    const cls = sep ? 'mp-sep' : undefined
+    const check = (tip?: string) => (
+        <td className={cn('mp-ok', cls)}>
+            {tip ? (
+                <Tip content={tip}>
+                    <Check
+                        className='k-icon'
+                        aria-label={tip}
+                    />
+                </Tip>
+            ) : (
+                <Check
+                    className='k-icon'
+                    aria-label={x.extras[e]}
+                />
+            )}
+        </td>
+    )
+    if (!has(r, e))
+        return (
+            <LatencyCell
+                className={cls}
+                untested={e === 'ipv6' ? x.noIpv6(canary) : x.notTested}
+            />
+        )
+    if (e === 'burst')
+        return r.burst ? (
+            <LatencyCell
+                className={cls}
+                failed={x.burstBlocked}
+            />
+        ) : (
+            check()
+        )
+    const entries = Object.entries(r[e] ?? {})
+    const through = entries.filter(([, ok]) => ok).map(([k]) => k)
+    if (e === 'cdn') {
+        const failed = entries.filter(([, ok]) => !ok)
+        return failed.length ? (
+            <LatencyCell
+                className={cls}
+                failed={failed
+                    .map(([host]) => `${host}: ${t.cdnWhy[r.cdn_why?.[host] ?? ''] ?? t.cdnWhy.unreachable}`)
+                    .join(' · ')}
+            />
+        ) : (
+            check()
+        )
+    }
+    if (!through.length)
+        return (
+            <LatencyCell
+                className={cls}
+                failed={x.noneThrough(x.extras[e])}
+            />
+        )
+    return check(through.length < entries.length ? x.onlyThrough(x.extras[e], through.join(', ')) : undefined)
 }
