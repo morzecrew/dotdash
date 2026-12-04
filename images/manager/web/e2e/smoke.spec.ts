@@ -280,7 +280,7 @@ test('checks: a fail stays, a warning is set aside for a while, and diagnostics 
             /^For a week/,
         ])
         await menu.getByRole('menuitem', {name: /^For a week/}).click()
-        await expect(page.getByText('Dismissed for a week')).toBeVisible()
+        await expect(page.getByText('Dismissed for a week', {exact: true})).toBeVisible()
         await expect(attention.getByText('Sign-in has a way back')).toBeHidden()
         await page.getByRole('tab', {name: /Dismissed/}).click()
         const dismissed = page.getByRole('tabpanel', {name: 'Dismissed'})
