@@ -3,6 +3,7 @@ import {Eye, Pencil} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {errorText} from '@/shared/api/client'
+import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {SectionHeader} from '@/shared/ui/Card'
 import {MetricCard} from '@/shared/ui/MetricCard'
@@ -35,6 +36,8 @@ type Item = {
     family: Family
     id: string
     title: string
+    /** On hover and focus: what the title shortened, a CDN's host. */
+    hint?: string
     value: number | null
     unit?: string
     delta?: number | null
@@ -144,11 +147,12 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
     const watchers = own ? [] : (m.watched_by ?? [])
     const canary = picked && watchers.includes(picked) ? picked : watchers[0]
     const q = useQuery(historyQuery(m.name, span, canary))
+    const cdn = useCdnName()
     const parts = q.data && halves(q.data, span)
     // Trends by the hour or more: canaries read about hourly, and a reading alone in its step reads as noise.
     const trend = parts && coarser(parts.current, SHARE_STEP[span])
     const rename = parts ? renameIn(q.data, parts.current.start, parts.current.end) : null
-    const sections = parts && trend ? sectionsOf(m, parts.current, parts.previous, trend, stat, canary) : null
+    const sections = parts && trend ? sectionsOf(m, parts.current, parts.previous, trend, stat, cdn, canary) : null
     const marker = (label: boolean) =>
         rename?.at != null && trend
             ? {
@@ -203,6 +207,7 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                                               <MetricCard
                                                   key={`${c.family}/${c.id}`}
                                                   title={c.title}
+                                                  hint={c.hint}
                                                   value={c.value}
                                                   unit={c.unit}
                                                   delta={c.delta}
@@ -276,7 +281,15 @@ const avg = (ps: Point[]) => {
     return n ? ps.reduce((sum, p) => sum + p.mean * p.n, 0) / n : null
 }
 
-function sectionsOf(m: Machine, current: History, previous: History, trend: History, stat: Stat, canary?: string) {
+function sectionsOf(
+    m: Machine,
+    current: History,
+    previous: History,
+    trend: History,
+    stat: Stat,
+    cdn: (host: string) => string,
+    canary?: string,
+) {
     if (m.kind === 'canary') {
         const items = targetCards(current, previous, trend).map((c): Item => {
             const paths = idsOf(current, `path/${c.id}`)
@@ -323,7 +336,8 @@ function sectionsOf(m: Machine, current: History, previous: History, trend: Hist
         return {
             family: 'path',
             id: `cdn:${id}`,
-            title: t.cdnTitle(id),
+            title: t.cdnTitle(cdn(id)),
+            hint: id,
             value: share,
             unit: t.units.through,
             delta: change(share, shareOf(previous.series[name] ?? [])),

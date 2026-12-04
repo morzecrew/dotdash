@@ -864,6 +864,18 @@ address out of devices' links, not the canary out.
   old one when you like. Snapshots and the recovery kit don't carry it, so a
   restored manager starts its history anew.
 
+## CDN names
+
+A CDN in front of a relay goes by a name in the manager: on its History
+card and in its chart, in a canary's CDNs card, on a topology node and in
+the pools. Name it under the relay's **Settings**, **Links**, **CDN
+names**, a field for each CDN its facts name (its `cdn_hosts` and
+`http_origin_host`). One without a name goes by its domain: `example.net`
+for `q0.edge.example.net`. The host stays in the card's tooltip, in the
+chart's table and in Topology's entry list. The name is the manager's own:
+it saves to the draft with the relay's other settings and shows at once,
+and Publish sends it to no machine.
+
 ## Telegram alerts
 
 Opt-in: with a Telegram bot's token and a chat set, under Settings, Alerts,

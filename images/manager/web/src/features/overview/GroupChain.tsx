@@ -7,6 +7,7 @@ import type {CSSProperties, ReactNode} from 'react'
 import type {Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
+import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 
 const t = en.overview
@@ -104,7 +105,10 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                                 toneOf(r)
                                     ? fault(r)
                                     : broken.length
-                                      ? t.failingFig(broken.join(', '), link?.devices ?? 0)
+                                      ? t.failingFig(
+                                            broken.map((p) => pathLabel(p, cdnNamer(machines))).join(', '),
+                                            link?.devices ?? 0,
+                                        )
                                       : t.relayFig(link?.devices ?? 0)
                             }
                             className=''

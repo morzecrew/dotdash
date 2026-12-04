@@ -5,6 +5,7 @@ import type {ReactNode} from 'react'
 
 import {CERT_WARN} from '@/features/machines/health'
 import type {Schemas} from '@/shared/api/client'
+import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {useSlowMs} from '@/shared/slow'
@@ -283,7 +284,7 @@ function describe(ctx: Ctx): View {
             Array.isArray(r.standby) && r.standby.length > 0 && t.role.standbyIn(r.standby.join(', ')),
             r.standing_in_for && t.role.standsIn(r.standing_in_for),
             r.cdn_only && t.role.cdnOnly,
-            !!r.off?.length && t.role.off(r.off.join(', ')),
+            !!r.off?.length && t.role.off(r.off.map((p) => pathLabel(p, cdnNamer(machines.values()))).join(', ')),
             r.via.length > 0 && t.role.through(r.via.join(', '), r.via_link),
         ].filter((x): x is string => !!x)
         const figure = figureOf(node, topology, machines)

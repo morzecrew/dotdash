@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, ValidationError, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
 
@@ -43,6 +43,8 @@ Release = Annotated[str, _matching(r"hold|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+
                                    "not hold or a release (1.2.3)")]
 # What a pool takes: a device (<name>@<group>), a relay's host or a CDN's.
 Member = Annotated[str, _matching(r"[A-Za-z0-9.:-]+(@[a-z][a-z0-9]{0,15})?", "not a device (<name>@<group>) or a host")]
+# The operator's name for a CDN in front of a relay (Relay.cdn_names).
+CdnName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
 OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
                                    "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
@@ -177,6 +179,11 @@ class Relay(Target):
     via_fingerprint: Literal[
         "chrome", "firefox", "safari", "edge", "ios", "android", "random", "none"
     ] = "chrome"
+    # The operator's name for each CDN in front of it, by the CDN's host (its
+    # facts' cdn_hosts and origin hosts): what the UI calls that CDN, the host
+    # in its tooltip. Read by the UI alone, never sent to a machine; a CDN
+    # without one goes by its domain.
+    cdn_names: dict[Host, CdnName] = {}
 
 
 class Canary(Machine):

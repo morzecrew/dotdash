@@ -17,6 +17,7 @@ import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
 import {draftChanged} from '@/features/network/api'
+import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {Card} from '@/shared/ui/Card'
@@ -254,6 +255,7 @@ function Pool({name, members, known, onEdit, onDelete}: PoolProps) {
 
 /** A relay's or CDN's host, with what it leads to; one the manager knows nothing of, flagged. */
 function HostRow({host, known}: {host: string; known?: PoolHost}) {
+    const cdn = useCdnName()
     const Icon = !known ? TriangleAlert : known.kind === 'relay' ? RadioTower : Cloud
     return (
         <div className='k-row'>
@@ -271,7 +273,7 @@ function HostRow({host, known}: {host: string; known?: PoolHost}) {
                 ) : known.kind === 'relay' ? (
                     t.relayHost(known.of)
                 ) : (
-                    t.cdnHost(known.of)
+                    t.cdnHost(cdn(host), known.of)
                 )}
             </span>
         </div>
@@ -322,6 +324,7 @@ type EditorProps = {name: string | null; pools: Pools; known: Members; onClose: 
 /** A pool's name and members, every member picked: the draft's devices by group, the hosts by relay or server. */
 function PoolEditor({name, pools, known, onClose}: EditorProps) {
     const id = useId()
+    const cdn = useCdnName()
     const groups = useSuspenseQuery(groupsQuery).data
     const was = name === null ? [] : (pools[name] ?? [])
     const [title, setTitle] = useState(name ?? '')
@@ -446,7 +449,7 @@ function PoolEditor({name, pools, known, onClose}: EditorProps) {
                                         key={h.host}
                                         label={<span className='k-mono'>{h.host}</span>}
                                         hint={[
-                                            h.kind === 'relay' ? t.relayHint : t.cdnHint,
+                                            h.kind === 'relay' ? t.relayHint : t.cdnHint(cdn(h.host)),
                                             elsewhere(h.host) ?? (!was.includes(h.host) && t.inNoPoolNow),
                                         ]
                                             .filter(Boolean)
