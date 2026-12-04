@@ -3895,8 +3895,10 @@ is fresh.</p>
 <p>A machine's <strong>History</strong> tab charts it over 24 hours, 7 days or 30 days, a
 card per series with its latest value, its change since the period before
 and its trend: for a server or relay the latency through each path and each
-CDN's share through (red below the <a href="#the-slow-line">CDN line</a>), a server's upstream lines, and a relay's legs; and,
-where its facts carry them, the devices on a relay's list for each group,
+CDN's share through (red below the <a href="#the-slow-line">CDN line</a>), a server's
+upstream lines, and a relay's legs, each named by its group and the server it
+reaches, the host in the card's tooltip; and, where its facts carry them, the
+devices on a relay's list for each group,
 the devices connected to it (the <code>device-addresses</code> profile) and the bytes
 they moved (<code>device-traffic</code>). A canary's tab has a card per target it
 reads. A card opens its family's full chart: every series of it, which a
@@ -4072,10 +4074,12 @@ are on time, and when the facts were read. Under it:</p>
   has no one line to compare against.</li>
 <li>Tiles for machines healthy, relays live, devices, the newest snapshot and
   the nearest certificate, each opening its page.</li>
-<li><strong>Groups</strong>, each as a chain: its relays, the server, the upstream legs and
-  the exit.</li>
+<li><strong>Groups</strong>, each as a chain: its relays, each with its leg's time to the
+  server, the server, its upstream lines' delay and the exit.</li>
 <li><strong><a href="#activity">Activity</a></strong>, the last few lines, and <strong>Updates</strong>: the
-  release out, who runs what, and when it installs.</li>
+  release out, who runs what, and when it installs. In the bar of who runs
+  what, the newest release is in the accent and each older one a step
+  greyer than the one after it.</li>
 </ul>
 <h2 id="activity">Activity<a class="headerlink" href="#activity" title="Permanent link">&para;</a></h2>
 <p>The Overview's activity is what happened to the network, newest first, each
