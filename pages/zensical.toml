@@ -48,6 +48,7 @@ nav = [
     ] },
     { "Client" = [
         "client/index.md",
+        "client/mac.md",
         "client/network.md",
         "client/rules.md",
         "client/tun.md",

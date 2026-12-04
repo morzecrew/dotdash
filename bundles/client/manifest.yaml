@@ -27,6 +27,11 @@ runtimes:
       # traffic to this device's OpenFlux exit on a dotdash server, over a
       # service the network still lets through (openflux_link). Not with tun.
       openflux: [compose/openflux.yaml]
+    # On a Mac, containers run in Docker Desktop's Linux VM, whose host
+    # network and /dev/net/tun are the VM's: TUN there would route the VM,
+    # never the Mac, and look like success. morzer refuses it on a Mac.
+    platforms:
+      tun: [linux]
     options:
       project: dotdash-client
 
@@ -49,13 +54,17 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The manager this bundle is verified and rehearsed with.
-  min_manager_version: "0.17.0"
+  # The manager this bundle is verified and rehearsed with, and the first
+  # that reads platforms.
+  min_manager_version: "0.18.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
 
 requirements:
+  # A Mac, Apple silicon with Docker Desktop, runs it as a proxy port alone
+  # (pages/docs/client/mac.md).
+  platforms: [linux, darwin]
   architectures: [amd64, arm64]
   tools:
     docker: ">=28.0.0"
