@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Topology} from './api'
-import {buildGraph, chainOf, HEIGHT} from './graph'
+import {buildGraph, chainOf, figureOf, HEIGHT, type Machines} from './graph'
 
 const relay = (name: string, over: object = {}) => ({
     name,
@@ -107,5 +107,38 @@ describe('chainOf', () => {
 
     it('is the node alone when nothing touches it', () => {
         expect(chainOf([], 'group:z')).toEqual({nodes: new Set(['group:z']), edges: new Set()})
+    })
+})
+
+describe('the problems drawn', () => {
+    const machines = new Map(
+        Object.entries({
+            a2: {name: 'a2', kind: 'server', down: true},
+            c1: {
+                name: 'c1',
+                kind: 'canary',
+                readings: {'r2@a': {paths: {reality: false, xhttp: true}, blocked_by: 'sni'}},
+            },
+            r3: {name: 'r3', kind: 'relay', paths: {reality: 'failed 2x', xhttp: 'ok'}},
+        }),
+    ) as unknown as Machines
+    const {nodes, edges} = buildGraph(topology, {canaries: true}, {machines})
+    const node = (id: string) => {
+        const n = nodes.find((n) => n.id === id)
+        if (!n) throw new Error(`no ${id}`)
+        return n
+    }
+
+    it('draws a down server’s edge down, and a watch whose reading is blocked as blocked, with why', () => {
+        expect(edges.find((e) => e.id === 'serves:a>a2')).toMatchObject({state: 'down'})
+        expect(edges.find((e) => e.id === 'serves:a>a1')).toMatchObject({state: 'serves'})
+        expect(edges.find((e) => e.id === 'watch:c1>r2')).toMatchObject({state: 'blocked', cause: 'sni'})
+        expect(edges.find((e) => e.id === 'watch:c1>a1')).toMatchObject({state: 'watch'})
+    })
+
+    it('puts the worst on the pill: a blocked path in amber, a group with no relay live in red', () => {
+        expect(figureOf(node('relay:r3'), topology, machines)).toMatchObject({text: 'reality blocked', tone: 'warn'})
+        expect(figureOf(node('server:a2'), topology, machines)).toMatchObject({tone: 'bad'})
+        expect(figureOf(node('group:b'), topology, machines)?.tone).toBeUndefined()
     })
 })
