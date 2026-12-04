@@ -195,7 +195,7 @@ test('settings: the slow line moves the latency tile, Update now asks first, the
         await page.getByRole('link', {name: 'Open Apply'}).click()
         await page.getByRole('button', {name: 'Publish'}).click()
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
-        await expect(page.getByText(/picked up/).first()).toBeVisible()
+        await expect(page.getByText(/within (its|their) sync interval/).first()).toBeVisible()
 
         // 120 ms everywhere: under the default 300 ms line the latency tile is quiet.
         await page.route('**/api/history/fleet*', (route) => route.fulfill({json: fleetAt(120)}))
