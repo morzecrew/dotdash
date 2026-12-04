@@ -1,0 +1,550 @@
+/* Topology, as the v2 canvas draws it (tp-): the toolbar, the graph's pane, edges and labels, the node pills, the
+   legend and controls over the pane, and the inspector docked beside it. Imported by src/app/styles.css in the kit
+   layer. A line is white on graphite and ink on the light theme, through --tp-ink. */
+.k {
+    --tp-ink: 255 255 255;
+}
+.theme-light {
+    --tp-ink: 21 21 43;
+}
+
+/* The graph takes the content's full width. */
+.k-content:has(.tp-page) {
+    max-width: none;
+}
+
+/* TopologyToolbar */
+.tp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin-bottom: 16px;
+}
+.tp-toolbar__group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.tp-toolbar__label {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--mz-text-dim);
+}
+.tp-toolbar__rule {
+    width: 1px;
+    height: 20px;
+    background: var(--mz-border);
+}
+.tp-find {
+    cursor: text;
+}
+.tp-find input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    outline: none;
+    font-size: 13px;
+    color: var(--mz-text);
+}
+.tp-find input::placeholder {
+    color: var(--mz-text-muted);
+}
+.tp-find:focus-within {
+    box-shadow: var(--k-focus);
+}
+.tp-toolbar .k-chip.is-active .k-icon {
+    color: var(--mz-primary-text);
+}
+
+/* TopologyGraph: the card holds the pane and, while something is selected, the inspector beside it */
+.tp-graph {
+    display: flex;
+    height: var(--tp-h);
+    overflow: hidden;
+}
+.tp-pane {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+}
+@media (max-width: 1023px) {
+    .tp-graph {
+        flex-direction: column;
+        height: auto;
+    }
+    .tp-pane {
+        flex: none;
+        height: var(--tp-h);
+    }
+}
+
+/* Edges */
+.tp-edge {
+    fill: none;
+    stroke: rgb(var(--tp-ink) / 0.22);
+    stroke-width: 1.5;
+}
+.tp-edge--watch {
+    stroke: rgb(var(--tp-ink) / 0.3);
+    stroke-dasharray: 1 4;
+    stroke-linecap: round;
+}
+.tp-edge--via {
+    stroke: var(--mz-primary);
+    stroke-dasharray: 6 4;
+}
+.tp-edge--down {
+    stroke: var(--mz-danger);
+    stroke-width: 2;
+}
+.tp-edge--refused {
+    stroke: var(--mz-warning);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+}
+.tp-edge--starting {
+    stroke: var(--mz-info);
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+    animation: tp-march 0.6s linear infinite;
+}
+.tp-edge--absent {
+    stroke: var(--mz-text-muted);
+    stroke-dasharray: 2 5;
+}
+.tp-edge--blocked {
+    stroke: var(--mz-danger);
+    stroke-width: 2;
+    stroke-dasharray: 0.5 5;
+    stroke-linecap: round;
+}
+.tp-edge--up {
+    stroke-width: 1;
+}
+.tp-edge--gone {
+    stroke: var(--mz-danger);
+    stroke-dasharray: 3 3;
+}
+.tp-edge.is-chain {
+    stroke: rgb(var(--tp-ink) / 0.5);
+    stroke-width: 2;
+}
+/* In the chain, a problem keeps its colour, a step heavier. */
+.tp-edge.is-chain:is(.tp-edge--down, .tp-edge--blocked, .tp-edge--gone) {
+    stroke: var(--mz-danger);
+    stroke-width: 2.5;
+}
+.tp-edge.is-chain.tp-edge--refused {
+    stroke: var(--mz-warning);
+    stroke-width: 2.5;
+}
+.tp-edge.is-chain.tp-edge--starting {
+    stroke: var(--mz-info);
+    stroke-width: 2.5;
+}
+.tp-edge.is-chain.tp-edge--via {
+    stroke: var(--mz-primary);
+}
+.tp-edge.is-dim {
+    opacity: 0.25;
+}
+@keyframes tp-march {
+    to {
+        stroke-dashoffset: -8;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tp-edge--starting {
+        animation: none;
+    }
+}
+.tp-label {
+    position: absolute;
+    z-index: 2;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--mz-surface-2);
+    box-shadow: inset 0 0 0 1px var(--mz-border);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 500;
+    color: var(--mz-text-dim);
+    white-space: nowrap;
+    pointer-events: none;
+}
+.tp-label--via {
+    color: var(--mz-primary-text);
+}
+.tp-label--bad {
+    color: var(--mz-danger-text);
+    background: color-mix(in srgb, var(--mz-surface-2), var(--mz-danger) 9%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mz-danger) 35%, transparent);
+}
+.tp-label--warn {
+    color: var(--mz-warning-text);
+    background: color-mix(in srgb, var(--mz-surface-2), var(--mz-warning) 7%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mz-warning) 30%, transparent);
+}
+.tp-label.is-dim {
+    opacity: 0.25;
+}
+
+/* NodePill: 40 px, the kind's icon, the name and one figure; a group is a box, as it is not a machine */
+.tp-node {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    padding: 0 14px 0 12px;
+    border: 1px solid var(--mz-border-strong);
+    border-radius: 999px;
+    background: var(--mz-surface-2);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--mz-text);
+    white-space: nowrap;
+    text-align: left;
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+        opacity 0.15s,
+        border-color 0.15s,
+        background-color 0.15s;
+}
+.tp-node:hover {
+    border-color: rgb(var(--tp-ink) / 0.3);
+    background: var(--mz-elevated);
+}
+.tp-node__icon {
+    display: flex;
+    color: var(--mz-text-muted);
+}
+.tp-node__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+}
+.tp-node__fig {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding-left: 6px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+}
+.tp-node__fig .k-icon {
+    width: 14px;
+    height: 14px;
+}
+.tp-node__fig .k-unit {
+    margin-left: 3px;
+    font-size: 12px;
+}
+.tp-node--group {
+    border-radius: 10px;
+    background: var(--mz-surface);
+    border-color: var(--mz-border);
+}
+.tp-node--warn {
+    border-color: color-mix(in srgb, var(--mz-warning) 50%, transparent);
+}
+.tp-node--warn .tp-node__fig {
+    color: var(--mz-warning-text);
+}
+.tp-node--bad {
+    border-color: color-mix(in srgb, var(--mz-danger) 55%, transparent);
+}
+.tp-node--bad .tp-node__fig {
+    color: var(--mz-danger-text);
+}
+.tp-node.is-selected {
+    border-color: var(--mz-primary);
+    box-shadow:
+        0 0 0 3px rgba(168, 124, 248, 0.22),
+        0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.tp-node.is-selected .tp-node__icon {
+    color: var(--mz-primary-text);
+}
+.tp-node.is-match {
+    border-color: var(--k-primary-line);
+}
+.tp-node.is-dim {
+    opacity: 0.32;
+}
+
+/* EdgeLegend and GraphControls, over the pane */
+.tp-over {
+    position: absolute;
+    z-index: 5;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    border-radius: 8px;
+    background: var(--mz-surface);
+    box-shadow:
+        inset 0 0 0 1px var(--mz-border),
+        0 4px 12px -4px rgba(0, 0, 0, 0.6);
+}
+.tp-over--legend {
+    left: 12px;
+    max-width: calc(100% - 200px);
+    padding: 6px 12px;
+}
+.tp-over--controls {
+    right: 12px;
+    gap: 2px;
+    padding: 2px;
+}
+.tp-ctl {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--mz-text-dim);
+    cursor: pointer;
+}
+.tp-ctl:hover {
+    background: var(--k-hover);
+    color: var(--mz-text);
+}
+.tp-zoom {
+    min-width: 44px;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--mz-text-muted);
+}
+.tp-ctl-rule {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background: var(--mz-border);
+}
+.tp-key {
+    width: 18px;
+    height: 2px;
+    flex: none;
+    border-radius: 1px;
+    background: currentColor;
+}
+.tp-key--live {
+    color: rgb(var(--tp-ink) / 0.4);
+}
+.tp-key--thin {
+    height: 1px;
+}
+.tp-key--dash {
+    background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px);
+}
+.tp-key--dots {
+    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px);
+}
+.tp-key--sparse {
+    color: var(--mz-text-muted);
+    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+}
+
+/* TopologyInspector: docked beside the pane, the card's full height, its own scroll, the footer pinned */
+.tp-insp {
+    flex: none;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-left: 1px solid var(--mz-border);
+    background: var(--mz-surface);
+}
+@media (max-width: 1023px) {
+    .tp-insp {
+        width: auto;
+        border-left: 0;
+        border-top: 1px solid var(--mz-border);
+    }
+}
+.tp-insp__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 12px 16px 16px;
+    border-bottom: 1px solid var(--k-divider);
+}
+.tp-insp__icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--mz-surface-2);
+    border: 1px solid var(--mz-border);
+    color: var(--mz-text-dim);
+}
+.tp-insp__titles {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.tp-insp__name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+}
+.tp-insp__status {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mz-text-dim);
+}
+.tp-insp__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+.tp-figs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--k-divider);
+}
+.tp-fig {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 16px;
+}
+.tp-fig:nth-child(odd) {
+    border-right: 1px solid var(--k-divider);
+}
+.tp-fig:nth-child(-n + 2):not(:nth-last-child(-n + 2)) {
+    border-bottom: 1px solid var(--k-divider);
+}
+.tp-fig__label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+}
+.tp-fig__value {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+}
+.tp-fig__value .k-unit {
+    font-size: 13px;
+    font-weight: 500;
+}
+.tp-fig__value--warn {
+    color: var(--mz-warning-text);
+}
+.tp-fig__value--bad {
+    color: var(--mz-danger-text);
+}
+.tp-fig__value--none {
+    color: var(--mz-text-muted);
+    font-weight: 400;
+}
+.tp-sec {
+    padding-top: 16px;
+}
+.tp-sec + .tp-sec {
+    border-top: 1px solid var(--k-divider);
+}
+.tp-sec__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+}
+.tp-sec__title span {
+    font-weight: 400;
+    color: var(--mz-text-muted);
+}
+.tp-sec .k-row {
+    min-height: 44px;
+    padding: 8px 16px;
+}
+.tp-sec .k-rows {
+    padding-bottom: 8px;
+}
+.tp-sec__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px 16px;
+}
+.tp-sec__body--row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+.tp-sec__body .k-kv {
+    grid-template-columns: 72px minmax(0, 1fr);
+    row-gap: 8px;
+}
+.tp-sec__body .k-kv dd {
+    min-width: 0;
+}
+.tp-insp__foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--k-divider);
+}
+.tp-insp__foot .k-btn {
+    width: 100%;
+}
+.tp-rowbtn {
+    width: 100%;
+    border-width: 1px 0 0;
+    border-style: solid;
+    border-color: var(--k-divider);
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+.k-rows > .tp-rowbtn:first-child {
+    border-top-width: 0;
+}
+
+/* Clients and pools, under the graph */
+.tp-also {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+.tp-also .k-row {
+    border-top: 0;
+}

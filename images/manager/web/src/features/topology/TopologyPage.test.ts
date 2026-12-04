@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {scoreTitle} from './TopologyPage'
+import {scoreTitle} from './Inspector'
 
 describe('scoreTitle', () => {
     it('lists the risk, the network and the flags known, and leaves out what is not', () => {

@@ -1,0 +1,709 @@
+import {cn} from '@morze/ui'
+import {Link} from '@tanstack/react-router'
+import {ArrowRight, Eye, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
+import type {ReactNode} from 'react'
+
+import {CERT_WARN} from '@/features/machines/health'
+import type {Schemas} from '@/shared/api/client'
+import {ago} from '@/shared/format'
+import {en} from '@/shared/i18n/en'
+import {useSlowMs} from '@/shared/slow'
+import {Button, buttonClass} from '@/shared/ui/Button'
+import {Code} from '@/shared/ui/Code'
+import {MachineTag} from '@/shared/ui/MachineTag'
+import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {Tip} from '@/shared/ui/Tip'
+
+import type {Topology} from './api'
+import {blocks, fastest, figureOf, type GraphNode, type Machines, nameOf} from './graph'
+
+const t = en.topology
+
+export const ICON: Record<GraphNode['kind'], LucideIcon> = {
+    relay: RadioTower,
+    group: Network,
+    server: Server,
+    canary: Eye,
+    upstream: Waypoints,
+}
+
+type Tone = 'warn' | 'bad'
+/** A figure in the 2×2: a value with its muted unit, coloured only when it is wrong; a muted dash when unknown. */
+type Fig = {label: string; value?: ReactNode; unit?: string; tone?: Tone; tip?: ReactNode}
+type Section = {title?: string; count?: number; body: ReactNode}
+/** The sections drawn: an empty one is left out. */
+const keep = (...xs: (Section | false | null | undefined | '')[]) => xs.filter((x): x is Section => !!x)
+
+type View = {status: {text: string; tone?: Tone}; figs: Fig[]; sections: Section[]; foot?: ReactNode}
+
+type Props = {
+    node: GraphNode
+    topology: Topology
+    machines: Machines
+    /** The ids drawn now: a row selects its node when the graph has it. */
+    drawn: Set<string>
+    /** Groups the control offers, for a group's "Show only". */
+    group: string
+    onGroup: (group: string) => void
+    onSelect: (id: string) => void
+    onClose: () => void
+}
+
+/** The selected node, docked beside the graph: one status line, four figures, then rows, and its way out. */
+export function Inspector({node, topology, machines, drawn, group, onGroup, onSelect, onClose}: Props) {
+    const name = nameOf(node)
+    const Icon = ICON[node.kind]
+    const view = describe({node, topology, machines, drawn, group, onGroup, onSelect})
+    return (
+        <aside
+            className='tp-insp'
+            aria-label={name}
+        >
+            <header className='tp-insp__head'>
+                <span className='tp-insp__icon'>
+                    <Icon className='k-icon' />
+                </span>
+                <div className='tp-insp__titles'>
+                    <h2 className='tp-insp__name'>
+                        <span className='truncate'>{name}</span>
+                        <Tag>{t.kinds[node.kind]}</Tag>
+                    </h2>
+                    <p className='tp-insp__status'>
+                        {view.status.tone ? (
+                            <StatusText
+                                tone={view.status.tone}
+                                icon
+                            >
+                                {view.status.text}
+                            </StatusText>
+                        ) : (
+                            view.status.text
+                        )}
+                    </p>
+                </div>
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    icon
+                    aria-label={t.close}
+                    onClick={onClose}
+                >
+                    <X className='k-icon' />
+                </Button>
+            </header>
+            <div className='tp-insp__body'>
+                <dl className='tp-figs'>
+                    {view.figs.map((f) => (
+                        <div
+                            key={f.label}
+                            className='tp-fig'
+                        >
+                            <dt className='tp-fig__label'>{f.label}</dt>
+                            <dd
+                                className={cn(
+                                    'tp-fig__value',
+                                    f.value == null && 'tp-fig__value--none',
+                                    f.tone && `tp-fig__value--${f.tone}`,
+                                )}
+                            >
+                                {f.value == null ? (
+                                    en.common.none
+                                ) : f.tip ? (
+                                    <Tip content={f.tip}>
+                                        {f.value}
+                                        {f.unit && <span className='k-unit'>{f.unit}</span>}
+                                    </Tip>
+                                ) : (
+                                    <>
+                                        {f.value}
+                                        {f.unit && <span className='k-unit'>{f.unit}</span>}
+                                    </>
+                                )}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                {view.sections.map((s, i) => (
+                    <section
+                        key={s.title ?? i}
+                        className='tp-sec'
+                        aria-label={s.title}
+                    >
+                        {s.title && (
+                            <h3 className='tp-sec__title'>
+                                {s.title}
+                                {s.count != null && <span>{s.count}</span>}
+                            </h3>
+                        )}
+                        {s.body}
+                    </section>
+                ))}
+            </div>
+            {view.foot && <footer className='tp-insp__foot'>{view.foot}</footer>}
+        </aside>
+    )
+}
+
+/** A row of a section: a node in the graph selects it; one not drawn is plain. */
+function NodeRow({
+    id,
+    icon: Icon,
+    title,
+    meta,
+    end,
+    drawn,
+    onSelect,
+}: {
+    id: string
+    icon: LucideIcon
+    title: ReactNode
+    meta?: ReactNode
+    end?: ReactNode
+    drawn: Set<string>
+    onSelect: (id: string) => void
+}) {
+    const inner = (
+        <>
+            <span className='k-row__lead'>
+                <Icon className='k-icon' />
+            </span>
+            <span className='k-row__main'>
+                <span className='k-row__title'>{title}</span>
+                {meta && <span className='k-row__meta'>{meta}</span>}
+            </span>
+            {end != null && <span className='k-row__end'>{end}</span>}
+        </>
+    )
+    if (!drawn.has(id)) return <div className='k-row'>{inner}</div>
+    return (
+        <button
+            type='button'
+            className='k-row k-row--link tp-rowbtn'
+            onClick={() => onSelect(id)}
+        >
+            {inner}
+        </button>
+    )
+}
+
+const Ms = ({ms}: {ms: number}) => (
+    <span>
+        <span className='k-row__fig'>{ms}</span>
+        <span className='k-unit'>{t.units.ms}</span>
+    </span>
+)
+
+/** A relay's word on a group: its leg when live, else the word in its tone. */
+function LinkEnd({link, server}: {link: Schemas['GroupLink']; server?: string}) {
+    if (link.state !== 'live') {
+        const tone = link.state === 'down' ? 'bad' : link.state === 'refused' ? 'warn' : undefined
+        const word = t.states[link.state] ?? link.state
+        return tone ? (
+            <StatusText
+                tone={tone}
+                icon
+            >
+                {word}
+            </StatusText>
+        ) : (
+            <span className='k-muted'>{word}</span>
+        )
+    }
+    const ms = server ? link.ms?.[server] : fastest([link])
+    return ms == null ? null : <Ms ms={ms} />
+}
+
+const certFig = (days?: number | null): Fig => ({
+    label: t.figs.certificate,
+    value: days,
+    unit: t.units.days,
+    tone: days == null ? undefined : days < 7 ? 'bad' : days < CERT_WARN ? 'warn' : undefined,
+})
+
+const msFig = (label: string, ms: number | null | undefined): Fig => ({label, value: ms, unit: t.units.ms})
+
+/** "3 minutes ago" as a figure: the number, then the rest muted. */
+function agoFig(label: string, at: number | null | undefined): Fig {
+    if (at == null) return {label}
+    const [n = '', ...rest] = ago(at).split(' ')
+    return /^\d+$/.test(n) ? {label, value: n, unit: rest.join(' ')} : {label, value: ago(at)}
+}
+
+const ratioTone = (some: number, of: number): Tone | undefined => (some === of ? undefined : some ? 'warn' : 'bad')
+
+const open = (name: string) => (
+    <Link
+        to='/machines/$name'
+        params={{name}}
+        className={buttonClass({variant: 'secondary'})}
+    >
+        {t.open}
+        <ArrowRight className='k-icon k-icon--sm' />
+    </Link>
+)
+
+const watchedBy = (names: string[]): Section | false =>
+    names.length > 0 && {
+        title: t.sections.watchedBy,
+        body: (
+            <div className='tp-sec__body tp-sec__body--row'>
+                {names.map((n) => (
+                    <MachineTag
+                        key={n}
+                        name={n}
+                        kind='canary'
+                    />
+                ))}
+            </div>
+        ),
+    }
+
+type Ctx = Omit<Props, 'onClose'>
+
+/** What the inspector says of each kind of node, from what the page loads: the topology and the fleet's rows. */
+function describe(ctx: Ctx): View {
+    const {node, topology, machines, drawn, onSelect} = ctx
+    const row = (props: Omit<Parameters<typeof NodeRow>[0], 'drawn' | 'onSelect'>) => (
+        <NodeRow
+            key={props.id}
+            {...props}
+            drawn={drawn}
+            onSelect={onSelect}
+        />
+    )
+    const m = machines.get(nameOf(node))
+
+    if (node.kind === 'relay') {
+        const r = node.relay
+        const live = r.links.filter((l) => l.state === 'live').length
+        const devices = r.links.map((l) => l.devices).filter((d): d is number => d != null)
+        const role = [
+            r.spare && t.role.spare,
+            r.standby === true && t.role.standby,
+            Array.isArray(r.standby) && r.standby.length > 0 && t.role.standbyIn(r.standby.join(', ')),
+            r.standing_in_for && t.role.standsIn(r.standing_in_for),
+            r.cdn_only && t.role.cdnOnly,
+            !!r.off?.length && t.role.off(r.off.join(', ')),
+            r.via.length > 0 && t.role.through(r.via.join(', '), r.via_link),
+        ].filter((x): x is string => !!x)
+        const figure = figureOf(node, topology, machines)
+        return {
+            status: r.burnt
+                ? {tone: 'bad', text: t.status.burnt}
+                : m?.down
+                  ? {tone: 'bad', text: t.status.down}
+                  : !r.facts
+                    ? {text: t.status.waiting}
+                    : r.burnt_for?.length
+                      ? {tone: 'warn', text: t.status.burntFor(r.burnt_for.join(', '))}
+                      : r.links.length
+                        ? {tone: figure?.tone, text: t.status.relayLive(live, r.links.length)}
+                        : {text: t.status.noGroups},
+            figs: [
+                msFig(t.figs.fastestLeg, fastest(r.links)),
+                {label: t.figs.devices, value: devices.length ? devices.reduce((a, b) => a + b, 0) : null},
+                certFig(m?.cert_days),
+                {label: t.figs.release, value: m?.release},
+            ],
+            sections: keep(
+                r.links.length > 0 && {
+                    title: t.sections.carries,
+                    count: r.links.length,
+                    body: (
+                        <div className='k-rows'>
+                            {r.links.map((l) => {
+                                const servers = topology.servers.filter((s) => s.group === l.group).length
+                                return row({
+                                    id: `group:${l.group}`,
+                                    icon: Network,
+                                    title: l.group,
+                                    meta: [l.devices != null && t.devices(l.devices), t.servers(servers)]
+                                        .filter(Boolean)
+                                        .join(' · '),
+                                    end: <LinkEnd link={l} />,
+                                })
+                            })}
+                        </div>
+                    ),
+                },
+                (r.entry_host || !!r.entries?.length) && {
+                    title: t.sections.entry,
+                    body: (
+                        <div className='tp-sec__body'>
+                            {r.entry_host && <Code value={r.entry_host} />}
+                            {!!r.entries?.length && <span className='k-t-meta'>{r.entries.join(' · ')}</span>}
+                        </div>
+                    ),
+                },
+                role.length > 0 && {
+                    title: t.sections.role,
+                    body: (
+                        <div className='tp-sec__body'>
+                            {role.map((line) => (
+                                <span
+                                    key={line}
+                                    className='k-dim'
+                                >
+                                    {line}
+                                </span>
+                            ))}
+                        </div>
+                    ),
+                },
+                watchedBy(node.watchedBy),
+            ),
+            foot: open(r.name),
+        }
+    }
+
+    if (node.kind === 'server') {
+        const s = node.server
+        const ups = Object.entries(s.upstreams ?? {})
+        const up = ups.filter(([, u]) => u.alive).length
+        const delays = ups.flatMap(([, u]) => (u.alive && u.delay_ms != null ? [u.delay_ms] : []))
+        const carriers = topology.relays.flatMap((r) =>
+            r.links.filter((l) => l.group === s.group).map((link) => ({relay: r, link})),
+        )
+        const risk = s.exit_score?.risk
+        return {
+            status: s.burnt
+                ? {tone: 'bad', text: t.status.burnt}
+                : m?.down
+                  ? {tone: 'bad', text: t.status.down}
+                  : !s.facts
+                    ? {text: t.status.waiting}
+                    : ups.length
+                      ? {tone: ratioTone(up, ups.length), text: t.status.upstreamsUp(up, ups.length)}
+                      : {text: t.status.noUpstreams},
+            figs: [
+                msFig(t.figs.fastestUpstream, delays.length ? Math.min(...delays) : null),
+                {label: t.figs.relays, value: carriers.length},
+                certFig(m?.cert_days),
+                {
+                    label: t.figs.exitRisk,
+                    value: risk,
+                    unit: t.units.of100,
+                    tone: risk == null ? undefined : risk > 50 ? 'bad' : risk > 25 ? 'warn' : undefined,
+                    tip: s.exit_score && <span className='whitespace-pre-line'>{scoreTitle(s.exit_score)}</span>,
+                },
+            ],
+            sections: keep(
+                ups.length > 0 && {
+                    title: t.sections.upstreams,
+                    count: ups.length,
+                    body: (
+                        <div className='k-rows'>
+                            {ups.map(([tag, u]) =>
+                                row({
+                                    id: `upstream:${s.name}/${tag}`,
+                                    icon: Waypoints,
+                                    title: tag,
+                                    end: !u.alive ? (
+                                        <StatusText
+                                            tone='bad'
+                                            icon
+                                        >
+                                            {t.down}
+                                        </StatusText>
+                                    ) : u.delay_ms != null ? (
+                                        <Ms ms={u.delay_ms} />
+                                    ) : null,
+                                }),
+                            )}
+                        </div>
+                    ),
+                },
+                carriers.length > 0 && {
+                    title: t.sections.carriedBy,
+                    count: carriers.length,
+                    body: (
+                        <div className='k-rows'>
+                            {carriers.map(({relay, link}) =>
+                                row({
+                                    id: `relay:${relay.name}`,
+                                    icon: RadioTower,
+                                    title: relay.name,
+                                    end: (
+                                        <LinkEnd
+                                            link={link}
+                                            server={s.name}
+                                        />
+                                    ),
+                                }),
+                            )}
+                        </div>
+                    ),
+                },
+                (s.domain || !!s.serves?.length || s.exit) && {
+                    title: t.sections.serves,
+                    body: (
+                        <div className='tp-sec__body'>
+                            <dl className='k-kv'>
+                                {s.domain && (
+                                    <>
+                                        <dt>{t.rows.address}</dt>
+                                        <dd>
+                                            <Code value={t.port(s.domain, s.port)} />
+                                        </dd>
+                                    </>
+                                )}
+                                {!!s.serves?.length && (
+                                    <>
+                                        <dt>{t.rows.paths}</dt>
+                                        <dd className='k-dim text-[13px]'>{s.serves.join(' · ')}</dd>
+                                    </>
+                                )}
+                                {s.exit && (
+                                    <>
+                                        <dt>{t.rows.exit}</dt>
+                                        <dd>
+                                            <Code value={s.exit} />
+                                            {s.exit_score && listing(s.exit_score) && (
+                                                <span className='k-t-meta block'>{listing(s.exit_score)}</span>
+                                            )}
+                                        </dd>
+                                    </>
+                                )}
+                            </dl>
+                        </div>
+                    ),
+                },
+                watchedBy(node.watchedBy),
+            ),
+            foot: open(s.name),
+        }
+    }
+
+    if (node.kind === 'group') {
+        const carriers = topology.relays.flatMap((r) =>
+            r.links.filter((l) => l.group === node.name).map((link) => ({relay: r, link})),
+        )
+        const live = carriers.filter((c) => c.link.state === 'live').length
+        const servers = topology.servers.filter((s) => s.group === node.name)
+        const isDown = (s: Schemas['ServerNode']) => s.burnt || !!machines.get(s.name)?.down
+        const down = servers.filter(isDown).length
+        const devices = carriers.map((c) => c.link.devices).filter((d): d is number => d != null)
+        const figure = figureOf(node, topology, machines)
+        return {
+            status: down
+                ? {tone: down === servers.length ? 'bad' : 'warn', text: t.status.serversDown(down, servers.length)}
+                : figure?.tone
+                  ? {tone: figure.tone, text: t.status.noRelayLive}
+                  : carriers.length
+                    ? {tone: ratioTone(live, carriers.length), text: t.status.relaysLive(live, carriers.length)}
+                    : {text: t.status.noRelays},
+            figs: [
+                {
+                    label: t.figs.serversUp,
+                    value: servers.length ? `${servers.length - down}/${servers.length}` : null,
+                    tone: servers.length ? ratioTone(servers.length - down, servers.length) : undefined,
+                },
+                {
+                    label: t.figs.relaysLive,
+                    value: carriers.length ? `${live}/${carriers.length}` : null,
+                    tone: carriers.length ? ratioTone(live, carriers.length) : undefined,
+                },
+                // Every relay lists the same devices for a group: the longest list is the group's.
+                {label: t.figs.devices, value: devices.length ? Math.max(...devices) : null},
+                msFig(t.figs.fastestLeg, fastest(carriers.map((c) => c.link))),
+            ],
+            sections: keep(
+                servers.length > 0 && {
+                    title: t.sections.servers,
+                    count: servers.length,
+                    body: (
+                        <div className='k-rows'>
+                            {servers.map((s) => {
+                                const sm = machines.get(s.name)
+                                const fig = figureOf(
+                                    {id: `server:${s.name}`, kind: 'server', server: s, watchedBy: []},
+                                    topology,
+                                    machines,
+                                )
+                                return row({
+                                    id: `server:${s.name}`,
+                                    icon: Server,
+                                    title: s.name,
+                                    meta:
+                                        isDown(s) && sm?.services != null && sm.running != null
+                                            ? t.rows.running(sm.running, sm.services)
+                                            : undefined,
+                                    end: fig?.tone ? (
+                                        <StatusText
+                                            tone={fig.tone}
+                                            icon
+                                        >
+                                            {fig.text}
+                                        </StatusText>
+                                    ) : (
+                                        fig?.text
+                                    ),
+                                })
+                            })}
+                        </div>
+                    ),
+                },
+                carriers.length > 0 && {
+                    title: t.sections.relays,
+                    count: carriers.length,
+                    body: (
+                        <div className='k-rows'>
+                            {carriers.map(({relay, link}) =>
+                                row({
+                                    id: `relay:${relay.name}`,
+                                    icon: RadioTower,
+                                    title: relay.name,
+                                    end: <LinkEnd link={link} />,
+                                }),
+                            )}
+                        </div>
+                    ),
+                },
+            ),
+            foot: topology.groups.length > 1 && ctx.group !== node.name && (
+                <Button
+                    variant='secondary'
+                    onClick={() => ctx.onGroup(node.name)}
+                >
+                    {t.showOnly(node.name)}
+                </Button>
+            ),
+        }
+    }
+
+    if (node.kind === 'canary') {
+        const readings = Object.entries(m?.readings ?? {})
+        const paths = readings.flatMap(([, r]) => Object.values(r.paths ?? {}))
+        const through = paths.filter(Boolean).length
+        const blocked = readings.filter(([, r]) => blocks(r))
+        const first = blocked[0]
+        const firstTarget = first?.[0].split('@')[0]
+        const cause = blocked.find(([, r]) => r.blocked_by)?.[1]
+        return {
+            status:
+                m?.internet === false
+                    ? {tone: 'bad', text: t.status.offline}
+                    : firstTarget
+                      ? {tone: 'bad', text: t.status.sees(firstTarget)}
+                      : readings.length
+                        ? {text: t.status.clear}
+                        : {text: t.status.notRead},
+            figs: [
+                {
+                    label: t.figs.pathsThrough,
+                    value: paths.length ? `${through}/${paths.length}` : null,
+                    tone: paths.length ? ratioTone(through, paths.length) : undefined,
+                },
+                {label: t.figs.watches, value: node.watches.length},
+                agoFig(t.figs.reading, m?.reading_at),
+                msFig(t.figs.ownNetwork, m?.direct_ms),
+            ],
+            sections: keep(
+                readings.length > 0 && {
+                    title: t.sections.reaches,
+                    count: readings.length,
+                    body: (
+                        <div className='k-rows'>
+                            {readings.map(([key, r]) => {
+                                const [target = key] = key.split('@')
+                                const isRelay = topology.relays.some((x) => x.name === target)
+                                const failing = Object.entries(r.paths ?? {})
+                                    .filter(([, ok]) => !ok)
+                                    .map(([p]) => p)
+                                const bad = [...failing, ...(r.blocked_by ? [r.blocked_by] : [])]
+                                return row({
+                                    id: `${isRelay ? 'relay' : 'server'}:${target}`,
+                                    icon: isRelay ? RadioTower : Server,
+                                    title: key.replace('@', ' · '),
+                                    meta: <Latencies reading={r} />,
+                                    end: bad.length ? (
+                                        <StatusText
+                                            tone='bad'
+                                            icon
+                                        >
+                                            {bad.join(' · ')}
+                                        </StatusText>
+                                    ) : undefined,
+                                })
+                            })}
+                        </div>
+                    ),
+                },
+                cause?.blocked_by && {
+                    body: (
+                        <div className='tp-sec__body pt-0'>
+                            <p className='k-t-meta'>
+                                {t.blockedBy[cause.blocked_by]?.(firstTarget ?? '') ?? cause.blocked_by}{' '}
+                                {throughNames(cause) && t.stillThrough(throughNames(cause))}
+                            </p>
+                        </div>
+                    ),
+                },
+            ),
+            foot: open(node.name),
+        }
+    }
+
+    const u = node.upstream
+    return {
+        status: u.alive ? {text: t.status.upstreamUp(u.delay_ms)} : {tone: 'bad', text: t.status.upstreamDown},
+        figs: [msFig(t.figs.delay, u.alive ? u.delay_ms : null), {label: t.figs.server, value: node.server}],
+        sections: [],
+        foot: open(node.server),
+    }
+}
+
+/** The paths a reading got through, by name: "xhttp and hy2". */
+function throughNames(r: Schemas['Reading']): string {
+    const names = Object.entries(r.paths ?? {})
+        .filter(([, ok]) => ok)
+        .map(([p]) => p)
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+}
+
+/** What a reading got through, each with its latency: amber past the slow line, which says so in its tip. */
+function Latencies({reading}: {reading: Schemas['Reading']}) {
+    const slow = useSlowMs()
+    const parts = Object.entries(reading.paths ?? {})
+        .filter(([, ok]) => ok)
+        .map(([p]) => [p, reading.latency_ms?.[p]] as const)
+    if (!parts.length) return null
+    return (
+        <>
+            {parts.map(([p, ms], i) => (
+                <span key={p}>
+                    {i > 0 && ' · '}
+                    {ms == null ? (
+                        p
+                    ) : ms > slow ? (
+                        <Tip
+                            content={en.kit.slow(Math.round(ms), slow)}
+                            className='k-status--warn'
+                        >
+                            {p} {t.ms(Math.round(ms))}
+                        </Tip>
+                    ) : (
+                        `${p} ${t.ms(Math.round(ms))}`
+                    )}
+                </span>
+            ))}
+        </>
+    )
+}
+
+type ExitScore = Schemas['ExitScore']
+
+/** What the exit is listed as, when its score says. */
+function listing(score: ExitScore): string | null {
+    const known = (['proxy', 'vpn', 'hosting'] as const).filter((k) => typeof score[k] === 'boolean')
+    if (!known.length) return null
+    const listed = known.filter((k) => score[k]).map((k) => t.flags[k])
+    return listed.length ? t.listed(listed.join(', ')) : t.unlisted
+}
+
+/** The score's tooltip: where it comes from, its risk, the network's type, and what the exit is listed as. */
+export function scoreTitle(score: ExitScore): string {
+    return [t.scoreHint, score.risk != null && t.risk(score.risk), score.type && t.network(score.type), listing(score)]
+        .filter(Boolean)
+        .join('\n')
+}

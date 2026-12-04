@@ -11,6 +11,8 @@
 @import '../shared/ui/kit.css' layer(kit);
 @import '../features/overview/overview.css' layer(kit);
 @import '../features/machines/machines.css' layer(kit);
+@import '../features/topology/topology.css' layer(kit);
+@import '../features/checks/checks.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);
 
 @theme inline {
@@ -111,17 +113,10 @@
     }
 }
 
-/* The topology on the kit's surfaces, in both themes. */
+/* The topology draws its own pills, lines and controls (features/topology/topology.css): xyflow keeps only its pane. */
 @layer xyflow {
     .react-flow {
         --xy-background-color: transparent;
-        --xy-edge-stroke: var(--mz-border-strong);
-        --xy-controls-button-background-color: var(--mz-elevated);
-        --xy-controls-button-background-color-hover: var(--mz-surface);
-        --xy-controls-button-color: var(--mz-text);
-        --xy-controls-button-border-color: var(--mz-border);
-        --xy-minimap-background-color: var(--mz-surface);
-        --xy-attribution-background-color: transparent;
     }
 }
 

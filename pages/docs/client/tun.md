@@ -29,7 +29,8 @@ sudo morzer config unset installation.profile     # back to the proxy port alone
   own connections and the LAN out then. `sudo morzer doctor` checks they are
   in place, IPv6's too.
 - Networks the machine is directly on, such as its LAN, stay reachable
-  directly.
+  directly. A service the router forwards to this machine answers the
+  internet with [`inbound_ports`](#a-service-the-router-forwards).
 - The subscription and the dotdash server must be reachable over the
   machine's main interface, as they normally are. With no link that
   answers, as on a first start, the subscription's fetch alone goes
@@ -56,6 +57,10 @@ nftables package):
 ```sh
 for p in 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
 sudo nft delete table inet dotdash
+# and with inbound_ports set
+for p in 8994 8995; do sudo ip rule del pref $p; done
+sudo ip route flush table 9005
+sudo nft delete table ip dotdash_inbound
 ```
 
 Remove dotdash-client only after leaving the profile, or run that after.
@@ -109,12 +114,89 @@ sudo systemctl enable dotdash-killswitch.service
 ```
 
 Xray's own connections get out seconds after Docker starts dotdash-client,
-once the kill switch adds the rule that lets them (pref 9000). Off the
+once the kill switch adds the rule that lets them (pref 9000), and so do
+[`inbound_ports`](#a-service-the-router-forwards)' replies: the unit adds
+none of their rules. Off the
 profile, the base files' service takes the unit's rules out at each boot;
 disable the unit before removing dotdash-client:
 
 ```sh
 sudo systemctl disable dotdash-killswitch.service
+```
+
+## A service the router forwards
+
+A service on this machine that the router forwards from the internet, such
+as SSH, gets no answer under `tun` to a peer off the machine's networks: the
+kill switch sends the replies into TUN, where they go nowhere. The LAN's own
+connections are answered as before. `inbound_ports` lists the local TCP
+ports whose connections are answered the way they came:
+
+```sh
+sudo morzer config set inbound_ports="22 443"
+sudo morzer config unset inbound_ports     # none again
+```
+
+Ports go by spaces or commas, from 1 to 65535; anything else fails the
+change. They are the ports the service listens on here, not the router's: a
+router that forwards its port 2222 to this machine's 22 takes `22`.
+
+- **Replies alone.** A connection that comes in on the interface of the
+  machine's default route, to a listed port of the machine itself, is marked
+  as it opens, and its replies leave by that interface, around TUN. Nothing
+  else does: not a connection this machine opens, from that port or any
+  other, whatever the user or program, nor one in through TUN, a container's
+  bridge or loopback. It opens no port, adds no firewall rule that accepts
+  anything, and leaves the router's forwarding to you.
+- **Taking a port off the list**, or unsetting it, stops its open
+  connections' replies too.
+- **One uplink, IPv4, TCP.** One default route, on the interface the router
+  is on, and a router that forwards to the machine's own address, as a home
+  router's port forwarding does. Not covered: UDP, IPv6, several default
+  routes, and ports Docker publishes for a container, whose connections go
+  to the container's address rather than the machine's.
+- **With no default route**, the replies are unreachable, never sent
+  another way.
+
+### rp_filter
+
+A strict `rp_filter` on that interface (`1`, the greater of
+`net.ipv4.conf.all.rp_filter` and the interface's) drops a connection from
+off the machine's networks before it is marked, as the way back it finds is
+TUN. `doctor` fails then, and names the fix: `src_valid_mark=1` has the check
+look with the connection's mark, and keeps it strict; `rp_filter=2` makes it
+loose. `eth0` below stands for the interface of the default route
+(`ip route show default`).
+
+While Xray is down, after a crash or on its restart for a new subscription,
+a reply finds no route before it can be marked, and a loose `rp_filter`
+drops the connection too. Two settings keep the replies going then, open
+connections' and new ones': `tcp_fwmark_accept`, so the service's socket
+takes the mark from the connection's first packet, and `src_valid_mark`
+where `rp_filter` is on. Without them, the replies stop with everything else
+until Xray is back. `tcp_fwmark_accept` hands any connection its first
+packet's mark; nothing but this marks packets coming in, unless your own
+firewall does.
+
+```sh
+printf '%s\n' net.ipv4.tcp_fwmark_accept=1 net.ipv4.conf.eth0.src_valid_mark=1 \
+  | sudo tee /etc/sysctl.d/90-dotdash-inbound.conf
+sudo sysctl --system
+```
+
+### Checking it
+
+Connect from off the machine's networks, such as a phone off Wi-Fi, to the
+router's address and forwarded port: `nc 203.0.113.7 2222` shows the SSH
+server's banner. From the LAN, a connection to the router's own address may
+be answered by the router itself (hairpin NAT), and proves nothing.
+`sudo morzer doctor` checks the rules and the `rp_filter`, and names the
+settings Xray's restarts need. On the machine:
+
+```sh
+ip rule show pref 8994          # fwmark 0x10000000/0x10000000 lookup 9005
+ip route show table 9005        # the default route's interface's routes, never Meta's
+sudo docker exec $(sudo docker ps -qf name=killswitch) nft list table ip dotdash_inbound
 ```
 
 ## A gateway for the LAN

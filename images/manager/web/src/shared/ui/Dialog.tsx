@@ -24,6 +24,8 @@ type FrameProps<T extends string> = Open & {
     footer?: ReactNode
     /** The foot's muted line at its start: "Goes to the draft until Publish". */
     note?: ReactNode
+    /** The note's icon, Info by default: a file's for a download's name and size. */
+    noteIcon?: LucideIcon
     /** Makes body and foot one form: Enter submits it. */
     onSubmit?: (e: FormEvent<HTMLFormElement>) => void
     /** Side tabs, for a kind with many fields: the body shows the tab the caller picks. */
@@ -45,6 +47,7 @@ export function DialogFrame<T extends string>({
     children,
     footer,
     note,
+    noteIcon: NoteIcon = Info,
     onSubmit,
     tabs,
     className,
@@ -68,7 +71,7 @@ export function DialogFrame<T extends string>({
         <div className='k-dialog__foot'>
             {note && (
                 <span className='k-dialog__note'>
-                    <Info className='k-icon k-icon--sm' />
+                    <NoteIcon className='k-icon k-icon--sm' />
                     {note}
                 </span>
             )}
@@ -129,6 +132,12 @@ type ConfirmProps = Open & {
     /** A removal: the confirming button in red. */
     danger?: boolean
     onConfirm: () => void
+    /** sm by default; md when it lists what happens (Publish's machines). */
+    size?: 'sm' | 'md'
+    /** Under the description: the names it acts on, what follows. */
+    children?: ReactNode
+    /** The foot's muted line at its start, its icon included: "Asks you to confirm it is you". */
+    note?: ReactNode
 }
 
 /**
@@ -145,6 +154,9 @@ export function ConfirmDialog({
     icon: Icon,
     danger,
     onConfirm,
+    size = 'sm',
+    children,
+    note,
 }: ConfirmProps) {
     return (
         <Dialog
@@ -155,7 +167,7 @@ export function ConfirmDialog({
             <DialogContent
                 role='alertdialog'
                 showCloseButton={false}
-                className='k-dialog k-dialog--sm'
+                className={cn('k-dialog', `k-dialog--${size}`)}
                 onInteractOutside={(e) => e.preventDefault()}
             >
                 <div className='k-dialog__head'>
@@ -164,11 +176,13 @@ export function ConfirmDialog({
                         <DialogDescription className='k-dialog__desc'>{description}</DialogDescription>
                     </div>
                 </div>
-                <div className='k-dialog__foot mt-4'>
+                {children && <div className='k-dialog__body'>{children}</div>}
+                <div className={cn('k-dialog__foot', !children && 'mt-4')}>
+                    {note && <span className='k-dialog__note'>{note}</span>}
                     <DialogClose asChild>
                         <Button
                             variant='ghost'
-                            className='ml-auto'
+                            className={note ? undefined : 'ml-auto'}
                         >
                             {en.common.cancel}
                         </Button>

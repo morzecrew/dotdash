@@ -1058,6 +1058,13 @@
 .k-legend__line--dash {
     background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
 }
+/* Legend: a problem's count in 600; violet for the one accent a healthy view may show */
+.k-legend b {
+    font-weight: 600;
+}
+.k-legend__item--primary {
+    color: var(--mz-primary-text);
+}
 
 /* ---------- 15 · Segmented control, tabs, side tabs ---------- */
 .k-seg {
@@ -1948,6 +1955,57 @@
 .k-issue__fix strong {
     color: var(--mz-text);
     font-weight: 500;
+}
+/* IssueRow: the title with its meta, evidence on one line while the fix is folded, the How to fix toggle */
+.k-issue__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+}
+.k-issue__head .k-issue__title {
+    font-size: 14px;
+    line-height: 20px;
+}
+.k-issue__meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--mz-text-muted);
+}
+.k-issue__evidence--line {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.k-issue.is-open .k-issue__evidence--line {
+    white-space: normal;
+}
+.k-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 6px 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mz-text-dim);
+    cursor: pointer;
+}
+.k-toggle:hover {
+    background: var(--k-hover);
+    color: var(--mz-text);
+}
+.k-toggle .k-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--mz-text-muted);
+}
+.k-toggle--lead {
+    margin-left: -8px;
 }
 .k-mlink {
     display: inline-flex;

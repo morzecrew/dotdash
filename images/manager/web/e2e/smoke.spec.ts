@@ -78,24 +78,26 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         // A group and a device, to the draft; their links wait for Publish.
         await page.getByRole('link', {name: 'Devices'}).click()
         await page.getByRole('button', {name: 'Add group'}).first().click()
-        await page.getByLabel('Group name').fill('a')
-        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('dialog').getByLabel('Name', {exact: true}).fill('a')
+        await page.getByRole('button', {name: 'Add to draft'}).click()
         await page.getByRole('button', {name: 'Add device'}).click()
         await page.getByLabel('Name', {exact: true}).fill('phone')
-        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('button', {name: 'Add to draft'}).click()
         const phone = page.getByRole('row', {name: /phone/})
         await expect(phone.getByText('Added')).toBeVisible()
         await phone.getByRole('button', {name: 'Actions for phone'}).click()
         await page.getByRole('menuitem', {name: 'Links…'}).click()
-        // A toast, which Radix also reads out in a hidden live region: two matches, one seen.
-        await expect(page.getByText('phone@a is not live yet').first()).toBeVisible()
+        await expect(
+            page.getByRole('dialog', {name: 'Links for phone'}).getByText('phone@a is not live yet'),
+        ).toBeVisible()
+        await page.keyboard.press('Escape')
 
         // A second group, under Groups, and phone moved there from the selection's bar, which says what moving changes.
         await page.getByRole('tab', {name: /^Groups/}).click()
         await expect(page).toHaveURL(/tab=groups/)
         await page.getByRole('button', {name: 'Add group'}).click()
-        await page.getByLabel('Group name').fill('b')
-        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('dialog').getByLabel('Name', {exact: true}).fill('b')
+        await page.getByRole('button', {name: 'Add to draft'}).click()
         await expect(page.getByRole('region', {name: 'b', exact: true})).toBeVisible()
         await page.goBack()
         await page.getByRole('checkbox', {name: 'Select phone'}).check()
@@ -104,9 +106,9 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
             .getByRole('button', {name: 'Move to group…'})
             .click()
         const move = page.getByRole('dialog', {name: 'Move phone'})
-        await expect(move.getByText(/gets the new group’s links and a new subscription URL/)).toBeVisible()
+        await expect(move.getByText(/gets b’s links and a new subscription URL/)).toBeVisible()
         await move.getByRole('radio', {name: 'b', exact: true}).check()
-        await move.getByRole('button', {name: 'Move', exact: true}).click()
+        await move.getByRole('button', {name: 'Move to b'}).click()
         await expect(phone.getByRole('cell', {name: 'b', exact: true})).toBeVisible()
         await expect(page.getByRole('toolbar')).toBeHidden()
 
@@ -125,19 +127,20 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         // Another phone, in a: a device's name is free in its group alone.
         await page.getByRole('button', {name: 'Add device'}).click()
         await page.getByLabel('Name', {exact: true}).fill('phone')
-        await page.getByRole('button', {name: 'Add', exact: true}).click()
+        await page.getByRole('button', {name: 'Add to draft'}).click()
         const phoneInA = page
             .getByRole('row', {name: /phone/})
             .filter({has: page.getByRole('cell', {name: 'a', exact: true})})
         await expect(phoneInA).toBeVisible()
 
-        // Renamed in its row: the name is checked as it is typed, and Enter saves it.
+        // Renamed in its dialog: the name is checked as it is typed, and Enter saves it.
         await phoneInA.getByRole('button', {name: 'Actions for phone'}).click()
         await page.getByRole('menuitem', {name: 'Rename'}).click()
-        const newName = page.getByLabel('New name for phone')
+        const rename = page.getByRole('dialog', {name: 'Rename phone'})
+        const newName = rename.getByLabel('New name')
         await newName.fill('relay-tab')
-        await expect(page.getByText('relay- and canary- are kept for machines')).toBeVisible()
-        await expect(page.getByRole('button', {name: 'Save the name'})).toBeDisabled()
+        await expect(rename.getByText('relay- and canary- are kept for machines')).toBeVisible()
+        await expect(rename.getByRole('button', {name: 'Rename'})).toBeDisabled()
         await newName.fill('tablet')
         await expect(page.getByText('Free in a · another group may use the same name')).toBeVisible()
         await newName.press('Enter')
@@ -148,7 +151,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('link', {name: 'Apply'}).click()
         await expect(page.getByText('The draft differs from live')).toBeVisible()
         const before = page.getByRole('region', {name: 'Before Publish'})
-        await expect(before.getByText('Set them up first')).toBeVisible()
+        await expect(before.getByText('No bucket and authority yet')).toBeVisible()
         await expect(page.getByRole('button', {name: 'Publish'})).toBeDisabled()
         expect(refused).toEqual([])
     } finally {
@@ -192,7 +195,7 @@ test('settings: the slow line moves the latency tile, Update now asks first, the
         await page.getByRole('link', {name: 'Open Apply'}).click()
         await page.getByRole('button', {name: 'Publish'}).click()
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
-        await expect(page.getByText(/picked up/).first()).toBeVisible()
+        await expect(page.getByText(/within (its|their) sync interval/).first()).toBeVisible()
 
         // 120 ms everywhere: under the default 300 ms line the latency tile is quiet.
         await page.route('**/api/history/fleet*', (route) => route.fulfill({json: fleetAt(120)}))
@@ -324,6 +327,72 @@ test('a machine page: the Release tile through an update, and a history card’s
         await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeHidden()
         await page.keyboard.press('Escape')
         await expect(detail).toBeHidden()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})
+
+test('checks: a fail stays, a warning is set aside for a while, and diagnostics shows its pseudonyms', async ({
+    page,
+}) => {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        // The seeded network fails no check: one is made to fail, and another unknown, on its way to the page (the list
+        // and the dismissals alike). From the start: the shell's nav count asks for the checks before the page does,
+        // and that answer is kept.
+        await page.route(/\/api\/checks(\/[^/]+\/dismiss)?$/, async (route) => {
+            const response = await route.fetch()
+            const checks = (await response.json()) as {key: string; state: string}[]
+            const state: Record<string, string> = {rows: 'fail', alerts: 'unknown'}
+            await route.fulfill({response, json: checks.map((c) => (state[c.key] ? {...c, state: state[c.key]} : c))})
+        })
+        await setUp(page, service)
+        await page.getByRole('link', {name: /^Checks/}).click()
+        const attention = page.getByRole('tabpanel', {name: 'Needs attention'})
+        const fail = attention.getByRole('listitem').filter({hasText: "Every machine's row verifies"})
+        await expect(fail.getByRole('img', {name: 'Failing'})).toBeVisible()
+        await expect(fail.getByText('Stays until it passes')).toBeVisible()
+        await expect(fail.getByRole('button', {name: /^Dismiss/})).toHaveCount(0)
+
+        // A warning (and an unknown) is dismissed until it changes, until the next release, or for a week.
+        const unknown = attention.getByRole('listitem').filter({hasText: 'Someone is told'})
+        await expect(unknown.getByRole('img', {name: 'Unknown'})).toBeVisible()
+        await expect(unknown.getByRole('button', {name: 'Dismiss Someone is told'})).toBeVisible()
+        await attention.getByRole('button', {name: 'Dismiss Sign-in has a way back'}).click()
+        const menu = page.getByRole('menu', {name: 'Dismiss Sign-in has a way back'})
+        await expect(menu.getByRole('menuitem')).toHaveText([
+            /^Until it changes/,
+            /^Until the next release/,
+            /^For a week/,
+        ])
+        await menu.getByRole('menuitem', {name: /^For a week/}).click()
+        await expect(page.getByText('Dismissed for a week', {exact: true})).toBeVisible()
+        await expect(attention.getByText('Sign-in has a way back')).toBeHidden()
+        await page.getByRole('tab', {name: /Dismissed/}).click()
+        const dismissed = page.getByRole('tabpanel', {name: 'Dismissed'})
+        await expect(dismissed.getByText(/^For a week, back on /)).toBeVisible()
+        await dismissed.getByRole('button', {name: 'Restore Sign-in has a way back'}).click()
+        await expect(dismissed.getByText('Nothing is set aside.')).toBeVisible()
+        await page.getByRole('tab', {name: /Needs attention/}).click()
+        await expect(attention.getByText('Sign-in has a way back')).toBeVisible()
+
+        // Diagnostics: which pseudonym stands for which machine, before the report is saved.
+        await page.getByRole('button', {name: 'Diagnostics'}).click()
+        const names = page
+            .getByRole('dialog', {name: 'Diagnostics'})
+            .getByRole('region', {name: 'Names go by pseudonym'})
+        for (const [real, pseudonym] of [
+            ['a1', 'server-1'],
+            ['r2', 'relay-2'],
+            ['c1', 'canary-1'],
+            ['a', 'group-1'],
+        ])
+            await expect(names.getByRole('row', {name: `${real} ${pseudonym}`, exact: true})).toBeVisible()
+        await expect(page.getByRole('dialog', {name: 'Diagnostics'}).locator('pre')).toContainText('relay-2')
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

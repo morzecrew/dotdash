@@ -3,7 +3,17 @@
 # killswitch service's rules are in place, IPv6's too where the host has it,
 # and its nft table, which sends DNS into TUN, so nothing goes around dotdash
 # while Xray restarts (killswitch/killswitch.sh). The table is read through
-# the service's own nft, which the host may lack.
+# the service's own nft, which the host may lack. With inbound_ports, its
+# rules and table too, and an rp_filter that lets its connections in.
+
+# inbound_ports is ports alone, checked first, so a wrong one fails
+# `config set` under any profile.
+ports=$(printf '%s' "${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}" | tr , ' ')
+for p in $ports; do
+  case $p in 0* | *[!0-9]* | ??????*) p=0 ;; esac
+  [ "$p" -ge 1 ] && [ "$p" -le 65535 ] \
+    || { echo "inbound_ports takes ports from 1 to 65535, by spaces or commas, not: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS}" >&2; exit 1; }
+done
 ip link show Meta >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
 fams=-4
 [ ! -e /proc/net/if_inet6 ] || fams="-4 -6"
@@ -15,4 +25,31 @@ for fam in $fams; do
 done
 docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table inet dotdash >/dev/null 2>&1 \
   || { echo "TUN is up, but the kill switch's DNS table is not (nft table inet dotdash): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
-echo "the kill switch is on: with Xray gone, nothing leaves around dotdash"
+# On each uplink, a strict rp_filter (1, the greater of all's and the
+# interface's) drops a SYN from off its networks, as the way back it finds is
+# TUN, unless src_valid_mark has it look with the connection's mark. While
+# Xray is down, a loose one drops it too, finding no way back at all, and a
+# reply finds no route without tcp_fwmark_accept (killswitch/killswitch.sh).
+# shellcheck disable=SC2086 # a list
+set -- $ports
+[ $# = 0 ] && { echo "the kill switch is on: with Xray gone, nothing leaves around dotdash"; exit 0; }
+for pref in 8994 8995; do
+  ip -4 rule show pref "$pref" | grep -q . \
+    || { echo "TUN is up, but inbound_ports' rules are not (no ip rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
+done
+docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table ip dotdash_inbound >/dev/null 2>&1 \
+  || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
+down=
+c=/proc/sys/net/ipv4/conf
+for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
+  rp=$(cat "$c/all/rp_filter" "$c/$dev/rp_filter" | sort -n | tail -1)
+  mark=$(cat "$c/all/src_valid_mark" "$c/$dev/src_valid_mark" | sort -n | tail -1)
+  if [ "$rp" = 1 ] && [ "$mark" = 0 ]; then
+    echo "rp_filter is strict on $dev, which drops a connection from off its networks before inbound_ports sees it:" \
+      "sudo sysctl -w net.ipv4.conf.$dev.src_valid_mark=1 (it stays strict), or net.ipv4.conf.$dev.rp_filter=2 (loose), kept in /etc/sysctl.d" >&2
+    exit 1
+  fi
+  [ "$rp" = 0 ] || [ "$mark" = 1 ] || down=" net.ipv4.conf.$dev.src_valid_mark=1"
+done
+[ "$(cat /proc/sys/net/ipv4/tcp_fwmark_accept)" = 1 ] || down=" net.ipv4.tcp_fwmark_accept=1${down:+ and}${down}"
+echo "the kill switch is on: with Xray gone, nothing leaves around dotdash; replies to TCP ports $* in on an uplink leave by it${down:+, while Xray is down too with}${down}"

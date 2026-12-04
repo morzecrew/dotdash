@@ -1,346 +1,362 @@
-import {
-    Button,
-    cn,
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-    InfoTip,
-    PageHeader,
-} from '@morze/ui'
+import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Link} from '@tanstack/react-router'
-import {ChevronDown, CircleHelp, CircleX, Download, FileText, TriangleAlert} from 'lucide-react'
-import {useId, useState} from 'react'
+import {Check as CheckIcon, ChevronDown, ChevronRight, Copy, Info, RotateCcw, ShieldCheck} from 'lucide-react'
+import {Fragment, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
-import {download} from '@/features/backups/BackupsSettings'
-
+import {machinesQuery} from '@/features/machines/api'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {Dot, STATUS_TEXT} from '@/shared/ui/status'
+import {Button} from '@/shared/ui/Button'
+import {Card} from '@/shared/ui/Card'
+import {EmptyState, Quiet} from '@/shared/ui/EmptyState'
+import {IssueRow, type IssueTone} from '@/shared/ui/IssueRow'
+import {MachineTag} from '@/shared/ui/MachineTag'
+import {MenuContent, MenuItem, MenuLabel} from '@/shared/ui/Menu'
+import {PageHeader} from '@/shared/ui/PageHeader'
+import {Tabs} from '@/shared/ui/Tabs'
+import {Tip} from '@/shared/ui/Tip'
+import {toast, ToastUndo} from '@/shared/ui/Toast'
 
-import {checksQuery, diagnosticsQuery, dismissCheck, restoreCheck, sortChecks, type Check, type Until} from './api'
+import {checksQuery, dismissCheck, restoreCheck, sortChecks, type Check, type Until} from './api'
+import {DiagnosticsDialog} from './DiagnosticsDialog'
 
 const t = en.checks
 const WEEK = 7 * 86400
+const AREAS = ['documents', 'recovery', 'machines', 'manager'] as const
+const UNTIL = ['change', 'release', 'week'] as const
+const TONE: Record<string, IssueTone> = {fail: 'bad', warning: 'warn', unknown: 'unknown'}
 
-const ICON = {
-    fail: {Icon: CircleX, className: STATUS_TEXT.bad},
-    warning: {Icon: TriangleAlert, className: STATUS_TEXT.warn},
-    unknown: {Icon: CircleHelp, className: 'text-(--mz-text-dim)'},
-} as const
+type Tab = 'attention' | 'dismissed' | 'passing'
 
-/** What wants looking at, worst first; what was set aside, to restore; and how many pass. */
+/** "11 December": a day a dismissal ends or began. */
+const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'long'})
+
+/**
+ * One line of what needs you, then the issues worst first, what is set aside, and what passes, in tabs; with nothing
+ * to look at and nothing set aside, a calm all-clear in their place.
+ */
 export function ChecksPage() {
     const checks = useSuspenseQuery(checksQuery).data
+    const kinds = new Map((useQuery(machinesQuery).data ?? []).map((m) => [m.name, m.kind]))
     const {issues, dismissed, passing} = sortChecks(checks)
     const qc = useQueryClient()
-    const done = {onSuccess: (data: Check[]) => qc.setQueryData(checksQuery.queryKey, data), onError: notifyError}
-    const dismiss = useMutation({mutationFn: (v: {key: string; until: Until}) => dismissCheck(v.key, v.until), ...done})
-    const restore = useMutation({mutationFn: restoreCheck, ...done})
-    const [showPassing, setShowPassing] = useState(false)
-    const [showDismissed, setShowDismissed] = useState(false)
-    const passingId = useId()
-    const dismissedId = useId()
-    const count = (state: Check['state']) => issues.filter((c) => c.state === state).length
+    const keep = (data: Check[]) => qc.setQueryData(checksQuery.queryKey, data)
+    const restore = useMutation({mutationFn: restoreCheck, onSuccess: keep, onError: notifyError})
+    const dismiss = useMutation({
+        mutationFn: (v: {check: Check; until: Until}) => dismissCheck(v.check.key, v.until),
+        onSuccess: (data, {check, until}) => {
+            keep(data)
+            const back = day(Date.now() / 1000 + WEEK)
+            toast({
+                title: t.dismissed[until],
+                description: until === 'week' ? t.comesBack.week(check.title, back) : t.comesBack[until](check.title),
+                icon: CheckIcon,
+                action: <ToastUndo onUndo={() => restore.mutate(check.key)} />,
+            })
+        },
+        onError: notifyError,
+    })
+    const [tab, setTab] = useState<Tab>('attention')
+    const newest = Math.max(0, ...checks.map((c) => c.at ?? 0))
+    const clear = !issues.length && !dismissed.length
+    const meta = (c: Check) => [t.areas[c.area], c.at != null && ago(c.at)].filter(Boolean).join(' · ')
+    const tags = (c: Check) =>
+        c.machines?.length
+            ? c.machines.map((name) => (
+                  <MachineTag
+                      key={name}
+                      name={name}
+                      kind={kinds.get(name)}
+                  />
+              ))
+            : undefined
+
     return (
-        <div className='flex max-w-5xl flex-col gap-4'>
+        <div className='ck-page'>
             <PageHeader
-                as='h1'
                 title={t.title}
-                description={t.description}
-                actions={<DiagnosticsButton />}
-            />
-            <div className='flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-(--mz-border) bg-(--mz-surface) px-4.5 py-3.5'>
-                {(['fail', 'warning', 'unknown'] as const).map((state, i) => (
-                    <span
-                        key={state}
-                        className='flex items-center gap-5'
-                    >
-                        {i > 0 && (
-                            <span
-                                aria-hidden
-                                className='h-5.5 w-px bg-(--mz-border)'
-                            />
+                status={
+                    <>
+                        {clear ? (
+                            t.allPassing(passing.length)
+                        ) : (
+                            <>
+                                {issues.length ? <b>{t.needYou(issues.length)}</b> : t.clear}
+                                <span className='k-sep'>·</span>
+                                {t.passing(passing.length)}
+                            </>
                         )}
-                        <span className='flex items-baseline gap-1.5'>
-                            <span
-                                className={cn(
-                                    'text-[22px] font-bold tabular-nums',
-                                    state === 'fail' && count(state) > 0 && STATUS_TEXT.bad,
-                                    state === 'warning' && count(state) > 0 && STATUS_TEXT.warn,
-                                )}
-                            >
-                                {count(state)}
-                            </span>
-                            <span className='text-(--mz-text-dim)'>{t.counts[state]}</span>
-                        </span>
-                    </span>
-                ))}
-                <span className='flex-1' />
-                {passing.length > 0 && (
-                    <Button
-                        variant='ghost'
-                        size='sm'
-                        aria-expanded={showPassing}
-                        aria-controls={passingId}
-                        onClick={() => setShowPassing((v) => !v)}
-                    >
-                        {t.passing(passing.length)}
-                        <ChevronDown className={cn('transition-transform', showPassing && 'rotate-180')} />
-                    </Button>
-                )}
-            </div>
-            {showPassing && (
-                <ul
-                    id={passingId}
-                    aria-label={t.passing(passing.length)}
-                    className='grid gap-x-4.5 gap-y-2 rounded-xl border border-(--mz-border) bg-(--mz-bg-2) px-4.5 py-3.5 text-sm text-(--mz-text-dim) sm:grid-cols-2 lg:grid-cols-3'
-                >
-                    {passing.map((c) => (
-                        <li
-                            key={c.key}
-                            className='flex min-w-0 items-center gap-2'
-                        >
-                            <Dot tone={c.state === 'pass' ? 'ok' : 'idle'} />
-                            <span className='truncate'>{c.title}</span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {issues.length ? (
-                <ul
-                    aria-label={t.title}
-                    className='flex flex-col divide-y divide-(--mz-border) rounded-xl border border-(--mz-border) bg-(--mz-surface)'
-                >
-                    {issues.map((c) => (
-                        <Issue
-                            key={c.key}
-                            check={c}
-                            busy={dismiss.isPending}
-                            onDismiss={(until) => dismiss.mutate({key: c.key, until})}
-                        />
-                    ))}
-                </ul>
+                        {newest > 0 && (
+                            <>
+                                <span className='k-sep'>·</span>
+                                {t.lastRound(ago(newest))}
+                            </>
+                        )}
+                    </>
+                }
+                actions={<DiagnosticsDialog />}
+            />
+            {clear ? (
+                <AllClear passing={passing} />
             ) : (
-                <p className='rounded-xl border border-(--mz-border) bg-(--mz-surface) p-8 text-center text-(--mz-text-dim)'>
-                    {t.clear}
-                </p>
-            )}
-            {dismissed.length > 0 && (
-                <div className='flex flex-col gap-2'>
-                    <Button
-                        variant='ghost'
-                        size='sm'
-                        className='self-start'
-                        aria-expanded={showDismissed}
-                        aria-controls={dismissedId}
-                        onClick={() => setShowDismissed((v) => !v)}
+                <>
+                    <Tabs
+                        className='ck-tabs'
+                        aria-label={t.title}
+                        value={tab}
+                        onChange={setTab}
+                        tabs={[
+                            {
+                                value: 'attention',
+                                label: t.tabs.attention,
+                                count: issues.length,
+                                warn: issues.some((c) => c.state !== 'unknown'),
+                            },
+                            {value: 'dismissed', label: t.tabs.dismissed, count: dismissed.length},
+                            {value: 'passing', label: t.tabs.passing, count: passing.length},
+                        ]}
+                    />
+                    <Card
+                        role='tabpanel'
+                        aria-label={t.tabs[tab]}
                     >
-                        {t.dismissed(dismissed.length)}
-                        <ChevronDown className={cn('transition-transform', showDismissed && 'rotate-180')} />
-                    </Button>
-                    {showDismissed && (
-                        <ul
-                            id={dismissedId}
-                            aria-label={t.dismissed(dismissed.length)}
-                            className='flex flex-col divide-y divide-(--mz-border) rounded-xl border border-(--mz-border) bg-(--mz-bg-2)'
-                        >
-                            {dismissed.map((c) => (
-                                <li
-                                    key={c.key}
-                                    className='flex flex-wrap items-center gap-x-3 gap-y-1 px-4.5 py-3'
-                                >
-                                    <span className='min-w-0 flex-1'>
-                                        <span className='font-medium'>{c.title}</span>{' '}
-                                        <span className='text-sm text-(--mz-text-dim)'>{how(c)}</span>
-                                    </span>
-                                    <Button
-                                        variant='secondary'
-                                        size='sm'
-                                        disabled={restore.isPending}
-                                        onClick={() => restore.mutate(c.key)}
-                                    >
-                                        {t.restore}
-                                    </Button>
-                                </li>
+                        {tab === 'attention' &&
+                            (issues.length ? (
+                                <ul className='k-rows'>
+                                    {issues.map((c) => (
+                                        <IssueRow
+                                            key={c.key}
+                                            tone={TONE[c.state] ?? 'unknown'}
+                                            toneLabel={t.tones[c.state] ?? c.state}
+                                            title={c.title}
+                                            meta={meta(c)}
+                                            evidence={c.said}
+                                            links={tags(c)}
+                                            fix={c.fix && <Fix text={c.fix} />}
+                                            actions={
+                                                c.state === 'fail' ? (
+                                                    <span className='ck-stays'>
+                                                        <Info className='k-icon' />
+                                                        {t.stays}
+                                                    </span>
+                                                ) : (
+                                                    <DismissMenu
+                                                        title={c.title}
+                                                        busy={dismiss.isPending}
+                                                        onDismiss={(until) => dismiss.mutate({check: c, until})}
+                                                    />
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            ) : (
+                                <ClearState />
                             ))}
-                        </ul>
-                    )}
-                </div>
+                        {tab === 'dismissed' &&
+                            (dismissed.length ? (
+                                <ul className='k-rows'>
+                                    {dismissed.map((c) => (
+                                        <IssueRow
+                                            key={c.key}
+                                            muted
+                                            tone={TONE[c.state] ?? 'unknown'}
+                                            toneLabel={t.dismissedTone(t.tones[c.state] ?? c.state)}
+                                            title={c.title}
+                                            meta={meta(c)}
+                                            evidence={c.said}
+                                            links={
+                                                <>
+                                                    {tags(c)}
+                                                    <Tip
+                                                        content={t.dismissedTip}
+                                                        className='k-issue__meta'
+                                                    >
+                                                        {how(c)}
+                                                    </Tip>
+                                                </>
+                                            }
+                                            actions={
+                                                <Button
+                                                    variant='ghost'
+                                                    size='sm'
+                                                    aria-label={t.restoreLabel(c.title)}
+                                                    disabled={restore.isPending}
+                                                    onClick={() => restore.mutate(c.key)}
+                                                >
+                                                    <RotateCcw className='k-icon k-icon--sm' />
+                                                    {t.restore}
+                                                </Button>
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            ) : (
+                                <Quiet>{t.noneDismissed}</Quiet>
+                            ))}
+                        {tab === 'passing' && <PassingList checks={passing} />}
+                    </Card>
+                </>
             )}
         </div>
     )
 }
 
+/** How long a check is set aside: "For a week, back on 11 December", "Until the next release · set aside on 2 December". */
 function how(c: Check): string {
     const d = c.dismissed
     if (!d) return ''
-    if (d.until !== 'week') return t.dismissedHow[d.until]
-    const back = new Date((d.at + WEEK) * 1000).toLocaleDateString(undefined, {day: 'numeric', month: 'long'})
-    return t.dismissedHow.week(back)
+    return d.until === 'week' ? t.dismissedHow.week(day(d.at + WEEK)) : t.dismissedHow[d.until](day(d.at))
 }
 
-/** One failing, warning or unknown check: what it found, the machines it names, how to fix it, and Dismiss. */
-function Issue({check: c, busy, onDismiss}: {check: Check; busy: boolean; onDismiss: (until: Until) => void}) {
-    const {Icon, className} = ICON[c.state as keyof typeof ICON]
+/** One ghost button and a menu of how long: a dismissal is always a choice of when it comes back. */
+function DismissMenu({title, busy, onDismiss}: {title: string; busy: boolean; onDismiss: (until: Until) => void}) {
+    // The day a week from now, as the menu opens.
+    const [back, setBack] = useState('')
     return (
-        <li className='flex gap-3.5 px-4.5 py-4'>
-            <Icon
-                role='img'
-                aria-label={t.counts[c.state as keyof typeof ICON]}
-                className={cn('mt-0.5 size-5 shrink-0', className)}
-            />
-            <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                <div className='flex flex-wrap items-baseline gap-x-2.5 gap-y-1'>
-                    <h2 className='text-[15px] font-semibold'>{c.title}</h2>
-                    <span className='text-xs text-(--mz-text-muted)'>
-                        {t.areas[c.area]}
-                        {c.at != null && ` · ${ago(c.at)}`}
-                    </span>
-                </div>
-                <p className='text-sm text-(--mz-text-dim)'>{c.said}</p>
-                {(!!c.machines?.length || c.fix) && (
-                    <div className='flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-sm'>
-                        {c.machines?.map((name) => (
-                            <Link
-                                key={name}
-                                to='/machines/$name'
-                                params={{name}}
-                                className='text-(--mz-primary-text) hover:underline'
-                            >
-                                {name}
-                            </Link>
-                        ))}
-                        {c.fix && (
-                            <details className='text-(--mz-text-dim)'>
-                                <summary className='cursor-pointer text-(--mz-primary-text)'>{t.howToFix}</summary>
-                                <p className='mt-1.5 text-(--mz-text)'>{c.fix}</p>
-                            </details>
-                        )}
-                    </div>
-                )}
-            </div>
-            <div className='shrink-0 self-start'>
-                {c.state === 'fail' ? (
-                    <InfoTip
-                        size='sm'
-                        about={c.title}
-                    >
-                        {t.failStays}
-                    </InfoTip>
-                ) : (
-                    <DismissButton
-                        title={c.title}
-                        busy={busy}
-                        onDismiss={onDismiss}
-                    />
-                )}
-            </div>
-        </li>
-    )
-}
-
-/** Dismiss until it changes, or a menu of the other two. */
-function DismissButton({title, busy, onDismiss}: {title: string; busy: boolean; onDismiss: (until: Until) => void}) {
-    return (
-        <div className='flex overflow-hidden rounded-lg border border-(--mz-border-strong)'>
-            <Button
-                variant='ghost'
-                size='sm'
-                className='rounded-none'
-                disabled={busy}
-                title={t.untilHint.change}
-                onClick={() => onDismiss('change')}
-            >
-                {t.dismiss}
-            </Button>
-            <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        className='rounded-none border-l border-(--mz-border-strong)'
-                        disabled={busy}
-                        aria-label={t.dismissMore(title)}
-                    >
-                        <ChevronDown />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    align='end'
-                    className='w-64'
+        <DropdownMenu
+            modal={false}
+            onOpenChange={(open) => open && setBack(day(Date.now() / 1000 + WEEK))}
+        >
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant='ghost'
+                    size='sm'
+                    aria-label={t.dismissMenu(title)}
+                    disabled={busy}
                 >
-                    {(['change', 'release', 'week'] as const).map((until) => (
-                        <DropdownMenuItem
-                            key={until}
-                            onSelect={() => onDismiss(until)}
-                            className='flex-col items-start gap-0.5'
-                        >
-                            <span className='text-sm font-medium'>{t.until[until]}</span>
-                            <span className='text-xs text-(--mz-text-dim)'>{t.untilHint[until]}</span>
-                        </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
+                    {t.dismiss}
+                    <ChevronDown className='k-icon k-icon--sm' />
+                </Button>
+            </DropdownMenuTrigger>
+            <MenuContent
+                className='w-66'
+                aria-label={t.dismissMenu(title)}
+            >
+                <MenuLabel>{t.setAside}</MenuLabel>
+                {UNTIL.map((until) => (
+                    <MenuItem
+                        key={until}
+                        desc={until === 'week' ? t.untilHint.week(back) : t.untilHint[until]}
+                        onSelect={() => onDismiss(until)}
+                    >
+                        {t.until[until]}
+                    </MenuItem>
+                ))}
+            </MenuContent>
+        </DropdownMenu>
     )
 }
 
-/** The diagnostics report, previewed exactly as it saves, then downloaded as Markdown or JSON. */
-function DiagnosticsButton() {
-    const [open, setOpen] = useState(false)
-    const report = useQuery({...diagnosticsQuery, enabled: open}).data
+/** A fix as plain text, its backticked commands as inline code with a copy button each. */
+function Fix({text}: {text: string}) {
     return (
         <>
-            <Button
-                variant='secondary'
-                onClick={() => setOpen(true)}
-            >
-                <FileText />
-                {t.diagnostics}
-            </Button>
-            <Dialog
-                open={open}
-                onOpenChange={setOpen}
-            >
-                <DialogContent className='sm:max-w-3xl'>
-                    <DialogHeader>
-                        <DialogTitle>{t.diagnostics}</DialogTitle>
-                        <DialogDescription>{t.diagnosticsDescription}</DialogDescription>
-                    </DialogHeader>
-                    <pre className='max-h-[60vh] overflow-auto rounded-md border border-(--mz-border) p-3 font-mono text-xs whitespace-pre-wrap'>
-                        {report?.markdown ?? t.loading}
-                    </pre>
-                    <DialogFooter>
-                        <Button
-                            variant='secondary'
-                            disabled={!report}
+            {text.split('`').map((part, i) =>
+                i % 2 ? (
+                    <code
+                        key={i}
+                        className='ck-cmd'
+                    >
+                        {part}
+                        <button
+                            type='button'
+                            aria-label={t.copyCommand}
                             onClick={() =>
-                                report &&
-                                download('dotdash-diagnostics.json', JSON.stringify(report.report, null, 2) + '\n')
+                                void navigator.clipboard
+                                    .writeText(part)
+                                    .then(() => toast({title: en.common.copied, icon: CheckIcon}))
                             }
                         >
-                            <Download />
-                            JSON
-                        </Button>
-                        <Button
-                            disabled={!report}
-                            onClick={() => report && download('dotdash-diagnostics.md', report.markdown)}
-                        >
-                            <Download />
-                            Markdown
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                            <Copy className='k-icon k-icon--sm' />
+                        </button>
+                    </code>
+                ) : (
+                    part
+                ),
+            )}
+        </>
+    )
+}
+
+function ClearState() {
+    return (
+        <EmptyState
+            className='ck-clear'
+            icon={ShieldCheck}
+            title={t.clear}
+        >
+            {t.clearText}
+        </EmptyState>
+    )
+}
+
+/** Nothing to look at and nothing set aside: the all-clear, and every check behind one disclosure. */
+function AllClear({passing}: {passing: Check[]}) {
+    const [open, setOpen] = useState(false)
+    const Chevron = open ? ChevronDown : ChevronRight
+    return (
+        <Card>
+            <ClearState />
+            {passing.length > 0 && (
+                <>
+                    <button
+                        type='button'
+                        className='ck-disclose'
+                        aria-expanded={open}
+                        onClick={() => setOpen((v) => !v)}
+                    >
+                        <Chevron className='k-icon' />
+                        {open ? t.hideAll(passing.length) : t.showAll(passing.length)}
+                        <span className='ck-disclose__end'>
+                            {AREAS.map((a) => [a, passing.filter((c) => c.area === a).length] as const)
+                                .filter(([, n]) => n)
+                                .map(([a, n]) => `${t.areasInline[a]} ${n}`)
+                                .join(' · ')}
+                        </span>
+                    </button>
+                    {open && (
+                        <div className='ck-passing'>
+                            <PassingList checks={passing} />
+                        </div>
+                    )}
+                </>
+            )}
+        </Card>
+    )
+}
+
+/** Every check that passes (or has nothing to judge), by area in the backend's order: plain rows, no green. */
+function PassingList({checks}: {checks: Check[]}) {
+    return (
+        <>
+            {AREAS.map((area) => {
+                const rows = checks.filter((c) => c.area === area)
+                if (!rows.length) return null
+                return (
+                    <Fragment key={area}>
+                        <h2 className='ck-area'>
+                            {t.areas[area]} <span>{rows.length}</span>
+                        </h2>
+                        {rows.map((c) => (
+                            <div
+                                key={c.key}
+                                className='ck-passing-row'
+                            >
+                                <span>{c.title}</span>
+                                <span
+                                    className='ck-passing-row__said'
+                                    title={c.said}
+                                >
+                                    {c.said}
+                                </span>
+                                <span className='ck-passing-row__at'>{c.at != null ? ago(c.at) : ''}</span>
+                            </div>
+                        ))}
+                    </Fragment>
+                )
+            })}
         </>
     )
 }

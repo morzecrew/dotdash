@@ -1,25 +1,31 @@
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-    InfoTip,
-    Spinner,
-} from '@morze/ui'
+import {cn} from '@morze/ui'
 import {useQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleX} from 'lucide-react'
-import type {ReactNode} from 'react'
+import {
+    Check,
+    ChevronDown,
+    ChevronUp,
+    CircleDashed,
+    CircleX,
+    Clock,
+    LoaderCircle,
+    RefreshCw,
+    Send,
+    TriangleAlert,
+    Upload,
+    type LucideIcon,
+} from 'lucide-react'
+import {useId, useState} from 'react'
 
 import {machinesQuery} from '@/features/machines/api'
 import {pollsEvery} from '@/features/machines/health'
-import {Command, SYNC_NOW} from '@/features/machines/Tickets'
+import {SYNC_NOW} from '@/features/machines/Tickets'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {Dot, STATUS_TEXT, type StatusTone} from '@/shared/ui/status'
+import {Button} from '@/shared/ui/Button'
+import {SectionHeader} from '@/shared/ui/Card'
+import {Code} from '@/shared/ui/Code'
+import {Hint, Tip} from '@/shared/ui/Tip'
 
 import {deploymentsQuery, type Deployment} from './api'
 import {LINGER, rollout, type Row, type Step} from './rollout'
@@ -27,25 +33,29 @@ import {LINGER, rollout, type Row, type Step} from './rollout'
 const t = en.deployments
 type State = Deployment['machines'][number]['state']
 
-const TONE: Record<State, StatusTone> = {
-    sent: 'info',
-    applied: 'ok',
-    superseded: 'idle',
-    refused: 'bad',
-    failed: 'bad',
-}
-
 const now = () => Date.now() / 1000
 /** A deployment the log may still settle: a machine yet to take its document, or it went out within LINGER. */
 const busy = (d?: Deployment) => !!d && (d.machines.some((m) => m.state === 'sent') || now() - d.at < LINGER)
 const what = (d: Deployment) => (d.revision != null ? t.revision(d.revision) : t.causes[d.cause].toLowerCase())
 
+const STEP_ICON: Record<Step, LucideIcon> = {
+    refused: CircleX,
+    failed: TriangleAlert,
+    waiting: Clock,
+    superseded: CircleDashed,
+    applied: Check,
+}
+/** A refusal first, then who is still to fetch, then who applied. */
+const ORDER: Step[] = ['refused', 'failed', 'waiting', 'superseded', 'applied']
+
 /**
  * The latest deployment as each machine picks its document up, on top of Apply until every one has (and LINGER
  * after): read from the deployment log and the machines' rows, so it is there again after a reload or a visit
- * elsewhere.
+ * elsewhere. Once nothing waits it folds to its head, unless a machine refused.
  */
 export function Rollout() {
+    const id = useId()
+    const [unfolded, setUnfolded] = useState<boolean | null>(null)
     const latest = useQuery({
         ...deploymentsQuery,
         refetchInterval: (query) => (busy(query.state.data?.[0]) ? 10_000 : 60_000),
@@ -56,78 +66,117 @@ export function Rollout() {
     if (!r.active) return null
     const polls = new Map(machines.map((m) => [m.name, pollsEvery(m)]))
     const waiting = r.of - r.done
-    const share = (n: number) => `${r.of ? (100 * n) / r.of : 0}%`
+    const applied = r.done - r.refused
+    const open = waiting > 0 || (unfolded ?? r.refused > 0)
+    const rows = [...r.rows].sort((a, b) => ORDER.indexOf(a.step) - ORDER.indexOf(b.step))
+    const finished = Math.max(latest.at, ...r.rows.map((row) => row.at ?? 0))
+    const Icon = waiting ? LoaderCircle : r.refused ? CircleX : Check
     return (
-        <Card
-            role='region'
-            aria-labelledby='rollout'
+        <section
+            className='k-card'
+            aria-labelledby={id}
         >
-            <CardHeader>
-                <CardTitle
-                    id='rollout'
-                    role='heading'
-                    aria-level={2}
-                    className='flex flex-wrap items-baseline gap-x-3 gap-y-1'
+            <div className={cn('k-card__head', waiting ? 'k-step--wait' : r.refused > 0 && 'k-step--bad')}>
+                <span className='k-step__icon'>
+                    <Icon className='k-icon' />
+                </span>
+                <h2
+                    id={id}
+                    className='k-section-title'
                 >
                     {waiting ? t.rollingOut(what(latest)) : t.rolledOut(what(latest))}
-                    <span className='text-xs font-normal text-(--mz-text-dim)'>{t.sent(ago(latest.at))}</span>
-                    <InfoTip
-                        size='sm'
-                        about={t.rollingOut(what(latest))}
-                    >
-                        {t.rollingHint}
-                    </InfoTip>
-                    {r.of > 0 && (
-                        <span className='ml-auto text-sm font-medium tabular-nums'>{t.pickedUp(r.done, r.of)}</span>
+                </h2>
+                <span className='k-section__meta'>
+                    {waiting ? (
+                        t.sent(ago(latest.at))
+                    ) : (
+                        <>
+                            {r.refused ? t.appliedCount(applied) : t.applied(r.done, r.of)}
+                            {r.refused > 0 && (
+                                <>
+                                    {' · '}
+                                    <span className='k-deploys__bad'>{t.refusedCount(r.refused)}</span>
+                                </>
+                            )}
+                            {' · '}
+                            {t.finished(ago(finished))}
+                        </>
                     )}
-                </CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-4'>
-                {r.of > 0 && (
-                    <div
-                        role='img'
-                        aria-label={t.bar(r.done - r.refused, r.refused, waiting)}
-                        className='flex h-1.5 overflow-hidden rounded-full bg-(--mz-well)'
-                    >
-                        <span
-                            className='bg-(--mz-success)'
-                            style={{width: share(r.done - r.refused)}}
-                        />
-                        <span
-                            className='bg-(--mz-danger)'
-                            style={{width: share(r.refused)}}
-                        />
-                    </div>
-                )}
-                <ul
+                </span>
+                <div className='k-section__actions'>
+                    {waiting ? (
+                        <span className='k-rollout__count'>
+                            <span className='k-row__fig'>{r.done}</span> {t.ofApplied(r.of)}
+                        </span>
+                    ) : (
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            aria-expanded={open}
+                            onClick={() => setUnfolded(!open)}
+                        >
+                            {t.machines}
+                            {open ? (
+                                <ChevronUp className='k-icon k-icon--sm' />
+                            ) : (
+                                <ChevronDown className='k-icon k-icon--sm' />
+                            )}
+                        </Button>
+                    )}
+                </div>
+            </div>
+            {open && waiting > 0 && r.of >= 3 && (
+                <div className='k-rollout__bar'>
+                    <Hint content={t.bar(applied, r.refused, waiting)}>
+                        <div
+                            className='k-segbar'
+                            role='img'
+                            tabIndex={0}
+                            aria-label={t.bar(applied, r.refused, waiting)}
+                        >
+                            {rows
+                                .filter((row) => row.step !== 'failed')
+                                .reverse()
+                                .map((row) => (
+                                    <span
+                                        key={row.name}
+                                        className={cn(
+                                            'k-segbar__seg',
+                                            row.step === 'refused' && 'k-segbar__seg--bad',
+                                            (row.step === 'applied' || row.step === 'superseded') &&
+                                                'k-segbar__seg--done',
+                                        )}
+                                    />
+                                ))}
+                        </div>
+                    </Hint>
+                </div>
+            )}
+            {open && (
+                <div
+                    className='k-rows k-rollout__rows'
                     aria-live='polite'
-                    className='flex flex-col divide-y divide-(--mz-border) text-sm'
                 >
-                    {r.rows.map((row) => (
+                    {rows.map((row) => (
                         <RolloutRow
                             key={row.name}
                             row={row}
                             polls={polls.get(row.name) ?? ''}
                         />
                     ))}
-                </ul>
-                {waiting > 0 && (
-                    <div className='flex flex-col gap-1.5'>
-                        <span className='text-xs text-(--mz-text-dim)'>{t.pickupNow}</span>
-                        <Command text={SYNC_NOW} />
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+                </div>
+            )}
+            {waiting > 0 && (
+                <div className='k-rollout__foot'>
+                    <span className='k-hint'>{t.pickupNow}</span>
+                    <Code
+                        value={SYNC_NOW}
+                        block
+                    />
+                </div>
+            )}
+        </section>
     )
-}
-
-const ICON: Record<Step, ReactNode> = {
-    applied: <CircleCheck className='size-4 shrink-0 text-(--mz-success-text)' />,
-    refused: <CircleX className='size-4 shrink-0 text-(--mz-danger-text)' />,
-    waiting: <Spinner label={null} />,
-    superseded: <CircleDashed className='size-4 shrink-0 text-(--mz-text-muted)' />,
-    failed: <CircleAlert className='size-4 shrink-0 text-(--mz-danger-text)' />,
 }
 
 function RolloutRow({row, polls}: {row: Row; polls: string}) {
@@ -139,139 +188,159 @@ function RolloutRow({row, polls}: {row: Row; polls: string}) {
         superseded: s.superseded,
         failed: s.failed(row.why),
     }[row.step]
+    const Icon = STEP_ICON[row.step]
+    const bad = row.step === 'refused' || row.step === 'failed'
     return (
-        <li className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'>
-            {ICON[row.step]}
-            <MachineLink name={row.name} />
-            <span
-                className={
-                    row.step === 'refused' || row.step === 'failed'
-                        ? STATUS_TEXT.bad
-                        : row.step === 'applied'
-                          ? STATUS_TEXT.ok
-                          : 'text-(--mz-text-dim)'
-                }
-            >
-                {text}
+        <div className={cn('k-row', bad && 'k-step--bad', row.step === 'waiting' && 'k-step--wait')}>
+            <span className='k-step__icon'>
+                <Icon className='k-icon' />
             </span>
-            <span className='ml-auto text-xs text-(--mz-text-dim)'>
-                {[row.serial != null && t.serial(row.serial), row.at != null && ago(row.at)]
-                    .filter(Boolean)
-                    .join(' · ')}
+            <div className='k-row__main'>
+                <span className='k-row__title'>
+                    <MachineLink name={row.name} />
+                    <span className='k-row__meta'>{en.forms.kinds[row.kind] ?? row.kind}</span>
+                </span>
+            </div>
+            <span className='k-rollout__step'>{text}</span>
+            <span className='k-row__end k-rollout__time'>
+                {row.at != null &&
+                    (row.serial != null ? <Tip content={t.serial(row.serial)}>{ago(row.at)}</Tip> : ago(row.at))}
             </span>
-        </li>
+        </div>
     )
 }
 
-function MachineLink({name}: {name: string}) {
+function MachineLink({name, className}: {name: string; className?: string}) {
     return (
         <Link
             to='/machines/$name'
             params={{name}}
-            className='font-medium hover:text-(--mz-primary-text)'
+            className={className}
         >
             {name}
         </Link>
     )
 }
 
+const CAUSE_ICON: Record<Deployment['cause'], LucideIcon> = {publish: Send, renewal: RefreshCw, 'auto-apply': Upload}
+const STATES: State[] = ['applied', 'sent', 'superseded', 'refused', 'failed']
+const BAD = new Set<State>(['refused', 'failed'])
+
+/** "3 minutes ago" for the last hours, then "today 02:00", then "2 Dec, 16:40". */
+function when(at: number) {
+    if (now() - at < 3 * 3600) return ago(at)
+    const date = new Date(at * 1000)
+    const time = date.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})
+    if (date.toDateString() === new Date().toDateString()) return t.today(time)
+    return `${date.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}, ${time}`
+}
+
 /** Each time documents went out, newest first: published is not applied, so each machine's part says which. */
 export function Deployments() {
+    const id = useId()
     const deployments = useQuery(deploymentsQuery).data ?? []
     if (!deployments.length) return null
     return (
-        <section
-            aria-labelledby='deployments'
-            className='flex flex-col gap-2'
-        >
-            <h2
-                id='deployments'
-                className='flex items-center gap-2 text-base font-semibold'
-            >
-                {t.title}
-                <InfoTip
-                    size='sm'
-                    about={t.title}
-                >
-                    {t.description}
-                </InfoTip>
-            </h2>
-            <ol className='flex flex-col'>
-                {deployments.map((d, i) => (
-                    <DeploymentRow
-                        key={`${d.at}-${d.cause}`}
-                        deployment={d}
-                        last={i === deployments.length - 1}
-                    />
-                ))}
-            </ol>
+        <section aria-labelledby={id}>
+            <SectionHeader
+                id={id}
+                title={t.title}
+                meta={t.newest}
+            />
+            <div className='k-card'>
+                <ol className='k-timeline k-deploys'>
+                    {deployments.map((d) => (
+                        <DeploymentItem
+                            key={`${d.at}-${d.cause}`}
+                            deployment={d}
+                        />
+                    ))}
+                </ol>
+            </div>
         </section>
     )
 }
 
-function DeploymentRow({deployment: d, last}: {deployment: Deployment; last: boolean}) {
+function DeploymentItem({deployment: d}: {deployment: Deployment}) {
+    const [open, setOpen] = useState(false)
     const count = (state: State) => d.machines.filter((m) => m.state === state).length
-    const states = (['applied', 'sent', 'superseded', 'refused', 'failed'] as const).filter((s) => count(s))
-    const worst = count('refused') || count('failed') ? 'bad' : count('sent') ? 'info' : 'ok'
+    const Icon = CAUSE_ICON[d.cause]
+    const line =
+        d.cause === 'renewal'
+            ? t.renewalLine
+            : d.cause === 'auto-apply'
+              ? (d.reason ?? t.autoApplyLine)
+              : d.revision != null
+                ? t.revision(d.revision)
+                : null
     return (
-        <li className='relative flex gap-3'>
-            {/* The timeline: a dot per deployment, its colour the worst of what became of it. */}
-            <span
-                aria-hidden
-                className='flex w-3 shrink-0 flex-col items-center pt-3.5'
-            >
-                <Dot tone={worst} />
-                {!last && <span className='mt-1 w-px flex-1 bg-(--mz-border)' />}
+        <li className={cn('k-tl', STATES.some((s) => BAD.has(s) && count(s)) && 'k-tl--bad')}>
+            <span className='k-tl__icon'>
+                <Icon className='k-icon' />
             </span>
-            <Collapsible className='min-w-0 flex-1 pb-1'>
-                <CollapsibleTrigger className='group flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md px-2 py-2 text-left text-sm hover:bg-(--mz-row-hover)'>
-                    <ChevronRight className='size-3.5 self-center text-(--mz-text-dim) transition-transform group-data-[state=open]:rotate-90' />
-                    <span className='font-medium'>{t.causes[d.cause]}</span>
-                    <span className='text-xs text-(--mz-text-dim)'>
-                        {[d.revision != null && t.revision(d.revision), ago(d.at)].filter(Boolean).join(' · ')}
-                    </span>
-                    <span className='ml-auto flex flex-wrap gap-x-3 text-xs'>
-                        {states.map((s) => (
-                            <span
-                                key={s}
-                                className={STATUS_TEXT[TONE[s]] || 'text-(--mz-text-dim)'}
-                            >
-                                {count(s)} {t.states[s]}
-                            </span>
-                        ))}
-                    </span>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    <ul className='flex flex-col gap-2 py-2 pl-8'>
+            <div className='k-tl__main'>
+                <span className='k-tl__text'>
+                    <strong>{t.causes[d.cause]}</strong>
+                    {line && ` · ${line}`}
+                </span>
+                <span className='k-tl__meta'>
+                    {STATES.filter((s) => count(s)).map((s) => (
+                        <span
+                            key={s}
+                            className={BAD.has(s) ? 'k-deploys__bad' : undefined}
+                        >
+                            {count(s)} {t.states[s]}
+                            {' · '}
+                        </span>
+                    ))}
+                    <button
+                        type='button'
+                        className='k-disc'
+                        aria-expanded={open}
+                        onClick={() => setOpen(!open)}
+                    >
+                        {t.machineCount(d.machines.length)}
+                        {open ? (
+                            <ChevronUp className='k-icon k-icon--sm' />
+                        ) : (
+                            <ChevronDown className='k-icon k-icon--sm' />
+                        )}
+                    </button>
+                </span>
+                {open && (
+                    <div className='k-deploys__sub'>
                         {d.machines.map((m) => (
-                            <li
+                            <div
                                 key={m.name}
-                                className='flex flex-col gap-1 text-sm'
+                                className='k-deploys__row'
                             >
-                                <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
-                                    <MachineLink name={m.name} />
-                                    <span className={STATUS_TEXT[TONE[m.state]] || 'text-(--mz-text-dim)'}>
-                                        {t.states[m.state]}
-                                    </span>
-                                    <span className='text-xs text-(--mz-text-dim)'>
-                                        {[m.serial != null && t.serial(m.serial), m.at != null && ago(m.at)]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </span>
-                                    {m.why && <span className='text-xs text-(--mz-warning-text)'>{m.why}</span>}
-                                </div>
-                                {!!m.changes?.length && (
-                                    <ul className='font-mono text-xs text-(--mz-text-dim)'>
-                                        {m.changes.map((line) => (
-                                            <li key={line}>{line}</li>
+                                <MachineLink
+                                    name={m.name}
+                                    className='k-strong'
+                                />
+                                <span className={BAD.has(m.state) ? 'k-deploys__bad' : 'k-muted'}>
+                                    {t.states[m.state]}{' '}
+                                    {m.at != null &&
+                                        (m.serial != null ? (
+                                            <Tip content={t.serial(m.serial)}>{ago(m.at)}</Tip>
+                                        ) : (
+                                            ago(m.at)
                                         ))}
-                                    </ul>
+                                    {m.why && `: ${m.why}`}
+                                </span>
+                                {!!m.changes?.length && (
+                                    <span className='k-deploys__lines'>
+                                        {m.changes.map((change) => (
+                                            <span key={change}>{change}</span>
+                                        ))}
+                                    </span>
                                 )}
-                            </li>
+                            </div>
                         ))}
-                    </ul>
-                </CollapsibleContent>
-            </Collapsible>
+                    </div>
+                )}
+            </div>
+            <span className='k-tl__time'>{when(d.at)}</span>
         </li>
     )
 }
