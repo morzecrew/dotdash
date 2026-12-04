@@ -6,7 +6,18 @@ import type {Machine} from '@/features/machines/api'
 
 import {slowOf} from '@/shared/slow'
 
-import {attention, fleet, lastPublish, overSlow, ownRelease, percent, pickedUp, releases, shades, staged} from './overview'
+import {
+    attention,
+    fleet,
+    lastPublish,
+    overSlow,
+    ownRelease,
+    percent,
+    pickedUp,
+    releases,
+    shades,
+    staged,
+} from './overview'
 
 const server: Machine = {
     name: 'a1',
