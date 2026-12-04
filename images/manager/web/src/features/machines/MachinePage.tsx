@@ -1,5 +1,5 @@
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
-import {CircleArrowUp, Copy, Eye, LoaderCircle, RadioTower, Server, Smartphone, type LucideIcon} from 'lucide-react'
+import {CircleArrowUp, Copy, LoaderCircle, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -11,6 +11,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tabs} from '@/shared/ui/Tabs'
 import {Hint} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
+import {KIND_ICON} from '@/shared/ui/MachineTag'
 
 import {machineQuery, machinesQuery, ticketQuery, type Machine} from './api'
 import {DocumentTab} from './Document'
@@ -22,14 +23,6 @@ import {MachineActions, UpdateDialog} from './Tickets'
 
 const t = en.machines
 const p = t.page
-
-// ponytail: local copy until shared KIND_ICON lands with MachineTag (#449); then import it
-export const KIND_ICON: Record<string, LucideIcon> = {
-    server: Server,
-    relay: RadioTower,
-    canary: Eye,
-    client: Smartphone,
-}
 
 /** "eu-a", "eu-a and eu-b", "eu-a, eu-b and eu-c". */
 export const and = (names: string[]) =>

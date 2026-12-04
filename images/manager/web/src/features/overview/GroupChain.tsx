@@ -1,4 +1,5 @@
-// ponytail: local copy until shared GroupChain lands; then import it
+// The Overview's own chain: relays bracketed into their server, then upstreams, each node a link and toned by its
+// machine. shared/ui GroupChain is the plain left-to-right one the Groups tab draws.
 import {Link} from '@tanstack/react-router'
 import {Globe, RadioTower, Server, Smartphone, type LucideIcon} from 'lucide-react'
 import type {CSSProperties, ReactNode} from 'react'

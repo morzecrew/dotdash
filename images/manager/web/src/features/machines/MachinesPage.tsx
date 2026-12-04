@@ -16,7 +16,7 @@ import {Hint} from '@/shared/ui/Tip'
 import {machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
-import {KIND_ICON} from './MachinePage'
+import {KIND_ICON} from '@/shared/ui/MachineTag'
 import {updateOffer, type Offer} from './release'
 import {TakeOverDialog, UpdateDialog} from './Tickets'
 

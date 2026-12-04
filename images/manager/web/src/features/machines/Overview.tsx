@@ -11,13 +11,14 @@ import {Code} from '@/shared/ui/Code'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {LatencyCell} from '@/shared/ui/LatencyCell'
+import {KIND_ICON, MachineTag} from '@/shared/ui/MachineTag'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import type {Machine, Reading} from './api'
 import {agoText} from './health'
 import {byPath} from './history'
-import {and, KIND_ICON} from './MachinePage'
+import {and} from './MachinePage'
 
 const t = en.machines
 const o = t.overview
@@ -85,22 +86,6 @@ function tally(lines: Line[], slow: number) {
 export const offCount = (m: Machine, all: Machine[], slow: number) => tally(linesOf(m, all), slow).off
 
 // --- Small parts ---------------------------------------------------------------------------------------------------
-
-/** A machine as a quiet chip that opens its page, with its kind's icon. */
-// ponytail: local copy until shared MachineTag lands (#449); then import it
-export function MachineChip({name, all}: {name: string; all: Machine[]}) {
-    const Icon = KIND_ICON[all.find((a) => a.name === name)?.kind ?? ''] ?? Globe
-    return (
-        <Link
-            to='/machines/$name'
-            params={{name}}
-            className='k-mlink'
-        >
-            <Icon className='k-icon' />
-            {name}
-        </Link>
-    )
-}
 
 export function MachineLink({name}: {name: string}) {
     return (
@@ -190,10 +175,10 @@ function PathsSummary({machine: m, all, onPaths}: {machine: Machine; all: Machin
                 <div className='k-card__foot mp-watched'>
                     <span>{o.watchedBy}</span>
                     {watchers.map((w) => (
-                        <MachineChip
+                        <MachineTag
                             key={w}
                             name={w}
-                            all={all}
+                            kind={all.find((a) => a.name === w)?.kind}
                         />
                     ))}
                 </div>
@@ -642,10 +627,10 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
                 >
                     <div className='mp-watch'>
                         {(m.watches ?? []).map((w) => (
-                            <MachineChip
+                            <MachineTag
                                 key={w}
                                 name={w}
-                                all={all}
+                                kind={all.find((a) => a.name === w)?.kind}
                             />
                         ))}
                     </div>
