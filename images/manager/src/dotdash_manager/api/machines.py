@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from .. import Refused
 from ..app import draft, tickets, views
+from ..app.aggregate import Aggregate
 from .auth import client, origin_of, require_recent_auth
 from .network import edit, machine_views, network_of
 
@@ -45,6 +46,9 @@ class MachineEdit(BaseModel):
     # A new credential document of its own; "" drops it, and the manager's
     # goes into its scripts.
     credentials: Credential | None = None
+    # A canary's own slow lines, whole, by target it watches (draft.slow_lines):
+    # the manager's own, at once, never in the draft. Unset keeps them.
+    slow: dict[str, Annotated[int, Field(ge=50, le=5000)]] | None = None
 
 
 def machine(request: Request, name: str) -> views.MachineView:
@@ -63,7 +67,17 @@ async def add_machine(body: NewMachine, request: Request) -> views.MachineView:
 @router.patch("/machines/{name}")
 async def edit_machine(name: str, body: MachineEdit, request: Request) -> views.MachineView:
     s = body.settings and body.settings.model_dump()
-    await edit(request, lambda n: draft.edit_machine(n, name, s, body.credentials))
+
+    def change(n: Aggregate) -> bool:
+        # Checked before the draft changes, kept once it did: a refusal leaves both as they were.
+        lines = None if body.slow is None else draft.slow_lines(n, name, body.slow, s and s.get("watches"))
+        edited = draft.edit_machine(n, name, s, body.credentials)
+        if lines is None or lines == n.settings.slow_lines:
+            return edited
+        n.settings.slow_lines = lines
+        return True
+
+    await edit(request, change)
     return machine(request, name)
 
 

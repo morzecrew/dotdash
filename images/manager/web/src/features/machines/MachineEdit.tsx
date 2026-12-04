@@ -21,12 +21,14 @@ import {useId, useState} from 'react'
 import {notifyError} from '@/features/auth/StepUp'
 import {groupsQuery, poolHostsQuery, poolsQuery} from '@/features/devices/api'
 import {CheckChoice, CheckList} from '@/features/devices/Choices'
-import {draftChanged} from '@/features/network/api'
+import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
+import {SLOW_MS} from '@/shared/slow'
 import {Button as KitButton} from '@/shared/ui/Button'
 import {CredentialField} from '@/shared/ui/CredentialField'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
+import {FormField} from '@/shared/ui/FormField'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
@@ -172,16 +174,17 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
     const choices = useChoices(machine.name)
     const queryClient = useQueryClient()
     const save = useMutation({
-        mutationFn: (body: {settings?: Settings; credentials?: string}) => editMachine(machine.name, body),
-        onSuccess: async () => {
+        mutationFn: (body: Parameters<typeof editMachine>[1]) => editMachine(machine.name, body),
+        onSuccess: async (_, body) => {
             await machinesChanged(queryClient)
-            toast({title: m.saved, tone: 'success'})
+            toast({title: body.settings || body.credentials != null ? m.saved : en.common.saved, tone: 'success'})
             onOpenChange(false)
         },
     })
     const relay = machine.kind === 'relay'
     const parts: Part[] = ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
     const changed = changedParts(machine.settings, edited, credentials)
+    const lines = useSlowLines(machine, edited)
     const part = (p: Part) =>
         p === 'credential' ? (
             <CredentialField
@@ -221,7 +224,11 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             }
             onSubmit={(e) => {
                 e.preventDefault()
-                save.mutate({settings: edited ?? undefined, credentials: credentials || undefined})
+                save.mutate({
+                    settings: edited ?? undefined,
+                    credentials: credentials || undefined,
+                    slow: lines.changed ? lines.value : undefined,
+                })
             }}
             footer={
                 <>
@@ -234,7 +241,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
                     <KitButton
                         type='submit'
                         variant='primary'
-                        disabled={!changed.size}
+                        disabled={!(changed.size || lines.changed) || !lines.valid}
                         loading={save.isPending}
                     >
                         {en.common.save}
@@ -245,7 +252,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             <div className='flex min-h-72 flex-col gap-4'>
                 {relay
                     ? part(tab)
-                    : parts.map((p) => (
+                    : parts.flatMap((p) => [
                           <section
                               key={p}
                               className='k-form-section'
@@ -253,12 +260,76 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
                           >
                               <h3 className='k-form-section__title'>{m.parts[p]}</h3>
                               {part(p)}
-                          </section>
-                      ))}
+                          </section>,
+                          p === 'general' && lines.field,
+                      ])}
                 <FormError error={save.error} />
             </div>
         </DialogFrame>
     )
+}
+
+/**
+ * A canary's own slow line for each target it watches, where latency to it differs from the rest: an empty one takes
+ * the default. The manager's own, saved at once with the dialog, outside the draft; read by this UI alone.
+ */
+function useSlowLines(machine: Machine, edited: Settings | null) {
+    const id = useId()
+    const network = useQuery(networkQuery).data
+    const [typed, setTyped] = useState<Record<string, string>>({})
+    const settings = edited ?? machine.settings
+    const watches = settings.kind === 'canary' ? (settings.watches ?? []) : []
+    const fallback = network?.slow_ms ?? SLOW_MS
+    const own = network?.slow_lines?.[machine.name] ?? {}
+    const text = (w: string) => typed[w] ?? (own[w] != null ? String(own[w]) : '')
+    const ok = (t: string) => t === '' || (Number.isInteger(Number(t)) && Number(t) >= 50 && Number(t) <= 5000)
+    const value = Object.fromEntries(watches.filter((w) => text(w) !== '').map((w) => [w, Number(text(w))]))
+    const kept = Object.fromEntries(watches.filter((w) => own[w] != null).map((w) => [w, own[w]]))
+    const field = watches.length > 0 && (
+        <section
+            key='slow'
+            className='k-form-section'
+            aria-label={m.slowLines}
+        >
+            <h3 className='k-form-section__title'>{m.slowLines}</h3>
+            <p className='k-hint'>{m.slowLinesLine(fallback)}</p>
+            <div>
+                {watches.map((w) => (
+                    <FormField
+                        key={w}
+                        row
+                        label={w}
+                        htmlFor={`${id}-${w}`}
+                        changed={text(w) !== (own[w] != null ? String(own[w]) : '')}
+                        error={!ok(text(w)) && m.slowLinesInvalid}
+                    >
+                        <span className='st-num'>
+                            <input
+                                id={`${id}-${w}`}
+                                className='k-input'
+                                type='number'
+                                min={50}
+                                max={5000}
+                                step={10}
+                                placeholder={String(fallback)}
+                                value={text(w)}
+                                aria-label={m.slowLineFor(w)}
+                                aria-invalid={!ok(text(w))}
+                                onChange={(e) => setTyped({...typed, [w]: e.target.value})}
+                            />
+                            <span className='k-unit'>ms</span>
+                        </span>
+                    </FormField>
+                ))}
+            </div>
+        </section>
+    )
+    return {
+        field,
+        value,
+        valid: watches.every((w) => ok(text(w))),
+        changed: JSON.stringify(value) !== JSON.stringify(kept),
+    }
 }
 
 /** Remove from the draft, then back to the list. */

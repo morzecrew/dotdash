@@ -534,10 +534,17 @@ class NetworkEdit(Shared):
     # Above it, in milliseconds, the UI calls a path slow: the UI's alone,
     # never published. Unset keeps it.
     slow_ms: Annotated[int, Field(ge=50, le=5000)] | None = None
+    # Under it, in percent through, the UI calls a CDN failing: the UI's
+    # alone. Unset keeps it.
+    cdn_through: Annotated[int, Field(ge=1, le=100)] | None = None
 
 
 class NetworkView(NetworkEdit):
     slow_ms: int = 300
+    cdn_through: int = 80
+    # Each canary's own slow lines, by target, in place of slow_ms: set
+    # through the canary's settings (PATCH /machines/{name}).
+    slow_lines: dict[str, dict[str, int]] = {}
     # By kind, its channel and the newest release there (app.releases).
     channels: dict[str, Channel] = {}
     # By kind, the releases its machines run or their channels staged, as
@@ -563,7 +570,8 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
                        canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
-                       observe_every=s.observe_every, slow_ms=s.slow_ms, channels=channels,
+                       observe_every=s.observe_every, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
+                       slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 
 

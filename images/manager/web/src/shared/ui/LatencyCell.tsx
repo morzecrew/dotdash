@@ -2,7 +2,7 @@ import {cn} from '@morze/ui'
 import type {ReactNode} from 'react'
 
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow} from '@/shared/slow'
 
 import {Tip} from './Tip'
 
@@ -12,6 +12,9 @@ type Props = {
     failed?: ReactNode
     /** Not tested: a "·", and why in its tip ("not tested: watch-2's network has no IPv6"). */
     untested?: ReactNode
+    /** Who read it, and of what (`<name>@<group>` will do): the canary's own slow line there, else the default. */
+    canary?: string
+    target?: string
     className?: string
 }
 
@@ -19,8 +22,8 @@ type Props = {
  * A latency in a matrix, as a table cell: plain tabular ms when fine, amber past the slow line, a red dash when it
  * failed, a "·" when not tested. Every exception explains itself in a tip; the table needs no legend.
  */
-export function LatencyCell({ms, failed, untested, className}: Props) {
-    const slow = useSlowMs()
+export function LatencyCell({ms, failed, untested, canary, target, className}: Props) {
+    const slow = useSlow()(canary, target)
     if (failed)
         return (
             <td className={cn('k-cell--fail', className)}>

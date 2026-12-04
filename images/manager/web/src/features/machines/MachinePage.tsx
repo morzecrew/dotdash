@@ -4,7 +4,7 @@ import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow} from '@/shared/slow'
 import {KpiTile} from '@/shared/ui/KpiTile'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
@@ -135,7 +135,7 @@ export function MachinePage({name}: {name: string}) {
     const [tab, setTab] = useState<Tab>(reads ? 'overview' : 'document')
     const [settings, setSettings] = useState(false)
     const offer = updateOffer(m, channel)
-    const slow = useSlowMs()
+    const slow = useSlow()
     const off = reads ? offCount(m, all, slow) : 0
     const tabs = [
         ...(reads

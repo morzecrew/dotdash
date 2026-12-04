@@ -2,6 +2,7 @@ import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
+import type {SlowOf} from '@/shared/slow'
 
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
 export const ownRelease = (m: Machine): string | null => ('release' in m.settings ? (m.settings.release ?? null) : null)
@@ -26,6 +27,19 @@ export function fleet(machines: Machine[], checks: Check[]) {
         warnings: checks.filter((c) => c.state === 'warning').length,
     }
 }
+
+/**
+ * The paths the canaries last read over their own slow lines, each held to its canary's line for that target or the
+ * default: the Overview's latency tile, as the fleet's median has no one line to compare against.
+ */
+export const overSlow = (machines: Machine[], slow: SlowOf) =>
+    machines
+        .filter((m) => m.kind === 'canary')
+        .flatMap((c) =>
+            Object.entries(c.readings ?? {}).flatMap(([target, r]) =>
+                Object.values(r.latency_ms ?? {}).filter((ms) => ms > slow(c.name, target)),
+            ),
+        ).length
 
 /** A share as a whole percentage, or null when there is nothing to share. */
 export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null)

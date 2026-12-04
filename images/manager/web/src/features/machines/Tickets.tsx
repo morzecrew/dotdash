@@ -16,7 +16,7 @@ import {
     Label,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Link} from '@tanstack/react-router'
+import {Link, useNavigate} from '@tanstack/react-router'
 import {
     Archive,
     ArrowRight,
@@ -27,6 +27,8 @@ import {
     Copy,
     Download,
     ExternalLink,
+    FilePenLine,
+    Info,
     LoaderCircle,
     LogOut,
     Pencil,
@@ -43,7 +45,7 @@ import {
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {draftChanged} from '@/features/network/api'
+import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
@@ -66,7 +68,7 @@ import {
 import {pollsEvery} from './health'
 import {RenameDialog, SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
-import {releaseNotes, TIMER, type Offer} from './release'
+import {nameRelease, releaseNotes, ticketWhy, TIMER, within, type Offer} from './release'
 
 const t = en.ticket
 const m = en.machine
@@ -747,14 +749,30 @@ export function SyncNowDialog({machine, onClose}: {machine: Machine; onClose: ()
 }
 
 /**
- * Update to a release: what happens, in what order and how long, and whether it rolls back by itself; then its
- * ticket, the command and the run.
+ * Update to a release: through its document where it can take a named release (morzer 0.21 and later, RFC 0068), so
+ * the release goes to the draft and Publish installs it within a sync; else by a ticket, the command and the run, for a
+ * release that needs you first or a machine that takes no named release. Either way it says which and why, what
+ * happens, in what order and how long, and whether it rolls back by itself.
  */
 export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer: Offer; onClose: () => void}) {
     const {make, issued} = useTickets()
+    const network = useQuery(networkQuery).data
+    const queryClient = useQueryClient()
+    const navigate = useNavigate()
     const u = m.updating
     const from = machine.release ?? ''
     const timer = TIMER[machine.kind]
+    const why = ticketWhy(machine, offer, !!network?.hold_updates)
+    const draft = useMutation({
+        mutationFn: () => nameRelease([machine], offer.version),
+        onSuccess: async () => {
+            await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
+            toast({title: en.network.update.after(machine.name, true, offer.version), icon: CircleArrowUp})
+            onClose()
+            await navigate({to: '/apply'})
+        },
+        onError: notifyError,
+    })
     if (issued)
         return (
             <TicketDialog
@@ -763,8 +781,15 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
             />
         )
     const steps: {icon: LucideIcon; text: string; meta: string; time?: string}[] = [
-        {icon: Terminal, text: u.step1(machine.name), meta: u.step1Meta, time: u.now},
-        {icon: Archive, text: u.step2(offer.version), meta: u.step2Meta(machine.kind, machine.name), time: u.minutes},
+        why
+            ? {icon: Terminal, text: u.step1(machine.name), meta: u.step1Meta, time: u.now}
+            : {icon: FilePenLine, text: u.step1Draft(machine.name), meta: u.step1DraftMeta, time: u.now},
+        {
+            icon: Archive,
+            text: u.step2(offer.version),
+            meta: u.step2Meta(machine.kind, machine.name),
+            time: why ? u.minutes : within(machine),
+        },
         {icon: RotateCcw, text: u.step3(from), meta: u.step3Meta},
     ]
     return (
@@ -773,9 +798,10 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
             onOpenChange={(o) => !o && onClose()}
             title={m.updateTitle(machine.name, offer.version)}
             description={u.description(en.forms.kinds[machine.kind] ?? machine.kind, from, offer.from)}
-            note={u.signIn}
+            note={why ? u.signIn : undefined}
             onSubmit={(e) => {
                 e.preventDefault()
+                if (!why) return draft.mutate()
                 make.mutate(
                     {name: machine.name, body: {action: 'update', version: offer.version}, from},
                     {onError: notifyError},
@@ -785,6 +811,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                 <>
                     <Button
                         variant='ghost'
+                        className={why ? undefined : 'ml-auto'}
                         onClick={onClose}
                     >
                         {en.common.cancel}
@@ -792,14 +819,25 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                     <Button
                         type='submit'
                         variant='primary'
-                        loading={make.isPending}
+                        loading={why ? make.isPending : draft.isPending}
                     >
-                        <Terminal className='k-icon k-icon--sm' />
-                        {u.make}
+                        {why ? (
+                            <Terminal className='k-icon k-icon--sm' />
+                        ) : (
+                            <FilePenLine className='k-icon k-icon--sm' />
+                        )}
+                        {why ? u.make : en.network.update.add}
                     </Button>
                 </>
             }
         >
+            <p className='k-callout mb-3'>
+                {why ? <Terminal className='k-icon' /> : <FilePenLine className='k-icon' />}
+                <span>
+                    <strong>{why ? u.byTicket : u.byDocument}</strong>{' '}
+                    {why ? u.because[why](offer.version, machine.morzer ?? null) : u.documentLine(offer.version)}
+                </span>
+            </p>
             <div className='mp-versions'>
                 <span className='k-t-figure'>{from}</span>
                 <ArrowRight className='k-icon k-icon--sm' />
@@ -838,7 +876,15 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                 <div className='k-callout mt-4'>
                     <ShieldCheck className='k-icon' />
                     <span>
-                        <strong>{u.safe(offer.version)}</strong> {timer ? u.safeTimer(timer) : null}
+                        <strong>{u.safe(offer.version)}</strong> {timer ? u.safeTimer(timer, !why) : null}
+                    </span>
+                </div>
+            )}
+            {!why && (
+                <div className='k-callout mt-2'>
+                    <Info className='k-icon' />
+                    <span>
+                        <strong>{u.stays(offer.version)}</strong> {u.staysLine}
                     </span>
                 </div>
             )}

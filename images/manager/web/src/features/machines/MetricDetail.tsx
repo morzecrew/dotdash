@@ -5,6 +5,7 @@ import {useId, useState, type KeyboardEvent, type MouseEvent, type PointerEvent,
 
 import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
+import {useCdnThrough, useSlow} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {EmptyState} from '@/shared/ui/EmptyState'
@@ -146,6 +147,11 @@ export function MetricDetailDialog({
     const [show, setShow] = useState<Show>(latencyFamily && !id.startsWith('cdn:') ? 'ms' : 'up')
     const [picked, setPicked] = useState<Set<string> | null>(null)
     const watchers = m.kind === 'canary' ? [] : (m.watched_by ?? [])
+    const slowOf = useSlow()
+    const cdnThrough = useCdnThrough()
+    // The latency's slow line, as its card's: a path's is its canary's own for this machine, a target's this canary's
+    // own for it; an upstream's or a leg's, the default.
+    const slow = family === 'path' ? slowOf(canary, m.name) : family === 'target' ? slowOf(m.name, id) : slowOf()
     const q = useQuery(historyQuery(m.name, span, canary))
     const parts = q.data && halves(q.data, span)
     const view = parts && build(parts.current, parts.previous, family, id, show, stat, span)
@@ -276,6 +282,8 @@ export function MetricDetailDialog({
                         span={span}
                         format={view.format}
                         title={title}
+                        slow={latencyFamily && show === 'ms' ? slow : undefined}
+                        cdnThrough={cdnThrough}
                         rename={renameIn(
                             q.data,
                             view.chart.start,
@@ -473,6 +481,8 @@ function Plot({
     span,
     format,
     title,
+    slow,
+    cdnThrough,
     rename,
     renamedTo,
 }: {
@@ -483,6 +493,10 @@ function Plot({
     span: Span
     format: Format
     title: string
+    /** The slow line, drawn dashed where it falls in the plot. */
+    slow?: number
+    /** A CDN's share under this reads red in the readout; any other share under 100. */
+    cdnThrough: number
     rename: {at?: number | null; was: string} | null
     renamedTo: string
 }) {
@@ -601,6 +615,15 @@ function Plot({
                             className='md-grid'
                         />
                     ))}
+                    {slow != null && slow <= top && (
+                        <line
+                            x1={0}
+                            x2={W}
+                            y1={y(slow)}
+                            y2={y(slow)}
+                            className='k-spark__mark'
+                        />
+                    )}
                     {lines.length === 1 &&
                         lines[0]?.runs
                             .filter((r) => r.length > 1)
@@ -681,7 +704,7 @@ function Plot({
                                             className={
                                                 show === 'up' &&
                                                 v != null &&
-                                                v < 100 &&
+                                                v < (l.id.startsWith('cdn:') ? cdnThrough : 100) &&
                                                 family !== 'traffic' &&
                                                 family !== 'devices' &&
                                                 family !== 'connected'

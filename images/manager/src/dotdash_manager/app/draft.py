@@ -291,6 +291,20 @@ def edit_machine(net: Aggregate, name: str, settings: dict[str, Any] | None, cre
     return change(net, edit)
 
 
+def slow_lines(net: Aggregate, name: str, lines: dict[str, int], watches: list[str] | None = None) -> dict:
+    """Every canary's slow lines (Settings.slow_lines) with this canary's
+    given whole, by target it watches: in the draft, or watches, as an edit
+    with it leaves them. A target left out takes the default (slow_ms). For
+    the caller to keep: the manager's own, at once, outside the draft."""
+    c = net.draft.roster.find(name)
+    if c is None or c.kind != "canary":
+        raise exc.validation(f"{name} is no canary: a slow line is a canary's, for a target it watches",
+                             code="manager.invalid")
+    if bad := [t for t in lines if t not in (c.watches if watches is None else watches)]:
+        raise exc.validation(f"{name} doesn't watch {bad[0]}", code="manager.invalid")
+    return {k: v for k, v in net.settings.slow_lines.items() if k != name} | ({name: dict(lines)} if lines else {})
+
+
 def remove_machine(net: Aggregate, name: str) -> bool:
     """Out of the draft: once published, it keeps what it applied and its
     document is no longer renewed."""
@@ -399,6 +413,8 @@ def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False,
         raise exc.validation("; ".join(_say(err) for err in e.errors()), code="manager.invalid") from None
     net.draft, net.live, net.revision = draft, live, net.revision + 1
     _moved(net.observed, old, new, at)
+    n = lambda k: new if k == old else k
+    net.settings.slow_lines = {n(c): {n(t): ms for t, ms in ts.items()} for c, ts in net.settings.slow_lines.items()}
     return True
 
 

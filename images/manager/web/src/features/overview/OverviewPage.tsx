@@ -31,7 +31,7 @@ import {networkQuery} from '@/features/network/api'
 import {UpdateDialog} from '@/features/network/UpdateDialog'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {useSlowMs} from '@/shared/slow'
+import {useSlow} from '@/shared/slow'
 import {ActivityRow} from '@/shared/ui/ActivityRow'
 import {buttonClass} from '@/shared/ui/Button'
 import {Card, CardBody, RowList, SectionHeader} from '@/shared/ui/Card'
@@ -44,7 +44,7 @@ import {StatusText} from '@/shared/ui/StatusText'
 
 import {activityQuery, fleetHistoryQuery, type Activity, type FleetSpan} from './api'
 import {GroupChain} from './GroupChain'
-import {attention, byRelease, fleet, held, KIND_ICON, lastPublish, outRelease, SCHEDULE} from './overview'
+import {attention, byRelease, fleet, held, KIND_ICON, lastPublish, outRelease, overSlow, SCHEDULE} from './overview'
 import {VersionBar} from './VersionBar'
 
 const t = en.overview
@@ -195,7 +195,7 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
     const groups = useSuspenseQuery(groupsQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
     const checks = useQuery(checksQuery).data ?? []
-    const slow = useSlowMs()
+    const over = overSlow(machines, useSlow())
     const n = fleet(machines, checks)
     const h = history.data
     const canaries = machines.filter((m) => m.kind === 'canary').map((m) => m.name)
@@ -210,7 +210,8 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
     // A failing check makes a dip red; a dip alone, amber.
     const successTone =
         nowSuccess != null && nowSuccess < 0.98 ? (failing || nowSuccess < 0.9 ? 'bad' : 'warn') : undefined
-    const slowNow = nowMs != null && nowMs > slow
+    // Amber while any path's last reading is over its own line: the median has no one line to compare against.
+    const slowNow = over > 0
     const spanToggle = (
         <button
             type='button'
@@ -221,7 +222,7 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
             {t.spans[span]}
         </button>
     )
-    const trend = (values: number[], tone: 'warn' | 'bad' | undefined, label: string, threshold?: number) =>
+    const trend = (values: number[], tone: 'warn' | 'bad' | undefined, label: string) =>
         values.length < TREND_FROM ? (
             <span className='k-collecting'>
                 {en.kit.collecting(values.length)} · {en.kit.trendAfter}
@@ -230,7 +231,6 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
             <Sparkline
                 values={values}
                 tone={tone}
-                threshold={threshold}
                 ariaLabel={label}
             />
         )
@@ -295,8 +295,8 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
                 delta={
                     nowMs != null && beforeMs != null && t.vsBefore(`${signed(nowMs - beforeMs)} ms`, t.before[span])
                 }
-                trend={trend(latency, slowNow ? 'warn' : undefined, t.latencyTrend(t.spans[span]), slow)}
-                sub={slowNow ? t.overSlow(slow) : t.p50}
+                trend={trend(latency, slowNow ? 'warn' : undefined, t.latencyTrend(t.spans[span]))}
+                sub={slowNow ? t.overSlow(over) : t.p50}
             />
             <KpiTileLink
                 to='/machines'
