@@ -1,12 +1,15 @@
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Separator, toast} from '@morze/ui'
-import {useQuery} from '@tanstack/react-query'
-import {createContext, useCallback, useContext, useState, type ReactNode} from 'react'
+import {toast} from '@morze/ui'
+import {useMutation, useQuery} from '@tanstack/react-query'
+import {KeyRound} from 'lucide-react'
+import {createContext, useCallback, useContext, useId, useRef, useState, type ReactNode} from 'react'
 
 import {errorText, isCode} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
+import {DialogFrame} from '@/shared/ui/Dialog'
+import {PassphraseField} from '@/shared/ui/PassphraseField'
 
-import {factorsQuery} from './api'
-import {PasskeySignIn, TotpSignIn} from './SignInForms'
+import {factorsQuery, signInWithPasskey, signInWithTotp} from './api'
 
 /** The operator closed the step-up prompt: the action stops, and nothing needs saying. */
 export class StepUpCancelled extends Error {
@@ -37,23 +40,103 @@ export function StepUpProvider({children}: {children: ReactNode}) {
     return (
         <Ask.Provider value={ask}>
             {children}
-            <Dialog
+            <DialogFrame
+                size='sm'
                 open={pending !== null}
                 onOpenChange={(open) => !open && close(false)}
+                title={en.stepUp.title}
+                description={en.stepUp.description}
+                footer={
+                    <Button
+                        variant='ghost'
+                        className='ml-auto'
+                        onClick={() => close(false)}
+                    >
+                        {en.common.cancel}
+                    </Button>
+                }
             >
-                <DialogContent size='sm'>
-                    <DialogHeader>
-                        <DialogTitle>{en.stepUp.title}</DialogTitle>
-                        <DialogDescription>{en.stepUp.description}</DialogDescription>
-                    </DialogHeader>
-                    <div className='flex flex-col gap-5'>
-                        {!!factors?.passkeys.length && <PasskeySignIn onDone={() => close(true)} />}
-                        {!!factors?.passkeys.length && factors.totp && <Separator />}
-                        {factors?.totp && <TotpSignIn onDone={() => close(true)} />}
-                    </div>
-                </DialogContent>
-            </Dialog>
+                <div className='k-fields'>
+                    {!!factors?.passkeys.length && <Passkey onDone={() => close(true)} />}
+                    {!!factors?.passkeys.length && factors.totp && <div className='su-or'>{en.stepUp.or}</div>}
+                    {factors?.totp && <Totp onDone={() => close(true)} />}
+                </div>
+            </DialogFrame>
         </Ask.Provider>
+    )
+}
+
+/** The passkey, as one wide button: the browser asks for it. */
+function Passkey({onDone}: {onDone: () => void}) {
+    const signIn = useMutation({mutationFn: signInWithPasskey, onSuccess: onDone})
+    return (
+        <div className='k-field'>
+            <Button
+                variant='secondary'
+                className='w-full'
+                loading={signIn.isPending}
+                onClick={() => signIn.mutate()}
+            >
+                <KeyRound className='k-icon' />
+                {en.signIn.withPasskey}
+            </Button>
+            <span className='k-hint'>{en.stepUp.passkeyHint}</span>
+            {signIn.error && <span className='k-error'>{errorText(signIn.error)}</span>}
+        </div>
+    )
+}
+
+/** The passphrase, then a code: its sixth digit signs in. Refused, the code is cleared and the passphrase kept. */
+function Totp({onDone}: {onDone: () => void}) {
+    const id = useId()
+    const input = useRef<HTMLInputElement>(null)
+    const [passphrase, setPassphrase] = useState('')
+    const [code, setCode] = useState('')
+    const signIn = useMutation({
+        mutationFn: (c: string) => signInWithTotp(c, passphrase),
+        onSuccess: onDone,
+        onError: () => {
+            setCode('')
+            input.current?.focus()
+        },
+    })
+    return (
+        <>
+            <PassphraseField
+                value={passphrase}
+                onChange={setPassphrase}
+            />
+            <div className='k-field'>
+                <label
+                    className='k-label'
+                    htmlFor={id}
+                >
+                    {en.signIn.totpCode}
+                </label>
+                <input
+                    id={id}
+                    ref={input}
+                    className='k-input su-code'
+                    inputMode='numeric'
+                    autoComplete='one-time-code'
+                    maxLength={6}
+                    value={code}
+                    aria-invalid={(signIn.isError && !code) || undefined}
+                    onKeyDown={(e) => e.key === 'Enter' && code.length === 6 && passphrase && signIn.mutate(code)}
+                    onChange={(e) => {
+                        const c = e.target.value.replace(/\D/g, '').slice(0, 6)
+                        setCode(c)
+                        if (signIn.isError) signIn.reset()
+                        if (c.length === 6 && passphrase && !signIn.isPending) signIn.mutate(c)
+                    }}
+                />
+                {signIn.error ? (
+                    <span className='k-error'>{errorText(signIn.error)}</span>
+                ) : (
+                    <span className='k-hint'>{en.signIn.codeHint}</span>
+                )}
+            </div>
+        </>
     )
 }
 

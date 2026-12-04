@@ -248,9 +248,9 @@ machine can set the manager up before you. Then:
    passkey, so a security key, a phone, or a password manager's passkeys; TOTP
    alone is fine.
 3. The rest is a checklist on the Overview, the page the manager opens on,
-   until the first Publish. **A recovery kit** must exist before that
-   Publish: make it in the checklist, or under Settings, Backups and
-   recovery.
+   until the first Publish: each step done, the next one open, and what
+   each unlocks. **A recovery kit** must exist before that Publish: make it
+   in the checklist, or under Settings, Backups and recovery.
 4. **The bucket**: the target every machine reaches (`s3://<bucket>/<prefix>`),
    and the manager's credential for it, morzer's credential document. Test
    reads the target with it. No credential is ever shown again.
@@ -354,8 +354,9 @@ The manager reads each kind's channel itself, about hourly, anonymously
 over HTTPS as morzer does, from the registry the bundles are published to:
 the newest release, when it was published, whether it can be rolled back,
 and whether a machine's timer installs it by itself. Settings, Updates and
-the Overview say it as soon as it is out, before any machine staged it, and
-**Update now** offers it. Offline, or refused, it says why and keeps the
+the Overview say it as soon as it is out, before any machine staged it, with
+a row per kind: its newest release, the day it came out, and whether a
+timer installs it unattended. Offline, or refused, it says why and keeps the
 last answer it had; one never read says unknown. It reads nothing until the
 bucket and the authority are set up, and goes through the manager's proxy
 where it has one.
@@ -370,27 +371,46 @@ for half an hour after the dialog closes. Do what the
 notes ask before running it. A machine joined before this release takes the
 hours with **Take over again**.
 
+### Update now
+
+**Update now**, under Settings, Updates, or **Update…** on the Overview,
+installs a release now rather than at the kind's hour:
+
+1. **Choose** the release, then a kind (or every kind) or chosen machines.
+   A machine with its own release keeps it unless you choose it by name.
+2. **Confirm**: each machine, the release it goes from and to, and when it
+   installs it, within its sync interval of Publish (15 minutes unless set),
+   not at its hour; whether the release can be rolled back; and that the
+   kind, or the machines, then stay on it until set back to **Nightly**.
+3. It goes to the draft as **Install 1.2.3, then stay**, the kind's release
+   or each machine's own, and Apply opens with it. Publish sends it.
+
+A release that needs you first stops at the confirm: it offers each
+machine's update ticket instead of the draft, as **Update to …** on its page
+does.
+
 ### Holding a release, or naming one
 
 The manager's document can decide instead of the timer, on a machine with
 morzer 0.21 or later whose ticket let it (its `sync.allow_release=gated`;
 **Take over again** sets it on one joined before):
 
-- **Hold every machine's updates**, under Settings, Updates: every server,
+- **Hold every update**, under Settings, Updates: every server,
   relay and canary stays on the release it runs. A bad release caught on
   the servers at 02:00 then never reaches the relays at 04:00.
 - **Release by kind**, for servers, relays and canaries, under Settings,
-  Updates: **Hold where they are**, or **Install 1.2.3, then stay**,
-  offered once a machine of the kind
-  runs or staged 1.2.3, or the kind's channel has it as its newest. Each machine of the kind installs it once its own
-  channel offers it, so moving every server to a release is one setting and
-  one Publish.
+  Updates: **Nightly**, their update timers deciding, or **Stay where they
+  are**. **Install 1.2.3, then stay** is what Update now sets, offered
+  once a machine of the kind runs or staged 1.2.3, or the kind's channel
+  has it as its newest; **Back to nightly** clears it. Each machine of the
+  kind installs it once its own channel offers it, so moving every server
+  to a release is one setting and one Publish.
 - **Release** in a machine's settings: **Hold where it is**, or
   **Install 1.2.3, then stay on it**, offered once its channel staged
   1.2.3, over its kind's. It installs within a sync, as its timer would:
   only a release that can be rolled back, a backup first. Its timer then
   installs nothing else until you set it back to **As its kind**, and the
-  kind's back to **Their update timers decide**.
+  kind's back to **Nightly**.
 
 The hold wins over both, and a machine's own release over its kind's. They
 go out with Publish. The machine's page shows what it made of them
@@ -865,8 +885,8 @@ To set it up:
    channel, then open `https://api.telegram.org/bot<token>/getUpdates` in a
    browser and read `chat.id` (a group's or channel's starts with `-100`). A
    public channel may be given as `@name` instead.
-3. Paste both under Settings, Alerts, save, and press **Test**: the chat gets
-   a test message, or the card says why it didn't.
+3. Paste both under Settings, Alerts, save, and press **Send a test**: the
+   chat gets a test message, or the card says why it didn't.
 
 The token is write-only, as the mirror's credential: no read shows it again.
 Dropping it turns alerts off.
@@ -877,7 +897,7 @@ Dropping it turns alerts off.
   and kept in the data volume's `backups/` (the newest 30) and in the bucket
   under `backups/manager/` (the newest 30), when the manager's credential may
   write there. Each opens with the passphrase as it was when it was taken.
-- **A mirror**, under Settings, Backups and recovery kit: a second bucket, at
+- **A mirror**, under Settings, Backups and recovery: a second bucket, at
   another provider or in another jurisdiction, so one bucket lost loses no
   backup. The snapshots go there too, and each machine's script adds it as a
   second backup target under the same `backups/<name>/`, its credential in a
@@ -903,7 +923,12 @@ Dropping it turns alerts off.
   (`age -d -i <identity> dotdash-manager-recovery-kit.age`) and a new
   passphrase.
 - **Each snapshot** says why it was taken: after a publish, after
-  auto-apply, daily, or by hand.
+  auto-apply, daily, or by hand. **Show all** lists the ones kept here by
+  day and time, in UTC.
+- **The passphrase** changes under Settings, Backups and recovery, beside
+  the kit, as it seals every snapshot: the current one, then the new one
+  twice. The manager then restarts locked; see
+  [Sharing it](#sharing-it-and-taking-someone-off).
 - **Verify**, on the Snapshots card, reads the newest snapshot back from the
   bucket and from the mirror and opens it as Restore would, with the master
   key the unlocked manager holds: a copy that went up is then known to
@@ -945,6 +970,24 @@ a problem a machine wrote is only said to be there. You see exactly what
 saves, as Markdown or JSON, and which machine each pseudonym is: that table
 is for you, and never goes in the file.
 
+## The Overview
+
+After the first Publish the Overview is the network at a glance. Its first
+line says whether anything needs you, how many paths go through and machines
+are on time, and when the facts were read. Under it:
+
+- **Needs attention**: each problem, with the machines it names and where to
+  act on it. Nothing to say, no section.
+- **Path success** and **median latency** across every canary's readings,
+  over the last 24 hours or 7 days, each against the period before. The
+  latency tile reads amber above the [slow line](#the-slow-line).
+- Tiles for machines healthy, relays live, devices, the newest snapshot and
+  the nearest certificate, each opening its page.
+- **Groups**, each as a chain: its relays, the server, the upstream legs and
+  the exit.
+- **[Activity](#activity)**, the last few lines, and **Updates**: the
+  release out, who runs what, and when it installs.
+
 ## Activity
 
 The Overview's activity is what happened to the network, newest first, each
@@ -956,10 +999,11 @@ the sealed store. A machine renamed since a line is named by its name now.
 
 ## The slow line
 
-**Slow path above**, under Settings, General, is the latency in milliseconds
-above which the manager's pages call a path slow, in every table and chart:
-300 by default, from 50 to 5000. It is the manager's own, saves at once, and
-is never published to a machine.
+**Slow path above**, under Settings, General, This manager, is the latency
+in milliseconds above which the manager's pages call a path slow, in every
+table and chart and on the Overview's latency tile: 300 by default, from 50
+to 5000. It is the manager's own: it saves at once, outside the save bar,
+and is never published to a machine.
 
 ## Locking
 
@@ -998,7 +1042,8 @@ passkey of their own under Settings, Login, from their own browser. Each
 passkey revokes on its own.
 
 To take someone off, revoke their passkey, turn TOTP off and enrol it again,
-make new recovery codes, then **Change passphrase** under Settings, Login. A
+make new recovery codes, then **Change…** the passphrase under Settings,
+Backups and recovery. A
 new passphrase comes with a new master key, so a snapshot from before, which
 the old passphrase still opens, opens nothing sealed after it. The manager
 then restarts locked, ending every session, theirs too. What they saw while

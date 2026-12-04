@@ -9,6 +9,7 @@
 @import '@morze/ui/fonts.css' layer(morze-ui);
 @import '@fontsource-variable/jetbrains-mono' layer(kit);
 @import '../shared/ui/kit.css' layer(kit);
+@import '../features/overview/overview.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);
 
 @theme inline {
@@ -63,9 +64,6 @@
 
     .mz-card {
         box-shadow: none;
-    }
-    .mz-card-description {
-        line-height: var(--mz-leading-sm);
     }
 
     .mz-badge--soft {

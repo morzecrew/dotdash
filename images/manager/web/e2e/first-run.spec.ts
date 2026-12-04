@@ -59,16 +59,21 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
 
         // A mirror, which the snapshots go to as well.
         await page.goto(`${service.url}/settings/backups`)
-        await page.getByLabel('Mirror target').fill(`file://${service.data}/mirror`)
-        await page.getByRole('button', {name: 'Save', exact: true}).click()
+        await page.getByRole('button', {name: 'Set up…'}).click()
+        const mirror = page.getByRole('dialog', {name: 'Mirror'})
+        await mirror.getByLabel('Target', {exact: true}).fill(`file://${service.data}/mirror`)
+        await mirror.getByRole('button', {name: 'Save', exact: true}).click()
         await expect(page.getByText('Mirror saved').first()).toBeVisible()
+        await expect(mirror).toBeHidden()
         await page.getByRole('button', {name: 'Test'}).click()
         await expect(page.getByText(`file://${service.data}/mirror answers to the manager's credential`)).toBeVisible()
 
         // A snapshot of all that, restored into a new manager on its setup screen.
         await page.getByRole('button', {name: 'Take a snapshot'}).click()
         await expect(page.getByText('Snapshot taken').first()).toBeVisible()
-        await expect(page.getByText(/^kept snapshot-\S+ in the mirror$/)).toBeVisible()
+        await expect(
+            page.getByRole('listitem', {name: 'Mirror'}).getByTitle(/^kept snapshot-\S+ in the mirror$/),
+        ).toBeVisible()
         const backups = join(service.data, 'backups')
         const snapshot = join(backups, readdirSync(backups).sort().at(-1) ?? '')
 

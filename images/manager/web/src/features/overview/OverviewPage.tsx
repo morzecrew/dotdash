@@ -1,355 +1,619 @@
-import {Button, Card, CardContent, CardHeader, CardTitle, PageHeader, Stat, StatGroup} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {FilePenLine} from 'lucide-react'
+import {
+    Archive,
+    ArrowRight,
+    Check,
+    CircleArrowUp,
+    CircleX,
+    Clock,
+    Info,
+    Pencil,
+    RefreshCw,
+    RotateCcw,
+    ShieldCheck,
+    TriangleAlert,
+    Upload,
+    type LucideIcon,
+} from 'lucide-react'
+import {useState} from 'react'
 
-import {applyQuery, deploymentsQuery} from '@/features/apply/api'
+import {deploymentsQuery} from '@/features/apply/api'
+import {backupsQuery} from '@/features/backups/api'
+import {age} from '@/features/backups/BackupsSettings'
 import {checksQuery} from '@/features/checks/api'
-import {devicesQuery, groupsQuery, type Group} from '@/features/devices/api'
+import {devicesQuery, groupsQuery} from '@/features/devices/api'
 import {published} from '@/features/firstrun/api'
 import {SetupChecklist} from '@/features/firstrun/GettingStarted'
 import {machinesQuery, type Machine} from '@/features/machines/api'
-import {healthWord, verdict} from '@/features/machines/health'
+import {CERT_WARN} from '@/features/machines/health'
 import {networkQuery} from '@/features/network/api'
+import {UpdateDialog} from '@/features/network/UpdateDialog'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
-import {KeyValue, KeyValueList} from '@/shared/ui/KeyValue'
-import {Dot, StatusText} from '@/shared/ui/status'
+import {useSlowMs} from '@/shared/slow'
+import {ActivityRow} from '@/shared/ui/ActivityRow'
+import {buttonClass} from '@/shared/ui/Button'
+import {Card, CardBody, RowList, SectionHeader} from '@/shared/ui/Card'
+import {Quiet} from '@/shared/ui/EmptyState'
+import {HealthLine} from '@/shared/ui/HealthLine'
+import {KpiTile, KpiTileLink} from '@/shared/ui/KpiTile'
+import {Sparkline} from '@/shared/ui/Sparkline'
+import {StatusText} from '@/shared/ui/StatusText'
 
-import {attention, fleet, lastPublish, percent, pickedUp, releases, staged} from './overview'
+import {activityQuery, fleetHistoryQuery, type Activity, type FleetSpan} from './api'
+import {GroupChain} from './GroupChain'
+import {IssueRow} from './IssueRow'
+import {attention, byRelease, fleet, held, KIND_ICON, lastPublish, outRelease, SCHEDULE} from './overview'
+import {VersionBar} from './VersionBar'
 
 const t = en.overview
-const LINK = 'text-sm text-(--mz-primary-text) hover:underline'
 
-/** The landing page: the network now, what needs you, and until the first Publish, the setup checklist above it. */
+/** The landing page: one health line, what needs you, the trends, the groups, activity and updates. */
 export function OverviewPage() {
     const machines = useSuspenseQuery(machinesQuery).data
-    const groups = useSuspenseQuery(groupsQuery).data
-    const devices = useSuspenseQuery(devicesQuery).data
-    const deployments = useQuery(deploymentsQuery).data ?? []
-    const preview = useQuery(applyQuery).data
-    const live = published(machines)
-    const serverGroups = groups.filter((g) => g.servers.length > 0)
-    const last = lastPublish(deployments)
-    const drafted =
-        !!preview && (preview.edited || preview.machines.some((m) => m.state === 'first' || m.state === 'changed'))
-    const facts = [
-        live && last?.revision != null ? t.published(last.revision, ago(last.at)) : live ? null : t.settingUp,
-        machines.length ? t.machines(machines.length) : null,
-        serverGroups.length ? t.groups(serverGroups.length) : null,
-    ]
+    if (!published(machines)) return <FirstRun />
+    return <Dashboard machines={machines} />
+}
+
+/** Until the first Publish the page is the setup checklist, under a health line that counts its steps. */
+function FirstRun() {
     return (
-        <div className='flex flex-col gap-6'>
-            <PageHeader
-                as='h1'
-                title={t.title}
-                description={facts.filter(Boolean).join(' · ')}
-                actions={
-                    live &&
-                    drafted && (
-                        <span className='flex items-center gap-3'>
-                            <StatusText
-                                tone='warn'
-                                className='text-sm'
-                            >
-                                {t.drafted}
-                            </StatusText>
-                            <Button asChild>
-                                <Link to='/apply'>
-                                    <FilePenLine />
-                                    {t.review}
-                                </Link>
-                            </Button>
-                        </span>
-                    )
-                }
-            />
-            {!live && <SetupChecklist />}
-            <Glance
-                machines={machines}
-                groups={groups}
-                devices={devices.length}
-            />
-            <div className='grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'>
-                <Attention machines={machines} />
-                <Updates machines={machines} />
-            </div>
-            {serverGroups.length > 0 && (
-                <div className='grid gap-4 md:grid-cols-2'>
-                    {serverGroups.map((g) => (
-                        <GroupCard
-                            key={g.name}
-                            group={g}
-                            machines={machines}
-                        />
-                    ))}
-                </div>
-            )}
-            <Activity />
+        <div className='fr-page'>
+            <SetupChecklist />
+            <p className='st-pointer mt-3'>
+                <Info className='k-icon' />
+                <span>{t.stepsStay}</span>
+            </p>
         </div>
     )
 }
 
-function Glance({machines, groups, devices}: {machines: Machine[]; groups: Group[]; devices: number}) {
-    const checks = useQuery(checksQuery)
-    const n = fleet(machines, checks.data ?? [])
-    const through = percent(n.through, n.paths)
-    const ratio = (part: number, whole: number) => (whole ? `${part}/${whole}` : en.common.none)
+function Dashboard({machines}: {machines: Machine[]}) {
+    const checks = useQuery(checksQuery).data ?? []
+    const n = fleet(machines, checks)
+    const items = attention(machines, checks)
+    const activity = useQuery(activityQuery).data ?? []
+    const published = lastPublish(useQuery(deploymentsQuery).data ?? [])
+    const read = Math.max(0, ...machines.map((m) => m.seen_at ?? 0))
+    const parts = [
+        n.paths > 0 && (n.through === n.paths ? t.pathsThrough(n.paths) : t.pathsOf(n.through, n.paths)),
+        n.joined > 0 && (n.healthy === n.joined ? t.onTime(n.joined) : t.healthyOf(n.healthy, n.joined)),
+        !items.length && published?.revision != null && t.publishedAgo(published.revision, ago(published.at)),
+        read > 0 && t.read(ago(read)),
+    ]
+    const bad = items.some((i) => i.tone === 'bad')
     return (
-        <section
-            aria-label={t.glance}
-            className='flex flex-col gap-3'
-        >
-            <h2 className='text-sm font-medium text-(--mz-text-dim)'>{t.glance}</h2>
-            <StatGroup minItemWidth={170}>
-                <Stat
-                    label={t.healthy}
-                    info={t.healthyInfo}
-                    value={ratio(n.healthy, n.joined)}
-                    tone={n.bad ? 'danger' : n.healthy < n.joined ? 'warning' : undefined}
-                    hint={
-                        n.bad
-                            ? t.bad(n.bad)
-                            : n.machines > n.joined
-                              ? t.notJoined(n.machines - n.joined)
-                              : n.joined
-                                ? t.allFine
-                                : undefined
+        <>
+            {items.length ? (
+                <HealthLine
+                    icon={bad ? CircleX : TriangleAlert}
+                    tone={bad ? 'bad' : 'warn'}
+                    title={t.needYou(items.length)}
+                    parts={parts}
+                    actions={
+                        <Link
+                            to='/checks'
+                            className={buttonClass()}
+                        >
+                            {t.openChecks}
+                        </Link>
                     }
                 />
-                <Stat
-                    label={t.relays}
-                    value={ratio(n.relaysLive, n.relays)}
-                    tone={n.relaysBurnt ? 'danger' : undefined}
-                    hint={n.relays ? (n.relaysBurnt ? t.burnt(n.relaysBurnt) : t.noneBurnt) : undefined}
+            ) : (
+                <HealthLine
+                    icon={Check}
+                    title={t.quiet}
+                    parts={parts}
                 />
-                <Stat
-                    label={t.paths}
-                    info={t.pathsInfo}
-                    value={through === null ? en.common.none : `${through} %`}
-                    tone={through !== null && through < 100 ? 'warning' : undefined}
-                    hint={n.paths ? t.pathsOf(n.through, n.paths) : t.noPaths}
+            )}
+            {items.length > 0 && (
+                <section
+                    className='k-card ov-attention'
+                    aria-label={t.attention}
+                >
+                    <div className='k-rows'>
+                        {items.map((item) => (
+                            <IssueRow
+                                key={item.key}
+                                tone={item.tone}
+                                title={item.machine ? `${item.machine}: ${item.detail ?? ''}` : item.title}
+                                evidence={item.machine ? undefined : item.detail}
+                                links={(item.machines ?? []).map((name) => (
+                                    <MachineLink
+                                        key={name}
+                                        name={name}
+                                        machines={machines}
+                                    />
+                                ))}
+                                action={
+                                    item.machine ? (
+                                        <Link
+                                            to='/machines/$name'
+                                            params={{name: item.machine}}
+                                            className={buttonClass({variant: 'ghost', size: 'sm'})}
+                                        >
+                                            {t.open(item.machine)}
+                                            <ArrowRight className='k-icon k-icon--sm' />
+                                        </Link>
+                                    ) : (
+                                        <Link
+                                            to='/checks'
+                                            className={buttonClass({variant: 'ghost', size: 'sm'})}
+                                        >
+                                            {t.openCheck}
+                                            <ArrowRight className='k-icon k-icon--sm' />
+                                        </Link>
+                                    )
+                                }
+                            />
+                        ))}
+                    </div>
+                </section>
+            )}
+            <Kpis
+                machines={machines}
+                items={items}
+            />
+            <Groups machines={machines} />
+            <div className='ov-split'>
+                <ActivityCard activity={activity} />
+                <UpdatesCard machines={machines} />
+            </div>
+        </>
+    )
+}
+
+function MachineLink({name, machines}: {name: string; machines: Machine[]}) {
+    const Icon = KIND_ICON[machines.find((m) => m.name === name)?.kind ?? ''] ?? KIND_ICON.server
+    return (
+        <Link
+            to='/machines/$name'
+            params={{name}}
+            className='k-mlink'
+        >
+            {Icon && <Icon className='k-icon' />}
+            {name}
+        </Link>
+    )
+}
+
+const signed = (v: number, digits = 0) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(digits)}`
+
+/** Under three points a trend says it is collecting, rather than drawing a lone dot. */
+const TREND_FROM = 3
+
+function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof attention>}) {
+    const [span, setSpan] = useState<FleetSpan>('day')
+    const history = useQuery(fleetHistoryQuery(span))
+    const backups = useQuery(backupsQuery).data
+    const groups = useSuspenseQuery(groupsQuery).data
+    const devices = useSuspenseQuery(devicesQuery).data
+    const checks = useQuery(checksQuery).data ?? []
+    const slow = useSlowMs()
+    const n = fleet(machines, checks)
+    const h = history.data
+    const canaries = machines.filter((m) => m.kind === 'canary').map((m) => m.name)
+
+    const success = (h?.success ?? []).map((p) => Math.round(p.mean * 1000) / 10)
+    const latency = (h?.latency ?? []).map((p) => Math.round(p.p50))
+    const nowSuccess = h?.now.success
+    const beforeSuccess = h?.before.success
+    const nowMs = h?.now.latency_ms
+    const beforeMs = h?.before.latency_ms
+    const failing = checks.find((c) => c.state === 'fail')
+    // A failing check makes a dip red; a dip alone, amber.
+    const successTone =
+        nowSuccess != null && nowSuccess < 0.98 ? (failing || nowSuccess < 0.9 ? 'bad' : 'warn') : undefined
+    const slowNow = nowMs != null && nowMs > slow
+    const spanToggle = (
+        <button
+            type='button'
+            className='k-link'
+            aria-label={t.spanSwitch(t.spans[span], t.spans[span === 'day' ? 'week' : 'day'])}
+            onClick={() => setSpan(span === 'day' ? 'week' : 'day')}
+        >
+            {t.spans[span]}
+        </button>
+    )
+    const trend = (values: number[], tone: 'warn' | 'bad' | undefined, label: string, threshold?: number) =>
+        values.length < TREND_FROM ? (
+            <span className='k-collecting'>
+                {en.kit.collecting(values.length)} · {en.kit.trendAfter}
+            </span>
+        ) : (
+            <Sparkline
+                values={values}
+                tone={tone}
+                threshold={threshold}
+                ariaLabel={label}
+            />
+        )
+
+    const machineIssue = items.find((i) => i.machine)
+    const relays = machines.filter((m) => m.kind === 'relay')
+    const legs = relays.flatMap((m) => m.relay?.links.flatMap((l) => Object.values(l.ms ?? {})) ?? [])
+    const legRange = legs.length ? t.legs(Math.round(Math.min(...legs)), Math.round(Math.max(...legs))) : null
+    const certs = machines
+        .filter((m) => m.joined && m.cert_days != null)
+        .sort((a, b) => (a.cert_days ?? 0) - (b.cert_days ?? 0))
+    const nearest = certs[0]
+    const certTone = nearest && (nearest.cert_days ?? 0) < CERT_WARN ? 'warn' : undefined
+    const last = backups?.last_local
+    const copies = [
+        backups?.last_bucket?.ok && t.bucketWord,
+        backups?.mirror && backups.last_mirror?.ok && t.mirrorWord,
+    ]
+    const verified = [backups?.verified?.bucket, backups?.verified?.mirror].filter((o) => o?.ok).map((o) => o?.at ?? 0)
+    const snapshotTone =
+        backups && (!last || backups.last_bucket?.ok === false || (backups.mirror && backups.last_mirror?.ok === false))
+            ? 'warn'
+            : undefined
+    const inGroups = groups.filter((g) => g.devices.length > 0)
+
+    return (
+        <section
+            className='ov-kpis'
+            aria-label={t.glance}
+        >
+            <KpiTile
+                wide
+                loading={history.isPending}
+                label={t.success}
+                meta={spanToggle}
+                tone={successTone}
+                value={nowSuccess != null ? (nowSuccess * 100).toFixed(1) : en.common.none}
+                unit={nowSuccess != null && '%'}
+                delta={
+                    nowSuccess != null &&
+                    beforeSuccess != null &&
+                    t.vsBefore(signed((nowSuccess - beforeSuccess) * 100, 1), t.before[span])
+                }
+                trend={trend(success, successTone, t.successTrend(t.spans[span]))}
+                sub={
+                    successTone && failing
+                        ? failing.title
+                        : h &&
+                          [n.paths > 0 && t.pathsN(n.paths), t.readingsBy(h.now.readings, canaries.join(' and '))]
+                              .filter(Boolean)
+                              .join(' · ')
+                }
+            />
+            <KpiTile
+                wide
+                loading={history.isPending}
+                label={t.latency}
+                meta={t.spans[span]}
+                tone={slowNow ? 'warn' : undefined}
+                value={nowMs != null ? Math.round(nowMs) : en.common.none}
+                unit={nowMs != null && 'ms'}
+                delta={
+                    nowMs != null && beforeMs != null && t.vsBefore(`${signed(nowMs - beforeMs)} ms`, t.before[span])
+                }
+                trend={trend(latency, slowNow ? 'warn' : undefined, t.latencyTrend(t.spans[span]), slow)}
+                sub={slowNow ? t.overSlow(slow) : t.p50}
+            />
+            <KpiTileLink
+                to='/machines'
+                label={t.healthy}
+                value={n.healthy}
+                unit={t.of(n.joined)}
+                tone={n.bad ? 'bad' : n.healthy < n.joined ? 'warn' : undefined}
+                sub={
+                    machineIssue
+                        ? `${machineIssue.machine}: ${machineIssue.detail ?? ''}`
+                        : n.machines > n.joined
+                          ? t.notJoined(n.machines - n.joined)
+                          : t.allOnTime
+                }
+            />
+            <KpiTileLink
+                to='/topology'
+                label={t.relays}
+                value={n.relaysLive}
+                unit={t.of(n.relays)}
+                tone={n.relaysBurnt ? 'bad' : undefined}
+                sub={[legRange, n.relaysBurnt ? t.burnt(n.relaysBurnt) : t.noneBurnt].filter(Boolean).join(' · ')}
+            />
+            <KpiTileLink
+                to='/devices'
+                label={t.devices}
+                value={devices.length}
+                sub={inGroups.map((g) => `${g.name} ${g.devices.length}`).join(' · ') || undefined}
+            />
+            <KpiTileLink
+                to='/settings/backups'
+                label={t.snapshot}
+                loading={!backups}
+                tone={snapshotTone}
+                value={last ? age(last.at)[0] : en.common.none}
+                unit={last ? age(last.at)[1] : undefined}
+                sub={
+                    last && !last.ok
+                        ? last.said
+                        : [
+                              copies.filter(Boolean).join(t.and) || t.hereOnly,
+                              verified.length && t.verifiedAt(clock(Math.max(...verified))),
+                          ]
+                              .filter(Boolean)
+                              .join(' · ')
+                }
+            />
+            {nearest ? (
+                <KpiTileLink
+                    to='/machines/$name'
+                    params={{name: nearest.name}}
+                    label={t.cert}
+                    tone={certTone}
+                    value={nearest.cert_days}
+                    unit={t.days}
+                    sub={t.on(nearest.name)}
                 />
-                <Stat
-                    label={t.devices}
-                    value={devices}
-                    hint={t.devicesIn(groups.filter((g) => g.devices.length > 0).length)}
+            ) : (
+                <KpiTile
+                    label={t.cert}
+                    value={en.common.none}
+                    sub={t.noCert}
                 />
-                <Stat
-                    label={t.checks}
-                    loading={checks.isPending}
-                    value={n.failing ? t.failing(n.failing) : t.passing}
-                    tone={n.failing ? 'danger' : undefined}
-                    hint={n.warnings ? t.warnings(n.warnings) : undefined}
-                />
-            </StatGroup>
+            )}
         </section>
     )
 }
 
-function Attention({machines}: {machines: Machine[]}) {
-    const items = attention(machines, useQuery(checksQuery).data ?? [])
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{t.attention}</CardTitle>
-            </CardHeader>
-            <CardContent className='pt-0'>
-                {items.length === 0 ? (
-                    <StatusText
-                        tone='ok'
-                        className='text-sm text-(--mz-text-dim)'
-                    >
-                        {t.calm}
-                    </StatusText>
-                ) : (
-                    <ul className='flex flex-col'>
-                        {items.map((item) => (
-                            <li
-                                key={item.key}
-                                className='flex items-center gap-3 py-2 not-last:border-b not-last:border-(--mz-border)'
-                            >
-                                <Dot tone={item.tone} />
-                                <span className='flex min-w-0 flex-1 flex-col'>
-                                    <span className='truncate text-sm font-medium'>{item.title}</span>
-                                    {item.detail && (
-                                        <span className='truncate text-xs text-(--mz-text-dim)'>{item.detail}</span>
-                                    )}
-                                </span>
-                                {item.machine ? (
-                                    <Link
-                                        to='/machines/$name'
-                                        params={{name: item.machine}}
-                                        className={LINK}
-                                    >
-                                        {t.open(item.machine)}
-                                    </Link>
-                                ) : (
-                                    <Link
-                                        to='/checks'
-                                        className={LINK}
-                                    >
-                                        {t.openChecks}
-                                    </Link>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </CardContent>
-        </Card>
+/** "02:10" today, "Yesterday 03:00", "2 Dec 18:40": local, as the operator reads a clock. */
+function clock(at: number, now = new Date()) {
+    const d = new Date(at * 1000)
+    const time = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+    const days = Math.round(
+        (new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000,
     )
+    if (days === 0) return time
+    if (days === 1) return t.yesterday(time)
+    return `${d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})} ${time}`
 }
 
-const KINDS = ['server', 'relay', 'canary'] as const
-
-function Updates({machines}: {machines: Machine[]}) {
-    const network = useSuspenseQuery(networkQuery).data
-    const waiting = staged(machines)[0]
-    const running = releases(machines)
-    const n = en.network
-    const policy = (release: string | null | undefined) =>
-        !release ? n.kindReleaseTimer : release === 'hold' ? n.kindReleaseHold : n.kindReleaseVersion(release)
+function Groups({machines}: {machines: Machine[]}) {
+    const groups = useSuspenseQuery(groupsQuery).data.filter((g) => g.servers.length > 0)
+    const devices = groups.reduce((sum, g) => sum + g.devices.length, 0)
+    if (!groups.length) return null
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{t.updates}</CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-4 pt-0'>
-                <div className='flex flex-col gap-1 text-sm'>
-                    <span className='font-medium'>{waiting ? t.staged(waiting[0], waiting[1]) : t.current}</span>
-                    {network.hold_updates && (
-                        <StatusText
-                            tone='warn'
-                            className='text-xs'
-                        >
-                            {t.holding}
-                        </StatusText>
-                    )}
-                </div>
-                <KeyValueList>
-                    {running.length > 0 && (
-                        <KeyValue label={t.byRelease}>
-                            {running.map(([v, count]) => n.onVersion(count, v)).join(' · ')}
-                        </KeyValue>
-                    )}
-                    {KINDS.map((kind) => (
-                        <KeyValue
-                            key={kind}
-                            label={t[kind]}
-                        >
-                            {policy(network[`${kind}_release`])}
-                        </KeyValue>
-                    ))}
-                </KeyValueList>
-                <Link
-                    to='/settings/updates'
-                    className={LINK}
-                >
-                    {t.releaseSettings}
-                </Link>
-            </CardContent>
-        </Card>
-    )
-}
-
-/** Its machines as dots that link to them, the state in each link's name. */
-function MachineDots({names, machines}: {names: string[]; machines: Machine[]}) {
-    if (!names.length) return en.common.none
-    return (
-        <span className='flex flex-wrap gap-x-4 gap-y-1'>
-            {names.map((name) => {
-                const m = machines.find((x) => x.name === name)
-                return (
+        <>
+            <SectionHeader
+                title={t.groupsTitle}
+                meta={`${t.groups(groups.length)} · ${t.groupDevices(devices)}`}
+                actions={
                     <Link
-                        key={name}
-                        to='/machines/$name'
-                        params={{name}}
-                        className='inline-flex items-center gap-1.5 hover:underline'
-                        aria-label={m ? `${name}: ${healthWord(m).text}` : name}
+                        to='/topology'
+                        className={buttonClass({variant: 'ghost', size: 'sm'})}
                     >
-                        <Dot tone={m ? verdict(m) : 'idle'} />
-                        {name}
+                        {en.nav.topology}
+                        <ArrowRight className='k-icon k-icon--sm' />
                     </Link>
-                )
-            })}
-        </span>
+                }
+            />
+            <div className='ov-groups'>
+                {groups.map((g) => {
+                    const mine = machines.filter((m) => g.servers.includes(m.name) || g.relays.includes(m.name))
+                    const paths = mine.flatMap((m) => Object.values(m.paths ?? {}))
+                    const failing = paths.filter((p) => p !== 'ok' && p !== 'off').length
+                    return (
+                        <Card
+                            key={g.name}
+                            title={g.name}
+                            meta={t.groupDevices(g.devices.length)}
+                            actions={
+                                !paths.length ? (
+                                    <span className='ov-state'>{g.live ? t.noReading : t.notLive}</span>
+                                ) : failing ? (
+                                    <StatusText
+                                        tone='bad'
+                                        icon={CircleX}
+                                        className='ov-state'
+                                    >
+                                        {t.pathsFailing(failing, paths.length)}
+                                    </StatusText>
+                                ) : (
+                                    <span className='ov-state'>{t.allThrough(paths.length)}</span>
+                                )
+                            }
+                        >
+                            <CardBody>
+                                <GroupChain
+                                    group={g}
+                                    machines={machines}
+                                />
+                            </CardBody>
+                        </Card>
+                    )
+                })}
+            </div>
+        </>
     )
 }
 
-function GroupCard({group, machines}: {group: Group; machines: Machine[]}) {
-    const mine = machines.filter((m) => group.servers.includes(m.name) || group.relays.includes(m.name))
-    const paths = mine.flatMap((m) => Object.values(m.paths ?? {}))
-    const through = percent(paths.filter((p) => p === 'ok').length, paths.length)
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle className='flex items-baseline gap-2'>
-                    <span className='font-mono'>{group.name}</span>
-                    <span className='text-xs font-normal text-(--mz-text-dim)'>{t.group}</span>
-                </CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-3 pt-0'>
-                <span className='flex flex-wrap gap-x-4 text-sm'>
-                    <StatusText tone={group.live ? 'ok' : 'idle'}>{group.live ? t.live : t.notLive}</StatusText>
-                    {through !== null && <span>{t.through(through)}</span>}
-                    <span className='text-(--mz-text-dim)'>{t.groupDevices(group.devices.length)}</span>
-                </span>
-                <KeyValueList>
-                    <KeyValue label={t.servers}>
-                        <MachineDots
-                            names={group.servers}
-                            machines={machines}
-                        />
-                    </KeyValue>
-                    <KeyValue label={t.groupRelays}>
-                        <MachineDots
-                            names={group.relays}
-                            machines={machines}
-                        />
-                    </KeyValue>
-                </KeyValueList>
-            </CardContent>
-        </Card>
-    )
+const ICONS: Record<string, LucideIcon> = {
+    publish: Upload,
+    'auto-apply': RefreshCw,
+    renewal: RotateCcw,
+    snapshot: Archive,
+    verify: ShieldCheck,
+    rename: Pencil,
 }
 
-function Activity() {
-    const deployments = useQuery(deploymentsQuery).data ?? []
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{t.activity}</CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-3 pt-0'>
-                {deployments.length === 0 ? (
-                    <span className='text-sm text-(--mz-text-dim)'>{t.noActivity}</span>
-                ) : (
-                    <ul className='flex flex-col'>
-                        {deployments.slice(0, 5).map((d) => {
-                            const {applied, of} = pickedUp(d)
-                            return (
-                                <li
-                                    key={`${d.at}-${d.cause}`}
-                                    className='flex flex-wrap items-baseline gap-x-3 py-2 text-sm not-last:border-b not-last:border-(--mz-border)'
-                                >
-                                    <span className='w-28 shrink-0 text-xs text-(--mz-text-dim)'>{ago(d.at)}</span>
-                                    <span className='flex-1'>
-                                        {t.deployed(en.deployments.causes[d.cause], d.revision)}
-                                    </span>
-                                    <span className='text-xs text-(--mz-text-dim)'>{t.appliedOf(applied, of)}</span>
-                                </li>
-                            )
-                        })}
-                    </ul>
-                )}
+/** An activity line as the timeline draws it: what in bold, then the rest, a way in, and its time. */
+function Line({a}: {a: Activity}) {
+    const [head = a.said, ...rest] = a.said.split(': ')
+    const tail = rest.join(': ')
+    const tone = a.outcome === 'failed' ? 'bad' : a.outcome === 'warning' ? 'warn' : undefined
+    const icon =
+        a.kind === 'check'
+            ? a.outcome === 'failed'
+                ? CircleX
+                : a.outcome === 'warning'
+                  ? TriangleAlert
+                  : Check
+            : (ICONS[a.kind === 'deployment' ? (a.what ?? '') : a.kind] ?? Upload)
+    const names = a.machines ?? []
+    const on = names.length > 3 ? t.machinesN(names.length) : names.join(', ')
+    const what =
+        a.kind === 'snapshot' ? (
+            <>
+                <strong>{t.snapshotTaken}</strong> {t.reasons[a.what as keyof typeof t.reasons] ?? ''}
+            </>
+        ) : a.kind === 'verify' ? (
+            <strong>{tone ? t.verifyFailed : t.verified}</strong>
+        ) : (
+            <>
+                <strong>{head}</strong>
+                {tail && ` · ${tail}`}
+            </>
+        )
+    const meta =
+        a.kind === 'snapshot' || a.kind === 'verify' ? (
+            tail || a.said
+        ) : a.kind === 'deployment' ? (
+            <>
+                {on && `${t.on(on)} · `}
                 <Link
                     to='/apply'
-                    className={LINK}
+                    className='k-link'
+                >
+                    {t.openApply}
+                </Link>
+            </>
+        ) : a.kind === 'check' ? (
+            <Link
+                to='/checks'
+                className='k-link'
+            >
+                {t.openCheck}
+            </Link>
+        ) : (
+            on && t.on(on)
+        )
+    return (
+        <ActivityRow
+            icon={icon}
+            tone={tone}
+            meta={meta}
+            time={now() - a.at < 6 * 3600 ? ago(a.at) : clock(a.at)}
+        >
+            {what}
+        </ActivityRow>
+    )
+}
+
+const SHOWN = 6
+const now = () => Date.now() / 1000
+
+function ActivityCard({activity}: {activity: Activity[]}) {
+    const shown = activity.slice(0, SHOWN)
+    const today = new Date().toDateString()
+    const yesterday = new Date((now() - 86_400) * 1000).toDateString()
+    const days = new Set(shown.map((a) => new Date(a.at * 1000).toDateString()))
+    const span = [...days].every((d) => d === today)
+        ? t.today
+        : [...days].every((d) => d === today || d === yesterday)
+          ? t.todayYesterday
+          : t.lately
+    return (
+        <Card
+            title={t.activity}
+            meta={shown.length > 0 && span}
+            actions={
+                <Link
+                    to='/apply'
+                    className={buttonClass({variant: 'ghost', size: 'sm'})}
                 >
                     {t.allDeployments}
                 </Link>
-            </CardContent>
+            }
+        >
+            {shown.length ? (
+                <CardBody>
+                    <ol className='k-timeline'>
+                        {shown.map((a) => (
+                            <Line
+                                key={`${a.at}-${a.kind}-${a.what ?? ''}-${a.said}`}
+                                a={a}
+                            />
+                        ))}
+                    </ol>
+                </CardBody>
+            ) : (
+                <Quiet>{t.noActivity}</Quiet>
+            )}
+        </Card>
+    )
+}
+
+function UpdatesCard({machines}: {machines: Machine[]}) {
+    const network = useSuspenseQuery(networkQuery).data
+    const [updating, setUpdating] = useState(false)
+    const out = outRelease(network, machines)
+    const groups = byRelease(machines)
+    const [main, ...others] = groups
+    const facts = [
+        main && t.onVersion(main[1].length, main[0]),
+        ...others.map(([v, ms]) => {
+            const h = ms.filter((m) => held(m, network))
+            return ms.length === 1 && h.length === 1 ? t.holds(ms[0]?.name ?? '', v) : t.onVersion(ms.length, v)
+        }),
+    ]
+    return (
+        <Card
+            title={t.updates}
+            actions={
+                <Link
+                    to='/settings/updates'
+                    className={buttonClass({variant: 'ghost', size: 'sm'})}
+                >
+                    {en.nav.settings}
+                </Link>
+            }
+            foot={
+                <>
+                    <Clock className='k-icon k-icon--sm' />
+                    {network.hold_updates ? t.heldAll : out?.behind ? t.tonight(SCHEDULE) : t.nightly(SCHEDULE)}
+                </>
+            }
+        >
+            <RowList>
+                <div className='k-row'>
+                    <span className='k-row__lead k-update__icon'>
+                        <CircleArrowUp className='k-icon' />
+                    </span>
+                    <div className='k-row__main'>
+                        <span className='k-row__title'>
+                            {!out
+                                ? t.noneRead
+                                : out.behind || !groups.length
+                                  ? t.available(out.version)
+                                  : t.allOn(out.version)}
+                        </span>
+                        <span className='k-row__meta'>{facts.filter(Boolean).join(' · ') || t.noneRunning}</span>
+                    </div>
+                    <button
+                        type='button'
+                        className={buttonClass({size: 'sm'})}
+                        onClick={() => setUpdating(true)}
+                    >
+                        {t.update}
+                    </button>
+                </div>
+                {groups.length > 0 && (
+                    <div className='k-row flex-col items-stretch gap-2 py-3.5'>
+                        <VersionBar
+                            machines={machines}
+                            network={network}
+                        />
+                    </div>
+                )}
+            </RowList>
+            <UpdateDialog
+                open={updating}
+                onOpenChange={setUpdating}
+            />
         </Card>
     )
 }
