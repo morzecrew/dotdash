@@ -3,7 +3,7 @@ import {Link} from '@tanstack/react-router'
 import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
 import type {ReactNode} from 'react'
 
-import {useCdnName} from '@/shared/cdn'
+import {cdnNamer, entryTags, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
@@ -199,7 +199,7 @@ function Address({
 }: {
     title: string
     host?: string | null
-    tags: string[]
+    tags: EntryTag[]
     children?: ReactNode
 }) {
     if (!host && !tags.length) return null
@@ -216,14 +216,26 @@ function Address({
                         className='mp-tags'
                         aria-label={o.entries}
                     >
-                        {tags.map((tag) => (
-                            <Tag
-                                key={tag}
-                                tone='ghost'
-                            >
-                                {tag}
-                            </Tag>
-                        ))}
+                        {tags.map(({label, host: behind}) => {
+                            const tag = (
+                                <Tag
+                                    key={label}
+                                    tone='ghost'
+                                >
+                                    {label}
+                                </Tag>
+                            )
+                            return behind ? (
+                                <Tip
+                                    key={label}
+                                    content={behind}
+                                >
+                                    {tag}
+                                </Tip>
+                            ) : (
+                                tag
+                            )
+                        })}
                     </div>
                 )}
                 {children}
@@ -355,7 +367,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 <Address
                     title={o.address}
                     host={s.domain}
-                    tags={s.serves ?? []}
+                    tags={(s.serves ?? []).map((label) => ({label}))}
                 />
                 {(s.exit || score) && (
                     <Card
@@ -404,6 +416,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
     if (!r) return null
     const settings = m.settings.kind === 'relay' ? m.settings : null
     const devices = r.links.reduce((n, l) => n + (l.devices ?? 0), 0)
+    const cdn = cdnNamer(all)
     const standby =
         r.standby === true
             ? o.standbyAll
@@ -455,7 +468,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                 <Address
                     title={o.entry}
                     host={r.entry_host}
-                    tags={r.entries ?? []}
+                    tags={entryTags(r.entries ?? [], cdn)}
                 >
                     <KeyValueList
                         className='mt-1'

@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 
 import {CERT_WARN} from '@/features/machines/health'
 import type {Schemas} from '@/shared/api/client'
-import {cdnNamer, pathLabel} from '@/shared/cdn'
+import {cdnNamer, entryTags, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {useSlow} from '@/shared/slow'
@@ -332,7 +332,16 @@ function describe(ctx: Ctx): View {
                     body: (
                         <div className='tp-sec__body'>
                             {r.entry_host && <Code value={r.entry_host} />}
-                            {!!r.entries?.length && <span className='k-t-meta'>{r.entries.join(' · ')}</span>}
+                            {!!r.entries?.length && (
+                                <span className='k-t-meta'>
+                                    {entryTags(r.entries, cdnNamer(machines.values())).map(({label, host}, i) => (
+                                        <span key={label}>
+                                            {i > 0 && ', '}
+                                            {host ? <Tip content={host}>{label}</Tip> : label}
+                                        </span>
+                                    ))}
+                                </span>
+                            )}
                         </div>
                     ),
                 },
