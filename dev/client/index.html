@@ -22,7 +22,7 @@
         <link rel="prev" href="../relay/reference/">
       
       
-        <link rel="next" href="./network/">
+        <link rel="next" href="./mac/">
       
       
         
@@ -325,6 +325,8 @@
       
         
           
+        
+      
         
       
         
@@ -1554,6 +1556,8 @@
       
         
       
+        
+      
     
     
     
@@ -1608,6 +1612,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  On a Mac
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -2072,6 +2103,8 @@
       
         
       
+        
+      
     
     
     
@@ -2106,7 +2139,7 @@
 <h1 id="client">Client<a class="headerlink" href="#client" title="Permanent link">&para;</a></h1>
 <p>The <code>dotdash-client</code> bundle (<code>ghcr.io/morzecrew/dotdash/client</code>) runs on a
 Linux machine on the client side: a home server, a Raspberry Pi, an office
-VM. It runs Xray from one device's subscription URL and sends traffic
+VM; or <a href="mac/">on a Mac</a>, as a proxy port alone. It runs Xray from one device's subscription URL and sends traffic
 through dotdash, over whichever of that device's links answers fastest.</p>
 <p><img alt="Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it" src="../assets/diagrams/client.light.svg#only-light" />
 <img alt="Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it" src="../assets/diagrams/client.dark.svg#only-dark" /></p>
@@ -2143,7 +2176,8 @@ around it. With the <a href="openflux/"><code>openflux</code> profile</a>, traff
 OpenFlux instead, to the same server.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <p>The machine needs Docker, sops, age and morzer
-(<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>).</p>
+(<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>); a Mac,
+<a href="mac/#what-the-mac-needs">what it needs</a>.</p>
 <ol>
 <li>
 <p><strong>On the server</strong>, with <a href="../server/devices/#subscriptions">subscriptions</a>
@@ -2241,13 +2275,13 @@ ones within a minute of the URL answering.</p>
         
         
           
-          <a href="./network/" class="md-footer__link md-footer__link--next" aria-label="Next: Share the proxy port">
+          <a href="./mac/" class="md-footer__link md-footer__link--next" aria-label="Next: On a Mac">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Share the proxy port
+                On a Mac
               </div>
             </div>
             <div class="md-footer__button md-icon">
