@@ -38,9 +38,11 @@ compatibility:
   # 0.25.0's first unlock writes manager.key again in forze's key-file
   # layout, under a new master key, which 0.24 can't open; 0.26.0 keeps
   # fields 0.25 refuses (a renamed machine's folder and link name, the
-  # checks set aside). Going back past either is a restore of the pre-update
-  # backup, never morzer rollback. True again once a release keeps nothing
-  # 0.26 can't read, with upgrade_from ">=0.26.0-0".
+  # checks set aside), and 0.27.0 fields 0.26 refuses (the slow path
+  # setting, the activity timeline, when a machine was renamed). Going
+  # back past any of them is a restore of the pre-update backup, never
+  # morzer rollback. True again once a release keeps nothing 0.27 can't
+  # read, with upgrade_from ">=0.27.0-0".
   rollback_safe: false
   upgrade_from: ">=0.0.0-0"
   # Its data is its sealed files and their backups, in the data volume.

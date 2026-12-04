@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-04
+
 ### Added
 
 - The client's tun profile can answer connections from off its networks, such as SSH or HTTPS a router forwards: list the local TCP ports in `inbound_ports`. Only replies to those inbound connections leave by the physical uplink; everything this machine opens still goes through dotdash, and the kill switch stays closed.
+
+- The client runs on a Mac with Apple silicon and Docker Desktop, as a proxy port: apps set to use it go through dotdash, with the same rules. Nothing routes the rest of the Mac; the tun profile and its LAN gateway stay Linux-only, and a Mac refuses them.
 
 - The manager has a Slow path above setting, in Settings › General, 300 ms by default: every latency in the UI turns amber past it. It takes effect at once and never goes out to machines.
 
@@ -20,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device being revoked can be kept until Publish, and a device moved to another group reads as moving, from its old group, with its links changing at Publish.
 
 ### Changed
+
+- The client needs morzer 0.18.0 or later, up from 0.17.0: the first that reads which platforms a bundle and its profiles run on.
 
 - The manager is redrawn on one design: graphite by default, one type scale and the same components on every page. Explanations sit in tooltips on the cells and terms they explain, not in legends under tables, and charts fade under their lines.
 
