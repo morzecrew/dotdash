@@ -261,6 +261,11 @@ parameters:
     default: none
     description: "The XHTTP extra a CDN or a gateway in front asks for, where it asks for its own: \"<host> <JSON object>\", the object as it gives it, across lines if need be, for a host in cdn_hosts or a relay's cdn= or origin=. Links and outbounds through that host carry it in place of dotdash's own, which must suit the inbound behind it unless the gateway turns it back; one Xray refuses is left out. none for none"
     services: [subscription]
+  cdn_names:
+    type: text
+    default: none
+    description: "Names for CDN hosts, one \"<host> <name>\" line each, the name the rest of the line, 1 to 32 letters, digits, spaces, dots, underscores and dashes, for a host in cdn_hosts or a relay's cdn= or origin=: client-config and the subscriptions title the links through that host \"<route> · <name>\" in place of \"<route> · cdn <n>\", and the hosts it names not keep their numbers. Every device's app shows it, so pick one that says nothing about the CDN's provider or the account. dotdash-manager sets it from its CDNs' names; a malformed line is said and left out. none for none"
+    services: [subscription]
   pools:
     type: text
     default: "# One pool per line: <pool> <device name, relay host or CDN host>..."
@@ -417,7 +422,7 @@ operations:
 # from its canaries' included. Not the upstreams or anything else this
 # machine alone knows. None of these reaches a command line or a hook.
 managed:
-  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
+  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
   secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed]
 
 # What this machine tells the authority it follows, after every change, when
@@ -479,7 +484,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON for its authority: domain, ports, REALITY public key, VLESS encryption, certificate's days left, exit and score, and each upstreams line's state; no credentials"
+    description: "Print this server's facts as JSON for its authority: domain, ports, REALITY public key, VLESS encryption, CDN path, certificate's days left, exit and score, and each upstreams line's state"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

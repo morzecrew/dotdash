@@ -9,7 +9,9 @@
 # - http-origin without own-site is refused;
 # - the door passes the CDNs' path on to Xray for an address in
 #   http_origin_from, answers any other path with a 404, names no server,
-#   and answers nobody with http_origin_from=none.
+#   and answers nobody with http_origin_from=none;
+# - the facts carry the door: its port and whom it answers, any, none or a
+#   list.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -40,7 +42,9 @@ out=$(entry)
 grep -q '^8880 (http_origin_port)' <<<"${out}" || die "relay-entry did not print the door's port: ${out}"
 grep -qF '"uplinkChunkSize": 4096' <<<"${out}" || die "relay-entry did not print the door's xhttpSettings: ${out}"
 grep -q 'Then set http_origin_host' <<<"${out}" || die "relay-entry did not ask for http_origin_host: ${out}"
-echo "${0##*/}: relay-entry prints the door's port and settings, and asks for the CDN's name"
+door() { sudo morzer task run facts --output 2>/dev/null | jq -c .door; }
+[ "$(door)" = '{"port":8880,"from":"any"}' ] || die "the facts do not carry the door's port and from=any: $(door)"
+echo "${0##*/}: relay-entry prints the door's port and settings, and asks for the CDN's name; the facts carry the door"
 
 set_config http_origin_host=cdn-door.test,alt-door.test/e/tok/s/
 out=$(entry)
@@ -65,3 +69,7 @@ done
 set_config http_origin_from=none
 [ "$(code "/${path}/${session}")" = 404 ] || die "with http_origin_from=none, the door still answered"
 echo "${0##*/}: the door passes the CDNs' path alone, to the addresses in http_origin_from alone"
+[ "$(door)" = '{"port":8880,"from":[]}' ] || die "with http_origin_from=none, the facts' door answers someone: $(door)"
+set_config http_origin_from=192.0.2.1,198.51.100.0/24
+[ "$(door)" = '{"port":8880,"from":["192.0.2.1","198.51.100.0/24"]}' ] || die "the facts' door does not list http_origin_from: $(door)"
+echo "${0##*/}: the facts' door says whom it answers: any, none or a list"

@@ -4,7 +4,7 @@
 # last found it, for an authority managing several machines. morzer publishes
 # them to it after every change when sync.recipient is set (manifest
 # `published`). Besides public halves they carry the short id, and under
-# own-site the XHTTP path (and the CDNs' with cdn_hosts) and under mkcp the seed
+# own-site the XHTTP path and the CDNs', and under mkcp the seed
 # (and under hysteria2 its port and the key devices' passwords derive under):
 # credentials, but the ones every device's link through this relay carries
 # or its servers derive it from, so the authority hands them on to devices.
@@ -30,9 +30,17 @@ printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryp
 [ -z "$hy2_pin" ] || hy2_pin=", \"pin\": $(str "$hy2_pin")"
 [ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s, "key": %s%s}' "$hy2_port" "$(str "$hy2_key")" "$hy2_pin"
 [ -z "$cdn" ] || printf ', "cdn_hosts": [%s]' "$(printf '%s' "$cdn" | sed 's/[^,]*/"&"/g; s/,/, /g')"
+# Under own-site, the CDN path whether or not a CDN or the door is set yet,
+# so the authority has it for the CDN's form and its canaries' checks; the
+# line names it only once one is.
+[ "${OWN_SITE:-}" != true ] || cdn_path=$(cat /run/secrets/cdn_xhttp_path)
 [ -z "$cdn_path" ] || printf ', "cdn_path": %s' "$(str "$cdn_path")"
 [ -z "$origin" ] || printf ', "origin_host": %s' "$(str "$origin")"
 [ -z "$only" ] || printf ', "cdn_only": true'
+# Under http-origin, the door: its port (http_origin_port) and whom it
+# answers (http_origin_from), "any" or a list of addresses, empty for none.
+[ -z "${HTTP_ORIGIN_PORT:-}" ] || printf ', "door": {"port": %s, "from": %s}' "$HTTP_ORIGIN_PORT" \
+  "$(printf '%s' "${HTTP_ORIGIN_FROM:-none}" | /jq/jq -Rc 'gsub("\\s"; "") | if . == "any" then . else [splits(",") | select(test("^[0-9A-Fa-f.:/]+$"))] end')"
 printf ', "name": %s, "nonce": %s' "$(str "$name")" "$(str "$nonce")"
 # The relay/1 line relay-entry prints, word by word: an authority joins the
 # words with single spaces, and refuses any word holding whitespace.

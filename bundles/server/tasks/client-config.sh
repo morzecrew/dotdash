@@ -540,8 +540,21 @@ extra_of() { # <host>: its cdn_extra object in ex, for a link in exu; empty for 
 # several cdn= hosts on the relay. The numbers are a server's place in
 # servers and a CDN's in cdn_hosts or among its relay's cdn= hosts: the same
 # on every device, whichever of them its pools give it, and no host name
-# shows in the app.
+# shows in the app. A CDN host cdn_names names is "<route> · <name>"
+# instead, and the others keep their numbers.
 sep='%20%C2%B7%20'
+# cdn_names: "<host> <name>" a line, the name the rest of it, 1 to 32
+# letters, digits, spaces, dots, underscores and dashes, by host, any path
+# left off, as cdn_extra is. cdn_titles: " <host>=<name>", the name's spaces
+# percent-encoded, each, for link_cdn. A line that is not that costs a link
+# its name alone: said, and left out.
+cdn_titles=" $(printf '%s\n' "${CDN_NAMES:-none}" | awk -v w="$(! $check || echo 'warning: ')" '
+  /^[ \t]*(#|$)/ || (NF == 1 && $1 == "none") { next }
+  { h = $1; sub(/\/.*/, "", h); t = $0; sub(/^[ \t]*[^ \t]+[ \t]*/, "", t); sub(/[ \t]+$/, "", t) }
+  h !~ /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*$/ || t !~ /^[A-Za-z0-9._ -]+$/ || length(t) > 32 {
+    print w "cdn_names: line " NR " is not <host> <name>, the name 1 to 32 letters, digits, spaces, dots, underscores and dashes; left out" > "/dev/stderr"
+    next }
+  { gsub(/ /, "%20", t); printf "%s=%s ", h, t }')"
 own_route=server
 [ "$group" = none ] || own_route=$group
 # is_origin <origin hosts|-> <cdn host>: whether that CDN host is one of the
@@ -585,14 +598,16 @@ hysteria2://$1@$2:$3/?sni=$4${pin}#$5${sep}hy2
 
 EOF
 }
-link_cdn() { # <id> <cdn> <encryption> <path> <origin|disguised|-> <route> <number> <in front of>: XHTTP through a CDN, as cdn_outbound
+link_cdn() { # <id> <cdn> <encryption> <path> <origin|disguised|-> <route> <number> <in front of>: XHTTP through a CDN, as cdn_outbound, named "<route> · cdn<number>", or by its cdn_names name
   extra_of "$2"
   case $5 in origin) le=$origin_extra ;; disguised) le=$cdn_disguised_extra ;; *) le=$cdn_extra ;; esac
   [ -z "$ex" ] || le=$exu
   case $4 in */*) lp=$(printf '%s' "$4" | sed 's#/#%2F#g') ;; *) lp=$4 ;; esac
+  lt=cdn$7
+  case $cdn_titles in *" $2="*) lt=${cdn_titles#*" $2="} lt=${lt%% *} ;; esac
   cat <<EOF
 XHTTP through the CDN $2$8 (v2rayN, v2rayNG, Happ):
-vless://$1@$2:443?encryption=$3&security=tls&sni=$2&host=$2&alpn=h2&fp=chrome&type=xhttp&path=%2F${lp}&mode=packet-up&extra=${le}#$6${sep}cdn$7
+vless://$1@$2:443?encryption=$3&security=tls&sni=$2&host=$2&alpn=h2&fp=chrome&type=xhttp&path=%2F${lp}&mode=packet-up&extra=${le}#$6${sep}${lt}
 
 EOF
 }

@@ -97,6 +97,9 @@ facts=$(sudo morzer task run facts --output 2>/dev/null) || die "the facts task 
 jq -e '(.cert_days | type) == "number" and .cert_days >= 0' <<<"${facts}" >/dev/null ||
   die "the facts carry no days left on the site's certificate: $(jq -c '{cert_days}' <<<"${facts}")"
 echo "${0##*/}: the facts carry the days left on the site's certificate, $(jq .cert_days <<<"${facts}")"
+# And the CDN path, with no CDN set yet, which the line names only once one is.
+jq -e '(.cdn_path | test("^[0-9a-f]{24}$")) and (.line | any(startswith("cdnpath=")) | not)' <<<"${facts}" >/dev/null ||
+  die "under own-site with no CDN, the facts carry no CDN path, or the line names one: $(jq -c .line <<<"${facts}")"
 
 device 18083 "${domain}"
 gets_out 18083 || die "a device naming ${domain} did not get out through the relay"
@@ -212,7 +215,8 @@ set_config cdn_only=false
 echo "${0##*/}: cdn_only ends the line with cdn-only, and relay-entry refuses it with no CDN"
 set_config cdn_hosts=none
 [[ $(entry) != *cdn=* && $(entry) != *cdnpath=* ]] || die "relay-entry still prints a cdn= or cdnpath= field with cdn_hosts=none"
-echo "${0##*/}: cdn_hosts ends the line with cdn=, and a device shaped for a CDN gets out behind the relay's site"
+grep -qF "\"cdn_path\": \"${cp}\"" <(sudo morzer task run facts --output 2>/dev/null) || die "the facts lose the CDNs' path with cdn_hosts=none"
+echo "${0##*/}: cdn_hosts ends the line with cdn=, a device shaped for a CDN gets out behind the relay's site, and the facts keep the CDNs' path without it"
 
 # An app behind the site (cover): Caddy's own image answering "cover
 # app" and the X-Forwarded-For it got, on Caddy's network as cover-app,

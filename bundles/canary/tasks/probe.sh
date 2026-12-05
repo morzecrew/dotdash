@@ -27,7 +27,7 @@
 # the Xray image's fetch, which checks an https URL's certificate. What they
 # found holds in the rounds between, for each path still up.
 #
-# Each CDN in front of a relay (its line's cdn=, then door=), by its name, a
+# Each CDN in front of a relay or a server (its line's cdn=, then door=), by its name, a
 # door's path left off, gets the checks a path gets, freeze checks included,
 # through the probe inbound for it, which goes out through the CDN as a
 # device's CDN link does, every cdn_interval seconds (3600) and in its first

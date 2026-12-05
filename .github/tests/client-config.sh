@@ -191,6 +191,32 @@ out=$(cc SUBSCRIPTION=false 'CDN_HOSTS=cdn1.example.net,c"x' -- --full phone)
 grep -qF 'cdn_hosts: c"x is not a host name; left out' "$work/err" || fail "cdn_hosts: a malformed name not said"
 grep -qF 'c"x' <<<"$out" && fail "cdn_hosts: a malformed name not left out"
 
+echo "== cdn_names: a named CDN host's link titled <route> · <name>, by its host whatever its path; the others keep their numbers, every tag its own"
+names='# a comment
+scdn2.example.net edge a
+cdn.example.net  edge-b.1
+alt.example.org/e/tok/s/ gw_1
+bad_host! x
+o.example.org a name longer than thirty-two letters
+cdn2.example.net bad#name'
+envs=(SUBSCRIPTION=false "CDN_HOSTS=scdn1.example.net,scdn2.example.net" "SECRET_RELAYS=${relay/origin=o.example.org/origin=o.example.org,alt.example.org/e/tok/s/}")
+out=$(cc "${envs[@]}" "CDN_NAMES=$names" -- --full phone)
+for t in 'scdn1\.example\.net server%20%C2%B7%20cdn%201' 'scdn2\.example\.net server%20%C2%B7%20edge%20a' 'cdn\.example\.net edge%20%C2%B7%20edge-b\.1' \
+  'o\.example\.org edge%20%C2%B7%20cdn%202' 'alt\.example\.org edge%20%C2%B7%20gw_1'; do
+  [ "$(printf '%s\n' "$out" | links | grep -c "^vless://[^@]*@${t% *}:443?.*#${t#* }\$")" = 1 ] || fail "cdn_names: no one link through ${t% *} titled ${t#* }"
+done
+[ "$(printf '%s\n' "$out" | config | jq -c '[.outbounds[].tag | select(startswith("dotdash-cdn"))]')" = \
+  '["dotdash-cdn-1","dotdash-cdn-2","dotdash-cdn-relay-1-1","dotdash-cdn-relay-1-2","dotdash-cdn-relay-1-3"]' ] ||
+  fail "cdn_names: the CDN outbounds' tags changed"
+for n in 5 6 7; do
+  grep -qx "cdn_names: line $n is not <host> <name>, the name 1 to 32 letters, digits, spaces, dots, underscores and dashes; left out" "$work/err" ||
+    fail "cdn_names: malformed line $n not said: $(cat "$work/err")"
+done
+[ "$(grep -c . "$work/err")" = 3 ] || fail "cdn_names: more said than the malformed lines: $(cat "$work/err")"
+[ "$(printf '%s\n' "$out" | config)" = "$(cc "${envs[@]}" -- --full phone | config)" ] || fail "cdn_names: the Xray config changed"
+cc "${envs[@]}" "CDN_NAMES=$names" -- --check >/dev/null || fail "cdn_names: --check fails on a malformed line"
+[ "$(grep -c '^warning: cdn_names: line [567] ' "$work/err")" = 3 ] || fail "cdn_names: --check does not warn of each malformed line: $(cat "$work/err")"
+
 echo "== a malformed relays line: left out by its line number, the good lines' output byte-identical"
 good="$relay
 relay/1 c 0123456789abcdef 203.0.113.9 c.example.com ${pbk} 0123456789abcdef none kcp=9448,wireguard,abcdef,quic hy2=8443"

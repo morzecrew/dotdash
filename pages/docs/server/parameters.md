@@ -45,6 +45,7 @@
 | `servers` | `self` | servers sharing these keys, comma-separated |
 | `cdn_hosts` | `none` | the names of local [CDNs](cdn.md#a-local-cdn-for-restricted-networks) in front of this server, comma-separated; a link through each |
 | `cdn_extra` | `none` | `<name> <JSON object>` for each CDN name that asks for [XHTTP settings of its own](cdn.md#a-cdn-that-fetches-in-plain-http), the object as the CDN gives it; links and outbounds through that name carry it in place of dotdash's |
+| `cdn_names` | `none` | one `<host> <name>` line for each CDN host, in `cdn_hosts` or a relay's line, whose links devices see [by a name of yours](cdn.md#names-in-devices-links) in place of `cdn <n>`: 1 to 32 letters, digits, spaces, dots, underscores and dashes, which every device's app shows |
 | `name` | `none` | this server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in `servers`: what relays know these servers by, and what their own links are named by in place of `server`; devices' apps show it, so pick an opaque one. `relay-config` needs it |
 | `relays` | a comment | deprecated: the [`relays` secret](secrets.md#moving-relays-into-the-secret) takes the relays' lines now. This release reads the parameter in its place only while it holds a line, and the next ignores it |
 | `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked, and `via=<relay>[,<relay>]` names the relays it [goes through](../relay/operations.md#through-another-relay), whose lists then hold its id so they let it in: no relay's list holds another's without it. A change restarts no Xray, as an edit to `relays` does |
@@ -54,7 +55,7 @@
 | `call_provider` | `none` | with the `openflux` profile, `tm`: a bare `tm` in `openflux_channels` gets a call made through the provider's API with `call_token` ([Calls made for you](openflux.md#calls-made-for-you)) |
 
 Set one with `sudo morzer config set <name>=<value>`, unset it with
-`sudo morzer config unset <name>`, edit `relay_flags`, `pools`, `cdn_extra`, `happ_routing` or `openflux_channels`
+`sudo morzer config unset <name>`, edit `relay_flags`, `pools`, `cdn_extra`, `cdn_names`, `happ_routing` or `openflux_channels`
 with `sudo morzer config edit <name>`. A line of the `relays` secret or of `cdn_extra`
 devices would lose, or lose a field of (a malformed field, an extra Xray
 refuses), fails the change that brings it, naming its line and field, and
