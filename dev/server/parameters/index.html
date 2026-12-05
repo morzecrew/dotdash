@@ -2365,7 +2365,12 @@
 <tr>
 <td><code>probe_url</code></td>
 <td><code>https://www.gstatic.com/generate_204</code></td>
-<td>fetched through the upstreams, and through each line every 10 s; an answer slower than 1.5 s counts as none</td>
+<td>fetched through the upstreams by the health check</td>
+</tr>
+<tr>
+<td><code>upstream_probe_url</code></td>
+<td><code>http://www.gstatic.com/generate_204</code></td>
+<td>fetched through each upstreams line every 10 s on a new connection, to time it; an answer slower than 1.5 s counts as none. Plain HTTP, so its time is one round trip through the line, with no TLS handshake</td>
 </tr>
 <tr>
 <td><code>probe_expect</code></td>

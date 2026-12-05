@@ -2507,8 +2507,11 @@ home line with a residential address, needs no proxy in between: the line
   directly for that line.</li>
 </ul>
 <h2 id="order-and-modes">Order and modes<a class="headerlink" href="#order-and-modes" title="Permanent link">&para;</a></h2>
-<p>The gate probes every line through it, fetching <code>probe_url</code>, every 10
-seconds, so every line sees that URL's host name; with <code>resolve=gateway</code>,
+<p>The gate probes every line through it, fetching <code>upstream_probe_url</code>, every 10
+seconds, on a new connection each time, so every line sees that URL's host name.
+It is plain HTTP, so a line's delay is one round trip through it plus the
+upstream's connect to the site. Over HTTPS, the TLS handshake would add a
+second round trip to every reading; with <code>resolve=gateway</code>,
 clients' destinations still reach them as addresses. A line whose answer
 takes more than 1.5 seconds counts as down, as one that doesn't answer: a line
 throttled that hard would add a second or more to every connection. One

@@ -2387,11 +2387,18 @@ burnt. The probe fetches them each round, and <code>internet</code> is whether a
 them answered:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">control_url</span><span class="o">=</span>https://www.example.net/,https://www.example.org/
 </code></pre></div>
-<p><code>facts</code> also times things, to 10 ms. <code>latency_ms</code> gives each transport that
-gets through the time its <code>probe_url</code> fetch took on a new connection:
-this network's leg, the target's, and on to the site. <code>direct_ms</code> is the
-fetch of the first <code>control_url</code> site that answered, without dotdash, this
-network's leg alone: the one less the other is what dotdash adds.</p>
+<p><code>facts</code> also times things. <code>latency_ms</code> gives each transport that gets
+through one round trip: the <code>probe_url</code> GET sent a second time on the
+connection the first one left open. That covers this network's leg, the
+target's and on to the site, with no handshake, which is what a device that
+keeps its connections open waits for. <code>first_ms</code> is the first fetch, on a new
+connection, with every handshake on the way. Expect roughly three round trips:
+the tunnel, the site's TLS, then the request. The one less the other is what
+setting a connection up costs. Both are to the millisecond. A transport whose
+connection did not stay open has no <code>latency_ms</code> that round. <code>direct_ms</code> is the
+fetch of the first <code>control_url</code> site that answered, without dotdash, on a new
+connection: this network's leg alone, to 10 ms. Set it beside <code>first_ms</code>, not
+<code>latency_ms</code>.</p>
 <p>When REALITY fails, <code>facts</code> says what stops it, from the canary's own network,
 as <code>blocked_by</code>:</p>
 <table>

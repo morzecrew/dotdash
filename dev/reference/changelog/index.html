@@ -5252,6 +5252,18 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A canary's <code>latency_ms</code> is one round trip through each path: the probe's GET again on the connection it kept open, what a device that keeps its connections waits. It was the fetch on a new connection, about three times that, so charts drop from this release.</p>
+</li>
+<li>
+<p>A canary's facts carry <code>first_ms</code>, that fetch on a new connection with its handshakes, shown in the tip of each paths-matrix latency.</p>
+</li>
+<li>
+<p>The gate times each upstreams line by <code>upstream_probe_url</code>, plain HTTP by default, so a line's delay is about one round trip through it, where <code>probe_url</code>'s HTTPS added the TLS handshake, a second. <code>probe_url</code> is the health check's alone.</p>
+</li>
+<li>
+<p>An upstream's delay says in its tip, on the Groups card, a server's page and Topology, what the gate's probe times.</p>
+</li>
+<li>
 <p>A relay's Links settings tick the paths devices get, from what it serves, where Paths off was a line to type, which took <code>hy2</code> for the <code>hysteria2</code> the roster names. <strong>CDN links only</strong>, the old Devices reach it through its CDNs alone, sits above them and greys them out while on.</p>
 </li>
 <li>
