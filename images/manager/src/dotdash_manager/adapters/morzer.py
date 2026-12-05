@@ -260,10 +260,27 @@ def word(value) -> str | None:
 
 
 def said(r: subprocess.CompletedProcess) -> str:
-    """Why a morzer call failed, as it says; the manager's own words where it
-    refused a machine whose row a newer morzer wrote."""
+    """Why a morzer call failed, as it says: a --json answer's error message
+    and hint, not the JSON; the manager's own words where it refused a
+    machine whose row a newer morzer wrote."""
     out = (r.stderr or r.stdout).strip()
-    return OLDER if NEWER in out else out
+    if NEWER in out:
+        return OLDER
+    try:
+        error = json.loads(out)["error"]
+        message, hint = str(error["message"]), error.get("hint")
+    except (ValueError, KeyError, TypeError):
+        return out
+    return f"{message} ({hint})" if isinstance(hint, str) and hint else message
+
+
+# A machine writes its facts as two objects, the ciphertext and then its
+# signature, and state facts reads them in two requests: a pair written
+# between them reads as one signed by no key, or as facts its row doesn't
+# name. Read again, once, a moment later, before saying so.
+# ponytail: one retry; gone once morzer reads the pair as one (its issue on this race).
+TORN = ("are not signed by the key the roster lists", "are not the ones its row names")
+TORN_WAIT = 2.0
 
 
 def _sync(block) -> dict | None:
@@ -409,8 +426,12 @@ class Morzer:
 
     def facts(self, m: Machine) -> tuple[dict | None, str]:
         """A machine's facts (check), or None and why there are none."""
-        r = self.run("state", "facts", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
-                     "--identity", self.identity, "--json")
+        argv = ("state", "facts", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
+                "--identity", self.identity, "--json")
+        r = self.run(*argv)
+        if r.returncode != 0 and any(t in (r.stderr or r.stdout) for t in TORN):
+            time.sleep(TORN_WAIT)
+            r = self.run(*argv)
         if r.returncode != 0:
             return None, f"no facts read: {said(r)}"
         try:
