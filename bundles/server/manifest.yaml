@@ -358,8 +358,13 @@ parameters:
   probe_url:
     type: string
     default: https://www.gstatic.com/generate_204
-    description: URL the egress health check fetches through Xray and the upstreams, and the gate probes each upstreams line with every 10 s; any 2xx is healthy
-    services: [xray, gate]
+    description: URL the egress health check fetches through Xray and the upstreams; any 2xx is healthy
+    services: [xray]
+  upstream_probe_url:
+    type: string
+    default: http://www.gstatic.com/generate_204
+    description: "URL the gate fetches through each upstreams line every 10 s, on a new connection each time, to time it and pick the fastest; any 2xx is an answer, and one slower than 1.5 s counts as none. Plain HTTP, so its time is a round trip through the line and the upstream's connect to the site, with no TLS handshake on top; probe_url still checks HTTPS through them"
+    services: [gate]
 
 images:
   # hooks/policy reads the rendered config with it, run with no network, so

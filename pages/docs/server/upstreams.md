@@ -71,8 +71,11 @@ name=home | direct
 
 ## Order and modes
 
-The gate probes every line through it, fetching `probe_url`, every 10
-seconds, so every line sees that URL's host name; with `resolve=gateway`,
+The gate probes every line through it, fetching `upstream_probe_url`, every 10
+seconds, on a new connection each time, so every line sees that URL's host name.
+It is plain HTTP, so a line's delay is one round trip through it plus the
+upstream's connect to the site. Over HTTPS, the TLS handshake would add a
+second round trip to every reading; with `resolve=gateway`,
 clients' destinations still reach them as addresses. A line whose answer
 takes more than 1.5 seconds counts as down, as one that doesn't answer: a line
 throttled that hard would add a second or more to every connection. One

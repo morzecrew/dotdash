@@ -23,7 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A canary's facts carry `first_ms`, that fetch on a new connection with its handshakes, shown in the tip of each paths-matrix latency.
 
-- An upstream's delay says in its tip, on the Groups card, a server's page and Topology, that it is a new HTTPS request through the line, about two round trips.
+- The gate times each upstreams line by `upstream_probe_url`, plain HTTP by default, so a line's delay is about one round trip through it, where `probe_url`'s HTTPS added the TLS handshake, a second. `probe_url` is the health check's alone.
+
+- An upstream's delay says in its tip, on the Groups card, a server's page and Topology, what the gate's probe times.
 
 - Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
 
