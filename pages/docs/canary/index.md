@@ -271,6 +271,13 @@ canary, set `targets` before updating it by hand, from `canary-config` or
 fails with none; its `dotdash_*` settings go with the update. Going back is a
 restore of its pre-update backup, not `morzer rollback`.
 
+## On a small machine
+
+A VM with 512 MB of memory runs a canary with swap: a 1 GiB swap file, or
+zram. Without swap, 1 GiB is the realistic minimum: Docker, morzer and the
+canary leave 512 MB too little room once `doctor` or an update runs the
+health check.
+
 ## On a mobile line
 
 Mobile networks can be restricted where wired lines are not, so a canary on

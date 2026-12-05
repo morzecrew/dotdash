@@ -1,9 +1,9 @@
 # dotdash-canary. One Xray, a client of every target the targets secret
 # names (a canary/1 line each, the image's $canary), with an HTTP inbound per
-# target and transport that only the image's probe uses: hooks/healthy runs
-# it through each, and passes when any target got a request out through
-# dotdash and back on one of its paths. The probe service checks every target
-# through them round after round, for the facts task to read.
+# target and transport that only the image's probe uses. The probe service
+# checks every target through them round after round, for the facts task to
+# read, and runs hooks/healthy's tries, which pass when any target got a
+# request out through dotdash and back on one of its paths.
 #
 # Compose sees only what morzer gives it: DOTDASH_CANARY_IMAGE_*,
 # DOTDASH_CANARY_PARAM_*, DOTDASH_CANARY_SECRETS_DIR.
@@ -22,9 +22,9 @@ services:
       driver: local
       options: {max-size: 10m, max-file: "3"}
     environment:
-      # hooks/healthy names the inbound, each target's and transport's own.
+      # Checked at the start, so a probe_url that is no URL stops the apply;
+      # the checks themselves go from the probe service.
       XRAY_HEALTHCHECK_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
-      XRAY_HEALTHCHECK_TIMEOUT: 7s
       # Go's soft memory limit at about 90% of mem_limit: Go collects garbage harder
       # near it rather than let the kernel kill Xray at the cap (dotdash-lab #49).
       GOMEMLIMIT: 115MiB
@@ -47,7 +47,7 @@ services:
       # resolved: never disk.
       - /run/xray:uid=65532,gid=65532,mode=0700,size=8m
     secrets: [targets]
-    # No healthcheck here: hooks/healthy runs the probe itself (see there).
+    # No healthcheck here: hooks/healthy runs its own, from the probe service.
 
   # Every target's checks, round after round (tasks/probe.sh), into the
   # probe volume, which the facts task reads: busybox's shell, with Xray's
@@ -64,8 +64,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     init: true
     command: ["sh", "/task/probe.sh"]
-    # Four targets at a time, then a burst's six fetches at once.
-    pids_limit: 64
+    # Four targets at a time, then a burst's six fetches at once, beside
+    # hooks/healthy's four targets: each fetch a Go process of a few threads.
+    pids_limit: 96
     mem_limit: 128m
     logging:
       driver: local
@@ -112,6 +113,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 64
+    # One fetch at a time.
+    mem_limit: 64m
     environment:
       PROBE_URL: ${DOTDASH_CANARY_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
       DOWNLOAD_URL: ${DOTDASH_CANARY_PARAM_DOWNLOAD_URL:-https://speed.cloudflare.com/__down?bytes=1000000}
