@@ -5296,6 +5296,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>A machine's device traffic is drawn as bars, the bytes its devices moved in each step, on its History card and in the chart it opens. That chart, and the ones of its connected devices, upstreams and legs, no longer offer a canary to read them by: they're the machine's own counts, every device's summed.</p>
 </li>
+<li>
+<p>Apply says why a relay's <code>relay_flags</code> take a CDN host just added off: it stays off devices' links until a canary reads it through, then goes on by itself under auto-apply, or at the next Publish without it.</p>
+</li>
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
 <ul>
