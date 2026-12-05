@@ -11,7 +11,9 @@
 #   http_origin_from, answers any other path with a 404, names no server,
 #   and answers nobody with http_origin_from=none;
 # - the facts carry the door: its port and whom it answers, any, none or a
-#   list.
+#   list;
+# - a word that is no address, or a line break, stops Caddy, and morzer
+#   undoes the change.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -73,3 +75,11 @@ echo "${0##*/}: the door passes the CDNs' path alone, to the addresses in http_o
 set_config http_origin_from=192.0.2.1,198.51.100.0/24
 [ "$(door)" = '{"port":8880,"from":["192.0.2.1","198.51.100.0/24"]}' ] || die "the facts' door does not list http_origin_from: $(door)"
 echo "${0##*/}: the facts' door says whom it answers: any, none or a list"
+# A word that is no address, or a line break, as a manager could send: Caddy
+# refuses to start on it (caddy/start.sh), so the change fails its health
+# check and morzer undoes it.
+for bad in '192.0.2.1,not-an-address' $'192.0.2.1\n198.51.100.1'; do
+  ! sudo morzer config set "http_origin_from=${bad}" >/dev/null 2>&1 || die "http_origin_from=$(printf %q "${bad}") was taken"
+  [ "$(door)" = '{"port":8880,"from":["192.0.2.1","198.51.100.0/24"]}' ] || die "a refused http_origin_from stayed: $(door)"
+done
+echo "${0##*/}: Caddy refuses an http_origin_from word that is no address, and morzer undoes the change"

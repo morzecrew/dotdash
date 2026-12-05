@@ -7,6 +7,11 @@ services:
   caddy:
     ports:
       - "${DOTDASH_RELAY_PARAM_LISTEN-}:${DOTDASH_RELAY_PARAM_HTTP_ORIGIN_PORT:-8880}:8091/tcp"
+    # Whom the door answers, raw: caddy/start.sh checks each word, and turns
+    # any and none into the ranges Caddy's remote_ip takes. Without this
+    # profile, none.
+    environment:
+      HTTP_ORIGIN_FROM: ${DOTDASH_RELAY_PARAM_HTTP_ORIGIN_FROM:-none}
 
   # Set under this profile only: with them, relay-entry prints the door's
   # port and the settings for the CDN's form, and ends the line with the name

@@ -185,7 +185,7 @@ parameters:
   http_origin_from:
     type: string
     default: none
-    description: "With the http-origin profile, the addresses the door answers, comma-separated IPs or CIDR ranges: the rented CDN's gateways, as it lists them; any: every address, for a CDN whose edges ask the origin themselves and publish no list; none: nobody. Everyone else gets a 404"
+    description: "With the http-origin profile, the addresses the door answers, comma-separated IPs or CIDR ranges: the rented CDN's gateways, as it lists them; any: every address, for a CDN whose edges ask the origin themselves and publish no list; none: nobody. Everyone else gets a 404. Caddy refuses to start on any other word (caddy/start.sh). A manager running this relay sets it from its door CDNs' edge addresses, where one has them"
     services: [caddy]
   http_origin_host:
     type: string
@@ -213,11 +213,11 @@ parameters:
     default: none
     description: "The address devices reach this relay at, its IP without a domain, for relay-entry and facts; none takes the relay's domain under own-site"
   # Caddy completes TLS for these names (caddy/start.sh); relay-entry and
-  # facts, tasks, read it too.
+  # facts, tasks, read it too, by the same rule.
   cdn_hosts:
     type: string
     default: none
-    description: "With the own-site profile, the names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none"
+    description: "With the own-site profile, the names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none. Caddy refuses to start on a word that is no host name (caddy/start.sh). A manager running this relay sets it to its HTTPS CDNs' hosts"
     services: [caddy]
   # No services: relay-entry and facts, tasks, are all that read it.
   cdn_only:
@@ -285,12 +285,17 @@ images:
 # id there), the relays it goes through (via), how it reaches both, and its
 # name, which a rename in the manager sends with the servers' new id for it
 # (0.28); no service reads it, so nothing restarts, and the facts run after
-# the change carries it back. The devices are no longer here: the relay
-# fetches each group's list through its own tunnel. Its own keys and nonce
-# stay its own; its facts carry the public halves. None of these reaches a
-# command line or a hook.
+# the change carries it back. And from 0.28 the names its site completes TLS
+# for (cdn_hosts) and the addresses its door answers (http_origin_from), its
+# CDNs' as the manager holds them: either re-creates Caddy, which checks each
+# word first (caddy/start.sh), so a bad one fails the change's health check
+# and is undone. The devices are no longer here: the relay fetches each
+# group's list through its own tunnel. Its own keys and nonce stay its own;
+# its facts carry the public halves. Its profiles, door port, domain and
+# certificates stay its operator's. None of these reaches a command line or
+# a hook.
 managed:
-  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name]
+  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name, cdn_hosts, http_origin_from]
   secrets: [servers, via]
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.

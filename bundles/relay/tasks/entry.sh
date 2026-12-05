@@ -63,11 +63,17 @@ if [ -n "$hy2_port" ]; then
 fi
 # cdn_hosts: local CDNs in front of this relay's own site, each fetching
 # from https://SITE with Host set to it, so client-config gives each device an
-# XHTTP link through each, shaped as for the server's cdn_hosts.
-cdn=$(printf '%s' "${CDN_HOSTS:-none}" | tr -d ' ')
+# XHTTP link through each, shaped as for the server's cdn_hosts. Host names,
+# comma-separated, spaces around a comma aside: the rule Caddy's start checks
+# them by (caddy/start.sh), as it completes TLS for them, so the two agree.
+cdn=${CDN_HOSTS:-none}
+case $cdn in
+  *[!A-Za-z0-9.,\ -]*) ;;
+  *) cdn=$(printf '%s' "$cdn" | sed 's/ *, */,/g; s/^ *//; s/ *$//') ;;
+esac
 case $cdn in
   none | '') cdn= ;;
-  ,* | *, | *,,* | *[!A-Za-z0-9.,-]*)
+  ,* | *, | *,,* | .* | *. | *..* | *,.* | *.,* | *[!A-Za-z0-9.,-]*)
     echo "cdn_hosts is not <name>[,<name>]: $cdn; leaving it out" >&2; cdn= ;;
   *) [ "${OWN_SITE:-}" = true ] ||
        { echo "cdn_hosts needs the own-site profile, whose site a CDN fetches from; leaving it out" >&2; cdn=; } ;;

@@ -139,6 +139,14 @@ cheap to replace, rather than this server and its upstream.
    CDN there too, so it names it, pauses it and puts it in pools, and a host
    the relay doesn't list yet goes out from the manager alone.
 
+A relay of 0.28 or later that the manager runs takes `cdn_hosts` from it,
+its HTTPS CDNs' hosts, so step 2's `config set` is the manager's Publish.
+On the relay, `config set cdn_hosts=` then refuses, naming the authority, and
+`--force` changes it there until the manager's next document sets it back
+([morzer](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/#changing-a-managed-value-on-the-machine)).
+Caddy checks the names before it starts: on a word that is no host name it
+refuses to start, saying so in its log, and `config apply` undoes the change.
+
 A CDN reads every request it passes on, and keeps logs. Through a relay too, the
 links go by a path of the CDNs' own, so the CDN never learns the path devices
 reach the relay by directly, and they are disguised: one path, the session,
@@ -264,6 +272,14 @@ What to keep in mind:
   links alone fail. `http_origin_from=any` answers every address, for a CDN
   whose edges fetch directly and publish no list: the path and the devices'
   ids are then all that keep anyone else out.
+- `http_origin_from` takes `any`, `none` or IP addresses and CIDR ranges,
+  comma-separated. On any other word Caddy refuses to start, saying so in its
+  log, and `config apply` undoes the change.
+- A relay of 0.28 or later that the [manager](../manager.md#cdns) runs takes
+  `http_origin_from` from its door CDNs' **Edge addresses** there, where one
+  has them, and step 1 sets the profile alone. `config set
+  http_origin_from=` on the relay then needs `--force`, until the next
+  document sets it back.
 - Everyone else gets a 404 from that port.
 
 ### Names in devices' links

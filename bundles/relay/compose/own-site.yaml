@@ -21,14 +21,16 @@ services:
       CERT_ISSUER: ${DOTDASH_RELAY_PARAM_CERT_ISSUER:-acme}
       COVER: ${DOTDASH_RELAY_PARAM_COVER:-pages}
       TUNNEL_HOST: ${DOTDASH_RELAY_PARAM_TUNNEL_HOST:-none}
+      # The CDN names it completes TLS for besides the domain, raw: start.sh
+      # checks each before Caddy starts.
+      CDN_HOSTS: ${DOTDASH_RELAY_PARAM_CDN_HOSTS:-none}
       # No Multipath TCP on its ports (80, and the http-origin door's), as
       # on the server's site: Go 1.24+ listens with it by default.
       GODEBUG: multipathtcp=0
     # host.docker.internal: the host, for an app published on one of its
     # ports (cover).
     extra_hosts: ["host.docker.internal:host-gateway"]
-    # CERT_WILDCARD, SERVER_NAMES, CERT_NAME and HTTP_ORIGIN_FROM
-    # (templates/caddy.env.tmpl).
+    # CERT_WILDCARD and CERT_NAME (templates/caddy.env.tmpl).
     env_file: /etc/dotdash-relay/caddy.env
     # The path it routes to Xray's XHTTP inbound, and under cert_issuer=acme-dns
     # its acme-dns registration.
