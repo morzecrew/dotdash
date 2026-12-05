@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's, relay's or canary's page has **Read facts now**, as Apply does: one round reads every machine's facts at once.
 
+- **Where the time goes** splits a canary's round trip on a path into the way to the entry, the relay's leg and the upstream line, and its new connection into setup and the site's round trips, and says what stands out. It opens from any latency in a paths matrix and from **Break down** on a canary's Topology panel.
+
 ### Changed
 
 - A canary's `latency_ms` is one round trip through each path: the probe's GET again on the connection it kept open, what a device that keeps its connections waits. It was the fetch on a new connection, about three times that, so charts drop from this release.

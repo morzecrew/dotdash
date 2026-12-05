@@ -176,7 +176,8 @@ def test_each_round_keeps_what_it_read_in_the_history(tmp_path):
     async def main():
         v = await unlocked(tmp_path, network())
         f = facts(v.network)
-        f["c1"]["targets"]["r1@a"] |= {"latency_ms": {"reality": 140}, "cdn": {"c.example.net": False}}
+        f["c1"]["targets"]["r1@a"] |= {"latency_ms": {"reality": 140}, "first_ms": {"reality": 410}, "hop_ms": 30,
+                                       "cdn": {"c.example.net": False}}
         f["a1"]["upstreams"] = {"upstream-0": {"alive": True, "delay_ms": 12}, "upstream-b1": {"alive": False}}
         f["r1"]["groups"] = {"a": {"state": "live", "servers": {"a1.example.net": True}, "ms": {"a1.example.net": 35}}}
         # A relay from before legs carried their time.
@@ -193,6 +194,7 @@ def test_each_round_keeps_what_it_read_in_the_history(tmp_path):
         assert {k: [b.mean for b in bs] for k, bs in got.items()} == {
             # Once per reading.
             "canary/r1@a/c1/path/reality": [1], "canary/r1@a/c1/ms/reality": [140],
+            "canary/r1@a/c1/first/reality": [410], "canary/r1@a/c1/hop": [30],
             "canary/r1@a/c1/cdn/c.example.net": [0],
             # Every round its facts are read.
             "upstream/a1/upstream-0": [1] * 3, "upstream/a1/upstream-0/ms": [12] * 3, "upstream/a1/upstream-b1": [0] * 3,

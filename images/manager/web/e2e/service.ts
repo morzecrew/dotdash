@@ -35,10 +35,11 @@ export class Service {
     private process: ChildProcess | null = null
     private exit: Promise<void> | null = null
 
-    /** seed: a variant of e2e/seeded.py's network, "cdns" for one with CDNs in front of its machines. */
+    /** seed: a variant of e2e/seeded.py's network, "cdns" for one with CDNs in front of its machines, "latency" for
+     * one whose canary reads a round trip it can split. */
     constructor(
         private readonly seeded = false,
-        private readonly seed?: 'cdns',
+        private readonly seed?: 'cdns' | 'latency',
     ) {}
 
     get url() {
