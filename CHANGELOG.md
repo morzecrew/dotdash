@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay's legs are named by their server group on its History cards and in their chart, its host on hover only: by the server's name, or else its host, only where a group has several. A machine's Traffic card has no foot line.
 
+- The canary's health check, which `status`, `doctor` and every install, update and sync run, uses far less memory on its machine: one Docker command of about 40 MiB for the whole check, where it started one for each try, four at a time.
+
 - Settings › Deployments lists the newest 10, the older ones in Activity. A door CDN's checklist adds that a CDN taking an address only gets the relay's public IP and the door's port as its origin.
 
 ### Removed
@@ -90,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
 
 - A machine's Release card says once when its timer installs a release: Newest reads `0.28.0 · marked safe to roll back`, and By itself keeps the hour.
+
+- The canary's health check checks every target: with more than four, it checked the first four alone and counted the rest as getting through, so `doctor` passed with every target blocked.
 
 ## [0.28.0] - 2026-12-05
 
