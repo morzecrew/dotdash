@@ -2448,6 +2448,11 @@
 <td><code>&lt;name&gt; &lt;JSON object&gt;</code> for each CDN name that asks for <a href="../cdn/#a-cdn-that-fetches-in-plain-http">XHTTP settings of its own</a>, the object as the CDN gives it; links and outbounds through that name carry it in place of dotdash's</td>
 </tr>
 <tr>
+<td><code>cdn_names</code></td>
+<td><code>none</code></td>
+<td>one <code>&lt;host&gt; &lt;name&gt;</code> line for each CDN host, in <code>cdn_hosts</code> or a relay's line, whose links devices see <a href="../cdn/#names-in-devices-links">by a name of yours</a> in place of <code>cdn &lt;n&gt;</code>: 1 to 32 letters, digits, spaces, dots, underscores and dashes, which every device's app shows</td>
+</tr>
+<tr>
 <td><code>name</code></td>
 <td><code>none</code></td>
 <td>this server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in <code>servers</code>: what relays know these servers by, and what their own links are named by in place of <code>server</code>; devices' apps show it, so pick an opaque one. <code>relay-config</code> needs it</td>
@@ -2485,7 +2490,7 @@
 </tbody>
 </table>
 <p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>, unset it with
-<code>sudo morzer config unset &lt;name&gt;</code>, edit <code>relay_flags</code>, <code>pools</code>, <code>cdn_extra</code>, <code>happ_routing</code> or <code>openflux_channels</code>
+<code>sudo morzer config unset &lt;name&gt;</code>, edit <code>relay_flags</code>, <code>pools</code>, <code>cdn_extra</code>, <code>cdn_names</code>, <code>happ_routing</code> or <code>openflux_channels</code>
 with <code>sudo morzer config edit &lt;name&gt;</code>. A line of the <code>relays</code> secret or of <code>cdn_extra</code>
 devices would lose, or lose a field of (a malformed field, an extra Xray
 refuses), fails the change that brings it, naming its line and field, and

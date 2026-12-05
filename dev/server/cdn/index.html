@@ -1100,6 +1100,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#names-in-devices-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Names in devices' links
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checked-by-canaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checked by canaries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2216,6 +2238,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#names-in-devices-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Names in devices' links
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checked-by-canaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checked by canaries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2628,6 +2672,33 @@ gateway, needs <code>http_origin_from=any</code> (below).</p>
   ids are then all that keep anyone else out.</li>
 <li>Everyone else gets a 404 from that port.</li>
 </ul>
+<h3 id="names-in-devices-links">Names in devices' links<a class="headerlink" href="#names-in-devices-links" title="Permanent link">&para;</a></h3>
+<p>Devices' links through a CDN are numbered, <code>s1 · cdn 2</code> or <code>r1 · cdn 3</code>, so
+an app shows no host. A name in <code>cdn_names</code> here titles a host's links by it
+instead, one <code>&lt;host&gt; &lt;name&gt;</code> line for each, for a name in <code>cdn_hosts</code> or in a
+relay's <code>cdn=</code> or <code>origin=</code>, a door name's path left off:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">cdn_names</span><span class="o">=</span>-<span class="w"> </span><span class="s">&lt;&lt;'END'</span>
+<span class="s">cdn.example.net edge a</span>
+<span class="s">abc123.cdn.example.net edge b</span>
+<span class="s">END</span>
+</code></pre></div>
+<p>Devices then get <code>s1 · edge a</code> and <code>r1 · edge b</code> at their next subscription
+refresh. One name on several hosts of a route, a CDN's spare names, numbers
+the second and later in link order: <code>r1 · edge b</code>, <code>r1 · edge b 2</code>. A host
+it doesn't name keeps its number, and the outbounds in the
+Xray config keep their tags, so a client's <code>cdn=skip</code> still finds them. A
+name is 1 to 32 letters, digits, spaces, dots, underscores and dashes; a
+line that isn't one is left out, and the warning says so. Every device's
+app shows the name, so pick one that says nothing about the CDN's provider
+or the account. The <a href="../../manager/">manager</a> sets <code>cdn_names</code> from its CDNs'
+names.</p>
+<h3 id="checked-by-canaries">Checked by canaries<a class="headerlink" href="#checked-by-canaries" title="Permanent link">&para;</a></h3>
+<p>A <a href="../../canary/#a-servers-cdns">canary</a> checks each CDN in front of
+this server as it checks a relay's: through the CDN, as devices' CDN links
+go, every <code>cdn_interval</code>. The <a href="../../manager/">manager</a> adds this server's
+CDNs to its line in the canary's <code>targets</code>, with the CDN path this server's
+facts carry. A CDN with a <code>cdn_extra</code> isn't checked: the canary doesn't
+carry those settings.</p>
 <h2 id="a-cdn-against-address-blocking">A CDN against address blocking<a class="headerlink" href="#a-cdn-against-address-blocking" title="Permanent link">&para;</a></h2>
 <p>The XHTTP link works through a CDN that proxies HTTP/2 to
 <code>https://example.com</code>: put the CDN's name in the link's address. Check its

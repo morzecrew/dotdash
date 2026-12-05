@@ -5120,6 +5120,15 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.</p>
 </li>
+<li>
+<p>Devices' links through a named CDN are titled by its name, <code>r1 · edge a</code> for <code>r1 · cdn 2</code>, on a relay's CDNs and a server's own, from the server's new <code>cdn_names</code>, which the manager sets. Every device's app shows it, so pick a name that says nothing of the provider or the account. An unnamed CDN keeps its number.</p>
+</li>
+<li>
+<p>A canary checks a server's own CDNs as it does a relay's, through the CDN as devices' links go: the server's facts carry its CDN path, and the manager puts its CDNs on the server's canary line. By hand, add <code>cdn=&lt;host&gt;,… cdnpath=&lt;the facts' cdn_path&gt;</code> to that line in the canary's <code>targets</code>.</p>
+</li>
+<li>
+<p>A relay's facts carry its CDN path whenever it has a site of its own, before any CDN is set, and with the <code>http-origin</code> door its port and the addresses it answers, for the manager to show what a CDN's form needs.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>

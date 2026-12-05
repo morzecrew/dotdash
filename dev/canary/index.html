@@ -2079,6 +2079,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#a-servers-cdns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A server's CDNs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2300,7 +2311,7 @@ is down.</p>
 </tr>
 <tr>
 <td><code>cdn=&lt;name&gt;,...</code>, <code>door=&lt;name&gt;[/&lt;path&gt;],...</code>, <code>cdnpath=&lt;path&gt;</code></td>
-<td>a relay's <a href="#a-relays-cdns">CDNs</a></td>
+<td>a relay's <a href="#a-relays-cdns">CDNs</a>; <code>cdn=</code> and <code>cdnpath=</code> a <a href="#a-servers-cdns">server's</a></td>
 </tr>
 </tbody>
 </table>
@@ -2427,7 +2438,7 @@ they run on their own cadence, <code>cdn_interval</code> (3600 seconds), and wha
 found holds in between.</p>
 <p>At the defaults that target costs about 4.5 MB an hour, some 3 GB a month,
 and a block reaches the manager, which waits for a few readings in a row,
-within about 5 minutes; a CDN in front of a relay adds about 170 KB an hour.
+within about 5 minutes; each CDN in front of a target adds about 170 KB an hour.
 On a metered line, <code>check_interval=300</code> and <code>freeze_interval=3600</code> bring it
 to about 1 MB an hour, and a block takes five times as long:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">check_interval</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">freeze_interval</span><span class="o">=</span><span class="m">3600</span>
@@ -2452,6 +2463,14 @@ doesn't carry those settings.</p>
 <p>A canary seized on the censored network gives away what a seized phone
 behind the same relay does: the CDN names and the CDN path, beside the
 relay's address and keys it already holds.</p>
+<h3 id="a-servers-cdns">A server's CDNs<a class="headerlink" href="#a-servers-cdns" title="Permanent link">&para;</a></h3>
+<p>A server's line checks the <a href="../server/cdn/#a-local-cdn-for-restricted-networks">CDNs in front of it</a>
+the same way: its <code>cdn_hosts</code> as <code>cdn=</code>, on its own CDN path, <code>cdnpath=</code>,
+which its facts carry as <code>cdn_path</code> from release 0.28.0. The
+<a href="#with-the-manager">manager</a> adds both to the line of a server whose facts
+carry it. By hand, add them to the line its <code>canary-config</code> prints, the path
+from <code>sudo morzer task run facts --output</code> on that server. Each server has a
+path of its own, so only the line for the server you ask carries them.</p>
 <h2 id="with-the-manager">With the manager<a class="headerlink" href="#with-the-manager" title="Permanent link">&para;</a></h2>
 <p>A canary that follows the <a href="../manager/">manager</a> gets its <code>targets</code> from
 it: a line for each server it watches, in its group, and for each relay in
