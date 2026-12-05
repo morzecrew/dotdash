@@ -467,10 +467,24 @@ def test_a_relays_link_name_goes_to_it_and_its_servers_in_one_publish(st, facts,
     net = loads(ROSTER.replace('name = "r1"\nid = "inst_R1"', 'name = "r1"\nlink_name = "edge"\nid = "inst_R1"'))
     if line:
         facts["r1"] = {**RELAY, "line": relay_line(RELAY).split()}
-    docs, waiting = render(net, st, facts)
+    docs, waiting = render(net, st, facts, named={"r1"})
     assert docs["r1"]["parameters"]["name"] == "edge" and not [w for w in waiting if "r1" in w]
     rid = relay_id(st["keys"]["a"]["relay_seed"], "edge", "0123456789abcdef")
     assert docs["r1"]["secrets"]["servers"].splitlines()[0].split()[7] == rid
     assert "relay/1 edge 0123456789abcdef 203.0.113.5 " in docs["a1"]["secrets"]["relays"]
     assert docs["r2"]["secrets"]["via"].startswith("relay/1 edge ")
-    assert "name" not in render(loads(ROSTER), st, facts)[0]["r1"]["parameters"], "none until a rename sets it"
+    assert "name" not in render(loads(ROSTER), st, facts, named={"r1"})[0]["r1"]["parameters"], "none before a rename"
+    # A relay before 0.28 (not in named) refuses a document naming name
+    # whole: it gets none, and its id and line keep its own name.
+    docs, waiting = render(net, st, facts)
+    assert "name" not in docs["r1"]["parameters"] and [w for w in waiting if w.startswith("r1:")] == [
+        "r1: its devices' links keep r1, as its release takes no name from the manager (0.28 and later do): "
+        "update it, or set name=edge on it"]
+    rid = relay_id(st["keys"]["a"]["relay_seed"], "r1", "0123456789abcdef")
+    assert docs["r1"]["secrets"]["servers"].splitlines()[0].split()[7] == rid
+    assert "relay/1 r1 0123456789abcdef 203.0.113.5 " in docs["a1"]["secrets"]["relays"]
+    assert docs["r2"]["secrets"]["via"].startswith("relay/1 r1 ")
+    # Its own name the link name already: nothing changes, nothing to say.
+    docs, waiting = render(net, st, {**facts, "r1": {**RELAY, "name": "edge"}})
+    assert "name" not in docs["r1"]["parameters"] and not [w for w in waiting if w.startswith("r1:")]
+    assert "relay/1 edge 0123456789abcdef " in docs["a1"]["secrets"]["relays"]

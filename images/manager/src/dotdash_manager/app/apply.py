@@ -157,7 +157,7 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
 def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
-                           health.failing(c.roster, o.health, o.rows), hidden)
+                           health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -188,15 +188,25 @@ def release_of(roster: Network, m: Machine, kind: str) -> dict | None:
 def takes_release(row: dict | None) -> bool:
     """Whether a fleet row's morzer is 0.21 or later, which takes a document
     naming its release; False when there is no row or it doesn't say."""
-    m = re.match(r"(\d+)\.(\d+)\.", (row or {}).get("morzer") or "")
-    return bool(m) and (int(m[1]), int(m[2])) >= (0, 21)
+    return at_least((row or {}).get("morzer"), (0, 21))
 
 
 def reads_relays_secret(row: dict | None) -> bool:
     """Whether a fleet row's release (version) is 0.21 or later, which reads
     the relays secret; False when there is no row or no version to tell."""
-    m = re.match(r"(\d+)\.(\d+)\.", (row or {}).get("version") or "")
-    return bool(m) and (int(m[1]), int(m[2])) >= (0, 21)
+    return at_least((row or {}).get("version"), (0, 21))
+
+
+def takes_name(roster: Network, rows: dict) -> set[str]:
+    """The relays whose fleet row's release is 0.28 or later, which lets a
+    document set its name (render): an older one refuses such a document whole."""
+    return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
+
+
+def at_least(version: str | None, want: tuple[int, int]) -> bool:
+    """Whether a version a fleet row gives is want or later; False without one."""
+    m = re.match(r"(\d+)\.(\d+)\.", version or "")
+    return bool(m) and (int(m[1]), int(m[2])) >= want
 
 
 def last(o: Observed, m: Machine) -> Published | None:

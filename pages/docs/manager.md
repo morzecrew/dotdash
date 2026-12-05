@@ -1148,7 +1148,10 @@ see). **Also in its devices' links** sends the new name there too, with
 Publish: every device through it shows the new name at its next subscription
 refresh. The servers derive the relay's id from that name, so the relay and
 its servers change it in the same Publish; its devices may go without it for
-a minute or so while each applies its document.
+a minute or so while each applies its document. This needs the relay at
+0.28.0 or later, which lets its document set its name: an older one keeps
+its own name in its links, and Apply says to update it, or to set `name` on
+it by hand.
 
 A group can't be renamed: its keys and every device's links are made from its
 name, so a renamed group is a new one.

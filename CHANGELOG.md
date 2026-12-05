@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A relay renamed in its devices' links no longer loses its devices: since 0.26 it refused that document whole while its servers took the new name. Only a relay of 0.28 or later gets the name. An older one, one cut off included, gets its document again under its old name, and the manager says to update it.
+
 - A request the manager never answers, as over a half-dead SSH tunnel, fails after 30 s for a page and 10 minutes for an action, saying so, and the page can try again. Before, it held its page or its button until a reload.
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.

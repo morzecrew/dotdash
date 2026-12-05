@@ -4,7 +4,7 @@ same relay ids.
 
 Its script (core.join.takeover) prints, between BEGIN and END, each name its
 bundle lets a document manage (MANAGED) that the machine has, as `parameter
-<name> <base64>` or `secret <name> <base64>`, and a relay its own name too.
+<name> <base64>` or `secret <name> <base64>`, a relay's own name among them.
 read() takes that back, reported() writes it as render writes a document, for
 Apply to show the machine's first document against, and server(), relay()
 and canary() fill the draft's roster from it:
@@ -43,11 +43,13 @@ MANAGED = {
                ("vless_clients", "reality_key", "vless_seed", "reality_short_id", "xhttp_path", "kcp_seed",
                 "subscription_key", "relay_seed", "relays", "reality_key_second", "reality_short_id_second",
                 "hysteria2_key", "hysteria2_seed")),
-    "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group"), ("servers", "via")),
+    "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group", "name"), ("servers", "via")),
     "canary": ((), ("targets",)),
 }
-# Read beside them and kept out of the report: a relay's own name, which its
-# relay/1 line and its id on the servers carry.
+# Read with them (a relay before 0.28 manages no name, but has one) and kept
+# out of the report: a relay's own name, which its relay/1 line and its id on
+# the servers carry, and which its document names only once a rename sets its
+# link_name.
 OWN = {"relay": ("name",)}
 # A server released before relay ids has no relay_seed, and one before
 # Hysteria2 passwords no hysteria2_key or hysteria2_seed: the manager's own go.
@@ -60,7 +62,7 @@ def command(kind: str) -> str:
     product, (params, secrets) = PRODUCTS[kind], MANAGED[kind]
     return "\n".join([
         f"echo {BEGIN} {kind}",
-        f"for n in {' '.join([*params, *OWN.get(kind, ())])}; do",
+        f"for n in {' '.join(params)}; do",
         f'  if v=$(morzer --product {product} config get "$n" 2>/dev/null); then',
         "    printf 'parameter %s %s\\n' \"$n\" \"$(printf %s \"$v\" | base64 | tr -d '\\n')\"",
         "  fi",
@@ -88,7 +90,7 @@ def read(output: str, kind: str) -> dict[str, dict[str, str]]:
         raise Refused("the script stopped in its read section")
     end = lines.index(END, start)
     params, secrets = MANAGED[kind]
-    allowed = {"parameter": (*params, *OWN.get(kind, ())), "secret": secrets}
+    allowed = {"parameter": params, "secret": secrets}
     got: dict[str, dict[str, str]] = {"parameters": {}, "secrets": {}}
     for line in lines[start + 1:end]:
         words = line.split(" ")

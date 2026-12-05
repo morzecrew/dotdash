@@ -192,6 +192,23 @@ def test_a_document_holds_or_names_a_release_only_where_morzer_takes_one():
     assert changes({"release": {"version": "0.26.0"}}, {}) == [("release", "removed", "its update timer decides again")]
 
 
+def test_a_relays_link_name_goes_to_it_only_where_its_fleet_row_says_its_release_takes_name():
+    """A relay before 0.28 refuses a document naming name whole: it gets none,
+    its servers keep its own name in its line, and waiting says what to do."""
+    net = network(SUB.replace('key = "RWr"\n', 'key = "RWr"\nlink_name = "edge"\n'))
+    for row in ({}, {"version": "0.27.1"}):
+        net.observed.rows["r1"] = row
+        docs, waiting, _ = apply.documents(net.draft, facts(net), net.observed)
+        assert "name" not in docs["r1"]["parameters"] and "relay/1 r1 " in docs["a1"]["secrets"]["relays"]
+        assert [w for w in waiting if w.startswith("r1:")] == [
+            "r1: its devices' links keep r1, as its release takes no name from the manager (0.28 and later do): "
+            "update it, or set name=edge on it"]
+    net.observed.rows["r1"] = {"version": "0.28.0"}
+    docs, waiting, _ = apply.documents(net.draft, facts(net), net.observed)
+    assert docs["r1"]["parameters"]["name"] == "edge" and "relay/1 edge " in docs["a1"]["secrets"]["relays"]
+    assert not [w for w in waiting if w.startswith("r1:")]
+
+
 def test_a_kinds_release_goes_to_each_of_its_machines_without_its_own():
     """Settings, Network names a release for every server, relay or canary:
     a machine's own release wins over it, the network's hold over both.
