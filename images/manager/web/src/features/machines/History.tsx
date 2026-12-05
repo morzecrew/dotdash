@@ -264,6 +264,7 @@ export function Sections({
                                           deltaUnit={c.deltaUnit}
                                           series={c.series}
                                           seriesLabel={t.trend(c.title, t.spans[span])}
+                                          bars={c.family === 'traffic'}
                                           foot={c.foot}
                                           readings={c.readings}
                                           tone={c.tone}

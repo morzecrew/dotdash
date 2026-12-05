@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager sends `Referrer-Policy: same-origin`, not `no-referrer`, and takes its name in any case and with `:443`. A request it refuses, for another host, another origin or a body too large, says so in forze's words, and a restore once set up is refused before its body is read.
 
+- A machine's device traffic is drawn as bars, the bytes its devices moved in each step, on its History card and in the chart it opens. That chart, and the ones of its connected devices, upstreams and legs, no longer offer a canary to read them by: they're the machine's own counts, every device's summed.
+
 ### Removed
 
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.
