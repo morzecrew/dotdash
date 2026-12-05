@@ -81,12 +81,16 @@ export type Health = {tone: 'ok' | 'warn' | 'bad' | 'unknown'; word: string; det
 
 /**
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
- * otherwise, red for what stops it (no fresh row, burnt, document refused), amber for what wants a look.
+ * otherwise, red for what stops it (no fresh row, or one from a newer morzer than the manager's, burnt, document
+ * refused), amber for what wants a look.
  */
 export function healthOf(m: Machine, now?: number): Health {
     const h = t.health
     if (!m.joined) return {tone: 'unknown', word: h.notJoined, detail: h.notJoinedDetail}
-    if (!m.seen) return {tone: 'bad', word: h.noRow, detail: h.noRowDetail}
+    if (!m.seen)
+        return m.newer
+            ? {tone: 'bad', word: h.newer, detail: h.newerDetail(m.newer)}
+            : {tone: 'bad', word: h.noRow, detail: h.noRowDetail}
     if (m.stale)
         return {tone: 'bad', word: m.seen_at ? h.staleFor(agoParts(m.seen_at, now).join(' ')) : h.stale, detail: m.seen}
     if (m.burnt) return {tone: 'bad', word: h.burnt, detail: h.burntDetail}

@@ -166,6 +166,9 @@ class MachineView(BaseModel):
     update: UpdateTicket | None = None
     # Its morzer's release: 0.21 and later take one from the manager.
     morzer: str | None = None
+    # Where a newer morzer wrote its row, which the manager's refuses whole:
+    # the release of the manager's morzer.
+    newer: str | None = None
     seen: str | None = None
     stale: bool = False
     # When it wrote that row, how many of its services run, how many of its
@@ -306,8 +309,9 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         roster = net.draft.roster if net.draft.roster.find(m.name) is m else net.live.roster
         row, kept = o.rows.get(m.name), o.facts.get(m.name)
         f = kept.facts if kept else {}
-        doc, state = status.document(o.serials.get(m.name, 0), row and row["sync"])
-        said, down = status.health(row) if m.joined else ("not joined", False)
+        newer = o.newer.get(m.name)
+        doc, state = status.document(o.serials.get(m.name, 0), row and row["sync"], newer)
+        said, down = status.health(row, newer) if m.joined else ("not joined", False)
         h = o.health.get(m.name, {})
         last = o.published.get(m.name)
         last = last if last and last.id == m.id else None
@@ -318,7 +322,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
             link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
-            release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), seen=row.get("age"),
+            release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
+            seen=row.get("age"),
             staged_rollback_safe=(r := known.get((m.kind, row.get("staged")))) and r.rollback_safe,
             update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]),
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),

@@ -55,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Updates bar on the Overview and in Settings › Updates drew every release the same grey. The newest is in the accent now, and each older one a step greyer, in the legend too.
 
+- A machine on a newer morzer than the manager's no longer reads as having no row yet, or as having refused its document. The manager's morzer refuses that machine's fleet row whole, so it can't read the row or publish to it. The machine's page, Machines, Publish and its facts now say so, and to update the manager.
+
+- On a machine's page, the Health tile's detail runs to two lines, with the whole text in its tooltip, where it was cut off after one. A machine not following the manager reads `not following` in the Document tile, with the reason beneath. The header's `and 2 more` sits on the same line as the status before it.
+
 ## [0.27.0] - 2026-12-04
 
 ### Added

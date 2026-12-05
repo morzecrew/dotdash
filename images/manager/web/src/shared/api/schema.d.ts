@@ -2383,6 +2383,8 @@ export interface components {
             update?: components["schemas"]["UpdateTicket"] | null;
             /** Morzer */
             morzer?: string | null;
+            /** Newer */
+            newer?: string | null;
             /** Seen */
             seen?: string | null;
             /**
@@ -3103,6 +3105,8 @@ export interface components {
             update?: components["schemas"]["UpdateTicket"] | null;
             /** Morzer */
             morzer?: string | null;
+            /** Newer */
+            newer?: string | null;
             /** Seen */
             seen?: string | null;
             /**
