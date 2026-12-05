@@ -3977,20 +3977,26 @@ listed with their state, added, edited, moved to another machine, paused and
 deleted, each change in the draft until Publish.</p>
 <p><strong>CDNs</strong>, under Network, lists them, the failing first: each one's kind, what
 it is in front of, its hosts, its share through over the last day as a
-sparkline against its line, its last reading and its pools. Below, <strong>Not in
-a CDN yet</strong> lists the hosts relays report that no CDN holds, each with
-<strong>Make it a CDN</strong>. <strong>Add a CDN</strong> asks its kind, what it is in front of (a
+sparkline against its line, its last reading and its pools. As on Machines,
+<strong>Needs you</strong> keeps the ones asking for something (down, off, under their
+line, or not checked for a reason you can fix: no canary watches the
+machine, or it reports no CDN path and wants an update), and the filter
+finds one by its name or any of its hosts. Below, <strong>Not in a CDN yet</strong> lists
+the hosts relays report that no CDN holds, each with <strong>Make it a CDN</strong>. <strong>Add a CDN</strong> asks its kind, what it is in front of (a
 door, a relay only; a relay without its own site can't take one, and says
 so), an optional name and its hosts, a door's edge addresses, a door's
 gateway path and a host's XHTTP extra behind a disclosure. It then shows the
 CDN's checklist, with the commands to run on the relay, ready to copy. A
-CDN's page has its figures, its hosts (a door's port and the addresses it
-answers below them), each canary's newest reading and its history, a line per
-host, with <strong>Settings</strong> (its name, hosts, a door's edge addresses and own line) and <strong>Actions</strong>: its
-checklist, Move, Pause or Resume, and Delete, each saying what happens
-before it does. While planned or in trial, a <strong>Setup</strong> card ticks each step
-as the manager sees it done: in the draft, published, carried by its
-machine, read through by a canary. A relay's or a server's Overview lists
+CDN's page is laid out as a machine's: its figures, then <strong>Overview</strong> with
+its hosts (a door's port and the addresses it answers below them) and each
+canary's newest reading, and <strong>History</strong> with a card per host, its share
+through, its change and its trend, each opening the chart of every host over
+24 h, 7 d or 30 d, as every canary or one read them, its line dashed. It has
+<strong>Settings</strong> (its name, hosts, a door's edge addresses and own line) and
+<strong>Actions</strong>: its checklist, Move, Pause or Resume, and Delete, each saying
+what happens before it does. While planned or in trial, a <strong>Setup</strong> card
+atop its Overview ticks each step as the manager sees it done: in the draft,
+published, carried by its machine, read through by a canary. A relay's or a server's Overview lists
 its CDNs, each opening its page.</p>
 <ul>
 <li><strong>Its kind.</strong> HTTPS: the CDN fetches the machine's site, a relay's or a
