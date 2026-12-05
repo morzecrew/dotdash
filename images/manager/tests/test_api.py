@@ -32,13 +32,11 @@ class Idle:
 
 
 def started(data, port=8470, web=None) -> TestClient:
-    """The service started on data, as a browser at http://localhost:<port> reaches it.
-    The scheme is https only for httpx's cookie jar, which sends Secure cookies over
-    https alone; browsers send them to http://localhost too."""
+    """The service started on data, as a browser at http://localhost:<port> reaches it."""
     data.mkdir(parents=True, exist_ok=True)
     app = create_app(data, port, web)
     app.state.observer.morzer = Idle()
-    return TestClient(app, base_url=f"https://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
+    return TestClient(app, base_url=f"http://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
 
 
 def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
@@ -66,7 +64,7 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
             assert r.status_code == 401 and r.headers["x-error-code"] == "manager.passphrase"
         # The limit holds even the right passphrase off, from that source alone.
         r = c.post("/api/unlock", json={"passphrase": PASS})
-        assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+        assert r.status_code == 429 and r.headers["x-error-code"] == "source_limited" and r.headers["retry-after"]
         other = TestClient(c.app, base_url=str(c.base_url), headers=dict(c.headers), client=("192.0.2.7", 1))
         assert other.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"
 
@@ -79,13 +77,14 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1:8470", "localhost", "localhost:8471", "evil.example",
-                                  "evil.example:8470", "localhost:8470.evil.example", "LOCALHOST:8470"])
+                                  "evil.example:8470", "localhost:8470.evil.example"])
 def test_a_request_for_any_host_but_localhost_and_the_port_is_misdirected(tmp_path, host):
     with started(tmp_path) as c:
         assert c.get("/api/status").status_code == 200
+        assert c.get("/api/status", headers={"host": "LOCALHOST:8470"}).status_code == 200, "a name in any case"
         for path in "/api/status", "/api/network", "/":
             r = c.get(path, headers={"host": host})
-            assert r.status_code == 421 and r.headers["x-error-code"] == "manager.host", path
+            assert r.status_code == 421 and r.headers["x-error-code"] == "edge_host_refused", path
 
 
 def test_the_host_follows_the_port(tmp_path):

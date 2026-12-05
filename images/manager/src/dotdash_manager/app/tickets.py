@@ -4,15 +4,15 @@ operator authenticates with, in place of a session:
     curl -fsS …/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- …/api/t/<ticket>
 
 curl sends no cookie and no Origin, so these two routes alone are exempt from
-the session every other /api route asks for and from the Origin check
-(api.app.Guard); the ticket is their credential. It is 128 random bits, made
+the session every other /api route asks for and from the Origin check, and
+refuse any Origin (api.app); the ticket is their credential. It is 128 random bits, made
 by a signed-in session for one machine and one action. It lets the script be
 fetched once, within TTL of being made, and the script's output be posted
 once, within RUN of the fetch (an install pulls images); nothing else. Only a
 digest of it is kept, compared in constant time. Tickets live in memory, so
 they die with the process. A wrong, spent or expired ticket counts against its
-source's limit of FAILS in WINDOW seconds (app.throttle), after which that
-source's ticket requests wait; nobody else's do.
+source's limit, forze's as sign-in's (api.auth) but a budget of its own, LIMIT,
+after which that source's ticket requests wait; nobody else's do.
 
 The session that made a ticket follows it by its ref, the head of that digest,
 which opens nothing: open, running (fetched, its output not in yet), done,
@@ -26,18 +26,24 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
+from ipaddress import IPv4Address, IPv6Address
 
-from forze.base.exceptions import exc
+from forze.application.execution import ExecutionContext
+from forze.application.integrations.authn import ConfigurableSourceLimit, SourceLimitConfig
+from forze.application.integrations.authn.source_limit import SOURCE_LIMITED_CODE
+from forze.base.exceptions import CoreException, exc
 
 from .. import Refused
 from ..core import join, takeover
 from . import apply, draft
 from .aggregate import Aggregate, Reported
-from .throttle import Throttle
 
 TTL = 600
 RUN = 1800
-FAILS, WINDOW = 10, 60
+# Wrong tickets one source may send in a window, which ends at a multiple of its length.
+LIMIT = SourceLimitConfig(threshold=10, window=timedelta(minutes=1))
+WRONG = "manager.ticket"
 # What the routes' paths are: a ticket is 22 base64url characters.
 PATH = re.compile(r"/api/t/[A-Za-z0-9_-]{22}(/script)?")
 
@@ -78,7 +84,8 @@ class Tickets:
     def __init__(self, clock: Callable[[], float] = time.monotonic):
         self.clock = clock
         self.open: dict[bytes, Ticket] = {}
-        self.fails = Throttle(FAILS, WINDOW, clock)
+        # Sources kept in this process, as sign-in's: no counter route.
+        self.limit = ConfigurableSourceLimit(config=LIMIT)
         # How each spent ticket ended, by ref, kept RUN seconds for its dialog:
         # (done, failed or cancelled, what its result said, when, the ticket).
         self.ended: dict[str, tuple[str, str | None, float, Ticket]] = {}
@@ -102,7 +109,7 @@ class Tickets:
                 if t.fetched is None:
                     return ("open" if now <= t.made + TTL else "expired"), None
                 return ("running" if now <= t.fetched + RUN else "expired"), None
-        raise exc.not_found("No such ticket, or it ended a while ago", code="manager.ticket")
+        raise exc.not_found("No such ticket, or it ended a while ago", code=WRONG)
 
     def cancel(self, r: str) -> None:
         """The ticket named r spent unused, whether or not its script was fetched."""
@@ -133,37 +140,52 @@ class Tickets:
                 out[t.machine] = ("pending" if state == "open" else state, t.fields["version"], t.ref)
         return {m: u for m, u in out.items() if u[0] != "cancelled"}
 
-    def _find(self, token: str, source: str) -> tuple[bytes, Ticket]:
-        if wait := self.fails.wait(source):
+    async def counted[T](self, ctx: ExecutionContext, address: IPv4Address | IPv6Address,
+                         take: Callable[[], T]) -> T:
+        """take, a ticket's script or result, within the source's limit, which
+        a wrong ticket counts against."""
+        try:
+            async with self.limit(ctx).attempt(address) as attempt:
+                try:
+                    return take()
+                except CoreException as e:
+                    if e.code == WRONG:
+                        attempt.fail()
+                    raise
+        except CoreException as e:
+            if e.code != SOURCE_LIMITED_CODE:
+                raise
             raise exc.throttled("Too many wrong tickets: wait a minute", code="manager.backoff",
-                                details={"retry_after": wait})
+                                details=e.details) from None
+
+    def _find(self, token: str) -> tuple[bytes, Ticket]:
         digest, found = _digest(token), None
         for d, t in self.open.items():
             if hmac.compare_digest(d, digest):
                 found = d, t
         if found is None:
-            raise self._fail(source)
+            raise _wrong()
         return found
 
-    def _fail(self, source: str) -> Exception:
-        self.fails.fail(source)
-        return exc.not_found("No such ticket, or it is spent or expired: make a new one", code="manager.ticket")
-
-    def script(self, token: str, source: str) -> str:
+    def script(self, token: str) -> str:
         """The ticket's script, fetched once."""
-        _, t = self._find(token, source)
+        _, t = self._find(token)
         if t.fetched is not None or self.clock() > t.made + TTL:
-            raise self._fail(source)
+            raise _wrong()
         script, t.script, t.fetched = t.script, None, self.clock()
         return script
 
-    def result(self, token: str, source: str) -> Ticket:
+    def result(self, token: str) -> Ticket:
         """The ticket, spent, for its one result post."""
-        d, t = self._find(token, source)
+        d, t = self._find(token)
         del self.open[d]
         if t.fetched is None or self.clock() > t.fetched + RUN:
-            raise self._fail(source)
+            raise _wrong()
         return t
+
+
+def _wrong() -> CoreException:
+    return exc.not_found("No such ticket, or it is spent or expired: make a new one", code=WRONG)
 
 
 def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> str:

@@ -2,12 +2,25 @@
 kept in the sealed network aggregate (its login), so nothing of them is on disk
 in the clear.
 
-forze 0.26 has passkeys, TOTP and recovery codes of its own, which this moves
-to once forze has what they need here: a store that keeps its rows sealed on
-disk across restarts (forze#1040), the passphrase as the knowledge factor
-beside a TOTP or recovery code (forze#1041), and one relying party per origin,
-localhost and the front's name (forze#1042). The methods are named as forze's
-ports, so moving is wiring. There is one operator, so they take no identity.
+forze 0.27 has passkeys, TOTP and recovery codes of its own, a sealed SQLite
+store (forze#1040), the passphrase as a knowledge factor (forze#1041) and a
+relying party per origin (forze#1042), and still doesn't fit here:
+
+- its store seals its own key once, under the master key of the day, which a
+  new passphrase replaces (app.vault): the store would not open after one;
+- the factors would leave network.sealed, so the snapshots and recovery kits;
+- the factors here don't move: its passkeys need the relying party and the
+  backup eligibility they were enrolled with, which these don't record, and
+  its recovery codes are a peppered HMAC of another alphabet, not SHA-256;
+- a passkey sign-in with no login lists no passkeys, as one that isn't
+  discoverable needs;
+- a TOTP or recovery code follows a first factor and is spent when checked, so
+  the passphrase, an Argon2id, would be checked first, or a typo in it would
+  spend a recovery code;
+- it keeps a row for every ceremony started, a stranger's too.
+
+The methods are named as forze's ports. There is one operator, so they take
+no identity.
 
 - Passkeys: py_webauthn verifies each ceremony, with user verification
   required, attestation none and the RP id of the origin it came to:

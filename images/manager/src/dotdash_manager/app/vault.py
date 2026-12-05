@@ -73,7 +73,7 @@ class Vault:
 
     def _setting_up(self, code: str) -> None:
         if self.state != "setup" or self.code is None:
-            raise exc.conflict("The manager is set up already", code="manager.set_up")
+            raise set_up()
         if not hmac.compare_digest(code.encode(), self.code.encode()):
             raise exc.authentication("Wrong setup code: the service printed it to its log", code="manager.setup_code")
 
@@ -187,6 +187,10 @@ class Vault:
                     raise
                 return False
         return True
+
+
+def set_up() -> CoreException:
+    return exc.conflict("The manager is set up already", code="manager.set_up")
 
 
 def load(data: dict) -> Aggregate:

@@ -37,7 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Cards side by side on a machine's Document & sync, a canary's Overview and a CDN's Overview are one height.
 
+- The manager sends `Referrer-Policy: same-origin`, not `no-referrer`, and takes its name in any case and with `:443`. A request it refuses, for another host, another origin or a body too large, says so in forze's words, and a restore once set up is refused before its body is read.
+
 ### Fixed
+
+- A machine's History after more than a week off charts its readings since at the step asked, where it fell back to whole hours.
 
 - A machine's facts read while it was writing them no longer say "not signed by the key the roster lists": the manager reads them again a moment later. A morzer refusal reads as its message, not as its JSON.
 

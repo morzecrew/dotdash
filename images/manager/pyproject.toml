@@ -10,7 +10,7 @@ requires-python = ">=3.13"
 dependencies = [
     "cryptography>=45",
     # Exact: forze is before 1.0, and a minor release may break what the service uses.
-    "forze[authn,fastapi,sqlite]==0.26.0",
+    "forze[authn,fastapi,sqlite]==0.27.0",
     # Telegram alerts.
     "httpx[socks]>=0.28",
     "pydantic>=2.11",
@@ -18,7 +18,7 @@ dependencies = [
     "pyyaml>=6",
     # A device's links as QR codes, drawn here.
     "segno>=1.6",
-    # Passkeys, until forze's fit (app.login: forze#1040, #1041, #1042).
+    # Passkeys: forze 0.27's don't fit yet (app.login).
     "webauthn>=3.0,<4",
 ]
 

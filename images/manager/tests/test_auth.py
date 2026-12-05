@@ -41,8 +41,7 @@ def b64(data: bytes) -> str:
 
 
 def started(data) -> TestClient:
-    # https only for httpx's cookie jar, which keeps Secure cookies for https; browsers send them to http://localhost.
-    return TestClient(create_app(data), base_url="https://localhost:8470", headers={"origin": ORIGIN})
+    return TestClient(create_app(data), base_url=ORIGIN, headers={"origin": ORIGIN})
 
 
 def set_up(c: TestClient) -> None:
@@ -165,7 +164,7 @@ def test_an_unsafe_request_from_any_other_origin_is_refused(tmp_path, origin):
             del c.headers["origin"]
         for method, path in ("POST", "/api/setup"), ("POST", "/api/auth/totp"), ("DELETE", "/api/auth/factors/totp"):
             r = c.request(method, path, headers=headers, json={})
-            assert r.status_code == 403 and r.headers["x-error-code"] == "manager.origin", (method, path)
+            assert r.status_code == 403 and r.headers["x-error-code"] == "edge_origin_refused", (method, path)
         assert c.get("/api/status", headers=headers).status_code == 200, "a GET needs no Origin"
 
 
@@ -187,7 +186,7 @@ def test_every_response_carries_the_security_headers(tmp_path):
         "signed out": 401}
     for name, r in responses.items():
         assert "frame-ancestors 'none'" in r.headers["content-security-policy"], name
-        assert r.headers["referrer-policy"] == "no-referrer" and r.headers["x-content-type-options"] == "nosniff", name
+        assert r.headers["referrer-policy"] == "same-origin" and r.headers["x-content-type-options"] == "nosniff", name
         assert ("cache-control" not in r.headers) if name == "not api" else r.headers["cache-control"] == "no-store", name
         assert not any(h.startswith("access-control-") for h in r.headers), name
 
@@ -300,7 +299,7 @@ def test_failed_sign_ins_lock_the_login_out(tmp_path):
         for _ in range(5):
             refused(passkey_sign_in(c, key, flags=0x01))
         r = passkey_sign_in(c, key)
-        assert r.status_code == 429 and r.headers["x-error-code"] == "login_locked" and "retry-after" in r.headers
+        assert r.status_code == 429 and r.headers["x-error-code"] == "source_limited" and "retry-after" in r.headers
 
 
 def test_totp_with_the_passphrase_signs_in_and_each_code_works_once(tmp_path):

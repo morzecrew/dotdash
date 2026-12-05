@@ -1,19 +1,23 @@
 """Tickets, and the first run through them: the bucket and the authority, a
 server taken over by its script, a fresh one installed, a release."""
 
+import asyncio
 import json
 import re
 import subprocess
+from datetime import UTC, datetime
+from ipaddress import ip_address
 
 import pytest
 from dotdash_manager.adapters.morzer import Authority
 from dotdash_manager.app.aggregate import Observed, Published
 from dotdash_manager.app.apply import digest
-from dotdash_manager.app.tickets import FAILS, PATH, RUN, TTL, WINDOW, Tickets, ref, unready
+from dotdash_manager.app.tickets import LIMIT, PATH, RUN, TTL, Tickets, ref, unready
 from dotdash_manager.core.roster import loads
 from dotdash_manager.core import keys
 from fastapi.testclient import TestClient
 from forze.base.exceptions import CoreException
+from forze.base.primitives import FrozenTimeSource, bind_time_source
 from test_api import PASS, signed_up, started
 from test_backups import needs_age
 from test_observe import Fake
@@ -33,27 +37,27 @@ def test_a_ticket_is_fetched_once_then_posted_once_each_in_time():
     token, ttl = t.issue("a1", "takeover", "server", "SCRIPT", {})
     assert ttl == TTL and len(token) == 22 and PATH.fullmatch(f"/api/t/{token}") and PATH.fullmatch(f"/api/t/{token}/script")
     with pytest.raises(CoreException) as e:
-        t.result(token, "a")
+        t.result(token)
     assert code(e) == "manager.ticket", "posted before its script was fetched: spent"
     with pytest.raises(CoreException):
-        t.script(token, "a")
+        t.script(token)
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
     now[0] += TTL + 1
     with pytest.raises(CoreException):
-        t.script(token, "a")
+        t.script(token)
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
-    assert t.script(token, "a") == "SCRIPT" and t.open[next(iter(t.open))].script is None, "the script is kept no longer"
+    assert t.script(token) == "SCRIPT" and t.open[next(iter(t.open))].script is None, "the script is kept no longer"
     with pytest.raises(CoreException):
-        t.script(token, "a")
+        t.script(token)
     now[0] += RUN + 1
     with pytest.raises(CoreException):
-        t.result(token, "a")
+        t.result(token)
     token, _ = t.issue("r1", "install", "relay", "S", {"credentials": "c"})
-    t.script(token, "a")
-    got = t.result(token, "a")
+    t.script(token)
+    got = t.result(token)
     assert (got.machine, got.action, got.kind, got.fields) == ("r1", "install", "relay", {"credentials": "c"})
     with pytest.raises(CoreException):
-        t.result(token, "a")
+        t.result(token)
     assert t.open == {}
 
 
@@ -63,9 +67,9 @@ def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
     r = ref(token)
     assert len(r) == 16 and r not in token and t.status(r) == ("open", None)
-    t.script(token, "a")
+    t.script(token)
     assert t.status(r) == ("running", None), "fetched: the manager hears of it at its post"
-    t.end(t.result(token, "a"), False, "a1's script stopped before its last line")
+    t.end(t.result(token), False, "a1's script stopped before its last line")
     assert t.status(r) == ("failed", "a1's script stopped before its last line")
     t.cancel(r)
     assert t.status(r)[0] == "failed", "an ended ticket stays as it ended"
@@ -74,12 +78,12 @@ def test_a_tickets_dialog_follows_it_by_its_ref_and_can_cancel_it():
     t.cancel(r := ref(token))
     assert t.status(r) == ("cancelled", None) and t.open == {}
     with pytest.raises(CoreException):
-        t.script(token, "a")
+        t.script(token)
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
-    t.script(token, "a")
+    t.script(token)
     t.cancel(ref(token))
     with pytest.raises(CoreException):
-        t.result(token, "a")
+        t.result(token)
 
     token, _ = t.issue("a1", "install", "server", "SCRIPT", {})
     now[0] += TTL + 1
@@ -112,19 +116,26 @@ def test_a_canary_waits_until_its_targets_have_applied_a_document_naming_it():
 
 
 def test_wrong_tickets_make_their_source_wait_and_no_other():
-    now = [0.0]
-    t = Tickets(clock=lambda: now[0])
+    t = Tickets()
     token, _ = t.issue("a1", "takeover", "server", "SCRIPT", {})
-    for _ in range(FAILS):
+    a, b = ip_address("192.0.2.7"), ip_address("2001:db8::1")
+    clock = FrozenTimeSource(instant=datetime(2026, 12, 5, 12, 0, 1, tzinfo=UTC))
+
+    def script(source, token):
+        # forze's limit keeps its sources in memory: no context to ask.
+        with bind_time_source(clock):
+            return asyncio.run(t.counted(None, source, lambda: t.script(token)))
+
+    for _ in range(LIMIT.threshold):
         with pytest.raises(CoreException):
-            t.script("x" * 22, "a")
+            script(a, "x" * 22)
     with pytest.raises(CoreException) as e:
-        t.script(token, "a")
-    assert code(e) == "manager.backoff" and e.value.details["retry_after"] > 0
-    assert t.script(token, "b") == "SCRIPT", "a stranger's wrong tickets hold nobody else off"
-    now[0] += WINDOW + 1
+        script(a, token)
+    assert code(e) == "manager.backoff" and e.value.details["retry_at"] > clock.instant
+    assert script(b, token) == "SCRIPT", "a stranger's wrong tickets hold nobody else off"
+    clock.instant += LIMIT.window
     with pytest.raises(CoreException) as e:
-        t.script(token, "a")
+        script(a, token)
     assert code(e) == "manager.ticket", "past the window: a again, and the ticket spent"
 
 
@@ -144,7 +155,7 @@ def authorised(c: TestClient, tmp_path, credentials: str | None = None) -> None:
 
 def curl(c: TestClient) -> TestClient:
     """curl at the same service: no cookie, no Origin."""
-    return TestClient(c.app, base_url="https://localhost:8470")
+    return TestClient(c.app, base_url="http://localhost:8470")
 
 
 def urls(ticket: dict) -> tuple[str, str]:
@@ -163,9 +174,12 @@ def test_only_a_tickets_two_routes_take_curl(tmp_path):
             assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.ticket"), "past the guard, to the ticket"
             r = c.request(method, path)
             assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.origin"), "a browser's: refused"
-        assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "manager.origin"
-        assert bare.post("/api/devices/x@a/keep").headers["x-error-code"] == "manager.origin"
-        assert bare.post("/api/t/short").headers["x-error-code"] == "manager.origin", "not a ticket's path"
+            assert bare.request(method, path, headers={"origin": "http://evil.example"}).status_code == 403, \
+                "a page's, a GET too: refused"
+        assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "edge_origin_refused"
+        assert bare.post("/api/devices/x@a/keep").headers["x-error-code"] == "edge_origin_refused"
+        # Not a ticket's: the edge guard takes it with no Origin, and the session refuses it.
+        assert bare.post("/api/t/short").headers["x-error-code"] == "auth_required"
         for path in "/api/machines", "/api/t/short/script", f"/api/t/{token}/other":
             assert bare.get(path).status_code == 401, path
         assert bare.post(f"/api/t/{token}/script").status_code == 405
@@ -453,12 +467,12 @@ def test_each_machines_update_ticket_shows_on_it_until_the_manager_forgets_it():
     t.issue("a", "install", "server", "SCRIPT", {})
     token, _ = t.issue("a", "update", "server", "SCRIPT", v)
     assert t.updates() == {"a": ("pending", "0.26.0", ref(token))}, "an install is no update"
-    t.script(token, "x")
+    t.script(token)
     assert t.updates()["a"][0] == "running"
     by = {m.name: m for m in views.machines(network(), updates=t.updates())}
     assert by["a"].update == views.UpdateTicket(state="running", version="0.26.0", ref=ref(token))
     assert by["r1"].update is None
-    t.end(t.result(token, "x"), True, "a: updated to 0.26.0")
+    t.end(t.result(token), True, "a: updated to 0.26.0")
     now[0] += 1
     other, _ = t.issue("r1", "update", "relay", "SCRIPT", {"version": "0.26.1"})
     assert t.updates() == {"a": ("done", "0.26.0", ref(token)), "r1": ("pending", "0.26.1", ref(other))}
