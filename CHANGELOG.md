@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-05
+
 ### Added
 
 - CDNs are the manager's own, each in front of a relay or a server, with a kind, its hosts and a name shown wherever its host was: pause one, move it, or put it whole in a pool. A host new to its relay stays off devices' links until a canary reads it through. Each CDN has a state, a checklist, and a check in Checks.
@@ -15,21 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Topology draws CDNs when you tick CDNs under Show: a small cloud pill beside its relay or server, with its name and share through, on a solid line for HTTPS or a dashed one for a door. Selecting one shows its readings and hosts, and Find takes a CDN's name or host.
 
-- The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
-
 - Devices' links through a named CDN are titled by its name, `r1 · edge a` for `r1 · cdn 2`, on a relay's CDNs and a server's own, from the server's new `cdn_names`, which the manager sets. Every device's app shows it, so pick a name that says nothing of the provider or the account. An unnamed CDN keeps its number.
 
 - A canary checks a server's own CDNs as it does a relay's, through the CDN as devices' links go: the server's facts carry its CDN path, and the manager puts its CDNs on the server's canary line. By hand, add `cdn=<host>,… cdnpath=<the facts' cdn_path>` to that line in the canary's `targets`.
 
 - A relay's facts carry its CDN path whenever it has a site of its own, before any CDN is set, and with the `http-origin` door its port and the addresses it answers, for the manager to show what a CDN's form needs.
 
-- Relays of 0.28 take their SNI names and door's edge addresses from the manager: `cdn_hosts` from their HTTPS CDNs' hosts, `http_origin_from` from a door CDN's Edge addresses, set in its Settings. A door CDN's page shows its door's port and whom it answers. On such a relay, `config set` of either needs `--force`.
+- The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
 
 ### Changed
 
 - The manager's image and `bootstrap.sh` carry morzer 0.22.0. A machine that ran morzer 0.22 publishes fleet rows a manager on morzer 0.21 can't read, and that manager won't publish to it, so update the manager before any machine.
 
-- Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns every host a relay reports and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.
+- CDN names now reach devices' links, through servers of 0.28. The manager's upgrade makes a CDN of every host a relay reports and of each server's CDN hosts, keeping any name it gave one, so rename any that says too much before you publish to a 0.28 server.
+
+- A relay of 0.28 takes its SNI names and its door's edge addresses from the manager: `cdn_hosts` from its HTTPS CDNs' hosts, `http_origin_from` from its door CDNs' Edge addresses. On the relay, `config set` of either needs `--force`, and a host added there alone leaves at the next Publish: make it a CDN first.
 
 - Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.
 
@@ -51,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay renamed in its devices' links no longer loses its devices: since 0.26 it refused that document whole while its servers took the new name. Only a relay of 0.28 or later gets the name. An older one, one cut off included, gets its document again under its old name, and the manager says to update it.
 
+- A machine on a newer morzer than the manager's no longer reads as having no row yet, or as having refused its document. The manager's morzer refuses that machine's fleet row whole, so it can't read the row or publish to it. The machine's page, Machines, Publish and its facts now say so, and to update the manager.
+
 - A request the manager never answers, as over a half-dead SSH tunnel, fails after 30 s for a page and 10 minutes for an action, saying so, and the page can try again. Before, it held its page or its button until a reload.
 
 - The manager's UI keeps working when the browser reports it is offline, as it can after a sleep, a VPN reconnect or a network change, while the manager still answers. Before, every action and page waited for the browser to report it was back online, and only a reload freed them.
@@ -60,8 +64,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A machine whose last fetch says current, its newest document already applied, no longer shows that fetch as a warning.
 
 - The Updates bar on the Overview and in Settings › Updates drew every release the same grey. The newest is in the accent now, and each older one a step greyer, in the legend too.
-
-- A machine on a newer morzer than the manager's no longer reads as having no row yet, or as having refused its document. The manager's morzer refuses that machine's fleet row whole, so it can't read the row or publish to it. The machine's page, Machines, Publish and its facts now say so, and to update the manager.
 
 - On a machine's page, the Health tile's detail runs to two lines, with the whole text in its tooltip, where it was cut off after one. A machine not following the manager reads `not following` in the Document tile, with the reason beneath. The header's `and 2 more` sits on the same line as the status before it.
 
