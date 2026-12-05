@@ -58,7 +58,7 @@ export function sentence(m: Machine, all: Machine[]): string {
     return m.document
 }
 
-type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}
+export type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}
 
 /** What is wrong with it, worst first, for the header: each a tone and a line. */
 export function troubles(m: Machine): Trouble[] {
@@ -81,11 +81,21 @@ export function troubles(m: Machine): Trouble[] {
 
 /** One sentence: what it does, then the one thing wrong, if any, or when its row was written. */
 function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const wrong = troubles(m)
-    const first = wrong[0]
-    const sep = <span className='k-sep'>·</span>
     const seen = m.seen_at ? p.header.seen(agoText(m.seen_at)) : null
     const head = m.burnt || m.internet === false ? null : sentence(m, all)
+    return (
+        <StatusLine
+            head={head}
+            wrong={troubles(m)}
+            otherwise={seen}
+        />
+    )
+}
+
+/** A page's status sentence: what it is, then the first thing wrong (the rest in its tooltip), else `otherwise`. */
+export function StatusLine({head, wrong, otherwise}: {head: ReactNode; wrong: Trouble[]; otherwise?: ReactNode}) {
+    const first = wrong[0]
+    const sep = <span className='k-sep'>·</span>
     const line = first && (
         <StatusText
             tone={first.tone}
@@ -97,7 +107,7 @@ function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
     return (
         <>
             {head}
-            {head && (first || seen) && sep}
+            {head && (first || otherwise) && sep}
             {first && wrong.length > 1 ? (
                 <Hint
                     content={
@@ -117,7 +127,7 @@ function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
                     </span>
                 </Hint>
             ) : (
-                (line ?? seen)
+                (line ?? otherwise)
             )}
             {first?.then && (
                 <>

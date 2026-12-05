@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query'
+import {useQuery, type UseQueryResult} from '@tanstack/react-query'
 import {Eye, Pencil} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
@@ -37,7 +37,7 @@ import {machineAt} from './Overview'
 const t = en.machines.history
 
 /** One card: what it shows, and what it opens. */
-type Item = {
+export type Item = {
     family: Family
     id: string
     title: string
@@ -57,7 +57,7 @@ type Item = {
     target?: string
 }
 
-type Section = {key: string; title: string; meta?: string; items: Item[] | null; empty?: string}
+export type Section = {key: string; title: string; meta?: string; items: Item[] | null; empty?: string}
 
 /** The range's rename, the newest, where its time is known and falls in it. */
 export function renameIn(h: History | undefined, start: number, end: number) {
@@ -78,13 +78,17 @@ export function Control({label, children}: {label: string; children: ReactNode})
     )
 }
 
-/** The range, the latency stat and (with two canaries or more) whose readings: the history tab's and the dialog's. */
+/**
+ * The range, the latency stat and (with two canaries or more) whose readings: the history tab's and the dialog's.
+ * With `all`, every canary's readings as one is a choice too, the first, and picks ''.
+ */
 export function Toolbar({
     span,
     onSpan,
     stat,
     onStat,
     canary,
+    all,
     watchers,
     onCanary,
     children,
@@ -92,12 +96,14 @@ export function Toolbar({
     span: Span
     onSpan: (s: Span) => void
     stat?: Stat
-    onStat: (s: Stat) => void
+    onStat?: (s: Stat) => void
     canary?: string
+    all?: string
     watchers: string[]
     onCanary: (c: string) => void
     children?: ReactNode
 }) {
+    const picked = canary || all
     return (
         <>
             <Control label={t.range}>
@@ -109,7 +115,7 @@ export function Toolbar({
                 />
             </Control>
             {children}
-            {stat && (
+            {stat && onStat && (
                 <Control label={t.stat}>
                     <SegmentedControl
                         aria-label={t.stat}
@@ -119,14 +125,14 @@ export function Toolbar({
                     />
                 </Control>
             )}
-            {watchers.length > 1 && canary && (
+            {watchers.length > 1 && picked && (
                 <Control label={t.canary}>
                     <Picker
                         aria-label={t.canary}
                         icon={Eye}
-                        value={canary}
-                        onChange={onCanary}
-                        options={watchers.map((c) => ({value: c}))}
+                        value={picked}
+                        onChange={(c) => onCanary(c === all ? '' : c)}
+                        options={[...(all ? [all] : []), ...watchers].map((c) => ({value: c}))}
                     />
                 </Control>
             )}
@@ -190,60 +196,13 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                     <span>{t.carriesOn}</span>
                 </p>
             )}
-            {q.isError && !q.data ? (
-                <p className='k-status--bad mt-6'>{errorText(q.error)}</p>
-            ) : (
-                <div style={{opacity: q.isPlaceholderData ? 0.5 : 1}}>
-                    {(sections ?? skeleton(m)).map((s, i) => (
-                        <section
-                            key={s.key}
-                            aria-label={s.title}
-                            className='mp-section'
-                        >
-                            <SectionHeader
-                                title={s.title}
-                                meta={i === 0 && s.meta ? `${s.meta} · ${t.before[span]}` : s.meta}
-                            />
-                            {s.items && !s.items.length ? (
-                                <p className='k-quiet'>{s.empty ?? t.none}</p>
-                            ) : (
-                                <div className='k-metrics'>
-                                    {s.items
-                                        ? s.items.map((c) => (
-                                              <MetricCard
-                                                  key={`${c.family}/${c.id}`}
-                                                  title={c.title}
-                                                  hint={c.hint}
-                                                  value={c.value}
-                                                  unit={c.unit}
-                                                  delta={c.delta}
-                                                  deltaUnit={c.deltaUnit}
-                                                  series={c.series}
-                                                  seriesLabel={t.trend(c.title, t.spans[span])}
-                                                  foot={c.foot}
-                                                  readings={c.readings}
-                                                  tone={c.tone}
-                                                  latency={c.latency}
-                                                  canary={c.canary}
-                                                  target={c.target}
-                                                  marker={marker(c === first)}
-                                                  onClick={() => setOpen({family: c.family, id: c.id})}
-                                              />
-                                          ))
-                                        : [0, 1, 2].map((k) => (
-                                              <MetricCard
-                                                  key={k}
-                                                  title=''
-                                                  value=''
-                                                  loading
-                                              />
-                                          ))}
-                                </div>
-                            )}
-                        </section>
-                    ))}
-                </div>
-            )}
+            <Sections
+                q={q}
+                sections={sections ?? skeleton(m)}
+                span={span}
+                marker={(c) => marker(c === first)}
+                onOpen={(c) => setOpen({family: c.family, id: c.id})}
+            />
             {open && (
                 <MetricDetailDialog
                     machine={m}
@@ -255,6 +214,78 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
                     onClose={() => setOpen(null)}
                 />
             )}
+        </div>
+    )
+}
+
+/**
+ * A history tab's sections of cards, each card its latest value, its change since the range before and its trend,
+ * and a click opening its chart; while the history loads, a skeleton of each.
+ */
+export function Sections({
+    q,
+    sections,
+    span,
+    marker,
+    onOpen,
+}: {
+    q: UseQueryResult<History>
+    sections: Section[]
+    span: Span
+    marker?: (c: Item) => {at: number; label?: ReactNode} | undefined
+    onOpen: (c: Item) => void
+}) {
+    if (q.isError && !q.data) return <p className='k-status--bad mt-6'>{errorText(q.error)}</p>
+    return (
+        <div style={{opacity: q.isPlaceholderData ? 0.5 : 1}}>
+            {sections.map((s, i) => (
+                <section
+                    key={s.key}
+                    aria-label={s.title}
+                    className='mp-section'
+                >
+                    <SectionHeader
+                        title={s.title}
+                        meta={i === 0 && s.meta ? `${s.meta} · ${t.before[span]}` : s.meta}
+                    />
+                    {s.items && !s.items.length ? (
+                        <p className='k-quiet'>{s.empty ?? t.none}</p>
+                    ) : (
+                        <div className='k-metrics'>
+                            {s.items
+                                ? s.items.map((c) => (
+                                      <MetricCard
+                                          key={`${c.family}/${c.id}`}
+                                          title={c.title}
+                                          hint={c.hint}
+                                          value={c.value}
+                                          unit={c.unit}
+                                          delta={c.delta}
+                                          deltaUnit={c.deltaUnit}
+                                          series={c.series}
+                                          seriesLabel={t.trend(c.title, t.spans[span])}
+                                          foot={c.foot}
+                                          readings={c.readings}
+                                          tone={c.tone}
+                                          latency={c.latency}
+                                          canary={c.canary}
+                                          target={c.target}
+                                          marker={marker?.(c)}
+                                          onClick={() => onOpen(c)}
+                                      />
+                                  ))
+                                : [0, 1, 2].map((k) => (
+                                      <MetricCard
+                                          key={k}
+                                          title=''
+                                          value=''
+                                          loading
+                                      />
+                                  ))}
+                        </div>
+                    )}
+                </section>
+            ))}
         </div>
     )
 }
