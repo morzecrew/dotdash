@@ -379,6 +379,10 @@ class Authority(Strict):
         return bool(self.target and self.key and self.identity)
 
 
+# A fleet row's read that got no answer (rows, unread), told from one that
+# answered without the machine's row (None).
+UNREAD = object()
+
 class Morzer:
     def __init__(self, authority: Authority, machines: list[Machine], binary: str = "morzer"):
         self.machines, self.binary = machines, binary
@@ -388,6 +392,9 @@ class Morzer:
         self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
         # rows' machines whose row a newer morzer wrote, by name: the release of ours.
         self.newer: dict[str, str] = {}
+        # The machines whose fleet row the last rows() could not read: no
+        # answer, or not JSON. Not one with no row: that read did answer.
+        self.unread: set[str] = set()
 
     def common(self, m: Machine) -> list[str]:
         """A machine's prefix on the target, and the roster of it alone."""
@@ -493,16 +500,17 @@ class Morzer:
         wrote, which ours refuses whole, goes in newer instead."""
         got = self.each(self.row)
         self.newer = {m.name: row for m, row in got if isinstance(row, str)}
+        self.unread = {m.name for m, row in got if row is UNREAD}
         return {m.name: row for m, row in got if isinstance(row, dict)}
 
-    def row(self, m: Machine) -> dict | str | None:
+    def row(self, m: Machine) -> dict | str | object | None:
         c = self.common(m)
         r = self.run("fleet", "ls", c[1], *c[2:], "--stale-after", "3h", "--json")
         try:
             out = json.loads(r.stdout)
             rows = out["data"]["rows"]
         except (ValueError, KeyError, TypeError):
-            return None
+            return UNREAD
         for row in rows:
             if row.get("installation_id") != m.id or row.get("signature") != "verified":
                 continue

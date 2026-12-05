@@ -67,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A machine whose fleet row the manager couldn't read in a round keeps the one read before, where Apply showed its documents dropping their release and a relay's `cdn_hosts`, changes Discard couldn't take back, until the next read.
+
 - A chart's Latency choice (Median, p90, Max) stays in place, disabled, while it shows Through, so the controls beside it no longer jump.
 
 - Topology's group pills and Inspector count a group's devices as the roster has them, where they counted a relay's list for it, its canaries included. A server's pill shows its fastest upstream once every one is up, and how many are up only while one is down.
