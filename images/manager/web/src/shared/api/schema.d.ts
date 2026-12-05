@@ -3451,10 +3451,10 @@ export interface components {
          *     holds: its kind, unless the draft has it, what a canary watches, and a
          *     server's group where its own name is none. install: a machine in the
          *     draft, installed, or joined where it is installed already: a server's
-         *     domain and upstreams, a relay's domain (its own site's), or a site and
-         *     entry_host. release: a joined machine stops following the manager.
-         *     update: a joined machine installs version, the release its channel
-         *     staged, for one its update timer doesn't install by itself.
+         *     domain and upstreams, a relay's domain. release: a joined machine stops
+         *     following the manager. update: a joined machine installs version, the
+         *     release its channel staged, for one its update timer doesn't install by
+         *     itself.
          */
         TicketRequest: {
             /**
@@ -3470,10 +3470,6 @@ export interface components {
             watches?: string | null;
             /** Domain */
             domain?: string | null;
-            /** Site */
-            site?: string | null;
-            /** Entry Host */
-            entry_host?: string | null;
             /** Upstreams */
             upstreams?: string | null;
             /** Credentials */

@@ -60,8 +60,8 @@ by its address or login. The `observatory` service, which holds no secret,
 reads the gate's verdicts every minute on a network it shares with the gate
 alone, and the facts task, with no network of its own, reads its file.
 
-A relay's facts carry the short id, and with `own-site` or `mkcp` the XHTTP
-and CDN paths or the mKCP seed: the credentials its devices' links carry
+A relay's facts carry the short id, the XHTTP and CDN paths, and with
+`mkcp` the mKCP seed: the credentials its devices' links carry
 anyway. A server's carry its CDN path, which its CDN links carry.
 `sudo morzer task run facts --output` prints them.
 

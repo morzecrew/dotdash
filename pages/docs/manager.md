@@ -504,9 +504,8 @@ relay from devices' links.
       the script and are never kept. It comes up on keys of its own; its first
       document replaces them, and relays and canaries follow once its facts
       show the manager's;
-    - **a relay**: a neighbour's site and the address devices reach it at, or
-      a domain of its own site. It comes up idle under its name, with a nonce
-      it makes, which its facts carry;
+    - **a relay**: its domain, which it requires, as a server does. It comes
+      up idle under its name, with a nonce it makes, which its facts carry;
     - **a canary**: the servers and relays it watches. It checks each server
       in its group, and each relay in every group it serves that has a
       server, as that group's device, by an id of its own there. Its first
@@ -569,7 +568,7 @@ subscription URLs in a dialog of their own, one per host it enters through,
 with the QR code of the one picked and a copy button on each; the URL itself
 is copied, never printed. It says so while the draft changes them: each
 server's of its group that applied the keys, one burnt or whose row says
-down last, then each own-site relay's. Every one serves the same
+down last, then each relay's. Every one serves the same
 subscription. A client machine gets them all, and tries each in turn. With
 subscriptions off, `client-config` on a server prints its links.
 
@@ -929,8 +928,8 @@ line, or not checked for a reason you can fix: no canary watches the
 machine, or it reports no CDN path and wants an update), and the filter
 finds one by its name or any of its hosts. Below, **Not in a CDN yet** lists
 the hosts relays report that no CDN holds, each with **Make it a CDN**. **Add a CDN** asks its kind, what it is in front of (a
-door, a relay only; a relay without its own site can't take one, and says
-so), an optional name and its hosts, a door's edge addresses, a door's
+door, a relay only; a relay before 0.29 on a borrowed site can't take one,
+and says so), an optional name and its hosts, a door's edge addresses, a door's
 gateway path and a host's XHTTP extra behind a disclosure. It then shows the
 CDN's checklist, with the commands to run on the relay, ready to copy. A
 CDN's page is laid out as a machine's: its figures, then **Overview** with
@@ -984,7 +983,8 @@ its CDNs, each opening its page.
   next document sets it back
   ([morzer](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/#changing-a-managed-value-on-the-machine)).
 - **A host new to its relay**, one the relay never reported, goes out once
-  the relay's facts carry its CDN path (0.28 reports it under `own-site`),
+  the relay's facts carry its CDN path (which a relay before 0.29 on a
+  borrowed site never does),
   and stays off devices' links (`off=cdn:<host>`) until one of its canaries
   reads it through once. A host the relay already reported has no trial.
 - **Paused**, a relay's CDN goes off devices' links (`off=cdn:<host>`) at

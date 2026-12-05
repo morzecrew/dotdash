@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The http-origin profile's door, beside own-site (relay.test, Caddy's own CA):
+# The http-origin profile's door, through the relay's site (relay.test,
+# Caddy's own CA, from init-args):
 #
 # - relay-entry prints the door's port and the xhttpSettings for the CDN's
 #   form before http_origin_host is set, and asks for that name;
 # - with http_origin_host set to two names, one with a gateway's path, the
 #   line ends in origin= with both, and the settings' path is the line's
 #   cdnpath;
-# - http-origin without own-site is refused;
 # - the door passes the CDNs' path on to Xray for an address in
 #   http_origin_from, answers any other path with a 404, names no server,
 #   and answers nobody with http_origin_from=none;
@@ -33,13 +33,8 @@ code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:8
 xray() { case $1 in 200 | 400) return 0 ;; *) return 1 ;; esac; }
 
 # Settings and parameters go in separate calls: morzer refuses them mixed.
-set_config installation.domains=relay.test
-set_config cert_issuer=internal http_origin_from=any
-# Without own-site there is no Caddy to be the door: refused. On the rig
-# morzer's port preflight refuses it before the render's own message.
-! sudo morzer config set installation.profile=http-origin >/dev/null 2>&1 ||
-  die "the http-origin profile was taken without own-site"
-set_config installation.profile=own-site,http-origin
+set_config http_origin_from=any
+set_config installation.profile=http-origin
 out=$(entry)
 grep -q '^8880 (http_origin_port)' <<<"${out}" || die "relay-entry did not print the door's port: ${out}"
 grep -qF '"uplinkChunkSize": 4096' <<<"${out}" || die "relay-entry did not print the door's xhttpSettings: ${out}"

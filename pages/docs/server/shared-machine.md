@@ -14,8 +14,7 @@ sudo morzer config set listen=127.0.0.1 https_port=9443 http_port=9080 entry_por
 
 `entry_port=443` keeps devices', relays' and the canary's links on 443, the
 port they reach the web server on. A relay needs no `entry_port`: devices
-always dial a relay on 443. Set `listen` and `https_port`, and `http_port`
-under `own-site`.
+always dial a relay on 443. Set `listen`, `https_port` and `http_port`.
 
 ## The web server
 

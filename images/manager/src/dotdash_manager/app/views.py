@@ -449,6 +449,8 @@ class RelayNode(BaseModel):
     name: str
     facts: bool
     entry_host: str | None = None
+    # Its own domain. None for a relay before 0.29 on a borrowed site (its
+    # facts carry no own_site), whose site is a neighbour's.
     site: str | None = None
     # How devices reach it: reality, xhttp, mkcp <port>, hy2 <port>; and
     # through its CDNs (cdns), as the manager tells its servers of them.
@@ -548,7 +550,8 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
     entries += ["xhttp"] if "own_site" in f else []
     entries += [f"mkcp {f['kcp']['port']}"] if "kcp" in f else []
     entries += [f"hy2 {f['hysteria2']['port']}"] if "hysteria2" in f else []
-    return node.model_copy(update={"entry_host": f["entry_host"], "site": f["site"], "entries": entries,
+    return node.model_copy(update={"entry_host": f["entry_host"], "site": f["site"] if "own_site" in f else None,
+                                   "entries": entries,
                                    "cdn_only": bool(f.get("cdn_only"))})
 
 
@@ -1024,7 +1027,8 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
         named = set(fronts(adv[c.of])) if relay and c.of in adv else set()
         same = lc is not None and lc.of == c.of
         unwatched = f"no canary watches {c.of}"
-        no_path = (f"{c.of} reports no CDN path (a relay before 0.12)" if relay else
+        no_path = (f"{c.of} reports no CDN path (a relay before 0.29 on a borrowed site): point a domain at it, "
+                   "set installation.domains and update it" if relay else
                    f"{c.of} reports no CDN path (a server before 0.28)")
 
         def state(h) -> tuple[str, str | None]:
@@ -1168,12 +1172,15 @@ def checklist(net: Aggregate, i: str) -> CdnChecklist:
     door = f.get("door") if isinstance(f.get("door"), dict) else None
     on = True if door or f.get("origin_host") else False if at_least(
         (net.observed.rows.get(c.of) or {}).get("version"), (0, 28)) else None
+    # A relay before 0.29 on a borrowed site reports a neighbour's (no
+    # own_site): never a CDN's origin.
+    site = f.get("site") if "own_site" in f else None
     if c.kind == "site":
-        return CdnChecklist(origin=f.get("site") and f"https://{f['site']}", domain=f.get("site"),
-                            sni={h.host: h.host in f.get("cdn_hosts", []) or h.host == f.get("site") for h in c.hosts})
+        return CdnChecklist(origin=site and f"https://{site}", domain=site,
+                            sni={h.host: h.host in f.get("cdn_hosts", []) or h.host == site for h in c.hosts})
     settings = f.get("cdn_path") and json.dumps({"path": f"/{f['cdn_path']}", "mode": "packet-up", "extra": {
         "uplinkHTTPMethod": "GET", "uplinkDataPlacement": "header", "uplinkChunkSize": 4096,
         "scMaxEachPostBytes": 4096, "scMinPostsIntervalMs": 10}})
     return CdnChecklist(origin=door and f.get("entry_host") and f"http://{f['entry_host']}:{door['port']}",
-                        domain=f.get("site"), door=on, door_port=door and door.get("port"),
+                        domain=site, door=on, door_port=door and door.get("port"),
                         door_from=door and door.get("from"), xhttp_settings=settings or None)

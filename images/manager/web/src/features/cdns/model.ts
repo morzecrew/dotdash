@@ -77,8 +77,8 @@ export function lastReading(seen: Cdn['seen'], now?: number): {text: string; bad
 export type Origin = {name: string; kind: 'relay' | 'server'; why?: string}
 
 /**
- * What a CDN of a kind may be in front of: a relay or server with its own site, a door a relay alone. A relay
- * without its own site (its facts carry no xhttp entry) or not read yet is listed with why it can't.
+ * What a CDN of a kind may be in front of: a relay or server, a door a relay alone. A relay not read yet, or one
+ * before 0.29 on a borrowed site (its facts carry no xhttp entry), is listed with why it can't.
  */
 export function origins(machines: Machine[], kind: 'site' | 'door'): Origin[] {
     return machines.flatMap((m): Origin[] => {

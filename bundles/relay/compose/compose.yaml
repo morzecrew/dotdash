@@ -1,18 +1,21 @@
 # dotdash-relay. One Xray, on port 443: devices holding this relay's keys get
-# VLESS with REALITY under the name of a site next to it, and each connection
-# goes on to its device's own dotdash server group, as this relay's own client
-# there. Anything else gets the site's real handshake. Nothing leaves here
-# except to dotdash: each group's servers decide where its traffic exits, as
-# they do for their own devices. The gateway's agent, Xray's parent in the
-# image, fetches each group's device list through that group's tunnel every
-# minute and keeps Xray's devices current through its API.
+# VLESS with REALITY under the relay's own domain (installation.domains), and
+# each connection goes on to its device's own dotdash server group, as this
+# relay's own client there. Anything else REALITY hands to Caddy, the relay's
+# own site under that domain, with a certificate Caddy obtains, so a prober
+# meets a real site under a name whose DNS is this machine. Nothing leaves
+# here except to dotdash, and Caddy's ACME exchange: each group's servers
+# decide where its traffic exits, as they do for their own devices. The
+# gateway's agent, Xray's parent in the image, fetches each group's device
+# list through that group's tunnel every minute and keeps Xray's devices
+# current through its API.
 #
 # Compose sees only what morzer gives it: DOTDASH_RELAY_IMAGE_*,
-# DOTDASH_RELAY_PARAM_*, DOTDASH_RELAY_RELEASE_DIR, DOTDASH_RELAY_SECRETS_DIR.
+# DOTDASH_RELAY_PARAM_*, DOTDASH_RELAY_DOMAIN, DOTDASH_RELAY_RELEASE_DIR,
+# DOTDASH_RELAY_SECRETS_DIR.
 
-# default, Xray's, and edge, the own-site profile's, the networks that cross
-# the host's uplink: networks.yaml, or networks-mtu.yaml while network_mtu is
-# set.
+# default, Xray's, and edge, Caddy's, the networks that cross the host's
+# uplink: networks.yaml, or networks-mtu.yaml while network_mtu is set.
 include:
   - ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/compose/networks${DOTDASH_RELAY_PARAM_NETWORK_MTU:+-mtu}.yaml
 
@@ -82,8 +85,86 @@ services:
       - "127.0.0.1:10811:10811"
     # No healthcheck here: hooks/healthy runs the probe itself (see there).
 
+  # The relay's own site, REALITY's target: every connection without the
+  # relay's key is handed to it, so a prober meets a real site under a name
+  # whose DNS is this machine's.
+  caddy:
+    image: ${DOTDASH_RELAY_IMAGE_CADDY:?set by morzer}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 128m
+    # Caddy, told first which names it completes TLS for (caddy/start.sh).
+    entrypoint: ["sh", "/etc/caddy/start.sh"]
+    environment:
+      DOMAIN: ${DOTDASH_RELAY_DOMAIN:?install with --domain}
+      CERT_ISSUER: ${DOTDASH_RELAY_PARAM_CERT_ISSUER:-acme}
+      COVER: ${DOTDASH_RELAY_PARAM_COVER:-pages}
+      TUNNEL_HOST: ${DOTDASH_RELAY_PARAM_TUNNEL_HOST:-none}
+      # The CDN names it completes TLS for besides the domain, raw: start.sh
+      # checks each before Caddy starts.
+      CDN_HOSTS: ${DOTDASH_RELAY_PARAM_CDN_HOSTS:-none}
+      # No Multipath TCP on its ports (80, and the http-origin door's), as
+      # on the server's site: Go 1.24+ listens with it by default.
+      GODEBUG: multipathtcp=0
+    # host.docker.internal: the host, for an app published on one of its
+    # ports (cover).
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    # CERT_WILDCARD and CERT_NAME (templates/caddy.env.tmpl).
+    env_file: /etc/dotdash-relay/caddy.env
+    # The path it routes to Xray's XHTTP inbound, and under cert_issuer=acme-dns
+    # its acme-dns registration.
+    secrets: [xhttp_path, cdn_xhttp_path, acme_dns]
+    # 80 and 443 inside, as uid 65532 with no capabilities.
+    sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
+    volumes:
+      # The Caddyfile and start.sh.
+      - type: bind
+        source: ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/caddy
+        target: /etc/caddy
+        read_only: true
+        bind: {create_host_path: false}
+      - ${DOTDASH_RELAY_RELEASE_DIR:?set by morzer}/site:/srv/default:ro
+      # Your own files, served first when one is there: a fixed directory, so
+      # that cover can name either pages or an app; a symlink there puts them
+      # elsewhere.
+      - /srv/dotdash-relay:/srv/own:ro
+      # The ACME account and certificates. The image's /data/caddy is mode
+      # 1777, and a fresh volume copies it, so uid 65532 can write there.
+      - caddy_data:/data
+      # The http-origin door's address-and-status log (caddy/Caddyfile).
+      - door_log:/door-log
+      # jq, for start.sh's TLS policies: the jq image whole, at /jq.
+      - type: image
+        source: ${DOTDASH_RELAY_IMAGE_JQ:?set by morzer}
+        target: /jq
+    tmpfs:
+      - /config:uid=65532,gid=65532,mode=0700,size=8m
+    ports:
+      - "${DOTDASH_RELAY_PARAM_LISTEN-}:${DOTDASH_RELAY_PARAM_HTTP_PORT:-80}:80/tcp"
+    # default, Xray's, for REALITY's hand-off, XHTTP, subscriptions and the
+    # tunnel; edge, a cover app's (cover, tunnel_host), which Xray is never
+    # on, so an app reaches Caddy alone, as on a server. Both from the
+    # include above.
+    networks: [default, edge]
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   # One-shot behind a profile, started only by `morzer task run relay-entry`,
-  # and `servers` and `facts`, which read the gateway's status.
+  # and `servers` and `facts`, which read the gateway's status. The line it
+  # prints names the relay's own domain as the site, which serves devices'
+  # subscriptions and XHTTP; the facts task reads the site's certificate
+  # from Caddy's data, for the days it has left.
   relay-entry:
     <<: *hardened
     image: ${DOTDASH_RELAY_IMAGE_BUSYBOX:?set by morzer}
@@ -92,8 +173,8 @@ services:
     network_mode: none
     pids_limit: 64
     environment: &entry-env
-      SITE: ${DOTDASH_RELAY_PARAM_SITE:-}
-      # Here rather than under own-site, so relay-entry can say it needs it.
+      SITE: ${DOTDASH_RELAY_DOMAIN:?install with --domain}
+      CERT_ISSUER: ${DOTDASH_RELAY_PARAM_CERT_ISSUER:-acme}
       CDN_HOSTS: ${DOTDASH_RELAY_PARAM_CDN_HOSTS:-none}
       CDN_ONLY: ${DOTDASH_RELAY_PARAM_CDN_ONLY:-false}
       ENTRY_HOST: ${DOTDASH_RELAY_PARAM_ENTRY_HOST:-none}
@@ -110,13 +191,16 @@ services:
         source: ${DOTDASH_RELAY_IMAGE_JQ:?set by morzer}
         target: /jq
       - gateway:/run/gateway:ro
+      - caddy_data:/caddy-data:ro
     secrets: &entry-secrets [nonce, vless_seed, reality_key, reality_short_id, xhttp_path, cdn_xhttp_path, kcp_seed, hysteria2_key, hysteria2_seed]
 
   # One-shot behind a profile, started only by `morzer task run entry-check`:
   # an Xray client of each of this relay's entries, as each group's checker,
   # in Xray's own namespace, which reaches its inbounds on loopback
   # (tasks/entry-check.sh).
-  # Like relay-entry under device-traffic, it starts Xray if it is down.
+  # Like relay-entry under device-traffic, it starts Xray if it is down. The
+  # site's certificate pins the check's TLS to the site's own; the door's log
+  # says what reached it.
   entry-check:
     <<: *hardened
     image: ${DOTDASH_RELAY_IMAGE_BUSYBOX:?set by morzer}
@@ -138,6 +222,8 @@ services:
         source: ${DOTDASH_RELAY_IMAGE_JQ:?set by morzer}
         target: /jq
       - gateway:/run/gateway:ro
+      - caddy_data:/caddy-data:ro
+      - door_log:/door-log:ro
       # busybox has no CA certificates; fetching an https probe_url needs them.
       - type: image
         source: ${DOTDASH_RELAY_IMAGE_XRAY:?set by morzer}
@@ -169,3 +255,9 @@ volumes:
   # each group's servers. A backup copies it live (manifest.yaml).
   gateway:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=65532,gid=65532,mode=0755"}
+  # Caddy's ACME account and certificates.
+  caddy_data: {}
+  # The door's address-and-status log, which Caddy writes and entry-check
+  # reads: in memory, never on disk. A backup copies it live (manifest.yaml).
+  door_log:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=4m,uid=65532,gid=65532,mode=0700"}

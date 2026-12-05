@@ -102,10 +102,10 @@ describe('what it may be in front of', () => {
         {name: 'c1', kind: 'canary'},
     ] as unknown as Machine[]
 
-    it('a site: relays with their own site, and servers; a door: relays alone, each without one saying why', () => {
+    it('a site: relays and servers; a door: relays alone; one not read yet or on a borrowed site says why', () => {
         expect(origins(machines, 'site')).toEqual([
             {name: 'r1', kind: 'relay', why: undefined},
-            {name: 'r2', kind: 'relay', why: 'no site of its own'},
+            {name: 'r2', kind: 'relay', why: 'on a borrowed site: needs a domain and 0.29'},
             {name: 'r3', kind: 'relay', why: 'no facts yet'},
             {name: 's1', kind: 'server'},
         ])

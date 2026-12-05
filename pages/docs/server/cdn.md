@@ -73,7 +73,7 @@ send those devices their links again.
 A CDN is refused subscriptions. A subscription read in the clear gives away
 every link, the device's keys and every relay and CDN name, so one request
 to the provider would list every way in. The server and
-[relays with their own site](../relay/install.md#8-devices) answer a
+[relays](../relay/install.md#8-devices) answer a
 subscription request a CDN passed on with the site, as any other path: its
 404, or your app's answer. They recognise
 one by the headers a CDN adds to say so (`X-Forwarded-For`, `Via`, `Forwarded`
@@ -100,8 +100,8 @@ front of this server and of its relays, and prints `refused` for each, or
 `SERVES SUBSCRIPTIONS` for one that got it. It knows the decoy by its
 contents, so an app behind the site that answers every path doesn't pass for
 it. Keep such a CDN's name away from
-devices' subscriptions: an own-site relay serves them inside the restricted
-network with nothing in between reading them.
+devices' subscriptions: a relay serves them inside the restricted network
+with nothing in between reading them.
 
 `cdn-check` also asks each name, a relay's `origin=` names included, on the
 path its links take, with no session, which Xray turns down with a 400 where
@@ -115,7 +115,7 @@ of every CDN each hour would be a pattern of its own.
 
 ### In front of a relay
 
-A CDN can front a [relay with a site of its own](../relay/install.md#1-pick-the-site)
+A CDN can front a [relay](../relay/install.md#1-point-a-domain-at-it)
 instead of this server. The CDN's account then names the relay, which is
 cheap to replace, rather than this server and its upstream.
 
@@ -186,7 +186,7 @@ through the relay.
 A network then needs one or two CDNs in all, not one per relay. Each CDN
 fronts one origin relay, with `cdn_only=true`, and the relays devices reach
 directly need no CDN. A CDN's origin is one host. If that relay is lost,
-point the CDN at another relay with a site of its own, and move `cdn_hosts`
+point the CDN at another relay, and move `cdn_hosts`
 and `cdn_only` to it. The name devices use stays the same.
 
 #### A CDN that fetches in plain HTTP
@@ -201,7 +201,7 @@ alone, on the CDNs' path alone, and passes nothing else.
    print its line:
 
     ```sh
-    sudo morzer config set installation.profile=own-site,http-origin \
+    sudo morzer config set installation.profile=http-origin \
       http_origin_from=198.51.100.10,198.51.100.11
     sudo morzer task run relay-entry --output -- <address>
     ```

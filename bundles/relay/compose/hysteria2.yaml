@@ -2,10 +2,10 @@
 # (hysteria2_port), carried on to dotdash like REALITY. The inbound is in the
 # Xray template under the same profile.
 #
-# It goes with own-site: its TLS is the relay's own site's certificate, which
-# Caddy takes and keeps. Xray reads it from Caddy's data, read-only, and
-# rereads it hourly, so Caddy starts first and Xray after it, restarting until
-# the certificate is there on a fresh install.
+# Its TLS is the relay's own site's certificate, which Caddy takes and keeps.
+# Xray reads it from Caddy's data, read-only, and rereads it hourly, so Caddy
+# starts first and Xray after it, restarting until the certificate is there
+# on a fresh install.
 services:
   xray:
     ports:
@@ -23,7 +23,7 @@ services:
   caddy:
     networks:
       default:
-        aliases: ["${DOTDASH_RELAY_DOMAIN:?the own-site profile needs a domain}"]
+        aliases: ["${DOTDASH_RELAY_DOMAIN:?install with --domain}"]
 
   # Set under this profile only: with it, relay-entry ends the line with the
   # relay's Hysteria2 port and key, and under hysteria2_cert=own the pin of

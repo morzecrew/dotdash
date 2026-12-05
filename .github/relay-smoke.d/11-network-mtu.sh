@@ -4,7 +4,7 @@
 # with it, so what it announces to devices fits the uplink; the device of
 # 10-through.sh still gets out through the relay. Unset, the network has no
 # option, as before, Xray's way out is at Docker's 1500, and the device still
-# gets out. (The own-site profile's edge takes it alike.)
+# gets out. (Caddy's edge network takes it alike.)
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail

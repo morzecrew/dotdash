@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# The hysteria2 profile, beside own-site: the relay serves Hysteria2 on
-# hysteria2_port (443/udp) under its own site's certificate, and carries it on
-# to dotdash like REALITY. With the relay's domain and Caddy's own CA
-# (cert_issuer=internal), as 25-own-site.sh has them:
+# The hysteria2 profile: the relay serves Hysteria2 on hysteria2_port
+# (443/udp) under its own site's certificate, and carries it on to dotdash
+# like REALITY. With the relay's domain and Caddy's own CA
+# (cert_issuer=internal), from init-args, as 25-site.sh has them:
 #
-# - hysteria2 without own-site is refused: it has no certificate to serve;
-# - under own-site,hysteria2, relay-entry ends the line with hy2=443,<key>,
+# - under hysteria2, alone, relay-entry ends the line with hy2=443,<key>,
 #   the relay's hysteria2_key, its canary line checks it, and the facts
 #   carry the port and key;
 # - a listed device logging in with its password, derived from its id under
@@ -58,21 +57,17 @@ status() { # <port> [retries]: probe_url's status through that device, or 000
     --proxy "http://127.0.0.1:$1" https://www.gstatic.com/generate_204 || true
 }
 
-set_config "installation.domains=${domain}"
-set_config cert_issuer=internal
-! sudo morzer config set installation.profile=hysteria2 >/dev/null 2>&1 ||
-  die "the hysteria2 profile was taken without own-site, whose certificate it serves"
 [[ $(entry) != *hy2=* ]] || die "relay-entry prints a hy2= field without the hysteria2 profile"
-set_config installation.profile=own-site,hysteria2
+set_config installation.profile=hysteria2
 
 key=$(sudo cat /run/dotdash-relay/secrets/hysteria2_key)
-[[ $(entry) =~ \ hy2=443,${key}( |$) ]] || die "relay-entry printed no hy2=443,<its hysteria2_key> under own-site,hysteria2"
+[[ $(entry) =~ \ hy2=443,${key}( |$) ]] || die "relay-entry printed no hy2=443,<its hysteria2_key> under hysteria2"
 out=$(sudo morzer task run relay-entry --output -- 127.0.0.1)
 grep -qE '^canary/1 r1@<group> .* hy2=443,<password>,none( |$)' <<<"${out}" ||
   die "relay-entry's canary line does not check the relay's Hysteria2"
 facts=$(sudo morzer task run facts --output 2>/dev/null)
 jq -e --arg key "${key}" '.hysteria2 == {port: 443, key: $key}' <<<"${facts}" >/dev/null || die "the facts do not carry the Hysteria2 port and key"
-echo "${0##*/}: hysteria2 needs own-site; under both, relay-entry and the facts carry hy2=443 and the key"
+echo "${0##*/}: under hysteria2, relay-entry and the facts carry hy2=443 and the key"
 id=$(cat /rig/relay/device)
 pw=$(printf '%s:hysteria2:%s' "${key}" "${id,,}" | sha256sum | cut -c1-32)
 
@@ -110,7 +105,7 @@ code=$(sudo docker run --rm --network "container:$(service_container xray)" --en
 [[ ${code} =~ ^[1-5][0-9][0-9]$ ]] || die "from Xray's network, the site under the relay's domain gave no answer: the masquerade can't reach it"
 echo "${0##*/}: a made-up name under the parent is refused, and the masquerade reaches the site by the domain"
 
-set_config installation.profile=own-site
+sudo morzer config unset installation.profile >/dev/null || die "could not drop the hysteria2 profile"
 [[ $(entry) != *hy2=* ]] || die "relay-entry still prints a hy2= field after dropping the profile"
 code=$(status 18095 0)
 [ "${code}" != 204 ] || die "Hysteria2 still gets through the relay after dropping the profile"
@@ -131,7 +126,7 @@ pinned_device() { # <name> <port> <login> <pin>: a Hysteria2 client of the relay
   sudo docker rm -f "relay-rig-$1" >/dev/null 2>&1 || true
   sudo docker run -d --name "relay-rig-$1" --network host -v "/rig/relay/$1:/etc/xray:ro" "${xray}" >/dev/null
 }
-set_config installation.profile=own-site,hysteria2
+set_config installation.profile=hysteria2
 set_config hysteria2_cert=own
 seed=/run/dotdash-relay/secrets/hysteria2_seed
 pin=$(sudo docker run --rm -v "${seed}:${seed}:ro" "${xray}" hysteria2-pin "${seed}" "${domain}") || die "the image's hysteria2-pin failed"

@@ -3,8 +3,8 @@
 # its name and nonce, and each server group's state as the gateway's agent
 # last found it, for an authority managing several machines. morzer publishes
 # them to it after every change when sync.recipient is set (manifest
-# `published`). Besides public halves they carry the short id, and under
-# own-site the XHTTP path and the CDNs', and under mkcp the seed
+# `published`). Besides public halves they carry the short id, the XHTTP
+# path and the CDNs', and under mkcp the seed
 # (and under hysteria2 its port and the key devices' passwords derive under):
 # credentials, but the ones every device's link through this relay carries
 # or its servers derive it from, so the authority hands them on to devices.
@@ -21,7 +21,9 @@ str() {
 
 printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryption": %s' \
   "$(str "$host")" "$(str "$SITE")" "$(str "$pbk")" "$(str "$sid")" "$(str "$enc")"
-[ -z "$path" ] || printf ', "own_site": {"xhttp_path": %s}' "$(str "$path")"
+# Under own_site, where relays before 0.29 reported it with the own-site
+# profile alone, so an authority that reads it there still finds it.
+printf ', "own_site": {"xhttp_path": %s}' "$(str "$path")"
 [ -z "$kcp_seed" ] ||
   printf ', "kcp": {"port": %s, "header": %s, "open": %s, "seed": %s}' \
     "$KCP_PORT" "$(str "${KCP_HEADER:-dtls}")" "$(str "${KCP_OPEN:-none}")" "$(str "$kcp_seed")"
@@ -30,11 +32,10 @@ printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryp
 [ -z "$hy2_pin" ] || hy2_pin=", \"pin\": $(str "$hy2_pin")"
 [ -z "$hy2_port" ] || printf ', "hysteria2": {"port": %s, "key": %s%s}' "$hy2_port" "$(str "$hy2_key")" "$hy2_pin"
 [ -z "$cdn" ] || printf ', "cdn_hosts": [%s]' "$(printf '%s' "$cdn" | sed 's/[^,]*/"&"/g; s/,/, /g')"
-# Under own-site, the CDN path whether or not a CDN or the door is set yet,
-# so the authority has it for the CDN's form and its canaries' checks; the
-# line names it only once one is.
-[ "${OWN_SITE:-}" != true ] || cdn_path=$(cat /run/secrets/cdn_xhttp_path)
-[ -z "$cdn_path" ] || printf ', "cdn_path": %s' "$(str "$cdn_path")"
+# The CDN path whether or not a CDN or the door is set yet, so the authority
+# has it for the CDN's form and its canaries' checks; the line names it only
+# once one is.
+printf ', "cdn_path": %s' "$(str "$(cat /run/secrets/cdn_xhttp_path)")"
 [ -z "$origin" ] || printf ', "origin_host": %s' "$(str "$origin")"
 [ -z "$only" ] || printf ', "cdn_only": true'
 # Under http-origin, the door: its port (http_origin_port) and whom it
@@ -61,7 +62,7 @@ if [ -r /run/gateway/status.json ]; then
     | from_entries' /run/gateway/status.json) || { echo "facts: the gateway's status did not read: no groups this time" >&2; groups='{}'; }
 fi
 printf ', "groups": %s' "$groups"
-# Under own-site, the whole days left on the certificate the site serves
+# The whole days left on the certificate the site serves
 # (entry.sh's cert_file): the leaf's notAfter, the second UTCTime
 # (YYMMDDHHMMSSZ) in its DER. Left out while Caddy has none, so the authority
 # can warn before it runs out.

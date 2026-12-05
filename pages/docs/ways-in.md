@@ -8,9 +8,8 @@ start, while devices still reach the server.
 
 ## Before
 
-1. **A relay with a site of its own** ([set one up](relay/install.md)), in a
-   network that stays reachable. Give `relay-entry` the relay's domain
-   rather than its IP: links and subscription URLs then name the domain, and
+1. **A relay** ([set one up](relay/install.md)), in a network that stays
+   reachable. Keep `relay-entry` on the relay's domain rather than its IP: links and subscription URLs then name the domain, and
    moving the relay to a new address only takes a DNS change.
 2. **A canary on the kind of line devices use** ([canary](canary/index.md)),
    checking the relay. It alerts you when a way in stops working for devices

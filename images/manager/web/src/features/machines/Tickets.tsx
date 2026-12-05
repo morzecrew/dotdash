@@ -929,8 +929,6 @@ function InstallDialog({
 }) {
     const id = useId()
     const [domain, setDomain] = useState('')
-    const [site, setSite] = useState('')
-    const [entryHost, setEntryHost] = useState('')
     const [upstreams, setUpstreams] = useState('')
     const kind = machine.kind
     const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
@@ -964,8 +962,6 @@ function InstallDialog({
                 onTicket({
                     action: 'install',
                     domain: domain || null,
-                    site: site || null,
-                    entry_host: entryHost || null,
                     upstreams: upstreams || null,
                 })
             }}
@@ -993,14 +989,7 @@ function InstallDialog({
                     <TriangleAlert className='k-icon' />
                     <span>{m.installWarning}</span>
                 </div>
-                {kind === 'server' && field('domain', m.domain, domain, setDomain, m.domainHint)}
-                {kind === 'relay' && (
-                    <div className='grid gap-4 sm:grid-cols-3'>
-                        {field('domain', m.domain, domain, setDomain, m.domainHint)}
-                        {field('site', m.site, site, setSite, m.siteHint)}
-                        {field('entry', m.entryHost, entryHost, setEntryHost, m.entryHostHint)}
-                    </div>
-                )}
+                {(kind === 'server' || kind === 'relay') && field('domain', m.domain, domain, setDomain, m.domainHint)}
                 {kind === 'server' && (
                     <SecretField
                         multiline

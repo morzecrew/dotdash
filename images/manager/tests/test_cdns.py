@@ -331,6 +331,8 @@ def test_the_cdn_routes(tmp_path):
         r = c.get(f"/api/cdns/{d}/checklist")
         assert r.json()["xhttp_settings"] and json.loads(r.json()["xhttp_settings"])["path"] == "/cp1"
         assert r.json()["cdn_check"] == "sudo morzer task run cdn-check --output"
+        r = c.get(f"/api/cdns/{i}/checklist").json()
+        assert (r["origin"], r["domain"]) == (None, None), "no own_site: a borrowed site, a neighbour's"
         assert c.delete(f"/api/cdns/{i}").status_code == 204
         assert i not in agg.draft.roster.cdns and agg.draft.roster.pools["p"] == ["laptop@a", cdns.made_id(
             "r1", "c.example.net"), cdns.made_id("a1", "s.example.net")], "out of its pools"

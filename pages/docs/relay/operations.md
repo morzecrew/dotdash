@@ -31,23 +31,25 @@ set that value again. If the parameter goes into the relay's line
 ([which do](reference.md#what-changes-the-relays-line)), run `relay-entry`
 and replace the line on every server too.
 
-## A site of its own, later
+## A relay on a borrowed site
 
-A relay set up with a borrowed site moves to one of its own in place. Point a
-domain at it and open port 80, then:
+Since 0.29 every relay has a domain of its own, and the borrowed site
+(`site`) is gone. A relay of 0.28 or before that borrows one refuses to
+update until it has a domain, and stays as it is. Before updating it, point a
+domain at it, open port 80 for its certificate, and give it the domain:
 
 ```sh
 sudo morzer config set installation.domains=relay.example.net
-sudo morzer config set installation.profile=own-site
-sudo morzer task run relay-entry --output -- 198.51.100.7
+sudo morzer update --stage && sudo morzer update --to <version>
+sudo morzer task run relay-entry --output
 ```
 
-The site in the line changes and the line gains `xhttp=`, so replace the
-relay's line in every server's `relays`, and send devices their links again
-(subscriptions pick them up), with the subscription URL through the relay for
-those inside the restricted network.
-`sudo morzer config unset installation.profile` goes back to the borrowed
-site.
+The site in the line becomes the relay's domain, and the line gains
+`xhttp=`, so replace the relay's line in every server's `relays` (the
+[manager](../manager.md) does it from the relay's facts), and send devices
+their links again (subscriptions pick them up), with the subscription URL
+through the relay for those inside the restricted network. Until they have
+them, their links through the relay send the old site's name and fail.
 
 ## Server groups
 
@@ -121,8 +123,8 @@ How it reaches the other relay, `via_link`:
   certificate, a few connections reused across all its devices, as a
   device's `xhttp` link to a relay. To whoever watches this relay, that is a
   machine fetching from a website, rather than as many connections as its
-  devices make. The other relay needs `own-site`, and its line then carries
-  `xhttp=<path>`, which this one needs.
+  devices make. The other relay's line carries `xhttp=<path>`, which this one
+  needs; a relay before 0.29 on a borrowed site has none.
 
 On the `xhttp` leg, `via_fingerprint` sets the TLS client hello this relay
 shows the other one. The default, `chrome`, mimics that browser, as the leg
@@ -201,8 +203,7 @@ sudo morzer --product dotdash-relay installation import --from-backup \
 sudo morzer update oci://ghcr.io/morzecrew/dotdash/relay:stable
 ```
 
-Point the relay's domain at the new address, and open 443, and 80 under
-`own-site`. Shut the old machine down: two live relays with one installation
+Point the relay's domain at the new address, and open 443 and 80. Shut the old machine down: two live relays with one installation
 id confuse each other's backups. The imported relay keeps its name and
 nonce, so its id on every server and its `servers` lines stay. A relay whose
 links name its IP needs a new line from `relay-entry` in every server's
@@ -287,7 +288,7 @@ writable by it:
 ```sh
 sudo setfacl -m u:65532:rwx /var/lib/prometheus/node-exporter
 sudo morzer config set metrics_textfile=/var/lib/prometheus/node-exporter   # its default
-sudo morzer config set installation.profile=metrics    # beside own-site or mkcp if you run them
+sudo morzer config set installation.profile=metrics    # beside mkcp or hysteria2 if you run them
 ```
 
 | Metric | Labels | Value |
@@ -348,8 +349,7 @@ arrives and their links hang. Check it as that page does, and set the MTU:
 sudo morzer config set network_mtu=1450
 ```
 
-`dotdash-relay_default`, Xray's, and under `own-site` `dotdash-relay_edge`,
-Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
+`dotdash-relay_default`, Xray's, and `dotdash-relay_edge`, Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
 while a container of another project is on one, such as a cover app,
 morzer refuses it before it touches anything: disconnect that container
 first, as that page shows. Host MSS clamping is the
@@ -361,6 +361,21 @@ As for the server: `sudo morzer self-update` when a release needs a newer
 morzer, then `sudo morzer update --stage && sudo morzer update --to <version>`.
 A relay of 0.18 moves to the gateway after its servers, by hand:
 [Moving from 0.18](gateway.md#moving-from-018).
+A relay on a borrowed site needs a domain before it updates to 0.29:
+[A relay on a borrowed site](#a-relay-on-a-borrowed-site).
 Unattended updates follow
 `update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable`; see
 [Operations](../server/operations.md#unattended-updates).
+
+### Roll back to 0.28
+
+0.28 has a site only under the `own-site` profile. A relay that updated with
+`own-site` in its `installation.profile` goes back with `sudo morzer
+rollback` as it was. One without it, dropped since or never there, would come
+back with no site, which 0.28 refuses, so the rollback fails and leaves the
+relay as it is. Put the name back first, beside any other profile it runs:
+
+```sh
+sudo morzer config set installation.profile=own-site,mkcp   # own-site and what it runs
+sudo morzer rollback
+```

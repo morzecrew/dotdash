@@ -40,7 +40,7 @@ Per device it prints:
   [XHTTP with REALITY](xhttp-reality.md) on; `s1 · kcp` with
   [mKCP](mkcp.md) on; `s1 · hy2` with [Hysteria2](hysteria2.md) on; and
   `r1 · reality` for each [relay](../relay/index.md), with
-  `r1 · xhttp` before it through a relay with a site of its own,
+  `r1 · xhttp` before it through each relay's site,
   `r1 · cdn` after that through each
   [CDN in front of it](cdn.md#in-front-of-a-relay), `r1 · hy2`
   after it through a relay with Hysteria2, and `r1 · kcp`
@@ -189,7 +189,7 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   would otherwise keep sending requests down for a minute.
 - A URL is as secret as the links. `sudo morzer secret rotate subscription_key`
   moves every URL; any other path gets the site's 404.
-- A [relay](../relay/install.md#8-devices) with a site of its own serves the
+- A [relay](../relay/install.md#8-devices) serves the
   same subscription inside the restricted network: `client-config` adds a
   `through the relay …` URL under the servers'. Each server of the group
   serves it too, and `client-config` prints each one's. An app takes one URL,
@@ -274,8 +274,8 @@ sudo morzer config set direct=false
 ```
 
 - Links and the Xray config go through relays and CDN hosts only.
-- The subscription URL is printed only through own-site relays, never on the
-  server's domain.
+- The subscription URL is printed only through relays, never on the
+  server's domain; a relay before 0.29 on a borrowed site serves none.
 - The DNS tunnel goes: its zone is delegated to a server, so a lookup of it
   names the address.
 - Subscriptions are still named after the exit, which any site that shows a
@@ -284,7 +284,7 @@ sudo morzer config set direct=false
   `upstreams` makes the exit the server's own address: only an exit
   elsewhere keeps it from devices.
 - A device that gets no relay and no CDN host gets no links, and one with no
-  own-site relay no subscription URL. `client-config` names each.
+  relay that serves subscriptions no subscription URL. `client-config` names each.
 
 Set it on every server alike: they print the same links. Relays then take
 the risk, and a burnt one is replaced the way a pool's is, while the servers

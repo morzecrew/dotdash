@@ -35,7 +35,10 @@ def scored(score) -> dict:
 
 
 def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
+    # RELAY is a 0.28 relay on a borrowed site: no own_site, cdn_path or cert_days.
     assert check("relay", RELAY) == (RELAY, "")
+    own = {**RELAY, "site": "r1.example.net", "own_site": {"xhttp_path": "x"}, "cdn_path": "c", "cert_days": 60}
+    assert check("relay", own) == (own, ""), "a 0.29 relay, on its own domain"
     assert check("server", SERVER) == (SERVER, "")
     exit_ = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}
     assert check("server", {**SERVER, "exit": exit_}) == ({**SERVER, "exit": exit_}, "")
