@@ -44,11 +44,14 @@ pbk_before=$("${server[@]}" task run client-config --output -- --full | grep -o 
 [ -n "${pbk_before}" ] || die "the server printed no REALITY link before the takeover"
 echo "e2e: the server runs by hand, group g, with its device phone"
 
-# The relay beside it, by hand, as a relay set up before the manager is.
+# The relay beside it, by hand, as a relay set up before the manager is: a
+# site of its own (0.29), under a domain of its own and the internal issuer,
+# its Caddy's plain HTTP on a port the server's leaves free.
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
 sudo morzer init --mode dev --release "${RELAY_ARCHIVE:?the relay archive}" --require-signature \
 	--no-recovery-recipient --install-units=false --signing-key "${DEV_PUBKEY:?the dev channel key}" \
-	--set name=r1 --set site=www.gstatic.com --set "entry_host=${host}" --set https_port=9443 >/dev/null ||
+	--domain relay.test --set cert_issuer=internal --set http_port=9080 \
+	--set name=r1 --set "entry_host=${host}" --set https_port=9443 >/dev/null ||
 	die "could not install the relay"
 "${relay[@]}" apply >/dev/null || die "the relay did not come up"
 line=$("${relay[@]}" task run relay-entry --output | grep '^relay/1 ') || die "relay-entry printed no relay/1 line"
