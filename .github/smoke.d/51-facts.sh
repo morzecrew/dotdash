@@ -25,7 +25,9 @@ jq -e '.cert_days | type == "number" and . >= 0' >/dev/null <<<"${facts}" || die
 sid=$(param sid)
 [ -n "${sid}" ] || die "the REALITY link has no sid to look for"
 ! grep -qF "${sid}" <<<"${facts}" || die "the facts carry the short id, a credential"
-echo "${0##*/}: facts name the server, carry its public key, encryption and certificate's days, and no short id"
+# The CDN path, with no cdn_hosts set: a canary checks the server's CDNs by it.
+[ "$(jq -r .cdn_path <<<"${facts}")" = "$(sudo cat /run/dotdash/secrets/cdn_xhttp_path)" ] || die "the facts do not carry the CDN path"
+echo "${0##*/}: facts name the server, carry its public key, encryption, CDN path and certificate's days, and no short id"
 
 dead=$(random)
 before=$(sudo cat /run/dotdash/secrets/upstreams)

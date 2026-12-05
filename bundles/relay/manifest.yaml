@@ -317,7 +317,7 @@ tasks:
     command: ["sh", "/task/servers.sh"]
     timeout: 1m
   facts:
-    description: "Print relay-entry's line as JSON, with each server group's state, for the authority this relay follows: the short id, XHTTP path and mKCP seed links carry (output is credentials)"
+    description: "Print relay-entry's line as JSON, with each server group's state and the door, for the authority this relay follows: the short id, XHTTP and CDN paths and mKCP seed links carry (output is credentials)"
     service: relay-entry
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

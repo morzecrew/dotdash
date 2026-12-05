@@ -263,6 +263,40 @@ What to keep in mind:
   ids are then all that keep anyone else out.
 - Everyone else gets a 404 from that port.
 
+### Names in devices' links
+
+Devices' links through a CDN are numbered, `s1 · cdn 2` or `r1 · cdn 3`, so
+an app shows no host. A name in `cdn_names` here titles a host's links by it
+instead, one `<host> <name>` line for each, for a name in `cdn_hosts` or in a
+relay's `cdn=` or `origin=`, a door name's path left off:
+
+```sh
+sudo morzer config set --set-file cdn_names=- <<'END'
+cdn.example.net edge a
+abc123.cdn.example.net edge b
+END
+```
+
+Devices then get `s1 · edge a` and `r1 · edge b` at their next subscription
+refresh. One name on several hosts of a route, a CDN's spare names, numbers
+the second and later in link order: `r1 · edge b`, `r1 · edge b 2`. A host
+it doesn't name keeps its number, and the outbounds in the
+Xray config keep their tags, so a client's `cdn=skip` still finds them. A
+name is 1 to 32 letters, digits, spaces, dots, underscores and dashes; a
+line that isn't one is left out, and the warning says so. Every device's
+app shows the name, so pick one that says nothing about the CDN's provider
+or the account. The [manager](../manager.md) sets `cdn_names` from its CDNs'
+names.
+
+### Checked by canaries
+
+A [canary](../canary/index.md#a-servers-cdns) checks each CDN in front of
+this server as it checks a relay's: through the CDN, as devices' CDN links
+go, every `cdn_interval`. The [manager](../manager.md) adds this server's
+CDNs to its line in the canary's `targets`, with the CDN path this server's
+facts carry. A CDN with a `cdn_extra` isn't checked: the canary doesn't
+carry those settings.
+
 ## A CDN against address blocking
 
 The XHTTP link works through a CDN that proxies HTTP/2 to

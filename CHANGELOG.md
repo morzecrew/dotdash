@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
 
+- Devices' links through a named CDN are titled by its name, `r1 · edge a` for `r1 · cdn 2`, on a relay's CDNs and a server's own, from the server's new `cdn_names`, which the manager sets. Every device's app shows it, so pick a name that says nothing of the provider or the account. An unnamed CDN keeps its number.
+
+- A canary checks a server's own CDNs as it does a relay's, through the CDN as devices' links go: the server's facts carry its CDN path, and the manager puts its CDNs on the server's canary line. By hand, add `cdn=<host>,… cdnpath=<the facts' cdn_path>` to that line in the canary's `targets`.
+
+- A relay's facts carry its CDN path whenever it has a site of its own, before any CDN is set, and with the `http-origin` door its port and the addresses it answers, for the manager to show what a CDN's form needs.
+
 ### Changed
 
 - Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.

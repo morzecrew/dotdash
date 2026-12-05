@@ -3,7 +3,8 @@
 # morzer publishes them to it after every change when sync.recipient is set
 # (manifest `published`). Public halves and addresses only: the REALITY public
 # key and the VLESS encryption string are what every device's link carries,
-# and the certificate's days left are on it for anyone to read.
+# and the certificate's days left are on it for anyone to read. The CDN path
+# is what every device's CDN link to it carries.
 # The shared keys themselves come from the authority, which made them.
 set -eu
 # shellcheck source=common.sh
@@ -21,6 +22,10 @@ printf '{"domain": %s, "https_port": %s' "$(str "$DOMAIN")" "$HTTPS_PORT"
 printf ', "public_key": %s' "$(str "$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)")"
 printf ', "encryption": %s' "$(str "$(/opt/xray/xray-entrypoint vless-encryption /run/secrets/vless_seed)")"
 printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo true || echo false)"
+# The path CDNs in front of this server fetch XHTTP by (cdn_xhttp_path), which
+# every device's CDN link to it carries: a canary checks the CDNs by it. This
+# server's own, so the authority can't derive it.
+printf ', "cdn_path": %s' "$(str "$(cat /run/secrets/cdn_xhttp_path)")"
 # Set under their profiles only, as for client-config.
 [ -z "${XHTTP_REALITY_PORT:-}" ] || printf ', "xhttp_reality_port": %s' "$XHTTP_REALITY_PORT"
 [ -z "${KCP_PORT:-}" ] ||

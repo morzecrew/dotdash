@@ -88,7 +88,7 @@ parameters:
   cdn_interval:
     type: int
     default: 3600
-    description: "Seconds between the checks of each CDN in front of a relay, freeze checks included, about 170 KB a CDN, which the CDN bills; what they found holds meanwhile"
+    description: "Seconds between the checks of each CDN in front of a relay or a server, freeze checks included, about 170 KB a CDN, which the CDN bills; what they found holds meanwhile"
     services: [probe]
   # No services: only the measure task reads it, when it runs.
   download_url:

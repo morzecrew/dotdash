@@ -23,7 +23,7 @@
 # paths gives each transport, up or not (probe.sh says what up takes):
 # stalled the bytes a freeze_url download got before it stopped, stalled_up
 # each whose freeze_up_url upload got no answer. cdn gives each CDN in front
-# of a relay the same way, by its name, and cdn_why why one failed:
+# of a relay or a server the same way, by its name, and cdn_why why one failed:
 # unreachable, stalled or stalled_up. Devices reach a cdn-only relay by these
 # alone.
 #

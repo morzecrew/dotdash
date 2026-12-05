@@ -54,7 +54,8 @@ Per device it prints:
   carries. Where there are several, each is numbered, `s1 2 · xhttp`,
   `r1 · cdn 2`: a server by its place in `servers`, a CDN by its place in
   `cdn_hosts` (or in its relay's `cdn=`), the same on every device, so an
-  app shows no host name;
+  app shows no host name. A CDN host [`cdn_names`](cdn.md#names-in-devices-links)
+  names goes by that name instead, `r1 · edge a`;
 - an Xray config for v2rayN or v2rayNG (as a custom config) that uses
   whichever link answers fastest, drops a dead one within about 30 s, and
   falls back to the [DNS tunnel](dns-tunnel.md) when it is on, or to a

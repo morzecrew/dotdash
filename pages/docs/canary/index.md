@@ -82,7 +82,7 @@ canary/1 <machine>@<group> <server> <address> <port> <public key> <short id> <en
 | `xr=<port>` | [XHTTP with REALITY](../server/xhttp-reality.md) on its own port, on the `xhttp=` path |
 | `kcp=<port>,<header>,<open>,<seed>` | [mKCP](../server/mkcp.md): its port, `kcp_header`, `kcp_open` and seed |
 | `hy2=<port>,<password>,<pin>` | [Hysteria2](../server/hysteria2.md): its port, the canary's Hysteria2 password there (never the id, but one derived from it), and the certificate's pin under [`hysteria2_cert=own`](../server/hysteria2.md#its-own-certificate), else `none` |
-| `cdn=<name>,...`, `door=<name>[/<path>],...`, `cdnpath=<path>` | a relay's [CDNs](#a-relays-cdns) |
+| `cdn=<name>,...`, `door=<name>[/<path>],...`, `cdnpath=<path>` | a relay's [CDNs](#a-relays-cdns); `cdn=` and `cdnpath=` a [server's](#a-servers-cdns) |
 
 The line holds what devices' links carry, and the canary's id: it is as
 private as a device's link.
@@ -206,7 +206,7 @@ found holds in between.
 
 At the defaults that target costs about 4.5 MB an hour, some 3 GB a month,
 and a block reaches the manager, which waits for a few readings in a row,
-within about 5 minutes; a CDN in front of a relay adds about 170 KB an hour.
+within about 5 minutes; each CDN in front of a target adds about 170 KB an hour.
 On a metered line, `check_interval=300` and `freeze_interval=3600` bring it
 to about 1 MB an hour, and a block takes five times as long:
 
@@ -236,6 +236,16 @@ doesn't carry those settings.
 A canary seized on the censored network gives away what a seized phone
 behind the same relay does: the CDN names and the CDN path, beside the
 relay's address and keys it already holds.
+
+### A server's CDNs
+
+A server's line checks the [CDNs in front of it](../server/cdn.md#a-local-cdn-for-restricted-networks)
+the same way: its `cdn_hosts` as `cdn=`, on its own CDN path, `cdnpath=`,
+which its facts carry as `cdn_path` from release 0.28.0. The
+[manager](#with-the-manager) adds both to the line of a server whose facts
+carry it. By hand, add them to the line its `canary-config` prints, the path
+from `sudo morzer task run facts --output` on that server. Each server has a
+path of its own, so only the line for the server you ask carries them.
 
 ## With the manager
 
