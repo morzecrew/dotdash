@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A relay's Links settings tick the paths devices get, from what it serves, where Paths off was a line to type, which took `hy2` for the `hysteria2` the roster names. **CDN links only**, the old Devices reach it through its CDNs alone, sits above them and greys them out while on.
+
 - Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
 
 - A relay's `hysteria2` and `http-origin` profiles combine with any other, and no longer need `own-site`.
