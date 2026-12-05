@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Machine, Reading, Settings} from './api'
+import {legTitle} from './History'
 import {changedParts} from './MachineForm'
 import {sentence} from './MachinePage'
 import {cell, pathsOf, readingsOf} from './Overview'
@@ -98,5 +99,18 @@ describe('sentence', () => {
         expect(sentence(canary('c1', {'a1@a': reading, 'r1@a': reading, 'r1@b': reading}), all)).toBe(
             'Reads 3 targets on 2 machines',
         )
+    })
+})
+
+describe('legTitle', () => {
+    const a1 = {...base, server: {domain: 'a1.example.net'}} as Machine
+    it('names a leg by its group alone, the host on hover; several in a group by server, else host', () => {
+        expect(legTitle('a/x.example.net', [a1], ['a/x.example.net', 'b/y.example.net'])).toEqual({
+            title: 'a',
+            hint: 'x.example.net',
+        })
+        const two = ['a/a1.example.net', 'a/x.example.net']
+        expect(legTitle('a/a1.example.net', [a1], two).title).toBe('a · a1')
+        expect(legTitle('a/x.example.net', [a1], two).title).toBe('a · x.example.net')
     })
 })

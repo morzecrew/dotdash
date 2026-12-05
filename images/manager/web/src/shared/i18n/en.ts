@@ -1778,7 +1778,6 @@ export const en = {
             connected: 'Connected',
             connectedFoot: 'devices seen lately',
             traffic: 'Traffic',
-            trafficFoot: 'its devices moved',
             trend: (id: string, span: string) => `${id} over ${span}`,
             charts: {
                 ms: {path: 'Latency through each path', upstream: 'Upstream lines’ delay', leg: 'Latency of its legs'},

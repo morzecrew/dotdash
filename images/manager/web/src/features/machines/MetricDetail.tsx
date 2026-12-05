@@ -14,7 +14,7 @@ import {EmptyState} from '@/shared/ui/EmptyState'
 import {formatDelta} from '@/shared/ui/MetricCard'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 
-import type {Machine} from './api'
+import {machinesQuery, type Machine} from './api'
 import {
     chart,
     change,
@@ -35,7 +35,7 @@ import {
     type Span,
     type Stat,
 } from './history'
-import {Control, renameIn, Toolbar} from './History'
+import {Control, legTitle, renameIn, Toolbar} from './History'
 
 const t = en.machines.history
 const d = en.machines.detail
@@ -186,7 +186,17 @@ export function MetricDetailDialog({
     // Device counts and traffic, upstreams and legs are the machine's own: no canary reads them, so none to pick.
     const mine = counts || family === 'upstream' || family === 'leg'
     const by = canary && !own && !mine ? d.asReadBy(subject, canary) : subject
-    const name = useLineName(!!cdn)
+    const lineName = useLineName(!!cdn)
+    const all = useQuery(machinesQuery).data ?? []
+    // A leg by its group, as its card says it: its host is on the machine's page.
+    const name = (x: string) =>
+        family === 'leg'
+            ? legTitle(
+                  x,
+                  all,
+                  lines.map((l) => l.id),
+              ).title
+            : lineName(x)
     const opened = name(id)
     return (
         <DialogFrame
