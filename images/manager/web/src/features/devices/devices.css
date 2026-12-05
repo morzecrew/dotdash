@@ -658,6 +658,9 @@
     .k-after {
         margin-top: 12px;
     }
+    .k-after + .k-mcards {
+        margin-top: 12px;
+    }
 
     /* PreflightLine: Before Publish, folded to one line when all is done */
     .k-ready {

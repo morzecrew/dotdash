@@ -421,7 +421,7 @@ function ReleaseTile({machine: m, offer, channel}: {machine: Machine; offer: Off
     if (u && (u.state === 'pending' || u.state === 'running'))
         sub = (
             <span className='k-status k-status--info'>
-                <LoaderCircle className='k-icon k-icon--sm mp-spin' />
+                <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
                 {u.state === 'running' ? r.updating(u.version) : r.waiting(u.version)}
             </span>
         )

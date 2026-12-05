@@ -1748,7 +1748,7 @@ export const en = {
                 pathsBy: (canary: string, only: boolean) => `as ${canary} reads them${only ? ', its one canary' : ''}`,
                 upstream: 'as its gate probes them',
                 leg: 'through its tunnel, to each server',
-                devices: 'on its lists, connected, and their traffic',
+                devices: 'connected, and what they moved',
                 target: 'its paths through, per hour',
             },
             units: {through: '% through'},
@@ -1761,8 +1761,8 @@ export const en = {
             cdnFoot: 'up or down, no latency',
             targetFoot: (paths: number, fastest: number | null) =>
                 `${paths === 1 ? '1 path' : `${paths} paths`}${fastest != null ? ` · fastest ${fastest} ms` : ''}`,
-            devicesIn: (group: string) => `Devices · ${group}`,
-            devicesFoot: 'on its list',
+            noTraffic:
+                'Turn on its device-traffic profile to see who connects and what they move: counts only, never an address.',
             connected: 'Connected',
             connectedFoot: 'devices seen lately',
             traffic: 'Traffic',

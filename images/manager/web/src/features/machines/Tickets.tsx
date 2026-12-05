@@ -53,6 +53,7 @@ import {FormError} from '@/shared/ui/FormError'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
 import {SecretField} from '@/shared/ui/SecretField'
 import {toast} from '@/shared/ui/Toast'
+import {useNow} from '@/shared/useNow'
 
 import {
     cancelTicket,
@@ -90,15 +91,6 @@ export function useTickets() {
         onSuccess: setIssued,
     })
     return {make, issued, close: () => setIssued(null)}
-}
-
-function useNow() {
-    const [now, setNow] = useState(() => Date.now())
-    useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), 1000)
-        return () => clearInterval(timer)
-    }, [])
-    return now
 }
 
 /** Whether a ticket's machine has done what its action asks: joined with its facts in, or released. */
@@ -308,7 +300,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                                 <s.icon
                                     className={cn(
                                         'k-icon',
-                                        s.state === 'running' && s.icon === LoaderCircle && 'mp-spin',
+                                        s.state === 'running' && s.icon === LoaderCircle && 'k-icon--spin',
                                     )}
                                 />
                             </span>
