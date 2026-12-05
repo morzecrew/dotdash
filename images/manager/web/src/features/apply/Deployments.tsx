@@ -252,7 +252,7 @@ export function Deployments() {
             />
             <div className='k-card'>
                 <ol className='k-timeline k-deploys'>
-                    {deployments.map((d) => (
+                    {deployments.slice(0, 10).map((d) => (
                         <DeploymentItem
                             key={`${d.at}-${d.cause}`}
                             deployment={d}

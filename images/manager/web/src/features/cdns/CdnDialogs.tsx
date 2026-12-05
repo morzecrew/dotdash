@@ -531,10 +531,13 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                     title={door ? l.originDoor : l.origin}
                 >
                     {c.origin ? (
-                        <Code
-                            block
-                            value={c.origin}
-                        />
+                        <>
+                            <Code
+                                block
+                                value={c.origin}
+                            />
+                            {door && <span className='k-muted'>{l.originAddress(port)}</span>}
+                        </>
                     ) : (
                         <span className='k-muted'>{l.originUnknown(cdn.of)}</span>
                     )}
