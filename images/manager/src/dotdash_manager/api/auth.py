@@ -122,9 +122,9 @@ def deps() -> AuthnDepsModule:
 
 
 def origin_of(request: Request) -> str:
-    """The origin request came to, of those the service answers (api.app.Guard
-    let nothing else through): passkeys are bound to its name."""
-    return request.app.state.origins[request.headers["host"]]
+    """The origin request came to, of those the service answers (the edge
+    guard let nothing else through): passkeys are bound to its name."""
+    return request.app.state.origins[request.headers["host"].lower()]
 
 
 def client(request: Request) -> Address:

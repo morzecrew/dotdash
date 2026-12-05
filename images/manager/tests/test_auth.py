@@ -164,7 +164,7 @@ def test_an_unsafe_request_from_any_other_origin_is_refused(tmp_path, origin):
             del c.headers["origin"]
         for method, path in ("POST", "/api/setup"), ("POST", "/api/auth/totp"), ("DELETE", "/api/auth/factors/totp"):
             r = c.request(method, path, headers=headers, json={})
-            assert r.status_code == 403 and r.headers["x-error-code"] == "manager.origin", (method, path)
+            assert r.status_code == 403 and r.headers["x-error-code"] == "edge_origin_refused", (method, path)
         assert c.get("/api/status", headers=headers).status_code == 200, "a GET needs no Origin"
 
 
@@ -186,7 +186,7 @@ def test_every_response_carries_the_security_headers(tmp_path):
         "signed out": 401}
     for name, r in responses.items():
         assert "frame-ancestors 'none'" in r.headers["content-security-policy"], name
-        assert r.headers["referrer-policy"] == "no-referrer" and r.headers["x-content-type-options"] == "nosniff", name
+        assert r.headers["referrer-policy"] == "same-origin" and r.headers["x-content-type-options"] == "nosniff", name
         assert ("cache-control" not in r.headers) if name == "not api" else r.headers["cache-control"] == "no-store", name
         assert not any(h.startswith("access-control-") for h in r.headers), name
 

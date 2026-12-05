@@ -1,22 +1,22 @@
 """The service: FastAPI with forze's runtime and error envelope, the vault's
-routes, sign-in (api/auth.py), and a guard in front of all of it.
+routes, sign-in (api/auth.py), and forze's edge guard in front of all of it.
 
 It answers http://localhost:<port>, and with --origin the https:// name a
 front of the operator's serves it under, nothing else. It binds 127.0.0.1,
-with no flag for any other address. It refuses a request whose Host is
-anything else (421), which stops DNS rebinding: a hostile page whose name
-resolves to 127.0.0.1 still sends its own name. It refuses any request but GET
-and HEAD whose Origin isn't the origin of the Host it came to (403), which
-stops cross-site requests beside the cookies' SameSite=Strict, and it sends
-no CORS headers at all. With --origin, the client's address is the one the
-front names in X-Forwarded-For, taken from 127.0.0.1 alone, which limits act
-on (api.auth); the front must set it, and drop the client's own. A ticket's two
-routes alone (app.tickets) take requests with no Origin, from curl, and
-refuse any with one. While the service
-is locked, every /api route except the vault's answers 503 manager.locked. A
+with no flag for any other address. The edge guard refuses a request whose
+Host is anything else (421), which stops DNS rebinding: a hostile page whose
+name resolves to 127.0.0.1 still sends its own name. It refuses any request
+but GET, HEAD, OPTIONS and TRACE whose Origin isn't one of those origins
+(403), which stops cross-site requests beside the cookies' SameSite=Strict,
+and the service sends no CORS headers at all. With --origin, the client's
+address is the one the front names in X-Forwarded-For, taken from 127.0.0.1
+alone, which limits act on (api.auth); the front must set it, and drop the
+client's own. A ticket's two routes alone (app.tickets) take requests with no
+Origin, from curl, and refuse any with one (Gate). While the service is
+locked, every /api route except the vault's answers 503 manager.locked. A
 route that reads its body before any session (sign-in's, the vault's) takes
-LIMIT bytes, but a restore during setup, SNAPSHOT: larger answers 413. Every
-response carries a strict CSP and the other headers in HEADERS, and every /api
+LIMIT bytes, and a restore SNAPSHOT, answered during setup alone: larger
+answers 413. Every response carries the headers in HEADERS, and every /api
 response Cache-Control: no-store. Given the built web UI, it serves that at /,
 and its index.html for any other path outside /api, so the UI's own routes
 load on a reload.
@@ -38,13 +38,13 @@ from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
 from forze import build_runtime
 from forze.application.contracts.crypto import KeyringDepKey
 from forze.application.execution import CryptoDepsModule
 from forze.base.exceptions import CoreException, exc
 from forze_fastapi import runtime_lifespan
-from forze_fastapi.exceptions import ERROR_CODE_HEADER, build_core_exception_response, register_exception_handlers
+from forze_fastapi.exceptions import build_core_exception_response, register_exception_handlers
+from forze_fastapi.middlewares import EdgeGuardMiddleware, SecureHeaders
 from forze_kms.local import LockableKeyManagement
 from forze_mock import MockDepsModule
 from pydantic import BaseModel, Field, SecretStr, model_validator
@@ -58,7 +58,7 @@ from ..app.login import Login
 from ..app import tickets
 from ..app.observe import Observer
 from ..app.releases import Releases
-from ..app.vault import State, Vault, load
+from ..app.vault import State, Vault, load, set_up
 from . import auth as authn
 from . import cdns, machines, network
 
@@ -72,12 +72,12 @@ LIMIT, SNAPSHOT = 64 << 10, 32 << 20
 ORIGIN = re.compile(r"^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$")
 # The release, which the image stamps: the package itself is versioned 0.0.0.
 VERSION = os.environ.get("DOTDASH_MANAGER_VERSION") or version("dotdash-manager")
-HEADERS = [
+HEADERS = SecureHeaders(
     # The web UI's own scripts and styles only, and never in a frame.
-    (b"content-security-policy", b"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
-    (b"referrer-policy", b"no-referrer"),
-    (b"x-content-type-options", b"nosniff"),
-]
+    content_security_policy="default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    # A Referer to the service's own pages alone: forze refuses no-referrer, under which a
+    # browser may send Origin: null on the service's own requests.
+    referrer_policy="same-origin", no_store_prefixes=("/api",))
 
 
 class Status(BaseModel):
@@ -113,76 +113,30 @@ class Restore(Setup):
         return self
 
 
-class Guard:
-    """Refuses any Host but those of origins with 421, and an unsafe request from
-    any Origin but its Host's with 403. While locked, it refuses every /api
-    route except the vault's with 503 manager.locked. It caps the body of a
-    route that reads one before any session. It adds the security headers to
-    every response, its own refusals included. forze_fastapi has none of these
-    checks yet but CSRF on cookie-bearing requests: forze#1044."""
+class Gate:
+    """What forze's edge guard leaves to the service, inside it. A ticket's
+    routes refuse any Origin with 403 manager.origin: curl sends none, and a
+    browser's page sends one, even with a GET. While locked, every /api route
+    except the vault's answers 503 manager.locked. A restore, which takes a
+    snapshot's size, answers 409 manager.set_up past setup before its body is
+    read."""
 
-    def __init__(self, app: ASGIApp, origins: dict[str, str], vault: Vault) -> None:
+    def __init__(self, app: ASGIApp, vault: Vault) -> None:
         self.app, self.vault = app, vault
-        self.origins = {h.encode(): o.encode() for h, o in origins.items()}
-        self.home = next(iter(origins.values()))
-        self.open = authn.ANONYMOUS | VAULT_ROUTES
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        # ponytail: HTTP alone; guard websockets too once a route takes one.
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        api = scope["path"].startswith("/api")
-        headers = HEADERS + [(b"cache-control", b"no-store")] * api
-
-        async def secured(message: dict) -> None:
-            if message["type"] == "http.response.start":
-                message["headers"] = [*message.get("headers", ()), *headers]
-            await send(message)
-
-        def header(name: bytes) -> list[bytes]:
-            return [v for k, v in scope["headers"] if k == name]
-
-        host = header(b"host")
-        if len(host) != 1 or host[0] not in self.origins:
-            code = "manager.host"
-            misdirected = JSONResponse({"detail": f"Misdirected: browse to {self.home}", "code": code},
-                                       status_code=421, headers={ERROR_CODE_HEADER: code})
-            return await misdirected(scope, receive, secured)
-        origin = self.origins[host[0]]
-        # A ticket's routes are curl's, which sends no Origin, and a browser always sends one with a POST.
-        ticket = tickets.PATH.fullmatch(scope["path"]) is not None
-        if (header(b"origin") if ticket else
-                scope["method"] not in ("GET", "HEAD") and header(b"origin") != [origin]):
-            refused = exc.authorization("A ticket's routes are for curl, with no Origin" if ticket else
-                                        f"Cross-origin request: send it from {origin.decode()}",
-                                        code="manager.origin")
-            return await build_core_exception_response(refused)(scope, receive, secured)
-        if self.vault.network is None and api and scope["path"] not in VAULT_ROUTES:
-            return await build_core_exception_response(locked())(scope, receive, secured)
-        if scope["path"] in self.open:
-            limit = SNAPSHOT if scope["path"] == "/api/restore" and self.vault.state == "setup" else LIMIT
-            length = header(b"content-length")
-            if length and (not length[0].isdigit() or int(length[0]) > limit):
-                code = "manager.too_large"
-                large = JSONResponse({"detail": f"Larger than this route takes: {limit} bytes", "code": code},
-                                     status_code=413, headers={ERROR_CODE_HEADER: code})
-                return await large(scope, receive, secured)
-            receive = capped(receive, limit)
-        await self.app(scope, receive, secured)
-
-
-def capped(receive: Receive, limit: int) -> Receive:
-    """receive, as a disconnect once the body passes limit: a body with no
-    Content-Length that runs on is dropped, not read."""
-    seen = 0
-
-    async def read() -> dict:
-        nonlocal seen
-        message = await receive()
-        seen += len(message.get("body", b""))
-        return {"type": "http.disconnect"} if seen > limit else message
-
-    return read
+        path, refused = scope["path"], None
+        if tickets.PATH.fullmatch(path) and any(k == b"origin" for k, _ in scope["headers"]):
+            refused = exc.authorization("A ticket's routes are for curl, with no Origin", code="manager.origin")
+        elif self.vault.network is None and path.startswith("/api") and path not in VAULT_ROUTES:
+            refused = locked()
+        elif path == "/api/restore" and self.vault.state != "setup":
+            refused = set_up()
+        if refused:
+            return await build_core_exception_response(refused, scope)(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 class Spa(StaticFiles):
@@ -221,10 +175,12 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
             await vault.save()
 
     login = Login(lambda: vault.network, save)
-    # Host → origin: localhost always, the SSH tunnel's, and the front's name.
+    # Host → origin: localhost always, the SSH tunnel's, and the front's name,
+    # with its port, or with 443 and without, as the edge guard takes it.
     origins = {f"localhost:{port}": f"http://localhost:{port}"}
     if origin:
-        origins[urlsplit(origin).netloc] = origin
+        host = urlsplit(origin)
+        origins |= {host.netloc: origin} if host.port else {host.netloc: origin, f"{host.netloc}:443": origin}
     auth = authn.Auth(runtime, vault, login)
 
     def status() -> Status:
@@ -237,9 +193,13 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
     app.state.origins, app.state.releases = origins, releases
     app.state.tickets = tickets.Tickets()
     register_exception_handlers(app)
-    # Inside the guard: a session for every /api route but the vault's, sign-in's and a ticket's.
+    # Inside the guards: a session for every /api route but the vault's, sign-in's and a ticket's.
     authn.attach(app, auth, runtime.get_context, VAULT_ROUTES)
-    app.add_middleware(Guard, origins=origins, vault=vault)
+    app.add_middleware(Gate, vault=vault)
+    # Outermost, added last.
+    app.add_middleware(EdgeGuardMiddleware, origins=set(origins.values()), headers=HEADERS,
+                       no_origin_paths={"/api/t/{ticket}", "/api/t/{ticket}/script"},
+                       body_limits={**dict.fromkeys(authn.ANONYMOUS | VAULT_ROUTES, LIMIT), "/api/restore": SNAPSHOT})
 
     @app.get("/api/status")
     async def get_status() -> Status:
@@ -347,7 +307,7 @@ def main() -> None:
                             "http://, socks5:// or socks5h://[user:pass@]host:port (default: $DOTDASH_MANAGER_PROXY)")
     args = parser.parse_args()
     outbound(args.proxy)
-    origin = (args.origin or "").lower().rstrip("/") or None
+    origin = (args.origin or "").lower().rstrip("/").removesuffix(":443") or None
     if origin and not ORIGIN.fullmatch(origin):
         sys.exit("--origin takes https:// and a name, with a port or not: https://manager.example.net")
 

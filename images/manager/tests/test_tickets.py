@@ -174,9 +174,12 @@ def test_only_a_tickets_two_routes_take_curl(tmp_path):
             assert (r.status_code, r.headers["x-error-code"]) == (404, "manager.ticket"), "past the guard, to the ticket"
             r = c.request(method, path)
             assert (r.status_code, r.headers["x-error-code"]) == (403, "manager.origin"), "a browser's: refused"
-        assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "manager.origin"
-        assert bare.post("/api/devices/x@a/keep").headers["x-error-code"] == "manager.origin"
-        assert bare.post("/api/t/short").headers["x-error-code"] == "manager.origin", "not a ticket's path"
+            assert bare.request(method, path, headers={"origin": "http://evil.example"}).status_code == 403, \
+                "a page's, a GET too: refused"
+        assert bare.post("/api/groups", json={"name": "a"}).headers["x-error-code"] == "edge_origin_refused"
+        assert bare.post("/api/devices/x@a/keep").headers["x-error-code"] == "edge_origin_refused"
+        # Not a ticket's: the edge guard takes it with no Origin, and the session refuses it.
+        assert bare.post("/api/t/short").headers["x-error-code"] == "auth_required"
         for path in "/api/machines", "/api/t/short/script", f"/api/t/{token}/other":
             assert bare.get(path).status_code == 401, path
         assert bare.post(f"/api/t/{token}/script").status_code == 405

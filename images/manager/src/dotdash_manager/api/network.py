@@ -3,8 +3,8 @@ health and history, the topology, the draft's settings, groups, devices and pool
 device's links, Apply and Publish, a round of observing on demand, the
 snapshots, the mirror, Telegram alerts and the recovery kit.
 
-The Guard answers 503 for them until the manager is unlocked, and each needs a
-session (api.auth). Showing a device's links, publishing, making a recovery
+The Gate (api.app) answers 503 for them until the manager is unlocked, and each
+needs a session (api.auth). Showing a device's links, publishing, making a recovery
 kit and changing the bucket, the mirror, the alerts or the authority also need
 a sign-in in the last 10 minutes (require_recent_auth). Edits go to the draft, which
 nothing renders out until Publish.

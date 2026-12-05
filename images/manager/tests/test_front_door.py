@@ -3,8 +3,6 @@ reaches it can and can't do. Limits are per source, never the operator's;
 the cheap half of a check runs first; bodies before a session are capped;
 --origin adds a name beside localhost."""
 
-import asyncio
-
 import pytest
 from fastapi.testclient import TestClient
 from test_api import PASS, Idle
@@ -22,7 +20,7 @@ from test_auth import (
 from test_tickets import authorised
 
 from dotdash_manager.adapters import sealed
-from dotdash_manager.api.app import LIMIT, capped, create_app
+from dotdash_manager.api.app import LIMIT, create_app
 
 NAME = "https://manager.example.net"
 
@@ -111,25 +109,20 @@ def test_a_body_before_any_session_is_capped(tmp_path):
     with started(tmp_path) as c:
         big = {"passphrase": "x" * LIMIT}
         r = c.post("/api/setup", json={"code": "x", **big})
-        assert (r.status_code, r.headers["x-error-code"]) == (413, "manager.too_large")
+        assert (r.status_code, r.headers["x-error-code"]) == (413, "edge_body_too_large")
         r = c.post("/api/restore", json={"code": "x", "passphrase": PASS, "network": {"pad": "x" * LIMIT}})
         assert r.status_code != 413, "a restore during setup takes a snapshot's size"
         set_up(c)
         r = c.post("/api/restore", json={"code": "x", "passphrase": PASS, "network": {"pad": "x" * LIMIT}})
-        assert r.status_code == 413, "and once set up, no more than any other"
+        refused(r, 409, "manager.set_up")  # and once set up, its body is never read
         r = c.post("/api/auth/totp", content=b"{" + b" " * LIMIT, headers={"content-type": "application/json"})
         assert r.status_code == 413
 
 
-def test_a_body_with_no_length_that_runs_on_is_dropped():
-    chunks = [{"type": "http.request", "body": b"x" * 40, "more_body": True}] * 3
-
-    async def receive():
-        return chunks.pop(0)
-
-    read = capped(receive, 100)
-    got = [asyncio.run(read()) for _ in range(3)]
-    assert [m["type"] for m in got] == ["http.request", "http.request", "http.disconnect"]
+def test_a_body_with_no_length_that_runs_on_is_dropped(tmp_path):
+    with started(tmp_path) as c:
+        r = c.post("/api/unlock", content=(b"x" * 1024 for _ in range(LIMIT // 1024 + 1)))
+        assert (r.status_code, r.headers["x-error-code"]) == (413, "edge_body_too_large")
 
 
 def test_no_api_map_before_sign_in(tmp_path):
@@ -151,7 +144,7 @@ def test_under_a_name_it_answers_there_and_at_localhost_and_binds_passkeys_to_wh
         assert c.get("/api/status").status_code == 200
         r = c.get("/api/status", headers={"host": "other.example.net"})
         assert r.status_code == 421
-        refused(c.post("/api/lock", headers={"origin": "http://localhost:8470"}), 403, "manager.origin")
+        refused(c.post("/api/lock", headers={"origin": "http://localhost:8470"}), 403, "csrf_rejected")
 
         begun = c.post("/api/auth/factors/passkeys/options").json()
         assert begun["options"]["rp"]["id"] == "manager.example.net"

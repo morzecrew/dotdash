@@ -4,8 +4,8 @@ operator authenticates with, in place of a session:
     curl -fsS …/api/t/<ticket>/script | ssh root@<host> sh | curl -sS --fail-with-body --data-binary @- …/api/t/<ticket>
 
 curl sends no cookie and no Origin, so these two routes alone are exempt from
-the session every other /api route asks for and from the Origin check
-(api.app.Guard); the ticket is their credential. It is 128 random bits, made
+the session every other /api route asks for and from the Origin check, and
+refuse any Origin (api.app); the ticket is their credential. It is 128 random bits, made
 by a signed-in session for one machine and one action. It lets the script be
 fetched once, within TTL of being made, and the script's output be posted
 once, within RUN of the fetch (an install pulls images); nothing else. Only a
