@@ -2346,7 +2346,7 @@ shares it.</p>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">cert_issuer</span><span class="o">=</span>acme-dns
 </code></pre></div>
 <p>Caddy takes <code>*.s.example.net</code> over DNS-01 and serves it for the machine's
-name. On a relay it takes the same steps, under the <code>own-site</code> profile.
+name. On a relay it takes the same steps.
 On a new machine, give <code>init</code> <code>--set cert_issuer=acme-dns</code> and set the
 secret before the first <code>apply</code>: a single <code>apply</code> under <code>acme</code> puts the
 machine's name in the logs.</p>

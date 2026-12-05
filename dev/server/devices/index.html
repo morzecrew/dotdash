@@ -2422,7 +2422,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
   <a href="../xhttp-reality/">XHTTP with REALITY</a> on; <code>s1 · kcp</code> with
   <a href="../mkcp/">mKCP</a> on; <code>s1 · hy2</code> with <a href="../hysteria2/">Hysteria2</a> on; and
   <code>r1 · reality</code> for each <a href="../../relay/">relay</a>, with
-  <code>r1 · xhttp</code> before it through a relay with a site of its own,
+  <code>r1 · xhttp</code> before it through each relay's site,
   <code>r1 · cdn</code> after that through each
   <a href="../cdn/#in-front-of-a-relay">CDN in front of it</a>, <code>r1 · hy2</code>
   after it through a relay with Hysteria2, and <code>r1 · kcp</code>
@@ -2553,7 +2553,7 @@ it; a device keeps the profile it has until it is removed in the app.
   would otherwise keep sending requests down for a minute.
 - A URL is as secret as the links. <code>sudo morzer secret rotate subscription_key</code>
   moves every URL; any other path gets the site's 404.
-- A <a href="../../relay/install/#8-devices">relay</a> with a site of its own serves the
+- A <a href="../../relay/install/#8-devices">relay</a> serves the
   same subscription inside the restricted network: <code>client-config</code> adds a
   <code>through the relay …</code> URL under the servers'. Each server of the group
   serves it too, and <code>client-config</code> prints each one's. An app takes one URL,
@@ -2664,8 +2664,8 @@ nothing the servers hand devices holds a server's address:</p>
 </code></pre></div>
 <ul>
 <li>Links and the Xray config go through relays and CDN hosts only.</li>
-<li>The subscription URL is printed only through own-site relays, never on the
-  server's domain.</li>
+<li>The subscription URL is printed only through relays, never on the
+  server's domain; a relay before 0.29 on a borrowed site serves none.</li>
 <li>The DNS tunnel goes: its zone is delegated to a server, so a lookup of it
   names the address.</li>
 <li>Subscriptions are still named after the exit, which any site that shows a
@@ -2674,7 +2674,7 @@ nothing the servers hand devices holds a server's address:</p>
   <code>upstreams</code> makes the exit the server's own address: only an exit
   elsewhere keeps it from devices.</li>
 <li>A device that gets no relay and no CDN host gets no links, and one with no
-  own-site relay no subscription URL. <code>client-config</code> names each.</li>
+  relay that serves subscriptions no subscription URL. <code>client-config</code> names each.</li>
 </ul>
 <p>Set it on every server alike: they print the same links. Relays then take
 the risk, and a burnt one is replaced the way a pool's is, while the servers

@@ -2143,12 +2143,11 @@ can serve several groups (<a href="gateway/">gateway</a>).</p>
 <img alt="A phone of group a connects to the relay inside the restricted network on 443 under the name of its site; the relay carries it on to group a's fastest server, and devices of group b to group b's" src="../assets/diagrams/relay.dark.svg#only-dark" /></p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Devices connect to the relay on 443 with REALITY, under the name of a
-  site: best, the relay's own, a domain pointing at it and a site it serves
-  (the <code>own-site</code> profile); or a real site next to it, borrowed (its <code>site</code>
-  parameter). To the network, the connection looks like one to that site.</li>
-<li>Anyone probing the relay's 443 without its keys meets that site: its own,
-  with a certificate for its name, or the borrowed site's real handshake.</li>
+<li>Devices connect to the relay on 443 with REALITY, under the relay's own
+  domain, which points at it and names a site the relay serves, as a server
+  does. To the network, the connection looks like one to that site.</li>
+<li>Anyone probing the relay's 443 without its keys meets that site, with a
+  certificate for its name.</li>
 <li>The relay has keys of its own. A device uses the same id as on its server,
   with a separate link per relay, named after the relay: <code>r1 · reality</code>. The
   relay fetches each group's devices from its servers every minute, through
@@ -2185,10 +2184,12 @@ reach.</p>
   <a href="../server/dns-tunnel/">DNS tunnel</a> is no use there.</li>
 <li><strong>Devices need the relay links before restrictions start.</strong> An app can't
   refresh a subscription from the server's site while only some addresses get
-  through, though it can through a relay with a site of its own. See
+  through, though it can through a relay, whose site serves it. See
   <a href="../ways-in/">Keep more than one way in</a>.</li>
+<li><strong>The relay needs a domain of its own,</strong> pointing at it, as a server does.</li>
 <li>The machine needs Docker, sops, age and morzer
-  (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and port 443 free.</li>
+  (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and ports 443
+  and 80 free (80 for its certificate).</li>
 <li>The official sing-box apps, Karing and NekoBox can't connect to dotdash,
   relay or not: they lack VLESS Encryption and the key share Xray's REALITY
   requires.</li>

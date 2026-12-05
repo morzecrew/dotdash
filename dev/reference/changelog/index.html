@@ -2046,6 +2046,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2474,7 +2485,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed" class="md-nav__link">
+  <a href="#removed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -3220,7 +3231,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_1" class="md-nav__link">
+  <a href="#removed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -3270,7 +3281,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_2" class="md-nav__link">
+  <a href="#removed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -3633,6 +3644,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4061,7 +4083,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed" class="md-nav__link">
+  <a href="#removed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -4807,7 +4829,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_1" class="md-nav__link">
+  <a href="#removed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -4857,7 +4879,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_2" class="md-nav__link">
+  <a href="#removed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -5227,6 +5249,18 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and <code>entry_host</code> left at <code>none</code> takes the domain.</p>
+</li>
+<li>
+<p>A relay's <code>hysteria2</code> and <code>http-origin</code> profiles combine with any other, and no longer need <code>own-site</code>.</p>
+</li>
+<li>
+<p>A relay's <code>own-site</code> profile is accepted and ignored, to be removed later. A relay that runs it updates as it is. Keep it in <code>installation.profile</code> while you may still roll back to 0.28, which needs it there.</p>
+</li>
+<li>
+<p>A relay's install ticket in the manager asks for its domain alone, now required, and installs without <code>--profile own-site</code>. A relay of 0.28 on a borrowed site is still followed, and its warnings say it needs a domain and the update.</p>
+</li>
+<li>
 <p>A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the <code>device-traffic</code> profile, and say how to turn it on where it's off.</p>
 </li>
 <li>
@@ -5259,6 +5293,10 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p>The manager sends <code>Referrer-Policy: same-origin</code>, not <code>no-referrer</code>, and takes its name in any case and with <code>:443</code>. A request it refuses, for another host, another origin or a body too large, says so in forze's words, and a restore once set up is refused before its body is read.</p>
 </li>
+</ul>
+<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Breaking:</strong> a relay's borrowed site, the <code>site</code> parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, <code>sudo morzer config set installation.domains=&lt;it&gt;</code>, then update it, and its servers take its new line, by hand or from the manager.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -5780,7 +5818,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <ul>
 <li>A server's relays go in a new <code>relays</code> secret, as each line names a relay's address and keys. This release alone reads the parameter instead while it holds a line: <code>sudo morzer config get relays | sudo morzer secret set relays &amp;&amp; sudo morzer config unset relays</code> moves it. The manager sends both alike.</li>
 </ul>
-<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<h3 id="removed_1">Removed<a class="headerlink" href="#removed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Bundles are published only as <code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;</code>, no longer as <code>dotdash-&lt;bundle&gt;</code>. A machine on an old name sees no release after 0.20 until <code>update.channel</code> moves: <code>sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable</code> (<code>relay</code>, <code>client</code>, <code>canary</code> alike).</p>
@@ -6576,7 +6614,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>The server, the relay and the canary run Xray 26.11.9, and the client mihomo 1.19.34.</p>
 </li>
 </ul>
-<h3 id="removed_1">Removed<a class="headerlink" href="#removed_1" title="Permanent link">&para;</a></h3>
+<h3 id="removed_2">Removed<a class="headerlink" href="#removed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><strong>Breaking:</strong> the <code>upstream</code>, <code>upstream6</code>, <code>upstream_backup</code>, <code>upstream_wireguard</code> and <code>upstream_openvpn</code> secrets and the <code>upstream_protocol</code>, <code>upstream6_protocol</code> and <code>upstream_backup_protocol</code> parameters with their <code>*_tls</code> ones. Their ways out become lines of <code>upstreams</code>.</p>
@@ -6655,7 +6693,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>The <code>upstream</code> secret is no longer required: an installation whose upstream is a tunnel needs none. With a proxy, the egress health check still fails, naming it, while it is unset.</p>
 </li>
 </ul>
-<h3 id="removed_2">Removed<a class="headerlink" href="#removed_2" title="Permanent link">&para;</a></h3>
+<h3 id="removed_3">Removed<a class="headerlink" href="#removed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>The <code>xdns-xhttp-reality</code> profile, deprecated since 0.5.0: a server still set to it must switch before updating. <code>xdns,xhttp-reality</code> deploys the same: <code>sudo morzer config set installation.profile=xdns,xhttp-reality</code>.</li>
 </ul>

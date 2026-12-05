@@ -1486,10 +1486,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-pick-the-site" class="md-nav__link">
+  <a href="#1-point-a-domain-at-it" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        1. Pick the site
+        1. Point a domain at it
       </span>
     </span>
   </a>
@@ -2159,10 +2159,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-pick-the-site" class="md-nav__link">
+  <a href="#1-point-a-domain-at-it" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        1. Pick the site
+        1. Point a domain at it
       </span>
     </span>
   </a>
@@ -2348,13 +2348,11 @@ moves while its servers run 0.20: <a href="../gateway/#moving-from-018">Moving f
 device's app may show it, so pick one that says nothing about the server:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">name</span><span class="o">=</span>a<span class="w">   </span><span class="c1"># on each server of the group</span>
 </code></pre></div>
-<h2 id="1-pick-the-site">1. Pick the site<a class="headerlink" href="#1-pick-the-site" title="Permanent link">&para;</a></h2>
-<p>Devices send the name of a site, and anyone probing the relay without its
-keys meets that site. Two ways:</p>
-<p><strong>A site of the relay's own</strong> (recommended). A domain whose DNS points at the
-relay, and the <code>own-site</code> profile: the relay serves a site under that name,
-with a certificate from Let's Encrypt. To the network the name and the
-address agree, as they do for any real site. It needs:</p>
+<h2 id="1-point-a-domain-at-it">1. Point a domain at it<a class="headerlink" href="#1-point-a-domain-at-it" title="Permanent link">&para;</a></h2>
+<p>Devices send the relay's domain, and anyone probing the relay without its
+keys meets the site the relay serves under it, with a certificate from Let's
+Encrypt. To the network the name and the address agree, as they do for any
+real site. It needs:</p>
 <ul>
 <li>a domain, <code>relay.example.net</code>, with an <code>A</code> record for the relay's address.
   Keep relays under a parent of their own, apart from the servers' (a
@@ -2363,59 +2361,44 @@ address agree, as they do for any real site. It needs:</p>
   <a href="../../server/certificates/">wildcard certificate</a> its own name stays out of
   the certificate logs. The site completes TLS for that name and its CDN
   names alone, so a scan with a made-up name under the parent finds nothing;</li>
-<li>port 80 open as well as 443, for the certificate;</li>
-<li>in step 2, <code>--domain relay.example.net --profile own-site</code> in place of
-  <code>--set site=…</code>.</li>
+<li>port 80 open as well as 443, for the certificate, or another
+  <a href="../reference/#parameters"><code>cert_issuer</code></a>.</li>
 </ul>
 <p>Your own pages go in <code>/srv/dotdash-relay</code>; without them it serves a plain
 bundled page titled with the domain. Better still, put an app behind it
 (<code>cover</code>), as on a <a href="../../server/cover-site/#an-app-instead-of-pages">server</a>,
 on the network <code>dotdash-relay_edge</code>.</p>
-<p><strong>A site next to the relay.</strong> No domain needed: the relay borrows the name of
-a real site, and probes get that site's own handshake. But that name's DNS
-points at the site, not the relay, and an observer that compares the two
-can tell. Pick one that is:</p>
-<ul>
-<li>in the relay's own network, the same hosting provider or nearby, not a big
-  name served from somewhere else;</li>
-<li>
-<p>on TLS 1.3 and HTTP/2. <code>curl</code> prints <code>2</code> for one that is, and fails for one
-  without TLS 1.3:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-so<span class="w"> </span>/dev/null<span class="w"> </span>--tlsv1.3<span class="w"> </span>--http2<span class="w"> </span>-w<span class="w"> </span><span class="s1">'%{http_version}\n'</span><span class="w"> </span>https://site.example.net
-</code></pre></div>
-</li>
-</ul>
 <h2 id="2-on-the-relay-install">2. On the relay: install<a class="headerlink" href="#2-on-the-relay-install" title="Permanent link">&para;</a></h2>
 <p>Install Docker, sops, age and morzer
 (<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and make a
 recovery key as for the server:</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/relay-recovery.key<span class="w">   </span><span class="c1"># keep it off the machine</span>
 </code></pre></div>
-<p>Then install it with its site and a <code>name</code>: 1 to 24 letters, digits, dots,
-dashes or underscores, unique among each group's relays. Devices' links
-through it carry the name, <code>r1 · reality</code>, so it too should say nothing
-about where the relay is hosted. Here with a site of its own:</p>
+<p>Then install it with its domain, which it requires, and a <code>name</code>: 1 to 24
+letters, digits, dots, dashes or underscores, unique among each group's
+relays. Devices' links through it carry the name, <code>r1 · reality</code>, so it too
+should say nothing about where the relay is hosted:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/relay:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--domain<span class="w"> </span>relay.example.net<span class="w"> </span>--profile<span class="w"> </span>own-site<span class="w"> </span>--set<span class="w"> </span><span class="nv">name</span><span class="o">=</span>r1
+<span class="w">  </span>--domain<span class="w"> </span>relay.example.net<span class="w"> </span>--set<span class="w"> </span><span class="nv">name</span><span class="o">=</span>r1
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
-<p>With a borrowed site, <code>--set site=site.example.net</code> in place of <code>--domain</code>
-and <code>--profile</code>. The relay generates its own keys at <code>init</code>, and a nonce,
-from which each server derives the relay's id there. It is healthy and idle
-now: it serves its site and lets nobody in.</p>
+<p>The relay generates its own keys at <code>init</code>, and a nonce, from which each
+server derives the relay's id there. It is healthy and idle now: it serves
+its site and lets nobody in.</p>
 <h2 id="3-on-the-relay-its-line">3. On the relay: its line<a class="headerlink" href="#3-on-the-relay-its-line" title="Permanent link">&para;</a></h2>
-<p>Give <code>relay-entry</code> the address devices reach the relay at. With a domain, give
-the domain: links then name it, and <a href="../operations/#move-a-relay">moving the relay</a>
-needs only a DNS change. Without one, give the relay's public IP:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>relay.example.net<span class="w">   </span><span class="c1"># or 198.51.100.7</span>
+<p><code>relay-entry</code> gives the relay's domain as the address devices reach it at:
+links then name it, and <a href="../operations/#move-a-relay">moving the relay</a> needs
+only a DNS change. To have links dial its public IP instead, give the IP
+after <code>--</code>, or set <code>entry_host</code>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w">   </span><span class="c1"># or: --output -- 198.51.100.7</span>
 </code></pre></div>
 <p>It prints one line, the same for every server, and further down the line a
 <a href="../../canary/">canary</a> checks this relay by. The first:</p>
 <div class="highlight"><pre><span></span><code>relay/1 r1 &lt;nonce&gt; relay.example.net relay.example.net &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; xhttp=&lt;path&gt;
 </code></pre></div>
-<p>The fields after the encryption are the relay's transports: <code>xhttp=</code> under
-<code>own-site</code>, <code>kcp=</code> under <code>mkcp</code>, <code>hy2=</code> under <code>hysteria2</code>, and its CDNs'
+<p>The fields after the encryption are the relay's transports: <code>xhttp=</code>, through
+its site, <code>kcp=</code> under <code>mkcp</code>, <code>hy2=</code> under <code>hysteria2</code>, and its CDNs'
 <code>cdn=</code>, <code>cdnpath=</code> and <code>origin=</code>. The line holds what devices' links through
 the relay carry, so it is as private as a device's link.</p>
 <h2 id="4-on-each-server-the-relays-line-in-relays">4. On each server: the relay's line in <code>relays</code><a class="headerlink" href="#4-on-each-server-the-relays-line-in-relays" title="Permanent link">&para;</a></h2>
@@ -2474,13 +2457,12 @@ relay's entries for each live group, as a device would
 <h2 id="8-devices">8. Devices<a class="headerlink" href="#8-devices" title="Permanent link">&para;</a></h2>
 <p><code>client-config</code> on each device's own server now prints a <code>r1 · reality</code>
 link for the device, and the Xray config falls back to the relays when the
-server itself is out of reach. Under <code>own-site</code>, a <code>r1 · xhttp</code> link joins
-it: XHTTP over TLS behind the relay's site, for networks that block REALITY
+server itself is out of reach. A <code>r1 · xhttp</code> link joins it: XHTTP over TLS behind the relay's site, for networks that block REALITY
 over raw TCP, the transport blocked most often since early 2026.
 Subscriptions pick the links up by themselves; otherwise resend them. Do it
 now, while devices can still reach the server.</p>
-<p>With subscriptions on and a relay under <code>own-site</code>, each device also gets
-its subscription through the relay, under its server's
+<p>With subscriptions on, each device also gets its subscription through the
+relay, under its server's
 (<code>client-config -- phone</code>):</p>
 <div class="highlight"><pre><span></span><code>https://a.example.com/&lt;token&gt;
 through the relay relay.example.net: https://relay.example.net/&lt;token&gt;

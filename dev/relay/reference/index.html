@@ -1595,6 +1595,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#profiles" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2160,6 +2171,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#profiles" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2292,19 +2314,14 @@
 </thead>
 <tbody>
 <tr>
-<td><code>site</code></td>
-<td><code>none</code></td>
-<td>without the <code>own-site</code> profile, a site next to the relay, in its own network, on TLS 1.3 and HTTP/2: devices send its name, and probes get its handshake</td>
-</tr>
-<tr>
 <td><code>cover</code></td>
 <td><code>pages</code></td>
-<td>with <code>own-site</code>, what the site serves past your own files in <code>/srv/dotdash-relay</code>: <code>pages</code>, the bundled page, or your <a href="../../server/cover-site/#an-app-instead-of-pages">app</a>'s URL, such as <code>http://cover-app:8080</code> on the network <code>dotdash-relay_edge</code> or <code>http://host.docker.internal:8080</code></td>
+<td>what the site serves past your own files in <code>/srv/dotdash-relay</code>: <code>pages</code>, the bundled page, or your <a href="../../server/cover-site/#an-app-instead-of-pages">app</a>'s URL, such as <code>http://cover-app:8080</code> on the network <code>dotdash-relay_edge</code> or <code>http://host.docker.internal:8080</code></td>
 </tr>
 <tr>
 <td><code>tunnel_host</code></td>
 <td><code>none</code></td>
-<td>with <code>own-site</code>, one host a cover app may call through the tunnel at <code>http://caddy:8090</code>, with no TLS: Caddy sends it on as HTTPS inside the link to <code>tunnel_group</code>'s servers, or through the relays in <code>via</code>, so this machine shows one TLS client, Xray's (<a href="../../server/cover-site/#an-app-installed-with-morzer">cover site</a>)</td>
+<td>one host a cover app may call through the tunnel at <code>http://caddy:8090</code>, with no TLS: Caddy sends it on as HTTPS inside the link to <code>tunnel_group</code>'s servers, or through the relays in <code>via</code>, so this machine shows one TLS client, Xray's (<a href="../../server/cover-site/#an-app-installed-with-morzer">cover site</a>)</td>
 </tr>
 <tr>
 <td><code>tunnel_group</code></td>
@@ -2314,17 +2331,17 @@
 <tr>
 <td><code>cert_issuer</code></td>
 <td><code>acme</code></td>
-<td>with <code>own-site</code>, <code>acme</code> (Let's Encrypt, over port 80), <code>acme-dns</code> (a <a href="../../server/certificates/">wildcard</a> over a DNS-01 check handed to acme-dns, the <code>acme_dns</code> secret) or <code>internal</code> (Caddy's own CA, for a machine the internet can't reach)</td>
+<td>where the site's certificate comes from: <code>acme</code> (Let's Encrypt, over port 80), <code>acme-dns</code> (a <a href="../../server/certificates/">wildcard</a> over a DNS-01 check handed to acme-dns, the <code>acme_dns</code> secret) or <code>internal</code> (Caddy's own CA, for a machine the internet can't reach)</td>
 </tr>
 <tr>
 <td><code>entry_host</code></td>
 <td><code>none</code></td>
-<td>the address devices reach the relay at, its IP without a domain, for <code>relay-entry</code> with no address and for <code>facts</code>; <code>none</code> under <code>own-site</code> is the relay's domain</td>
+<td>the address devices reach the relay at, such as its IP, for <code>relay-entry</code> with no address and for <code>facts</code>; <code>none</code> is the relay's domain</td>
 </tr>
 <tr>
 <td><code>cdn_hosts</code></td>
 <td><code>none</code></td>
-<td>with <code>own-site</code>, the names devices use for <a href="../../server/cdn/#in-front-of-a-relay">local CDNs</a> in front of the relay, comma-separated; <code>relay-entry</code> adds them to the relay's line. Caddy refuses to start on a word that is no host name, so <code>config apply</code> undoes it. A <a href="../../manager/#cdns">manager</a> running a relay of 0.28 or later sets it to the relay's HTTPS CDNs' hosts: <code>config set</code> then needs <code>--force</code></td>
+<td>the names devices use for <a href="../../server/cdn/#in-front-of-a-relay">local CDNs</a> in front of the relay, comma-separated; <code>relay-entry</code> adds them to the relay's line. Caddy refuses to start on a word that is no host name, so <code>config apply</code> undoes it. A <a href="../../manager/#cdns">manager</a> running a relay of 0.28 or later sets it to the relay's HTTPS CDNs' hosts: <code>config set</code> then needs <code>--force</code></td>
 </tr>
 <tr>
 <td><code>http_origin_port</code></td>
@@ -2364,7 +2381,7 @@
 <tr>
 <td><code>via_link</code></td>
 <td><code>reality</code></td>
-<td>how the relay reaches those in <code>via</code>: <code>reality</code>, REALITY with Vision, a connection for each device's; <code>xhttp</code>, XHTTP through each one's own site under its certificate, connections reused across devices, for which each line has to carry <code>xhttp=&lt;path&gt;</code>, as <code>relay-entry</code> prints it under <code>own-site</code></td>
+<td>how the relay reaches those in <code>via</code>: <code>reality</code>, REALITY with Vision, a connection for each device's; <code>xhttp</code>, XHTTP through each one's own site under its certificate, connections reused across devices, for which each line has to carry <code>xhttp=&lt;path&gt;</code>, as <code>relay-entry</code> prints it</td>
 </tr>
 <tr>
 <td><code>via_fingerprint</code></td>
@@ -2384,7 +2401,7 @@
 <tr>
 <td><code>network_mtu</code></td>
 <td>unset</td>
-<td>for an <a href="../operations/#an-uplink-below-1500">uplink below 1500</a>, its MTU, 1280 to 1500, such as <code>1450</code>: <code>dotdash-relay_default</code>, Xray's, and under <code>own-site</code> <code>dotdash-relay_edge</code> take it, so devices' TCP fits it; unset leaves Docker's default, 1500 (<code>0</code> is refused). A change re-creates Xray and Caddy, seconds down</td>
+<td>for an <a href="../operations/#an-uplink-below-1500">uplink below 1500</a>, its MTU, 1280 to 1500, such as <code>1450</code>: <code>dotdash-relay_default</code>, Xray's, and <code>dotdash-relay_edge</code>, Caddy's, take it, so devices' TCP fits it; unset leaves Docker's default, 1500 (<code>0</code> is refused). A change re-creates Xray and Caddy, seconds down</td>
 </tr>
 <tr>
 <td><code>log_level</code></td>
@@ -2409,7 +2426,7 @@
 <tr>
 <td><code>http_port</code></td>
 <td><code>80</code></td>
-<td>with <code>own-site</code>, host port for the site's plain HTTP, the ACME HTTP-01 check</td>
+<td>host port for the site's plain HTTP, the ACME HTTP-01 check</td>
 </tr>
 <tr>
 <td><code>listen</code></td>
@@ -2447,9 +2464,8 @@
 <p>The servers know the relay by its line in <code>relays</code>. After changing any of
 these, print it again with <code>relay-entry</code> and replace it on every server
 (under the <a href="../../manager/">manager</a>, its next round does that from the
-relay's facts): <code>entry_host</code> (or the address after <code>--</code>), <code>site</code>, the relay's
-domain under <code>own-site</code>, the <code>own-site</code>, <code>mkcp</code>, <code>hysteria2</code> and
-<code>http-origin</code> profiles, <code>kcp_port</code>, <code>kcp_header</code>, <code>kcp_open</code>,
+relay's facts): <code>entry_host</code> (or the address after <code>--</code>), the relay's
+domain, the <code>mkcp</code>, <code>hysteria2</code> and <code>http-origin</code> profiles, <code>kcp_port</code>, <code>kcp_header</code>, <code>kcp_open</code>,
 <code>hysteria2_port</code>, <code>hysteria2_cert</code>, <code>cdn_hosts</code>, <code>http_origin_host</code>, <code>cdn_only</code>, <code>name</code>, and a
 rotated <code>reality_key</code>, <code>reality_short_id</code>, <code>vless_seed</code>, <code>xhttp_path</code>,
 <code>cdn_xhttp_path</code>, <code>kcp_seed</code>, <code>nonce</code>, <code>hysteria2_key</code> or, under
@@ -2459,10 +2475,10 @@ rest change nothing on the servers: <code>http_origin_port</code> (the CDN needs
 the servers don't), <code>http_origin_from</code>, <code>cover</code>, <code>tunnel_host</code>,
 <code>tunnel_group</code>, <code>cert_issuer</code>, <code>https_port</code>, <code>http_port</code>, <code>listen</code>,
 <code>server_link</code>, <code>via</code> and the rest.</p>
-<h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
-<p><code>installation.profile=own-site</code>: the relay serves a site of its own under its
-domain (<code>--domain</code> at <code>init</code>, or <code>installation.domains</code>), and REALITY hands it
-every connection without the relay's keys. It publishes port 80 too, for the
+<h2 id="the-site">The site<a class="headerlink" href="#the-site" title="Permanent link">&para;</a></h2>
+<p>Every relay serves a site of its own under its domain (<code>--domain</code> at <code>init</code>,
+or <code>installation.domains</code>), which it requires, and REALITY hands it every
+connection without the relay's keys. It publishes port 80 too, for the
 certificate. The site also serves devices their subscriptions, fetched from
 each device's own servers through the relay's tunnel by the token's first
 12 hex characters, and XHTTP on the secret path
@@ -2472,7 +2488,7 @@ server gives each device a <code>r1 · cdn</code> link through each, by a secret
 of the CDNs' own (<code>cdn_xhttp_path</code>, generated too) that a CDN reading the
 requests never learns the other from
 (<a href="../../server/cdn/#in-front-of-a-relay">CDN in front of a relay</a>). See
-<a href="../install/#1-pick-the-site">Set up a relay</a>.</p>
+<a href="../install/#1-point-a-domain-at-it">Set up a relay</a>.</p>
 <p>REALITY hands the site each connection with the visitor's address (a PROXY
 header), so a cover app sees each visitor's own address in
 <code>X-Forwarded-For</code>, not Xray's, and its per-address limits work. Visitors
@@ -2481,13 +2497,18 @@ the port itself, as for IPv6 without its NAT or behind a web server of your
 own on this machine, every visitor shows as Docker's bridge address. A
 subscription token the servers don't have gets the site's own answer, as any
 other path does.</p>
-<p><code>installation.profile=own-site,hysteria2</code>: the relay serves
+<h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
+<p><code>installation.profile=own-site</code>: deprecated: accepted, does nothing, to be
+removed. Every relay has had its own site since 0.29, and a relay of 0.28
+that ran under <code>own-site</code> keeps the name in its profile through the update.
+Keep it there while you may still <a href="../operations/#roll-back-to-028">roll back</a>
+to 0.28, which needs it; drop it after that.</p>
+<p><code>installation.profile=hysteria2</code>: the relay serves
 <a href="../../server/hysteria2/">Hysteria2</a> on UDP <code>hysteria2_port</code> too, under its own
 site's certificate, and carries it on to the servers like REALITY. Each
 device's login is a password derived from its id under the relay's own
 <code>hysteria2_key</code>, so a login read here opens Hysteria2 on this relay alone,
-and no VLESS link. It needs <code>own-site</code>, whose certificate it serves: without
-it the profile is refused. <code>relay-entry</code> then ends the relay's line with
+and no VLESS link. <code>relay-entry</code> then ends the relay's line with
 <code>hy2=&lt;port&gt;,&lt;key&gt;</code>, from which the server gives each device a <code>r1 · hy2</code>
 link with its password here. The servers need 0.22 or later: an earlier one
 refuses the field, and the change with it; a line of an earlier relay,
@@ -2509,21 +2530,19 @@ certificate's SHA-256, which every server needs, as for any change of the
 line (the manager does it from the facts). Devices pin it from their next
 subscription; until then their Hysteria2 link through the relay fails, and
 Hiddify, which pins nothing there, loses it for good.</p>
-<p><code>installation.profile=own-site,http-origin</code>: the relay's Caddy also listens
+<p><code>installation.profile=http-origin</code>: the relay's Caddy also listens
 in plain HTTP on <code>http_origin_port</code>, a door for a
 <a href="../../server/cdn/#a-cdn-that-fetches-in-plain-http">CDN that fetches in plain HTTP</a>.
 It answers the addresses in <code>http_origin_from</code> alone, on the CDNs' path
 alone, which it passes on to Xray's XHTTP inbound; everyone else gets a 404.
-It needs <code>own-site</code>, whose Caddy is the door: without it the profile is
-refused. <code>relay-entry</code> then ends the relay's line with <code>cdnpath=&lt;path&gt;</code> and
+<code>relay-entry</code> then ends the relay's line with <code>cdnpath=&lt;path&gt;</code> and
 <code>origin=&lt;http_origin_host&gt;</code>, from which the server gives each device a
 <code>r1 · cdn</code> link through that name. Where the CDN gives several names,
 set them all, comma-separated: each gets a link of its own, <code>cdn 1</code>,
 <code>cdn 2</code> and on. A name the CDN gives with a path of its own takes it after
 the name, <code>&lt;name&gt;/&lt;path&gt;</code>, and its settings go in the server's <code>cdn_extra</code>
 (<a href="../../server/cdn/#a-cdn-that-fetches-in-plain-http">A CDN that fetches in plain HTTP</a>).</p>
-<p><code>installation.profile=mkcp</code> (with a site of its own: <code>own-site,mkcp</code>): the
-relay serves <a href="../../server/mkcp/">mKCP</a> on UDP <code>kcp_port</code> too, under its own
+<p><code>installation.profile=mkcp</code>: the relay serves <a href="../../server/mkcp/">mKCP</a> on UDP <code>kcp_port</code> too, under its own
 <code>kcp_seed</code>, and carries it on to the servers like REALITY. <code>relay-entry</code> then
 ends the relay's line with <code>kcp=&lt;port&gt;,&lt;header&gt;,&lt;seed&gt;</code>, from which the server
 gives each device a <code>r1 · kcp</code> link. Open the UDP port in the
@@ -2594,12 +2613,12 @@ give it.</p>
 <tr>
 <td><code>xhttp_path</code></td>
 <td>yes</td>
-<td>with <code>own-site</code>, the secret path the site routes to Xray's XHTTP inbound</td>
+<td>the secret path the site routes to Xray's XHTTP inbound</td>
 </tr>
 <tr>
 <td><code>cdn_xhttp_path</code></td>
 <td>yes</td>
-<td>with <code>own-site</code>, the secret path CDNs in front fetch XHTTP by, apart from <code>xhttp_path</code></td>
+<td>the secret path CDNs in front fetch XHTTP by, apart from <code>xhttp_path</code></td>
 </tr>
 <tr>
 <td><code>acme_dns</code></td>
@@ -2637,7 +2656,7 @@ names.</p>
 <tbody>
 <tr>
 <td><code>relay-entry --output -- &lt;address&gt;</code></td>
-<td>the relay's <code>relay/1</code> line for every server's <code>relays</code>, and how a canary checks the relay; with no address, at <code>entry_host</code></td>
+<td>the relay's <code>relay/1</code> line for every server's <code>relays</code>, and how a canary checks the relay; with no address, at <code>entry_host</code>, else at its domain</td>
 </tr>
 <tr>
 <td><code>servers --output</code></td>
@@ -2649,7 +2668,7 @@ names.</p>
 </tr>
 <tr>
 <td><code>facts --output</code></td>
-<td>the same line as JSON, with the relay's <code>name</code>, <code>nonce</code> and each group's state under <code>groups</code>, which the relay publishes to an authority it <a href="../../server/operations/#managed-from-elsewhere">follows</a>; under <code>own-site</code> also <code>cert_days</code>, the whole days left on the site's certificate, and <code>cdn_path</code>, the CDNs' path, before any CDN is set; under <code>http-origin</code> <code>door</code>, its port and whom it answers, <code>"any"</code> or a list of addresses, empty for none</td>
+<td>the same line as JSON, with the relay's <code>name</code>, <code>nonce</code> and each group's state under <code>groups</code>, which the relay publishes to an authority it <a href="../../server/operations/#managed-from-elsewhere">follows</a>; also <code>cert_days</code>, the whole days left on the site's certificate, and <code>cdn_path</code>, the CDNs' path, before any CDN is set; under <code>http-origin</code> <code>door</code>, its port and whom it answers, <code>"any"</code> or a list of addresses, empty for none</td>
 </tr>
 </tbody>
 </table>

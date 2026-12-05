@@ -2273,8 +2273,7 @@ on to its sites as before.</p>
 </code></pre></div>
 <p><code>entry_port=443</code> keeps devices', relays' and the canary's links on 443, the
 port they reach the web server on. A relay needs no <code>entry_port</code>: devices
-always dial a relay on 443. Set <code>listen</code> and <code>https_port</code>, and <code>http_port</code>
-under <code>own-site</code>.</p>
+always dial a relay on 443. Set <code>listen</code>, <code>https_port</code> and <code>http_port</code>.</p>
 <h2 id="the-web-server">The web server<a class="headerlink" href="#the-web-server" title="Permanent link">&para;</a></h2>
 <p>Caddy needs the <a href="https://github.com/mholt/caddy-l4">layer4</a> module, which
 upstream's builds leave out. The <code>caddy-l4</code> image of

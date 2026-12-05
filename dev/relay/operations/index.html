@@ -1573,10 +1573,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-site-of-its-own-later" class="md-nav__link">
+  <a href="#a-relay-on-a-borrowed-site" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A site of its own, later
+        A relay on a borrowed site
       </span>
     </span>
   </a>
@@ -1707,6 +1707,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roll-back-to-028" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Roll back to 0.28
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2275,10 +2292,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-site-of-its-own-later" class="md-nav__link">
+  <a href="#a-relay-on-a-borrowed-site" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A site of its own, later
+        A relay on a borrowed site
       </span>
     </span>
   </a>
@@ -2409,6 +2426,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roll-back-to-028" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Roll back to 0.28
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2547,19 +2581,21 @@ the old value before a change (<code>sudo morzer config get &lt;name&gt;</code>)
 set that value again. If the parameter goes into the relay's line
 (<a href="../reference/#what-changes-the-relays-line">which do</a>), run <code>relay-entry</code>
 and replace the line on every server too.</p>
-<h2 id="a-site-of-its-own-later">A site of its own, later<a class="headerlink" href="#a-site-of-its-own-later" title="Permanent link">&para;</a></h2>
-<p>A relay set up with a borrowed site moves to one of its own in place. Point a
-domain at it and open port 80, then:</p>
+<h2 id="a-relay-on-a-borrowed-site">A relay on a borrowed site<a class="headerlink" href="#a-relay-on-a-borrowed-site" title="Permanent link">&para;</a></h2>
+<p>Since 0.29 every relay has a domain of its own, and the borrowed site
+(<code>site</code>) is gone. A relay of 0.28 or before that borrows one refuses to
+update until it has a domain, and stays as it is. Before updating it, point a
+domain at it, open port 80 for its certificate, and give it the domain:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.domains<span class="o">=</span>relay.example.net
-sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>own-site
-sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span><span class="m">198</span>.51.100.7
+sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--stage<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--to<span class="w"> </span>&lt;version&gt;
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output
 </code></pre></div>
-<p>The site in the line changes and the line gains <code>xhttp=</code>, so replace the
-relay's line in every server's <code>relays</code>, and send devices their links again
-(subscriptions pick them up), with the subscription URL through the relay for
-those inside the restricted network.
-<code>sudo morzer config unset installation.profile</code> goes back to the borrowed
-site.</p>
+<p>The site in the line becomes the relay's domain, and the line gains
+<code>xhttp=</code>, so replace the relay's line in every server's <code>relays</code> (the
+<a href="../../manager/">manager</a> does it from the relay's facts), and send devices
+their links again (subscriptions pick them up), with the subscription URL
+through the relay for those inside the restricted network. Until they have
+them, their links through the relay send the old site's name and fail.</p>
 <h2 id="server-groups">Server groups<a class="headerlink" href="#server-groups" title="Permanent link">&para;</a></h2>
 <p><code>servers</code> holds one <code>server/1</code> line per group, each as one of the group's
 servers prints it with <code>relay-config -- &lt;relay&gt;</code>. To add a group: its
@@ -2620,8 +2656,8 @@ going down doesn't cut it off: <code>x via=y,z</code> in <code>relay_flags</code
   certificate, a few connections reused across all its devices, as a
   device's <code>xhttp</code> link to a relay. To whoever watches this relay, that is a
   machine fetching from a website, rather than as many connections as its
-  devices make. The other relay needs <code>own-site</code>, and its line then carries
-  <code>xhttp=&lt;path&gt;</code>, which this one needs.</li>
+  devices make. The other relay's line carries <code>xhttp=&lt;path&gt;</code>, which this one
+  needs; a relay before 0.29 on a borrowed site has none.</li>
 </ul>
 <p>On the <code>xhttp</code> leg, <code>via_fingerprint</code> sets the TLS client hello this relay
 shows the other one. The default, <code>chrome</code>, mimics that browser, as the leg
@@ -2684,8 +2720,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>backup<span class="w">
 <span class="w">  </span>--identity<span class="w"> </span>~/relay-recovery.key
 sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/relay:stable
 </code></pre></div>
-<p>Point the relay's domain at the new address, and open 443, and 80 under
-<code>own-site</code>. Shut the old machine down: two live relays with one installation
+<p>Point the relay's domain at the new address, and open 443 and 80. Shut the old machine down: two live relays with one installation
 id confuse each other's backups. The imported relay keeps its name and
 nonce, so its id on every server and its <code>servers</code> lines stay. A relay whose
 links name its IP needs a new line from <code>relay-entry</code> in every server's
@@ -2753,7 +2788,7 @@ group's state. Nothing is counted per device. The exporters run as 65532, so the
 writable by it:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>setfacl<span class="w"> </span>-m<span class="w"> </span>u:65532:rwx<span class="w"> </span>/var/lib/prometheus/node-exporter
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">metrics_textfile</span><span class="o">=</span>/var/lib/prometheus/node-exporter<span class="w">   </span><span class="c1"># its default</span>
-sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>metrics<span class="w">    </span><span class="c1"># beside own-site or mkcp if you run them</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>metrics<span class="w">    </span><span class="c1"># beside mkcp or hysteria2 if you run them</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2849,8 +2884,7 @@ where the relay's uplink carries less than 1500 and something drops
 arrives and their links hang. Check it as that page does, and set the MTU:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">network_mtu</span><span class="o">=</span><span class="m">1450</span>
 </code></pre></div>
-<p><code>dotdash-relay_default</code>, Xray's, and under <code>own-site</code> <code>dotdash-relay_edge</code>,
-Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
+<p><code>dotdash-relay_default</code>, Xray's, and <code>dotdash-relay_edge</code>, Caddy's, take it. A change re-creates them and Xray and Caddy, seconds down;
 while a container of another project is on one, such as a cover app,
 morzer refuses it before it touches anything: disconnect that container
 first, as that page shows. Host MSS clamping is the
@@ -2860,9 +2894,20 @@ alternative there too, and Hysteria2 and mKCP keep their floors.</p>
 morzer, then <code>sudo morzer update --stage &amp;&amp; sudo morzer update --to &lt;version&gt;</code>.
 A relay of 0.18 moves to the gateway after its servers, by hand:
 <a href="../gateway/#moving-from-018">Moving from 0.18</a>.
+A relay on a borrowed site needs a domain before it updates to 0.29:
+<a href="#a-relay-on-a-borrowed-site">A relay on a borrowed site</a>.
 Unattended updates follow
 <code>update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable</code>; see
 <a href="../../server/operations/#unattended-updates">Operations</a>.</p>
+<h3 id="roll-back-to-028">Roll back to 0.28<a class="headerlink" href="#roll-back-to-028" title="Permanent link">&para;</a></h3>
+<p>0.28 has a site only under the <code>own-site</code> profile. A relay that updated with
+<code>own-site</code> in its <code>installation.profile</code> goes back with <code>sudo morzer
+rollback</code> as it was. One without it, dropped since or never there, would come
+back with no site, which 0.28 refuses, so the rollback fails and leaves the
+relay as it is. Put the name back first, beside any other profile it runs:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>own-site,mkcp<span class="w">   </span><span class="c1"># own-site and what it runs</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>rollback
+</code></pre></div>
 
 
 

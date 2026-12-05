@@ -2503,7 +2503,7 @@ send those devices their links again.</p>
 <p>A CDN is refused subscriptions. A subscription read in the clear gives away
 every link, the device's keys and every relay and CDN name, so one request
 to the provider would list every way in. The server and
-<a href="../../relay/install/#8-devices">relays with their own site</a> answer a
+<a href="../../relay/install/#8-devices">relays</a> answer a
 subscription request a CDN passed on with the site, as any other path: its
 404, or your app's answer. They recognise
 one by the headers a CDN adds to say so (<code>X-Forwarded-For</code>, <code>Via</code>, <code>Forwarded</code>
@@ -2526,8 +2526,8 @@ front of this server and of its relays, and prints <code>refused</code> for each
 <code>SERVES SUBSCRIPTIONS</code> for one that got it. It knows the decoy by its
 contents, so an app behind the site that answers every path doesn't pass for
 it. Keep such a CDN's name away from
-devices' subscriptions: an own-site relay serves them inside the restricted
-network with nothing in between reading them.</p>
+devices' subscriptions: a relay serves them inside the restricted network
+with nothing in between reading them.</p>
 <p><code>cdn-check</code> also asks each name, a relay's <code>origin=</code> names included, on the
 path its links take, with no session, which Xray turns down with a 400 where
 the site answers a path that leads nowhere with its 404. So for each name it
@@ -2538,7 +2538,7 @@ reach its origin. It exits 1 if a CDN serves subscriptions or a path doesn't
 reach Xray. Run it on demand: it fetches through the upstreams, and a fetch
 of every CDN each hour would be a pattern of its own.</p>
 <h3 id="in-front-of-a-relay">In front of a relay<a class="headerlink" href="#in-front-of-a-relay" title="Permanent link">&para;</a></h3>
-<p>A CDN can front a <a href="../../relay/install/#1-pick-the-site">relay with a site of its own</a>
+<p>A CDN can front a <a href="../../relay/install/#1-point-a-domain-at-it">relay</a>
 instead of this server. The CDN's account then names the relay, which is
 cheap to replace, rather than this server and its upstream.</p>
 <ol>
@@ -2603,7 +2603,7 @@ through the relay.</p>
 <p>A network then needs one or two CDNs in all, not one per relay. Each CDN
 fronts one origin relay, with <code>cdn_only=true</code>, and the relays devices reach
 directly need no CDN. A CDN's origin is one host. If that relay is lost,
-point the CDN at another relay with a site of its own, and move <code>cdn_hosts</code>
+point the CDN at another relay, and move <code>cdn_hosts</code>
 and <code>cdn_only</code> to it. The name devices use stays the same.</p>
 <h4 id="a-cdn-that-fetches-in-plain-http">A CDN that fetches in plain HTTP<a class="headerlink" href="#a-cdn-that-fetches-in-plain-http" title="Permanent link">&para;</a></h4>
 <p>Some CDNs rented for restricted networks end TLS at their own edge and fetch
@@ -2615,7 +2615,7 @@ alone, on the CDNs' path alone, and passes nothing else.</p>
 <li>
 <p><strong>On the relay</strong>, turn the profile on and name the CDN's gateways, then
    print its line:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>own-site,http-origin<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>http-origin<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="nv">http_origin_from</span><span class="o">=</span><span class="m">198</span>.51.100.10,198.51.100.11
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>&lt;address&gt;
 </code></pre></div>
