@@ -34,6 +34,8 @@ type Props = {
     series?: (number | null)[]
     /** What the trend shows, for a screen reader. */
     seriesLabel?: string
+    /** The trend is a volume per step: bars, not a line. */
+    bars?: boolean
     /** The foot's left: the span, "24 h · p50". */
     foot?: ReactNode
     /** How many readings the trend holds, on the foot's right. */
@@ -65,6 +67,7 @@ export function MetricCard({
     deltaUnit,
     series,
     seriesLabel,
+    bars,
     foot,
     readings,
     tone,
@@ -128,6 +131,7 @@ export function MetricCard({
                         values={series}
                         tone={shade}
                         threshold={latency ? slow : undefined}
+                        bars={bars}
                         ariaLabel={seriesLabel ?? (typeof title === 'string' ? title : undefined)}
                     />
                     {marker && (

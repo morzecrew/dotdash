@@ -183,7 +183,9 @@ export function MetricDetailDialog({
               : counts
                 ? d.titles[family]
                 : t.charts[show][family === 'path' || family === 'upstream' || family === 'leg' ? family : 'path']
-    const by = canary && !own ? d.asReadBy(subject, canary) : subject
+    // Device counts and traffic, upstreams and legs are the machine's own: no canary reads them, so none to pick.
+    const mine = counts || family === 'upstream' || family === 'leg'
+    const by = canary && !own && !mine ? d.asReadBy(subject, canary) : subject
     const name = useLineName(!!cdn)
     const opened = name(id)
     return (
@@ -222,7 +224,7 @@ export function MetricDetailDialog({
                     onStat={setStat}
                     canary={canary}
                     all={cdn && en.cdns.page.allCanaries}
-                    watchers={watchers}
+                    watchers={mine ? [] : watchers}
                     onCanary={setCanary}
                 >
                     {latencyFamily && (
@@ -529,13 +531,22 @@ export function Plot({
     const most = Math.max(0, ...lines.flatMap((l) => l.values.filter((v): v is number => v != null)))
     const tick = percent ? 20 : niceMax([most / 5])
     const top = percent ? 100 : Math.max(1, Math.ceil(most / tick)) * tick
-    const x = (i: number) => (i / last) * W
+    // Traffic is bytes moved per step: a bar in the middle of each step's slot, the first and last whole. A level's
+    // points run edge to edge.
+    const bars = family === 'traffic'
+    const slots = Math.max(1, times.length)
+    const along = (k: number) => k / (bars ? slots : last)
+    const pos = (i: number) => along(bars ? i + 0.5 : i)
+    const x = (i: number) => pos(i) * W
     const y = (v: number) => H * (1 - v / top)
-    const pct = (i: number) => `${(i / last) * 100}%`
+    const pct = (i: number) => `${pos(i) * 100}%`
     const end = start + last * step
+    const timeAt = (s: number) => pos((s - start) / (step || 1))
+    const band = (W / slots) * 0.7
     const point = (e: PointerEvent<HTMLDivElement>) => {
         const box = e.currentTarget.getBoundingClientRect()
-        setAt(nearest(c, Math.round(((e.clientX - box.left) / (box.width || 1)) * last)))
+        const f = (e.clientX - box.left) / (box.width || 1)
+        setAt(nearest(c, bars ? Math.min(slots - 1, Math.max(0, Math.floor(f * slots))) : Math.round(f * last)))
     }
     const key = (e: KeyboardEvent) => {
         const move: Record<string, () => number | null> = {
@@ -563,7 +574,7 @@ export function Plot({
     }
     const yTicks = Array.from({length: Math.round(top / tick) + 1}, (_, k) => k * tick)
     const n = at == null ? 0 : Math.max(0, ...lines.map((l) => countAt(history, family, l.id, show, times[at] ?? 0)))
-    const frac = at == null ? 0 : at / last
+    const frac = at == null ? 0 : pos(at)
     return (
         <div
             className='md-chart'
@@ -595,7 +606,7 @@ export function Plot({
                     <span
                         key={a}
                         className='md-gap'
-                        style={{left: pct(a), width: `${((b - a) / last) * 100}%`}}
+                        style={{left: pct(a), width: `${along(b - a) * 100}%`}}
                         aria-hidden
                     />
                 ))}
@@ -643,7 +654,24 @@ export function Plot({
                             className='k-spark__mark'
                         />
                     )}
-                    {lines.length === 1 &&
+                    {bars &&
+                        lines.map((l, k) =>
+                            l.values.map((v, i) =>
+                                v == null || v <= 0 ? null : (
+                                    <rect
+                                        key={`${l.id}-${i}`}
+                                        x={x(i) - band / 2 + (k * band) / lines.length}
+                                        y={y(v)}
+                                        width={band / lines.length}
+                                        height={H - y(v)}
+                                        fill={colour(l.slot)}
+                                        className='md-bar'
+                                    />
+                                ),
+                            ),
+                        )}
+                    {!bars &&
+                        lines.length === 1 &&
                         lines[0]?.runs
                             .filter((r) => r.length > 1)
                             .map((r) => (
@@ -653,31 +681,32 @@ export function Plot({
                                     fill={`url(#${fade})`}
                                 />
                             ))}
-                    {lines.map((l) =>
-                        l.runs.map((r) =>
-                            r.length === 1 ? (
-                                <circle
-                                    key={`${l.id}-${r[0]?.[0]}`}
-                                    cx={x(r[0]?.[0] ?? 0)}
-                                    cy={y(r[0]?.[1] ?? 0)}
-                                    r={2.5}
-                                    fill={colour(l.slot)}
-                                />
-                            ) : (
-                                <path
-                                    key={`${l.id}-${r[0]?.[0]}`}
-                                    d={r.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ')}
-                                    stroke={colour(l.slot)}
-                                    className='md-line'
-                                />
+                    {!bars &&
+                        lines.map((l) =>
+                            l.runs.map((r) =>
+                                r.length === 1 ? (
+                                    <circle
+                                        key={`${l.id}-${r[0]?.[0]}`}
+                                        cx={x(r[0]?.[0] ?? 0)}
+                                        cy={y(r[0]?.[1] ?? 0)}
+                                        r={2.5}
+                                        fill={colour(l.slot)}
+                                    />
+                                ) : (
+                                    <path
+                                        key={`${l.id}-${r[0]?.[0]}`}
+                                        d={r.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ')}
+                                        stroke={colour(l.slot)}
+                                        className='md-line'
+                                    />
+                                ),
                             ),
-                        ),
-                    )}
+                        )}
                 </svg>
                 {rename?.at != null && rename.at >= start && rename.at <= end && (
                     <span
                         className='k-marker'
-                        style={{left: `${((rename.at - start) / (end - start || 1)) * 100}%`}}
+                        style={{left: `${timeAt(rename.at) * 100}%`}}
                     >
                         <span className='k-marker__label'>{t.renamedMark(rename.was, renamedTo)}</span>
                     </span>
@@ -748,7 +777,7 @@ export function Plot({
                 {ticks(start, end, span).map((tk) => (
                     <span
                         key={tk.at}
-                        style={{left: `${((tk.at - start) / (end - start || 1)) * 100}%`}}
+                        style={{left: `${timeAt(tk.at) * 100}%`}}
                     >
                         {tk.label}
                     </span>

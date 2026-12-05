@@ -41,6 +41,21 @@ export function sparkPaths(values: (number | null)[], threshold?: number) {
     return {line, area, dots, mark}
 }
 
+/**
+ * A volume per step as bars in the same box: each in the middle of its slot, 70 % of it wide, up from the baseline at
+ * 32 to the highest at 4. Zero, or nothing read, draws no bar.
+ */
+export function sparkBars(values: (number | null)[]) {
+    const hi = Math.max(0, ...values.filter((v): v is number => v != null))
+    const slot = W / Math.max(1, values.length)
+    const fix = (n: number) => Number(n.toFixed(2))
+    return values.flatMap((v, i) => {
+        if (v == null || v <= 0 || hi <= 0) return []
+        const h = (v / hi) * (H - TOP)
+        return [{x: fix(i * slot + slot * 0.15), y: fix(H - h), width: fix(slot * 0.7), height: fix(h)}]
+    })
+}
+
 type Props = {
     values: (number | null)[]
     tone?: 'warn' | 'bad'
@@ -48,6 +63,8 @@ type Props = {
     threshold?: number
     /** What the line says, for a screen reader: "Latency over 24 hours, 31 to 44 ms". Without, it is decoration. */
     ariaLabel?: string
+    /** A volume per step (bytes moved), as bars from zero, not a level's line. */
+    bars?: boolean
     className?: string
 }
 
@@ -55,16 +72,34 @@ type Props = {
  * A small trend, as wide as its box: a crisp line over an area that fades from the line's colour to nothing at the
  * baseline. Nothing known, nothing drawn.
  */
-export function Sparkline({values, tone, threshold, ariaLabel, className}: Props) {
+export function Sparkline({values, tone, threshold, ariaLabel, bars, className}: Props) {
     const fade = useId()
     if (!values.some((v) => v != null)) return null
+    const label = ariaLabel ? {role: 'img', 'aria-label': ariaLabel} : {'aria-hidden': true}
+    if (bars)
+        return (
+            <svg
+                viewBox={`0 0 ${W} ${H}`}
+                preserveAspectRatio='none'
+                className={cn('k-spark', tone && `k-spark--${tone}`, className)}
+                {...label}
+            >
+                {sparkBars(values).map((b) => (
+                    <rect
+                        key={b.x}
+                        className='k-spark__bar'
+                        {...b}
+                    />
+                ))}
+            </svg>
+        )
     const {line, area, dots, mark} = sparkPaths(values, threshold)
     return (
         <svg
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio='none'
             className={cn('k-spark', tone && `k-spark--${tone}`, className)}
-            {...(ariaLabel ? {role: 'img', 'aria-label': ariaLabel} : {'aria-hidden': true})}
+            {...label}
         >
             <defs>
                 <linearGradient

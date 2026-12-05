@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {formatDelta} from './MetricCard'
-import {sparkPaths} from './Sparkline'
+import {sparkBars, sparkPaths} from './Sparkline'
 
 describe('sparkPaths', () => {
     it('scales from the lowest value at y 28 to the highest at 4, the area down to the baseline', () => {
@@ -34,5 +34,15 @@ describe('formatDelta', () => {
         expect(formatDelta(-3.04, 'ms')).toBe('−3 ms')
         expect(formatDelta(0.02, '%')).toBe('±0 %')
         expect(formatDelta(1.5)).toBe('+1.5')
+    })
+})
+
+describe('sparkBars', () => {
+    it('stands each bar in the middle of its slot, from zero up to the highest, skipping zeros and gaps', () => {
+        const bars = sparkBars([10, null, 0, 20])
+        expect(bars).toEqual([
+            {x: 3.75, y: 18, width: 17.5, height: 14},
+            {x: 78.75, y: 4, width: 17.5, height: 28},
+        ])
     })
 })

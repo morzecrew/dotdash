@@ -397,6 +397,10 @@ tr:hover .mp-release .k-btn--link,
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
 }
+/* Traffic's bars: bytes moved per step */
+.md-bar {
+    opacity: 0.8;
+}
 .md-line {
     fill: none;
     stroke-width: 1.75;
