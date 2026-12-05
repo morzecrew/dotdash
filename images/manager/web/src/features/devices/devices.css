@@ -816,7 +816,10 @@
         color: var(--mz-danger-text);
     }
     .k-rollout__time {
-        width: 88px;
+        /* One width for every row, wide enough for "59 minutes ago" on one line: the
+           step texts beside it then line up, a waiting row's empty one included. */
+        width: 128px;
+        white-space: nowrap;
         justify-content: flex-end;
         font-size: 12px;
         color: var(--mz-text-muted);
