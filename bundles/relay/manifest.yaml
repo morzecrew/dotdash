@@ -282,13 +282,15 @@ images:
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # server groups (servers, a server/1 line per group, each with this relay's
-# id there), the relays it goes through (via), and how it reaches both.
-# The devices are no longer here: the relay fetches each group's list
-# through its own tunnel. Its own keys, name and nonce stay its own; its
-# facts carry the public halves. None of these reaches a command line or a
-# hook.
+# id there), the relays it goes through (via), how it reaches both, and its
+# name, which a rename in the manager sends with the servers' new id for it
+# (0.28); no service reads it, so nothing restarts, and the facts run after
+# the change carries it back. The devices are no longer here: the relay
+# fetches each group's list through its own tunnel. Its own keys and nonce
+# stay its own; its facts carry the public halves. None of these reaches a
+# command line or a hook.
 managed:
-  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group]
+  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name]
   secrets: [servers, via]
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.

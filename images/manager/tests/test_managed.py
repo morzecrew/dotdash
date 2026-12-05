@@ -32,6 +32,7 @@ name = "b"
 group = "b"
 [[relay]]
 name = "r1"
+link_name = "edge"
 standby = true
 [[relay]]
 name = "r2"
@@ -82,8 +83,10 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     for phase in "next", "done":
         st["rotation"] = {"phase": phase, "since": 0,
                           "second": {g: {k: st["keys"][g][k] for k in rotate.KEYS} for g in ("a", "b")}}
-        docs += [render(net, st, facts, burnt={"r3"}, off={"r1": {"xhttp"}}, split={"a", "r1"})[0], render(net, st, facts)[0],
-                 render(net, st, {})[0]]
+        # r1 renamed in its links: its name goes to it on a release that
+        # manages name (named), and on an older one, nothing it would refuse.
+        docs += [render(net, st, facts, burnt={"r3"}, off={"r1": {"xhttp"}}, split={"a", "r1"})[0],
+                 render(net, st, facts, named={"r1"})[0], render(net, st, {})[0]]
     sent = set()
     for rendered in docs:
         for name, doc in rendered.items():
@@ -98,6 +101,6 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     assert unmanaged == [], f"a machine refuses a document naming these, which its manifest's managed lacks: {unmanaged}"
     # And every name the gateway documents carry is exercised, so dropping one shows here.
     assert {n for k, _, n in sent if k == "relay"} == {"ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group",
-                                                      "servers", "via"}
+                                                      "servers", "via", "name"}
     assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh"} <= {
         n for k, _, n in sent if k == "server"}

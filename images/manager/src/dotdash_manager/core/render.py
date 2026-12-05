@@ -30,14 +30,17 @@ def relay_id(seed: str, name: str, nonce: str) -> str:
 HEAD = ("name", "nonce", "entry_host", "site", "public_key", "short_id", "encryption")
 
 
-def shown(net: Network, facts: dict) -> dict:
+def shown(net: Network, facts: dict, named: set[str] | frozenset[str] = frozenset()) -> dict:
     """facts, each relay's name as its link_name says where a rename set one,
     in its fields and its line: so its id and its name in the servers' lines
     change in the publish that sends it the name, not after its facts come
-    back with it, which would leave its devices with no way through until then."""
+    back with it, which would leave its devices with no way through until then.
+    Only for the relays in named, whose release takes name from a document
+    (0.28 and later): an older one refuses that document whole and keeps its
+    own name, so its servers have to keep it too."""
     out = dict(facts)
     for r in net.relay:
-        if r.link_name and (f := facts.get(r.name)) and "name" in f and f["name"] != r.link_name:
+        if r.name in named and r.link_name and (f := facts.get(r.name)) and "name" in f and f["name"] != r.link_name:
             out[r.name] = {**f, "name": r.link_name}
             if isinstance(f.get("line"), list) and len(f["line"]) > 1:
                 out[r.name]["line"] = [f["line"][0], r.link_name, *f["line"][2:]]
@@ -251,7 +254,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
            off: dict[str, set[str]] | None = None, stands: dict[str, str] | None = None,
            split: set[str] | frozenset[str] = frozenset(),
            failing: set[str] | frozenset[str] = frozenset(),
-           hidden: dict[str, list[str]] | None = None) -> tuple[dict, list[str]]:
+           hidden: dict[str, list[str]] | None = None,
+           named: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -270,8 +274,9 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     (state's split) and no longer, hello_split off; others none, as a server
     released before it refuses it. A relay in split, or whose roster says so,
     gets split in relay_flags. A relay's link_name stands in its facts' name
-    (shown)."""
-    facts = shown(net, facts)
+    (shown) and goes to it as name where it is in named, whose release takes
+    name (0.28 and later); an older one gets neither, and waiting says so."""
+    facts = shown(net, facts, named)
     ids = state["ids"]
     check_ids(ids)
     off = off or {}
@@ -388,6 +393,9 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         if r.name not in lines:
             continue
         f, servers, hold = facts[r.name], [], False
+        if r.link_name and r.name not in named and f["name"] != r.link_name:
+            waiting.append(f"{r.name}: its devices' links keep {f['name']}, as its release takes no name from the "
+                           f"manager (0.28 and later do): update it, or set name={r.link_name} on it")
         for g in net.groups_of(r):
             if ready[g]:
                 keys = state["keys"][g]
@@ -415,7 +423,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                            "via_fingerprint": r.via_fingerprint},
             "secrets": {"servers": "\n".join(servers)},
         }
-        if r.link_name:
+        if r.link_name and r.name in named:
             doc["parameters"]["name"] = r.link_name
         if r.via:
             doc["secrets"]["via"] = "\n".join(lines[v] for v in r.via)
