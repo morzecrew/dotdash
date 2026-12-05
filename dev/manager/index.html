@@ -3417,6 +3417,12 @@ still guards against a seized machine deleting its own.</p>
 manager and every machine, so a seized machine reaches every machine's
 backups there: scope it to <code>backups/</code> (list the target, read, write and
 delete under <code>backups/</code>), and turn on versioning or Object Lock there too.</p>
+<p>Each such secret, a credential document, the bot token, the sync hint's
+registration or a server's upstreams, is a row and never an open field:
+<strong>Change…</strong> and dropping the kept one from the row's menu, or <strong>Set…</strong>
+while none is, Not set beside it where the manager knows. On a page, Set… opens a dialog that saves
+it at once; inside a dialog, such as a machine's Settings or a ticket, it
+unfolds the field in place, and folding it back clears what was typed.</p>
 <h2 id="tickets">Tickets<a class="headerlink" href="#tickets" title="Permanent link">&para;</a></h2>
 <p>Every machine is taken over, installed or released by a one-time ticket,
 which the manager shows as a one-liner for your terminal. On a machine's page
@@ -3502,9 +3508,10 @@ is marked safe to roll back, and links its release notes:</p>
 <ul>
 <li><strong>Through its document</strong>, where the machine can take a named release
   (see <a href="#holding-a-release-or-naming-one">Holding a release, or naming one</a>):
-  its <strong>Release</strong> goes to the draft as <strong>Install 1.2.3, then stay on it</strong>,
-  Apply opens, and after Publish it backs itself up and installs it within
-  its sync interval, rolling back if that fails. No command to run.</li>
+  <strong>Add to draft</strong> sets its <strong>Release</strong> to <strong>Install 1.2.3, then stay on it</strong>
+  and leaves you on its page, and after Publish it backs itself up and
+  installs it within its sync interval, rolling back if that fails. No
+  command to run.</li>
 <li><strong>Through a command</strong> otherwise: a release that needs you first, which
   fails morzer's gate; a morzer before 0.21; a machine whose sync is off, or
   that refused the last release its document named (its
@@ -3528,7 +3535,8 @@ installs a release now rather than at the kind's hour:</p>
    not at its hour; whether the release can be rolled back; and that the
    kind, or the machines, then stay on it until set back to <strong>Nightly</strong>.</li>
 <li>It goes to the draft as <strong>Install 1.2.3, then stay</strong>, the kind's release
-   or each machine's own, and Apply opens with it. Publish sends it.</li>
+   or each machine's own, and the dialog closes where you were, its toast
+   saying so. Publish sends it.</li>
 </ol>
 <p>A release that needs you first stops at the confirm: it offers each
 machine's update ticket instead of the draft, as <strong>Update to …</strong> on its page
@@ -4004,8 +4012,10 @@ its CDNs, each opening its page.</p>
   <a href="../server/cdn/#a-cdn-that-fetches-in-plain-http">plain-HTTP door</a>, and a
   host may carry the path its shared name needs after it. That path is
   often a token: Apply, the deployments and the machines' pages never show
-  it, and a CDN's read says only that a host has one. A host given none
-  keeps the path the relay reports for it.</li>
+  it, and a CDN's read says only that a host has one. In the dialogs it is a
+  write-only row under the host's disclosure, <strong>Set…</strong> or <strong>Change…</strong>, and
+  dropping it there takes effect at Save. A host given none keeps the path
+  the relay reports for it.</li>
 <li><strong>Its name</strong>, optional and unique ignoring case: 1 to 32 letters, digits,
   spaces, dots, underscores and dashes. The manager shows it wherever it
   shows the host, which stays in the tooltip; one without a name goes by its
@@ -4131,11 +4141,13 @@ address, a domain, a key or an id. A CDN in front of a relay is "a CDN".</p>
    channel, then open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> in a
    browser and read <code>chat.id</code> (a group's or channel's starts with <code>-100</code>). A
    public channel may be given as <code>@name</code> instead.</li>
-<li>Paste both under Settings, Alerts, save, and press <strong>Send a test</strong>: the
-   chat gets a test message, or the card says why it didn't.</li>
+<li>Under Settings, Alerts, <strong>Set…</strong> the token, which saves from its own
+   dialog, then type the chat, save, and press <strong>Send a test</strong>: the chat gets
+   a test message, or the card says why it didn't.</li>
 </ol>
-<p>The token is write-only, as the mirror's credential: no read shows it again.
-Dropping it turns alerts off.</p>
+<p>The token is write-only, as the mirror's credential: no read shows it again,
+and its row offers only Change…, or Set… beside Not set. Dropping it, from
+the row's menu, turns alerts off.</p>
 <h2 id="backups-and-the-recovery-kit">Backups and the recovery kit<a class="headerlink" href="#backups-and-the-recovery-kit" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Snapshots</strong> of the sealed store are taken after every publish and daily,
@@ -4308,12 +4320,14 @@ signed in stays seen: the bucket's credential is one to rotate, and the
 authority's signing key, which every machine pins, one only a new authority
 replaces.</p>
 <h2 id="renaming-a-machine">Renaming a machine<a class="headerlink" href="#renaming-a-machine" title="Permanent link">&para;</a></h2>
-<p><strong>Rename…</strong>, in a machine's Actions (or R on its page), renames it in the
-manager at once, and nothing changes on the machine itself. Its dialog says
-as you type whether the name is free and well formed: lowercase letters,
-digits and dashes, up to 24 for a relay and 32 for the others. It isn't part of the draft, so Discard
-doesn't undo it: the <strong>Undo</strong> in its toast renames it back as it was, the name
-its devices see too.</p>
+<p><strong>Name</strong>, at the top of a machine's <strong>Settings</strong> (S on its page), renames it
+in the manager at once, and nothing changes on the machine itself. The field
+says as you type whether the name is free and well formed: lowercase letters,
+digits and dashes, up to 24 for a relay and 32 for the others. Save renames
+it first, then puts the dialog's other changes in the draft, as its foot
+says, and opens the machine's new page. The rename isn't part of the draft,
+so Discard doesn't undo it: the <strong>Undo</strong> in its toast renames it back as it
+was, the name its devices see too.</p>
 <ul>
 <li>It stays in the folder on the target it joined under, <code>backups/&lt;old name&gt;/</code>,
   which its settings, its backup targets and its own credential name. Its
