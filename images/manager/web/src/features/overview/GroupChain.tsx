@@ -118,9 +118,9 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                                     : broken.length
                                       ? t.failingFig(
                                             broken.map((p) => pathLabel(p, cdnNamer(machines))).join(', '),
-                                            link?.devices ?? 0,
+                                            group.devices.length,
                                         )
-                                      : t.relayFig(link?.devices ?? 0)
+                                      : t.relayFig(group.devices.length)
                             }
                             className=''
                             style={row}
