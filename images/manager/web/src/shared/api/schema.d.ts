@@ -3526,6 +3526,13 @@ export interface components {
                 [key: string]: string[];
             };
             /**
+             * Devices
+             * @default {}
+             */
+            devices?: {
+                [key: string]: number;
+            };
+            /**
              * Draft
              * @default false
              */

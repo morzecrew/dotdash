@@ -505,6 +505,9 @@ class Topology(BaseModel):
     # Each client machine by name, and the device whose subscription it follows.
     clients: dict[str, str]
     pools: dict[str, list[str]]
+    # Each group's devices, as the roster has them: a relay's list for a group
+    # (GroupLink.devices) counts its canaries and the relays through it too.
+    devices: dict[str, int] = {}
     # Drawn from the draft, as nothing is published yet: the machines taken
     # over or added, before the first Publish.
     draft: bool = False
@@ -573,7 +576,7 @@ def topology(net: Aggregate) -> Topology:
         relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands, o.hidden) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
-        pools=live.pools, draft=draft)
+        pools=live.pools, devices={g.name: len(g.devices) for g in live.group}, draft=draft)
 
 
 class AuthorityView(BaseModel):

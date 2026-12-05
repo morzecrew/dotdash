@@ -32,6 +32,7 @@ const topology: Topology = {
     canaries: {c1: ['r2', 'a1']},
     clients: {},
     pools: {},
+    devices: {a: 2, b: 0},
 }
 
 describe('buildGraph', () => {
@@ -143,6 +144,29 @@ describe('the problems drawn', () => {
         expect(figureOf(node('relay:r3'), topology, machines)).toMatchObject({text: 'reality blocked', tone: 'warn'})
         expect(figureOf(node('server:a2'), topology, machines)).toMatchObject({tone: 'bad'})
         expect(figureOf(node('group:b'), topology, machines)?.tone).toBeUndefined()
+    })
+
+    it('counts a group’s devices as the roster has them, and shows a server’s fastest upstream once all are up', () => {
+        // r1 lists 3 for a, its canaries included: the roster's 2 are the group's.
+        expect(figureOf(node('group:a'), topology, machines)).toMatchObject({text: '2 devices'})
+        expect(figureOf(node('server:a1'), topology, machines)).toMatchObject({text: '40 ms', ms: 40})
+        const two = {
+            ...topology,
+            servers: [
+                {
+                    name: 'a1',
+                    group: 'a',
+                    facts: true,
+                    burnt: false,
+                    upstreams: {
+                        'upstream-0': {alive: true, delay_ms: 40},
+                        'upstream-1': {alive: false},
+                    },
+                },
+            ],
+        }
+        const a1 = buildGraph(two as Topology).nodes.find((n) => n.id === 'server:a1')
+        expect(a1 && figureOf(a1, two as Topology, machines)).toMatchObject({text: '1/2 up', tone: 'warn'})
     })
 })
 
