@@ -1,18 +1,20 @@
 import {cn} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
-import {Link, useNavigate} from '@tanstack/react-router'
+import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
 import {ChevronRight, Cloud, Plus} from 'lucide-react'
 import {useState} from 'react'
 
 import {machinesQuery, type Machine} from '@/features/machines/api'
-import {throughSteps} from '@/features/machines/history'
+import {halves, throughSteps} from '@/features/machines/history'
 import {MachineLink} from '@/features/machines/Overview'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {Card, CardHeader, Row, RowList} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {EmptyState} from '@/shared/ui/EmptyState'
+import {NoMatch, SearchField} from '@/shared/ui/Filters'
 import {PageHeader} from '@/shared/ui/PageHeader'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {Sparkline} from '@/shared/ui/Sparkline'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Hint, Tip} from '@/shared/ui/Tip'
@@ -23,9 +25,16 @@ import {cdnLabel, countParts, failing, lastReading, origins, pct, stateOf} from 
 
 const t = en.cdns
 const c = t.cols
+const m = en.machines
 
-/** A tooltip's name for a column: the term underlined, its meaning on hover and focus. */
-const head = (label: string, tip?: string) => (tip ? <Tip content={tip}>{label}</Tip> : label)
+/** The list's filters, in the URL, as the Machines page's: back from a CDN's page lands where it was. */
+export type CdnsSearch = {q?: string; attention?: true}
+
+export function readSearch(s: Record<string, unknown>): CdnsSearch {
+    return {q: typeof s.q === 'string' && s.q ? s.q : undefined, attention: s.attention === true || undefined}
+}
+
+const route = getRouteApi('/_app/cdns/')
 
 export function CdnsPage() {
     const cdns = useSuspenseQuery(cdnsQuery).data
@@ -142,128 +151,191 @@ function Empty({machines, onAdd, unclaimed}: {machines: Machine[]; onAdd: (s: Ad
     )
 }
 
+/**
+ * Every CDN in a table, behind the Machines page's toolbar: Needs you (attention: down, off, below its line, or not
+ * checked for what the operator can fix), and a filter by name or any host.
+ */
 function CdnTable({cdns, machines}: {cdns: Cdn[]; machines: Machine[]}) {
+    const search = route.useSearch()
+    const navigate = route.useNavigate()
+    const set = (change: Partial<CdnsSearch>) =>
+        void navigate({search: (s) => ({...s, ...change}), replace: true, resetScroll: false})
     const go = useNavigate()
     const line = cdns[0]?.line ?? 80
-    const only = new Set(machines.filter((m) => m.relay?.cdn_only).map((m) => m.name))
+    const only = new Set(machines.filter((x) => x.relay?.cdn_only).map((x) => x.name))
+    const q = search.q?.toLowerCase()
+    const shown = cdns.filter(
+        (cdn) =>
+            (!search.attention || cdn.attention) &&
+            (!q || [cdn.name ?? '', ...cdn.hosts.map((x) => x.host)].some((w) => w.toLowerCase().includes(q))),
+    )
+    const needYou = cdns.filter((cdn) => cdn.attention).length
     return (
-        <Card className='overflow-x-auto'>
-            <table className='mp-table mp-table--top'>
-                <thead>
-                    <tr>
-                        <th scope='col'>{head(c.name, t.tips.name)}</th>
-                        <th
-                            scope='col'
-                            className='is-left'
-                        >
-                            {c.kind}
-                        </th>
-                        <th
-                            scope='col'
-                            className='is-left'
-                        >
-                            {c.of}
-                        </th>
-                        <th scope='col'>{c.hosts}</th>
-                        <th scope='col'>{head(c.through, t.tips.through(line))}</th>
-                        <th
-                            scope='col'
-                            className='is-left'
-                        >
-                            {head(c.reading, t.tips.reading)}
-                        </th>
-                        <th
-                            scope='col'
-                            className='is-left'
-                        >
-                            {head(c.pools, t.tips.pools)}
-                        </th>
-                        <th
-                            scope='col'
-                            aria-label={en.machines.open}
-                        />
-                    </tr>
-                </thead>
-                <tbody>
-                    {cdns.map((cdn) => {
-                        const read = lastReading(cdn.seen)
-                        return (
-                            <tr
-                                key={cdn.id}
-                                className='k-row--link'
-                                onClick={() => void go({to: '/cdns/$id', params: {id: cdn.id}})}
-                            >
-                                <td>
-                                    <CdnName cdn={cdn} />
-                                </td>
-                                <td className='is-left'>
-                                    <Tag tone='ghost'>{t.kinds[cdn.kind]}</Tag>
-                                </td>
-                                <td className='is-left'>
-                                    <span onClick={(e) => e.stopPropagation()}>
-                                        <MachineLink name={cdn.of} />
-                                    </span>
-                                    {only.has(cdn.of) && (
-                                        <span className='k-dim'>
-                                            {' '}
-                                            · <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
-                                        </span>
-                                    )}
-                                </td>
-                                <td>
-                                    {cdn.hosts.length ? (
-                                        <Tip content={cdn.hosts.map((h) => h.host).join(', ')}>{cdn.hosts.length}</Tip>
-                                    ) : (
-                                        <span className='k-muted'>{t.noHosts}</span>
-                                    )}
-                                </td>
-                                <td>
-                                    <Through cdn={cdn} />
-                                </td>
-                                <td className='is-left'>
-                                    {read ? (
-                                        <span className={read.bad ? 'k-status--bad' : 'k-dim'}>{read.text}</span>
-                                    ) : (
-                                        <span className='k-muted'>{en.common.none}</span>
-                                    )}
-                                </td>
-                                <td className='is-left'>
-                                    {cdn.pools?.length ? (
-                                        <span className='k-dim'>{cdn.pools.join(', ')}</span>
-                                    ) : (
-                                        <Tip content={t.everyDevice}>
-                                            <span className='k-muted'>–</span>
-                                        </Tip>
-                                    )}
-                                </td>
-                                <td className='k-muted'>
-                                    <ChevronRight className='k-icon k-icon--sm' />
-                                </td>
-                            </tr>
-                        )
-                    })}
-                </tbody>
-            </table>
-        </Card>
+        <>
+            <div className='mp-toolbar mb-4'>
+                <SegmentedControl
+                    aria-label={m.state}
+                    value={search.attention ? 'attention' : 'any'}
+                    onChange={(s) => set({attention: s === 'attention' || undefined})}
+                    options={[
+                        {value: 'any', label: m.states.any},
+                        {value: 'attention', label: m.states.attention, count: needYou || undefined},
+                    ]}
+                />
+                <div className='mp-filters'>
+                    <SearchField
+                        label={t.search}
+                        value={search.q}
+                        onChange={(x) => set({q: x})}
+                        className='w-60'
+                    />
+                </div>
+            </div>
+            <Card className='overflow-x-auto'>
+                {shown.length ? (
+                    <CdnRows
+                        cdns={shown}
+                        line={line}
+                        only={only}
+                        onOpen={(id) => void go({to: '/cdns/$id', params: {id}})}
+                    />
+                ) : (
+                    <NoMatch
+                        title={t.noMatch}
+                        onClear={() => set({q: undefined, attention: undefined})}
+                    />
+                )}
+            </Card>
+        </>
     )
 }
 
-/** Its name with a cloud, or its domain with its hosts in the tip; a draft or paused one says so. */
-export function CdnName({cdn}: {cdn: Cdn}) {
-    const link = (
-        <Link
-            to='/cdns/$id'
-            params={{id: cdn.id}}
-            className={cn(!cdn.name && 'k-tip k-dim')}
-            onClick={(e) => e.stopPropagation()}
-        >
-            {cdnLabel(cdn)}
-        </Link>
+function CdnRows({
+    cdns,
+    line,
+    only,
+    onOpen,
+}: {
+    cdns: Cdn[]
+    line: number
+    only: Set<string>
+    onOpen: (id: string) => void
+}) {
+    return (
+        <table className='mp-table mp-table--top'>
+            <thead>
+                <tr>
+                    <th scope='col'>{c.name}</th>
+                    <th
+                        scope='col'
+                        className='is-left'
+                    >
+                        {c.kind}
+                    </th>
+                    <th
+                        scope='col'
+                        className='is-left'
+                    >
+                        {c.of}
+                    </th>
+                    <th scope='col'>{c.hosts}</th>
+                    <th scope='col'>
+                        <Tip content={t.tips.through(line)}>{c.through}</Tip>
+                    </th>
+                    <th
+                        scope='col'
+                        className='is-left'
+                    >
+                        {c.reading}
+                    </th>
+                    <th
+                        scope='col'
+                        className='is-left'
+                    >
+                        <Tip content={t.tips.pools}>{c.pools}</Tip>
+                    </th>
+                    <th
+                        scope='col'
+                        aria-label={en.machines.open}
+                    />
+                </tr>
+            </thead>
+            <tbody>
+                {cdns.map((cdn) => {
+                    const read = lastReading(cdn.seen)
+                    return (
+                        <tr
+                            key={cdn.id}
+                            className='k-row--link'
+                            onClick={() => onOpen(cdn.id)}
+                        >
+                            <td>
+                                <CdnName cdn={cdn} />
+                            </td>
+                            <td className='is-left'>
+                                <Tag tone='ghost'>{t.kinds[cdn.kind]}</Tag>
+                            </td>
+                            <td className='is-left'>
+                                <span onClick={(e) => e.stopPropagation()}>
+                                    <MachineLink name={cdn.of} />
+                                </span>
+                                {only.has(cdn.of) && (
+                                    <span className='k-dim'>
+                                        {' '}
+                                        · <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
+                                    </span>
+                                )}
+                            </td>
+                            <td>
+                                {cdn.hosts.length ? (
+                                    <Tip content={cdn.hosts.map((h) => h.host).join(', ')}>{cdn.hosts.length}</Tip>
+                                ) : (
+                                    <span className='k-muted'>{t.noHosts}</span>
+                                )}
+                            </td>
+                            <td>
+                                <Through cdn={cdn} />
+                            </td>
+                            <td className='is-left'>
+                                {read ? (
+                                    <span className={read.bad ? 'k-status--bad' : 'k-dim'}>{read.text}</span>
+                                ) : (
+                                    <span className='k-muted'>{en.common.none}</span>
+                                )}
+                            </td>
+                            <td className='is-left'>
+                                {cdn.pools?.length ? (
+                                    <span className='k-dim'>{cdn.pools.join(', ')}</span>
+                                ) : (
+                                    <Tip content={t.everyDevice}>
+                                        <span className='k-muted'>–</span>
+                                    </Tip>
+                                )}
+                            </td>
+                            <td className='k-muted'>
+                                <ChevronRight className='k-icon k-icon--sm' />
+                            </td>
+                        </tr>
+                    )
+                })}
+            </tbody>
+        </table>
     )
+}
+
+/** Its name with a cloud, else its domain, dimmed; a draft one says so. */
+function CdnName({cdn}: {cdn: Cdn}) {
     return (
         <span className='mp-name'>
             <Cloud className='k-icon' />
-            {cdn.name ? link : <Hint content={cdn.hosts.map((h) => h.host).join(', ') || t.noHosts}>{link}</Hint>}
+            <Link
+                to='/cdns/$id'
+                params={{id: cdn.id}}
+                className={cn(!cdn.name && 'k-dim')}
+                onClick={(e) => e.stopPropagation()}
+            >
+                {cdnLabel(cdn)}
+            </Link>
             {!cdn.live && <Tag tone='draft'>{t.draft}</Tag>}
         </span>
     )
@@ -296,7 +368,7 @@ function Through({cdn}: {cdn: Cdn}) {
         <span className='cd-through'>
             {h && (
                 <Sparkline
-                    values={throughSteps(h)}
+                    values={throughSteps(halves(h, 'day').current)}
                     tone={bad ? 'bad' : undefined}
                     threshold={cdn.line}
                 />
