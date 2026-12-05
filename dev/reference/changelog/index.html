@@ -5316,6 +5316,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A host taken out of a door CDN stayed on its relay, so devices kept an unnamed link through it. On relays of 0.29 and later the manager sets <code>http_origin_host</code> from their door CDNs, and <code>cdn_only</code> from their settings, so a removed host leaves at once.</p>
+</li>
+<li>
+<p>A machine's History has no card for a CDN host it no longer carries, and taking a relay over makes each of its door hosts an unnamed door CDN.</p>
+</li>
+<li>
 <p>A machine's History after more than a week off charts its readings since at the step asked, where it fell back to whole hours.</p>
 </li>
 <li>

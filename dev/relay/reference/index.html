@@ -2356,12 +2356,12 @@
 <tr>
 <td><code>http_origin_host</code></td>
 <td><code>none</code></td>
-<td>with <code>http-origin</code>, the names devices reach that CDN at, comma-separated, each <code>&lt;name&gt;/&lt;path&gt;</code> where the CDN gives a path of its own; <code>relay-entry</code> adds it to the relay's line as <code>origin=</code>, and prints the <code>xhttpSettings</code> to give the CDN</td>
+<td>with <code>http-origin</code>, the names devices reach that CDN at, comma-separated, each <code>&lt;name&gt;/&lt;path&gt;</code> where the CDN gives a path of its own; <code>relay-entry</code> adds it to the relay's line as <code>origin=</code>, and prints the <code>xhttpSettings</code> to give the CDN. A <a href="../../manager/#cdns">manager</a> running a relay of 0.29 or later sets it from its door CDNs' hosts</td>
 </tr>
 <tr>
 <td><code>cdn_only</code></td>
 <td><code>false</code></td>
-<td><code>true</code>: devices get the relay's CDN links alone, none to its own address, so it stays the <a href="../../server/cdn/#the-cdns-origin-only">CDNs' origin</a>; <code>relay-entry</code> ends the line with <code>cdn-only</code>, and refuses it without <code>cdn_hosts</code></td>
+<td><code>true</code>: devices get the relay's CDN links alone, none to its own address, so it stays the <a href="../../server/cdn/#the-cdns-origin-only">CDNs' origin</a>; <code>relay-entry</code> ends the line with <code>cdn-only</code>, and refuses it without <code>cdn_hosts</code>. A manager running a relay of 0.29 or later sets it as the relay's settings there say</td>
 </tr>
 <tr>
 <td><code>name</code></td>
