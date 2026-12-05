@@ -175,18 +175,30 @@ async def get_history(
     group alone, given group, and as one canary read them, given canary;
     with what was kept under its former names, and a canary's. Past the raw
     week, steps are an hour at least."""
+    net = network_of(request)
+    got = await history(request, views.history_name(machine, group, canary, former(net)), span, step)
+    return got.model_copy(update={"renames": views.renames(net.observed.former, net.observed.former_at).get(machine, [])})
+
+
+def former(net: Aggregate) -> dict[str, str]:
+    """Observed.former, but the names a machine has now."""
+    # ponytail: a former name another machine took since (any but the first, its folder's, which stays taken)
+    # reads as that one's, with the points from before the rename; series keyed by installation id would tell
+    # them apart, at the cost of a history start-over.
+    taken = {m.name for m in net.machines()}
+    return {old: now for old, now in net.observed.former.items() if old not in taken}
+
+
+async def history(request: Request, name: Callable[[str], str | None], span: int, step: int | None) -> views.HistoryView:
+    """The series name gives the history's keys over the last span seconds,
+    by step (by default the least of STEPS that keeps HISTORY_POINTS); past
+    the raw week, steps are an hour at least."""
     least = HOUR if span > RAW else 60
     step = step or next(s for s in STEPS if s >= least and span <= s * HISTORY_POINTS)
     if step < least or span > step * HISTORY_POINTS:
         raise exc.validation(f"A step of {step} s over {span} s: at least {least} s, and {HISTORY_POINTS} steps at most",
                              code="manager.invalid")
-    # ponytail: a former name another machine took since (any but the first, its folder's, which stays taken)
-    # reads as that one's, with the points from before the rename; series keyed by installation id would tell
-    # them apart, at the cost of a history start-over.
-    net = network_of(request)
-    taken = {m.name for m in net.machines()}
-    former = {old: now for old, now in net.observed.former.items() if old not in taken}
-    end, name = int(time.time()), views.history_name(machine, group, canary, former)
+    end = int(time.time())
     start = (end - span) // step * step
     try:
         got = await request.app.state.vault.history.series(name, start, end, step)
@@ -200,7 +212,6 @@ async def get_history(
         start = (end - span) // step * step
         got = await request.app.state.vault.history.series(name, start, end, step)
     return views.HistoryView(start=start, end=end, step=step,
-                             renames=views.renames(net.observed.former, net.observed.former_at).get(machine, []),
                              series={n: [views.HistoryPoint(**b._asdict()) for b in bs] for n, bs in got.items()})
 
 

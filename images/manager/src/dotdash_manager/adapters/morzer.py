@@ -16,7 +16,7 @@ import subprocess
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from forze.base.exceptions import exc
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -78,6 +78,13 @@ class Hysteria2(Facts):
 
 class OwnSite(Facts):
     xhttp_path: Word
+
+
+class Door(Facts):
+    """A relay's http-origin door (0.28 and later, while the profile is on):
+    its port, and the addresses it lets in (http_origin_from), or any."""
+    port: Port
+    from_: Annotated[list[Word] | Literal["any"] | None, Field(alias="from")] = None
 
 
 class GroupState(Facts):
@@ -148,6 +155,8 @@ class ServerFacts(TargetFacts):
     kcp: Kcp | None = None
     hysteria2_port: Port | None = None
     hysteria2_pin: Hex64 | None = None
+    # Its CDNs' XHTTP path (0.28 and later), which canaries check them on.
+    cdn_path: Word | None = None
     exit: Exit | None = None
     # Each upstreams line by the tag the gate gives it, its group's name and
     # its place (upstream-0, upstream-b1): never its address.
@@ -167,6 +176,7 @@ class RelayFacts(TargetFacts):
     cdn_path: Word | None = None
     origin_host: Word | None = None
     cdn_only: bool | None = None
+    door: Door | None = None
     # A relay of the release with server groups carries both: its relay/1
     # line's head, which each server derives its id from. One before it, neither.
     name: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,24}$")] | None = None

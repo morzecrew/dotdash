@@ -2,7 +2,6 @@ import {Checkbox, Field, InfoTip, Input, Label, Switch} from '@morze/ui'
 import {useId, useState, type ReactNode} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
-import {cdnDomain} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 
 import type {Settings} from './api'
@@ -22,12 +21,12 @@ export const blank = (kind: Kind, watches?: string): Settings =>
  * The names a machine's settings can point at: the draft's groups, relays, what a canary may watch and its pools; and
  * the hosts of the CDNs in front of the relay edited, as its facts name them.
  */
-export type Choices = {groups: string[]; relays: string[]; watchable: string[]; pools: string[]; fronts: string[]}
+export type Choices = {groups: string[]; relays: string[]; watchable: string[]; pools: string[]}
 
 /** A tab of the settings dialog. */
 export type Part = 'general' | 'links' | 'release' | 'credential'
 
-const LINKS = ['server_link', 'off', 'cdn_names', 'via', 'via_link', 'via_fingerprint']
+const LINKS = ['server_link', 'off', 'via', 'via_link', 'via_fingerprint']
 /** The tab a setting is under. */
 export const partOf = (key: string): Part => (key === 'release' ? 'release' : LINKS.includes(key) ? 'links' : 'general')
 
@@ -325,65 +324,6 @@ function Where({value, onChange}: {value: Place; onChange: (v: Place) => void}) 
     )
 }
 
-/** A name for each CDN in front of a relay, by its host; unnamed, its domain, the field's placeholder. */
-function CdnNames({
-    hosts,
-    value,
-    onChange,
-}: {
-    hosts: string[]
-    value: Record<string, string>
-    onChange: (v: Record<string, string>) => void
-}) {
-    const id = useId()
-    if (!hosts.length) return null
-    return (
-        <div
-            role='group'
-            aria-labelledby={`${id}-label`}
-            className='flex flex-col gap-2'
-        >
-            <span className='flex items-center gap-1.5'>
-                <span
-                    id={`${id}-label`}
-                    className='text-sm font-medium'
-                >
-                    {f.cdnNames}
-                </span>
-                <InfoTip
-                    size='sm'
-                    about={f.cdnNames}
-                >
-                    {f.cdnNamesHint}
-                </InfoTip>
-            </span>
-            {hosts.map((h, i) => (
-                <Field key={h}>
-                    <Label
-                        htmlFor={`${id}-${i}`}
-                        className='font-mono text-xs break-all'
-                    >
-                        {h}
-                    </Label>
-                    <Input
-                        id={`${id}-${i}`}
-                        value={value[h] ?? ''}
-                        placeholder={cdnDomain(h)}
-                        maxLength={32}
-                        onChange={(e) =>
-                            onChange(
-                                Object.fromEntries(
-                                    Object.entries({...value, [h]: e.target.value}).filter(([, n]) => n.trim()),
-                                ),
-                            )
-                        }
-                    />
-                </Field>
-            ))}
-        </div>
-    )
-}
-
 function Fields({children}: {children: ReactNode}) {
     return <div className='flex flex-col gap-4'>{children}</div>
 }
@@ -404,12 +344,6 @@ function ServerFields({value, onChange, choices, staged, part}: {value: Server} 
                         options={choices.groups}
                         empty={f.groupAuto}
                         onChange={(group) => set({group})}
-                    />
-                    <ListInput
-                        label={f.cdnHosts}
-                        hint={f.listHint}
-                        value={value.cdn_hosts ?? []}
-                        onChange={(cdn_hosts) => set({cdn_hosts})}
                     />
                     <Where
                         value={value}
@@ -511,11 +445,6 @@ function RelayFields({value, onChange, choices, staged, part}: {value: Relay} & 
                         hint={f.offHint}
                         value={value.off ?? []}
                         onChange={(off) => set({off})}
-                    />
-                    <CdnNames
-                        hosts={choices.fronts}
-                        value={value.cdn_names ?? {}}
-                        onChange={(cdn_names) => set({cdn_names})}
                     />
                     <Ticks
                         label={f.via}

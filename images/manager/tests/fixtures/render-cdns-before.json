@@ -1,0 +1,75 @@
+{
+ "a1": {
+  "parameters": {
+   "cdn_extra": "c.example.net {\"uplinkHTTPMethod\": \"GET\"}\nu.example.net {\"a\": 1}",
+   "cdn_hosts": "s.example.net,s2.example.net",
+   "name": "a",
+   "pools": "p laptop c.example.net u.example.net s.example.net",
+   "relay_flags": "r1 off=cdn:c.example.net,cdn:u.example.net,mkcp",
+   "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x cdn=c.example.net,u.example.net,shared.example.net cdnpath=cp1 origin=o.example.net/e/tok/s/\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E cdn=w.example.net,shared.example.net cdnpath=cp2",
+   "servers": "self",
+   "subscription": "true"
+  },
+  "secrets": {
+   "hysteria2_key": "01324f5cde3499ee1783310e30b2710f1743b4616d497e7cf7bea57e02ea52ef",
+   "hysteria2_seed": "e781daaeb174e81e0c52aa8225875d929ac62311edfe6340e7413dc92d4a86b6",
+   "kcp_seed": "b075b18d6e273c802744f832e3f4cb80",
+   "reality_key": "AEs3LLVHSU2y9i1LKGAjKXgfKzWOXbsUpirX5XZ7O0o",
+   "reality_short_id": "3230eedee1463994",
+   "relay_seed": "687bd6a917d4d11e317ee3d447c0b897d3169f06caa59d13658c98fda5bd9657",
+   "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x cdn=c.example.net,u.example.net,shared.example.net cdnpath=cp1 origin=o.example.net/e/tok/s/\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E cdn=w.example.net,shared.example.net cdnpath=cp2",
+   "subscription_key": "2f2fc7f2e9ce13b09b84f63d54d0b4a59f4dbd46aea41da67023817e2d0c5e59",
+   "vless_clients": "00000001-0000-4000-8000-000000000001 phone\n00000002-0000-4000-8000-000000000002 laptop\n00000004-0000-4000-8000-000000000004 canary-c1\n00000007-0000-4000-8000-000000000007 canary-c2",
+   "vless_seed": "774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8774183b41e2c10cfe57bace97f77e0e892755a8baf938a8b38820048fe62c7c8",
+   "xhttp_path": "71a3894cb6036aa2db255dea8758ab61"
+  }
+ },
+ "c1": {
+  "secrets": {
+   "targets": "canary/1 r1@a r1.example.net 203.0.113.5 443 P S E 00000004-0000-4000-8000-000000000004 xhttp=x cdn=shared.example.net door=o.example.net/e/tok/s cdnpath=cp1"
+  }
+ },
+ "c2": {
+  "secrets": {
+   "targets": "canary/1 a1@a a1.example.net a1.example.net 443 4XSZni0UDBFkwSiWfSmD1bswn3iMYPg2qq8--RSpj1o 3230eedee1463994 enc-a 00000007-0000-4000-8000-000000000007 xhttp=71a3894cb6036aa2db255dea8758ab61"
+  }
+ },
+ "r1": {
+  "parameters": {
+   "ipv6": "allow",
+   "server_link": "xhttp-reality",
+   "via_fingerprint": "chrome",
+   "via_link": "reality"
+  },
+  "secrets": {
+   "servers": "server/1 a a1.example.net 443 4XSZni0UDBFkwSiWfSmD1bswn3iMYPg2qq8--RSpj1o 3230eedee1463994 enc-a a1d110a6-7921-42ae-8cd1-99a6d0fc020e"
+  },
+  "unset": {
+   "parameters": [
+    "tunnel_group"
+   ],
+   "secrets": [
+    "via"
+   ]
+  }
+ },
+ "r2": {
+  "parameters": {
+   "ipv6": "allow",
+   "server_link": "xhttp-reality",
+   "via_fingerprint": "chrome",
+   "via_link": "reality"
+  },
+  "secrets": {
+   "servers": "server/1 a a1.example.net 443 4XSZni0UDBFkwSiWfSmD1bswn3iMYPg2qq8--RSpj1o 3230eedee1463994 enc-a 09c6a113-28a8-4d10-a50e-2cb180cdef76"
+  },
+  "unset": {
+   "parameters": [
+    "tunnel_group"
+   ],
+   "secrets": [
+    "via"
+   ]
+  }
+ }
+}

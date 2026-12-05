@@ -142,6 +142,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
     from dotdash_manager.core.roster import loads
 
     roster = ROSTER.replace('key = "RWa"\n', 'key = "RWa"\ncredentials = "kind: s3\\nsecret: own-a\\n"\n')
+    # A door CDN of r1, its gateway path its own: written, never read back.
+    roster += '[cdns.cdn_0000000d]\nkind = "door"\nof = "r1"\nhosts = [{ host = "o.example.net", path = "e/own-tok/s/" }]\n'
     live = Copy(roster=loads(roster))
     facts = {**FACTS, "r1": {**FACTS["r1"], "facts": {**FACTS["r1"]["facts"], "hysteria2": {"port": 443, "key": "f" * 64}}}}
     net = Aggregate(authority=Authority(target="file:///t", credentials="secret: manager-cred", key="RWRTsecretkey",
@@ -165,7 +167,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
                "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "held-host", "held-key", "held-id", "T" * 35,
-               "secretpath", "o.example.net/e/tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
+               "secretpath", "o.example.net/e/tok", "e/tok/s", "own-tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
     with started(tmp_path) as c:
@@ -177,11 +179,14 @@ def test_no_read_route_returns_a_secret(tmp_path):
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
                               "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history",
                               "/api/checks", "/api/deployments", "/api/diagnostics", "/api/history/fleet",
-                              "/api/activity"}, \
+                              "/api/activity", "/api/cdns", "/api/cdns/unclaimed"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
-                                                     *(f"/api/history?machine={m.name}" for m in live.roster.machines)))
+                                                     *(f"/api/history?machine={m.name}" for m in live.roster.machines),
+                                                     *(f"/api/cdns/{i}{at}" for i in live.roster.cdns
+                                                       for at in ("", "/history"))))
         assert '"name":"r1"' in out and '"r1.example.net"' in out and '"vless_clients"' in out and '"pad"' in out
+        assert '"o.example.net"' in out and '"cdn.example.net"' in out, "the CDNs are read"
         assert not [s for s in secrets if s in out]
 
 

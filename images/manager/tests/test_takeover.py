@@ -152,7 +152,9 @@ def test_a_fleet_taken_over_shows_an_empty_diff():
     assert net.draft.ids == {"phone@g": PHONE, "laptop@g": LAPTOP, "canary-c1@g": CANARY}
     assert (r.subscription, r.direct, r.cdn_extra, r.pools, r.ipv6) == (True, False, {}, {}, "allow")
     assert [x.name for x in r.relay] == ["r1", "r2"] and r.find("r2").standby and not r.find("r1").standby
-    assert r.find("a1").cdn_hosts == ["cdn.example.net"] and r.find("a1").id == "inst_A1"
+    assert r.find("a1").id == "inst_A1"
+    assert [(c.name, c.kind, c.of, [h.host for h in c.hosts]) for c in r.cdns.values()] == [
+        (None, "site", "a1", ["cdn.example.net"])], "its cdn_hosts, each an unnamed CDN of it"
     p = apply.preview(net)[0]
     assert [(m.name, m.state, m.against, m.changes) for m in p.machines] == [
         (n, "first", "reported", []) for n in ("a1", "r1", "r2", "c1")]
@@ -208,13 +210,13 @@ def test_a_server_pins_its_relays_flags_and_order():
     assert said == ["a canary not taken over yet, whose line goes unless it is: canary-c1",
                     "relays not taken over yet, which leave g's relays and relay_flags at Publish: r9: take them "
                     "over first, then a1 again"]
-    # Taken over again, a relay keeps its pins, its place and its CDNs' names.
-    draft.edit_machine(net, "r1", {**views.settings(r.find("r1")).model_dump(), "cdn_names": {"e.example.net": "edge"}},
-                       None)
+    # Taken over again, a relay keeps its pins, its place and its CDNs.
+    draft.edit_machine(net, "r1", {**views.settings(r.find("r1")).model_dump(), "cdn_only": True}, None)
+    cdn = draft.add_cdn(net, {"name": "edge", "kind": "site", "of": "r1", "hosts": [{"host": "e.example.net"}]})
     taken(net, "r1", "relay", relay_read(R1, server_link="reality", tunnel_group="g"))
     r = net.draft.roster
     assert [x.name for x in r.relay] == ["r1", "r2"] and (r.find("r1").off, r.find("r1").server_link) == (["mkcp"], "reality")
-    assert r.find("r1").cdn_names == {"e.example.net": "edge"}
+    assert r.find("r1").cdn_only and r.cdns[cdn].name == "edge" and r.cdns[cdn].of == "r1"
     assert r.find("r1").tunnel_group == ["g"] and r.find("r2").tunnel_group is None
 
 

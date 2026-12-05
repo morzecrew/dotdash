@@ -31,9 +31,10 @@ import re
 import uuid
 
 from .. import Refused
+from .cdns import made_id
 from .keys import SHARED_KEYS, public_key, xray_id
 from .render import flags_line
-from .roster import PRODUCTS, device
+from .roster import CDN_HOST, PRODUCTS, device
 
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
@@ -309,7 +310,15 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
         said.append(f"relays not taken over yet, which leave {group}'s relays and relay_flags at Publish: "
                     f"{', '.join(missing)}: take them over first, then {name} again")
     r["relay"].sort(key=lambda x: order.index(x["name"]) if x["name"] in order else len(order))
-    return {"name": name, "group": group, "cdn_hosts": _hosts(p.get("cdn_hosts", ""))}, said
+    # Its cdn_hosts, each a CDN of it, unnamed, where no CDN holds it yet.
+    held = {h["host"].lower() for c in r["cdns"].values() for h in c["hosts"]}
+    for h in _hosts(p.get("cdn_hosts", "")):
+        if h.lower() not in held and re.fullmatch(CDN_HOST, h):
+            r["cdns"][made_id(name, h)] = {"kind": "site", "of": name, "hosts": [{"host": h}]}
+            held.add(h.lower())
+        elif h.lower() not in held:
+            said.append(f"its cdn_hosts names {h!r}, which is no host name: it goes")
+    return {"name": name, "group": group}, said
 
 
 def relay(r: dict, name: str, got: dict) -> tuple[dict, list[str]]:

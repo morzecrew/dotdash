@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A CDN in front of a relay goes by a name everywhere the manager lists it, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.
+- CDNs are the manager's own, each in front of a relay or a server, with a kind, its hosts and a name shown wherever its host was: pause one, move it, or put it whole in a pool. A host new to its relay stays off devices' links until a canary reads it through. Each CDN has a state, a checklist, and a check in Checks.
 
 - The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
 
@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A relay's facts carry its CDN path whenever it has a site of its own, before any CDN is set, and with the `http-origin` door its port and the addresses it answers, for the manager to show what a CDN's form needs.
 
 ### Changed
+
+- Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns each relay's CDN names and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.
 
 - Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.
 

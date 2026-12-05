@@ -5,6 +5,7 @@ loop last read. Names, addresses, counts and words: never a key, an id, a
 password, a credential or a path. The upstreams are no tier yet: a server's
 facts carry only whether each of its lines answers, by its tag."""
 
+import json
 import re
 from collections.abc import Callable
 from datetime import datetime
@@ -13,8 +14,10 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..adapters.morzer import ExitScore, Upstream
+from ..core import cdns as cdn_rules
 from ..core import status
-from ..core.health import BURN_AFTER, burnt_for, fronts, readings
+from ..core.cdns import doors, fronts
+from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
 from .aggregate import Aggregate
 from .releases import Channel, ReleaseInfo
@@ -359,14 +362,41 @@ class GroupLink(BaseModel):
     list_age: int | None = None
 
 
+class CdnRef(BaseModel):
+    """A CDN as a relay's or server's node lists it: its id, name, kind
+    (site: HTTPS to the machine's site; door: plain HTTP to a relay's door)
+    and hosts, and whether it is paused. A host the relay reports that no CDN
+    holds is one of no id or name, as the relay reports it."""
+    id: str | None = None
+    name: str | None = None
+    kind: Literal["site", "door"]
+    hosts: list[str]
+    paused: bool = False
+
+
+def cdn_refs(net: Network, m: Machine, f: dict | None) -> list[CdnRef]:
+    """m's CDNs in net, then for a relay each host its facts report that no
+    CDN holds, by the kind its facts give it (a door's without its path)."""
+    out = [CdnRef(id=i, name=c.name, kind=c.kind, hosts=[h.host for h in c.hosts], paused=c.paused)
+           for i, c in net.cdns.items() if c.of == m.name]
+    holds = cdn_rules.held(net)
+    if isinstance(m, Relay) and f:
+        own = f.get("reported", f)
+        out += [CdnRef(kind=kind, hosts=[h]) for kind, h in [*(("site", h) for h in own.get("cdn_hosts", [])),
+                                                            *(("door", o.split("/")[0]) for o in doors(own))]
+                if h.lower() not in holds]
+    return out
+
+
 class RelayNode(BaseModel):
     name: str
     facts: bool
     entry_host: str | None = None
     site: str | None = None
-    # How devices reach it: reality, xhttp, mkcp <port>, hy2 <port>, cdn
-    # <names>, origin <names>.
+    # How devices reach it: reality, xhttp, mkcp <port>, hy2 <port>; and
+    # through its CDNs (cdns), as the manager tells its servers of them.
     entries: list[str] = []
+    cdns: list[CdnRef] = []
     cdn_only: bool = False
     # The relays it goes through instead of the servers, and how.
     via: list[str]
@@ -390,8 +420,10 @@ class ServerNode(BaseModel):
     facts: bool
     domain: str | None = None
     port: int | None = None
-    # reality, xhttp, xhttp-reality <port>, mkcp <port>, hy2 <port>, cdn <names>.
+    # reality, xhttp, xhttp-reality <port>, mkcp <port>, hy2 <port>; and
+    # through its CDNs (cdns).
     serves: list[str] = []
+    cdns: list[CdnRef] = []
     burnt: bool
     # Its upstream's exit as its subscriptions' title shows it, the country's
     # flag and IPv4, from its facts: None until the server has found it, or
@@ -427,12 +459,12 @@ def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
 
 def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
     if not f:
-        return ServerNode(name=s.name, group=net.group_of(s), facts=False, burnt=burnt)
+        return ServerNode(name=s.name, group=net.group_of(s), facts=False, burnt=burnt, cdns=cdn_refs(net, s, f))
     serves = ["reality", "xhttp"] + ([f"xhttp-reality {f['xhttp_reality_port']}"] if "xhttp_reality_port" in f else [])
     serves += [f"mkcp {f['kcp']['port']}"] if "kcp" in f else []
     serves += [f"hy2 {f['hysteria2_port']}"] if "hysteria2_port" in f else []
-    serves += [f"cdn {','.join(s.cdn_hosts)}"] if s.cdn_hosts else []
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
+                      cdns=cdn_refs(net, s, f),
                       serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"),
                       upstreams=f.get("upstreams") or {})
 
@@ -451,17 +483,14 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
                      standby=r.standby, burnt=burnt,
                      burnt_for=[p for p in h.get("pools", {}) if burnt_for(h, p)],
                      off=[] if burnt else sorted(p for p, n in h.get("paths", {}).items() if n >= BURN_AFTER),
-                     links=links(net, r, f or {}))
+                     links=links(net, r, f or {}), cdns=cdn_refs(net, r, f))
     if not f:
         return node
+    f = cdn_rules.advertised(net, {r.name: f})[r.name]
     entries = [] if f.get("cdn_only") else ["reality"]
     entries += ["xhttp"] if "own_site" in f else []
     entries += [f"mkcp {f['kcp']['port']}"] if "kcp" in f else []
     entries += [f"hy2 {f['hysteria2']['port']}"] if "hysteria2" in f else []
-    entries += [f"cdn {','.join(f['cdn_hosts'])}"] if f.get("cdn_hosts") else []
-    # A gateway's path after an origin name may be a token: the name alone.
-    if f.get("origin_host"):
-        entries.append("origin " + ",".join(o.split("/")[0] for o in f["origin_host"].split(",")))
     return node.model_copy(update={"entry_host": f["entry_host"], "site": f["site"], "entries": entries,
                                    "cdn_only": bool(f.get("cdn_only"))})
 
@@ -658,8 +687,9 @@ def devices(net: Aggregate) -> list[DeviceView]:
 
 
 class PoolHost(BaseModel):
-    """A host the servers' pools parameter takes as a member, beside devices: a relay's (its relay/1 line's host), or a CDN's in front of a relay
-    (its cdn_hosts and origin hosts) or of a server (its cdn_hosts)."""
+    """What a pool takes as a member, beside devices: a relay's host (its
+    relay/1 line's), a CDN by its id (host), whose hosts the servers' pools
+    get, or a host a relay reports that no CDN holds."""
     host: str
     kind: Literal["relay", "cdn"]
     # The relay or server it leads to, and the groups whose devices get it.
@@ -667,22 +697,29 @@ class PoolHost(BaseModel):
     groups: list[str]
     # The pools whose devices don't get it now: its relay burnt for them (health.pooled).
     held: list[str] = []
+    # A CDN's name, and the hosts the member stands for: a CDN's, else itself.
+    name: str | None = None
+    hosts: list[str] = []
 
 
 def pool_hosts(net: Aggregate) -> list[PoolHost]:
     """The draft's relays by their facts, as only facts name a relay's hosts,
-    and its servers' cdn_hosts; each host once."""
+    its CDNs, and the hosts its relays report that no CDN holds; each once."""
     r, facts = net.draft.roster, {n: k.facts for n, k in net.observed.facts.items()}
     out: dict[str, PoolHost] = {}
     for x in r.relay:
         f = facts.get(x.name) or {}
-        hosts = [("relay", f["entry_host"])] if "entry_host" in f else []
-        for kind, h in [*hosts, *(("cdn", h) for h in fronts(f))]:
-            out.setdefault(h, PoolHost(host=h, kind=kind, of=x.name, groups=r.groups_of(x),
-                                       held=net.observed.hidden.get(x.name, [])))
-    for s in r.server:
-        for h in s.cdn_hosts:
-            out.setdefault(h, PoolHost(host=h, kind="cdn", of=s.name, groups=[r.group_of(s)]))
+        if "entry_host" in f:
+            out.setdefault(f["entry_host"], PoolHost(host=f["entry_host"], kind="relay", of=x.name,
+                                                     groups=r.groups_of(x), hosts=[f["entry_host"]],
+                                                     held=net.observed.hidden.get(x.name, [])))
+    for x in [*r.relay, *r.server]:
+        groups, held = (r.groups_of(x), net.observed.hidden.get(x.name, [])) if isinstance(x, Relay) else (
+            [r.group_of(x)], [])
+        for c in cdn_refs(r, x, facts.get(x.name)):
+            key = c.id or c.hosts[0]
+            out.setdefault(key, PoolHost(host=key, kind="cdn", of=x.name, groups=groups, held=held, name=c.name,
+                                         hosts=c.hosts))
     return list(out.values())
 
 
@@ -822,3 +859,223 @@ def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPer
             break
     return FleetPeriod(readings=n, success=round(sum(p.mean * p.n for p in success) / n, 4) if n else None,
                        latency_ms=median)
+
+
+# A CDN host's state: planned (not on any relay's line or server's
+# cdn_hosts yet), in trial, through or below its line over the last day, off
+# (its canaries find it blocked), paused, not checked (why says) or its
+# origin down. A CDN's is its worst host's, worst first here.
+CdnState = Literal["down", "off", "below", "trial", "planned", "unchecked", "paused", "through"]
+WORST: tuple[str, ...] = CdnState.__args__
+# Where a CDN's checks are run by hand, on a server.
+CDN_CHECK = "sudo morzer task run cdn-check --output"
+# Why a canary says a CDN failed.
+CDN_WHY = ("unreachable", "stalled", "stalled_up")
+
+
+class CdnHostView(BaseModel):
+    host: str
+    # Whether a door's host has a gateway path of its own, which is often a
+    # token: written, never read back, as the alerts' token.
+    path: bool = False
+    extra: dict[str, Any] | None = None
+    state: CdnState
+    # Why it is planned, not checked or its origin down.
+    why: str | None = None
+    # The canaries' readings of it over the last day, and the share through.
+    readings: int = 0
+    through: float | None = None
+
+
+class CdnSeen(BaseModel):
+    """A canary's last reading of one of a CDN's hosts: through or not, and
+    why not (unreachable, stalled, stalled_up)."""
+    canary: str
+    group: str
+    host: str
+    through: bool
+    why: Literal["unreachable", "stalled", "stalled_up"] | None = None
+    at: int | None = None
+
+
+class CdnView(BaseModel):
+    """A CDN in the draft (roster.Cdn), its hosts' states as what is live
+    stands: the CDN's is its worst host's."""
+    id: str
+    name: str | None = None
+    kind: Literal["site", "door"]
+    of: str
+    of_kind: Literal["relay", "server"]
+    hosts: list[CdnHostView]
+    paused: bool
+    state: CdnState
+    why: str | None = None
+    # Its hosts' readings over the last day, and the share through.
+    readings: int = 0
+    through: float | None = None
+    # The share under which it is below its line, in percent: its own line
+    # (own_line, Settings.cdn_lines), else the default (cdn_through).
+    line: int
+    own_line: int | None = None
+    # The pools naming it, whose devices alone get it; none: every device.
+    pools: list[str] = []
+    # In what was published, and whether the draft changes it.
+    live: bool
+    changed: bool
+    seen: list[CdnSeen] = []
+    # What the last round would say of it (cdns.warnings), as of now.
+    warnings: list[str] = []
+
+
+def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) -> list[CdnView]:
+    """The draft's CDNs, failing first, then planned, then by name. through:
+    each host's readings through and readings over the last day, by its
+    host lowercased (cdn_through_name)."""
+    through, d, live, o, s = through or {}, net.draft.roster, net.live.roster, net.observed, net.settings
+    raw = {n: k.facts for n, k in o.facts.items()}
+    adv, trial = cdn_rules.advertised(live, raw), cdn_rules.trial(live, raw, o.health)
+    watched, warns, heard = {w for c in live.canary for w in c.watches}, cdn_rules.warnings(d, raw), readings(live, raw)
+    out = []
+    for i, c in d.cdns.items():
+        lc, f, relay = live.cdns.get(i), raw.get(c.of) or {}, isinstance(d.find(c.of), Relay)
+        line = s.cdn_lines.get(i, s.cdn_through)
+        named = set(fronts(adv[c.of])) if relay and c.of in adv else set()
+        same = lc is not None and lc.of == c.of
+
+        def state(h) -> tuple[str, str | None]:
+            verdict, _ = alive(o.rows.get(c.of))
+            if c.paused:
+                return "paused", None
+            if o.health.get(c.of, {}).get("fails", 0) >= BURN_AFTER or verdict == "down":
+                return "down", f"{c.of} is {'burnt' if verdict != 'down' else 'down'}"
+            if not same or h.host not in [x.host for x in lc.hosts]:
+                return "planned", "Publish gives devices its links"
+            if not f:
+                return "planned", f"waits for {c.of}'s facts"
+            if relay and h.host not in named:
+                return "planned", f"waits for {c.of}'s CDN path in its facts"
+            if relay and h.host in trial.get(c.of, ()):
+                return "trial", None
+            if relay and o.health.get(c.of, {}).get("paths", {}).get(f"cdn:{h.host}", 0) >= BURN_AFTER:
+                return "off", None
+            if c.of not in watched:
+                return "unchecked", f"no canary watches {c.of}"
+            if h.extra is not None or h.host in (d.cdn_extra or {}):
+                return "unchecked", "it has a cdn_extra, which canaries don't carry"
+            if not f.get("cdn_path"):
+                return "unchecked", (f"{c.of} reports no CDN path (a relay before 0.12)" if relay else
+                                     f"{c.of} reports no CDN path (a server before 0.28)")
+            ok, n = through.get(h.host.lower(), (0, 0))
+            if not n:
+                return "unchecked", "no reading yet"
+            return ("through" if ok / n * 100 >= line else "below"), None
+
+        hosts = []
+        for h in c.hosts:
+            ok, n = through.get(h.host.lower(), (0, 0))
+            st, why = state(h)
+            hosts.append(CdnHostView(host=h.host, path=bool(h.path), extra=h.extra, state=st, why=why, readings=n,
+                                     through=round(ok / n, 4) if n else None))
+        worst = min(hosts, key=lambda h: WORST.index(h.state), default=None)
+        ok, n = (sum(through.get(h.host.lower(), (0, 0))[k] for h in c.hosts) for k in (0, 1))
+        seen = [CdnSeen(canary=by, group=key.rpartition("@")[2], host=h.host, through=r["cdn"][h.host],
+                        why=w if (w := _typed(r.get("cdn_why"), str).get(h.host)) in CDN_WHY else None,
+                        at=r.get("checked_at"))
+                for by, key, r in heard if key.rpartition("@")[0] == c.of for h in c.hosts
+                if h.host in _typed(r.get("cdn"), bool)]
+        out.append(CdnView(id=i, name=c.name, kind=c.kind, of=c.of, of_kind="relay" if relay else "server", hosts=hosts,
+                           paused=c.paused, state=worst.state if worst else "planned",
+                           why=worst.why if worst else "it has no host yet", readings=n,
+                           through=round(ok / n, 4) if n else None, line=line, own_line=s.cdn_lines.get(i),
+                           pools=[p for p, ms in d.pools.items() if i in ms], live=lc is not None, changed=lc != c,
+                           seen=seen,
+                           warnings=warns.get(i, [])))
+    return sorted(out, key=lambda v: (WORST.index(v.state) if v.state not in ("unchecked", "paused", "through") else 9,
+                                      (v.name or "").lower(), v.id))
+
+
+def cdn_through_name(net: Aggregate) -> Callable[[str], str | None]:
+    """A history key's series for cdns' through: a canary's reading of a host
+    a draft CDN holds, by the host lowercased, whatever it was read in front
+    of, so a CDN moved keeps its history."""
+    hosts = set(cdn_rules.held(net.draft.roster))
+
+    def name(key: str) -> str | None:
+        kind, *parts = key.split("/")
+        return parts[3].lower() if kind == "canary" and len(parts) == 4 and parts[2] == "cdn" and \
+            parts[3].lower() in hosts else None
+    return name
+
+
+def cdn_history_name(hosts: set[str], canary: str | None = None,
+                     former: dict[str, str] | None = None) -> Callable[[str], str | None]:
+    """A history key's series on a CDN's page: cdn/<host> for every canary's
+    readings of one of its hosts (lowercased), or one canary's, by the name
+    it has now (former, Observed.former)."""
+    now = (former or {}).get
+
+    def name(key: str) -> str | None:
+        kind, *parts = key.split("/")
+        if kind != "canary" or len(parts) != 4 or parts[2] != "cdn" or parts[3].lower() not in hosts:
+            return None
+        return f"cdn/{parts[3].lower()}" if canary in (None, now(parts[1], parts[1])) else None
+    return name
+
+
+class UnclaimedHost(BaseModel):
+    """A host a relay's facts report that no CDN holds: as its cdn_hosts
+    (site) or its door's (door). A door CDN that takes it with no path of its
+    own keeps the one the relay reports."""
+    host: str
+    kind: Literal["site", "door"]
+    of: str
+
+
+def unclaimed(net: Aggregate) -> list[UnclaimedHost]:
+    r, facts = net.draft.roster, {n: k.facts for n, k in net.observed.facts.items()}
+    return [UnclaimedHost(host=c.hosts[0], kind=c.kind, of=x.name) for x in r.relay
+            for c in cdn_refs(r, x, facts.get(x.name)) if c.id is None]
+
+
+class CdnChecklist(BaseModel):
+    """What setting up a CDN takes, from its machine's facts, each None
+    where they don't say: the origin it fetches; the machine's own name,
+    which it mustn't send as Host (a site serves subscriptions to its own
+    alone); for a door, whether it is on (None before 0.28, whose facts don't
+    say), its port, the addresses it lets in, and the XHTTP settings to give
+    the CDN, as relay-entry prints them; for an HTTPS CDN of a relay, whether
+    each host is among the relay's SNI names (its cdn_hosts, or its domain);
+    and the check a server runs through it."""
+    origin: str | None = None
+    domain: str | None = None
+    door: bool | None = None
+    door_port: int | None = None
+    door_from: list[str] | Literal["any"] | None = None
+    xhttp_settings: str | None = None
+    sni: dict[str, bool] = {}
+    cdn_check: str = CDN_CHECK
+
+
+def checklist(net: Aggregate, i: str) -> CdnChecklist:
+    from .apply import at_least
+
+    c, d = net.draft.roster.cdns[i], net.draft.roster
+    kept = net.observed.facts.get(c.of)
+    f = kept.facts if kept else {}
+    if not isinstance(d.find(c.of), Relay):
+        at = "" if f.get("https_port", 443) == 443 else f":{f['https_port']}"
+        live = set(cdn_rules.server_hosts(net.live.roster, d.find(c.of)))
+        return CdnChecklist(origin=f.get("domain") and f"https://{f['domain']}{at}", domain=f.get("domain"),
+                            sni={h.host: h.host in live for h in c.hosts})
+    door = f.get("door") if isinstance(f.get("door"), dict) else None
+    on = True if door or f.get("origin_host") else False if at_least(
+        (net.observed.rows.get(c.of) or {}).get("version"), (0, 28)) else None
+    if c.kind == "site":
+        return CdnChecklist(origin=f.get("site") and f"https://{f['site']}", domain=f.get("site"),
+                            sni={h.host: h.host in f.get("cdn_hosts", []) or h.host == f.get("site") for h in c.hosts})
+    settings = f.get("cdn_path") and json.dumps({"path": f"/{f['cdn_path']}", "mode": "packet-up", "extra": {
+        "uplinkHTTPMethod": "GET", "uplinkDataPlacement": "header", "uplinkChunkSize": 4096,
+        "scMaxEachPostBytes": 4096, "scMinPostsIntervalMs": 10}})
+    return CdnChecklist(origin=door and f.get("entry_host") and f"http://{f['entry_host']}:{door['port']}",
+                        domain=f.get("site"), door=on, door_port=door and door.get("port"),
+                        door_from=door and door.get("from"), xhttp_settings=settings or None)

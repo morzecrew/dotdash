@@ -60,7 +60,7 @@ from ..app.observe import Observer
 from ..app.releases import Releases
 from ..app.vault import State, Vault, load
 from . import auth as authn
-from . import machines, network
+from . import cdns, machines, network
 
 HOST, PORT = "127.0.0.1", 8470
 # The UI as `npm run build` leaves it in a checkout.
@@ -303,6 +303,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
 
     app.include_router(network.router)
     app.include_router(machines.router)
+    app.include_router(cdns.router)
     if web:
         app.mount("/", Spa(directory=web, html=True))
     return app

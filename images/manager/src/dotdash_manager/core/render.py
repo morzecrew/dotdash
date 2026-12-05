@@ -7,8 +7,8 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 
-from . import rotate
-from .health import fronts
+from . import cdns, rotate
+from .cdns import fronts
 from .keys import check_ids, hysteria2_auth, public_key
 from .roster import Network
 
@@ -140,8 +140,9 @@ def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str], stan
     where its hosts were in no pool, which every device gets, they join every
     other; held, a pool of hosts alone, holds them too, so they are in one
     whatever pools are left. A spare standing in for it joins those pools.
-    A pool left with no member is left out."""
-    hidden = hidden or {}
+    A pool left with no member is left out. A CDN in a pool is its hosts
+    (cdns.expand), a relay's CDNs as the manager tells of them (advertised)."""
+    hidden, facts = hidden or {}, cdns.advertised(net, facts)
     # A pool naming a relay left out would name nothing: the server warns.
     hosts = lambda name: [facts[name]["entry_host"], *fronts(facts[name])]
     # A host counts as a relay's only while no other relay's facts name it: a
@@ -160,7 +161,7 @@ def kept_pools(net: Network, facts: dict, burnt: set[str] | frozenset[str], stan
                 kept += [h for h in own(s) if h not in kept]
         return kept
 
-    pools = {p: members(ms) for p, ms in net.pools.items()}
+    pools = {p: members(cdns.expand(net, ms)) for p, ms in net.pools.items()}
     for s, r in stands.items():
         for p in hidden.get(r, []) if s in facts else []:
             pools[p] += [h for h in own(s) if h not in pools[p]]
@@ -188,7 +189,7 @@ def subscription_urls(net: Network, state: dict, facts: dict, device: str, serve
     tries the next. A device in a pool sees its pools' relays and those in
     none; one in none sees all. The token is subscription.sh's: sha256 of
     <subscription_key>:<id>, its first 32 hex characters."""
-    group = net.group_of(device)
+    group, facts = net.group_of(device), cdns.advertised(net, facts)
     keys = state["keys"][group]
     token = hashlib.sha256(f"{keys['subscription_key']}:{state['ids'][device]}".encode()).hexdigest()[:32]
     listed = {h for kept in pools_kept.values() for h in kept}
@@ -233,15 +234,19 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
     # And under hysteria2_cert=own the pin devices' links carry.
     if hy2:
         tokens["hy2"] = f"{hy2},{hysteria2_auth(key, cid) if key else cid},{pin or 'none'}"
-    # A relay's CDNs, each checked as devices' links through it go, on its CDN
-    # path: its cdn_hosts and its door's (origin_host), none on a server. Not
-    # one the roster gives a cdn_extra, whose settings the canary doesn't carry.
-    path, extra = f.get("cdn_path"), net.cdn_extra or {}
-    cdn = {"cdn": f.get("cdn_hosts", []) if path else [],
+    # Its CDNs, each checked as devices' links through it go, on its CDN path:
+    # a relay's cdn_hosts and its door's (origin_host), as the manager tells
+    # its servers of them (cdns.advertised); a server's cdn_hosts, where its
+    # facts carry its CDN path (0.28 and later). Not one with a cdn_extra,
+    # whose settings the canary doesn't carry.
+    path, extra = f.get("cdn_path"), cdns.extras(net) or {}
+    cdn = {"cdn": (cdns.server_hosts(net, m) if m.kind == "server" else f.get("cdn_hosts", [])) if path else [],
            # Without a trailing slash, which the image refuses and XHTTP adds to any path anyway.
-           "door": [o.rstrip("/") for o in f.get("origin_host", "").split(",") if o] if path else []}
+           "door": [o.rstrip("/") for o in cdns.doors(f)] if path and m.kind == "relay" else []}
     if skipped := [h for hs in cdn.values() for h in hs if h.split("/")[0] in extra]:
-        say.append(f"{canary}: checks none of {name}'s CDNs with a cdn_extra in the roster ({', '.join(skipped)}): "
+        # By host alone: a gateway's path is often a token, which Apply never shows.
+        say.append(f"{canary}: checks none of {name}'s CDNs with a cdn_extra in the roster "
+                   f"({', '.join(h.split('/')[0] for h in skipped)}): "
                    "it doesn't carry their settings")
     tokens |= {k: ",".join(kept) for k, hs in cdn.items() if (kept := [h for h in hs if h not in skipped])}
     if "cdn" in tokens or "door" in tokens:
@@ -255,7 +260,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
            split: set[str] | frozenset[str] = frozenset(),
            failing: set[str] | frozenset[str] = frozenset(),
            hidden: dict[str, list[str]] | None = None,
-           named: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
+           named: set[str] | frozenset[str] = frozenset(),
+           cdn_named: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -275,11 +281,21 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     released before it refuses it. A relay in split, or whose roster says so,
     gets split in relay_flags. A relay's link_name stands in its facts' name
     (shown) and goes to it as name where it is in named, whose release takes
-    name (0.28 and later); an older one gets neither, and waiting says so."""
-    facts = shown(net, facts, named)
+    name (0.28 and later); an older one gets neither, and waiting says so.
+
+    The CDNs (core.cdns): a relay's in its line as the manager tells of them
+    (advertised), a paused one's hosts off in relay_flags, as those in trial
+    are (off, from apply.verdicts); a server's in its cdn_hosts and its
+    canaries' lines; their extras in cdn_extra; a pool's as their hosts; and
+    their names in cdn_names for the servers in cdn_named, whose release
+    takes it (0.28 and later): the names of the CDNs its devices' links go
+    through, its relays' and its own."""
+    facts = cdns.advertised(net, shown(net, facts, named))
     ids = state["ids"]
     check_ids(ids)
-    off = off or {}
+    off = {r: set(ws) for r, ws in (off or {}).items()}
+    for r, ws in cdns.paused(net, facts).items():
+        off.setdefault(r, set()).update(ws)
     ready = {g.name: applied_keys(net, state, facts, g.name, failing) for g in net.group}
     waiting = [f"{s.name}: {'no facts yet' if s.id else 'not joined'}" for s in [*net.server, *net.relay] if s.name not in facts]
     waiting += [f"{s.name}: has not applied the keys yet" for s in net.server
@@ -307,7 +323,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         return flags_line(facts[r.name], off.get(r.name, set()) | set(r.off), r.name in split or r.split,
                           net.standby_in(r, group), via)
 
-    docs = {}
+    docs, extra = {}, cdns.extras(net)
     for s in net.server:
         g = net.group_of(s)
         keys = state["keys"][g]
@@ -321,10 +337,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         # the roster says. Likewise the hosts of relays that don't serve this
         # group, and other groups' servers' cdn_hosts, which no line here names.
         here = {h for r in listed for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
-        here |= {h for o in net.servers_of(g) for h in o.cdn_hosts}
+        here |= {h for o in net.servers_of(g) for h in cdns.server_hosts(net, o)}
         elsewhere = {h for r in net.relay if r.name in facts and g not in net.groups_of(r)
                      for h in [facts[r.name]["entry_host"], *fronts(facts[r.name])]}
-        elsewhere |= {h for o in net.server if net.group_of(o) != g for h in o.cdn_hosts}
+        elsewhere |= {h for o in net.server if net.group_of(o) != g for h in cdns.server_hosts(net, o)}
         mine = {key: n for n, key in net.clients_of(g)}
         theirs = set(net.devices) - set(mine) | (elsewhere - here)
         pools = "\n".join(f"{p} {' '.join(ms)}" for p, kept in pools_kept.items()
@@ -334,7 +350,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 "servers": ",".join(["self", *others]),
                 "name": g,
                 "subscription": str(net.subscription).lower(),
-                "cdn_hosts": ",".join(s.cdn_hosts) or "none",
+                "cdn_hosts": ",".join(cdns.server_hosts(net, s)) or "none",
             },
             "secrets": {"vless_clients": vless(g), **keys},
         }
@@ -344,8 +360,14 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["direct"] = str(direct).lower()
         if net.subscription_refresh is not None:
             doc["parameters"]["subscription_refresh"] = str(net.subscription_refresh)
-        if net.cdn_extra is not None:
-            doc["parameters"]["cdn_extra"] = "\n".join(f"{h} {json.dumps(x)}" for h, x in net.cdn_extra.items()) or "none"
+        if extra is not None:
+            doc["parameters"]["cdn_extra"] = "\n".join(f"{h} {json.dumps(x)}" for h, x in extra.items()) or "none"
+        # The names of the CDNs its devices' links go through, its relays' and
+        # its own, by host: only to a server whose release takes them (0.28),
+        # as an older one refuses a document naming cdn_names whole.
+        if s.name in cdn_named:
+            carried = {h for r in listed for h in fronts(facts[r.name])} | set(cdns.server_hosts(net, s))
+            doc["parameters"]["cdn_names"] = "\n".join(cdns.names(net, carried)) or "none"
         # The relays in the relays secret and, the same lines, in the parameter
         # that held them before 0.21, which a 0.21 server reads in the secret's
         # place while it holds a line. A server of 0.20 with 0.21 staged applies

@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
 
@@ -41,10 +41,24 @@ Host = Annotated[str, _matching(r"[A-Za-z0-9.:-]+", "not a host")]
 # it installs and then stays on. None: its own update timer decides.
 Release = Annotated[str, _matching(r"hold|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?",
                                    "not hold or a release (1.2.3)")]
-# What a pool takes: a device (<name>@<group>), a relay's host or a CDN's.
-Member = Annotated[str, _matching(r"[A-Za-z0-9.:-]+(@[a-z][a-z0-9]{0,15})?", "not a device (<name>@<group>) or a host")]
-# The operator's name for a CDN in front of a relay (Relay.cdn_names).
-CdnName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+# A CDN's id in Network.cdns: made once, never shown.
+CdnId = Annotated[str, _matching(r"cdn_[0-9a-f]{8}", "not a CDN's id (cdn_ and 8 hex digits)")]
+# What a pool takes: a device (<name>@<group>), a relay's host, a CDN's host
+# no CDN holds, or a CDN by its id, which render gives the servers as its hosts.
+Member = Annotated[str, _matching(r"[A-Za-z0-9.:-]+(@[a-z][a-z0-9]{0,15})?|cdn_[0-9a-f]{8}",
+                                  "not a device (<name>@<group>), a host or a CDN")]
+# A CDN's name, as the servers' cdn_names takes it and devices' link titles
+# show it: 1 to 32 letters, digits, spaces, dots, underscores and dashes, no
+# space at either end.
+CDN_NAME = r"[A-Za-z0-9._-]([A-Za-z0-9._ -]{0,30}[A-Za-z0-9._-])?"
+CdnName = Annotated[str, _matching(CDN_NAME, "not 1 to 32 letters, digits, spaces, dots, underscores and dashes, "
+                                             "no space at either end")]
+# A name devices dial a CDN at, as a relay's cdn_hosts and http_origin_host take one.
+CDN_HOST = r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*"
+CdnHostName = Annotated[str, _matching(CDN_HOST, "not a host name")]
+# The path a door's shared name carries after its slash, as http_origin_host
+# takes it: often a gateway's token.
+GatewayPath = Annotated[str, _matching(r"[A-Za-z0-9._~/-]{1,200}", "not a path (letters, digits and ._~/-)")]
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
 OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
                                    "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
@@ -123,9 +137,8 @@ def devices_by_name(groups: list) -> dict[str, list[str]]:
 
 class Server(Target):
     kind: ClassVar[str] = "server"
-    # Its [[group]]: unset, the roster's only one.
+    # Its [[group]]: unset, the roster's only one. Its cdn_hosts are its CDNs' (Network.cdns).
     group: GroupName | None = None
-    cdn_hosts: list[str] = []
 
 
 class Relay(Target):
@@ -179,11 +192,36 @@ class Relay(Target):
     via_fingerprint: Literal[
         "chrome", "firefox", "safari", "edge", "ios", "android", "random", "none"
     ] = "chrome"
-    # The operator's name for each CDN in front of it, by the CDN's host (its
-    # facts' cdn_hosts and origin hosts): what the UI calls that CDN, the host
-    # in its tooltip. Read by the UI alone, never sent to a machine; a CDN
-    # without one goes by its domain.
-    cdn_names: dict[Host, CdnName] = {}
+    # Whether devices reach it through its CDNs alone (cdn-only in the
+    # servers' line for it): None leaves its own cdn_only, as its facts say.
+    cdn_only: bool | None = None
+
+
+class CdnHost(Strict):
+    """One name devices dial a CDN at; for a door, the path a shared name
+    carries (often a gateway's token, which the servers' relays secret alone
+    carries, never Apply's lines); the XHTTP extra the CDN asks for (the
+    servers' cdn_extra, by its host)."""
+    host: CdnHostName
+    path: GatewayPath | None = None
+    extra: dict[str, Any] | None = None
+
+
+class Cdn(Strict):
+    """A CDN in front of a relay or server: one account's resource and the
+    names it gives (hosts). site: it fetches the machine's own site over
+    HTTPS; door: a relay's http-origin door in plain HTTP. The manager tells
+    devices of it (core.cdns): a relay's line on its servers, a server's
+    cdn_hosts, the canaries' lines and the pools. The machine keeps its door,
+    its SNI names (a relay's cdn_hosts), its domain and its certificates.
+    Paused: off devices' links (off=cdn:<host>) and still checked. Its name,
+    set, goes into devices' link titles (cdn_names, servers of 0.28 and later)."""
+    name: CdnName | None = None
+    kind: Literal["site", "door"]
+    # The relay or server it is in front of.
+    of: Name
+    hosts: list[CdnHost] = []
+    paused: bool = False
 
 
 class Canary(Machine):
@@ -231,6 +269,10 @@ class Network(Strict):
     # cdn_extra refuses it.
     cdn_extra: dict[Host, dict[str, Any]] | None = None
     pools: dict[Name, list[Member]] = {}
+    # The CDNs in front of relays and servers, by id: what devices are told
+    # of them (core.cdns). A host a relay's facts report that no CDN holds
+    # goes to devices as the relay says, its extra in cdn_extra above.
+    cdns: dict[CdnId, Cdn] = {}
     server: list[Server] = []
     relay: list[Relay] = []
     canary: list[Canary] = []
@@ -393,6 +435,27 @@ class Network(Strict):
             if "held" in c.pools:
                 raise ValueError(f"canary {c.name} speaks for pool held, whose name the manager's own pool of hidden "
                                  "hosts takes: rename the pool")
+        held: dict[str, str] = {}
+        named: dict[str, str] = {}
+        for i, c in self.cdns.items():
+            # By its name: its id is never shown.
+            label = f"CDN {c.name}" if c.name else f"an unnamed CDN of {c.of}"
+            m = self.find(c.of)
+            if not isinstance(m, Relay if c.kind == "door" else (Server, Relay)):
+                raise ValueError(f"{label} is in front of {c.of!r}, which is no "
+                                 f"{'relay' if c.kind == 'door' else 'relay or server'} here: move or delete the CDN first")
+            if c.kind == "site" and not c.hosts:
+                raise ValueError(f"{label} has no host: an HTTPS one needs one at least")
+            if c.name and named.setdefault(c.name.lower(), i) != i:
+                raise ValueError(f"two CDNs are named {c.name}, which devices' links would show alike")
+            for h in c.hosts:
+                if h.path and c.kind != "door":
+                    raise ValueError(f"{label}: {h.host} has a path, which only a door's names take")
+                if (other := held.setdefault(h.host.lower(), i)) != i:
+                    raise ValueError(f"{h.host} is in front of {self.cdns[other].of} already: a host is one CDN's")
+        for p, ms in self.pools.items():
+            if bad := [m for m in ms if m.startswith("cdn_") and m not in self.cdns]:
+                raise ValueError(f"pool {p} names {bad[0]}, which is no CDN here")
         for d in self.desktops:
             if d not in self.devices:
                 raise ValueError(f"desktop {d!r} is not in a group's devices")
@@ -405,9 +468,12 @@ class Network(Strict):
 
 
 def loads(text: str, origin: str = "roster") -> Network:
-    """A roster written as TOML, as the tests and fixtures write one."""
+    """A roster written as TOML, as the tests and fixtures write one; one
+    from before 0.28 with CDNs (cdns.upgrade), its relays' kinds unknown."""
+    from .cdns import upgrade
+
     try:
-        return Network.model_validate(tomllib.loads(text))
+        return Network.model_validate(upgrade(tomllib.loads(text), {}))
     except tomllib.TOMLDecodeError as e:
         raise Refused(f"{origin}: {e}") from None
     except ValidationError as e:

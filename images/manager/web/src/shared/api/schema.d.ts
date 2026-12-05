@@ -1296,6 +1296,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cdns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cdns
+         * @description The draft's CDNs, failing first, each with its state, the last day's
+         *     share through and its pools.
+         */
+        get: operations["list_cdns"];
+        put?: never;
+        /**
+         * Add Cdn
+         * @description A CDN, to the draft: a host its relay reported keeps what it held (its
+         *     extra, its pools, its pause).
+         */
+        post: operations["add_cdn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/unclaimed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unclaimed
+         * @description The hosts relays report that no CDN holds, each with its relay and kind.
+         */
+        get: operations["unclaimed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/{i}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cdn */
+        get: operations["get_cdn"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Cdn
+         * @description Out of the draft and its pools, its name and extras forgotten: a host
+         *     its relay still reports goes to devices as the relay says again; its own
+         *     line goes too.
+         */
+        delete: operations["delete_cdn"];
+        options?: never;
+        head?: never;
+        /** Edit Cdn */
+        patch: operations["edit_cdn"];
+        trace?: never;
+    };
+    "/api/cdns/{i}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Cdn
+         * @description In front of another relay or server: its new origin takes it at Publish.
+         */
+        post: operations["move_cdn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/{i}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Cdn
+         * @description Off devices' links at Publish, kept and still checked.
+         */
+        post: operations["pause_cdn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/{i}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Cdn
+         * @description On devices' links again at Publish.
+         */
+        post: operations["resume_cdn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/{i}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cdn Checklist
+         * @description What setting it up takes, from its machine's facts: a door's XHTTP
+         *     settings carry its relay's CDN path.
+         */
+        get: operations["cdn_checklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdns/{i}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cdn History
+         * @description Its hosts' readings, cdn/<host> 1 through and 0 not, every canary's
+         *     or one's, whatever it was in front of then: a CDN moved, or given a
+         *     new host, keeps what its hosts were read.
+         */
+        get: operations["cdn_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1471,6 +1644,198 @@ export interface components {
             pools?: string[];
             /** Release */
             release?: string | null;
+        };
+        /**
+         * CdnChecklist
+         * @description What setting up a CDN takes, from its machine's facts, each None
+         *     where they don't say: the origin it fetches; the machine's own name,
+         *     which it mustn't send as Host (a site serves subscriptions to its own
+         *     alone); for a door, whether it is on (None before 0.28, whose facts don't
+         *     say), its port, the addresses it lets in, and the XHTTP settings to give
+         *     the CDN, as relay-entry prints them; for an HTTPS CDN of a relay, whether
+         *     each host is among the relay's SNI names (its cdn_hosts, or its domain);
+         *     and the check a server runs through it.
+         */
+        CdnChecklist: {
+            /** Origin */
+            origin?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Door */
+            door?: boolean | null;
+            /** Door Port */
+            door_port?: number | null;
+            /** Door From */
+            door_from?: string[] | "any" | null;
+            /** Xhttp Settings */
+            xhttp_settings?: string | null;
+            /**
+             * Sni
+             * @default {}
+             */
+            sni?: {
+                [key: string]: boolean;
+            };
+            /**
+             * Cdn Check
+             * @default sudo morzer task run cdn-check --output
+             */
+            cdn_check?: string;
+        };
+        /**
+         * CdnEdit
+         * @description Each field sent changes, null too: its name, its hosts whole, and its
+         *     own line (Settings.cdn_lines, the manager's own, at once; null: the
+         *     default).
+         */
+        CdnEdit: {
+            /** Name */
+            name?: string | null;
+            /** Hosts */
+            hosts?: components["schemas"]["HostIn"][] | null;
+            /** Line */
+            line?: number | null;
+        };
+        /** CdnHostView */
+        CdnHostView: {
+            /** Host */
+            host: string;
+            /**
+             * Path
+             * @default false
+             */
+            path?: boolean;
+            /** Extra */
+            extra?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "down" | "off" | "below" | "trial" | "planned" | "unchecked" | "paused" | "through";
+            /** Why */
+            why?: string | null;
+            /**
+             * Readings
+             * @default 0
+             */
+            readings?: number;
+            /** Through */
+            through?: number | null;
+        };
+        /** CdnMove */
+        CdnMove: {
+            /** Of */
+            of: string;
+        };
+        /**
+         * CdnRef
+         * @description A CDN as a relay's or server's node lists it: its id, name, kind
+         *     (site: HTTPS to the machine's site; door: plain HTTP to a relay's door)
+         *     and hosts, and whether it is paused. A host the relay reports that no CDN
+         *     holds is one of no id or name, as the relay reports it.
+         */
+        CdnRef: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "site" | "door";
+            /** Hosts */
+            hosts: string[];
+            /**
+             * Paused
+             * @default false
+             */
+            paused?: boolean;
+        };
+        /**
+         * CdnSeen
+         * @description A canary's last reading of one of a CDN's hosts: through or not, and
+         *     why not (unreachable, stalled, stalled_up).
+         */
+        CdnSeen: {
+            /** Canary */
+            canary: string;
+            /** Group */
+            group: string;
+            /** Host */
+            host: string;
+            /** Through */
+            through: boolean;
+            /** Why */
+            why?: ("unreachable" | "stalled" | "stalled_up") | null;
+            /** At */
+            at?: number | null;
+        };
+        /**
+         * CdnView
+         * @description A CDN in the draft (roster.Cdn), its hosts' states as what is live
+         *     stands: the CDN's is its worst host's.
+         */
+        CdnView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "site" | "door";
+            /** Of */
+            of: string;
+            /**
+             * Of Kind
+             * @enum {string}
+             */
+            of_kind: "relay" | "server";
+            /** Hosts */
+            hosts: components["schemas"]["CdnHostView"][];
+            /** Paused */
+            paused: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "down" | "off" | "below" | "trial" | "planned" | "unchecked" | "paused" | "through";
+            /** Why */
+            why?: string | null;
+            /**
+             * Readings
+             * @default 0
+             */
+            readings?: number;
+            /** Through */
+            through?: number | null;
+            /** Line */
+            line: number;
+            /** Own Line */
+            own_line?: number | null;
+            /**
+             * Pools
+             * @default []
+             */
+            pools?: string[];
+            /** Live */
+            live: boolean;
+            /** Changed */
+            changed: boolean;
+            /**
+             * Seen
+             * @default []
+             */
+            seen?: components["schemas"]["CdnSeen"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings?: string[];
         };
         /** Ceremony */
         Ceremony: {
@@ -1902,6 +2267,17 @@ export interface components {
                 [key: string]: components["schemas"]["HistoryPoint"][];
             };
         };
+        /** HostIn */
+        HostIn: {
+            /** Host */
+            host: string;
+            /** Path */
+            path?: string | null;
+            /** Extra */
+            extra?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /**
          * KitRequest
          * @description To the recipient given, to a new identity's (generate), or, with
@@ -2261,6 +2637,23 @@ export interface components {
             /** Identity */
             identity?: string | null;
         };
+        /** NewCdn */
+        NewCdn: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "site" | "door";
+            /** Of */
+            of: string;
+            /**
+             * Hosts
+             * @default []
+             */
+            hosts?: components["schemas"]["HostIn"][];
+        };
         /** NewDevice */
         NewDevice: {
             /** Name */
@@ -2372,8 +2765,9 @@ export interface components {
         };
         /**
          * PoolHost
-         * @description A host the servers' pools parameter takes as a member, beside devices: a relay's (its relay/1 line's host), or a CDN's in front of a relay
-         *     (its cdn_hosts and origin hosts) or of a server (its cdn_hosts).
+         * @description What a pool takes as a member, beside devices: a relay's host (its
+         *     relay/1 line's), a CDN by its id (host), whose hosts the servers' pools
+         *     get, or a host a relay reports that no CDN holds.
          */
         PoolHost: {
             /** Host */
@@ -2392,6 +2786,13 @@ export interface components {
              * @default []
              */
             held?: string[];
+            /** Name */
+            name?: string | null;
+            /**
+             * Hosts
+             * @default []
+             */
+            hosts?: string[];
         };
         /** Preview */
         Preview: {
@@ -2527,6 +2928,11 @@ export interface components {
              */
             entries?: string[];
             /**
+             * Cdns
+             * @default []
+             */
+            cdns?: components["schemas"]["CdnRef"][];
+            /**
              * Cdn Only
              * @default false
              */
@@ -2628,13 +3034,8 @@ export interface components {
              * @enum {string}
              */
             via_fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios" | "android" | "random" | "none";
-            /**
-             * Cdn Names
-             * @default {}
-             */
-            cdn_names?: {
-                [key: string]: string;
-            };
+            /** Cdn Only */
+            cdn_only?: boolean | null;
         };
         /** ReleaseInfo */
         ReleaseInfo: {
@@ -2868,6 +3269,11 @@ export interface components {
              * @default []
              */
             serves?: string[];
+            /**
+             * Cdns
+             * @default []
+             */
+            cdns?: components["schemas"]["CdnRef"][];
             /** Burnt */
             burnt: boolean;
             /** Exit */
@@ -2896,11 +3302,6 @@ export interface components {
             release?: string | null;
             /** Group */
             group?: string | null;
-            /**
-             * Cdn Hosts
-             * @default []
-             */
-            cdn_hosts?: string[];
         };
         /** Setup */
         Setup: {
@@ -3106,6 +3507,23 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /**
+         * UnclaimedHost
+         * @description A host a relay's facts report that no CDN holds: as its cdn_hosts
+         *     (site) or its door's (door). A door CDN that takes it with no path of its
+         *     own keeps the one the relay reports.
+         */
+        UnclaimedHost: {
+            /** Host */
+            host: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "site" | "door";
+            /** Of */
+            of: string;
         };
         /** Unlock */
         Unlock: {
@@ -5406,6 +5824,337 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cdns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"][];
+                };
+            };
+        };
+    };
+    add_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCdn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unclaimed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnclaimedHost"][];
+                };
+            };
+        };
+    };
+    get_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdnEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdnMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_cdn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cdn_checklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnChecklist"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cdn_history: {
+        parameters: {
+            query?: {
+                canary?: string | null;
+                span?: number;
+                step?: number | null;
+            };
+            header?: never;
+            path: {
+                i: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryView"];
                 };
             };
             /** @description Validation Error */

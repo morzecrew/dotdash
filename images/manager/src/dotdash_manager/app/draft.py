@@ -10,13 +10,14 @@ before it can't be published.
 """
 
 import copy
+import secrets
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from forze.base.exceptions import exc
 from pydantic import ValidationError
 
-from ..core import keys, takeover
+from ..core import cdns, keys, takeover
 from ..core.roster import KINDS, Network, _say, device
 from .aggregate import Aggregate, Copy, Observed
 
@@ -26,10 +27,13 @@ Roster = dict[str, Any]
 def change(net: Aggregate, edit: Callable[[Roster], None], ids: dict[str, str] | None = None,
            group_keys: dict[str, dict[str, str]] | None = None) -> bool:
     """Applies edit to the draft's roster, as a dict, and the draft's ids and
-    keys where given; returns whether the draft changed."""
+    keys where given; returns whether the draft changed. What a CDN's hosts
+    held goes to it (cdns.normalize): a host named as a CDN keeps its extra,
+    its pools and its pause."""
     c = net.draft
     roster = c.roster.model_dump()
     edit(roster)
+    cdns.normalize(roster)
     try:
         draft = Copy(roster=Network.model_validate(roster), keys=c.keys if group_keys is None else group_keys,
                      ids=c.ids if ids is None else ids, passwords=c.passwords, rotation=c.rotation)
@@ -251,6 +255,38 @@ def set_shared(net: Aggregate, shared: dict[str, Any]) -> bool:
     return change(net, lambda r: r.update(shared))
 
 
+def add_cdn(net: Aggregate, cdn: dict[str, Any]) -> str:
+    """A CDN to the draft, under an id unlike any in either copy, which it returns."""
+    taken = {*net.draft.roster.cdns, *net.live.roster.cdns}
+    while (i := f"cdn_{secrets.token_hex(4)}") in taken:
+        pass
+    change(net, lambda r: r["cdns"].update({i: cdn}))
+    return i
+
+
+def _cdn(r: Roster, i: str) -> dict:
+    if i not in r["cdns"]:
+        raise exc.not_found(f"No CDN {i} in the draft", code="manager.no_cdn")
+    return r["cdns"][i]
+
+
+def edit_cdn(net: Aggregate, i: str, changes: dict[str, Any]) -> bool:
+    """A CDN's fields as changes gives them: its name, hosts, the machine
+    it is in front of (a move) or its pause."""
+    return change(net, lambda r: _cdn(r, i).update(changes))
+
+
+def delete_cdn(net: Aggregate, i: str) -> bool:
+    """A CDN out of the draft and its pools, with its name and extras: a host
+    its relay still reports goes to devices as the relay says again."""
+    def edit(r: Roster) -> None:
+        _cdn(r, i)
+        del r["cdns"][i]
+        r["pools"] = {p: [m for m in ms if m != i] for p, ms in r["pools"].items()}
+
+    return change(net, edit)
+
+
 def _machine(r: Roster, name: str) -> tuple[str, dict] | None:
     """A machine's kind and entry in the roster, by name."""
     return next(((k, m) for k in KINDS for m in r[k] if m["name"] == name), None)
@@ -360,7 +396,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             entry, more = takeover.canary(r, ids, name, got, watches)
         kept = {k: v for k, v in (was[1] if was else {}).items()
                 if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split", "sync_tunnel",
-                         "release", "folder", "link_name", "cdn_names")}
+                         "release", "folder", "link_name", "cdn_only")}
         new = {**kept, **entry, "id": joined[0], "key": joined[1], "credentials": credentials or kept.get("credentials")}
         if was:
             r[kind][r[kind].index(was[1])] = new
@@ -432,6 +468,8 @@ def _renamed(c: Copy, old: str, new: str, links: bool | str | None = False) -> C
         x["watches"] = [new if w == old else w for w in x["watches"]]
     for x in r["relay"]:
         x["via"] = [new if v == old else v for v in x["via"]]
+    for x in r["cdns"].values():
+        x["of"] = new if x["of"] == old else x["of"]
     was = f"canary-{old}@"
     ids = {f"canary-{new}@{k[len(was):]}" if k.startswith(was) else k: i for k, i in c.ids.items()}
     passwords = {new if n == old else n: p for n, p in c.passwords.items()}

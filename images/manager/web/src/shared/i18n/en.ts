@@ -321,11 +321,6 @@ export const en = {
         addressSince: 'Address since',
         group: 'Server group',
         groupAuto: 'The only group',
-        cdnHosts: 'CDN hosts',
-        cdnNames: 'CDN names',
-        cdnNamesHint:
-            'What the manager calls each CDN in front of it, the host in the tooltip. Unnamed, its domain. No machine gets it.',
-        listHint: 'Separated by spaces or commas.',
         groups: 'Groups it carries',
         groupsHint: 'None ticked: every group.',
         serverLink: 'How it reaches the servers',

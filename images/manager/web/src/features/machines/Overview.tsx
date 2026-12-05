@@ -367,7 +367,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 <Address
                     title={o.address}
                     host={s.domain}
-                    tags={(s.serves ?? []).map((label) => ({label}))}
+                    tags={entryTags(s.serves ?? [], s.cdns ?? [], cdnNamer(all))}
                 />
                 {(s.exit || score) && (
                     <Card
@@ -468,7 +468,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                 <Address
                     title={o.entry}
                     host={r.entry_host}
-                    tags={entryTags(r.entries ?? [], cdn)}
+                    tags={entryTags(r.entries ?? [], r.cdns ?? [], cdn)}
                 >
                     <KeyValueList
                         className='mt-1'
