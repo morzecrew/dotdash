@@ -95,9 +95,11 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
         # r1 renamed in its links: its name goes to it on a release that
         # manages name (named), and on an older one, nothing it would refuse;
         # likewise the servers' cdn_names, on 0.28 and later (cdn_named), and
-        # r1's cdn_hosts and http_origin_from from its CDNs (relay_cdns).
+        # r1's cdn_hosts and http_origin_from from its CDNs (relay_cdns), and
+        # on 0.29 its http_origin_host and cdn_only (relay_fronts).
         docs += [render(net, st, facts, burnt={"r3"}, off={"r1": {"xhttp"}}, split={"a", "r1"})[0],
-                 render(net, st, facts, named={"r1"}, cdn_named={s.name for s in net.server}, relay_cdns={"r1"})[0],
+                 render(net, st, facts, named={"r1"}, cdn_named={s.name for s in net.server}, relay_cdns={"r1"},
+                        relay_fronts={"r1"})[0],
                  render(net, st, {})[0]]
     sent = set()
     for rendered in docs:
@@ -113,6 +115,7 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     assert unmanaged == [], f"a machine refuses a document naming these, which its manifest's managed lacks: {unmanaged}"
     # And every name the gateway documents carry is exercised, so dropping one shows here.
     assert {n for k, _, n in sent if k == "relay"} == {"ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group",
-                                                      "servers", "via", "name", "cdn_hosts", "http_origin_from"}
+                                                      "servers", "via", "name", "cdn_hosts", "http_origin_from",
+                                                      "http_origin_host", "cdn_only"}
     assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh", "cdn_names"} <= {
         n for k, _, n in sent if k == "server"}

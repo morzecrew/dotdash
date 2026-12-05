@@ -459,8 +459,10 @@ canaries: a server's `relays` come from its relays' facts, and its
   its id on every server carry. It keeps its own keys, name and nonce, so its
   line stays the same. The manager takes the groups its `servers` lines name,
   its `server_link`, `ipv6`, `tunnel_group`, `via`, `via_link` and
-  `via_fingerprint`; each host in its `cdn_hosts` becomes an unnamed HTTPS
-  CDN of it, and its `http_origin_from` its door CDNs' edge addresses, where
+  `via_fingerprint`, and its `cdn_only` when on; each host in its
+  `cdn_hosts` becomes an unnamed HTTPS CDN of it, each in its
+  `http_origin_host` an unnamed door CDN of it (its path staying the
+  relay's), and its `http_origin_from` its door CDNs' edge addresses, where
   they have none.
 - **A server** becomes its group, by its `name` (or the group its ticket
   names, where it has none), with its keys and `relay_seed`, so relays keep
@@ -978,7 +980,12 @@ its CDNs, each opening its page.
   answers as the relay reports them, what Publish sets in the tooltip where
   they differ. An older relay keeps both its own, and the field is disabled.
   A host such a relay reports that no HTTPS CDN holds leaves its SNI names at
-  the next Publish: make it a CDN first. On the relay, `config set` of either
+  the next Publish: make it a CDN first.
+  On 0.29 and later Publish sets its `http_origin_host` too, to its door
+  CDNs' hosts, each with its path (the relay's, where the CDN has none), and
+  its `cdn_only` as its settings say, so a host you take out of a CDN leaves
+  the relay's line and the servers' links at once, and a door host no CDN
+  holds leaves at the next Publish. On the relay, `config set` of any
   then refuses, naming the authority; `--force` changes it there until the
   next document sets it back
   ([morzer](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/#changing-a-managed-value-on-the-machine)).
@@ -1014,7 +1021,8 @@ its CDNs, each opening its page.
   XHTTP settings to give the CDN, whether each host is among the relay's SNI
   names, and the check a server runs through it. On a relay of 0.28 it runs
   neither `cdn_hosts` nor `http_origin_from`: Publish sets them, and a door
-  CDN with no edge addresses is asked for them in its Settings. The door's
+  CDN with no edge addresses is asked for them in its Settings. On 0.29 it
+  runs no `http_origin_host` either. The door's
   profile stays a step on the relay, once. The server's check:
   `sudo morzer task run cdn-check --output`. It carries the relay's CDN
   path, so it needs a sign-in in the last 10 minutes.

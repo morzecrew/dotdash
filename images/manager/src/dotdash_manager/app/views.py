@@ -1002,6 +1002,10 @@ class CdnView(BaseModel):
     # relay of 0.28 and later, takes_relay_cdns): its hosts then are the
     # relay's SNI names, and its edges, set, whom the door answers.
     managed: bool = False
+    # Whether it sets its relay's http_origin_host too (a relay of 0.29 and
+    # later, takes_relay_fronts): a door's hosts then are the relay's door
+    # names, nothing to run on it.
+    names: bool = False
     # A door CDN's relay's door, as its facts report it; and what Publish
     # sets it to answer where that differs (cdns.edges, managed alone).
     door: Door | None = None
@@ -1014,11 +1018,13 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
     host lowercased (cdn_through_name)."""
     through, d, live, o, s = through or {}, net.draft.roster, net.live.roster, net.observed, net.settings
     raw = {n: k.facts for n, k in o.facts.items()}
-    from .apply import takes_relay_cdns
+    from .apply import takes_relay_cdns, takes_relay_fronts
 
     adv, trial = cdn_rules.advertised(live, raw), cdn_rules.trial(live, raw, o.health)
     managed = takes_relay_cdns(d, o.rows)
-    watched, warns, heard = {w for c in live.canary for w in c.watches}, cdn_rules.warnings(d, raw, managed), \
+    doors_named = takes_relay_fronts(d, o.rows)
+    watched, warns, heard = {w for c in live.canary for w in c.watches}, \
+        cdn_rules.warnings(d, raw, managed, doors_named), \
         readings(live, raw)
     out = []
     for i, c in d.cdns.items():
@@ -1078,6 +1084,7 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
                            pools=[p for p, ms in d.pools.items() if i in ms], live=lc is not None, changed=lc != c,
                            seen=seen, attention=any(h.state in FAILING or h.why in (unwatched, no_path) for h in hosts),
                            warnings=warns.get(i, []), edges=c.edges, managed=c.of in managed,
+                           names=c.of in doors_named,
                            **_door(d, c, f, c.of in managed)))
     return sorted(out, key=lambda v: (WORST.index(v.state) if v.state not in ("unchecked", "paused", "through") else 9,
                                       (v.name or "").lower(), v.id))

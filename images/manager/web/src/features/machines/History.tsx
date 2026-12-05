@@ -385,7 +385,11 @@ function sectionsOf(
     // One card per CDN, its hosts' readings as one; a host no CDN holds, its own.
     const index = cdnIndex(all)
     const byCdn = new Map<string, {name: string; hosts: string[]}>()
+    // A host its server or relay no longer carries (taken out of its CDN) has no card, its readings past.
+    const node = m.relay ?? m.server
+    const carried = new Set(node?.cdns?.flatMap((c) => c.hosts.map((h) => h.toLowerCase())) ?? [])
     for (const id of idsOf(current, 'cdn')) {
+        if (node && !carried.has(id.toLowerCase())) continue
         const known = index.get(id)
         const g = byCdn.get(known?.key ?? id) ?? {name: known?.name ?? cdnDomain(id), hosts: []}
         g.hosts.push(id)

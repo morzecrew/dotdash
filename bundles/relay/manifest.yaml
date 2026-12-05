@@ -196,7 +196,7 @@ parameters:
   http_origin_host:
     type: string
     default: none
-    description: "With the http-origin profile, the name devices reach the rented CDN at for this relay, its name for the resource, or several, comma-separated, where the CDN gives more than one, each <name>/<path> where the CDN gives a path of its own that its gateway turns back into the CDN path; relay-entry carries them to the server's relays line as origin=, and devices get an XHTTP link through each"
+    description: "With the http-origin profile, the name devices reach the rented CDN at for this relay, its name for the resource, or several, comma-separated, where the CDN gives more than one, each <name>/<path> where the CDN gives a path of its own that its gateway turns back into the CDN path; relay-entry carries them to the server's relays line as origin=, and devices get an XHTTP link through each. A manager running this relay sets it to its door CDNs' hosts"
   cover:
     type: string
     default: pages
@@ -229,7 +229,7 @@ parameters:
   cdn_only:
     type: bool
     default: false
-    description: "Give devices only the links through this relay's cdn_hosts, so its own address reaches none of them and it can stay the CDNs' origin while relays devices reach directly get blocked; relay-entry carries it to the server's relays line as cdn-only"
+    description: "Give devices only the links through this relay's cdn_hosts, so its own address reaches none of them and it can stay the CDNs' origin while relays devices reach directly get blocked; relay-entry carries it to the server's relays line as cdn-only. A manager running this relay sets it as its settings there say"
   # No services: relay-entry and facts, tasks, are all that read it.
   name:
     type: string
@@ -301,7 +301,7 @@ images:
 # certificates stay its operator's. None of these reaches a command line or
 # a hook.
 managed:
-  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name, cdn_hosts, http_origin_from]
+  parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name, cdn_hosts, http_origin_from, http_origin_host, cdn_only]
   secrets: [servers, via]
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.

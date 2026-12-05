@@ -74,6 +74,8 @@ OWNED = {
     ("parameters", "cdn_names"): "the names of the CDNs its devices' links go through, as CDNs gives them",
     ("parameters", "cdn_hosts"): "its CDNs' hosts, as CDNs gives them: a relay's, its HTTPS CDNs'",
     ("parameters", "http_origin_from"): "its door CDNs' edge addresses, as CDNs gives them",
+    ("parameters", "http_origin_host"): "its door CDNs' hosts, as CDNs gives them",
+    ("parameters", "cdn_only"): "the relay's cdn_only, as Machines sets it, else its own",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
     ("release", "release"): "its release as Machines sets it, else its kind's under Settings, Network, or every "
@@ -165,7 +167,8 @@ def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
                            health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows),
-                           takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows))
+                           takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows),
+                           takes_relay_fronts(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -216,6 +219,13 @@ def takes_relay_cdns(roster: Network, rows: dict) -> set[str]:
     document set cdn_hosts and http_origin_from (render): an older one refuses
     such a document whole, and keeps its own."""
     return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
+
+
+def takes_relay_fronts(roster: Network, rows: dict) -> set[str]:
+    """The relays whose fleet row's release is 0.29 or later, which let a
+    document set http_origin_host and cdn_only (render): an older one refuses
+    such a document whole, and keeps its own."""
+    return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 29))}
 
 
 def takes_cdn_names(roster: Network, rows: dict) -> set[str]:
@@ -333,8 +343,11 @@ def diff(old: dict | None, new: dict, moved: dict[str, tuple[str, str]] | None =
                 out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
                                   summary=fingerprint(y) if x is None else f"{fingerprint(x)} → {fingerprint(y)}"))
             else:
+                # A door's gateway path is often a token: its hosts alone.
+                show = (lambda v: ",".join(o.split("/")[0] for o in v.split(","))) if name == "http_origin_host" \
+                    else str
                 out.append(Change(section=section, name=name, kind="added" if x is None else "changed",
-                                  summary=y if x is None else f"{x} → {y}"))
+                                  summary=show(y) if x is None else f"{show(x)} → {show(y)}"))
     if (x := old.get("release")) != (y := new.get("release")):
         said = lambda r: "hold" if r.get("hold") else r["version"]
         if y is None:

@@ -17,7 +17,9 @@ a paused one's left out; cdn_extra is every host's extra, held or not.
 
 A relay of 0.28 and later takes from them what its Caddy answers too: its
 cdn_hosts, its HTTPS CDNs' hosts (sni), and where a door CDN of it has
-edge addresses, its http_origin_from, theirs (edges).
+edge addresses, its http_origin_from, theirs (edges); one of 0.29 and
+later its door CDNs' hosts as its http_origin_host too (origins), so a host
+taken out of a CDN leaves the relay's line.
 
 Wire formats keep the host: the machines never learn a CDN's id.
 """
@@ -175,6 +177,16 @@ def edges(net: Network, r: Relay) -> str | None:
     return "any" if "any" in got else ",".join(dict.fromkeys(e for es in got for e in es))
 
 
+def origins(net: Network, r: Relay, f: dict) -> list[str]:
+    """A relay's http_origin_host as the manager sets it (0.28 and later),
+    by its advertised facts f: its door CDNs' entries there, each with the
+    roster's path, else the one the relay reports; a host it reports that no
+    CDN holds isn't among them, as sni."""
+    holds = held(net)
+    return [o for o in doors(f) if (x := holds.get(o.split("/")[0].lower())) and x[1].of == r.name
+            and x[1].kind == "door"]
+
+
 def extras(net: Network) -> dict[str, dict] | None:
     """The servers' cdn_extra by host, sorted: the CDNs' hosts' extras and
     the roster's own for the hosts none holds. None, as the roster's own is,
@@ -204,13 +216,16 @@ def names(net: Network, hosts: set[str]) -> list[str]:
     return [f"{h.host} {c.name}" for c in net.cdns.values() if c.name for h in c.hosts if h.host in hosts]
 
 
-def warnings(net: Network, facts: dict, managed: set[str] | frozenset[str] = frozenset()) -> dict[str, list[str]]:
+def warnings(net: Network, facts: dict, managed: set[str] | frozenset[str] = frozenset(),
+             origin_relays: set[str] | frozenset[str] = frozenset()) -> dict[str, list[str]]:
     """What to say of each CDN, by its id, and of a relay, by its name: a
     door on a relay whose facts show no door; a host the relay's SNI names
     (its cdn_hosts) lack; a new host waiting for the relay's CDN path; one no
     canary covers; a relay with cdn_only and no CDN left; and a host a relay
     in managed (0.28 and later, whose cdn_hosts the manager sets) reports
-    that no HTTPS CDN of it holds, which its next document drops."""
+    that no HTTPS CDN of it holds, or one in origin_relays (0.29 and later, whose
+    http_origin_host it sets too) that no door CDN of it holds, which its
+    next document drops."""
     adv, out, holds = advertised(net, facts), {}, held(net)
     watched = {w for c in net.canary for w in c.watches}
     for i, c in net.cdns.items():
@@ -238,10 +253,13 @@ def warnings(net: Network, facts: dict, managed: set[str] | frozenset[str] = fro
             out[r.name] = [f"relay {r.name}: cdn_only, with no CDN to reach it through: devices get its own address "
                            "until one is added"]
         if r.name in managed and (f := facts.get(r.name)):
-            mine = lambda h: (x := holds.get(h.lower())) and x[1].of == r.name and x[1].kind == "site"
-            for h in f.get("reported", f).get("cdn_hosts", []):
-                if not mine(h):
-                    out.setdefault(r.name, []).append(f"the next Publish drops {h} from {r.name}'s accepted names "
+            mine = lambda h, kind: (x := holds.get(h.lower())) and x[1].of == r.name and x[1].kind == kind
+            own = f.get("reported", f)
+            for h, kind in [*((h, "site") for h in own.get("cdn_hosts", [])),
+                            *((o.split("/")[0], "door") for o in doors(own) if r.name in origin_relays)]:
+                if not mine(h, kind):
+                    names = "accepted" if kind == "site" else "door's"
+                    out.setdefault(r.name, []).append(f"the next Publish drops {h} from {r.name}'s {names} names "
                                                       "unless you make it a CDN")
     return out
 

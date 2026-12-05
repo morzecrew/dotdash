@@ -130,12 +130,20 @@ def test_a_relay_of_028_takes_its_sni_names_and_its_doors_edges_from_its_cdns(ne
     assert apply.takes_relay_cdns(net, rows("0.27.9")) == set() == apply.takes_relay_cdns(net, {})
     assert apply.takes_relay_cdns(net, rows("0.28.0")) == {"r1", "r2"}
     p = render(net, st, f)[0]["r1"]["parameters"]
-    assert "cdn_hosts" not in p and "http_origin_from" not in p, "an older relay keeps its own"
-    docs = render(net, st, f, relay_cdns={"r1", "r2"})[0]
+    assert not {"cdn_hosts", "http_origin_from", "http_origin_host"} & p.keys(), "an older relay keeps its own"
+    docs = render(net, st, f, relay_cdns={"r1", "r2"}, relay_fronts={"r1", "r2"})[0]
+    assert apply.takes_relay_fronts(net, rows("0.28.9")) == set() and apply.takes_relay_fronts(net, rows("0.29.0"))
+    assert "http_origin_host" not in render(net, st, f, relay_cdns={"r1"})[0]["r1"]["parameters"], "0.28 refuses it"
     # Its HTTPS CDNs' hosts, a paused one's too, and no host it reports that no CDN holds (shared).
     assert (docs["r1"]["parameters"]["cdn_hosts"], docs["r2"]["parameters"]["cdn_hosts"]) == (
         "c.example.net,u.example.net", "w.example.net")
     assert "http_origin_from" not in docs["r1"]["parameters"], "no door CDN has edges: the relay's own stays"
+    # Its door CDNs' hosts, the path the relay reports kept where the roster has none; a host taken out leaves.
+    assert (docs["r1"]["parameters"]["http_origin_host"], docs["r2"]["parameters"]["http_origin_host"]) == (
+        "o.example.net/e/tok/s/", "none")
+    gone = edited(net, lambda r: r["cdns"].pop(door))
+    assert render(gone, st, f, relay_fronts={"r1"})[0]["r1"]["parameters"]["http_origin_host"] == "none"
+    assert docs["r1"]["parameters"]["cdn_only"] == "false"
     bare = edited(net, lambda r: r["cdns"].pop(w))
     assert render(bare, st, f, relay_cdns={"r2"})[0]["r2"]["parameters"]["cdn_hosts"] == "none"
     # Its doors' edges, each once.
@@ -154,6 +162,16 @@ def test_a_host_a_relay_of_028_reports_that_no_cdn_holds_is_said_before_publish_
     assert "r1" not in cdns.warnings(net, f)
     assert cdns.warnings(net, f, {"r1"})["r1"] == [
         "the next Publish drops shared.example.net from r1's accepted names unless you make it a CDN"]
+    gone = edited(net, lambda r: r["cdns"].pop(cdns.made_id("r1", "o.example.net")))
+    assert not any("door's" in w for w in cdns.warnings(gone, f, {"r1"})["r1"]), "0.28 keeps its own"
+    assert cdns.warnings(gone, f, {"r1"}, {"r1"})["r1"][-1] == \
+        "the next Publish drops o.example.net from r1's door's names unless you make it a CDN"
+
+
+def test_apply_shows_a_doors_hosts_without_their_gateway_paths():
+    said = apply.diff({"parameters": {"http_origin_host": "a.example.net/e/tok/"}},
+                      {"parameters": {"http_origin_host": "a.example.net/e/tok/,b.example.net"}})
+    assert [c.summary for c in said] == ["a.example.net → a.example.net,b.example.net"]
 
 
 def test_the_aggregate_migrates_both_copies_by_the_facts_kept():
