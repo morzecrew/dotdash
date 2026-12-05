@@ -10,7 +10,7 @@ and HEAD whose Origin isn't the origin of the Host it came to (403), which
 stops cross-site requests beside the cookies' SameSite=Strict, and it sends
 no CORS headers at all. With --origin, the client's address is the one the
 front names in X-Forwarded-For, taken from 127.0.0.1 alone, which limits act
-on (app.throttle); the front must set it, and drop the client's own. A ticket's two
+on (api.auth); the front must set it, and drop the client's own. A ticket's two
 routes alone (app.tickets) take requests with no Origin, from curl, and
 refuse any with one. While the service
 is locked, every /api route except the vault's answers 503 manager.locked. A

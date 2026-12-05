@@ -64,7 +64,7 @@ def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):
             assert r.status_code == 401 and r.headers["x-error-code"] == "manager.passphrase"
         # The limit holds even the right passphrase off, from that source alone.
         r = c.post("/api/unlock", json={"passphrase": PASS})
-        assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+        assert r.status_code == 429 and r.headers["x-error-code"] == "source_limited" and r.headers["retry-after"]
         other = TestClient(c.app, base_url=str(c.base_url), headers=dict(c.headers), client=("192.0.2.7", 1))
         assert other.post("/api/unlock", json={"passphrase": PASS}).json()["state"] == "unlocked"
 

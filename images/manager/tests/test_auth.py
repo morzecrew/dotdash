@@ -299,7 +299,7 @@ def test_failed_sign_ins_lock_the_login_out(tmp_path):
         for _ in range(5):
             refused(passkey_sign_in(c, key, flags=0x01))
         r = passkey_sign_in(c, key)
-        assert r.status_code == 429 and r.headers["x-error-code"] == "login_locked" and "retry-after" in r.headers
+        assert r.status_code == 429 and r.headers["x-error-code"] == "source_limited" and "retry-after" in r.headers
 
 
 def test_totp_with_the_passphrase_signs_in_and_each_code_works_once(tmp_path):

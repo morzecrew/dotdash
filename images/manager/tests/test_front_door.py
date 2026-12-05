@@ -23,7 +23,6 @@ from test_tickets import authorised
 
 from dotdash_manager.adapters import sealed
 from dotdash_manager.api.app import LIMIT, capped, create_app
-from dotdash_manager.app.throttle import Throttle, source
 
 NAME = "https://manager.example.net"
 
@@ -38,36 +37,16 @@ def at(c: TestClient, address: str) -> TestClient:
     return TestClient(c.app, base_url=str(c.base_url), headers=dict(c.headers), client=(address, 1), cookies=c.cookies)
 
 
-@pytest.mark.parametrize(("host", "counted"), [
-    ("192.0.2.7", "192.0.2.7"),
-    ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"),
-    ("2001:db8:1:2:ffff::1", "2001:db8:1:2::/64"),
-    ("::ffff:192.0.2.7", "192.0.2.7"),
-    ("testclient", "testclient"),
-    (None, "unknown"),
-])
-def test_a_source_is_the_address_or_its_64(host, counted):
-    assert source(host) == counted
-
-
-def test_a_throttle_locks_one_source_for_the_rest_of_its_window_and_keeps_a_bounded_few():
-    now = [0.0]
-    t = Throttle(3, 60, lambda: now[0], size=2)
-    for _ in range(3):
-        assert t.wait("a") == 0
-        t.fail("a")
-    assert t.wait("a") == 60 and t.wait("b") == 0
-    now[0] = 59.5
-    assert t.wait("a") == 0.5
-    now[0] = 60
-    assert t.wait("a") == 0
-    t.fail("a")
-    assert t.wait("a") == 0, "a new window, its first failure"
-    t.fail("b")
-    t.fail("c")
-    assert list(t.seen) == ["b", "c"], "the oldest dropped past the cap"
-    t.forget("b")
-    assert list(t.seen) == ["c"]
+def test_a_source_is_the_address_or_its_64(tmp_path):
+    key = Authenticator()
+    with started(tmp_path) as c:
+        set_up(c)
+        enrol_passkey(c, key)
+        for many, one in ("2001:db8:1:2::1", "2001:db8:1:2:ffff::1"), ("::ffff:192.0.2.7", "192.0.2.7"):
+            for _ in range(5):
+                refused(passkey_sign_in(at(c, many), key, flags=0x01))
+            refused(passkey_sign_in(at(c, one), key), 429, "source_limited")
+        assert passkey_sign_in(at(c, "2001:db8:1:3::1"), key).status_code == 200, "the next /64 is another source"
 
 
 def test_a_strangers_failed_sign_ins_lock_out_the_stranger_alone(tmp_path):
@@ -79,7 +58,7 @@ def test_a_strangers_failed_sign_ins_lock_out_the_stranger_alone(tmp_path):
         for _ in range(5):
             refused(passkey_sign_in(stranger, key, flags=0x01))
         r = passkey_sign_in(stranger, key)
-        assert r.status_code == 429 and r.headers["x-error-code"] == "login_locked"
+        assert r.status_code == 429 and r.headers["x-error-code"] == "source_limited" and "retry-after" in r.headers
         assert passkey_sign_in(c, key).status_code == 200, "the operator, from elsewhere, signs in"
         assert c.post("/api/auth/recovery/start").status_code == 202
 

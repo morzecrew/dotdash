@@ -224,7 +224,9 @@ async def cancel_ticket(ref: str, request: Request) -> None:
 async def ticket_script(ticket: str, request: Request) -> str:
     """A ticket's script, once, for curl to pipe to ssh. No session: the
     ticket is the credential."""
-    return request.app.state.tickets.script(ticket, client(request))
+    store = request.app.state.tickets
+    return await store.counted(request.app.state.auth.runtime.get_context(), client(request),
+                               lambda: store.script(ticket))
 
 
 @router.post("/t/{ticket}", response_class=PlainTextResponse)
@@ -234,7 +236,7 @@ async def ticket_result(ticket: str, request: Request, background: BackgroundTas
     Answers for the terminal. No session: the ticket is the credential, and
     it is spent here, whatever the output says."""
     store = request.app.state.tickets
-    t = store.result(ticket, client(request))
+    t = await store.counted(request.app.state.auth.runtime.get_context(), client(request), lambda: store.result(ticket))
     output = bytearray()
     async for chunk in request.stream():
         output += chunk

@@ -25,13 +25,25 @@ with one of theirs. The code and the passphrase reset every login factor and
 every session, and sign in, so enrolment follows.
 
 Every check of a secret (sign-in, unlock, the passphrase on a change, the
-recovery) goes through attempt(): its source's limit (app.throttle), one check
-at a time from one source, and the cheap half of the check first. A TOTP or
-recovery code is checked before the passphrase, so a guess costs no Argon2id
-unless it carries a valid code; the code is spent only once both pass.
+recovery) goes through attempt(): forze's limit per source, and the cheap half
+of the check first. A TOTP or recovery code is checked before the passphrase,
+so a guess costs no Argon2id unless it carries a valid code; the code is spent
+only once both pass.
+
+A source is the client's address, or its /64 for IPv6, which one subscriber
+holds whole; behind the front (api.app), the address it names in
+X-Forwarded-For. One source's failures lock that source alone, never the
+operator's: a stranger's guesses can't keep anyone else out. Spreading guesses
+over many addresses buys nothing either: every factor is out of reach of
+guessing (a passkey; a TOTP code with the passphrase; a recovery code of 80
+bits with the passphrase; a ticket of 128 bits), and the one check of the
+passphrase alone, unlock, runs one Argon2id at a time (app.vault). forze
+counts a check before it runs, so checks sent at once get no more tries, and
+keeps a bounded number of sources, the least recent dropped first.
 """
 
 import hmac
+import ipaddress
 import math
 import os
 import secrets
@@ -45,16 +57,22 @@ from uuid import UUID
 
 import attrs
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
-from forze.application.contracts.authn import AuthnContext, AuthnIdentity, AuthnSpec, IssuedTokens
+from forze.application.contracts.authn import (
+    AuthnContext,
+    AuthnIdentity,
+    AuthnSpec,
+    IssuedTokens,
+    SourceLimitDepKey,
+    SourceLimitPort,
+)
 from forze.application.execution import ExecutionRuntime
 from forze.application.hooks.authn import RecentAuthRequired
-from forze.application.integrations.authn.lockout import LOCKED_LOGIN_CODE, LOCKED_LOGIN_MSG
 from forze.base.exceptions import CoreException, exc
 from forze.base.primitives import utcnow
 from forze_fastapi.middlewares import SecurityContextMiddleware
 from forze_fastapi.routes import attach_authn_routes
 from forze_fastapi.security import AuthnCookieCarrier, AuthnRequirement, CookieTokenAuthn
-from forze_identity.authn import AuthnDepsModule, AuthnKernelConfig
+from forze_identity.authn import AuthnDepsModule, AuthnKernelConfig, SourceLimitConfig
 from forze_identity.authn.services import AccessTokenConfig, RefreshTokenConfig
 from forze_kits.aggregates.authn import AuthnKernelOp, AuthnTokenResponseDTO, build_authn_registry
 from pydantic import BaseModel, Field, SecretStr
@@ -62,14 +80,16 @@ from starlette.types import Receive, Scope, Send
 
 from ..app import tickets
 from ..app.login import Login, PasskeyInfo
-from ..app.throttle import Throttle, source
 from ..app.vault import Vault
 
 SPEC = AuthnSpec(name="manager", enabled_methods=frozenset({"token"}))
 # One operator for now.
 OPERATOR = AuthnIdentity(principal_id=UUID(int=1))
-# Failed checks one source may make in a window before it waits for the window's end.
-FAILS, WINDOW = 5, 900
+# Failed checks one source may make in a window, which ends at a multiple of its length.
+LIMIT = SourceLimitConfig(threshold=5, window=timedelta(minutes=15))
+type Address = ipaddress.IPv4Address | ipaddress.IPv6Address
+# The address of a client with none, as the test client's: one source for all of them.
+NO_ADDRESS = ipaddress.ip_address("0.0.0.0")
 # How long a sign-in counts as recent.
 RECENT = RecentAuthRequired(max_age=timedelta(minutes=10))
 RECOVERY_TTL, RECOVERY_EVERY = 600, 60
@@ -98,7 +118,7 @@ def deps() -> AuthnDepsModule:
                                            expires_in=timedelta(minutes=10)),
             refresh_token=RefreshTokenConfig(expires_in=timedelta(hours=8))),
         authn={SPEC.name: SPEC.enabled_methods}, token_lifecycle={SPEC.name},
-        eligibility=lambda ctx, spec: OperatorOnly())
+        eligibility=lambda ctx, spec: OperatorOnly(), source_limit=LIMIT)
 
 
 def origin_of(request: Request) -> str:
@@ -107,9 +127,12 @@ def origin_of(request: Request) -> str:
     return request.app.state.origins[request.headers["host"]]
 
 
-def client(request: Request) -> str:
-    """The source request counts against: behind the front, the address it names."""
-    return source(request.client and request.client.host)
+def client(request: Request) -> Address:
+    """The address request counts against: behind the front, the one it names."""
+    try:
+        return ipaddress.ip_address(request.client.host)
+    except (AttributeError, ValueError):
+        return NO_ADDRESS
 
 
 @attrs.define(slots=True, frozen=True)
@@ -138,8 +161,6 @@ class Auth:
         self.recovery: tuple[str, float] | None = None  # the code from the log, and its expiry
         self.recovery_printed = -math.inf
         self.clock = time.monotonic
-        self.throttle = Throttle(FAILS, WINDOW, lambda: self.clock())
-        self.checking: set[str] = set()  # sources with a check under way
 
     async def sign_in(self, response: Response, *amr: str) -> AuthnTokenResponseDTO:
         """A session for the operator, whose sign-in used the methods amr (RFC 8176), now."""
@@ -147,24 +168,21 @@ class Auth:
         issued = await self.runtime.get_context().authn.token_lifecycle(SPEC).issue_tokens(identity)
         return COOKIES.apply(response, _body(issued))
 
-    async def attempt[T](self, source: str, check: Callable[[], Awaitable[T]],
+    async def attempt[T](self, address: Address, check: Callable[[], Awaitable[T]],
                          refused: CoreException | None = None) -> T:
-        """Runs one check of a secret from source, within its limit and one at a
-        time, and returns what it found. Every refusal is the same: refused, or a
-        refused sign-in."""
-        if wait := self.throttle.wait(source):
-            raise exc.throttled(LOCKED_LOGIN_MSG, code=LOCKED_LOGIN_CODE, details={"retry_after": wait})
-        if source in self.checking:
-            raise exc.throttled("One try at a time", code="manager.backoff", details={"retry_after": 1})
-        self.checking.add(source)
-        try:
+        """Runs one check of a secret from address, within its source's limit
+        (429 source_limited past it), and returns what it found. Every refusal
+        is the same: refused, or a refused sign-in. One that passes clears its
+        source's failures."""
+        ctx = self.runtime.get_context()
+        limit: SourceLimitPort = ctx.deps.provide(SourceLimitDepKey)(ctx)
+        async with limit.attempt(address) as attempt:
             ok = await check()
-        finally:
-            self.checking.discard(source)
+            if not ok:
+                attempt.fail()
         if not ok:
-            self.throttle.fail(source)
             raise refused or exc.authentication("Sign-in refused", code="manager.sign_in")
-        self.throttle.forget(source)
+        await limit.forget(address)
         return ok
 
     async def require_recent(self) -> None:
@@ -195,13 +213,13 @@ class Auth:
         print(f"Recovery code, for {math.ceil((until - now) / 60)} more minutes and once: {code}", file=sys.stderr,
               flush=True)
 
-    async def recover(self, source: str, code: str, passphrase: str) -> None:
+    async def recover(self, address: Address, code: str, passphrase: str) -> None:
         async def check() -> bool:
             have = self.recovery
             return (have is not None and have[1] > self.clock() and hmac.compare_digest(have[0].encode(), code.encode())
                     and await self.vault.check(passphrase))
 
-        await self.attempt(source, check)
+        await self.attempt(address, check)
         self.recovery = None
         await self.login.reset()
         await self.runtime.get_context().authn.token_lifecycle(SPEC).revoke_tokens(OPERATOR)
