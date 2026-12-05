@@ -450,7 +450,9 @@ canaries: a server's `relays` come from its relays' facts, and its
   its id on every server carry. It keeps its own keys, name and nonce, so its
   line stays the same. The manager takes the groups its `servers` lines name,
   its `server_link`, `ipv6`, `tunnel_group`, `via`, `via_link` and
-  `via_fingerprint`.
+  `via_fingerprint`; each host in its `cdn_hosts` becomes an unnamed HTTPS
+  CDN of it, and its `http_origin_from` its door CDNs' edge addresses, where
+  they have none.
 - **A server** becomes its group, by its `name` (or the group its ticket
   names, where it has none), with its keys and `relay_seed`, so relays keep
   their ids there, and its devices with their ids and `desktop`, so devices
@@ -885,8 +887,9 @@ address out of devices' links, not the canary out.
 
 A [CDN](server/cdn.md) in front of a relay or a server is one of the
 manager's own: what it is in front of, its kind, its hosts and a name. The
-relay keeps its door, its SNI names and its certificates; the manager tells
-devices which CDNs lead to it. The manager's API holds them (`/api/cdns`):
+relay keeps its profiles, its door's port and its certificates; from 0.28 it
+takes its SNI names and its door's edge addresses from its CDNs here. The
+manager tells devices which CDNs lead to it. The manager's API holds them (`/api/cdns`):
 listed with their state, added, edited, moved to another machine, paused and
 deleted, each change in the draft until Publish.
 
@@ -896,11 +899,12 @@ sparkline against its line, its last reading and its pools. Below, **Not in
 a CDN yet** lists the hosts relays report that no CDN holds, each with
 **Make it a CDN**. **Add a CDN** asks its kind, what it is in front of (a
 door, a relay only; a relay without its own site can't take one, and says
-so), an optional name and its hosts, a door's gateway path and a host's
-XHTTP extra behind a disclosure. It then shows the CDN's checklist, with
-the commands to run on the relay, ready to copy. A CDN's page has its
-figures, its hosts, each canary's newest reading and its history, a line per
-host, with **Settings** (its name, hosts and own line) and **Actions**: its
+so), an optional name and its hosts, a door's edge addresses, a door's
+gateway path and a host's XHTTP extra behind a disclosure. It then shows the
+CDN's checklist, with the commands to run on the relay, ready to copy. A
+CDN's page has its figures, its hosts (a door's port and the addresses it
+answers below them), each canary's newest reading and its history, a line per
+host, with **Settings** (its name, hosts, a door's edge addresses and own line) and **Actions**: its
 checklist, Move, Pause or Resume, and Delete, each saying what happens
 before it does. While planned or in trial, a **Setup** card ticks each step
 as the manager sees it done: in the draft, published, carried by its
@@ -927,6 +931,22 @@ its CDNs, each opening its page.
   them. A host one relay's CDN holds leaves any other relay's line. A
   server's `cdn_hosts` are its CDNs' hosts. A relay's `cdn_only`, in its
   settings, overrides the relay's own, and never stands with no CDN left.
+- **A relay's SNI names and door**, on 0.28 and later. Publish sets the
+  relay's `cdn_hosts`, the names its site completes TLS for, to its HTTPS
+  CDNs' hosts, paused ones too (`none` with none), and its `http_origin_from`
+  to its door CDNs' **Edge addresses**, one per line or `any`: every door
+  CDN's together, `any` if one says it. A door CDN with none leaves the
+  relay's own. The relay's Caddy restarts for a moment when either changes,
+  and refuses to start on a value it can't use, so the change is undone. The
+  CDN publishes its edge addresses, and they change: set them again when it
+  lists new ones. A door CDN's page shows the port and the addresses the door
+  answers as the relay reports them, what Publish sets in the tooltip where
+  they differ. An older relay keeps both its own, and the field is disabled.
+  A host such a relay reports that no HTTPS CDN holds leaves its SNI names at
+  the next Publish: make it a CDN first. On the relay, `config set` of either
+  then refuses, naming the authority; `--force` changes it there until the
+  next document sets it back
+  ([morzer](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/#changing-a-managed-value-on-the-machine)).
 - **A host new to its relay**, one the relay never reported, goes out once
   the relay's facts carry its CDN path (0.28 reports it under `own-site`),
   and stays off devices' links (`off=cdn:<host>`) until one of its canaries
@@ -949,12 +969,17 @@ its CDNs, each opening its page.
 - **Checks** says, under *Each CDN is set up and checked*, of a door CDN on
   a relay whose facts show no door, a host missing from the relay's SNI names
   (have the CDN send the relay's domain, or add the host to the relay's
-  `cdn_hosts`), a host waiting for the relay's CDN path, a CDN no canary
+  `cdn_hosts`; on 0.28, until the relay applies its document), a host a
+  relay of 0.28 reports that no CDN holds, which the next Publish drops from
+  its SNI names, a host waiting for the relay's CDN path, a CDN no canary
   watches, and a `cdn_only` relay with no CDN.
 - **Its checklist** says, from its machine's facts, the origin to give the
   CDN, a door's port, whether it's on and the addresses it lets in, the
   XHTTP settings to give the CDN, whether each host is among the relay's SNI
-  names, and the check a server runs through it:
+  names, and the check a server runs through it. On a relay of 0.28 it runs
+  neither `cdn_hosts` nor `http_origin_from`: Publish sets them, and a door
+  CDN with no edge addresses is asked for them in its Settings. The door's
+  profile stays a step on the relay, once. The server's check:
   `sudo morzer task run cdn-check --output`. It carries the relay's CDN
   path, so it needs a sign-in in the last 10 minutes.
 - **Telegram alerts** name a CDN by its name, an unnamed one "a CDN".
@@ -970,19 +995,22 @@ The first start of 0.28 makes them from the roster, by the facts kept for
 its relays:
 
 - each of a server's CDN hosts, an unnamed HTTPS CDN of it;
-- each name under a relay's **CDN names**, a CDN of that one host and name,
-  its kind as the relay's facts report the host: in `cdn_hosts`, HTTPS; in
-  `http_origin_host`, a door. A name for a host no relay's facts report, that
-  two relays' facts report, or both ways, goes: give it to a new CDN. A name
-  with other characters gets dashes for them (`door/a` becomes `door-a`), and
-  one taken already a number;
+- each host a relay's facts report, a CDN of that one host, named as the
+  relay's **CDN names** named it, else unnamed, its kind as the facts report
+  the host: in `cdn_hosts`, HTTPS; in `http_origin_host`, a door, whose edge
+  addresses are those the door answers (`any` or the list; none where it
+  answers no one). A host two relays' facts report, or one reports both ways,
+  stays out, its name too: give it to a new CDN. A name with other characters
+  gets dashes for them (`door/a` becomes `door-a`), and one taken already a
+  number. A host a relay reports later stays under **Not in a CDN yet**;
 - a host's `cdn_extra`, its place in pools and a relay's `off=cdn:<host>`,
   its CDN's: its extra, the CDN in the pool, the CDN paused.
 
 Its first Publish sends what 0.27 did, but `cdn_names` to servers of 0.28,
 whose devices' links then show the names those relays' **CDN names** gave,
 which before stayed in the manager: rename any that says too much before
-you publish. The relay's **CDN names** and the server's **CDN hosts** leave
+you publish. Relays of 0.28 get their `cdn_hosts` and `http_origin_from` as
+they had them. The relay's **CDN names** and the server's **CDN hosts** leave
 their settings.
 
 ## Telegram alerts
@@ -1297,7 +1325,7 @@ server's links name the others with its own `https_port`, XHTTP with REALITY,
 mKCP and Hysteria2 ports, and the manager says when they differ.
 
 To change a relay's transports, change them on the relay: a profile, a port,
-`cdn_hosts`. Its facts carry its new line after the apply, and the manager's
+and before 0.28 `cdn_hosts`. Its facts carry its new line after the apply, and the manager's
 next round puts it in the `relays` of every group it serves; devices get the
 new links at their next refresh. Which parameters go into the line is in the
 [relay reference](relay/reference.md#what-changes-the-relays-line). Its

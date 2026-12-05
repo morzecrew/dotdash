@@ -72,7 +72,8 @@ OWNED = {
     ("parameters", "subscription_refresh"): "the network's, as Settings, Network give it",
     ("parameters", "cdn_extra"): "the network's, as the first server taken over had it, and the CDNs' extras",
     ("parameters", "cdn_names"): "the names of the CDNs its devices' links go through, as CDNs gives them",
-    ("parameters", "cdn_hosts"): "its CDNs' hosts, as CDNs gives them",
+    ("parameters", "cdn_hosts"): "its CDNs' hosts, as CDNs gives them: a relay's, its HTTPS CDNs'",
+    ("parameters", "http_origin_from"): "its door CDNs' edge addresses, as CDNs gives them",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
     ("release", "release"): "its release as Machines sets it, else its kind's under Settings, Network, or every "
@@ -164,7 +165,7 @@ def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
                            health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows),
-                           takes_cdn_names(c.roster, o.rows))
+                           takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -207,6 +208,13 @@ def reads_relays_secret(row: dict | None) -> bool:
 def takes_name(roster: Network, rows: dict) -> set[str]:
     """The relays whose fleet row's release is 0.28 or later, which lets a
     document set its name (render): an older one refuses such a document whole."""
+    return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
+
+
+def takes_relay_cdns(roster: Network, rows: dict) -> set[str]:
+    """The relays whose fleet row's release is 0.28 or later, which let a
+    document set cdn_hosts and http_origin_from (render): an older one refuses
+    such a document whole, and keeps its own."""
     return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
 
 

@@ -15,6 +15,10 @@ links (off=cdn:<host>) until a canary reads it through (trial); a paused
 CDN's hosts are off too (off). A server's cdn_hosts are its CDNs' hosts,
 a paused one's left out; cdn_extra is every host's extra, held or not.
 
+A relay of 0.28 and later takes from them what its Caddy answers too: its
+cdn_hosts, its HTTPS CDNs' hosts (sni), and where a door CDN of it has
+edge addresses, its http_origin_from, theirs (edges).
+
 Wire formats keep the host: the machines never learn a CDN's id.
 """
 
@@ -22,7 +26,7 @@ import hashlib
 import re
 from collections import Counter
 
-from .roster import CDN_HOST, CDN_NAME, Cdn, Network, Relay, Server
+from .roster import CDN_HOST, CDN_NAME, Cdn, Network, Relay, Server, check_edge
 
 
 def fronts(f: dict) -> list[str]:
@@ -154,6 +158,23 @@ def server_hosts(net: Network, s: Server) -> list[str]:
     return [h.host for c in net.cdns.values() if c.of == s.name and not c.paused for h in c.hosts]
 
 
+def sni(net: Network, r: Relay) -> list[str]:
+    """A relay's cdn_hosts as the manager sets them (0.28 and later): its
+    HTTPS CDNs' hosts, a paused one's too, which its canaries still read
+    through. A host it reports that no CDN holds isn't among them."""
+    return [h.host for c in net.cdns.values() if c.of == r.name and c.kind == "site" for h in c.hosts]
+
+
+def edges(net: Network, r: Relay) -> str | None:
+    """A relay's http_origin_from as the manager sets it (0.28 and later): its
+    door CDNs' edge addresses, each once, any if one says any. None while
+    none of them has any, which leaves the relay's own."""
+    got = [c.edges for c in net.cdns.values() if c.of == r.name and c.kind == "door" and c.edges is not None]
+    if not got:
+        return None
+    return "any" if "any" in got else ",".join(dict.fromkeys(e for es in got for e in es))
+
+
 def extras(net: Network) -> dict[str, dict] | None:
     """The servers' cdn_extra by host, sorted: the CDNs' hosts' extras and
     the roster's own for the hosts none holds. None, as the roster's own is,
@@ -183,12 +204,14 @@ def names(net: Network, hosts: set[str]) -> list[str]:
     return [f"{h.host} {c.name}" for c in net.cdns.values() if c.name for h in c.hosts if h.host in hosts]
 
 
-def warnings(net: Network, facts: dict) -> dict[str, list[str]]:
-    """What to say of each CDN, by its id, and of a relay with cdn_only and
-    no CDN left, by the relay's name: a door on a relay whose facts show no
-    door; a host the relay's SNI names (its cdn_hosts) lack; a new host
-    waiting for the relay's CDN path; one no canary covers."""
-    adv, out = advertised(net, facts), {}
+def warnings(net: Network, facts: dict, managed: set[str] | frozenset[str] = frozenset()) -> dict[str, list[str]]:
+    """What to say of each CDN, by its id, and of a relay, by its name: a
+    door on a relay whose facts show no door; a host the relay's SNI names
+    (its cdn_hosts) lack; a new host waiting for the relay's CDN path; one no
+    canary covers; a relay with cdn_only and no CDN left; and a host a relay
+    in managed (0.28 and later, whose cdn_hosts the manager sets) reports
+    that no HTTPS CDN of it holds, which its next document drops."""
+    adv, out, holds = advertised(net, facts), {}, held(net)
     watched = {w for c in net.canary for w in c.watches}
     for i, c in net.cdns.items():
         say, label, f = [], f"CDN {c.name or 'unnamed'} in front of {c.of}", facts.get(c.of)
@@ -200,7 +223,9 @@ def warnings(net: Network, facts: dict) -> dict[str, list[str]]:
                 say.append(f"{label}: {c.of}'s facts show no door (the http-origin profile): turn it on there")
             for h in c.hosts:
                 if c.kind == "site" and h.host not in own.get("cdn_hosts", []):
-                    say.append(f"{label}: {h.host} is not among {c.of}'s SNI names: have the CDN send the relay's "
+                    say.append(f"{label}: {h.host} is not among {c.of}'s SNI names yet: the manager sets them, so it "
+                               f"is once {c.of} applies its document" if c.of in managed else
+                               f"{label}: {h.host} is not among {c.of}'s SNI names: have the CDN send the relay's "
                                "domain, or add it to the relay's cdn_hosts")
                 if h.host not in named:
                     say.append(f"{label}: {h.host} waits for {c.of}'s CDN path in its facts, which its links take "
@@ -211,6 +236,12 @@ def warnings(net: Network, facts: dict) -> dict[str, list[str]]:
         if r.cdn_only and r.name in adv and not fronts(adv[r.name]):
             out[r.name] = [f"relay {r.name}: cdn_only, with no CDN to reach it through: devices get its own address "
                            "until one is added"]
+        if r.name in managed and (f := facts.get(r.name)):
+            mine = lambda h: (x := holds.get(h.lower())) and x[1].of == r.name and x[1].kind == "site"
+            for h in f.get("reported", f).get("cdn_hosts", []):
+                if not mine(h):
+                    out.setdefault(r.name, []).append(f"the next Publish drops {h} from {r.name}'s accepted names "
+                                                      "unless you make it a CDN")
     return out
 
 
@@ -229,7 +260,7 @@ def normalize(r: dict) -> None:
     """A roster, as a dict, with what a CDN's hosts held moved to it: their
     extras out of cdn_extra, their pool places to the CDN, and a relay's
     off=cdn:<host> to its CDN's pause. So naming a host as a CDN keeps all."""
-    holds = {h["host"].lower(): (i, c, h) for i, c in r.get("cdns", {}).items() for h in c["hosts"]}
+    holds = {h["host"].lower(): (i, c, h) for i, c in r.get("cdns", {}).items() for h in c.get("hosts", [])}
     for h in list(r.get("cdn_extra") or {}):
         if x := holds.get(h.lower()):
             extra = r["cdn_extra"].pop(h)
@@ -246,17 +277,32 @@ def normalize(r: dict) -> None:
         x["off"] = kept
 
 
+def _seed(door) -> list[str] | str | None:
+    """A door CDN's edge addresses as its relay's facts give its door's (from):
+    any, or each address; None for none, or for any the roster refuses."""
+    got = door.get("from") if isinstance(door, dict) else None
+    if got == "any":
+        return "any"
+    try:
+        return [check_edge(e) for e in got] or None if isinstance(got, list) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def upgrade(r: dict, facts: dict[str, dict]) -> dict:
     """A roster from before 0.28, as a dict, with CDNs, by the facts kept for
-    its relays: each server's cdn_hosts a CDN of it each, unnamed; each name a
-    relay's cdn_names gave a host it reports, a CDN of it of that one host and
-    name, a door where its facts name the host after origin=, else HTTPS; a
-    door's path stays the relay's (none of the roster's). A name for a host
-    its facts don't report, or that two relays' facts do, or both kinds, is
-    left out: render would give devices something else. Then normalize. One
-    of 0.28 comes back as it was."""
-    cdns = r.setdefault("cdns", {})
-    hosts = {h["host"].lower() for c in cdns.values() for h in c["hosts"]}
+    its relays: each server's cdn_hosts a CDN of it each, unnamed; each host a
+    relay reports a CDN of it of that one host, named as its cdn_names named
+    it, a door where its facts name the host after origin=, its edges the
+    door's (from), else HTTPS. A relay of 0.28 then takes its cdn_hosts and
+    http_origin_from from them as it had them. A door's path stays the
+    relay's (none of the roster's). A host two relays' facts report, or one
+    reports both ways, is left out, its name too: render would give devices
+    something else. Then normalize. One of 0.28, which has cdns, comes back
+    as it was: a host reported since stays out of every CDN, for the
+    operator to name."""
+    first, cdns = "cdns" not in r, r.setdefault("cdns", {})
+    hosts = {h["host"].lower() for c in cdns.values() for h in c.get("hosts", [])}
     for s in r.get("server", []):
         for h in s.pop("cdn_hosts", None) or []:
             if h.lower() not in hosts and re.fullmatch(CDN_HOST, h):
@@ -268,14 +314,17 @@ def upgrade(r: dict, facts: dict[str, dict]) -> dict:
     for x in r.get("relay", []):
         f = facts.get(x["name"]) or {}
         sites, gates = {h.lower() for h in f.get("cdn_hosts", [])}, {o.split("/")[0].lower() for o in doors(f)}
-        for h, name in (x.pop("cdn_names", None) or {}).items():
+        names = {h.lower(): n for h, n in (x.pop("cdn_names", None) or {}).items()}
+        for h in fronts(f) if first else []:
             k = h.lower()
             if k in hosts or reporters[k] != 1 or (k in sites) == (k in gates) or not re.fullmatch(CDN_HOST, h):
                 continue
-            name = _clean(name, taken)
+            name = _clean(names[k], taken) if k in names else None
             taken |= {name.lower()} if name else set()
-            cdns[made_id(x["name"], h)] = {"name": name, "kind": "site" if k in sites else "door", "of": x["name"],
-                                           "hosts": [{"host": h}]}
+            c = cdns[made_id(x["name"], h)] = {"name": name, "kind": "site" if k in sites else "door", "of": x["name"],
+                                               "hosts": [{"host": h}]}
+            if c["kind"] == "door" and (e := _seed(f.get("door"))):
+                c["edges"] = e
             hosts.add(k)
     normalize(r)
     return r

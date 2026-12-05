@@ -15,8 +15,10 @@ and canary() fill the draft's roster from it:
   first server taken over, and each relay's standby, off= and split from its relay_flags, which
   become the relay's own, and the relays' order from its relays;
 - a relay: the groups its servers lines name, server_link, ipv6,
-  tunnel_group, via, via_link and via_fingerprint. Its own keys, name and
-  nonce stay where they are, so its relay/1 line does;
+  tunnel_group, via, via_link and via_fingerprint; each of its cdn_hosts an
+  HTTPS CDN of it, unnamed, and its http_origin_from its door CDNs' edges
+  where they have none, so a document of 0.28 sets what it has. Its own keys,
+  name and nonce stay where they are, so its relay/1 line does;
 - a canary: its id, which the servers let it in by, in its one target's
   group (it watches what its ticket names).
 
@@ -34,7 +36,7 @@ from .. import Refused
 from .cdns import made_id
 from .keys import SHARED_KEYS, public_key, xray_id
 from .render import flags_line
-from .roster import CDN_HOST, PRODUCTS, device
+from .roster import CDN_HOST, PRODUCTS, check_edge, device
 
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
@@ -44,7 +46,8 @@ MANAGED = {
                ("vless_clients", "reality_key", "vless_seed", "reality_short_id", "xhttp_path", "kcp_seed",
                 "subscription_key", "relay_seed", "relays", "reality_key_second", "reality_short_id_second",
                 "hysteria2_key", "hysteria2_seed")),
-    "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group", "name"), ("servers", "via")),
+    "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group", "name", "cdn_hosts",
+               "http_origin_from"), ("servers", "via")),
     "canary": ((), ("targets",)),
 }
 # Read with them (a relay before 0.28 manages no name, but has one) and kept
@@ -156,9 +159,10 @@ def flag_words(text: str) -> dict[str, list[str]]:
     return out
 
 
-# A server's parameters render writes in a shape of its own.
+# Parameters render writes in a shape of its own.
 WRITTEN = {
     "cdn_hosts": lambda v: ",".join(_hosts(v)) or "none",
+    "http_origin_from": lambda v: ",".join(_hosts(v)) or "none",
     "cdn_extra": lambda v: "\n".join(f"{h} {json.dumps(x)}" for h, x in extras(v).items()) or "none",
     "relay_flags": lambda v: "\n".join(
         line for n, ws in flag_words(v).items()
@@ -176,7 +180,7 @@ def reported(kind: str, got: dict[str, dict[str, str]]) -> dict:
         for name, value in values.items():
             if name in OWN.get(kind, ()):
                 continue
-            value = (WRITTEN.get(name, _text) if kind == "server" and section == "parameters" else _text)(value)
+            value = (WRITTEN.get(name, _text) if section == "parameters" else _text)(value)
             if value:
                 out.setdefault(section, {})[name] = value
     return out
@@ -342,6 +346,25 @@ def relay(r: dict, name: str, got: dict) -> tuple[dict, list[str]]:
     ipv6 = _text(p.get("ipv6", "")) or "allow"
     if not any(x.get("id") for x in r["relay"] if x["name"] != name):
         r["ipv6"] = ipv6
+    # Its cdn_hosts, each an HTTPS CDN of it, unnamed, where no CDN holds it
+    # yet, and its http_origin_from its door CDNs' edges where they have none:
+    # a relay of 0.28 takes both from them.
+    held = {h["host"].lower() for c in r["cdns"].values() for h in c["hosts"]}
+    for h in _hosts(p.get("cdn_hosts", "")):
+        if h.lower() not in held and re.fullmatch(CDN_HOST, h):
+            r["cdns"][made_id(name, h)] = {"kind": "site", "of": name, "hosts": [{"host": h}]}
+            held.add(h.lower())
+        elif h.lower() not in held:
+            said.append(f"its cdn_hosts names {h!r}, which is no host name: it goes")
+    edges = _hosts(p.get("http_origin_from", ""))
+    try:
+        edges = None if not edges else "any" if edges == ["any"] else [check_edge(e) for e in edges]
+    except ValueError:
+        said.append("its http_origin_from is not any, none or addresses: its door CDNs keep their edges")
+        edges = None
+    for c in r["cdns"].values():
+        if edges and c["of"] == name and c["kind"] == "door" and c.get("edges") is None:
+            c["edges"] = edges
     return {"name": name, "groups": groups or None, "server_link": _text(p.get("server_link", "")) or "xhttp-reality",
             "tunnel_group": [g for g in _text(p.get("tunnel_group", "")).split(",") if g] or None, "ipv6": None if ipv6 == r["ipv6"] else ipv6,
             "via": [v for v in via if v in names], "via_link": _text(p.get("via_link", "")) or "reality",

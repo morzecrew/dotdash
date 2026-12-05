@@ -9,7 +9,7 @@ import json
 import re
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, TypedDict, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -903,6 +903,11 @@ class CdnSeen(BaseModel):
     at: int | None = None
 
 
+# A relay's door as its facts report it (0.28 and later): its port, and the
+# addresses it answers, any or a list, empty for none.
+Door = TypedDict("Door", {"port": int, "from": list[str] | Literal["any"]})
+
+
 class CdnView(BaseModel):
     """A CDN in the draft (roster.Cdn), its hosts' states as what is live
     stands: the CDN's is its worst host's."""
@@ -930,6 +935,16 @@ class CdnView(BaseModel):
     seen: list[CdnSeen] = []
     # What the last round would say of it (cdns.warnings), as of now.
     warnings: list[str] = []
+    # A door's edge addresses (roster.Cdn.edges): None leaves its relay's own.
+    edges: list[str] | Literal["any"] | None = None
+    # Whether the manager sets its relay's cdn_hosts and http_origin_from (a
+    # relay of 0.28 and later, takes_relay_cdns): its hosts then are the
+    # relay's SNI names, and its edges, set, whom the door answers.
+    managed: bool = False
+    # A door CDN's relay's door, as its facts report it; and what Publish
+    # sets it to answer where that differs (cdns.edges, managed alone).
+    door: Door | None = None
+    edges_next: list[str] | Literal["any"] | None = None
 
 
 def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) -> list[CdnView]:
@@ -938,8 +953,12 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
     host lowercased (cdn_through_name)."""
     through, d, live, o, s = through or {}, net.draft.roster, net.live.roster, net.observed, net.settings
     raw = {n: k.facts for n, k in o.facts.items()}
+    from .apply import takes_relay_cdns
+
     adv, trial = cdn_rules.advertised(live, raw), cdn_rules.trial(live, raw, o.health)
-    watched, warns, heard = {w for c in live.canary for w in c.watches}, cdn_rules.warnings(d, raw), readings(live, raw)
+    managed = takes_relay_cdns(d, o.rows)
+    watched, warns, heard = {w for c in live.canary for w in c.watches}, cdn_rules.warnings(d, raw, managed), \
+        readings(live, raw)
     out = []
     for i, c in d.cdns.items():
         lc, f, relay = live.cdns.get(i), raw.get(c.of) or {}, isinstance(d.find(c.of), Relay)
@@ -994,9 +1013,23 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
                            through=round(ok / n, 4) if n else None, line=line, own_line=s.cdn_lines.get(i),
                            pools=[p for p, ms in d.pools.items() if i in ms], live=lc is not None, changed=lc != c,
                            seen=seen,
-                           warnings=warns.get(i, [])))
+                           warnings=warns.get(i, []), edges=c.edges, managed=c.of in managed,
+                           **_door(d, c, f, c.of in managed)))
     return sorted(out, key=lambda v: (WORST.index(v.state) if v.state not in ("unchecked", "paused", "through") else 9,
                                       (v.name or "").lower(), v.id))
+
+
+def _door(net: Network, c, f: dict, managed: bool) -> dict:
+    """A door CDN's door and edges_next (CdnView), from its relay's facts."""
+    door = f.get("door") if c.kind == "door" and isinstance(f.get("door"), dict) else None
+    if door is None or type(door.get("port")) is not int:
+        return {}
+    got = door.get("from")
+    has = "any" if got == "any" else [a for a in got if isinstance(a, str)] if isinstance(got, list) else []
+    want = cdn_rules.edges(net, net.find(c.of)) if managed else None
+    want = None if want is None else "any" if want == "any" else want.split(",")
+    same = want is None or (want == has if "any" in (want, has) else set(want) == set(has))
+    return {"door": {"port": door["port"], "from": has}, "edges_next": None if same else want}
 
 
 def cdn_through_name(net: Aggregate) -> Callable[[str], str | None]:

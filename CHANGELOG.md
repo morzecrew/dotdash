@@ -23,11 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay's facts carry its CDN path whenever it has a site of its own, before any CDN is set, and with the `http-origin` door its port and the addresses it answers, for the manager to show what a CDN's form needs.
 
+- Relays of 0.28 take their SNI names and door's edge addresses from the manager: `cdn_hosts` from their HTTPS CDNs' hosts, `http_origin_from` from a door CDN's Edge addresses, set in its Settings. A door CDN's page shows its door's port and whom it answers. On such a relay, `config set` of either needs `--force`.
+
 ### Changed
 
 - The manager's image and `bootstrap.sh` carry morzer 0.22.0. A machine that ran morzer 0.22 publishes fleet rows a manager on morzer 0.21 can't read, and that manager won't publish to it, so update the manager before any machine.
 
-- Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns each relay's CDN names and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.
+- Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns every host a relay reports and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.
 
 - Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.
 
@@ -44,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The chosen segment of a segmented control stands out, the collapsed sidebar has an expand button, a busy button's spinner replaces its icon, and a path a canary didn't try reads as a muted dash.
 
 ### Fixed
+
+- A relay's Caddy refuses to start on a `cdn_hosts` or `http_origin_from` word it can't use, saying so, and `config apply` undoes the change. Before, a stray word or line reached its configuration.
 
 - A relay renamed in its devices' links no longer loses its devices: since 0.26 it refused that document whole while its servers took the new name. Only a relay of 0.28 or later gets the name. An older one, one cut off included, gets its document again under its old name, and the manager says to update it.
 

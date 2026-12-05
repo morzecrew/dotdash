@@ -261,7 +261,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
            failing: set[str] | frozenset[str] = frozenset(),
            hidden: dict[str, list[str]] | None = None,
            named: set[str] | frozenset[str] = frozenset(),
-           cdn_named: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
+           cdn_named: set[str] | frozenset[str] = frozenset(),
+           relay_cdns: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -289,7 +290,11 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     canaries' lines; their extras in cdn_extra; a pool's as their hosts; and
     their names in cdn_names for the servers in cdn_named, whose release
     takes it (0.28 and later): the names of the CDNs its devices' links go
-    through, its relays' and its own."""
+    through, its relays' and its own. The relays in relay_cdns, whose release
+    takes them (0.28 and later), get their HTTPS CDNs' hosts as cdn_hosts
+    (cdns.sni), the names their site completes TLS for, and where a door CDN
+    of theirs has edge addresses, those as http_origin_from (cdns.edges);
+    an older one gets neither, and keeps its own."""
     facts = cdns.advertised(net, shown(net, facts, named))
     ids = state["ids"]
     check_ids(ids)
@@ -447,6 +452,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         }
         if r.link_name and r.name in named:
             doc["parameters"]["name"] = r.link_name
+        if r.name in relay_cdns:
+            doc["parameters"]["cdn_hosts"] = ",".join(cdns.sni(net, r)) or "none"
+            if (edges := cdns.edges(net, r)) is not None:
+                doc["parameters"]["http_origin_from"] = edges
         if r.via:
             doc["secrets"]["via"] = "\n".join(lines[v] for v in r.via)
         else:

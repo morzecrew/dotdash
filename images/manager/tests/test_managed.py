@@ -52,6 +52,15 @@ watches = "r1"
 [[client]]
 name = "home"
 device = "phone"
+[cdns.cdn_0000000e]
+kind = "site"
+of = "r1"
+hosts = [{host = "c.example.net"}]
+[cdns.cdn_0000000d]
+kind = "door"
+of = "r1"
+hosts = [{host = "o.example.org"}]
+edges = ["192.0.2.0/24"]
 """
 RELAY = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", "short_id": "S", "encryption": "E",
          "own_site": {"xhttp_path": "x"}, "kcp": {"port": 8447, "header": "dtls", "seed": "K"}, "hysteria2": {"port": 443},
@@ -85,9 +94,10 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
                           "second": {g: {k: st["keys"][g][k] for k in rotate.KEYS} for g in ("a", "b")}}
         # r1 renamed in its links: its name goes to it on a release that
         # manages name (named), and on an older one, nothing it would refuse;
-        # likewise the servers' cdn_names, on 0.28 and later (cdn_named).
+        # likewise the servers' cdn_names, on 0.28 and later (cdn_named), and
+        # r1's cdn_hosts and http_origin_from from its CDNs (relay_cdns).
         docs += [render(net, st, facts, burnt={"r3"}, off={"r1": {"xhttp"}}, split={"a", "r1"})[0],
-                 render(net, st, facts, named={"r1"}, cdn_named={s.name for s in net.server})[0],
+                 render(net, st, facts, named={"r1"}, cdn_named={s.name for s in net.server}, relay_cdns={"r1"})[0],
                  render(net, st, {})[0]]
     sent = set()
     for rendered in docs:
@@ -103,6 +113,6 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     assert unmanaged == [], f"a machine refuses a document naming these, which its manifest's managed lacks: {unmanaged}"
     # And every name the gateway documents carry is exercised, so dropping one shows here.
     assert {n for k, _, n in sent if k == "relay"} == {"ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group",
-                                                      "servers", "via", "name"}
+                                                      "servers", "via", "name", "cdn_hosts", "http_origin_from"}
     assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh", "cdn_names"} <= {
         n for k, _, n in sent if k == "server"}
