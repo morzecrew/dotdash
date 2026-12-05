@@ -488,6 +488,10 @@
     background: var(--k-primary-wash);
     color: var(--mz-primary-text);
 }
+.up-out__icon--done {
+    background: var(--k-hover);
+    color: var(--mz-text-dim);
+}
 .up-out__icon .k-icon {
     width: 20px;
     height: 20px;

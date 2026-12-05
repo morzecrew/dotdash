@@ -2213,6 +2213,10 @@
 .k-update__icon {
     color: var(--mz-primary-text);
 }
+/* Up to date: nothing to do, so quiet */
+.k-update__icon--done {
+    color: var(--mz-text-dim);
+}
 /* VersionBar: who runs what */
 .k-bar {
     display: flex;
