@@ -221,7 +221,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         if said := unready(net.observed, net.draft.roster, docs, doc):
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
-                       fields.get("domain"), fields.get("site"), fields.get("entry_host"), fields.get("upstreams"), creds,
+                       fields.get("domain"), fields.get("upstreams"), creds,
                        *mirror, hint=hint, tunnel=tunnel, resolver=resolver)
 
 

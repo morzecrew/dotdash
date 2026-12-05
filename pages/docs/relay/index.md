@@ -12,12 +12,11 @@ can serve several groups ([gateway](gateway.md)).
 
 ## How it works
 
-- Devices connect to the relay on 443 with REALITY, under the name of a
-  site: best, the relay's own, a domain pointing at it and a site it serves
-  (the `own-site` profile); or a real site next to it, borrowed (its `site`
-  parameter). To the network, the connection looks like one to that site.
-- Anyone probing the relay's 443 without its keys meets that site: its own,
-  with a certificate for its name, or the borrowed site's real handshake.
+- Devices connect to the relay on 443 with REALITY, under the relay's own
+  domain, which points at it and names a site the relay serves, as a server
+  does. To the network, the connection looks like one to that site.
+- Anyone probing the relay's 443 without its keys meets that site, with a
+  certificate for its name.
 - The relay has keys of its own. A device uses the same id as on its server,
   with a separate link per relay, named after the relay: `r1 · reality`. The
   relay fetches each group's devices from its servers every minute, through
@@ -55,10 +54,12 @@ reach.
   [DNS tunnel](../server/dns-tunnel.md) is no use there.
 - **Devices need the relay links before restrictions start.** An app can't
   refresh a subscription from the server's site while only some addresses get
-  through, though it can through a relay with a site of its own. See
+  through, though it can through a relay, whose site serves it. See
   [Keep more than one way in](../ways-in.md).
+- **The relay needs a domain of its own,** pointing at it, as a server does.
 - The machine needs Docker, sops, age and morzer
-  ([`bootstrap.sh`](../index.md#what-every-machine-needs)), and port 443 free.
+  ([`bootstrap.sh`](../index.md#what-every-machine-needs)), and ports 443
+  and 80 free (80 for its certificate).
 - The official sing-box apps, Karing and NekoBox can't connect to dotdash,
   relay or not: they lack VLESS Encryption and the key share Xray's REALITY
   requires.

@@ -19,15 +19,12 @@ device's app may show it, so pick one that says nothing about the server:
 sudo morzer config set name=a   # on each server of the group
 ```
 
-## 1. Pick the site
+## 1. Point a domain at it
 
-Devices send the name of a site, and anyone probing the relay without its
-keys meets that site. Two ways:
-
-**A site of the relay's own** (recommended). A domain whose DNS points at the
-relay, and the `own-site` profile: the relay serves a site under that name,
-with a certificate from Let's Encrypt. To the network the name and the
-address agree, as they do for any real site. It needs:
+Devices send the relay's domain, and anyone probing the relay without its
+keys meets the site the relay serves under it, with a certificate from Let's
+Encrypt. To the network the name and the address agree, as they do for any
+real site. It needs:
 
 - a domain, `relay.example.net`, with an `A` record for the relay's address.
   Keep relays under a parent of their own, apart from the servers' (a
@@ -36,28 +33,13 @@ address agree, as they do for any real site. It needs:
   [wildcard certificate](../server/certificates.md) its own name stays out of
   the certificate logs. The site completes TLS for that name and its CDN
   names alone, so a scan with a made-up name under the parent finds nothing;
-- port 80 open as well as 443, for the certificate;
-- in step 2, `--domain relay.example.net --profile own-site` in place of
-  `--set site=…`.
+- port 80 open as well as 443, for the certificate, or another
+  [`cert_issuer`](reference.md#parameters).
 
 Your own pages go in `/srv/dotdash-relay`; without them it serves a plain
 bundled page titled with the domain. Better still, put an app behind it
 (`cover`), as on a [server](../server/cover-site.md#an-app-instead-of-pages),
 on the network `dotdash-relay_edge`.
-
-**A site next to the relay.** No domain needed: the relay borrows the name of
-a real site, and probes get that site's own handshake. But that name's DNS
-points at the site, not the relay, and an observer that compares the two
-can tell. Pick one that is:
-
-- in the relay's own network, the same hosting provider or nearby, not a big
-  name served from somewhere else;
-- on TLS 1.3 and HTTP/2. `curl` prints `2` for one that is, and fails for one
-  without TLS 1.3:
-
-    ```sh
-    curl -so /dev/null --tlsv1.3 --http2 -w '%{http_version}\n' https://site.example.net
-    ```
 
 ## 2. On the relay: install
 
@@ -69,31 +51,31 @@ recovery key as for the server:
 morzer secret recipients generate-recovery-key ~/relay-recovery.key   # keep it off the machine
 ```
 
-Then install it with its site and a `name`: 1 to 24 letters, digits, dots,
-dashes or underscores, unique among each group's relays. Devices' links
-through it carry the name, `r1 · reality`, so it too should say nothing
-about where the relay is hosted. Here with a site of its own:
+Then install it with its domain, which it requires, and a `name`: 1 to 24
+letters, digits, dots, dashes or underscores, unique among each group's
+relays. Devices' links through it carry the name, `r1 · reality`, so it too
+should say nothing about where the relay is hosted:
 
 ```sh
 sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/relay:stable \
   --recovery-recipient age1… \
-  --domain relay.example.net --profile own-site --set name=r1
+  --domain relay.example.net --set name=r1
 sudo morzer apply
 ```
 
-With a borrowed site, `--set site=site.example.net` in place of `--domain`
-and `--profile`. The relay generates its own keys at `init`, and a nonce,
-from which each server derives the relay's id there. It is healthy and idle
-now: it serves its site and lets nobody in.
+The relay generates its own keys at `init`, and a nonce, from which each
+server derives the relay's id there. It is healthy and idle now: it serves
+its site and lets nobody in.
 
 ## 3. On the relay: its line
 
-Give `relay-entry` the address devices reach the relay at. With a domain, give
-the domain: links then name it, and [moving the relay](operations.md#move-a-relay)
-needs only a DNS change. Without one, give the relay's public IP:
+`relay-entry` gives the relay's domain as the address devices reach it at:
+links then name it, and [moving the relay](operations.md#move-a-relay) needs
+only a DNS change. To have links dial its public IP instead, give the IP
+after `--`, or set `entry_host`:
 
 ```sh
-sudo morzer task run relay-entry --output -- relay.example.net   # or 198.51.100.7
+sudo morzer task run relay-entry --output   # or: --output -- 198.51.100.7
 ```
 
 It prints one line, the same for every server, and further down the line a
@@ -103,8 +85,8 @@ It prints one line, the same for every server, and further down the line a
 relay/1 r1 <nonce> relay.example.net relay.example.net <public key> <short id> <encryption> xhttp=<path>
 ```
 
-The fields after the encryption are the relay's transports: `xhttp=` under
-`own-site`, `kcp=` under `mkcp`, `hy2=` under `hysteria2`, and its CDNs'
+The fields after the encryption are the relay's transports: `xhttp=`, through
+its site, `kcp=` under `mkcp`, `hy2=` under `hysteria2`, and its CDNs'
 `cdn=`, `cdnpath=` and `origin=`. The line holds what devices' links through
 the relay carry, so it is as private as a device's link.
 
@@ -191,14 +173,13 @@ relay's entries for each live group, as a device would
 
 `client-config` on each device's own server now prints a `r1 · reality`
 link for the device, and the Xray config falls back to the relays when the
-server itself is out of reach. Under `own-site`, a `r1 · xhttp` link joins
-it: XHTTP over TLS behind the relay's site, for networks that block REALITY
+server itself is out of reach. A `r1 · xhttp` link joins it: XHTTP over TLS behind the relay's site, for networks that block REALITY
 over raw TCP, the transport blocked most often since early 2026.
 Subscriptions pick the links up by themselves; otherwise resend them. Do it
 now, while devices can still reach the server.
 
-With subscriptions on and a relay under `own-site`, each device also gets
-its subscription through the relay, under its server's
+With subscriptions on, each device also gets its subscription through the
+relay, under its server's
 (`client-config -- phone`):
 
 ```text

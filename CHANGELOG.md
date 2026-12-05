@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
+
+- A relay's `hysteria2` and `http-origin` profiles combine with any other, and no longer need `own-site`.
+
+- A relay's `own-site` profile is accepted and ignored, to be removed later. A relay that runs it updates as it is. Keep it in `installation.profile` while you may still roll back to 0.28, which needs it there.
+
+- A relay's install ticket in the manager asks for its domain alone, now required, and installs without `--profile own-site`. A relay of 0.28 on a borrowed site is still followed, and its warnings say it needs a domain and the update.
+
 - A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the `device-traffic` profile, and say how to turn it on where it's off.
 
 - The CDNs page has the Machines page's toolbar: Needs you keeps the CDNs down, off, under their line, or not checked for a reason you can fix, and a filter finds one by its name or any of its hosts. A CDN's name no longer carries a tooltip.
@@ -38,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cards side by side on a machine's Document & sync, a canary's Overview and a CDN's Overview are one height.
 
 - The manager sends `Referrer-Policy: same-origin`, not `no-referrer`, and takes its name in any case and with `:443`. A request it refuses, for another host, another origin or a body too large, says so in forze's words, and a restore once set up is refused before its body is read.
+
+### Removed
+
+- **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.
 
 ### Fixed
 

@@ -183,12 +183,14 @@ def subscription_urls(net: Network, state: dict, facts: dict, device: str, serve
     """A device's subscription URLs, each with whether it goes through a
     relay, as client-config prints them: each of its group's servers that
     applied the keys (servers: their facts, in applied_keys' order), unless
-    direct = false keeps them out, then the same through each own-site relay
-    in its group's relays the device sees, in roster order. Every one serves
-    the same subscription, so a device or client machine that can't reach one
-    tries the next. A device in a pool sees its pools' relays and those in
-    none; one in none sees all. The token is subscription.sh's: sha256 of
-    <subscription_key>:<id>, its first 32 hex characters."""
+    direct = false keeps them out, then the same through each relay in its
+    group's relays the device sees, in roster order, but one on a borrowed
+    site (a relay before 0.29: its facts carry no own_site, and their site
+    is a neighbour's). Every one serves the same subscription, so a device
+    or client machine that can't reach one tries the next. A device in a
+    pool sees its pools' relays and those in none; one in none sees all. The
+    token is subscription.sh's: sha256 of <subscription_key>:<id>, its first
+    32 hex characters."""
     group, facts = net.group_of(device), cdns.advertised(net, facts)
     keys = state["keys"][group]
     token = hashlib.sha256(f"{keys['subscription_key']}:{state['ids'][device]}".encode()).hexdigest()[:32]
@@ -436,13 +438,15 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
                 waiting.append(f"{r.name}: waits for {g}'s servers to apply its keys")
             else:
                 waiting.append(f"{r.name}: {g} has no server with facts yet")
-        # via: the other relays' relay/1 lines.
+        # via: the other relays' relay/1 lines. One before 0.29 on a borrowed
+        # site has no XHTTP to go via.
         missing = [v for v in r.via if v not in lines]
         siteless = [v for v in r.via if r.via_link == "xhttp" and v in lines and "own_site" not in facts[v]]
         if missing:
             waiting.append(f"{r.name}: goes via {', '.join(missing)}, which has no relay/1 line in its facts yet")
         if siteless:
-            waiting.append(f"{r.name}: goes via {', '.join(siteless)} by XHTTP, which needs their own site")
+            waiting.append(f"{r.name}: goes via {', '.join(siteless)} by XHTTP, which a relay on a borrowed site "
+                           "(before 0.29) lacks: point a domain at it, set installation.domains and update it")
         if hold or missing or siteless or not servers:
             continue
         doc = docs[r.name] = {
@@ -485,7 +489,7 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
 
     # Every URL its device has, one a line, which the client's Xray tries in
     # turn: direct = false keeps the servers' domains out of what devices
-    # hold, so then its own-site relays alone, as a phone gets.
+    # hold, so then its relays alone, as a phone gets.
     for c in net.client:
         group = net.group_of(c.device)
         if not ready[group]:
@@ -493,8 +497,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             continue
         urls = subscription_urls(net, state, facts, c.device, [facts[s.name] for s in ready[group]], burnt, pools_kept)
         if not urls:
-            waiting.append(f"{c.name}: waits for an own-site relay that {c.device}'s pools give it: "
-                           "direct = false keeps the servers' URL out")
+            waiting.append(f"{c.name}: waits for a relay that {c.device}'s pools give it, one not on a borrowed site "
+                           "(before 0.29): direct = false keeps the servers' URL out")
             continue
         docs[c.name] = {"secrets": {"subscription_url": "\n".join(u for u, _ in urls),
                                     "proxy_password": state["passwords"][c.name]}}

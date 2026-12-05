@@ -68,10 +68,10 @@ def test_an_update_sends_a_new_random_43_character_value_with_the_credential(acm
 
 
 def test_a_ticket_has_the_machine_read_the_hint_and_an_old_morzer_goes_on_without(tmp_path):
-    s = make(site="site.example", entry_host="203.0.113.7", hint=LINE["fulldomain"])
+    s = make(domain="relay.example.net", hint=LINE["fulldomain"])
     assert f"sync.hint={LINE['fulldomain']} sync.hint_interval=60s sync.interval=1h" in s
     assert s.index("sync.interval=2m") < s.index("sync.interval=1h"), "the hint's hourly listing comes last"
-    assert "sync.hint" not in make(site="site.example", entry_host="203.0.113.7")
+    assert "sync.hint" not in make(domain="relay.example.net")
     stand_in(tmp_path, refuse="config set sync.hint")
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     assert "reads no sync hint" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
@@ -132,7 +132,7 @@ def test_a_relay_syncing_through_its_tunnel_reads_the_hint_through_it(tmp_path):
     run = lambda s: subprocess.run(["sh"], input=s, capture_output=True, text=True,
                                    env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     doh, p, t = "https://dns.example/dns-query", join.TUNNEL, "s3://b/net/backups/r1"
-    at = {"site": "site.example", "entry_host": "203.0.113.7", "hint": LINE["fulldomain"]}
+    at = {"domain": "relay.example.net", "hint": LINE["fulldomain"]}
     stand_in(tmp_path, refuse="config set sync.hint_resolver")
     r = run(make(tunnel="on", resolver=doh, **at))
     calls = (tmp_path / "calls").read_text().splitlines()

@@ -228,8 +228,9 @@ def warnings(net: Network, facts: dict, managed: set[str] | frozenset[str] = fro
                                f"{label}: {h.host} is not among {c.of}'s SNI names: have the CDN send the relay's "
                                "domain, or add it to the relay's cdn_hosts")
                 if h.host not in named:
-                    say.append(f"{label}: {h.host} waits for {c.of}'s CDN path in its facts, which its links take "
-                               "(0.28 reports it under own-site)")
+                    say.append(f"{label}: {h.host} waits for {c.of}'s CDN path in its facts, which its links take: "
+                               f"{c.of} is on a borrowed site (a relay before 0.29): point a domain at it, set "
+                               "installation.domains and update it")
         if say:
             out[i] = say
     for r in net.relay:

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The own-site profile: the relay serves a site of its own under its own
+# The relay's own site: the relay serves a site of its own under its own
 # domain, and REALITY hands Caddy every connection without the relay's key.
-# With a domain set (relay.test; the rig has no DNS, so the probe is told the
-# address) and Caddy's own CA (cert_issuer=internal, offline):
+# With the domain the rig installs it with (relay.test; the rig has no DNS,
+# so the probe is told the address) and Caddy's own CA (cert_issuer=internal,
+# offline), both from init-args:
 #
 # - REALITY's target is Caddy, under the relay's domain, and relay-entry names
 #   that domain as the site;
@@ -23,8 +24,7 @@
 # - a cdn_hosts word that is no host name, or a line break, stops Caddy, and
 #   morzer undoes the change;
 # - an app behind the site (cover) serves it, and doctor passes, its
-#   cover-site check on the own site; with the app gone, doctor fails;
-# - dropping the profile brings back the borrowed site, and devices on it.
+#   cover-site check on the own site; with the app gone, doctor fails.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -36,7 +36,6 @@ set_config() { sudo morzer config set "$@" >/dev/null || die "config set $* fail
 restore() {
   sudo morzer config unset cdn_only >/dev/null 2>&1 || true
   sudo morzer config set cdn_hosts=none >/dev/null 2>&1 || true
-  sudo morzer config unset installation.profile >/dev/null 2>&1 || true
   sudo docker rm -f relay-rig-own relay-rig-xhttp >/dev/null 2>&1 || true
   sudo docker start relay-rig-server >/dev/null 2>&1 || true
 }
@@ -64,11 +63,6 @@ gets_out() { # <port>: whether probe_url answers 204 through that device
     --proxy "http://127.0.0.1:$1" https://www.gstatic.com/generate_204 || true)" = 204 ]
 }
 
-# The domain and the issuer first, then the profile, which starts Caddy.
-set_config "installation.domains=${domain}"
-set_config cert_issuer=internal
-set_config installation.profile=own-site
-
 sudo jq -e --arg d "${domain}" '.inbounds[0].streamSettings.realitySettings
   | .target == "caddy:443" and .serverNames == [$d]' /etc/dotdash-relay/xray.json >/dev/null ||
   die "REALITY's target is not Caddy under ${domain}: $(sudo jq -c '.inbounds[0].streamSettings.realitySettings | {target, serverNames}' /etc/dotdash-relay/xray.json)"
@@ -95,13 +89,13 @@ grep -qi "^location: https://${domain}/x?y" <<<"${head}" || die "port 80 did not
 echo "${0##*/}: port 80 redirects to HTTPS and names no server"
 # The facts carry the whole days left on that certificate: under Caddy's
 # own CA, whose certificates last 12 hours, 0.
-facts=$(sudo morzer task run facts --output 2>/dev/null) || die "the facts task failed under own-site"
+facts=$(sudo morzer task run facts --output 2>/dev/null) || die "the facts task failed"
 jq -e '(.cert_days | type) == "number" and .cert_days >= 0' <<<"${facts}" >/dev/null ||
   die "the facts carry no days left on the site's certificate: $(jq -c '{cert_days}' <<<"${facts}")"
 echo "${0##*/}: the facts carry the days left on the site's certificate, $(jq .cert_days <<<"${facts}")"
 # And the CDN path, with no CDN set yet, which the line names only once one is.
 jq -e '(.cdn_path | test("^[0-9a-f]{24}$")) and (.line | any(startswith("cdnpath=")) | not)' <<<"${facts}" >/dev/null ||
-  die "under own-site with no CDN, the facts carry no CDN path, or the line names one: $(jq -c .line <<<"${facts}")"
+  die "with no CDN, the facts carry no CDN path, or the line names one: $(jq -c .line <<<"${facts}")"
 
 device 18083 "${domain}"
 gets_out 18083 || die "a device naming ${domain} did not get out through the relay"
@@ -131,12 +125,12 @@ for _ in $(seq 20); do [ "$(site "${domain}" "/${token}")" = $'subscription of p
   die "a subscription request under another name than the relay's domain did not get the relay's site"
 [ "$(site "${domain}" "/0123456789ab${token:12}")" = "${cover}" ] || die "a token no group has did not get the relay's site"
 [ "$(site "${domain}" "/${token:0:12}00000000000000000000")" = "${cover}" ] || die "a token its server lacks did not get the relay's site"
-[[ $(entry) == *" xhttp="* ]] || die "relay-entry's line carries no xhttp= under own-site: $(entry | cut -d' ' -f1-5)"
+[[ $(entry) == *" xhttp="* ]] || die "relay-entry's line carries no xhttp=: $(entry | cut -d' ' -f1-5)"
 echo "${0##*/}: a device's subscription comes from its group's server through the tunnel by its prefix; a token no group has, or its server lacks, gets the relay's site; the line carries xhttp="
 
 read -r _ _ _ _ site _ _ enc _ <<<"$(entry)"
 path=$(entry | grep -o ' xhttp=[^ ]*' | cut -d= -f2)
-[ -n "${path}" ] || die "relay-entry gives no XHTTP path under own-site"
+[ -n "${path}" ] || die "relay-entry gives no XHTTP path"
 # The CA beside the config, not in it: the image refuses a file in
 # /etc/xray that is not JSON.
 mkdir -p /rig/relay/xhttp /rig/relay/xhttp-ca
@@ -257,7 +251,7 @@ xray_ips=" $(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAdd
 [[ ${xray_ips} != *" ${page#cover app } "* ]] || die "the app sees Xray's address, ${page#cover app }, not the visitor's"
 echo "${0##*/}: the app behind the site sees the visitor's address, ${page#cover app }, not Xray's"
 sudo morzer doctor >/dev/null 2>&1 || die "doctor fails with the app up: $(sudo morzer doctor 2>&1 | tail -5)"
-# The check looked at the own site, not past it as for a borrowed one.
+# The check looked at the own site.
 status=$(sudo morzer status 2>&1 || true)
 [[ ${status} == *"the relay's own site is up"* ]] ||
   die "cover-site did not check the own site: $(grep -F cover-site <<<"${status}")"
@@ -266,13 +260,4 @@ sudo docker stop relay-rig-cover-app >/dev/null
 set_config cover=pages
 sudo docker rm -f relay-rig-cover-app >/dev/null
 echo "${0##*/}: an app behind the relay's site serves it, and doctor passes; with the app gone, it fails"
-
-sudo morzer config unset installation.profile >/dev/null || die "could not drop the own-site profile"
-set_config cdn_hosts=cdn-b.test
-[[ $(entry) != *cdn=* ]] || die "relay-entry prints a cdn= field without the own-site profile"
-set_config cdn_hosts=none
-echo "${0##*/}: without the profile, relay-entry leaves cdn_hosts out"
-device 18083 www.gstatic.com
-gets_out 18083 || die "a device on the borrowed site did not get out once the profile was dropped"
 sudo docker rm -f relay-rig-own >/dev/null
-echo "${0##*/}: without the profile, the borrowed site and its devices are back"

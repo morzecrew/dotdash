@@ -72,7 +72,7 @@ about where the servers are.
     ```
 
     Caddy takes `*.s.example.net` over DNS-01 and serves it for the machine's
-    name. On a relay it takes the same steps, under the `own-site` profile.
+    name. On a relay it takes the same steps.
     On a new machine, give `init` `--set cert_issuer=acme-dns` and set the
     secret before the first `apply`: a single `apply` under `acme` puts the
     machine's name in the logs.

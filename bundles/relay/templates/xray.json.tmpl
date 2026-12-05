@@ -1,24 +1,18 @@
-{{- /* REALITY's target: under the own-site profile the relay's own site,
-Caddy, under the relay's own domain, whose DNS is this machine; otherwise the
-borrowed site, whose DNS is someone else's. */ -}}
+{{- /* REALITY's target: the relay's own site, Caddy, under the relay's own
+domain, whose DNS is this machine. */ -}}
 {{- /* A value that goes into this JSON as it is holds nothing that would end
 its string: no quote, backslash, brace or whitespace. morzer's quote escapes
 only the quote. */ -}}
 {{- define "plain" }}{{ if or (contains . "\"") (contains . "\\") (contains . "{") (contains . "}") (contains . " ") (contains . "\t") (contains . "\n") (contains . "\r") }}
-{{- required (printf "site takes no quote, backslash, brace or whitespace: %q" .) "" }}{{ end }}{{ end -}}
-{{- $own := has "own-site" .Profiles -}}
+{{- required (printf "the domain takes no quote, backslash, brace or whitespace: %q" .) "" }}{{ end }}{{ end -}}
 {{- $kcp := has "mkcp" .Profiles -}}
 {{- $hy2 := has "hysteria2" .Profiles -}}
-{{- if and $hy2 (not $own) }}{{ required "the hysteria2 profile serves the relay's own site's certificate: installation.profile=own-site,hysteria2" "" }}{{ end -}}
-{{- if and (has "http-origin" .Profiles) (not $own) }}{{ required "the http-origin profile's door is the relay's own site's Caddy: installation.profile=own-site,http-origin" "" }}{{ end -}}
 {{- if and $hy2 $kcp (eq .Parameters.hysteria2_port .Parameters.kcp_port) }}{{ required "hysteria2_port must differ from kcp_port" "" }}{{ end -}}
 {{- /* network_mtu: a string, so that empty, its default, picks
 compose/networks.yaml, with no MTU option, where Compose can't tell 0 from an
 MTU; anything else picks networks-mtu.yaml, so it has to be one. */ -}}
 {{- $mtu := .Parameters.network_mtu }}{{ if and $mtu (not (and (eq (len $mtu) 4) (ge $mtu "1280") (le $mtu "1500"))) }}{{ required "network_mtu is empty, for Docker's default, or an MTU from 1280 to 1500" "" }}{{ end -}}
-{{- $site := .Parameters.site -}}
-{{- if $own }}{{ $site = required "the own-site profile needs a domain: sudo morzer config set installation.domains=relay.example.net" .Installation.Domain }}
-{{- else if eq $site "none" }}{{ $site = required "set site, a site next to the relay, or use the own-site profile with a domain of the relay's own" "" }}{{ end -}}
+{{- $site := required "a relay needs a domain of its own: install with --domain, or sudo morzer config set installation.domains=relay.example.net" .Installation.Domain -}}
 {{- template "plain" $site -}}
 {{- /* The own site's certificate as its Caddy keeps it (caddy/Caddyfile), for
 Hysteria2: Let's Encrypt's directory for acme and acme-dns, Caddy's own CA's
@@ -76,9 +70,8 @@ for internal, and with acme-dns the wildcard over the domain's parent
         "security": "reality",
         "realitySettings": {
           {{- /* The own site's Caddy takes a PROXY header with each
-          connection handed to it, naming the visitor (caddy/Caddyfile); a
-          borrowed site is someone else's, which would take it as garbage. */}}
-          "target": "{{ if $own }}caddy{{ else }}{{ $site }}{{ end }}:443",{{ if $own }} "xver": 1,{{ end }}
+          connection handed to it, naming the visitor (caddy/Caddyfile). */}}
+          "target": "caddy:443", "xver": 1,
           "serverNames": ["{{ $site }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
@@ -154,8 +147,7 @@ for internal, and with acme-dns the wildcard over the domain's parent
         "finalmask": {"quicParams": {"disableStatelessReset": true, "maxIdleTimeout": 15, "congestion": "bbr"}}
       }
     }
-    {{- end }}
-    {{- if $own }},
+    {{- end }},
     {{- /* XHTTP behind the relay's own site, which routes xhttp_path here
     over h2c, as the server's site does: the same devices, the same VLESS
     Encryption, on to each device's servers like REALITY. On the project's network, never
@@ -202,6 +194,5 @@ for internal, and with acme-dns the wildcard over the domain's parent
           "uplinkDataKey": "X-Part", "noSSEHeader": true}
       }
     }
-    {{- end }}
   ]
 }

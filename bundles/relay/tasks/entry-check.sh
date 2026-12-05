@@ -5,8 +5,7 @@
 # namespace dials each inbound on loopback, with the relay's own keys and the
 # id of the group's checker (#check@<group>, which the gateway's agent adds
 # with a random id, so no device's id is needed), and fetches probe_url
-# through it, on to that group's servers: REALITY; under own-site, XHTTP
-# through the site, its TLS pinned to the site's certificate; under mkcp,
+# through it, on to that group's servers: REALITY; XHTTP through the site, its TLS pinned to the site's certificate; under mkcp,
 # mKCP; under hysteria2, Hysteria2, pinned to the site's certificate or under
 # hysteria2_cert=own to its own, with the checker's password under the
 # relay's key, as a device's. First, each group's state, as the agent
@@ -89,7 +88,7 @@ entry() { # <entry> <what works when it does> <outbound> [where to look when it 
 entries() {
   entry "reality@$g" "a device's REALITY link under ${SITE} gets through" \
     "$(vless 443 "\"network\": \"raw\", \"security\": \"reality\", \"realitySettings\": {\"serverName\": \"${SITE}\", \"fingerprint\": \"chrome\", \"password\": \"${pbk}\", \"shortId\": \"${sid}\"}" xtls-rprx-vision)" \
-    "REALITY borrows the site's handshake, Caddy's under own-site: does it answer TLS 1.3?"
+    "REALITY borrows its own site's handshake, Caddy's: does it answer TLS 1.3?"
   if [ -n "$path$hy2_port" ] && [ -z "$pin" ]; then
     # Under hysteria2_cert=own, Hysteria2 needs none of Caddy's.
     works="neither XHTTP nor Hysteria2 through the site works"

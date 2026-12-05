@@ -118,17 +118,15 @@ class TicketRequest(BaseModel):
     holds: its kind, unless the draft has it, what a canary watches, and a
     server's group where its own name is none. install: a machine in the
     draft, installed, or joined where it is installed already: a server's
-    domain and upstreams, a relay's domain (its own site's), or a site and
-    entry_host. release: a joined machine stops following the manager.
-    update: a joined machine installs version, the release its channel
-    staged, for one its update timer doesn't install by itself."""
+    domain and upstreams, a relay's domain. release: a joined machine stops
+    following the manager. update: a joined machine installs version, the
+    release its channel staged, for one its update timer doesn't install by
+    itself."""
     action: Literal["takeover", "install", "release", "update"]
     kind: Literal["server", "relay", "canary"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
     watches: Annotated[str, Field(max_length=32)] | None = None
     domain: Word | None = None
-    site: Word | None = None
-    entry_host: Word | None = None
     # A server's upstreams, one per line: into its script alone, never kept.
     upstreams: Annotated[str, Field(max_length=65536)] | None = None
     # Its own credential document for the target, kept with it once joined.

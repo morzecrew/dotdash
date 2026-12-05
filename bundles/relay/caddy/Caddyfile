@@ -1,4 +1,4 @@
-# The relay's own site (the own-site profile). Native expansion only: {$DOMAIN}
+# The relay's own site. Native expansion only: {$DOMAIN}
 # from the environment when the Caddyfile is adapted.
 #
 # Port 443 here is reached only through Xray's REALITY inbound, which hands it
@@ -122,7 +122,7 @@ http://:8091 {
 	# tell a door that refuses everyone, or that no request reaches, from one
 	# that works: never its path, which holds the CDN path, its headers or
 	# its host. The CDN's gateways and scanners reach the door, never a
-	# device. In memory (compose/own-site.yaml), the newest megabyte or two.
+	# device. In memory (compose/compose.yaml), the newest megabyte or two.
 	log door {
 		output file /door-log/door.log {
 			roll_size 1MiB

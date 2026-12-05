@@ -386,5 +386,6 @@ def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
     out = set(o.out)
     urls = subscription_urls(live, state, f, device, servers, out, kept_pools(live, f, out, o.stands, o.hidden)[0])
     if not urls:
-        raise ValueError(f"direct is off, which keeps the servers' URL out, and {device}'s pools give it no own-site relay")
+        raise ValueError(f"direct is off, which keeps the servers' URL out, and {device}'s pools give it no relay to "
+                         "serve it (one on a borrowed site, before 0.29, serves none until it has a domain)")
     return urls

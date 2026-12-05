@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The entry-check task, under own-site,mkcp,hysteria2,http-origin (relay.test,
-# Caddy's own CA):
+# The entry-check task, under mkcp,hysteria2,http-origin (relay.test, Caddy's
+# own CA, from init-args):
 #
 # - the stand-in server group s1 live, and REALITY, XHTTP through the site,
 #   mKCP and Hysteria2 each get through end to end, as s1's checker, a line
@@ -26,9 +26,8 @@ check() { sudo morzer task run entry-check --output 2>&1 || true; }
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:8880$1" || true; }
 
 # Settings and parameters go in separate calls: morzer refuses them mixed.
-set_config installation.domains=relay.test
-set_config cert_issuer=internal http_origin_from=203.0.113.0/24
-set_config installation.profile=own-site,mkcp,hysteria2,http-origin
+set_config http_origin_from=203.0.113.0/24
+set_config installation.profile=mkcp,hysteria2,http-origin
 # Xray restarts until Caddy has the site's certificate, for Hysteria2.
 for _ in $(seq 20); do
   out=$(check)

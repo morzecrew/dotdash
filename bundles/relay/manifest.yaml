@@ -20,17 +20,20 @@ runtimes:
     files:
       - compose/compose.yaml
     profiles:
-      # A site of the relay's own, under its own domain, as REALITY's target,
-      # instead of a borrowed one (site): see compose/own-site.yaml.
-      own-site: [compose/own-site.yaml]
+      # Deprecated: accepted, does nothing, to be removed. Every relay has had
+      # its own site since 0.29 (compose/compose.yaml), and a relay whose
+      # installation.profile still names own-site updates and goes back to
+      # 0.28 as it is. morzer refuses an unknown profile and one that lists
+      # no file, and adds a file already in files once, so it names the base.
+      own-site: [compose/compose.yaml]
       # VLESS over mKCP on kcp_port, as the server's mkcp profile: UDP, its
       # packets encrypted under kcp_seed and dressed in kcp_header.
       mkcp: [compose/mkcp.yaml]
       # Hysteria2 on hysteria2_port (UDP), as the server's hysteria2 profile,
-      # under the own site's certificate: it goes with own-site.
+      # under the relay's own site's certificate.
       hysteria2: [compose/hysteria2.yaml]
       # A plain-HTTP door on http_origin_port for a rented CDN that ends TLS at
-      # its edge (http_origin_from, http_origin_host): it goes with own-site.
+      # its edge (http_origin_from, http_origin_host), through Caddy.
       http-origin: [compose/http-origin.yaml]
       # Traffic per inbound and outbound, and the verdicts on the servers,
       # into the node exporter's textfile directory.
@@ -43,8 +46,8 @@ runtimes:
       # once, or on two relays at once: a leaked link. Counts only, never an
       # address.
       device-addresses: [compose/device-addresses.yaml]
-    # installation.profile=own-site,mkcp runs both, own-site,hysteria2 adds
-    # Hysteria2, own-site,http-origin the door; metrics goes with any.
+    # Any together: installation.profile=mkcp,hysteria2,http-origin runs all
+    # three beside REALITY and XHTTP; own-site, deprecated, adds nothing.
     combinable: [own-site, mkcp, hysteria2, http-origin, metrics, device-traffic, device-addresses]
     options:
       project: dotdash-relay
@@ -58,7 +61,7 @@ configuration:
   - template: templates/gateway.json.tmpl
     target: /etc/dotdash-relay/gateway.json
     mode: "0644"
-  # The own-site profile's Caddy: its certificate and the http-origin door.
+  # Caddy, the relay's own site: its certificate and the http-origin door.
   - template: templates/caddy.env.tmpl
     target: /etc/dotdash-relay/caddy.env
     mode: "0644"
@@ -77,7 +80,16 @@ compatibility:
   # dotdash_public_key, vless_clients and dotdash_id among them), so going
   # back past it is a restore of the pre-update backup, which upgrade_from
   # keeps out of reach: from 0.19.0 on, going back loses nothing, and an
-  # unattended update may install this release.
+  # unattended update may install this release. 0.29.0 dropped the borrowed
+  # site (site) and keeps own-site as a profile that adds nothing, so a relay
+  # updated with own-site in its profile, as every relay with a site of its
+  # own had, goes back to 0.28 as it was, and drops nothing it needs there.
+  # One whose profile doesn't name own-site (dropped since, or a relay that
+  # came off a borrowed site with this update) would come back on 0.28 with
+  # no Caddy and no site, which 0.28's render refuses, so the rollback fails
+  # and leaves it on this release: own-site back in its profile opens the
+  # way (the release notes). A relay with no domain this release refuses
+  # before it changes anything, so it stays on 0.28.
   rollback_safe: true
   # -0: a prerelease of 0.19.0 or later too, as CI's smoke-update installs from :main.
   upgrade_from: ">=0.19.0-0"
@@ -96,7 +108,7 @@ requirements:
   # An empty listen is every address, as Compose reads it.
   ports:
     - "{{ .Parameters.listen }}:{{ .Parameters.https_port }}"
-    - '{{ if has "own-site" .Profiles }}{{ .Parameters.listen }}:{{ .Parameters.http_port }}{{ end }}'
+    - "{{ .Parameters.listen }}:{{ .Parameters.http_port }}"
     - '{{ if has "mkcp" .Profiles }}{{ .Parameters.kcp_port }}/udp{{ end }}'
     - '{{ if has "hysteria2" .Profiles }}{{ .Parameters.hysteria2_port }}/udp{{ end }}'
     - '{{ if has "http-origin" .Profiles }}{{ .Parameters.listen }}:{{ .Parameters.http_origin_port }}{{ end }}'
@@ -106,12 +118,6 @@ requirements:
 # Each dotdash server group's relay-config prints its server/1 line for the
 # servers secret; relay-entry prints this relay's relay/1 line for theirs.
 parameters:
-  # Required unless the own-site profile, whose site is the relay's own.
-  site:
-    type: string
-    default: none
-    description: "Without the own-site profile, a site next to this machine, in its own network, that speaks TLS 1.3 and HTTP/2: devices send its name, and anyone probing port 443 gets its real handshake. With it, unused: the relay's own domain is the site"
-    services: [xray]
   tcp_congestion:
     type: enum
     values: [bbr, cubic]
@@ -121,7 +127,7 @@ parameters:
   network_mtu:
     type: string
     default: ""
-    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (the own-site profile's Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), 1280 to 1500, such as 1450; empty leaves Docker's default, 1500. A change re-creates both networks and every container on them, seconds down; while a container of another project, such as a cover app, is on one, it fails and may leave Xray and Caddy stopped: disconnect it first"
+    description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), 1280 to 1500, such as 1450; empty leaves Docker's default, 1500. A change re-creates both networks and every container on them, seconds down; while a container of another project, such as a cover app, is on one, it fails and may leave Xray and Caddy stopped: disconnect it first"
     services: [xray, caddy]
   log_level:
     type: enum
@@ -142,7 +148,7 @@ parameters:
   http_port:
     type: port
     default: 80
-    description: "With the own-site profile, host port of Caddy's plain HTTP, published at listen: the ACME HTTP-01 check under cert_issuer=acme. Behind a web server of your own, a spare port it forwards the relay's domain's HTTP to"
+    description: "Host port of Caddy's plain HTTP, published at listen: the ACME HTTP-01 check under cert_issuer=acme. Behind a web server of your own, a spare port it forwards the relay's domain's HTTP to"
     services: [caddy]
   listen:
     type: string
@@ -169,7 +175,7 @@ parameters:
   hysteria2_port:
     type: port
     default: 443
-    description: "Host UDP port devices reach this relay's Hysteria2 on (the hysteria2 profile, with own-site); relay-entry carries it, with the hysteria2_key devices' passwords here derive from, to the server's relays line, which needs servers of 0.22 or later"
+    description: "Host UDP port devices reach this relay's Hysteria2 on (the hysteria2 profile); relay-entry carries it, with the hysteria2_key devices' passwords here derive from, to the server's relays line, which needs servers of 0.22 or later"
     services: [xray]
   hysteria2_cert:
     type: enum
@@ -194,30 +200,30 @@ parameters:
   cover:
     type: string
     default: pages
-    description: "With the own-site profile, what the site serves past your own files in /srv/dotdash-relay (readable by uid 65532): pages, the bundled page; or your app's URL, http://cover-app:8080 for a container on the network dotdash-relay_edge or http://host.docker.internal:8080 for one published on the host, which gets every request but a subscription's and XHTTP's"
+    description: "What the relay's site serves past your own files in /srv/dotdash-relay (readable by uid 65532): pages, the bundled page; or your app's URL, http://cover-app:8080 for a container on the network dotdash-relay_edge or http://host.docker.internal:8080 for one published on the host, which gets every request but a subscription's and XHTTP's"
     services: [caddy]
   tunnel_host:
     type: string
     default: none
-    description: "With the own-site profile, one host a cover app on dotdash-relay_edge may call through the tunnel, at http://caddy:8090 with no TLS: Caddy sends it on as HTTPS inside the link to tunnel_group's servers, or through the relays in via, so this machine shows one TLS client, Xray's. For an app whose own calls go to a site on a relay this one goes through; none: no such way"
+    description: "One host a cover app on dotdash-relay_edge may call through the tunnel, at http://caddy:8090 with no TLS: Caddy sends it on as HTTPS inside the link to tunnel_group's servers, or through the relays in via, so this machine shows one TLS client, Xray's. For an app whose own calls go to a site on a relay this one goes through; none: no such way"
     services: [caddy]
   cert_issuer:
     type: enum
     values: [acme, acme-dns, internal]
     default: acme
-    description: "With the own-site profile, where its certificate comes from: acme is Let's Encrypt, over port 80; internal is Caddy's own CA, for a machine the internet cannot reach; acme-dns is Let's Encrypt over DNS-01, handed to an acme-dns server by a CNAME, for a wildcard over the domain's parent that keeps the domain out of the certificate logs (the acme_dns secret)"
+    description: "Where the relay's site certificate comes from: acme is Let's Encrypt, over port 80; internal is Caddy's own CA, for a machine the internet cannot reach; acme-dns is Let's Encrypt over DNS-01, handed to an acme-dns server by a CNAME, for a wildcard over the domain's parent that keeps the domain out of the certificate logs (the acme_dns secret)"
     services: [caddy]
   # No services: relay-entry and facts, tasks, are all that read it.
   entry_host:
     type: string
     default: none
-    description: "The address devices reach this relay at, its IP without a domain, for relay-entry and facts; none takes the relay's domain under own-site"
+    description: "The address devices reach this relay at, such as its IP, for relay-entry and facts; none takes the relay's domain"
   # Caddy completes TLS for these names (caddy/start.sh); relay-entry and
   # facts, tasks, read it too, by the same rule.
   cdn_hosts:
     type: string
     default: none
-    description: "With the own-site profile, the names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none. Caddy refuses to start on a word that is no host name (caddy/start.sh). A manager running this relay sets it to its HTTPS CDNs' hosts"
+    description: "The names devices use for local CDNs in front of this relay, comma-separated, each fetching from https://<the relay's domain> with the Host header set to it; relay-entry carries them to the server's relays line, and devices get an XHTTP link through each. The site completes TLS for these names and its domain alone, so a CDN may send either as SNI. none for none. Caddy refuses to start on a word that is no host name (caddy/start.sh). A manager running this relay sets it to its HTTPS CDNs' hosts"
     services: [caddy]
   # No services: relay-entry and facts, tasks, are all that read it.
   cdn_only:
@@ -276,7 +282,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:1f4432ff6714b2bc343cae9a11809c8fab35a92c20d4ab17de2f29f8862cf0da
-  # The own-site profile's site; dotdash's own. Upstream's Caddy with the
+  # The relay's own site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
 
@@ -343,7 +349,7 @@ health:
     # devices can reach this machine only a device on such a network sees
     # (a canary).
     - {name: gateway, type: command, command: ["hooks/healthy"], timeout: 2m}
-    # With the own-site profile, Caddy, the site probes meet, is healthy.
+    # Caddy, the site probes meet, is healthy, and the app behind it answers.
     - {name: cover-site, type: command, command: ["hooks/cover-site"], timeout: 10s}
 
 backup:
@@ -351,10 +357,9 @@ backup:
     # The gateway's status, in memory and written whole (a file beside it
     # renamed over it): copied live, so a backup never stops Xray, on 443.
     gateway: {consistency: hot}
-    # The own-site profile's, which a relay without it doesn't define (doctor
-    # says so): Caddy's certificates, written whole, and its door log, in
-    # memory. Cold, a backup would stop Caddy, REALITY's target, and with it
-    # every new tunnel.
+    # Caddy's certificates, written whole, and its door log, in memory. Cold,
+    # a backup would stop Caddy, REALITY's target, and with it every new
+    # tunnel.
     caddy_data: {consistency: hot}
     door_log: {consistency: hot}
 

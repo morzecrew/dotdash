@@ -169,15 +169,21 @@ class ServerFacts(TargetFacts):
 
 
 class RelayFacts(TargetFacts):
+    # Its entry_host parameter, or else its domain.
     entry_host: Word
+    # Its own domain, which REALITY's target and Caddy's certificate take.
+    # A relay before 0.29 on a borrowed site gives a neighbour's instead, and
+    # carries no own_site, cdn_path or cert_days.
     site: Word
     public_key: Word
     short_id: Word
     encryption: Word
+    # Always there from 0.29, under the name the own-site profile gave it.
     own_site: OwnSite | None = None
     kcp: RelayKcp | None = None
     hysteria2: Hysteria2 | None = None
     cdn_hosts: list[Word] | None = None
+    # Always there from 0.29, as own_site is.
     cdn_path: Word | None = None
     origin_host: Word | None = None
     cdn_only: bool | None = None

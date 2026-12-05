@@ -20,7 +20,7 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 entry=$(sudo morzer task run relay-entry --output -- 127.0.0.1 | grep -m1 '^relay/1 ' || true)
 [ -n "${entry}" ] || die "relay-entry printed no relay/1 line"
 read -r _ name nonce host site pbk sid enc _ <<<"${entry}"
-[ "${name} ${host} ${site}" = "r1 127.0.0.1 www.gstatic.com" ] || die "relay-entry's line is not relay/1 r1 <nonce> 127.0.0.1 www.gstatic.com …"
+[ "${name} ${host} ${site}" = "r1 127.0.0.1 relay.test" ] || die "relay-entry's line is not relay/1 r1 <nonce> 127.0.0.1 relay.test …, the relay's own domain as the site"
 [[ ${nonce} =~ ^[0-9a-f]{16}$ ]] || die "relay-entry's nonce is not 16 hex characters"
 
 device() { # <name> <port> <id>: an Xray client of the relay, HTTP proxy on 127.0.0.1:<port>

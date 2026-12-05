@@ -291,7 +291,7 @@ def test_a_client_machine_gets_every_url_of_its_device(net, st, facts):
     assert docs["home"]["secrets"]["subscription_url"].splitlines() == [urls[1], urls[0], urls[2]]
 
 
-def test_direct_false_sends_client_machines_through_an_own_site_relay_of_their_group(st, facts):
+def test_direct_false_sends_client_machines_through_a_relay_of_their_group(st, facts):
     net = loads(ROSTER.replace("subscription = true", "subscription = true\ndirect = false"))
     docs, _ = render(net, st, facts)
     token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone@a']}".encode()).hexdigest()[:32]
@@ -299,7 +299,12 @@ def test_direct_false_sends_client_machines_through_an_own_site_relay_of_their_g
     assert docs["home"]["secrets"]["subscription_url"] == f"https://r1.example.net/{token}"
     # r1 burnt: r2 serves b alone, so phone has no relay to fetch through.
     docs, waiting = render(net, st, facts, burnt={"r1"})
-    assert "home" not in docs and any(w.startswith("home: waits for an own-site relay") for w in waiting)
+    assert "home" not in docs and any(w.startswith("home: waits for a relay that phone@a's pools") for w in waiting)
+    # r1 on a borrowed site, a relay before 0.29: its site is a neighbour's, never a subscription URL.
+    borrowed = {k: v for k, v in RELAY.items() if k not in ("own_site", "cdn_path")} | {"site": "www.example.org"}
+    docs, waiting = render(net, st, {**facts, "r1": borrowed})
+    assert "home" not in docs and "www.example.org/" not in str(docs) and any(
+        w.startswith("home: waits for a relay") for w in waiting)
 
 
 def test_a_groups_servers_whose_ports_or_profiles_differ_are_said(net, st, facts):
@@ -383,10 +388,11 @@ def test_a_canary_from_before_targets_gets_no_document_and_is_told_to_update(net
     assert "c1: its release predates targets, so it gets no document from this manager: update it" in waiting
 
 
-def test_a_relay_goes_via_another_by_xhttp_through_its_own_site(st, facts):
+def test_a_relay_goes_via_another_by_xhttp_but_not_one_on_a_borrowed_site(st, facts):
     net = loads(ROSTER.replace('via = ["r1"]\n', 'via = ["r1"]\nvia_link = "xhttp"\nvia_fingerprint = "none"\n'))
     docs, waiting = render(net, st, {**facts, "r1": {k: v for k, v in RELAY.items() if k != "own_site"}})
-    assert "r2" not in docs and "r2: goes via r1 by XHTTP, which needs their own site" in waiting
+    assert "r2" not in docs and "r2: goes via r1 by XHTTP, which a relay on a borrowed site (before 0.29) lacks: " \
+        "point a domain at it, set installation.domains and update it" in waiting
     docs, _ = render(net, st, facts)
     assert docs["r2"]["parameters"]["via_link"] == "xhttp" and docs["r2"]["parameters"]["via_fingerprint"] == "none"
     assert " xhttp=x " in docs["r2"]["secrets"]["via"]

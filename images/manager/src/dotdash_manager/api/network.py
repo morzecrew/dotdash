@@ -401,7 +401,7 @@ async def rename_device(key: str, body: Rename, request: Request) -> views.Devic
 
 class Link(BaseModel):
     url: str
-    # Whether it goes through an own-site relay, rather than to the server.
+    # Whether it goes through a relay, rather than to the server.
     relay: bool
     # Its QR code: an SVG document.
     qr: str

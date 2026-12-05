@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # What the relay tells an authority it follows (manifest `published`): the
 # facts task's JSON is relay-entry's line, at entry_host, which relay-entry
-# also takes when given no address; without either, both say what to set.
-# They carry the relay's name and nonce, and each server group's state as
-# the gateway's agent found it. A malformed name, which no server would take,
+# also takes when given no address; without either, both take the relay's
+# domain. They carry the relay's name and nonce, the XHTTP and CDN paths
+# its site serves, and each server group's state as the gateway's agent
+# found it. A malformed name, which no server would take,
 # is refused by both, and name can't be unset.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
 
 restore() { sudo morzer config unset entry_host >/dev/null; }
-if out=$(sudo morzer task run facts --output 2>&1); then die "facts ran with no entry_host and no own-site: ${out}"; fi
-grep -q 'set entry_host' <<<"${out}" || die "facts without entry_host did not say to set it: ${out}"
+facts=$(sudo morzer task run facts --output) || die "the facts task failed with no entry_host"
+jq -e '.entry_host == "relay.test" and .site == "relay.test"' <<<"${facts}" >/dev/null ||
+  die "with no entry_host, the facts' entry host and site are not the relay's domain: $(jq -c '{entry_host, site}' <<<"${facts}")"
+jq -e '(.own_site.xhttp_path | test("^[0-9a-f]{32}$")) and (.cdn_path | test("^[0-9a-f]{24}$"))' <<<"${facts}" >/dev/null ||
+  die "the facts lack the XHTTP path or the CDN path"
 
 sudo morzer config set entry_host=127.0.0.1 >/dev/null || die "could not set entry_host"
 facts=$(sudo morzer task run facts --output) || { restore; die "the facts task failed"; }

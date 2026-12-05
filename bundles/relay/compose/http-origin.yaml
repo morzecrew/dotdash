@@ -2,7 +2,7 @@
 # edge and asks its origin in plain HTTP, from gateway addresses it names.
 # Caddy's plain-HTTP site on 8091 (caddy/Caddyfile) is published on
 # http_origin_port; it passes the CDN XHTTP path alone, from the addresses
-# in http_origin_from alone, on to Xray. It goes with own-site.
+# in http_origin_from alone, on to Xray.
 services:
   caddy:
     ports:

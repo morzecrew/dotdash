@@ -5,8 +5,10 @@
 # and nonce) with an exit of its own (busybox httpd answering exit-a or
 # exit-b, and a slow download) and a stand-in for its internal listener,
 # which serves the relay's list and its devices' subscriptions. Under
-# own-site,mkcp,hysteria2 (relay.test, Caddy's own CA), a device of each
-# group on each transport: REALITY, XHTTP behind the site, mKCP, Hysteria2.
+# own-site,mkcp,hysteria2, as a relay of 0.28 has it, own-site deprecated and
+# adding nothing (relay.test, Caddy's own CA, from init-args), a device of
+# each group on each transport: REALITY, XHTTP behind the site, mKCP,
+# Hysteria2.
 #
 # - every device reaches its own group's exit, on every transport, and one
 #   in no list gets nothing;
@@ -108,8 +110,6 @@ list b "${PHONE_B} phone ${TOK_B:0:12}"
 
 # --- the relay: its site, mKCP and Hysteria2, and the two groups ----------------
 
-set_config "installation.domains=${domain}"
-set_config cert_issuer=internal
 set_config tunnel_group=b,a
 # Every stand-in server sends whatever it carries to its exit, so the
 # relay's probe of each server gets the exit's 200 and picks among them.

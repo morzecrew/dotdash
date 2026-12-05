@@ -223,15 +223,14 @@ def _tail(name: str, mz: str) -> list[str]:
 
 
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
-           domain: str | None = None, site: str | None = None, entry_host: str | None = None,
-           upstreams: str | None = None, credentials: str | None = None, mirror: str | None = None,
-           mirror_credentials: str | None = None, hint: str | None = None, tunnel: str | None = None,
-           resolver: str | None = None) -> str:
+           domain: str | None = None, upstreams: str | None = None, credentials: str | None = None,
+           mirror: str | None = None, mirror_credentials: str | None = None, hint: str | None = None,
+           tunnel: str | None = None, resolver: str | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
-    domain and upstreams, a relay its domain (of its own site) or a
-    neighbour's site and its address, and comes up idle under its roster
-    name, until its facts give the servers its relay/1 line. One installed
-    already only starts following the manager, whose document brings the rest."""
+    domain and upstreams, a relay its domain, and comes up idle under its
+    roster name, until its facts give the servers its relay/1 line. One
+    installed already only starts following the manager, whose document
+    brings the rest."""
     product = PRODUCTS[m.kind]
     mz = f"morzer --product {product}"
     init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[m.kind]}:stable",
@@ -247,11 +246,9 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         # which the servers derive its id from: its facts carry both.
         init.append(f"--set name={shlex.quote(m.link_name or m.name)}")
         if domain:
-            init.append(f"--domain {shlex.quote(domain)} --profile own-site")
-        elif site and entry_host:
-            init.append(f"--set site={shlex.quote(site)} --set entry_host={shlex.quote(entry_host)}")
+            init.append(f"--domain {shlex.quote(domain)}")
         else:
-            lacking = "a domain (its own site's), or a site and an entry host"
+            lacking = "a domain"
     init += [f"--set {shlex.quote(f'{k}={v}')}" for k, v in (doc or {}).get("parameters", {}).items()]
     if lacking:
         fresh = [f"echo {shlex.quote(f'join: {m.name} is not installed yet, and installing it needs {lacking}')}", "exit 1"]

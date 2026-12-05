@@ -21,13 +21,13 @@ def make(kind="relay", doc=None, **kw):
 
 
 def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
-    s = make(site="site.example", entry_host="203.0.113.7", credentials="kind: s3\nsecret: x\n")
+    s = make(domain="relay.example.net", credentials="kind: s3\nsecret: x\n")
     subprocess.run(["sh", "-n"], input=s, text=True, check=True)
     if shutil.which("shellcheck"):
         subprocess.run(["shellcheck", "-s", "sh", "-"], input=s, text=True, check=True)
     # It comes up idle under its name, and makes its nonce: its facts carry
     # both, and the next sync gives the servers its relay/1 line and it theirs.
-    assert "--set name=r1 \\\n  --set site=site.example --set entry_host=203.0.113.7" in s
+    assert "--set name=r1 \\\n  --domain relay.example.net\n" in s
     assert "--recovery-recipient age1me" in s and "secret set" not in s.split("\nelse\n")[0]
     assert "morzer --product dotdash-relay secret set sync_target <<'DOTDASH_END'\nkind: s3\nsecret: x\nDOTDASH_END" in s
     assert "backup target add s3://b/net/backups/r1 --credentials sync_target" in s
@@ -45,8 +45,11 @@ def test_what_each_kind_needs():
     assert "installing it needs a domain and upstreams'\nexit 1\nelse" in s and "morzer init" not in s
     s = make("server", None, domain="a.example", upstreams="socks5://u:p@h:1080\n")
     assert "--domain a.example" in s and "secret set upstreams <<'DOTDASH_END'\nsocks5://u:p@h:1080\nDOTDASH_END" in s
-    assert "or a site and an entry host'\nexit 1" in make(site="site.example")
-    assert "--domain own.example --profile own-site" in make(domain="own.example")
+    # A relay needs its domain, as a server does: 0.29 has no borrowed site, and own-site is no profile to name.
+    s = make()
+    assert "installing it needs a domain'\nexit 1\nelse" in s and "morzer init" not in s
+    s = make(domain="own.example")
+    assert "--domain own.example\n" in s and "--profile" not in s and "--set site=" not in s
     with pytest.raises(Refused, match="ends the script"):
         make("server", None, domain="a.example", upstreams="x\nDOTDASH_END\n")
     assert "--set 'note=a b'" in make(doc={"parameters": {"note": "a b"}}, domain="own.example")
@@ -81,7 +84,7 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     installed already: no init, no secrets, no apply; sync on, the recovery
     recipient, and its row."""
     stand_in(tmp_path)
-    s = make(site="site.example", entry_host="203.0.113.7")
+    s = make(domain="relay.example.net")
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     calls = (tmp_path / "calls").read_text().splitlines()
     assert not any(c.startswith(("init", "secret set", "apply")) for c in calls), calls
@@ -97,7 +100,7 @@ def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(t
     """auto_apply needs a signature required, which a machine installed from
     a file may not: it says so and joins all the same."""
     stand_in(tmp_path, refuse="config set update.auto_apply")
-    r = subprocess.run(["sh"], input=make(site="site.example", entry_host="203.0.113.7"), capture_output=True, text=True,
+    r = subprocess.run(["sh"], input=make(domain="relay.example.net"), capture_output=True, text=True,
                        env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     assert "unattended updates stay off" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
@@ -120,7 +123,7 @@ def test_a_machine_morzer_has_no_installation_on_is_installed_whatever_a_failed_
     init. A machine lacking a tool bootstrap.sh installs gets bootstrap.sh."""
     stand_in(tmp_path, installed=False)
     (tmp_path / "etc").mkdir()
-    s = make(site="site.example", entry_host="203.0.113.7").replace("/etc/dotdash-relay", str(tmp_path / "etc"))
+    s = make(domain="relay.example.net").replace("/etc/dotdash-relay", str(tmp_path / "etc"))
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     calls = (tmp_path / "calls").read_text().splitlines()
     assert calls[0].startswith("init --release oci://ghcr.io/morzecrew/dotdash/relay:stable") and "apply" in calls
@@ -146,7 +149,7 @@ def test_backups_go_under_the_machines_own_prefix_and_the_root_target_goes(tmp_p
     root target an earlier join added is removed, its backups left in place."""
     log, listing = tmp_path / "calls", tmp_path / "targets"
     stand_in(tmp_path, str(listing))
-    s = make(site="site.example", entry_host="203.0.113.7")
+    s = make(domain="relay.example.net")
     run = lambda: subprocess.run(["sh"], input=s, capture_output=True, text=True,
                                  env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     targets = lambda: [c for c in log.read_text().splitlines() if c.startswith("backup target ") and "list" not in c]
@@ -167,7 +170,7 @@ def test_the_mirror_is_a_second_backup_target_added_once_and_never_in_the_way(tm
     said, and the machine joins all the same."""
     log, listing = tmp_path / "calls", tmp_path / "targets"
     stand_in(tmp_path, str(listing))
-    s = make(site="site.example", entry_host="203.0.113.7", credentials="secret: first\n", mirror="s3://m/net",
+    s = make(domain="relay.example.net", credentials="secret: first\n", mirror="s3://m/net",
              mirror_credentials="secret: second\n")
     assert "secret set sync_target <<'DOTDASH_END'\nsecret: first\n" in s
     assert "secret set backup_mirror <<'DOTDASH_END'\nsecret: second\n" in s
@@ -189,7 +192,7 @@ def test_the_mirror_is_a_second_backup_target_added_once_and_never_in_the_way(tm
     listing.write_text(json.dumps({"data": [{"url": "s3://b/net/backups/r1"}]}))
     r = run()
     assert "the mirror s3://m/net/backups/r1 did not answer" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
-    assert "backup_mirror" not in make(site="site.example", entry_host="203.0.113.7"), "no mirror, no second target"
+    assert "backup_mirror" not in make(domain="relay.example.net"), "no mirror, no second target"
     assert join.unmirror("r1", "relay", "s3://m/net") == \
         "sudo morzer --product dotdash-relay backup target remove s3://m/net/backups/r1"
 
@@ -235,7 +238,7 @@ def test_a_relay_syncs_through_its_tunnel_and_back_directly(tmp_path):
     run = lambda s: subprocess.run(["sh"], input=s, capture_output=True, text=True,
                                    env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
     t, p = "s3://b/net/backups/r1", join.TUNNEL
-    s = make(site="site.example", entry_host="203.0.113.7", tunnel="on", mirror="s3://m/net")
+    s = make(domain="relay.example.net", tunnel="on", mirror="s3://m/net")
     subprocess.run(["sh", "-n"], input=s, text=True, check=True)
     if shutil.which("shellcheck"):
         subprocess.run(["shellcheck", "-s", "sh", "-"], input=s, text=True, check=True)
@@ -256,18 +259,18 @@ def test_a_relay_syncs_through_its_tunnel_and_back_directly(tmp_path):
     for state, says in [("off", "directly again"), ("waits", "once it has a live group")]:
         (tmp_path / "calls").unlink()
         stand_in(tmp_path, proxy=p)
-        r = run(make(site="site.example", entry_host="203.0.113.7", tunnel=state))
+        r = run(make(domain="relay.example.net", tunnel=state))
         calls = (tmp_path / "calls").read_text().splitlines()
         assert "config unset sync.proxy" in calls and f"backup target add {t}" in calls and says in r.stderr
     (tmp_path / "calls").unlink()
     stand_in(tmp_path, proxy="socks5h://127.0.0.1:1080")
-    run(make(site="site.example", entry_host="203.0.113.7", tunnel="off"))
+    run(make(domain="relay.example.net", tunnel="off"))
     assert "config unset sync.proxy" not in (tmp_path / "calls").read_text(), "a proxy set by hand stays"
-    assert "sync.proxy" not in make(site="site.example", entry_host="203.0.113.7")
+    assert "sync.proxy" not in make(domain="relay.example.net")
 
 
 def test_a_ticket_lets_the_manager_hold_or_name_the_release_and_an_old_morzer_goes_on(tmp_path):
-    s = make(site="site.example", entry_host="203.0.113.7")
+    s = make(domain="relay.example.net")
     assert s.index("update.auto_apply=true") < s.index("config set sync.allow_release=gated")
     assert "sync.allow_release=gated" in join.takeover("r1", "relay", "true", "s3://b", "RW", "age1me", "age1me")
     stand_in(tmp_path, refuse="config set sync.allow_release")
@@ -279,8 +282,8 @@ def test_a_renamed_machine_stays_in_the_folder_it_joined_under():
     """Its sync.target, backup targets and own credential name that folder, so
     a rename changes nothing on it: taken over again or installed, it stays."""
     net = loads(ROSTER.replace('name = "r1"', 'name = "edge"\nfolder = "r1"\nlink_name = "shown"'))
-    s = join.script(net.find("edge"), "s3://b/net", "RWauth", "age1me", "age1me", None, site="s.example",
-                    entry_host="203.0.113.7", mirror="s3://m/net", tunnel="on")
+    s = join.script(net.find("edge"), "s3://b/net", "RWauth", "age1me", "age1me", None,
+                    domain="s.example", mirror="s3://m/net", tunnel="on")
     assert "sync.target=s3://b/net/backups/r1 " in s and "backup target add s3://m/net/backups/r1" in s
     assert "backups/edge" not in s and "--set name=shown " in s
     t = join.takeover("edge", "relay", "echo read", "s3://b/net", "RWauth", "age1me", "age1me", folder="r1")
