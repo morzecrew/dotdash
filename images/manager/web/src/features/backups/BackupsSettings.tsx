@@ -29,6 +29,7 @@ import {Code} from '@/shared/ui/Code'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormField} from '@/shared/ui/FormField'
 import {MenuContent, MenuItem} from '@/shared/ui/Menu'
+import {SecretField} from '@/shared/ui/SecretField'
 import {Hint} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
@@ -738,7 +739,6 @@ function MirrorDialog({backups, onClose}: {backups: Backups; onClose: () => void
     const id = useId()
     const [target, setTarget] = useState(backups.mirror ?? '')
     const [credentials, setCredentials] = useState('')
-    const [replacing, setReplacing] = useState(!backups.mirror_credentials)
     const [remove, setRemove] = useState<Record<string, string> | null>(null)
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
@@ -844,45 +844,16 @@ function MirrorDialog({backups, onClose}: {backups: Backups; onClose: () => void
                         onChange={(e) => setTarget(e.target.value)}
                     />
                 </FormField>
-                <FormField
+                <SecretField
+                    multiline
                     label={t.credential}
-                    info={t.credentialInfo}
-                    htmlFor={replacing ? `${id}-cred` : undefined}
-                    line={t.mirrorCredentialHint}
-                >
-                    {replacing ? (
-                        <textarea
-                            id={`${id}-cred`}
-                            className='st-textarea'
-                            rows={3}
-                            value={credentials}
-                            autoComplete='off'
-                            spellCheck={false}
-                            onChange={(e) => setCredentials(e.target.value)}
-                        />
-                    ) : (
-                        <span className='flex items-center gap-1'>
-                            <span className='st-kept'>
-                                <Lock className='k-icon' />
-                                {t.keptWord}
-                            </span>
-                            <Button
-                                variant='ghost'
-                                size='sm'
-                                onClick={() => setReplacing(true)}
-                            >
-                                {t.replace}
-                            </Button>
-                            <Button
-                                variant='ghost'
-                                size='sm'
-                                onClick={() => save.mutate({target: backups.mirror ?? null, credentials: ''})}
-                            >
-                                {t.drop}
-                            </Button>
-                        </span>
-                    )}
-                </FormField>
+                    hint={`${t.credentialInfo} ${t.mirrorCredentialHint}`}
+                    kept={!!backups.mirror_credentials}
+                    value={credentials}
+                    onChange={setCredentials}
+                    onDrop={() => save.mutate({target: backups.mirror ?? null, credentials: ''})}
+                    dropLabel={t.drop}
+                />
                 {backups.mirror && (
                     <p className='k-t-meta flex items-center gap-2'>
                         <PlugZap className='k-icon k-icon--sm' />

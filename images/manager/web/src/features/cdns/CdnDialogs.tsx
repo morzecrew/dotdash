@@ -18,6 +18,7 @@ import {DialogFrame} from '@/shared/ui/Dialog'
 import {Skeleton} from '@/shared/ui/EmptyState'
 import {FormError} from '@/shared/ui/FormError'
 import {Picker} from '@/shared/ui/Picker'
+import {SecretField} from '@/shared/ui/SecretField'
 import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
@@ -33,7 +34,7 @@ export type AddStart = {kind?: Kind; of?: string; host?: string}
 
 // --- Hosts -------------------------------------------------------------------------------------------------------
 
-/** A host as the dialogs edit it: a door's gateway path typed (write-only, so kept unless typed or dropped). */
+/** A host as the dialogs edit it: a door's gateway path typed (write-only, so kept unless typed or dropped at Save). */
 type HostRow = {key: number; host: string; path: string; extra: string; open: boolean; had?: boolean; drop?: boolean}
 
 let next = 0
@@ -121,43 +122,16 @@ function HostsField({rows, onChange, door}: {rows: HostRow[]; onChange: (rows: H
                             {r.open && (
                                 <div className='cd-host__open'>
                                     {door && (
-                                        <div className='k-field'>
-                                            <label
-                                                className='k-label'
-                                                htmlFor={`${id}-${r.key}-path`}
-                                            >
-                                                {t.path}
-                                            </label>
-                                            <input
-                                                id={`${id}-${r.key}-path`}
-                                                className='k-input font-mono text-[13px]'
-                                                type='password'
-                                                autoComplete='off'
-                                                placeholder={r.had && !r.drop ? '••••••••' : 'e/k3y/s'}
-                                                value={r.path}
-                                                onChange={(e) => set(r.key, {path: e.target.value, drop: false})}
-                                            />
-                                            <span className='k-hint'>
-                                                {r.had && !r.path ? (
-                                                    r.drop ? (
-                                                        t.pathDropped
-                                                    ) : (
-                                                        <>
-                                                            {t.pathKept}{' '}
-                                                            <button
-                                                                type='button'
-                                                                className='k-btn k-btn--link'
-                                                                onClick={() => set(r.key, {drop: true})}
-                                                            >
-                                                                {t.pathDrop}
-                                                            </button>
-                                                        </>
-                                                    )
-                                                ) : (
-                                                    t.pathHint
-                                                )}
-                                            </span>
-                                        </div>
+                                        <SecretField
+                                            label={t.path}
+                                            hint={r.drop ? t.pathDropped : t.pathHint}
+                                            placeholder='e/k3y/s'
+                                            kept={!!r.had && !r.drop}
+                                            value={r.path}
+                                            onChange={(path) => set(r.key, {path, drop: false})}
+                                            onDrop={() => set(r.key, {path: '', drop: true})}
+                                            dropLabel={t.pathDrop}
+                                        />
                                     )}
                                     <div className={cn('k-field', !extraOk && 'is-invalid')}>
                                         {door && (

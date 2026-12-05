@@ -1,6 +1,5 @@
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {useNavigate} from '@tanstack/react-router'
-import {ChevronDown, CircleArrowUp, FilePenLine, Info, Server, ShieldCheck, TriangleAlert} from 'lucide-react'
+import {ChevronDown, FilePenLine, Info, Server, ShieldCheck, TriangleAlert} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {applyQuery} from '@/features/apply/api'
@@ -24,8 +23,9 @@ type Props = {open: boolean; onOpenChange: (open: boolean) => void; kind?: Kind}
 
 /**
  * Update now, in three steps: choose the release and a kind or machines; confirm when each installs it (or, for a
- * release that needs you first, a ticket per machine); then it waits in the draft for Publish. It means "install it,
- * then stay": the kind or the machine stays on it until set back to Nightly.
+ * release that needs you first, a ticket per machine); then it waits in the draft for Publish, the dialog closing on
+ * the saved-to-draft toast where it was opened. It means "install it, then stay": the kind or the machine stays on it
+ * until set back to Nightly.
  */
 export function UpdateDialog({open, onOpenChange, kind}: Props) {
     return open ? (
@@ -56,7 +56,6 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const [step, setStep] = useState<'choose' | 'confirm'>('choose')
     const tickets = useTickets()
     const queryClient = useQueryClient()
-    const navigate = useNavigate()
 
     const ofPick = (p: Pick) => machines.filter((m) => (p === 'all' ? kinds.includes(m.kind as Kind) : m.kind === p))
     const targets =
@@ -82,20 +81,16 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
         },
         onSuccess: async () => {
             await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
+            const after =
+                mode === 'machines'
+                    ? t.after(targets.length === 1 ? (targets[0]?.name ?? who) : who, targets.length === 1, version)
+                    : t.after(pick === 'all' ? t.allMachines : (en.network.kindRelease[pick] ?? who), false, version)
             toast({
-                title:
-                    mode === 'machines'
-                        ? t.after(targets.length === 1 ? (targets[0]?.name ?? who) : who, targets.length === 1, version)
-                        : t.after(
-                              pick === 'all' ? t.allMachines : (en.network.kindRelease[pick] ?? who),
-                              false,
-                              version,
-                          ),
-                description: drafted ? t.withOthers(drafted) : undefined,
-                icon: CircleArrowUp,
+                title: en.machine.saved,
+                description: drafted ? `${after}. ${t.withOthers(drafted)}` : after,
+                tone: 'success',
             })
             onOpenChange(false)
-            await navigate({to: '/apply'})
         },
         onError: notifyError,
     })

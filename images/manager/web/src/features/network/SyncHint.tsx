@@ -1,17 +1,14 @@
-import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Ellipsis, Lock, Trash2} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
-import {errorText} from '@/shared/api/client'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {Card} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {FormField} from '@/shared/ui/FormField'
-import {MenuContent, MenuItem} from '@/shared/ui/Menu'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast} from '@/shared/ui/Toast'
 
 import {clearHint, hintQuery, setHint, setResolver, testHint} from './api'
@@ -25,18 +22,14 @@ const t = en.hint
  */
 export function SyncHint() {
     const id = useId()
-    const [account, setAccount] = useState('')
-    const [replacing, setReplacing] = useState(false)
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
     const hint = useQuery(hintQuery).data
     const done = () => void queryClient.invalidateQueries({queryKey: hintQuery.queryKey})
     const save = useMutation({
-        mutationFn: () => stepUp(() => setHint(account.trim())),
+        mutationFn: (account: string) => stepUp(() => setHint(account.trim())),
         onSuccess: (view) => {
             queryClient.setQueryData(hintQuery.queryKey, view)
-            setAccount('')
-            setReplacing(false)
             toast({title: t.saved, tone: 'success'})
         },
     })
@@ -58,7 +51,6 @@ export function SyncHint() {
     const commitResolver = () => {
         if (typed !== null && resolver.trim() !== (hint?.resolver ?? '')) saveResolver.mutate()
     }
-    const kept = !!hint?.name && !replacing
     return (
         <>
             <h3 className='st-sub'>
@@ -92,92 +84,16 @@ export function SyncHint() {
                             </Button>
                         </FormField>
                     )}
-                    {kept ? (
-                        <FormField
-                            row
-                            label={t.account}
-                            info={t.accountHint}
-                        >
-                            <span className='st-kept'>
-                                <Lock className='k-icon' />
-                                {t.kept}
-                            </span>
-                            <Button
-                                variant='ghost'
-                                size='sm'
-                                onClick={() => setReplacing(true)}
-                            >
-                                {t.replace}
-                            </Button>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button
-                                        variant='ghost'
-                                        size='sm'
-                                        icon
-                                        aria-label={t.more}
-                                    >
-                                        <Ellipsis className='k-icon k-icon--sm' />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <MenuContent>
-                                    <MenuItem
-                                        icon={Trash2}
-                                        danger
-                                        onSelect={() => clear.mutate()}
-                                    >
-                                        {t.clear}
-                                    </MenuItem>
-                                </MenuContent>
-                            </DropdownMenu>
-                        </FormField>
-                    ) : (
-                        <form
-                            className='st-block'
-                            onSubmit={(e) => {
-                                e.preventDefault()
-                                save.mutate()
-                            }}
-                        >
-                            <FormField
-                                label={t.account}
-                                info={t.accountHint}
-                                htmlFor={`${id}-account`}
-                                error={save.error && errorText(save.error)}
-                            >
-                                <textarea
-                                    id={`${id}-account`}
-                                    className='st-textarea'
-                                    rows={3}
-                                    value={account}
-                                    spellCheck={false}
-                                    autoComplete='off'
-                                    placeholder='{"username": …, "password": …, "subdomain": …, "fulldomain": …, "server_url": …}'
-                                    onChange={(e) => setAccount(e.target.value)}
-                                />
-                            </FormField>
-                            <div className='flex gap-2'>
-                                <Button
-                                    type='submit'
-                                    variant='secondary'
-                                    size='sm'
-                                    disabled={!account.trim()}
-                                    loading={save.isPending}
-                                >
-                                    {t.save}
-                                </Button>
-                                {replacing && (
-                                    <Button
-                                        variant='ghost'
-                                        size='sm'
-                                        onClick={() => setReplacing(false)}
-                                    >
-                                        {en.common.cancel}
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
-                    )}
+                    <SecretField
+                        multiline
+                        label={t.account}
+                        hint={t.accountHint}
+                        placeholder='{"username": …, "password": …, "subdomain": …, "fulldomain": …, "server_url": …}'
+                        kept={!!hint?.name}
+                        onSave={(account) => save.mutateAsync(account)}
+                        onDrop={() => clear.mutate()}
+                        dropLabel={t.clear}
+                    />
                     {hint?.name && (
                         <FormField
                             row

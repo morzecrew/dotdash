@@ -13,9 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A CDN's page is laid out as a machine's: its tiles, then Overview with its hosts and readings, and History with a card per host that opens the chart of every host over 24 h, 7 d or 30 d. Its warnings join the line under its name, and the large chart at its foot is gone.
 
+- A machine's name is the first field of its Settings, and Rename… is gone from Actions. Save renames it at once, outside the draft, then puts the rest in the draft, as the dialog's foot says, and its toast's Undo names it back.
+
+- Adding an update to the draft no longer opens Apply: Update to … on a machine's page, and Update now… under Settings › Updates or Update… on Overview, close where you were with the saved-to-draft toast. Their button is Add to draft.
+
+- Write-only secrets are a row, never an open field: Change… and dropping the kept one from its menu, or Set… beside a muted Not set. On a page Set… opens a dialog that saves at once; in a dialog it unfolds the field in place. This covers credentials, the bot token, the sync hint, upstreams and a door CDN's gateway path.
+
+- Topology's canvas fills the window below its toolbar whatever the graph's size, the graph fitted and centred in it, where a small graph got a short canvas.
+
 ### Fixed
 
 - Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
+
+- A machine's Release card says once when its timer installs a release: Newest reads `0.28.0 · marked safe to roll back`, and By itself keeps the hour.
 
 ## [0.28.0] - 2026-12-05
 

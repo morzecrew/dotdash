@@ -27,10 +27,10 @@ import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
-import {CredentialField} from '@/shared/ui/CredentialField'
 import {FormField} from '@/shared/ui/FormField'
 import {HealthLine} from '@/shared/ui/HealthLine'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast} from '@/shared/ui/Toast'
 
 import {authorityQuery, makeAuthority, published, setBucket, testBucket, type Authority} from './api'
@@ -54,7 +54,6 @@ function useAuthorityEdit<T>(run: (arg: T) => Promise<Authority>, done: string) 
 function BucketForm({authority}: {authority: Authority}) {
     const id = useId()
     const [target, setTarget] = useState(authority.target ?? '')
-    const [credentials, setCredentials] = useState('')
     const save = useAuthorityEdit((creds: string | undefined) => setBucket(target.trim(), creds), t.saved)
     const test = useMutation({mutationFn: testBucket, onError: notifyError})
     return (
@@ -62,7 +61,7 @@ function BucketForm({authority}: {authority: Authority}) {
             className='k-fields'
             onSubmit={(e) => {
                 e.preventDefault()
-                save.mutate(credentials || undefined, {onSuccess: () => setCredentials('')})
+                save.mutate(undefined)
             }}
         >
             <FormField
@@ -81,13 +80,12 @@ function BucketForm({authority}: {authority: Authority}) {
                     onChange={(e) => setTarget(e.target.value)}
                 />
             </FormField>
-            <CredentialField
+            <SecretField
+                multiline
                 label={t.credential}
                 hint={t.credentialHint}
                 kept={authority.credentials}
-                keptHint={t.credentialKept}
-                value={credentials}
-                onChange={setCredentials}
+                onSave={(creds) => save.mutateAsync(creds)}
                 onDrop={() => save.mutate('')}
                 dropLabel={t.dropCredential}
             />

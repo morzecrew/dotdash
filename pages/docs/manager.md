@@ -298,6 +298,13 @@ manager and every machine, so a seized machine reaches every machine's
 backups there: scope it to `backups/` (list the target, read, write and
 delete under `backups/`), and turn on versioning or Object Lock there too.
 
+Each such secret, a credential document, the bot token, the sync hint's
+registration or a server's upstreams, is a row and never an open field:
+**Change…** and dropping the kept one from the row's menu, or **Set…**
+while none is, Not set beside it where the manager knows. On a page, Set… opens a dialog that saves
+it at once; inside a dialog, such as a machine's Settings or a ticket, it
+unfolds the field in place, and folding it back clears what was typed.
+
 ## Tickets
 
 Every machine is taken over, installed or released by a one-time ticket,
@@ -375,9 +382,10 @@ is marked safe to roll back, and links its release notes:
 
 - **Through its document**, where the machine can take a named release
   (see [Holding a release, or naming one](#holding-a-release-or-naming-one)):
-  its **Release** goes to the draft as **Install 1.2.3, then stay on it**,
-  Apply opens, and after Publish it backs itself up and installs it within
-  its sync interval, rolling back if that fails. No command to run.
+  **Add to draft** sets its **Release** to **Install 1.2.3, then stay on it**
+  and leaves you on its page, and after Publish it backs itself up and
+  installs it within its sync interval, rolling back if that fails. No
+  command to run.
 - **Through a command** otherwise: a release that needs you first, which
   fails morzer's gate; a morzer before 0.21; a machine whose sync is off, or
   that refused the last release its document named (its
@@ -403,7 +411,8 @@ installs a release now rather than at the kind's hour:
    not at its hour; whether the release can be rolled back; and that the
    kind, or the machines, then stay on it until set back to **Nightly**.
 3. It goes to the draft as **Install 1.2.3, then stay**, the kind's release
-   or each machine's own, and Apply opens with it. Publish sends it.
+   or each machine's own, and the dialog closes where you were, its toast
+   saying so. Publish sends it.
 
 A release that needs you first stops at the confirm: it offers each
 machine's update ticket instead of the draft, as **Update to …** on its page
@@ -922,8 +931,10 @@ its CDNs, each opening its page.
   [plain-HTTP door](server/cdn.md#a-cdn-that-fetches-in-plain-http), and a
   host may carry the path its shared name needs after it. That path is
   often a token: Apply, the deployments and the machines' pages never show
-  it, and a CDN's read says only that a host has one. A host given none
-  keeps the path the relay reports for it.
+  it, and a CDN's read says only that a host has one. In the dialogs it is a
+  write-only row under the host's disclosure, **Set…** or **Change…**, and
+  dropping it there takes effect at Save. A host given none keeps the path
+  the relay reports for it.
 - **Its name**, optional and unique ignoring case: 1 to 32 letters, digits,
   spaces, dots, underscores and dashes. The manager shows it wherever it
   shows the host, which stays in the tooltip; one without a name goes by its
@@ -1054,11 +1065,13 @@ To set it up:
    channel, then open `https://api.telegram.org/bot<token>/getUpdates` in a
    browser and read `chat.id` (a group's or channel's starts with `-100`). A
    public channel may be given as `@name` instead.
-3. Paste both under Settings, Alerts, save, and press **Send a test**: the
-   chat gets a test message, or the card says why it didn't.
+3. Under Settings, Alerts, **Set…** the token, which saves from its own
+   dialog, then type the chat, save, and press **Send a test**: the chat gets
+   a test message, or the card says why it didn't.
 
-The token is write-only, as the mirror's credential: no read shows it again.
-Dropping it turns alerts off.
+The token is write-only, as the mirror's credential: no read shows it again,
+and its row offers only Change…, or Set… beside Not set. Dropping it, from
+the row's menu, turns alerts off.
 
 ## Backups and the recovery kit
 
@@ -1247,12 +1260,14 @@ replaces.
 
 ## Renaming a machine
 
-**Rename…**, in a machine's Actions (or R on its page), renames it in the
-manager at once, and nothing changes on the machine itself. Its dialog says
-as you type whether the name is free and well formed: lowercase letters,
-digits and dashes, up to 24 for a relay and 32 for the others. It isn't part of the draft, so Discard
-doesn't undo it: the **Undo** in its toast renames it back as it was, the name
-its devices see too.
+**Name**, at the top of a machine's **Settings** (S on its page), renames it
+in the manager at once, and nothing changes on the machine itself. The field
+says as you type whether the name is free and well formed: lowercase letters,
+digits and dashes, up to 24 for a relay and 32 for the others. Save renames
+it first, then puts the dialog's other changes in the draft, as its foot
+says, and opens the machine's new page. The rename isn't part of the draft,
+so Discard doesn't undo it: the **Undo** in its toast renames it back as it
+was, the name its devices see too.
 
 - It stays in the folder on the target it joined under, `backups/<old name>/`,
   which its settings, its backup targets and its own credential name. Its

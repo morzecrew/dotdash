@@ -417,8 +417,9 @@ export function TopologyPage() {
 type GraphProps = {topology: Topology; machines: Machines}
 
 /**
- * The toolbar, then the graph in its card: full width, as tall as the graph needs (360 px to the window less 240, 600 while the
- * inspector is open), ranks stretched to fill the pane, fitted again whenever the pane or the layout changes.
+ * The toolbar, then the graph in its card: full width, down to the window's foot whatever the graph's size (360 px at
+ * least, 600 while the inspector is open), ranks stretched to fill the pane, fitted and centred again whenever the pane
+ * or the layout changes.
  */
 function Graph({topology, machines}: GraphProps) {
     // The groups shown, or null for every group.
@@ -428,8 +429,11 @@ function Graph({topology, machines}: GraphProps) {
     const [q, setQ] = useState('')
     const [picked, setPicked] = useState<string | null>(null)
     const pane = useRef<HTMLDivElement>(null)
+    const card = useRef<HTMLElement>(null)
     const [size, setSize] = useState({w: 0, h: 0})
     const [fonts, setFonts] = useState(0)
+    // Where the card starts on the page: the header and the toolbar above it, as the window's width wraps them.
+    const [top, setTop] = useState(240)
     useLayoutEffect(() => {
         const el = pane.current
         if (!el) return
@@ -441,6 +445,13 @@ function Graph({topology, machines}: GraphProps) {
     useEffect(() => {
         void document.fonts?.ready.then(() => setFonts(1))
     }, [])
+    useLayoutEffect(() => {
+        const place = () =>
+            card.current && setTop(Math.round(card.current.getBoundingClientRect().top + window.scrollY))
+        place()
+        window.addEventListener('resize', place)
+        return () => window.removeEventListener('resize', place)
+    }, [fonts])
 
     const graph = useMemo(() => {
         void fonts
@@ -524,7 +535,7 @@ function Graph({topology, machines}: GraphProps) {
     })
     const node = graph.nodes.find((n) => n.id === selected)
     const find = layers.includes('cdns') ? t.searchCdns : t.search
-    const height = `clamp(360px, ${Math.ceil(graph.height) + 192}px, calc(100dvh - 240px))`
+    const height = `calc(100dvh - ${top + 32}px)`
     // The minimap only when the graph is larger than the pane at life size.
     const overflows = size.w > 0 && (graph.width + 2 * PAD.x > size.w + 1 || graph.height + 2 * PAD.y > size.h + 1)
 
@@ -582,9 +593,10 @@ function Graph({topology, machines}: GraphProps) {
                 </div>
             </div>
             <section
+                ref={card}
                 className='k-card tp-graph'
                 aria-label={t.toolbar}
-                style={{'--tp-h': node ? `max(600px, ${height})` : height} as CSSProperties}
+                style={{'--tp-h': `max(${node ? 600 : 360}px, ${height})`} as CSSProperties}
                 onKeyDown={(e) => {
                     if (e.key === 'Escape') setPicked(null)
                 }}

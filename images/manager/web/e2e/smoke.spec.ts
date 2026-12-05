@@ -48,19 +48,30 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await expect(save).toBeHidden()
         await expect(page.getByText(/^age1/)).toBeVisible()
 
-        // Telegram alerts: the token is write-only, and dropping it turns them off. No Test: it would reach Telegram.
+        // Telegram alerts: the token is write-only, set in its own dialog, never an open field on the page; dropping
+        // it turns them off. No Test: it would reach Telegram.
         await page.getByRole('link', {name: 'Alerts', exact: true}).click()
-        await page.getByLabel('Bot token', {exact: true}).fill(`123456:${'A'.repeat(35)}`)
+        const token = page.locator('.k-secret', {hasText: 'Bot token'})
+        await expect(token.getByText('Not set', {exact: true})).toBeVisible()
+        await expect(page.getByLabel('Bot token', {exact: true})).toHaveCount(0)
+        await token.getByRole('button', {name: 'Set…'}).click()
+        const setToken = page.getByRole('dialog', {name: 'Set bot token'})
+        await setToken.getByLabel('Bot token', {exact: true}).fill(`123456:${'A'.repeat(35)}`)
+        await setToken.getByRole('button', {name: 'Save'}).click()
+        await expect(setToken).toBeHidden()
+        // Kept, the row offers only Change… and its menu: no status word beside it.
+        await expect(token.getByRole('button', {name: 'Change…'})).toBeVisible()
+        await expect(token.getByText('Not set', {exact: true})).toHaveCount(0)
+        await expect(token.getByText('Set', {exact: true})).toHaveCount(0)
         await page.getByLabel('Chat', {exact: true}).fill('-100123')
         await page.getByRole('button', {name: 'Save'}).click()
         await expect(page.getByText('Alerts on', {exact: true}).first()).toBeVisible()
         await page.reload()
-        await expect(page.getByLabel('Bot token', {exact: true})).toBeHidden()
-        await expect(page.getByText('Kept', {exact: true})).toBeVisible()
+        await expect(token.getByRole('button', {name: 'Change…'})).toBeVisible()
         await expect(page.getByLabel('Chat', {exact: true})).toHaveValue('-100123')
-        await page.getByRole('button', {name: 'More for the bot token'}).click()
+        await page.getByRole('button', {name: 'More for bot token'}).click()
         await page.getByRole('menuitem', {name: 'Drop the token: no alerts'}).click()
-        await expect(page.getByLabel('Bot token', {exact: true})).toHaveValue('')
+        await expect(token.getByText('Not set', {exact: true})).toBeVisible()
         await expect(page.getByRole('button', {name: 'Send a test'})).toBeHidden()
 
         // A network setting: the bar counts the change, and Save sends it to the draft.
@@ -250,9 +261,12 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         const confirm = page.getByRole('dialog', {name: 'Update 1 server to 0.27.0?'})
         await expect(confirm.getByText('Can be rolled back.')).toBeVisible()
         await expect(confirm.getByText('Then they stay on 0.27.0.')).toBeVisible()
-        await confirm.getByRole('button', {name: 'Add to draft and open Apply'}).click()
-        await expect(page).toHaveURL(/\/apply$/)
-        await expect(page.getByText('Servers update to 0.27.0 after Publish').first()).toBeVisible()
+        // Added to the draft, it stays on Settings › Updates: the toast says so.
+        await confirm.getByRole('button', {name: 'Add to draft', exact: true}).click()
+        await expect(confirm).toBeHidden()
+        const added = page.locator('.mz-toast', {hasText: 'Saved to the draft'})
+        await expect(added.getByText('Servers update to 0.27.0 after Publish')).toBeVisible()
+        await expect(page).toHaveURL(/\/settings\/updates$/)
 
         // The passphrase sits under Backups and recovery; Login points there.
         await page.goto(`${service.url}/settings/login`)
@@ -369,9 +383,12 @@ test('a machine page: the Release tile through an update, and a history card’s
         await page.getByRole('menuitem', {name: /^Update to 0\.27\.0/}).click()
         await expect(update.getByText('Through its document.')).toBeVisible()
         await expect(update.getByText('a1’s release goes to the draft')).toBeVisible()
-        await update.getByRole('button', {name: 'Add to draft and open Apply'}).click()
-        await expect(page).toHaveURL(/\/apply$/)
-        await expect(page.getByText('a1 updates to 0.27.0 after Publish').first()).toBeVisible()
+        // Added to the draft, it stays on the machine's page: the toast says so.
+        await update.getByRole('button', {name: 'Add to draft', exact: true}).click()
+        await expect(update).toBeHidden()
+        const added = page.locator('.mz-toast', {hasText: 'Saved to the draft'})
+        await expect(added.getByText('a1 updates to 0.27.0 after Publish')).toBeVisible()
+        await expect(page).toHaveURL(/\/machines\/a1$/)
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

@@ -16,7 +16,7 @@ import {
     Label,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Link, useNavigate} from '@tanstack/react-router'
+import {Link} from '@tanstack/react-router'
 import {
     Archive,
     ArrowRight,
@@ -31,7 +31,6 @@ import {
     Info,
     LoaderCircle,
     LogOut,
-    Pencil,
     RefreshCw,
     RotateCcw,
     Settings as Gear,
@@ -49,10 +48,10 @@ import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
-import {CredentialField} from '@/shared/ui/CredentialField'
 import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast} from '@/shared/ui/Toast'
 
 import {
@@ -66,7 +65,7 @@ import {
     type TicketRequest,
 } from './api'
 import {pollsEvery} from './health'
-import {RenameDialog, SettingsDialog, useRemove} from './MachineEdit'
+import {SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 import {nameRelease, releaseNotes, ticketWhy, TIMER, within, type Offer} from './release'
 
@@ -449,7 +448,8 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                                 </select>
                             </Field>
                         )}
-                        <CredentialField
+                        <SecretField
+                            multiline
                             label={f.credentials}
                             hint={f.credentialsHint}
                             value={credentials}
@@ -496,7 +496,7 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove'
 
 /** Whether a key press is the page's own: not typed into a field, nor under a dialog or a menu. */
 const pageKey = (e: KeyboardEvent) =>
@@ -509,9 +509,9 @@ const pageKey = (e: KeyboardEvent) =>
     )
 
 /**
- * Its header's actions: Install, the one primary, while it is not joined; Settings; and the menu, in two groups:
- * what changes in the manager (settings, rename), then what runs on the machine through a command (update, sync, take
- * over again), with release and remove last, in red. S and R open settings and rename while the page has focus.
+ * Its header's actions: Install, the one primary, while it is not joined; Settings, its name among them; and the menu,
+ * in two groups: what changes in the manager (settings), then what runs on the machine through a command (update,
+ * sync, take over again), with release and remove last, in red. S opens settings while the page has focus.
  */
 export function MachineActions({
     machine,
@@ -535,14 +535,13 @@ export function MachineActions({
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
             if (!pageKey(e) || open || settings) return
-            if (e.key === 's' && !client) onSettings(true)
-            else if (e.key === 'r') setOpen('rename')
-            else return
+            if (e.key !== 's') return
+            onSettings(true)
             e.preventDefault()
         }
         document.addEventListener('keydown', key)
         return () => document.removeEventListener('keydown', key)
-    }, [open, settings, client, onSettings])
+    }, [open, settings, onSettings])
     return (
         <>
             {!machine.joined && !client && (
@@ -554,12 +553,10 @@ export function MachineActions({
                     {m.install}…
                 </Button>
             )}
-            {!client && (
-                <Button onClick={() => onSettings(true)}>
-                    <Gear className='k-icon' />
-                    {m.settings}
-                </Button>
-            )}
+            <Button onClick={() => onSettings(true)}>
+                <Gear className='k-icon' />
+                {m.settings}
+            </Button>
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                     <Button>
@@ -571,21 +568,12 @@ export function MachineActions({
                     aria-label={m.actionsFor(machine.name)}
                     className='w-75'
                 >
-                    {!client && (
-                        <MenuItem
-                            icon={Gear}
-                            hint='S'
-                            onSelect={() => onSettings(true)}
-                        >
-                            {m.editSettings}…
-                        </MenuItem>
-                    )}
                     <MenuItem
-                        icon={Pencil}
-                        hint='R'
-                        onSelect={() => setOpen('rename')}
+                        icon={Gear}
+                        hint='S'
+                        onSelect={() => onSettings(true)}
                     >
-                        {m.rename}…
+                        {m.editSettings}…
                     </MenuItem>
                     {joined && (
                         <>
@@ -695,12 +683,6 @@ export function MachineActions({
                     onClose={() => setOpen(null)}
                 />
             )}
-            {open === 'rename' && (
-                <RenameDialog
-                    machine={machine}
-                    onOpenChange={shut}
-                />
-            )}
             {settings && (
                 <SettingsDialog
                     machine={machine}
@@ -758,7 +740,6 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
     const {make, issued} = useTickets()
     const network = useQuery(networkQuery).data
     const queryClient = useQueryClient()
-    const navigate = useNavigate()
     const u = m.updating
     const from = machine.release ?? ''
     const timer = TIMER[machine.kind]
@@ -767,9 +748,12 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
         mutationFn: () => nameRelease([machine], offer.version),
         onSuccess: async () => {
             await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
-            toast({title: en.network.update.after(machine.name, true, offer.version), icon: CircleArrowUp})
+            toast({
+                title: m.saved,
+                description: en.network.update.after(machine.name, true, offer.version),
+                tone: 'success',
+            })
             onClose()
-            await navigate({to: '/apply'})
         },
         onError: notifyError,
     })
@@ -826,7 +810,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                         ) : (
                             <FilePenLine className='k-icon k-icon--sm' />
                         )}
-                        {why ? u.make : en.network.update.add}
+                        {why ? u.make : u.add}
                     </Button>
                 </>
             }
@@ -989,23 +973,13 @@ function InstallDialog({
                     </div>
                 )}
                 {kind === 'server' && (
-                    <div className='k-field'>
-                        <label
-                            className='k-label'
-                            htmlFor={`${id}-upstreams`}
-                        >
-                            {m.upstreams}
-                        </label>
-                        <textarea
-                            id={`${id}-upstreams`}
-                            className='k-input k-mono h-auto py-2'
-                            rows={3}
-                            value={upstreams}
-                            spellCheck={false}
-                            onChange={(e) => setUpstreams(e.target.value)}
-                        />
-                        <span className='k-hint'>{m.upstreamsHint}</span>
-                    </div>
+                    <SecretField
+                        multiline
+                        label={m.upstreams}
+                        hint={m.upstreamsHint}
+                        value={upstreams}
+                        onChange={setUpstreams}
+                    />
                 )}
                 {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
                 <FormError error={error} />

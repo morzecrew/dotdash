@@ -15,7 +15,7 @@ import {
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Pencil, Plus} from 'lucide-react'
+import {Info, Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -25,10 +25,10 @@ import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {SLOW_MS} from '@/shared/slow'
 import {Button as KitButton} from '@/shared/ui/Button'
-import {CredentialField} from '@/shared/ui/CredentialField'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {FormField} from '@/shared/ui/FormField'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
@@ -137,9 +137,11 @@ export function AddMachineDialog() {
                         onChange={setSettings}
                         choices={choices}
                     />
-                    <CredentialField
+                    <SecretField
+                        multiline
                         label={f.credentials}
                         hint={f.credentialsHint}
+                        kept={false}
                         value={credentials}
                         onChange={setCredentials}
                     />
@@ -159,9 +161,9 @@ export function AddMachineDialog() {
 }
 
 /**
- * A machine's settings and own credential, edited into the draft. A relay's many fields sit under side tabs, a tab
- * with something changed marked; a server's and a canary's in one scroll. Mounted while open, so each edit starts
- * afresh.
+ * A machine's name, settings and own credential: the name at once, outside the draft, then the rest into the draft.
+ * A relay's many fields sit under side tabs, a tab with something changed marked; a server's and a canary's in one
+ * scroll; a client machine's name alone. Mounted while open, so each edit starts afresh.
  */
 export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpenChange: (open: boolean) => void}) {
     const [edited, setEdited] = useState<Settings | null>(null)
@@ -169,39 +171,78 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
     const [tab, setTab] = useState<Part>('general')
     const choices = useChoices(machine.name)
     const queryClient = useQueryClient()
-    const save = useMutation({
-        mutationFn: (body: Parameters<typeof editMachine>[1]) => editMachine(machine.name, body),
-        onSuccess: async (_, body) => {
-            await machinesChanged(queryClient)
-            toast({title: body.settings || body.credentials != null ? m.saved : en.common.saved, tone: 'success'})
-            onOpenChange(false)
-        },
-    })
+    const name = useRename(machine)
     const relay = machine.kind === 'relay'
-    const parts: Part[] = ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
+    const client = machine.kind === 'client'
+    const parts: Part[] = client ? [] : ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
     const changed = changedParts(machine.settings, edited, credentials)
     const lines = useSlowLines(machine, edited)
+    const edits = changed.size > 0 || lines.changed
+    const ready = (edits || name.renaming) && lines.valid && name.ok
+    const save = useMutation({
+        mutationFn: async () => {
+            const renamed = name.renaming ? await renameMachine(machine.name, name.body) : null
+            try {
+                if (edits)
+                    await editMachine(renamed?.name ?? machine.name, {
+                        settings: edited ?? undefined,
+                        credentials: credentials || undefined,
+                        slow: lines.changed ? lines.value : undefined,
+                    })
+            } catch (error) {
+                if (!renamed) throw error
+                // The rename stood: its new page opens these settings afresh, and this toast says why they didn't save.
+                notifyError(error)
+                return {renamed, failed: true}
+            }
+            return {renamed, failed: false}
+        },
+        onSuccess: async ({renamed, failed}) => {
+            if (!failed) onOpenChange(false)
+            const saved = edits && !failed ? (edited || credentials ? m.saved : en.common.saved) : null
+            if (renamed) return name.moved(renamed, saved)
+            await machinesChanged(queryClient)
+            toast({title: saved ?? en.common.saved, tone: 'success'})
+        },
+    })
+    const drop = useMutation({
+        mutationFn: () => editMachine(machine.name, {credentials: ''}),
+        onSuccess: async () => {
+            await machinesChanged(queryClient)
+            toast({title: m.saved, tone: 'success'})
+            onOpenChange(false)
+        },
+        onError: notifyError,
+    })
+    const form = (p: Part) => (
+        <MachineForm
+            value={edited ?? machine.settings}
+            onChange={setEdited}
+            choices={choices}
+            staged={machine.staged}
+            part={p}
+            cdnOnly={machine.relay?.cdns?.length ? !!machine.relay.cdn_only : undefined}
+        />
+    )
     const part = (p: Part) =>
         p === 'credential' ? (
-            <CredentialField
+            <SecretField
+                multiline
                 label={f.credentials}
                 hint={f.credentialsHint}
                 kept={machine.own_credentials}
-                keptHint={f.credentialsKept}
                 value={credentials}
                 onChange={setCredentials}
-                onDrop={() => save.mutate({credentials: ''})}
+                onDrop={() => drop.mutate()}
                 dropLabel={f.dropCredentials}
             />
+        ) : p === 'general' ? (
+            <div className='k-fields'>
+                {name.field}
+                {form(p)}
+            </div>
         ) : (
-            <MachineForm
-                value={edited ?? machine.settings}
-                onChange={setEdited}
-                choices={choices}
-                staged={machine.staged}
-                part={p}
-                cdnOnly={machine.relay?.cdns?.length ? !!machine.relay.cdn_only : undefined}
-            />
+            form(p)
         )
     return (
         <DialogFrame
@@ -209,11 +250,15 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             onOpenChange={onOpenChange}
             size={relay ? 'lg' : 'md'}
             title={m.editTitle(machine.name)}
-            note={m.toDraft}
+            note={client ? m.nameNote : m.settingsNote}
             tabs={
                 relay
                     ? {
-                          items: parts.map((p) => ({value: p, label: m.parts[p], mark: changed.has(p)})),
+                          items: parts.map((p) => ({
+                              value: p,
+                              label: m.parts[p],
+                              mark: changed.has(p) || (p === 'general' && name.renaming),
+                          })),
                           value: tab,
                           onChange: setTab,
                       }
@@ -221,11 +266,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             }
             onSubmit={(e) => {
                 e.preventDefault()
-                save.mutate({
-                    settings: edited ?? undefined,
-                    credentials: credentials || undefined,
-                    slow: lines.changed ? lines.value : undefined,
-                })
+                if (ready) save.mutate()
             }}
             footer={
                 <>
@@ -238,7 +279,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
                     <KitButton
                         type='submit'
                         variant='primary'
-                        disabled={!(changed.size || lines.changed) || !lines.valid}
+                        disabled={!ready}
                         loading={save.isPending}
                     >
                         {en.common.save}
@@ -247,19 +288,21 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             }
         >
             <div className='flex min-h-72 flex-col gap-4'>
-                {relay
-                    ? part(tab)
-                    : parts.flatMap((p) => [
-                          <section
-                              key={p}
-                              className='k-form-section'
-                              aria-label={m.parts[p]}
-                          >
-                              <h3 className='k-form-section__title'>{m.parts[p]}</h3>
-                              {part(p)}
-                          </section>,
-                          p === 'general' && lines.field,
-                      ])}
+                {client
+                    ? name.field
+                    : relay
+                      ? part(tab)
+                      : parts.flatMap((p) => [
+                            <section
+                                key={p}
+                                className='k-form-section'
+                                aria-label={m.parts[p]}
+                            >
+                                <h3 className='k-form-section__title'>{m.parts[p]}</h3>
+                                {part(p)}
+                            </section>,
+                            p === 'general' && lines.field,
+                        ])}
                 <FormError error={save.error} />
             </div>
         </DialogFrame>
@@ -356,11 +399,14 @@ export function checkRename(name: string, machine: Machine, names: string[]): {o
     return {ok: true, hint: m.renaming.free}
 }
 
+type Renamed = Awaited<ReturnType<typeof renameMachine>>
+
 /**
- * Rename: in the manager at once, then to its new page; a relay's name on its devices too, if asked, for Publish.
- * Outside the draft, so its toast offers Undo, which renames it back as it was.
+ * Settings' Name, at its top: checked as it is typed, and once changed, what a rename keeps and a relay's opt-in to its
+ * devices' links. Saved at once, outside the draft, so moved() opens its new page with a toast whose Undo renames it
+ * back as it was.
  */
-export function RenameDialog({machine, onOpenChange}: {machine: Machine; onOpenChange: (open: boolean) => void}) {
+function useRename(machine: Machine) {
     const id = useId()
     const [name, setName] = useState(machine.name)
     const [links, setLinks] = useState(false)
@@ -368,104 +414,73 @@ export function RenameDialog({machine, onOpenChange}: {machine: Machine; onOpenC
     const queryClient = useQueryClient()
     const navigate = useNavigate()
     const check = checkRename(name, machine, names)
-    const to = async (from: string, body: Parameters<typeof renameMachine>[1]) => {
-        const renamed = await renameMachine(from, body)
-        await navigate({to: '/machines/$name', params: {name: body.name}})
-        await machinesChanged(queryClient)
-        return renamed
-    }
-    const rename = useMutation({
-        mutationFn: () => to(machine.name, {name, links}),
-        onSuccess: ({name: now, undo}) => {
-            toast({
-                title: m.renamed(now),
-                icon: Pencil,
-                action: (
-                    <ToastUndo
-                        onUndo={() =>
-                            void to(now, undo).then(
-                                () => toast({title: m.renamed(undo.name), icon: Pencil}),
-                                notifyError,
-                            )
-                        }
-                    />
-                ),
-            })
-            onOpenChange(false)
-        },
-    })
     const typed = name !== machine.name
-    return (
-        <DialogFrame
-            open
-            onOpenChange={onOpenChange}
-            size={machine.kind === 'relay' ? 'md' : 'sm'}
-            title={m.renameTitle(machine.name)}
-            description={m.renameDescription}
-            onSubmit={(e) => {
-                e.preventDefault()
-                if (check.ok) rename.mutate()
-            }}
-            footer={
-                <>
-                    <KitButton
-                        variant='ghost'
-                        className='ml-auto'
-                        onClick={() => onOpenChange(false)}
-                    >
-                        {en.common.cancel}
-                    </KitButton>
-                    <KitButton
-                        type='submit'
-                        variant='primary'
-                        disabled={!check.ok}
-                        loading={rename.isPending}
-                    >
-                        {m.rename}
-                    </KitButton>
-                </>
-            }
-        >
-            <div className='k-fields'>
-                <div className={cn('k-field', typed && !check.ok && 'is-invalid')}>
-                    <label
-                        className='k-label'
-                        htmlFor={`${id}-name`}
-                    >
-                        {f.name}
-                    </label>
-                    <input
-                        id={`${id}-name`}
-                        className='k-input'
-                        value={name}
-                        required
-                        autoFocus
-                        spellCheck={false}
-                        autoComplete='off'
-                        aria-invalid={typed && !check.ok}
-                        aria-describedby={`${id}-hint`}
-                        onChange={(e) => setName(e.target.value.toLowerCase())}
-                    />
-                    <span
-                        id={`${id}-hint`}
-                        className={typed && !check.ok ? 'k-error' : 'k-hint'}
-                        aria-live='polite'
-                    >
-                        {typed ? check.hint : m.renaming.rules(machine.kind === 'relay' ? 24 : 32)}
-                    </span>
-                </div>
-                {machine.kind === 'relay' && (
-                    <CheckList label={m.renameLinks}>
-                        <CheckChoice
-                            checked={links}
-                            onChange={setLinks}
-                            label={m.renameLinks}
-                            hint={m.renameLinksHint(machine.link_name ?? machine.name)}
-                        />
-                    </CheckList>
-                )}
-                <FormError error={rename.error} />
+    const to = async (now: string) => {
+        await navigate({to: '/machines/$name', params: {name: now}})
+        await machinesChanged(queryClient)
+    }
+    const moved = async ({name: now, undo}: Renamed, saved: string | null) => {
+        await to(now)
+        toast({
+            title: m.renamed(now),
+            description: saved ?? undefined,
+            icon: Pencil,
+            action: (
+                <ToastUndo
+                    onUndo={() =>
+                        void renameMachine(now, undo)
+                            .then(() => to(undo.name))
+                            .then(() => toast({title: m.renamed(undo.name), icon: Pencil}), notifyError)
+                    }
+                />
+            ),
+        })
+    }
+    const field = (
+        <div className='k-fields'>
+            <div className={cn('k-field', typed && !check.ok && 'is-invalid')}>
+                <label
+                    className='k-label'
+                    htmlFor={`${id}-name`}
+                >
+                    {f.name}
+                </label>
+                <input
+                    id={`${id}-name`}
+                    className='k-input'
+                    value={name}
+                    required
+                    spellCheck={false}
+                    autoComplete='off'
+                    aria-invalid={typed && !check.ok}
+                    aria-describedby={`${id}-hint`}
+                    onChange={(e) => setName(e.target.value.toLowerCase())}
+                />
+                <span
+                    id={`${id}-hint`}
+                    className={typed && !check.ok ? 'k-error' : 'k-hint'}
+                    aria-live='polite'
+                >
+                    {typed ? check.hint : m.renaming.rules(machine.kind === 'relay' ? 24 : 32)}
+                </span>
             </div>
-        </DialogFrame>
+            {typed && (
+                <p className='k-callout'>
+                    <Info className='k-icon' />
+                    <span>{m.renameKeeps(machine.folder ?? machine.name)}</span>
+                </p>
+            )}
+            {typed && machine.kind === 'relay' && (
+                <CheckList label={m.renameLinks}>
+                    <CheckChoice
+                        checked={links}
+                        onChange={setLinks}
+                        label={m.renameLinks}
+                        hint={m.renameLinksHint(machine.link_name ?? machine.name)}
+                    />
+                </CheckList>
+            )}
+        </div>
     )
+    return {field, renaming: typed && check.ok, ok: !typed || check.ok, body: {name, links}, moved}
 }
