@@ -287,8 +287,8 @@ const ms = (n: number | null | undefined): Figure | null => (n == null ? null : 
 
 /**
  * The figure a pill shows, in this order: burnt, down, waiting for facts, burnt for a pool, a path its canaries find
- * failing, links live, upstreams up; else a relay's fastest leg, a group's devices, a canary's watches, an upstream's
- * delay. A canary never colours: its edges do.
+ * failing, links live, upstreams up; else a relay's fastest leg, a server's fastest upstream, a group's devices as the
+ * roster has them, a canary's watches, an upstream's delay. A canary never colours: its edges do.
  */
 export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure | null {
     const tt = en.topology
@@ -321,14 +321,16 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         const ups = Object.values(s.upstreams ?? {})
         const up = ups.filter((u) => u.alive).length
         if (!ups.length) return null
-        return {text: tt.up(up, ups.length), ...(up < ups.length ? {tone: up ? 'warn' : 'bad'} : {})}
+        if (up < ups.length) return {text: tt.up(up, ups.length), tone: up ? 'warn' : 'bad'}
+        // Every one up: the fastest, as a relay shows its fastest leg.
+        const delays = ups.map((u) => u.delay_ms).filter((d): d is number => d != null)
+        return delays.length ? ms(Math.min(...delays)) : {text: tt.up(up, ups.length)}
     }
     if (n.kind === 'group') {
         const links = t.relays.flatMap((r) => r.links.filter((l) => l.group === n.name))
         if (links.some(troubled) && !links.some((l) => l.state === 'live')) return {text: tt.noRelayLive, tone: 'bad'}
-        // Every relay lists the same devices for a group: the longest list is the group's.
-        const devices = links.map((l) => l.devices).filter((d): d is number => d != null)
-        return devices.length ? {text: tt.devices(Math.max(...devices))} : null
+        const devices = t.devices?.[n.name]
+        return devices != null ? {text: tt.devices(devices)} : null
     }
     if (n.kind === 'canary') return {text: tt.watches(n.watches.length)}
     if (n.kind === 'cdn') return cdnFigure(n.view)
