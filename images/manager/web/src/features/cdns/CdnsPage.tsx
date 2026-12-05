@@ -15,8 +15,8 @@ import {EmptyState} from '@/shared/ui/EmptyState'
 import {NoMatch, SearchField} from '@/shared/ui/Filters'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
-import {Sparkline} from '@/shared/ui/Sparkline'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint, Tip} from '@/shared/ui/Tip'
 
 import {cdnHistoryQuery, cdnsQuery, unclaimedQuery, type Cdn, type Unclaimed} from './api'
@@ -365,19 +365,13 @@ function Through({cdn}: {cdn: Cdn}) {
     if (share == null) return <CdnState cdn={cdn} />
     const bad = share < cdn.line
     return (
-        <span className='cd-through'>
-            {h && (
-                <Sparkline
-                    values={throughSteps(halves(h, 'day').current)}
-                    tone={bad ? 'bad' : undefined}
-                    threshold={cdn.line}
-                />
-            )}
-            <span className={bad ? 'k-status--bad' : undefined}>
-                <span className='k-t-figure'>{share}</span>
-                <span className='k-unit'>%</span>
-            </span>
-        </span>
+        <ThroughFigure
+            share={share}
+            trend={h && throughSteps(halves(h, 'day').current)}
+            tone={bad ? 'bad' : undefined}
+            threshold={cdn.line}
+            under={bad}
+        />
     )
 }
 

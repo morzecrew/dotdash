@@ -449,7 +449,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Machines */
+        /**
+         * List Machines
+         * @description Every machine, a server's, relay's and canary's share through over the
+         *     last day and by the hour: one read of the history, as /api/cdns.
+         */
         get: operations["list_machines"];
         put?: never;
         /**
@@ -2465,6 +2469,13 @@ export interface components {
              * @default false
              */
             burnt?: boolean;
+            /** Through */
+            through?: number | null;
+            /**
+             * Trend
+             * @default []
+             */
+            trend?: (number | null)[];
             /**
              * Watches
              * @default []
@@ -3189,6 +3200,13 @@ export interface components {
              * @default false
              */
             burnt?: boolean;
+            /** Through */
+            through?: number | null;
+            /**
+             * Trend
+             * @default []
+             */
+            trend?: (number | null)[];
             /**
              * Watches
              * @default []

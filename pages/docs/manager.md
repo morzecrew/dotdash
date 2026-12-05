@@ -879,6 +879,14 @@ latencies. A machine no canary watches has no path charts: add it to a
 canary's watches. A server works too with `direct=false`, which keeps its
 address out of devices' links, not the canary out.
 
+**Machines** shows each one's **Through · 24 h** on every tab: a server's or
+relay's share of its canaries' readings of its paths that got through, as a
+CDN's on CDNs; a canary's of its own readings of every target, so a dip on
+all of them points at its own network rather than at them; a client's is —,
+as nothing reads it. Beside it, its trend by the hour, in the colour of its
+health. It sorts, the lowest first, — last either way. One read of the
+history makes it for the whole list, as for CDNs.
+
 - **How long**: every round for 7 days, then each hour's count, mean,
   median, p90 and max for 90 days. Older is dropped. The median and p90 are
   within 5% of the readings'. Ten canaries reading every minute keep a few MB

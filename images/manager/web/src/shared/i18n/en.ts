@@ -1508,6 +1508,12 @@ export const en = {
             health: 'Health',
             release: 'Release',
             seen: 'Last seen',
+            through: 'Through · 24 h',
+            throughTips: {
+                target: 'Servers and relays: the canaries’ readings of its paths that got through.',
+                canary: 'Canaries: its own readings, of every target, that got through. A dip on all of them is its own network.',
+                client: 'Clients: —, nothing reads them.',
+            },
         },
         healthWords: {
             notJoined: 'not joined',

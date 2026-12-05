@@ -280,3 +280,34 @@ def test_the_fleets_trends_are_every_canarys_path_readings_as_one_with_the_perio
     name = history_name("r1", group="a")
     assert [name(k) for k in ("devices/r1/a", "devices/r1/b", "connected/r1", "traffic/r1", "traffic/r2")] == \
         ["devices/a", None, "connected", "traffic", None]
+
+
+def test_the_machines_list_carries_each_ones_share_through_over_the_last_day(tmp_path):
+    from dotdash_manager.app.aggregate import Aggregate, Copy
+    from dotdash_manager.core.roster import loads
+
+    roster = loads('subscription = true\n[[group]]\nname = "a"\ndevices = ["phone"]\n'
+                   '[[server]]\nname = "a1"\n[[server]]\nname = "a2"\n'
+                   '[[relay]]\nname = "r1"\n[[canary]]\nname = "c1"\nwatches = ["a1", "r1"]\n'
+                   '[[canary]]\nname = "c2"\nwatches = ["r1"]\n[[client]]\nname = "home"\ndevice = "phone@a"\n')
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        live = Copy(roster=roster)
+        c.app.state.vault.network = Aggregate(live=live, draft=Copy(roster=roster, keys=live.keys, ids=live.ids))
+        now, h = int(time.time()), c.app.state.vault.history
+        c.portal.call(h.append, now - 600, {
+            "canary/a1@a/c1/path/reality": 1, "canary/a1@a/c1/path/xhttp": 0, "canary/r1@a/c1/path/reality": 1,
+            "canary/r1@a/c2/path/reality": 0,
+            # A CDN's reading and a latency are no path's.
+            "canary/r1@a/c1/cdn/q.example.net": 0, "canary/r1@a/c1/ms/reality": 40})
+        c.portal.call(h.append, now - 3 * HOUR, {"canary/r1@a/c2/path/reality": 1})
+        # Older than a day: left out.
+        c.portal.call(h.append, now - 2 * DAY, {"canary/a1@a/c1/path/reality": 0})
+        got = {m["name"]: m for m in c.get("/api/machines").json()}
+    known = lambda trend: [x for x in trend if x is not None]  # noqa: E731
+    # A server's and a relay's: every canary's readings of its paths; a canary's: its own, of every target.
+    assert {n: got[n]["through"] for n in got} == {"a1": 0.5, "a2": None, "r1": 0.6667, "c1": 0.6667, "c2": 0.5,
+                                                   "home": None}
+    assert len(got["r1"]["trend"]) in (24, 25) and known(got["r1"]["trend"]) == [1.0, 0.5], "by the hour, oldest first"
+    assert known(got["c2"]["trend"]) == [1.0, 0.0] and known(got["a1"]["trend"]) == [0.5]
+    assert got["a2"]["trend"] == [] and got["home"]["trend"] == [], "nothing read, a client: none"

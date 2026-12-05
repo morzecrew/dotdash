@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal, TypedDict, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
+from ..adapters.history import HOUR, Bucket
 from ..adapters.morzer import ExitScore, Upstream
 from ..core import cdns as cdn_rules
 from ..core import status
@@ -200,6 +201,12 @@ class MachineView(BaseModel):
     # failed 2x), a CDN in front as cdn:<name>, and whether it is burnt.
     paths: dict[str, str] = {}
     burnt: bool = False
+    # GET /machines alone: a server's or relay's share of its canaries' path
+    # readings that got through over the last day, a canary's of its own of
+    # every target (through_name), and each hour's, oldest first (None: none
+    # read that hour). None for a client, and with nothing read.
+    through: float | None = None
+    trend: list[float | None] = []
     # A canary's: what it watches, when its readings are from, whether its
     # own network reached the internet then and its time to its control URL,
     # and each target's reading, by its key (<machine>@<group>).
@@ -297,12 +304,20 @@ def groups_of(net: Network, m: Machine) -> list[str]:
     return [net.group_of(m)]
 
 
+# Whose readings a machine's through counts: a target's by its canaries, a
+# canary's its own; a client's, none.
+ROLE = {"server": "target", "relay": "target", "canary": "canary"}
+# Each one's share through and hourly shares (through), by (ROLE, name).
+Shares = dict[tuple[str, str], tuple[float | None, list[float | None]]]
+
+
 def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = None,
-             updates: dict[str, tuple[str, str, str]] | None = None) -> list[MachineView]:
+             updates: dict[str, tuple[str, str, str]] | None = None,
+             shares: Shares | None = None) -> list[MachineView]:
     """Every machine in either copy, the draft's where both have it; with
-    the releases read by kind and version (Releases.known) and each machine's
-    update ticket (Tickets.updates)."""
-    known, updates = known or {}, updates or {}
+    the releases read by kind and version (Releases.known), each machine's
+    update ticket (Tickets.updates) and its share through (through)."""
+    known, updates, shares = known or {}, updates or {}, shares or {}
     o, live = net.observed, {m.name for m in net.live.roster.machines}
     out = []
     for m in net.machines():
@@ -316,6 +331,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         last = o.published.get(m.name)
         last = last if last and last.id == m.id else None
         burnt = h.get("fails", 0) >= BURN_AFTER
+        share, trend = shares.get((ROLE.get(m.kind, ""), m.name), (None, []))
         row = row or {}
         op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
@@ -339,6 +355,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             cert_days=f.get("cert_days"),
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
             burnt=burnt,
+            through=share, trend=trend,
             watches=m.watches if isinstance(m, Canary) else [],
             watched_by=[c.name for c in roster.canary if m.name in c.watches],
             reading_at=f.get("checked_at"), internet=f.get("internet"),
@@ -349,6 +366,41 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m)))
     return out
+
+
+def through_name(former: dict[str, str] | None = None) -> Callable[[str], str | None]:
+    """A history key's series for machines' through: a canary's reading of
+    a path, as <target>/<canary> by the names they have now (former,
+    Observed.former), so one read gives each target's and each canary's."""
+    now = (former or {}).get
+
+    def name(key: str) -> str | None:
+        kind, *parts = key.split("/")
+        if kind != "canary" or len(parts) != 4 or parts[2] != "path":
+            return None
+        m = parts[0].partition("@")[0]
+        return f"{now(m, m)}/{now(parts[1], parts[1])}"
+    return name
+
+
+def through(got: dict[str, list[Bucket]], start: int, end: int) -> Shares:
+    """through_name's series by the hour over [start, end) as each target's
+    share through, over its canaries, and each canary's, over its targets:
+    with each hour's share, oldest first, None for an hour with nothing
+    read, summed as the CDNs' (cdns)."""
+    first, hours = start // HOUR, -(-end // HOUR) - start // HOUR
+    sums: dict[tuple[str, str], list[list[float]]] = {}
+    for pair, bs in got.items():
+        target, canary = pair.split("/")
+        for who in (("target", target), ("canary", canary)):
+            mine = sums.setdefault(who, [[0, 0] for _ in range(hours)])
+            for b in bs:
+                if 0 <= (i := b.at // HOUR - first) < hours:
+                    mine[i][0] += b.mean * b.n
+                    mine[i][1] += b.n
+    share = lambda ok, n: round(ok / n, 4) if n else None  # noqa: E731
+    return {who: (share(sum(ok for ok, _ in hs), sum(n for _, n in hs)), [share(ok, n) for ok, n in hs])
+            for who, hs in sums.items()}
 
 
 class GroupLink(BaseModel):

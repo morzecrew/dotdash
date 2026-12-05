@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Machines has a Through · 24 h column on every tab: a server's or relay's share of its canaries' path readings that got through, a canary's of its own readings of every target, so a dip on all of them points at its network. Its sparkline takes the row's health colour, and it sorts with a client's — last.
+
 ### Changed
 
 - A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the `device-traffic` profile, and say how to turn it on where it's off.
