@@ -1,3 +1,5 @@
+from http.cookiejar import DefaultCookiePolicy
+
 import pytest
 
 from dotdash_manager.app import releases
@@ -11,3 +13,10 @@ def offline(monkeypatch):
         raise releases.Failed("offline in tests")
 
     monkeypatch.setattr(releases, "fetch", fetch)
+
+
+@pytest.fixture(autouse=True)
+def secure_cookies_on_localhost(monkeypatch):
+    """Tests reach http://localhost as browsers do, and browsers send Secure
+    cookies there; httpx's cookie jar sends them over https alone."""
+    monkeypatch.setattr(DefaultCookiePolicy, "return_ok_secure", lambda self, cookie, request: True)

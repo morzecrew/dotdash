@@ -32,13 +32,11 @@ class Idle:
 
 
 def started(data, port=8470, web=None) -> TestClient:
-    """The service started on data, as a browser at http://localhost:<port> reaches it.
-    The scheme is https only for httpx's cookie jar, which sends Secure cookies over
-    https alone; browsers send them to http://localhost too."""
+    """The service started on data, as a browser at http://localhost:<port> reaches it."""
     data.mkdir(parents=True, exist_ok=True)
     app = create_app(data, port, web)
     app.state.observer.morzer = Idle()
-    return TestClient(app, base_url=f"https://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
+    return TestClient(app, base_url=f"http://localhost:{port}", headers={"origin": f"http://localhost:{port}"})
 
 
 def test_setup_unlocks_and_every_start_after_is_locked(tmp_path):

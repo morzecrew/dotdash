@@ -105,14 +105,20 @@ def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
     keys = {"k1": os.urandom(32)}
 
     async def main():
-        await opened(tmp_path, keys).append(H0, {"row/a1/fresh": 1})
+        # One client holds the file in a process (forze's sqlite_store_busy): each restart closes the one before.
+        first = opened(tmp_path, keys)
+        await first.append(H0, {"row/a1/fresh": 1})
+        await first.client.close()
         # A restart: a new keyring, from the same master key.
-        assert (await opened(tmp_path, keys).series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].n == 1
+        again = opened(tmp_path, keys)
+        assert (await again.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].n == 1
+        await again.client.close()
         # Another master key: set aside, and a new one in its place.
         other = opened(tmp_path, {"k1": os.urandom(32)})
         assert await other.series(ALL, H0, H0 + 60, 60) == {}
         await other.append(H0, {"row/a1/fresh": 0})
         assert (await other.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].mean == 0
+        await other.client.close()
     run(main)
     assert len(list(tmp_path.glob("history.db.unreadable-*"))) == 1
     for aside in tmp_path.glob("history.db.unreadable-*"):
@@ -140,6 +146,7 @@ def test_a_new_passphrase_seals_the_history_again(tmp_path):
         for i in range(90):
             await v.history.append(H0 + 60 * i, {"row/a1/fresh": 1})
         await v.change_passphrase(PASS + " again")
+        await v.history.client.close()  # the process exits
         kms = LockableKeyManagement()
         w = Vault(tmp_path, kms)
         await w.unlock(PASS + " again", ring(kms))
@@ -193,16 +200,16 @@ def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):
         assert c.get("/api/history", params={"machine": "r1"}).status_code == 401
 
 
-def test_after_a_week_off_the_route_reads_by_the_hour(tmp_path):
-    """forze refuses a step under an hour over a span whose rounds are gone
-    and hours kept: the route asks by the hour instead."""
+def test_after_a_week_off_the_route_reads_the_rounds_since(tmp_path):
+    """A step under an hour over a span whose rounds are gone, and hours kept
+    from before them: the rounds since, at that step (forze#1038)."""
     with started(tmp_path) as c:
         c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
         now = int(time.time())
         for at in [now - 20 * DAY + 60 * i for i in range(120)] + [now - 4 * HOUR + 60 * i for i in range(200)]:
             c.portal.call(c.app.state.vault.history.append, at, {"row/r1/fresh": 1})
         r = c.get("/api/history", params={"machine": "r1"}).json()
-        assert r["step"] == HOUR and r["start"] % HOUR == 0 and sum(b["n"] for b in r["series"]["fresh"]) == 200
+        assert r["step"] == 300 and r["start"] % 300 == 0 and sum(b["n"] for b in r["series"]["fresh"]) == 200
 
 
 def test_a_machines_history_goes_on_across_renames_as_target_and_as_canary(tmp_path):

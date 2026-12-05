@@ -182,7 +182,7 @@ def test_under_a_name_it_answers_there_and_at_localhost_and_binds_passkeys_to_wh
         assert r.status_code == 200, r.text
 
         session = c.cookies.get("ddm_access", path="/api")
-        home = TestClient(c.app, base_url="https://localhost:8470",
+        home = TestClient(c.app, base_url="http://localhost:8470",
                           headers={"origin": "http://localhost:8470", "cookie": f"ddm_access={session}"})
         assert enrol_passkey(home, local).status_code == 200, "the SSH tunnel's localhost still answers"
 

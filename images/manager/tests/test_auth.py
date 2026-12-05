@@ -41,8 +41,7 @@ def b64(data: bytes) -> str:
 
 
 def started(data) -> TestClient:
-    # https only for httpx's cookie jar, which keeps Secure cookies for https; browsers send them to http://localhost.
-    return TestClient(create_app(data), base_url="https://localhost:8470", headers={"origin": ORIGIN})
+    return TestClient(create_app(data), base_url=ORIGIN, headers={"origin": ORIGIN})
 
 
 def set_up(c: TestClient) -> None:

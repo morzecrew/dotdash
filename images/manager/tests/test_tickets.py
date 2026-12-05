@@ -144,7 +144,7 @@ def authorised(c: TestClient, tmp_path, credentials: str | None = None) -> None:
 
 def curl(c: TestClient) -> TestClient:
     """curl at the same service: no cookie, no Origin."""
-    return TestClient(c.app, base_url="https://localhost:8470")
+    return TestClient(c.app, base_url="http://localhost:8470")
 
 
 def urls(ticket: dict) -> tuple[str, str]:
