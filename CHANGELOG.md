@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Apply says why a relay's `relay_flags` take a CDN host just added off: it stays off devices' links until a canary reads it through, then goes on by itself under auto-apply, or at the next Publish without it.
 
+- With every machine on the newest release, Overview's Updates says Up to date with a quiet check, and drops its Update… button and its one-release bar. Settings › Updates says "Up to date: every machine runs …" and that new releases install nightly, not "tonight". Update now… stays there for pinning a release.
+
 ### Removed
 
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.

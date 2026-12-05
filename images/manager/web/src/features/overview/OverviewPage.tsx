@@ -1,3 +1,4 @@
+import {cn} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
@@ -5,6 +6,7 @@ import {
     ArrowRight,
     Check,
     CircleArrowUp,
+    CircleCheck,
     CircleX,
     Clock,
     Info,
@@ -565,6 +567,8 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
             return ms.length === 1 && h.length === 1 ? t.holds(ms[0]?.name ?? '', v) : t.onVersion(ms.length, v)
         }),
     ]
+    // Every machine on the newest: nothing to update, so no button, and a bar of one release says nothing.
+    const current = !!out && !out.behind && groups.length > 0
     return (
         <Card
             title={t.updates}
@@ -585,28 +589,26 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
         >
             <RowList>
                 <div className='k-row'>
-                    <span className='k-row__lead k-update__icon'>
-                        <CircleArrowUp className='k-icon' />
+                    <span className={cn('k-row__lead k-update__icon', current && 'k-update__icon--done')}>
+                        {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
                     </span>
                     <div className='k-row__main'>
                         <span className='k-row__title'>
-                            {!out
-                                ? t.noneRead
-                                : out.behind || !groups.length
-                                  ? t.available(out.version)
-                                  : t.allOn(out.version)}
+                            {!out ? t.noneRead : current ? t.upToDate : t.available(out.version)}
                         </span>
                         <span className='k-row__meta'>{facts.filter(Boolean).join(' · ') || t.noneRunning}</span>
                     </div>
-                    <button
-                        type='button'
-                        className={buttonClass({size: 'sm'})}
-                        onClick={() => setUpdating(true)}
-                    >
-                        {t.update}
-                    </button>
+                    {!current && (
+                        <button
+                            type='button'
+                            className={buttonClass({size: 'sm'})}
+                            onClick={() => setUpdating(true)}
+                        >
+                            {t.update}
+                        </button>
+                    )}
                 </div>
-                {groups.length > 0 && (
+                {groups.length > (current ? 1 : 0) && (
                     <div className='k-row flex-col items-stretch gap-2 py-3.5'>
                         <VersionBar
                             machines={machines}

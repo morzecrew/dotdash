@@ -1,5 +1,6 @@
+import {cn} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {CircleArrowUp, Info, Server} from 'lucide-react'
+import {CircleArrowUp, CircleCheck, Info, Server} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -532,11 +533,8 @@ export function ReleaseOut({
 }) {
     const out = outRelease(network, machines)
     const info = KINDS.map((k) => network.channels?.[k]?.newest).find((r) => r?.version === out?.version)
-    const title = !out
-        ? t.noneOut
-        : out.behind || !machines.some((m) => m.release)
-          ? t.out(out.version)
-          : t.current(out.version)
+    const current = !!out && !out.behind && machines.some((m) => m.release)
+    const title = !out ? t.noneOut : current ? t.current(out.version) : t.out(out.version)
     const meta = info && [
         info.released_at && t.onChannel(channelName(network, out?.version), day(info.released_at)),
         info.rollback_safe && info.unattended ? t.rollbackSafe : t.needsYou,
@@ -548,8 +546,8 @@ export function ReleaseOut({
             aria-labelledby='up-out'
         >
             <div className='up-out'>
-                <span className='up-out__icon'>
-                    <CircleArrowUp className='k-icon' />
+                <span className={cn('up-out__icon', current && 'up-out__icon--done')}>
+                    {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
                 </span>
                 <div className='up-out__main'>
                     <h3
@@ -559,7 +557,9 @@ export function ReleaseOut({
                         {title}
                     </h3>
                     {meta && <p className='up-out__meta'>{meta.filter(Boolean).join(' · ')}</p>}
-                    <p className='up-out__meta k-muted'>{network.hold_updates ? t.heldAll : t.schedule}</p>
+                    <p className='up-out__meta k-muted'>
+                        {network.hold_updates ? t.heldAll : current ? t.scheduleNightly : t.schedule}
+                    </p>
                 </div>
                 <Button
                     variant={out?.behind ? 'primary' : 'secondary'}
