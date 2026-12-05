@@ -158,10 +158,13 @@ sudo morzer task run servers --output
 ```
 
 ```text
-a                live     a.example.com ok 41 ms; 14 devices, digest 3f9a1c2b, list 42 s old
-b                live     b.example.com ok 63 ms; 3 devices, digest 0d1e2f3a, list 42 s old
+a                live     a.example.com ok 41 ms; picked a.example.com; 14 devices, digest 3f9a1c2b, list 42 s old
+b                live     b.example.com ok 63 ms; picked b.example.com; 3 devices, digest 0d1e2f3a, list 42 s old
 gateway: last round 18 s ago
 ```
+
+`picked` is the server Xray sends that group's devices through now, the
+fastest that answers.
 
 A group that is `refused` has servers that answer but have no list for this
 relay: its line is not in their `relays`, or its `servers` line is out of
