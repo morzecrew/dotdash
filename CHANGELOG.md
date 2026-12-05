@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The manager's image and `bootstrap.sh` carry morzer 0.22.0. A machine that ran morzer 0.22 publishes fleet rows a manager on morzer 0.21 can't read, and that manager won't publish to it, so update the manager before any machine.
+
 - Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns each relay's CDN names and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.
 
 - Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.
