@@ -541,12 +541,13 @@ extra_of() { # <host>: its cdn_extra object in ex, for a link in exu; empty for 
 # servers and a CDN's in cdn_hosts or among its relay's cdn= hosts: the same
 # on every device, whichever of them its pools give it, and no host name
 # shows in the app. A CDN host cdn_names names is "<route> · <name>"
-# instead, and the others keep their numbers.
+# instead, "<name> <k>" for the k-th of its route's hosts with that name,
+# and the others keep their numbers.
 sep='%20%C2%B7%20'
 # cdn_names: "<host> <name>" a line, the name the rest of it, 1 to 32
 # letters, digits, spaces, dots, underscores and dashes, by host, any path
 # left off, as cdn_extra is. cdn_titles: " <host>=<name>", the name's spaces
-# percent-encoded, each, for link_cdn. A line that is not that costs a link
+# percent-encoded, each, for cdn_title. A line that is not that costs a link
 # its name alone: said, and left out.
 cdn_titles=" $(printf '%s\n' "${CDN_NAMES:-none}" | awk -v w="$(! $check || echo 'warning: ')" '
   /^[ \t]*(#|$)/ || (NF == 1 && $1 == "none") { next }
@@ -562,6 +563,27 @@ own_route=server
 is_origin() { case ,$1, in *,"$2",*) return 0 ;; esac; return 1; }
 # " <n>", percent-encoded, or nothing when cdn_hosts holds one.
 cdn_no() { printf '%s\n' "$all_cdns" | awk -v h="$1" '$0 == h && !n { n = NR } END { if (NR > 1) printf "%%20%d", n }'; }
+# cdn_title <hosts> <m> <number>: the link title of the m-th of a route's CDN
+# hosts (comma- or newline-separated, a door's path kept or not), in link
+# order, in lt: its cdn_names name, " <k>" after it where it is the k-th of
+# them with that name, k > 1; one with none, "cdn<number>". Counted over all
+# of them, as the numbers are, so it is the same on every device.
+cdn_title() {
+  cti=0 ctl= ctn=-
+  for cth in $(printf '%s' "$1" | tr ',' ' '); do
+    cti=$((cti + 1))
+    [ "$cti" -le "$2" ] || break
+    cth=${cth%%/*} ctn=-
+    case $cdn_titles in *" $cth="*) ctn=${cdn_titles#*" $cth="} ctn=${ctn%% *} ;; esac
+    ctl="$ctl $ctn"
+  done
+  lt=cdn$3
+  [ "$ctn" != - ] || return 0
+  ctk=0
+  for cth in $ctl; do [ "$cth" != "$ctn" ] || ctk=$((ctk + 1)); done
+  lt=$ctn
+  [ "$ctk" = 1 ] || lt="$ctn%20$ctk"
+}
 
 # One link printer per transport, for the servers and the relays alike: <id>
 # <address> <port> <encryption> and the transport's own, then the route the
@@ -598,16 +620,14 @@ hysteria2://$1@$2:$3/?sni=$4${pin}#$5${sep}hy2
 
 EOF
 }
-link_cdn() { # <id> <cdn> <encryption> <path> <origin|disguised|-> <route> <number> <in front of>: XHTTP through a CDN, as cdn_outbound, named "<route> · cdn<number>", or by its cdn_names name
+link_cdn() { # <id> <cdn> <encryption> <path> <origin|disguised|-> <route> <title> <in front of>: XHTTP through a CDN, as cdn_outbound, named "<route> · <title>" (cdn_title)
   extra_of "$2"
   case $5 in origin) le=$origin_extra ;; disguised) le=$cdn_disguised_extra ;; *) le=$cdn_extra ;; esac
   [ -z "$ex" ] || le=$exu
   case $4 in */*) lp=$(printf '%s' "$4" | sed 's#/#%2F#g') ;; *) lp=$4 ;; esac
-  lt=cdn$7
-  case $cdn_titles in *" $2="*) lt=${cdn_titles#*" $2="} lt=${lt%% *} ;; esac
   cat <<EOF
 XHTTP through the CDN $2$8 (v2rayN, v2rayNG, Happ):
-vless://$1@$2:443?encryption=$3&security=tls&sni=$2&host=$2&alpn=h2&fp=chrome&type=xhttp&path=%2F${lp}&mode=packet-up&extra=${le}#$6${sep}${lt}
+vless://$1@$2:443?encryption=$3&security=tls&sni=$2&host=$2&alpn=h2&fp=chrome&type=xhttp&path=%2F${lp}&mode=packet-up&extra=${le}#$6${sep}$7
 
 EOF
 }
@@ -660,7 +680,8 @@ relay_links() { # <id> <device> <normal|standby>: per relay of that group, "<rou
       no=
       case $dall in *,*) no="%20$m" ;; esac
       relay_cdn "$x"
-      link_cdn "$1" "$xh" "$e" "$xp" "$kind" "$rn" "$no" ", in front of the relay $h"
+      cdn_title "$dall" "$m" "$no"
+      link_cdn "$1" "$xh" "$e" "$xp" "$kind" "$rn" "$lt" ", in front of the relay $h"
     done
     [ "$only" != cdn-only ] || continue
     blocked "$off" reality || link_reality "$1" "$h" 443 "$e" "$s" "$k" "$i" "$rn" "through the relay $h"
@@ -671,7 +692,8 @@ relay_links() { # <id> <device> <normal|standby>: per relay of that group, "<rou
 
 cdn_links() { # <id> <device>: one per CDN, named "<name> · cdn[ <n>]"
   for h in $cdns; do
-    link_cdn "$1" "$h" "$enc" "$cdn_path" disguised "$own_route" "$(cdn_no "$h")" ''
+    cdn_title "$all_cdns" "$(printf '%s\n' "$all_cdns" | awk -v h="$h" '$0 == h { print NR; exit }')" "$(cdn_no "$h")"
+    link_cdn "$1" "$h" "$enc" "$cdn_path" disguised "$own_route" "$lt" ''
   done
 }
 

@@ -278,7 +278,9 @@ END
 ```
 
 Devices then get `s1 · edge a` and `r1 · edge b` at their next subscription
-refresh. A host it doesn't name keeps its number, and the outbounds in the
+refresh. One name on several hosts of a route, a CDN's spare names, numbers
+the second and later in link order: `r1 · edge b`, `r1 · edge b 2`. A host
+it doesn't name keeps its number, and the outbounds in the
 Xray config keep their tags, so a client's `cdn=skip` still finds them. A
 name is 1 to 32 letters, digits, spaces, dots, underscores and dashes; a
 line that isn't one is left out, and the warning says so. Every device's

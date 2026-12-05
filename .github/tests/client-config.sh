@@ -217,6 +217,29 @@ done
 cc "${envs[@]}" "CDN_NAMES=$names" -- --check >/dev/null || fail "cdn_names: --check fails on a malformed line"
 [ "$(grep -c '^warning: cdn_names: line [567] ' "$work/err")" = 3 ] || fail "cdn_names: --check does not warn of each malformed line: $(cat "$work/err")"
 
+echo "== cdn_names, a name on several hosts: the k-th of a route's hosts with it <name> k, counted in link order over all of them, as the numbers are"
+same="relay/1 r9 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=a.example.net,b.example.net,c.example.net cdnpath=cccc3333dddd4444 origin=d.example.org/e/x/"
+names='a.example.net edge
+b.example.net edge
+d.example.org edge
+s1.example.net edge
+s2.example.net edge'
+envs=(SUBSCRIPTION=false "CDN_HOSTS=s1.example.net,s2.example.net" "SECRET_RELAYS=$same" "CDN_NAMES=$names")
+want='a r9%20%C2%B7%20edge
+b r9%20%C2%B7%20edge%202
+c r9%20%C2%B7%20cdn%203
+d r9%20%C2%B7%20edge%203
+s1 server%20%C2%B7%20edge
+s2 server%20%C2%B7%20edge%202'
+got=$(cc "${envs[@]}" -- --full phone | links | sed -n 's/^vless:\/\/[^@]*@\([a-z0-9]*\)\.example\.\(net\|org\):443?.*#\(.*\)$/\1 \3/p')
+[ "$got" = "$want" ] || fail "cdn_names, a name on several hosts: the titles are not
+$want
+but
+$got"
+# A pool that keeps a.example.net from the device: b keeps its number.
+got=$(cc "${envs[@]}" "POOLS=p1 laptop a.example.net" -- --full phone | links | sed -n 's/^vless:\/\/[^@]*@b\.example\.net:443?.*#\(.*\)$/\1/p')
+[ "$got" = 'r9%20%C2%B7%20edge%202' ] || fail "cdn_names, a name on several hosts: a pool changed b's title: $got"
+
 echo "== a malformed relays line: left out by its line number, the good lines' output byte-identical"
 good="$relay
 relay/1 c 0123456789abcdef 203.0.113.9 c.example.com ${pbk} 0123456789abcdef none kcp=9448,wireguard,abcdef,quic hy2=8443"
