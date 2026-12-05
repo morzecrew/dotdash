@@ -379,6 +379,10 @@ test('a machine page: the Release tile through an update, and a history card’s
         await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeVisible()
         await detail.getByRole('button', {name: 'Through'}).click()
         await expect(detail.getByRole('columnheader', {name: 'Median'})).toBeHidden()
+        // The statistic keeps its place, disabled, so the controls beside it don't move.
+        await expect(
+            page.getByRole('dialog', {name: 'Through each path'}).getByRole('button', {name: 'Median'}),
+        ).toBeDisabled()
         await page.keyboard.press('Escape')
         await expect(detail).toBeHidden()
 

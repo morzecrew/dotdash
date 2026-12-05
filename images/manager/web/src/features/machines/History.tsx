@@ -87,6 +87,7 @@ export function Toolbar({
     onSpan,
     stat,
     onStat,
+    statOff,
     canary,
     all,
     watchers,
@@ -97,6 +98,8 @@ export function Toolbar({
     onSpan: (s: Span) => void
     stat?: Stat
     onStat?: (s: Stat) => void
+    // The statistic stays, disabled, while what is shown has none (a share through).
+    statOff?: boolean
     canary?: string
     all?: string
     watchers: string[]
@@ -121,6 +124,7 @@ export function Toolbar({
                         aria-label={t.stat}
                         value={stat}
                         onChange={onStat}
+                        disabled={statOff}
                         options={(['p50', 'p90', 'max'] as const).map((s) => ({value: s, label: t.stats[s]}))}
                     />
                 </Control>

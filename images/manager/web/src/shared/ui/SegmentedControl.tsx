@@ -9,10 +9,19 @@ type Props<T extends string> = {
     options: Segment<T>[]
     'aria-label': string
     className?: string
+    // Shown but not to be picked: a choice that means nothing for now keeps its place, so nothing beside it moves.
+    disabled?: boolean
 }
 
 /** One choice of a few, for a range or a filter: "1 h · 24 h · 7 d", "All 7 · Servers 3". */
-export function SegmentedControl<T extends string>({value, onChange, options, className, ...props}: Props<T>) {
+export function SegmentedControl<T extends string>({
+    value,
+    onChange,
+    options,
+    className,
+    disabled,
+    ...props
+}: Props<T>) {
     return (
         <div
             role='group'
@@ -25,6 +34,7 @@ export function SegmentedControl<T extends string>({value, onChange, options, cl
                     type='button'
                     className='k-seg__item'
                     aria-pressed={o.value === value}
+                    disabled={disabled}
                     onClick={() => onChange(o.value)}
                 >
                     {o.label}
