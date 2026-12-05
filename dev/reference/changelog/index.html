@@ -5319,6 +5319,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>Topology's group pills and Inspector count a group's devices as the roster has them, where they counted a relay's list for it, its canaries included. A server's pill shows its fastest upstream once every one is up, and how many are up only while one is down.</p>
+</li>
+<li>
 <p>A host taken out of a door CDN stayed on its relay, so devices kept an unnamed link through it. On relays of 0.29 and later the manager sets <code>http_origin_host</code> from their door CDNs, and <code>cdn_only</code> from their settings, so a removed host leaves at once.</p>
 </li>
 <li>
