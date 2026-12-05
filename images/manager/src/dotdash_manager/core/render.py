@@ -264,7 +264,8 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
            hidden: dict[str, list[str]] | None = None,
            named: set[str] | frozenset[str] = frozenset(),
            cdn_named: set[str] | frozenset[str] = frozenset(),
-           relay_cdns: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
+           relay_cdns: set[str] | frozenset[str] = frozenset(),
+           relay_fronts: set[str] | frozenset[str] = frozenset()) -> tuple[dict, list[str]]:
     """Every machine's document, by name, and what waits for facts not yet
     there. Each group's servers get its keys, its devices and canaries, and a
     relay/1 line for each relay that serves it; each relay a server/1 line
@@ -296,7 +297,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     takes them (0.28 and later), get their HTTPS CDNs' hosts as cdn_hosts
     (cdns.sni), the names their site completes TLS for, and where a door CDN
     of theirs has edge addresses, those as http_origin_from (cdns.edges);
-    an older one gets neither, and keeps its own."""
+    an older one gets neither, and keeps its own. Those in relay_fronts too
+    (0.29 and later) get their door CDNs' hosts as http_origin_host
+    (cdns.origins) and cdn_only as advertised says it, so a host taken out
+    of a CDN leaves the relay's line."""
     facts = cdns.advertised(net, shown(net, facts, named))
     ids = state["ids"]
     check_ids(ids)
@@ -460,6 +464,10 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             doc["parameters"]["cdn_hosts"] = ",".join(cdns.sni(net, r)) or "none"
             if (edges := cdns.edges(net, r)) is not None:
                 doc["parameters"]["http_origin_from"] = edges
+        if r.name in relay_fronts:
+            f = facts.get(r.name) or {}
+            doc["parameters"] |= {"http_origin_host": ",".join(cdns.origins(net, r, f)) or "none",
+                                  "cdn_only": str(bool(f.get("cdn_only"))).lower()}
         if r.via:
             doc["secrets"]["via"] = "\n".join(lines[v] for v in r.via)
         else:

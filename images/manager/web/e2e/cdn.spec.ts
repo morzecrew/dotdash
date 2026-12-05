@@ -41,6 +41,13 @@ test('a CDN goes by the name the operator gives it, its host in the tooltip and 
                 json: {start: end - 47 * hour, end, step: hour, series: {[`cdn/${EDGE}`]: up, [`cdn/${GATEWAY}`]: up}},
             }),
         )
+        // r1 reports the other host, which no CDN holds: a host it no longer carries would have no card.
+        await page.route('**/api/machines/r1', async (route) => {
+            const got = await route.fetch()
+            const r1 = await got.json()
+            const cdns = [...(r1.relay.cdns ?? []), {kind: 'site', hosts: [GATEWAY]}]
+            await route.fulfill({response: got, json: {...r1, relay: {...r1.relay, cdns}}})
+        })
         await page.goto(`${service.url}/machines/r1`)
 
         await page.getByRole('tab', {name: 'History'}).click()

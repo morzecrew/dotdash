@@ -1854,6 +1854,11 @@ export interface components {
              * @default false
              */
             managed?: boolean;
+            /**
+             * Names
+             * @default false
+             */
+            names?: boolean;
             door?: components["schemas"]["Door"] | null;
             /** Edges Next */
             edges_next?: string[] | "any" | null;

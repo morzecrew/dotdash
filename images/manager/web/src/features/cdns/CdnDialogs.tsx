@@ -656,12 +656,14 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                 {door && (
                     <Step
                         n={++n}
-                        title={l.doorHosts}
+                        title={cdn.names ? <span className='k-dim'>{l.namesSet(cdn.of)}</span> : l.doorHosts}
                     >
-                        <Code
-                            block
-                            value={`sudo morzer config set http_origin_host=${doorHosts || '<its names>'} && sudo morzer apply`}
-                        />
+                        {!cdn.names && (
+                            <Code
+                                block
+                                value={`sudo morzer config set http_origin_host=${doorHosts || '<its names>'} && sudo morzer apply`}
+                            />
+                        )}
                         <span className='k-callout cd-warn'>
                             <TriangleAlert className='k-icon' />
                             <span>{managed ? l.doorStaleManaged : l.doorStale}</span>

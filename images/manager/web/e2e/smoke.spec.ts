@@ -297,7 +297,13 @@ test('a machine page: the Release tile through an update, and a history card’s
         await setUp(page, service)
         await page.route('**/api/machines/a1', async (route) => {
             const got = await route.fetch()
-            await route.fulfill({response: got, json: {...(await got.json()), ...row}})
+            const a1 = await got.json()
+            // a1 carries the CDN host whose readings its History shows.
+            const server = {
+                ...a1.server,
+                cdns: [{id: 'cdn_0000000c', name: null, kind: 'site', hosts: ['cdn.example.net']}],
+            }
+            await route.fulfill({response: got, json: {...a1, server, ...row}})
         })
         await page.route('**/api/tickets/t1', (route) =>
             route.fulfill({json: {state: 'failed', said: 'a1’s update stopped before its last line'}}),

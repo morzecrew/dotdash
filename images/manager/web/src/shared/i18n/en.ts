@@ -2080,6 +2080,7 @@ export const en = {
             sniManaged: (of: string) => `Publish adds them to ${of}’s SNI names: nothing to run on it.`,
             doorProfilesManaged: 'Read its profiles, then turn the door on with them',
             edgesSet: (of: string) => `Publish sets its edge addresses on ${of}: nothing to run for them.`,
+            namesSet: (of: string) => `Publish sets its names on ${of}, and takes off one you remove: nothing to run.`,
             edgesMissing: (of: string) =>
                 `Give it the CDN’s edge addresses, or any, in its Settings: Publish sets them on ${of}`,
             doorStaleManaged:

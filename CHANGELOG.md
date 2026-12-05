@@ -63,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A host taken out of a door CDN stayed on its relay, so devices kept an unnamed link through it. On relays of 0.29 and later the manager sets `http_origin_host` from their door CDNs, and `cdn_only` from their settings, so a removed host leaves at once.
+
+- A machine's History has no card for a CDN host it no longer carries, and taking a relay over makes each of its door hosts an unnamed door CDN.
+
 - A machine's History after more than a week off charts its readings since at the step asked, where it fell back to whole hours.
 
 - A machine's facts read while it was writing them no longer say "not signed by the key the roster lists": the manager reads them again a moment later. A morzer refusal reads as its message, not as its JSON.

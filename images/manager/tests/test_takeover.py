@@ -218,6 +218,12 @@ def test_a_server_pins_its_relays_flags_and_order():
     assert [x.name for x in r.relay] == ["r1", "r2"] and (r.find("r1").off, r.find("r1").server_link) == (["mkcp"], "reality")
     assert r.find("r1").cdn_only and r.cdns[cdn].name == "edge" and r.cdns[cdn].of == "r1"
     assert r.find("r1").tunnel_group == ["g"] and r.find("r2").tunnel_group is None
+    # Its door names a door CDN each, its path staying the relay's, and its cdn_only on comes in.
+    taken(net, "r2", "relay", relay_read(R2, http_origin_host="d.example.net/e/tok/", cdn_only="true"))
+    r = net.draft.roster
+    assert r.find("r2").cdn_only is True
+    assert [(c.kind, [h.host for h in c.hosts], c.hosts[0].path) for c in r.cdns.values() if c.of == "r2"] == [
+        ("door", ["d.example.net"], None)]
 
 
 def test_a_second_server_must_hold_its_groups_keys_and_ids():
