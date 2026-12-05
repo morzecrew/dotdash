@@ -2324,7 +2324,7 @@
 <tr>
 <td><code>cdn_hosts</code></td>
 <td><code>none</code></td>
-<td>with <code>own-site</code>, the names devices use for <a href="../../server/cdn/#in-front-of-a-relay">local CDNs</a> in front of the relay, comma-separated; <code>relay-entry</code> adds them to the relay's line</td>
+<td>with <code>own-site</code>, the names devices use for <a href="../../server/cdn/#in-front-of-a-relay">local CDNs</a> in front of the relay, comma-separated; <code>relay-entry</code> adds them to the relay's line. Caddy refuses to start on a word that is no host name, so <code>config apply</code> undoes it. A <a href="../../manager/#cdns">manager</a> running a relay of 0.28 or later sets it to the relay's HTTPS CDNs' hosts: <code>config set</code> then needs <code>--force</code></td>
 </tr>
 <tr>
 <td><code>http_origin_port</code></td>
@@ -2334,7 +2334,7 @@
 <tr>
 <td><code>http_origin_from</code></td>
 <td><code>none</code></td>
-<td>with <code>http-origin</code>, the addresses the door answers, comma-separated IPs or CIDR ranges: the CDN's gateways; <code>any</code> answers every address, <code>none</code> no one. The door sees the address that connects to it: over IPv6, which Docker forwards from an address of its own, or behind a proxy of yours in front of the port, only <code>any</code> works</td>
+<td>with <code>http-origin</code>, the addresses the door answers, comma-separated IPs or CIDR ranges: the CDN's gateways; <code>any</code> answers every address, <code>none</code> no one. Caddy refuses to start on any other word, so <code>config apply</code> undoes it. A <a href="../../manager/#cdns">manager</a> running a relay of 0.28 or later sets it from its door CDNs' edge addresses, where one has them: <code>config set</code> then needs <code>--force</code>. The door sees the address that connects to it: over IPv6, which Docker forwards from an address of its own, or behind a proxy of yours in front of the port, only <code>any</code> works</td>
 </tr>
 <tr>
 <td><code>http_origin_host</code></td>

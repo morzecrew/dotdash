@@ -2563,6 +2563,13 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
    the relay doesn't list yet goes out from the manager alone.</p>
 </li>
 </ol>
+<p>A relay of 0.28 or later that the manager runs takes <code>cdn_hosts</code> from it,
+its HTTPS CDNs' hosts, so step 2's <code>config set</code> is the manager's Publish.
+On the relay, <code>config set cdn_hosts=</code> then refuses, naming the authority, and
+<code>--force</code> changes it there until the manager's next document sets it back
+(<a href="https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/#changing-a-managed-value-on-the-machine">morzer</a>).
+Caddy checks the names before it starts: on a word that is no host name it
+refuses to start, saying so in its log, and <code>config apply</code> undoes the change.</p>
 <p>A CDN reads every request it passes on, and keeps logs. Through a relay too, the
 links go by a path of the CDNs' own, so the CDN never learns the path devices
 reach the relay by directly, and they are disguised: one path, the session,
@@ -2673,6 +2680,14 @@ gateway, needs <code>http_origin_from=any</code> (below).</p>
   links alone fail. <code>http_origin_from=any</code> answers every address, for a CDN
   whose edges fetch directly and publish no list: the path and the devices'
   ids are then all that keep anyone else out.</li>
+<li><code>http_origin_from</code> takes <code>any</code>, <code>none</code> or IP addresses and CIDR ranges,
+  comma-separated. On any other word Caddy refuses to start, saying so in its
+  log, and <code>config apply</code> undoes the change.</li>
+<li>A relay of 0.28 or later that the <a href="../../manager/#cdns">manager</a> runs takes
+  <code>http_origin_from</code> from its door CDNs' <strong>Edge addresses</strong> there, where one
+  has them, and step 1 sets the profile alone. <code>config set
+  http_origin_from=</code> on the relay then needs <code>--force</code>, until the next
+  document sets it back.</li>
 <li>Everyone else gets a 404 from that port.</li>
 </ul>
 <h3 id="names-in-devices-links">Names in devices' links<a class="headerlink" href="#names-in-devices-links" title="Permanent link">&para;</a></h3>
