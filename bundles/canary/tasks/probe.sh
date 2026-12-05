@@ -41,7 +41,10 @@
 # Each round also asks udp_target over UDP through each transport, fetches
 # ipv6_url through each, tries REALITY with its ClientHello split into TLS
 # records, and fetches control_url's sites directly (facts.sh says what each
-# tells).
+# tells). It times a plain TCP connect to each target's own address and port,
+# directly, the fastest of 3 (hop): the handshake alone, closed with nothing
+# sent, which the machine's Xray logs at log_level info or debug alone, as it
+# does any stranger's.
 #
 # Each target's latest goes to /probe/<key> as shell assignments, written
 # whole, which facts.sh reads: the line it was checked by, when (measured_at)
@@ -158,6 +161,9 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		esac
 	done
 	paths='' stalled='' stalled_up='' latency='' first='' udp='' ipv6='' cdn='' cdn_why='' tcp='' next=
+	# The network's distance to the entry machine, once for all its paths.
+	case $address in *:*) hop="[$address]:$port" ;; *) hop="$address:$port" ;; esac
+	hop=$(/opt/xray/xray-entrypoint dial "$hop" 2>/dev/null) || hop=
 	# shellcheck disable=SC2086 # one transport per word
 	for c in $(printf '%s\n' $transports | sort -n | cut -d: -f2-); do
 		[ -z "$next" ] || sleep $(($(rand) % 4))
@@ -223,8 +229,8 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		froze_at=$round froze_line=$line
 	fi
 	[ -z "$heavy$cdns" ] || remember "$key"
-	printf "line='%s'\nmeasured_at=%s\npaths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nfirst='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\ntcp=%s\n" \
-		"$line" "$at" "$paths" "$stalled" "$stalled_up" "$latency" "$first" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" "$tcp" | keep "/probe/$key"
+	printf "line='%s'\nmeasured_at=%s\npaths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nfirst='%s'\nhop='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\ntcp=%s\n" \
+		"$line" "$at" "$paths" "$stalled" "$stalled_up" "$latency" "$first" "$hop" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" "$tcp" | keep "/probe/$key"
 }
 
 # Then, a target at a time, for each whose freeze checks ran this round, a
