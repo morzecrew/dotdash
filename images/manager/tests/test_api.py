@@ -102,7 +102,7 @@ def test_the_read_routes_answer_once_unlocked_and_the_loop_starts_with_them(tmp_
         assert c.app.state.observer.control.running, "observing from setup on"
         assert c.get("/api/machines").json() == []
         assert c.get("/api/topology").json() == {"groups": [], "servers": [], "relays": [], "canaries": {},
-                                                 "clients": {}, "pools": {}, "draft": False}
+                                                 "clients": {}, "pools": {}, "devices": {}, "draft": False}
         r = c.get("/api/machines/a1")
         assert r.status_code == 404 and r.headers["x-error-code"] == "manager.no_machine"
     with started(tmp_path) as c:
