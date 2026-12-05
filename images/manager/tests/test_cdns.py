@@ -294,6 +294,10 @@ def test_the_cdn_routes(tmp_path):
         c.app.state.vault.network = agg
         listed = c.get("/api/cdns").json()
         assert {x["name"] for x in listed} == {None, "edge a", "door-a", "Edge A 2"} and len(listed) == 5
+        # Not checked asks the operator where they can fix why: a canary to watch r2, a1 updated; not while it waits.
+        assert {(x["name"], x["of"]): (x["state"], x["attention"]) for x in listed} == {
+            (None, "a1"): ("unchecked", True), ("door-a", "r1"): ("unchecked", False),
+            ("edge a", "r1"): ("paused", False), ("Edge A 2", "r2"): ("unchecked", True)}
         door = next(x for x in listed if x["name"] == "door-a")
         assert (door["kind"], door["of"], door["of_kind"], door["hosts"][0]["path"]) == ("door", "r1", "relay", False)
         assert c.get("/api/cdns/unclaimed").json() == [

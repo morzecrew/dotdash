@@ -872,6 +872,8 @@ def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPer
 # origin down. A CDN's is its worst host's, worst first here.
 CdnState = Literal["down", "off", "below", "trial", "planned", "unchecked", "paused", "through"]
 WORST: tuple[str, ...] = CdnState.__args__
+# The states a CDN fails in, as its page says them in red or amber.
+FAILING = ("down", "off", "below")
 # Where a CDN's checks are run by hand, on a server.
 CDN_CHECK = "sudo morzer task run cdn-check --output"
 # Why a canary says a CDN failed.
@@ -933,6 +935,10 @@ class CdnView(BaseModel):
     live: bool
     changed: bool
     seen: list[CdnSeen] = []
+    # Whether it asks the operator for something: a host down, off or below
+    # its line, or not checked for what they can fix (no canary watches its
+    # machine, or the machine reports no CDN path, which an update brings).
+    attention: bool = False
     # What the last round would say of it (cdns.warnings), as of now.
     warnings: list[str] = []
     # A door's edge addresses (roster.Cdn.edges): None leaves its relay's own.
@@ -965,6 +971,9 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
         line = s.cdn_lines.get(i, s.cdn_through)
         named = set(fronts(adv[c.of])) if relay and c.of in adv else set()
         same = lc is not None and lc.of == c.of
+        unwatched = f"no canary watches {c.of}"
+        no_path = (f"{c.of} reports no CDN path (a relay before 0.12)" if relay else
+                   f"{c.of} reports no CDN path (a server before 0.28)")
 
         def state(h) -> tuple[str, str | None]:
             verdict, _ = alive(o.rows.get(c.of))
@@ -983,12 +992,11 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
             if relay and o.health.get(c.of, {}).get("paths", {}).get(f"cdn:{h.host}", 0) >= BURN_AFTER:
                 return "off", None
             if c.of not in watched:
-                return "unchecked", f"no canary watches {c.of}"
+                return "unchecked", unwatched
             if h.extra is not None or h.host in (d.cdn_extra or {}):
                 return "unchecked", "it has a cdn_extra, which canaries don't carry"
             if not f.get("cdn_path"):
-                return "unchecked", (f"{c.of} reports no CDN path (a relay before 0.12)" if relay else
-                                     f"{c.of} reports no CDN path (a server before 0.28)")
+                return "unchecked", no_path
             ok, n = through.get(h.host.lower(), (0, 0))
             if not n:
                 return "unchecked", "no reading yet"
@@ -1012,7 +1020,7 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
                            why=worst.why if worst else "it has no host yet", readings=n,
                            through=round(ok / n, 4) if n else None, line=line, own_line=s.cdn_lines.get(i),
                            pools=[p for p, ms in d.pools.items() if i in ms], live=lc is not None, changed=lc != c,
-                           seen=seen,
+                           seen=seen, attention=any(h.state in FAILING or h.why in (unwatched, no_path) for h in hosts),
                            warnings=warns.get(i, []), edges=c.edges, managed=c.of in managed,
                            **_door(d, c, f, c.of in managed)))
     return sorted(out, key=lambda v: (WORST.index(v.state) if v.state not in ("unchecked", "paused", "through") else 9,
