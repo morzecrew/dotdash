@@ -32,6 +32,13 @@
 .mp-body {
     padding-top: 24px;
 }
+/* A tile whose sub line is a sentence: two lines of it, the whole in its tooltip. */
+.mp-kpi-wrap .k-kpi__sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+}
 .mp-kpi-head {
     display: flex;
     align-items: center;

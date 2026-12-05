@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import Refused
 from ..core.join import home
 from ..core.roster import PRODUCTS, Machine, Strict, _say
+from ..core.status import OLDER
 
 # morzer state facts runs at most this many at once: each waits on the target
 # (a bucket, a host over SSH), not on this machine.
@@ -35,6 +36,10 @@ KEEP = 24 * 3600
 # host over SSH, and takes seconds; one hung there would hold the network's
 # lock, and every change behind it, for good.
 TIMEOUT = 120
+# How morzer refuses a fleet row a newer morzer wrote, whole (its
+# FleetRow.Validate): fleet ls's problem with it, and state facts' and state
+# publish's refusal of that machine.
+NEWER = "written by a newer manager"
 
 # What a machine reports goes into every device's links and config, and onto
 # the operator's terminal, so a machine that is not what it should be must
@@ -254,6 +259,13 @@ def word(value) -> str | None:
     return value if isinstance(value, str) and re.fullmatch(r"[\w.:+ -]{1,64}", value) else None
 
 
+def said(r: subprocess.CompletedProcess) -> str:
+    """Why a morzer call failed, as it says; the manager's own words where it
+    refused a machine whose row a newer morzer wrote."""
+    out = (r.stderr or r.stdout).strip()
+    return OLDER if NEWER in out else out
+
+
 def _sync(block) -> dict | None:
     """A row's sync block (morzer's FleetSync), each field as status reads it:
     the serials applied and refused, the refusal's step, class and names, the
@@ -351,6 +363,8 @@ class Morzer:
         # None until the authority is made: the bucket's test reads with neither.
         self.key, self.identity = (authority.key and Secret(authority.key)), (authority.identity and Secret(authority.identity))
         self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
+        # rows' machines whose row a newer morzer wrote, by name: the release of ours.
+        self.newer: dict[str, str] = {}
 
     def common(self, m: Machine) -> list[str]:
         """A machine's prefix on the target, and the roster of it alone."""
@@ -398,7 +412,7 @@ class Morzer:
         r = self.run("state", "facts", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
                      "--identity", self.identity, "--json")
         if r.returncode != 0:
-            return None, f"no facts read: {(r.stderr or r.stdout).strip()}"
+            return None, f"no facts read: {said(r)}"
         try:
             doc = json.loads(json.loads(r.stdout)["data"]["facts"])
         except (ValueError, KeyError, TypeError):
@@ -448,18 +462,27 @@ class Morzer:
         morzer's release, why
         its facts didn't refresh, what it did with the authority's documents
         (sync), how many of its files drifted, its last operation and its
-        backups: counts, words and times alone."""
-        return {m.name: row for m, row in self.each(self.row) if row}
+        backups: counts, words and times alone. One whose row a newer morzer
+        wrote, which ours refuses whole, goes in newer instead."""
+        got = self.each(self.row)
+        self.newer = {m.name: row for m, row in got if isinstance(row, str)}
+        return {m.name: row for m, row in got if isinstance(row, dict)}
 
-    def row(self, m: Machine) -> dict | None:
+    def row(self, m: Machine) -> dict | str | None:
         c = self.common(m)
         r = self.run("fleet", "ls", c[1], *c[2:], "--stale-after", "3h", "--json")
         try:
-            rows = json.loads(r.stdout)["data"]["rows"]
+            out = json.loads(r.stdout)
+            rows = out["data"]["rows"]
         except (ValueError, KeyError, TypeError):
             return None
         for row in rows:
-            if row.get("installation_id") == m.id and row.get("signature") == "verified" and isinstance(row.get("row"), dict):
+            if row.get("installation_id") != m.id or row.get("signature") != "verified":
+                continue
+            # Refused whole, so no row: the release of the manager's morzer, which every --json answer names.
+            if NEWER in str(row.get("problem")):
+                return word(out.get("manager_version")) or "?"
+            if isinstance(row.get("row"), dict):
                 own = row["row"]
                 h = own.get("health")
                 h = h if isinstance(h, dict) else {}
@@ -525,5 +548,5 @@ class Morzer:
         except (ValueError, KeyError, TypeError):
             serial = 0
         if type(serial) is not int or serial <= 0:
-            return 0, (r.stderr or r.stdout).strip() or "morzer state publish gave no serial"
+            return 0, said(r) or "morzer state publish gave no serial"
         return serial, ""

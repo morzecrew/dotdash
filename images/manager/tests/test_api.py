@@ -25,6 +25,7 @@ class Idle:
         return {}, {}
 
     rows = published = lambda self: {}
+    newer: dict = {}
 
     def reach(self):
         return True, "the target answers"

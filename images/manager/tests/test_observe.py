@@ -59,6 +59,7 @@ class Fake:
 
     def __init__(self, facts: dict):
         self.facts, self.rows_, self.serials, self.sent, self.refuse, self.rounds = facts, {}, {}, [], "", 0
+        self.newer = {}
 
     def __call__(self, authority, machines):
         self.machines = {m.name: m for m in machines}

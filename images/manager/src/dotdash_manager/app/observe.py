@@ -301,7 +301,7 @@ class Observer:
         async with self.vault.changes:
             net = self.vault.network
             o = net.observed.model_copy(deep=True)
-            since, o.at, o.problems, o.rows = o.at, now, problems, rows
+            since, o.at, o.problems, o.rows, o.newer = o.at, now, problems, rows, mz.newer
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.

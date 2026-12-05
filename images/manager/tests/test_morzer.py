@@ -8,6 +8,7 @@ from forze.base.exceptions import CoreException
 from dotdash_manager import Refused
 from dotdash_manager.adapters.morzer import Authority, Morzer, check, roster, to_yaml
 from dotdash_manager.core.roster import loads
+from dotdash_manager.core.status import OLDER
 
 HEAD = '[[group]]\nname = "g"\n'
 AUTH = Authority(target="t", key="untrusted comment: minisign secret key\nRWRT...\n",
@@ -189,6 +190,26 @@ def test_rows_keeps_verified_rows_of_joined_machines():
         "version": "0.26.0", "hold": False, "state": "refused", "why": "gate", "at": "2026-12-03T02:10:00Z"}
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert mz.rows() == {}
+
+
+def test_a_row_a_newer_morzer_wrote_and_a_refusal_for_it_say_update_the_manager():
+    """morzer refuses such a row whole (its FleetRow.Validate): fleet ls prints
+    it verified, with no row and that problem, and state facts and state
+    publish refuse the machine for it. Every --json answer names the release
+    of the morzer that gave it."""
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
+    newer = "it was written by a newer manager (schema 7, this manager reads 6)"
+    out = {"ok": False, "manager_version": "0.21.0",
+           "data": {"rows": [{"installation_id": "inst_R1", "signature": "verified", "problem": newer}]}}
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, json.dumps(out), "")
+    assert (mz.rows(), mz.newer) == ({}, {"r1": "0.21.0"})
+    out["data"]["rows"][0]["signature"] = "signed-by-another-key"
+    assert (mz.rows(), mz.newer) == ({}, {}), "a row that doesn't verify says nothing"
+    refused = {"ok": False, "manager_version": "0.21.0", "error": {
+        "message": f"the row of dotdash inst_R1 does not verify against the roster's key: {newer}"}}
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 2, json.dumps(refused), "")
+    assert mz.publish(mz.machines[0], {}, 60) == (0, OLDER)
+    assert mz.facts(mz.machines[0]) == (None, f"no facts read: {OLDER}")
 
 
 def test_gather_reads_facts_side_by_side_and_keeps_who_answered():

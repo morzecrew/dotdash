@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Machine} from './api'
-import {documentLine, pollsEvery, verdict} from './health'
+import {documentLine, healthOf, pollsEvery, verdict} from './health'
 
 const base: Machine = {
     name: 'a1',
@@ -31,6 +31,18 @@ describe('verdict', () => {
         expect(verdict({...base, burnt: true, cert_days: 9})).toBe('bad')
         expect(verdict({...base, document_state: 'bad'})).toBe('bad')
         expect(verdict({...base, down: true})).toBe('bad')
+    })
+})
+
+describe('healthOf', () => {
+    it('says a row from a newer morzer than the manager’s is why there is none', () => {
+        const m = {...base, health: 'no verified row', seen: null}
+        expect(healthOf(m).word).toBe('No row yet')
+        expect(healthOf({...m, newer: '0.21.0'})).toEqual({
+            tone: 'bad',
+            word: 'Newer morzer',
+            detail: 'Its fleet row comes from a newer morzer than the manager’s (0.21.0): update the manager',
+        })
     })
 })
 

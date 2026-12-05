@@ -66,9 +66,12 @@ export function troubles(m: Machine): Trouble[] {
     const out: Trouble[] = []
     if (m.burnt) out.push({tone: 'bad', line: h.burnt, then: h.outOfLinks})
     if (m.internet === false) out.push({tone: 'bad', line: h.offline, then: h.offlineSays})
-    if (m.document_state === 'bad') out.push({tone: 'bad', line: h.refused})
+    // A newer morzer wrote its row: the manager's reads none of it, and sends it nothing.
+    if (m.newer) out.push({tone: 'bad', line: t.health.newerDetail(m.newer)})
+    if (m.document_state === 'bad') out.push({tone: 'bad', line: m.newer ? h.older : h.refused})
     const health = healthOf(m)
-    if (health.tone === 'bad' && !m.burnt && m.document_state !== 'bad') out.push({tone: 'bad', line: health.word})
+    if (health.tone === 'bad' && !m.burnt && !m.newer && m.document_state !== 'bad')
+        out.push({tone: 'bad', line: health.word})
     for (const line of m.problems ?? []) out.push({tone: 'warn', line})
     if (m.cert_days != null && m.cert_days < CERT_WARN)
         out.push({tone: m.cert_days < 7 ? 'bad' : 'warn', line: h.certEnds(m.cert_days)})
@@ -107,9 +110,10 @@ function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
                 >
                     <span
                         tabIndex={0}
-                        className='k-tip'
+                        className='k-tip inline-flex items-center gap-1.5'
                     >
-                        {line} {p.header.more(wrong.length - 1)}
+                        {line}
+                        {p.header.more(wrong.length - 1)}
                     </span>
                 </Hint>
             ) : (
@@ -246,13 +250,22 @@ export function MachinePage({name}: {name: string}) {
     )
 }
 
+/** A sentence for the sub line of a tile with mp-kpi-wrap: two lines of it, the whole in its tooltip. */
+const sentenceSub = (text?: string) =>
+    text && (
+        <Hint content={text}>
+            <span tabIndex={0}>{text}</span>
+        </Hint>
+    )
+
 function HealthTile({machine: m}: {machine: Machine}) {
     const h = healthOf(m)
     return (
         <KpiTile
+            className='mp-kpi-wrap'
             label={p.tiles.health}
             value={h.word}
-            sub={h.detail}
+            sub={sentenceSub(h.detail)}
             tone={h.tone === 'ok' ? undefined : h.tone === 'unknown' ? 'muted' : h.tone}
         />
     )
@@ -337,9 +350,10 @@ function DocumentTile({machine: m}: {machine: Machine}) {
             sub = <span className='k-status--info'>{since ? d.waiting(`${since[0]} ${since[1]}`) : d.waitingNow}</span>
         }
     } else if (serial) {
-        value = m.document
+        // Sync off; or none in its row, not following, and why under it.
+        value = s ? m.document : d.notFollowing
         tone = 'bad'
-        sub = undefined
+        sub = s ? undefined : sentenceSub(m.newer ? p.header.older : d.notFollowingWhy)
     }
     const copy = () =>
         serial && void navigator.clipboard.writeText(String(serial)).then(() => toast({title: en.common.copied}))
@@ -374,6 +388,7 @@ function DocumentTile({machine: m}: {machine: Machine}) {
                     )}
                 </span>
             }
+            className='mp-kpi-wrap'
             value={value}
             sub={sub}
             tone={tone}

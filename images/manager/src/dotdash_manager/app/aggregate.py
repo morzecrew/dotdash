@@ -253,6 +253,9 @@ class Observed(Model):
     # Why a machine's facts were not read at the last round, by its name.
     problems: dict[str, str] = {}
     rows: dict[str, dict] = {}
+    # The machines whose row a newer morzer wrote, which the manager's
+    # refuses whole, by name: the release of the manager's (Morzer.newer).
+    newer: dict[str, str] = {}
     serials: dict[str, int] = {}
     published: dict[str, Published] = {}
     # Until its first document is published.

@@ -170,6 +170,17 @@ def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
     assert views.epoch("2026-11-26T09:58:00Z") == 1795687080 and views.epoch("soon") is None
 
 
+def test_a_machine_whose_row_a_newer_morzer_wrote_says_update_the_manager():
+    net = network()
+    del net.observed.rows["home"]
+    net.observed.newer = {"home": "0.21.0"}
+    home = next(m for m in views.machines(net) if m.name == "home")
+    assert (home.newer, home.seen, home.down) == ("0.21.0", None, True)
+    assert home.health == "its fleet row comes from a newer morzer than the manager's (0.21.0): update the manager"
+    assert (home.document, home.document_state) == (overview.OLDER, "bad")
+    assert overview.document(0, None, "0.21.0") == ("none published", "ok"), "nothing sent, nothing refused"
+
+
 def test_a_machine_in_one_copy_alone_is_listed_with_which():
     """One added to the draft is listed, not live; one the draft dropped
     stays listed, live, until a publish takes it out."""
