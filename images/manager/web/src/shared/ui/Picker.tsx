@@ -4,7 +4,8 @@ import type {ReactNode} from 'react'
 
 import {MenuContent, MenuItem, MenuSeparator} from './Menu'
 
-export type PickerOption = {value: string; count?: number}
+/** One choice: a count after it, or why it can't be picked (disabled) in its place. */
+export type PickerOption = {value: string; count?: number; disabled?: boolean; hint?: string}
 
 type Common = {
     options: PickerOption[]
@@ -94,11 +95,11 @@ export function Picker({
     onChange,
     options,
     ...props
-}: Common & {value: string; onChange: (value: string) => void}) {
+}: Common & {value: string; onChange: (value: string) => void; placeholder?: string}) {
     return (
         <Frame
             label={props['aria-label']}
-            text={value}
+            text={value || props.placeholder || ''}
             icon={props.icon}
             className={props.className}
         >
@@ -107,7 +108,8 @@ export function Picker({
                     key={o.value}
                     role='menuitemradio'
                     checked={o.value === value}
-                    hint={o.count}
+                    disabled={o.disabled}
+                    hint={o.hint ?? o.count}
                     onSelect={() => onChange(o.value)}
                 >
                     {o.value}

@@ -3,7 +3,8 @@ import {Eye, Pencil} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {errorText} from '@/shared/api/client'
-import {cdnNamer} from '@/shared/cdn'
+import {cdnsQuery} from '@/features/cdns/api'
+import {cdnDomain, cdnIndex} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useCdnThrough} from '@/shared/slow'
 import {SectionHeader} from '@/shared/ui/Card'
@@ -23,6 +24,7 @@ import {
     SHARE_STEP,
     shareOf,
     targetCards,
+    throughSteps,
     total,
     type History,
     type Point,
@@ -148,12 +150,15 @@ export function MachineHistory({machine: m}: {machine: Machine}) {
     const q = useQuery(historyQuery(m.name, span, canary))
     const all = useQuery(machinesQuery).data ?? []
     const cdnThrough = useCdnThrough()
+    // A CDN's own line, by its hosts, else the default.
+    const lines = new Map((useQuery(cdnsQuery).data ?? []).flatMap((c) => c.hosts.map((x) => [x.host, c.line])))
+    const lineOf = (host: string) => lines.get(host) ?? cdnThrough
     const parts = q.data && halves(q.data, span)
     // Trends by the hour or more: canaries read about hourly, and a reading alone in its step reads as noise.
     const trend = parts && coarser(parts.current, SHARE_STEP[span])
     const rename = parts ? renameIn(q.data, parts.current.start, parts.current.end) : null
     const sections =
-        parts && trend ? sectionsOf(m, all, parts.current, parts.previous, trend, stat, cdnThrough, canary) : null
+        parts && trend ? sectionsOf(m, all, parts.current, parts.previous, trend, stat, lineOf, canary) : null
     const marker = (label: boolean) =>
         rename?.at != null && trend
             ? {
@@ -295,7 +300,7 @@ function sectionsOf(
     previous: History,
     trend: History,
     stat: Stat,
-    cdnThrough: number,
+    lineOf: (host: string) => number,
     canary?: string,
 ) {
     if (m.kind === 'canary') {
@@ -340,23 +345,32 @@ function sectionsOf(
                 ...(family === 'path' && {canary, target: m.name}),
             }
         })
-    const cdn = cdnNamer(all)
-    const cdns = idsOf(current, 'cdn').map((id): Item => {
-        const name = `cdn/${id}`
-        const share = shareOf(current.series[name] ?? [])
+    // One card per CDN, its hosts' readings as one; a host no CDN holds, its own.
+    const index = cdnIndex(all)
+    const byCdn = new Map<string, {name: string; hosts: string[]}>()
+    for (const id of idsOf(current, 'cdn')) {
+        const known = index.get(id)
+        const g = byCdn.get(known?.key ?? id) ?? {name: known?.name ?? cdnDomain(id), hosts: []}
+        g.hosts.push(id)
+        byCdn.set(known?.key ?? id, g)
+    }
+    const cdns = [...byCdn.values()].map(({name, hosts}): Item => {
+        const names = hosts.map((x) => `cdn/${x}`)
+        const of = (h: History) => names.flatMap((n) => h.series[n] ?? [])
+        const share = shareOf(of(current))
         return {
             family: 'path',
-            id: `cdn:${id}`,
-            title: t.cdnTitle(cdn(id)),
-            hint: id,
+            id: `cdn:${hosts[0]}`,
+            title: t.cdnTitle(name),
+            hint: hosts.join(', '),
             value: share,
             unit: t.units.through,
-            delta: change(share, shareOf(previous.series[name] ?? [])),
+            delta: change(share, shareOf(of(previous))),
             deltaUnit: '',
-            series: along(trend, trend.series[name], (p) => Math.round(p.mean * 1000) / 10),
+            series: throughSteps(trend, names),
             foot: t.cdnFoot,
-            readings: readingsIn(current, name),
-            tone: share != null && share < cdnThrough ? 'bad' : undefined,
+            readings: names.reduce((n, x) => n + readingsIn(current, x), 0),
+            tone: share != null && share < lineOf(hosts[0] ?? '') ? 'bad' : undefined,
         }
     })
     const counted = (name: string, family: Family, title: string, foot: string): Item | null => {

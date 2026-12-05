@@ -890,6 +890,23 @@ devices which CDNs lead to it. The manager's API holds them (`/api/cdns`):
 listed with their state, added, edited, moved to another machine, paused and
 deleted, each change in the draft until Publish.
 
+**CDNs**, under Network, lists them, the failing first: each one's kind, what
+it is in front of, its hosts, its share through over the last day as a
+sparkline against its line, its last reading and its pools. Below, **Not in
+a CDN yet** lists the hosts relays report that no CDN holds, each with
+**Make it a CDN**. **Add a CDN** asks its kind, what it is in front of (a
+door, a relay only; a relay without its own site can't take one, and says
+so), an optional name and its hosts, a door's gateway path and a host's
+XHTTP extra behind a disclosure. It then shows the CDN's checklist, with
+the commands to run on the relay, ready to copy. A CDN's page has its
+figures, its hosts, each canary's newest reading and its history, a line per
+host, with **Settings** (its name, hosts and own line) and **Actions**: its
+checklist, Move, Pause or Resume, and Delete, each saying what happens
+before it does. While planned or in trial, a **Setup** card ticks each step
+as the manager sees it done: in the draft, published, carried by its
+machine, read through by a canary. A relay's or a server's Overview lists
+its CDNs, each opening its page.
+
 - **Its kind.** HTTPS: the CDN fetches the machine's site, a relay's or a
   server's. Door: it fetches a relay's
   [plain-HTTP door](server/cdn.md#a-cdn-that-fetches-in-plain-http), and a
@@ -1136,10 +1153,10 @@ which the manager's pages call a path slow is per canary and target:
   server's upstream lines, a relay's legs). 300 by default.
 
 Every paths table, metric card, chart and the Topology's readings hold a
-latency to the line of the canary that read it. **CDN through below**, beside
+latency to the line of the canary that read it. **Default CDN line**, beside
 the default, is the share through, in percent, under which a CDN's card and
 chart read red: 80 by default, as some CDNs get through 80 to 90 % of the
-time, and that is normal. All of them are the manager's own: they save at
+time, and that is normal. A CDN's own line, in its Settings, overrides it. All of them are the manager's own: they save at
 once, outside the save bar and the draft, and are never published to a
 machine. A rename carries a canary's lines along.
 

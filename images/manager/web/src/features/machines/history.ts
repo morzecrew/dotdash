@@ -260,3 +260,15 @@ export function targetCards(current: History, previous: History, trend: History)
         }
     })
 }
+
+/** One share through per step of h, in %, its series (a CDN's hosts) as one, each step weighted by its readings. */
+export function throughSteps(h: History, names = Object.keys(h.series)): (number | null)[] {
+    const out: (number | null)[] = Array.from({length: Math.ceil((h.end - h.start) / h.step)}, () => null)
+    const byStep = new Map<number, Point[]>()
+    for (const name of names) for (const p of h.series[name] ?? []) byStep.set(p.at, [...(byStep.get(p.at) ?? []), p])
+    for (const [at, points] of byStep) {
+        const i = Math.round((at - h.start) / h.step)
+        if (i >= 0 && i < out.length) out[i] = shareOf(points)
+    }
+    return out
+}

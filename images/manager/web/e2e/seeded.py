@@ -5,7 +5,11 @@ fake morzer reads their facts and takes what Publish sends. Before phase 4
 nothing in the API sets up an authority or machines, so the real service has
 nothing to publish. A test's launcher: never the service.
 
-Usage: seeded.py <data> <port> <web>
+With cdns, CDNs too, published: edge-a in front of r1, two hosts c1 reads
+through; gw at r2's door, which c1 finds stalled; and an unnamed one in front
+of a1, which no canary watches. r1 reports a host no CDN holds.
+
+Usage: seeded.py <data> <port> <web> [cdns]
 """
 
 import sys
@@ -16,14 +20,51 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 import uvicorn  # noqa: E402
 from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
+from dotdash_manager.app.aggregate import Aggregate, Copy, Settings  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
-from test_apply import network  # noqa: E402
+from dotdash_manager.core.roster import loads  # noqa: E402
+from test_apply import RECIPIENT, SUB, network  # noqa: E402
 from test_observe import Fake, facts  # noqa: E402
 
+CDNS = """
+[cdns.cdn_0000e00a]
+name = "edge-a"
+kind = "site"
+of = "r1"
+hosts = [{host = "q0.edge.example.net"}, {host = "q1.edge.example.net"}]
+[cdns.cdn_0000e00c]
+name = "gw"
+kind = "door"
+of = "r2"
+hosts = [{host = "gw7.gateway.example.org"}]
+[cdns.cdn_0000e00b]
+kind = "site"
+of = "a1"
+hosts = [{host = "s.edge.example.net"}]
+"""
+
 data, port, web = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
+cdns = sys.argv[4:] == ["cdns"]
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
-seed = network()
+if cdns:
+    roster = SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS
+    live = Copy(roster=loads(roster))
+    seed = Aggregate(live=live, draft=Copy(roster=loads(roster), keys=live.keys, ids=live.ids),
+                     settings=Settings(auto_apply=False, recovery=RECIPIENT))
+else:
+    seed = network()
 seed.authority = Authority(target=(data / "bucket").as_uri(), key="k", identity="i")
+read = facts(seed)
+if cdns:
+    read["r1"] |= {"own_site": {"xhttp_path": "x1"}, "cdn_path": "c1",
+                   "cdn_hosts": ["q0.edge.example.net", "q1.edge.example.net", "q9.cdn.example.net"]}
+    read["r2"] |= {"own_site": {"xhttp_path": "x2"}, "origin_host": "gw7.gateway.example.org",
+                   "door": {"port": 8880, "from": "any"}, "cdn_path": "c2"}
+    read["a1"] |= {"cdn_path": "s1"}
+    read["c1"]["targets"]["r1@a"]["cdn"] = {"q0.edge.example.net": True, "q1.edge.example.net": True}
+    read["c1"]["targets"]["r2@a"] = {"server": "www.example.net", "address": "203.0.113.2", "paths": {"reality": True},
+                                       "cdn": {"gw7.gateway.example.org": False},
+                                       "cdn_why": {"gw7.gateway.example.org": "stalled"}}
 
 app = create_app(data, port, web)
 vault, setup = app.state.vault, app.state.vault.setup
@@ -34,7 +75,7 @@ async def seeded(code, passphrase, keyring, net=None):
 
 
 vault.setup = seeded
-app.state.observer.morzer = Fake(facts(seed))
+app.state.observer.morzer = Fake(read)
 # Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
 app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
                                                          unattended=True)

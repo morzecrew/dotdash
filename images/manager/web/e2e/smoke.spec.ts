@@ -220,7 +220,7 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         // The default slow line: saved at once, outside the save bar, and kept; the CDN line beside it, at 80 %.
         await page.goto(`${service.url}/settings/general`)
         const slow = page.getByLabel('Slow path above, by default', {exact: true})
-        await expect(page.getByLabel('CDN through below', {exact: true})).toHaveValue('80')
+        await expect(page.getByLabel('Default CDN line', {exact: true})).toHaveValue('80')
         await slow.fill('100')
         await slow.press('Enter')
         await expect(page.getByText('Slow path above 100 ms by default').first()).toBeVisible()

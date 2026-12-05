@@ -3,6 +3,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {getRouteApi, Link, Outlet, useNavigate, useRouterState} from '@tanstack/react-router'
 import {
     ChevronRight,
+    Cloud,
     FilePenLine,
     KeyRound,
     LayoutDashboard,
@@ -25,6 +26,8 @@ import {applyQuery, deploymentsQuery, type Deployment} from '@/features/apply/ap
 import {rollout} from '@/features/apply/rollout'
 import {signOut} from '@/features/auth/api'
 import {notifyError} from '@/features/auth/StepUp'
+import {cdnsQuery} from '@/features/cdns/api'
+import {cdnLabel} from '@/features/cdns/model'
 import {checksQuery, toLookAt} from '@/features/checks/api'
 import {machinesQuery} from '@/features/machines/api'
 import {lock, Locking} from '@/features/vault/api'
@@ -37,12 +40,13 @@ import {Logo} from '@/shared/ui/Logo'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
 import {Hint} from '@/shared/ui/Tip'
 
-type To = '/overview' | '/machines' | '/topology' | '/checks' | '/devices' | '/apply' | '/settings'
+type To = '/overview' | '/machines' | '/cdns' | '/topology' | '/checks' | '/devices' | '/apply' | '/settings'
 type Item = {to: To; label: string; icon: LucideIcon}
 
 const NETWORK: Item[] = [
     {to: '/overview', label: en.nav.overview, icon: LayoutDashboard},
     {to: '/machines', label: en.nav.machines, icon: Server},
+    {to: '/cdns', label: en.nav.cdns, icon: Cloud},
     {to: '/topology', label: en.nav.topology, icon: Network},
     {to: '/checks', label: en.nav.checks, icon: ShieldCheck},
 ]
@@ -286,7 +290,14 @@ function Crumbs() {
     const pathname = useRouterState({select: (state) => state.location.pathname})
     const [first, second] = pathname.split('/').filter(Boolean)
     const section = [...NETWORK, ...DRAFT, SETTINGS].find((it) => it.to === `/${first}`)
-    const sub = second && (first === 'machines' ? decodeURIComponent(second) : SUBSECTIONS[second])
+    const cdn = useQuery({...cdnsQuery, enabled: first === 'cdns' && !!second}).data?.find((c) => c.id === second)
+    const sub =
+        second &&
+        (first === 'machines'
+            ? decodeURIComponent(second)
+            : first === 'cdns'
+              ? cdn && cdnLabel(cdn)
+              : SUBSECTIONS[second])
     const title = section?.label ?? (first === 'start' ? en.start.title : null)
     if (!title) return null
     return (

@@ -264,7 +264,11 @@ function HostRow({host, known}: {host: string; known?: PoolHost}) {
                 <Icon className='k-icon' />
             </span>
             <span className='k-row__main'>
-                <Code value={hosts.join(', ')} />
+                {known?.kind === 'cdn' ? (
+                    <Tip content={hosts.join(', ')}>{known.name ?? cdn(hosts[0] ?? host)}</Tip>
+                ) : (
+                    <Code value={hosts.join(', ')} />
+                )}
             </span>
             <span className='k-row__end k-pool-of'>
                 {!known ? (
@@ -274,7 +278,7 @@ function HostRow({host, known}: {host: string; known?: PoolHost}) {
                 ) : known.kind === 'relay' ? (
                     t.relayHost(known.of)
                 ) : (
-                    t.cdnHost(known.name ?? cdn(hosts[0] ?? host), known.of)
+                    t.cdnHost(known.of)
                 )}
             </span>
         </div>
@@ -448,11 +452,17 @@ function PoolEditor({name, pools, known, onClose}: EditorProps) {
                                 {hosts.map((h) => (
                                     <CheckChoice
                                         key={h.host}
-                                        label={<span className='k-mono'>{(h.hosts ?? [h.host]).join(', ')}</span>}
+                                        label={
+                                            h.kind === 'cdn' ? (
+                                                (h.name ?? cdn(h.hosts?.[0] ?? h.host))
+                                            ) : (
+                                                <span className='k-mono'>{h.host}</span>
+                                            )
+                                        }
                                         hint={[
                                             h.kind === 'relay'
                                                 ? t.relayHint
-                                                : t.cdnHint(h.name ?? cdn(h.hosts?.[0] ?? h.host)),
+                                                : t.cdnHint((h.hosts ?? [h.host]).join(', ')),
                                             elsewhere(h.host) ?? (!was.includes(h.host) && t.inNoPoolNow),
                                         ]
                                             .filter(Boolean)

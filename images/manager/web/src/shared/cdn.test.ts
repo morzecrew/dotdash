@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Machine} from '@/features/machines/api'
 
-import {cdnDomain, cdnNamer, entryTags, pathLabel} from './cdn'
+import {cdnDomain, cdnIndex, cdnNamer, entryTags, namedIn, pathLabel} from './cdn'
 
 describe('CDN names', () => {
     it('goes by its domain until named, by the name its CDN has after', () => {
@@ -51,5 +51,31 @@ describe('CDN names', () => {
             {label: 'cdn · example.org', host: 'a.cdn.example.org'},
             {label: 'origin · example.com', host: 'o.example.com'},
         ])
+    })
+
+    it('indexes each host by its CDN, and finds a named one in a line’s word', () => {
+        const relay = {
+            name: 'r1',
+            relay: {
+                cdns: [
+                    {
+                        id: 'cdn_0000000a',
+                        name: 'edge-a',
+                        kind: 'site',
+                        hosts: ['q0.edge.example.net', 'q1.edge.example.net'],
+                    },
+                    {kind: 'site', hosts: ['q9.cdn.example.net']},
+                ],
+            },
+        }
+        const index = cdnIndex([relay] as unknown as Machine[])
+        expect(index.get('q1.edge.example.net')).toMatchObject({key: 'cdn_0000000a', name: 'edge-a', of: 'r1'})
+        expect(index.get('q9.cdn.example.net')).toMatchObject({
+            key: 'q9.cdn.example.net',
+            name: 'example.net',
+            named: false,
+        })
+        expect(namedIn('off=cdn:q0.edge.example.net', index)).toBe('edge-a')
+        expect(namedIn('q9.cdn.example.net', index)).toBeNull()
     })
 })

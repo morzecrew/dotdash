@@ -107,7 +107,7 @@ function quantile(values: number[], q: number) {
 
 type Format = (v: number | null) => ReactNode
 
-const fig = (v: number | null, unit?: string): ReactNode =>
+export const fig = (v: number | null, unit?: string): ReactNode =>
     v == null ? (
         en.common.none
     ) : (
@@ -473,7 +473,7 @@ const W = 1000
 const H = 300
 
 /** The plot: grid, lines (a fade under one alone), gaps hatched, the rename marked, a crosshair with its readout. */
-function Plot({
+export function Plot({
     chart: c,
     history,
     family,
@@ -485,6 +485,7 @@ function Plot({
     cdnThrough,
     rename,
     renamedTo,
+    lineName,
 }: {
     chart: Chart
     history: History
@@ -499,8 +500,11 @@ function Plot({
     cdnThrough: number
     rename: {at?: number | null; was: string} | null
     renamedTo: string
+    /** Each line's name in the readout, where its id doesn't say it: a CDN page's hosts. */
+    lineName?: (id: string) => string
 }) {
-    const name = useLineName()
+    const named = useLineName()
+    const name = lineName ?? named
     const fade = useId()
     const [at, setAt] = useState<number | null>(null)
     const {times, start, step, lines} = c

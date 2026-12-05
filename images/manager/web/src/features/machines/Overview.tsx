@@ -3,7 +3,8 @@ import {Link} from '@tanstack/react-router'
 import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
 import type {ReactNode} from 'react'
 
-import {cdnNamer, entryTags, useCdnName, type EntryTag} from '@/shared/cdn'
+import {CdnsCard} from '@/features/cdns/CdnsCard'
+import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
@@ -367,8 +368,9 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 <Address
                     title={o.address}
                     host={s.domain}
-                    tags={entryTags(s.serves ?? [], s.cdns ?? [], cdnNamer(all))}
+                    tags={(s.serves ?? []).map((label) => ({label}))}
                 />
+                <CdnsCard refs={s.cdns ?? []} />
                 {(s.exit || score) && (
                     <Card
                         title={o.exit}
@@ -437,7 +439,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
         },
         !!r.cdn_only && {label: o.cdnOnly, value: o.cdnOnlyValue},
         !!reaches && {label: o.via, value: reaches},
-        !!r.off?.length && {label: o.off, value: r.off.join(', ')},
+        !!r.off?.length && {label: o.off, value: r.off.map((x) => pathLabel(x, cdn)).join(', ')},
         !!settings?.split && {label: o.split, value: o.splitValue},
         !!settings?.sync_tunnel && {label: o.syncTunnel, value: o.syncTunnelValue},
     ]
@@ -468,7 +470,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                 <Address
                     title={o.entry}
                     host={r.entry_host}
-                    tags={entryTags(r.entries ?? [], r.cdns ?? [], cdn)}
+                    tags={(r.entries ?? []).map((label) => ({label}))}
                 >
                     <KeyValueList
                         className='mt-1'
@@ -491,6 +493,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                         ]}
                     />
                 </Address>
+                <CdnsCard refs={r.cdns ?? []} />
                 {role.some(Boolean) && (
                     <Card title={o.role}>
                         <div className='k-card__body'>
@@ -659,44 +662,47 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
     )
 }
 
-/** Each CDN once, by its name, merged over the targets it fronts: reachable from n of n, or where it failed and why. */
+/** Each CDN once, by its name, its hosts merged over the targets it fronts: reachable from n of n, or where it failed. */
 function Cdns({lines}: {lines: Line[]}) {
-    const cdn = useCdnName()
-    const hosts = new Map<string, {targets: Set<string>; failed: {target: string; why: string}[]; of: number}>()
+    const index = useCdnIndex()
+    const cdns = new Map<
+        string,
+        {name: string; hosts: Set<string>; of: Set<string>; failed: {target: string; why: string}[]; n: number}
+    >()
     for (const {target, reading} of lines)
         for (const [host, ok] of Object.entries(reading.cdn ?? {})) {
-            const h = hosts.get(host) ?? {targets: new Set<string>(), failed: [], of: 0}
-            h.targets.add(target.split('@')[0] || target)
-            h.of++
-            if (!ok) h.failed.push({target, why: t.cdnWhy[reading.cdn_why?.[host] ?? ''] ?? 'unreachable'})
-            hosts.set(host, h)
+            const known = index.get(host)
+            const key = known?.key ?? host
+            const c = cdns.get(key) ?? {name: known?.name ?? host, hosts: new Set(), of: new Set(), failed: [], n: 0}
+            c.hosts.add(host)
+            c.of.add(known?.of ?? (target.split('@')[0] || target))
+            c.n++
+            if (!ok) c.failed.push({target, why: t.cdnWhy[reading.cdn_why?.[host] ?? ''] ?? 'unreachable'})
+            cdns.set(key, c)
         }
-    if (!hosts.size) return null
+    if (!cdns.size) return null
     return (
-        <Card
-            title={o.cdns}
-            meta={o.cdnsMeta}
-        >
+        <Card title={o.cdns}>
             <RowList>
-                {[...hosts].map(([host, h]) => (
+                {[...cdns].map(([key, c]) => (
                     <Row
-                        key={host}
+                        key={key}
                         icon={Cloud}
-                        title={<Tip content={host}>{cdn(host)}</Tip>}
-                        meta={o.inFront(and([...h.targets]) ?? '')}
+                        title={<Tip content={[...c.hosts].join(', ')}>{c.name}</Tip>}
+                        meta={o.inFront(and([...c.of]) ?? '')}
                         end={
-                            h.failed.length ? (
+                            c.failed.length ? (
                                 <StatusText
                                     tone='bad'
                                     icon
                                 >
                                     {o.cdnFailed(
-                                        h.failed[0]?.why ?? '',
-                                        h.failed.map((f) => f.target.replace('@', ' · ')).join(', '),
+                                        c.failed[0]?.why ?? '',
+                                        c.failed.map((f) => f.target.replace('@', ' · ')).join(', '),
                                     )}
                                 </StatusText>
                             ) : (
-                                <span className='k-dim'>{o.reachableFrom(h.of, h.of)}</span>
+                                <span className='k-dim'>{o.reachableFrom(c.n, c.n)}</span>
                             )
                         }
                     />
@@ -1097,7 +1103,7 @@ function ExtraCell({
                     .join(' · ')}
             />
         ) : (
-            check()
+            check(o.cdnThrough([...new Set(entries.map(([host]) => cdn(host)))].join(', ')))
         )
     }
     if (!through.length)
