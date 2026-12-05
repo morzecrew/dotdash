@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A machine's name is the first field of its Settings, and Rename… is gone from Actions. Save renames it at once, outside the draft, then puts the rest in the draft, as the dialog's foot says, and its toast's Undo names it back.
 
-- Update to … on a machine's page adds the release to the draft and stays on the page, with the saved-to-draft toast, rather than opening Apply.
+- Adding an update to the draft no longer opens Apply: Update to … on a machine's page, and Update now… under Settings › Updates or Update… on Overview, close where you were with the saved-to-draft toast. Their button is Add to draft.
 
 - Write-only secrets are a row, never an open field: Set or Not set, Set… or Change…, and dropping the kept one from its menu. On a page Set… opens a dialog that saves at once; in a dialog it unfolds the field in place. This covers credentials, the bot token, the sync hint and upstreams.
 

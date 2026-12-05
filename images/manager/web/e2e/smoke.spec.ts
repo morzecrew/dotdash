@@ -259,9 +259,12 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         const confirm = page.getByRole('dialog', {name: 'Update 1 server to 0.27.0?'})
         await expect(confirm.getByText('Can be rolled back.')).toBeVisible()
         await expect(confirm.getByText('Then they stay on 0.27.0.')).toBeVisible()
-        await confirm.getByRole('button', {name: 'Add to draft and open Apply'}).click()
-        await expect(page).toHaveURL(/\/apply$/)
-        await expect(page.getByText('Servers update to 0.27.0 after Publish').first()).toBeVisible()
+        // Added to the draft, it stays on Settings › Updates: the toast says so.
+        await confirm.getByRole('button', {name: 'Add to draft', exact: true}).click()
+        await expect(confirm).toBeHidden()
+        const added = page.locator('.mz-toast', {hasText: 'Saved to the draft'})
+        await expect(added.getByText('Servers update to 0.27.0 after Publish')).toBeVisible()
+        await expect(page).toHaveURL(/\/settings\/updates$/)
 
         // The passphrase sits under Backups and recovery; Login points there.
         await page.goto(`${service.url}/settings/login`)

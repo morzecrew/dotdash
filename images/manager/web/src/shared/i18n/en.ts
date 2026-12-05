@@ -856,7 +856,7 @@ export const en = {
             stayMachines: 'Each goes back to its kind’s line when you set that on its page.',
             joins: (n: number) => `Joins ${n} ${n === 1 ? 'change' : 'changes'} in the draft`,
             back: 'Back',
-            add: 'Add to draft and open Apply',
+            add: 'Add to draft',
             after: (who: string, one: boolean, version: string) =>
                 `${who} ${one ? 'updates' : 'update'} to ${version} after Publish`,
             allMachines: 'All machines',

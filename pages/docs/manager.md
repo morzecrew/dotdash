@@ -411,7 +411,8 @@ installs a release now rather than at the kind's hour:
    not at its hour; whether the release can be rolled back; and that the
    kind, or the machines, then stay on it until set back to **Nightly**.
 3. It goes to the draft as **Install 1.2.3, then stay**, the kind's release
-   or each machine's own, and Apply opens with it. Publish sends it.
+   or each machine's own, and the dialog closes where you were, its toast
+   saying so. Publish sends it.
 
 A release that needs you first stops at the confirm: it offers each
 machine's update ticket instead of the draft, as **Update to …** on its page
