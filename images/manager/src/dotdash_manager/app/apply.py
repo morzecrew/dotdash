@@ -277,6 +277,7 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     o, draft, moved = net.observed, net.draft, moves(net)
     docs, waiting, said = documents(draft, facts(net), o)
     send = changed(o, draft.roster, docs)
+    trial = cdns.trial(draft.roster, facts(net), o.health)
     machines = []
     for m in draft.roster.machines:
         p, doc, report = last(o, m), send.get(m.name), held(o, m)
@@ -284,6 +285,7 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
                  else "unchanged" if doc is None else "first" if p is None else "changed")
         changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc,
                                                                                                moved)
+        changes = [on_trial(c, trial, net.settings.auto_apply) for c in changes]
         machines.append(MachineChanges(name=m.name, kind=m.kind, state=state, changes=changes,
                                        against="last" if p else "reported" if report is not None else None,
                                        digest=doc and digest(doc)))
@@ -296,6 +298,16 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     return Preview(revision=net.revision, digest=digest({n: digest(d) for n, d in send.items()}),
                    edited=draft != net.live, machines=machines, waiting=waiting, verdicts=said,
                    blocked=blocked), send
+
+
+def on_trial(c: Change, trial: dict[str, set[str]], auto: bool) -> Change:
+    """A relay_flags line that takes a CDN host in trial off (cdns.trial),
+    with why: the host is new, and goes on devices' links once a canary reads
+    it through, by itself under auto-apply, else at the next Publish."""
+    if c.reason or c.name != "relay_flags" or not any(f"off=cdn:{h}" in c.summary for h in trial.get(c.item or "", ())):
+        return c
+    then = "then on by itself" if auto else "then on at the next Publish"
+    return c.model_copy(update={"reason": f"a new CDN host stays off devices' links until a canary reads it through, {then}"})
 
 
 def diff(old: dict | None, new: dict, moved: dict[str, tuple[str, str]] | None = None) -> list[Change]:

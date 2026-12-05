@@ -257,3 +257,14 @@ def test_a_device_moved_shows_one_line_on_each_groups_server_and_in_the_deployme
     shipped = {s.name: s.changes for s in v.network.observed.deployments[-1].machines}
     assert "secrets vless_clients phone: moved from a" in shipped["b1"]
     assert "secrets vless_clients phone: moved to b" in shipped["a1"]
+
+
+def test_a_relay_flags_line_taking_a_new_cdn_host_off_says_it_is_on_trial():
+    c = apply.Change(section="parameters", name="relay_flags", item="r1", kind="added", summary="off=cdn:n.example.net")
+    trial = {"r1": {"n.example.net"}}
+    assert apply.on_trial(c, trial, True).reason.endswith("then on by itself")
+    assert apply.on_trial(c, trial, False).reason.endswith("then on at the next Publish")
+    # Read through already, another relay's, or a path off: nothing to say.
+    assert apply.on_trial(c, {}, True).reason is None
+    assert apply.on_trial(c.model_copy(update={"item": "r2"}), trial, True).reason is None
+    assert apply.on_trial(c.model_copy(update={"summary": "off=xhttp"}), trial, True).reason is None

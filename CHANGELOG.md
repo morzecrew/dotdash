@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A machine's device traffic is drawn as bars, the bytes its devices moved in each step, on its History card and in the chart it opens. That chart, and the ones of its connected devices, upstreams and legs, no longer offer a canary to read them by: they're the machine's own counts, every device's summed.
 
+- Apply says why a relay's `relay_flags` take a CDN host just added off: it stays off devices' links until a canary reads it through, then goes on by itself under auto-apply, or at the next Publish without it.
+
 ### Removed
 
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.
