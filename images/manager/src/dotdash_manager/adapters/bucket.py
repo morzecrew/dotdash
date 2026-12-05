@@ -10,8 +10,11 @@ one is an object store, through its REST API signed with AWS Signature
 Version 4, addressed as morzer's minio client addresses it: virtual-hosted on
 AWS, by path on any other endpoint. An ssh:// one is not supported yet.
 
-forze_s3 fixes its credentials at boot, before any unlock, and has no
-session token or directory backend; this moves to it with forze#1045.
+forze 0.27 takes S3 credentials at runtime, with a session token, and has a
+directory backend (forze#1045), but fixes a client's endpoint, and a
+storage's bucket or directory, when its deps are built: the operator names
+the bucket and the mirror, each with an endpoint of its own, after the
+service starts, and changes them. So this stays the manager's own.
 """
 
 import hashlib
