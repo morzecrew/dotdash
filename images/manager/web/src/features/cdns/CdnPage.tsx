@@ -7,21 +7,32 @@ import {
     Cloud,
     CloudOff,
     Eye,
+    Info,
     ListChecks,
     MoveRight,
     Play,
     Settings as Gear,
     Trash2,
-    TriangleAlert,
 } from 'lucide-react'
 import {useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
 import {machinesQuery} from '@/features/machines/api'
 import {agoParts, agoText} from '@/features/machines/health'
-import {chart, coarser, SHARE_STEP, throughSteps, type Span} from '@/features/machines/history'
-import {fig, Plot} from '@/features/machines/MetricDetail'
+import {Sections, Toolbar, type Item} from '@/features/machines/History'
+import {
+    change,
+    coarser,
+    halves,
+    readingsIn,
+    SHARE_STEP,
+    shareOf,
+    throughSteps,
+    type Span,
+} from '@/features/machines/history'
+import {MetricDetailDialog} from '@/features/machines/MetricDetail'
 import {machinesChanged} from '@/features/machines/MachineEdit'
+import {StatusLine} from '@/features/machines/MachinePage'
 import {MachineLink} from '@/features/machines/Overview'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
@@ -33,10 +44,9 @@ import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {KpiTile} from '@/shared/ui/KpiTile'
 import {MenuContent, MenuItem, MenuSeparator} from '@/shared/ui/Menu'
 import {PageHeader} from '@/shared/ui/PageHeader'
-import {Picker} from '@/shared/ui/Picker'
-import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {Sparkline} from '@/shared/ui/Sparkline'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {Tabs} from '@/shared/ui/Tabs'
 import {Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
@@ -51,7 +61,7 @@ const h = en.machines.history
 
 type Open = 'settings' | 'move' | 'pause' | 'delete' | 'checklist' | null
 
-/** A CDN's page, read-only: its figures, hosts, canaries' readings and history; edits behind Settings and Actions. */
+/** A CDN's page, read-only: its figures, hosts, canaries' readings, its history; edits behind Settings and Actions. */
 export function CdnPage({id}: {id: string}) {
     const cdns = useSuspenseQuery(cdnsQuery).data
     const cdn = cdns.find((c) => c.id === id)
@@ -70,45 +80,58 @@ export function CdnPage({id}: {id: string}) {
     )
 }
 
+type Tab = 'overview' | 'history'
+
+/** Laid out as a machine's page: its header, its tiles, then Overview and History. */
 function CdnView({cdn}: {cdn: Cdn}) {
     const [open, setOpen] = useState<Open>(null)
     const [shown, setShown] = useState<Cdn>(cdn)
+    const [tab, setTab] = useState<Tab>('overview')
     const machines = useQuery(machinesQuery).data ?? []
     const only = !!machines.find((m) => m.name === cdn.of)?.relay?.cdn_only
-    const name = cdnLabel(cdn)
-    const setup = cdn.state === 'planned' || cdn.state === 'trial'
     const s = stateOf(cdn)
     const sep = <span className='k-sep'>·</span>
     const close = () => setOpen(null)
+    // Who reads it: the canaries watching its machine, and any that read it before.
+    const watchers = [
+        ...new Set([
+            ...machines.filter((m) => m.watches?.includes(cdn.of)).map((m) => m.name),
+            ...(cdn.seen ?? []).map((x) => x.canary),
+        ]),
+    ].sort()
+    const tabs = [
+        {value: 'overview' as const, label: p.tabs.overview},
+        {value: 'history' as const, label: p.tabs.history},
+    ]
     return (
         <div>
             <PageHeader
                 icon={Cloud}
                 title={
                     <>
-                        {name} <Tag>{t.kinds[cdn.kind]}</Tag>
+                        {cdnLabel(cdn)} <Tag>{t.kinds[cdn.kind]}</Tag>
                         {cdn.paused && <Tag tone='warn'>{t.paused}</Tag>}
                         {!cdn.live && <Tag tone='draft'>{t.draft}</Tag>}
                     </>
                 }
                 status={
-                    <>
-                        {p.inFront} <MachineLink name={cdn.of} />
-                        {only && (
+                    <StatusLine
+                        head={
                             <>
+                                {p.inFront} <MachineLink name={cdn.of} />
+                                {only && (
+                                    <>
+                                        {sep}
+                                        <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
+                                    </>
+                                )}
                                 {sep}
-                                <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
+                                <CdnState cdn={cdn} />
+                                {cdn.through != null && s.tone !== 'muted' && <> {p.over}</>}
                             </>
-                        )}
-                        {sep}
-                        <CdnState cdn={cdn} />
-                        {cdn.through != null && s.tone !== 'muted' && (
-                            <>
-                                {' '}
-                                <span>{p.over}</span>
-                            </>
-                        )}
-                    </>
+                        }
+                        wrong={(cdn.warnings ?? []).map((line) => ({tone: 'warn', line}))}
+                    />
                 }
                 actions={
                     <Actions
@@ -117,32 +140,40 @@ function CdnView({cdn}: {cdn: Cdn}) {
                     />
                 }
             />
-            {setup ? (
-                <Setup
-                    cdn={cdn}
-                    onChecklist={() => setOpen('checklist')}
-                />
-            ) : (
-                <Tiles cdn={cdn} />
-            )}
-            {!!cdn.warnings?.length && (
-                <div
-                    className='k-callout mt-4'
-                    role='status'
-                >
-                    <TriangleAlert className='k-icon' />
-                    <span className='flex flex-col gap-1'>
-                        {cdn.warnings.map((w) => (
-                            <span key={w}>{w}</span>
-                        ))}
-                    </span>
-                </div>
-            )}
-            <div className='mp-cols mp-cols--even mt-6'>
-                <Hosts cdn={cdn} />
-                <AsRead cdn={cdn} />
+            <Tiles cdn={cdn} />
+            <Tabs
+                aria-label={p.label}
+                className='mp-tabs'
+                value={tab}
+                onChange={setTab}
+                tabs={tabs}
+            />
+            <div
+                role='tabpanel'
+                aria-label={tabs.find((x) => x.value === tab)?.label}
+                className='mp-body'
+            >
+                {tab === 'overview' && (
+                    <div className='mp-stack'>
+                        {(cdn.state === 'planned' || cdn.state === 'trial') && (
+                            <Setup
+                                cdn={cdn}
+                                onChecklist={() => setOpen('checklist')}
+                            />
+                        )}
+                        <div className='mp-cols mp-cols--even'>
+                            <Hosts cdn={cdn} />
+                            <AsRead cdn={cdn} />
+                        </div>
+                    </div>
+                )}
+                {tab === 'history' && (
+                    <CdnHistory
+                        cdn={cdn}
+                        watchers={watchers}
+                    />
+                )}
             </div>
-            <CdnHistory cdn={cdn} />
             {open === 'settings' && (
                 <CdnSettingsDialog
                     cdn={cdn}
@@ -261,7 +292,7 @@ function Tiles({cdn}: {cdn: Cdn}) {
                 trend={
                     hist && (
                         <Sparkline
-                            values={throughSteps(hist)}
+                            values={throughSteps(halves(hist, 'day').current)}
                             tone={bad ? 'bad' : undefined}
                             threshold={cdn.line}
                         />
@@ -424,67 +455,80 @@ function AsRead({cdn}: {cdn: Cdn}) {
     )
 }
 
-/** One line per host over the range, as every canary or one read it; its line dashed. */
-function CdnHistory({cdn}: {cdn: Cdn}) {
+/**
+ * As a machine's History tab: the range and whose readings, then a card per host read in it, its share through, its
+ * change and its trend; a card opens every host's chart. Canaries read a host up or down, no latency.
+ */
+function CdnHistory({cdn, watchers}: {cdn: Cdn; watchers: string[]}) {
     const [span, setSpan] = useState<Span>('day')
     const [canary, setCanary] = useState('')
-    const machines = useQuery(machinesQuery).data ?? []
-    const watchers = [
-        ...new Set([
-            ...machines.filter((m) => m.watches?.includes(cdn.of)).map((m) => m.name),
-            ...(cdn.seen ?? []).map((s) => s.canary),
-        ]),
-    ].sort()
-    const all = p.allCanaries
+    const [open, setOpen] = useState<string | null>(null)
     const q = useQuery(cdnHistoryQuery(cdn.id, span, canary || undefined))
-    const view = q.data && coarser(q.data, SHARE_STEP[span])
-    const c = view && chart(view, ['cdn'])
+    const parts = q.data && halves(q.data, span)
+    const trend = parts && coarser(parts.current, SHARE_STEP[span])
+    const items =
+        parts && trend
+            ? cdn.hosts.flatMap(({host}): Item[] => {
+                  const series = `cdn/${host.toLowerCase()}`
+                  const points = parts.current.series[series]
+                  if (!points) return []
+                  const share = shareOf(points)
+                  return [
+                      {
+                          family: 'cdn',
+                          id: `cdn:${host.toLowerCase()}`,
+                          title: host,
+                          value: share,
+                          unit: h.units.through,
+                          delta: change(share, shareOf(parts.previous.series[series] ?? [])),
+                          deltaUnit: '',
+                          series: throughSteps(trend, [series]),
+                          foot: h.cdnFoot,
+                          readings: readingsIn(parts.current, series),
+                          tone: share != null && share < cdn.line ? 'bad' : undefined,
+                      },
+                  ]
+              })
+            : null
     return (
-        <section
-            className='k-card mt-4'
-            aria-label={p.history}
-        >
-            <div className='k-card__head'>
-                <h2 className='k-section-title'>{p.history}</h2>
-                <div className='k-section__actions cd-tools'>
-                    <SegmentedControl
-                        aria-label={h.range}
-                        value={span}
-                        onChange={setSpan}
-                        options={(['day', 'week', 'month'] as const).map((s) => ({value: s, label: h.spans[s]}))}
-                    />
-                    {watchers.length > 1 && (
-                        <Picker
-                            aria-label={h.canary}
-                            icon={Eye}
-                            value={canary || all}
-                            onChange={(v) => setCanary(v === all ? '' : v)}
-                            options={[{value: all}, ...watchers.map((w) => ({value: w}))]}
-                        />
-                    )}
-                </div>
+        <div>
+            <div className='mp-toolbar'>
+                <Toolbar
+                    span={span}
+                    onSpan={setSpan}
+                    canary={canary}
+                    all={p.allCanaries}
+                    watchers={watchers}
+                    onCanary={setCanary}
+                />
             </div>
-            <div className='k-card__body'>
-                {c && c.lines.length ? (
-                    <Plot
-                        chart={c}
-                        history={view}
-                        family='path'
-                        show='up'
-                        span={span}
-                        format={(v) => fig(v, '%')}
-                        title={p.historyTitle}
-                        slow={cdn.line}
-                        cdnThrough={cdn.line}
-                        rename={null}
-                        renamedTo=''
-                        lineName={(line) => line.replace(/^cdn:/, '')}
-                    />
-                ) : (
-                    <p className='k-quiet'>{q.isPending ? '' : h.none}</p>
-                )}
-            </div>
-        </section>
+            <Sections
+                q={q}
+                span={span}
+                sections={[
+                    {
+                        key: 'hosts',
+                        title: p.hosts,
+                        meta: watchers.length ? p.hostsBy(canary) : undefined,
+                        items,
+                        empty: watchers.length ? h.none : h.unwatched,
+                    },
+                ]}
+                onOpen={(c) => setOpen(c.id)}
+            />
+            {open && (
+                <MetricDetailDialog
+                    cdn={cdn}
+                    watchers={watchers}
+                    family='cdn'
+                    id={open}
+                    span={span}
+                    stat='p50'
+                    canary={canary}
+                    onClose={() => setOpen(null)}
+                />
+            )}
+        </div>
     )
 }
 
@@ -508,7 +552,12 @@ function PauseDialog({cdn, open, onOpenChange}: {cdn: Cdn; open: boolean; onOpen
             description={cdn.paused ? t.resumeText(who) : t.pauseText(who)}
             confirm={cdn.paused ? t.resumeConfirm : t.pauseConfirm}
             icon={cdn.paused ? Play : CloudOff}
-            note={en.machine.toDraft}
+            note={
+                <>
+                    <Info className='k-icon k-icon--sm' />
+                    {en.machine.toDraft}
+                </>
+            }
             onConfirm={() => go.mutate()}
         />
     )

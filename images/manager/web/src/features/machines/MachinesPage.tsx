@@ -1,6 +1,6 @@
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
-import {ChevronRight, CircleArrowUp, LoaderCircle, Search, Server} from 'lucide-react'
+import {ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -8,6 +8,7 @@ import {en} from '@/shared/i18n/en'
 import {Card} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {EmptyState} from '@/shared/ui/EmptyState'
+import {NoMatch, SearchField} from '@/shared/ui/Filters'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {MultiPicker} from '@/shared/ui/Picker'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
@@ -312,17 +313,11 @@ function MachinesList({rows}: {rows: Row[]}) {
                             options={groups.map((g) => ({value: g}))}
                         />
                     )}
-                    <div className='k-input-icon w-50'>
-                        <Search className='k-icon' />
-                        <input
-                            className='k-input'
-                            type='search'
-                            aria-label={t.search}
-                            placeholder={t.search}
-                            value={search.q ?? ''}
-                            onChange={(e) => set({q: e.target.value || undefined})}
-                        />
-                    </div>
+                    <SearchField
+                        label={t.search}
+                        value={search.q}
+                        onChange={(q) => set({q})}
+                    />
                 </div>
             </div>
             <Card className='overflow-x-auto'>
@@ -377,17 +372,10 @@ function MachinesList({rows}: {rows: Row[]}) {
                         </tbody>
                     </table>
                 ) : (
-                    <EmptyState title={t.noMatch}>
-                        <button
-                            type='button'
-                            className='k-btn k-btn--link'
-                            onClick={() =>
-                                set({q: undefined, group: undefined, attention: undefined, update: undefined})
-                            }
-                        >
-                            {t.clear}
-                        </button>
-                    </EmptyState>
+                    <NoMatch
+                        title={t.noMatch}
+                        onClear={() => set({q: undefined, group: undefined, attention: undefined, update: undefined})}
+                    />
                 )}
             </Card>
             {updating?.offer && (

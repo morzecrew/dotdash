@@ -24,14 +24,17 @@ export const unclaimedQuery = queryOptions({
     queryFn: () => unwrap(api.GET('/api/cdns/unclaimed')),
 })
 
-/** Its hosts' readings over the span, every canary's or one's, by the share chart's step: `cdn/<host>`, 1 through and 0 not. */
+/**
+ * Its hosts' readings over the span and the one before it, as a machine's history (historyQuery), every canary's or
+ * one's, by the share chart's step: `cdn/<host>`, 1 through and 0 not.
+ */
 export const cdnHistoryQuery = (id: string, span: Span, canary?: string) =>
     queryOptions({
         queryKey: ['cdn-history', id, span, canary ?? null],
         queryFn: () =>
             unwrap(
                 api.GET('/api/cdns/{i}/history', {
-                    params: {path: {i: id}, query: {span: SPANS[span], step: SHARE_STEP[span], canary}},
+                    params: {path: {i: id}, query: {span: 2 * SPANS[span], step: SHARE_STEP[span], canary}},
                 }),
             ),
         placeholderData: keepPreviousData,

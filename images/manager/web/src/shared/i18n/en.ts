@@ -1899,12 +1899,12 @@ export const en = {
             pools: 'Pools',
         },
         tips: {
-            name: 'Where it is set, devices’ link titles show it. Unnamed, its links say “cdn n”, and the manager shows its domain.',
             through: (line: number) =>
                 `The share of the canaries’ readings that got through, over its hosts and the last 24 h. It reads red under its line, ${line} % unless it has its own.`,
-            reading: 'The newest reading of each canary that watches it.',
             pools: 'Only its pools’ devices get it; with none, every device does.',
         },
+        search: 'Filter by name or host',
+        noMatch: 'No CDN matches these filters.',
         cdnOnly: 'CDN only',
         cdnOnlyTip: 'Devices reach it through its CDNs alone: its own address is in no link.',
         hostsCount: (n: number) => (n === 1 ? '1 host' : `${n} hosts`),
@@ -1937,6 +1937,8 @@ export const en = {
         emptyHosts: 'Hosts your relays already report show up here, ready to be named.',
         emptyNoSite: 'A CDN needs a relay or server with a site of its own.',
         page: {
+            label: 'CDN',
+            tabs: {overview: 'Overview', history: 'History'},
             inFront: 'in front of',
             over: 'over 24 h',
             tiles: {
@@ -1965,7 +1967,8 @@ export const en = {
             asReadMeta: 'each canary’s newest reading',
             noReading: 'No canary has read it yet.',
             through: 'through',
-            history: 'History',
+            hostsBy: (canary: string) =>
+                canary ? `through, as ${canary} reads them` : 'through, as every canary reads them',
             historyTitle: 'Through each host',
             allCanaries: 'Every canary',
             setup: 'Setup',
@@ -1981,7 +1984,6 @@ export const en = {
                 readLine: 'then devices get its links',
             },
             checklist: 'Setup checklist',
-            warnings: 'To look at',
         },
         settings: 'Settings',
         actions: 'Actions',

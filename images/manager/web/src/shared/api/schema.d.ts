@@ -1834,6 +1834,11 @@ export interface components {
              */
             seen?: components["schemas"]["CdnSeen"][];
             /**
+             * Attention
+             * @default false
+             */
+            attention?: boolean;
+            /**
              * Warnings
              * @default []
              */

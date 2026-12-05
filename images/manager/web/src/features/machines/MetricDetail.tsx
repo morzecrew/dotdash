@@ -3,6 +3,8 @@ import {useQuery} from '@tanstack/react-query'
 import {Clock} from 'lucide-react'
 import {useId, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react'
 
+import {cdnHistoryQuery, type Cdn} from '@/features/cdns/api'
+import {cdnLabel} from '@/features/cdns/model'
 import {useCdnName} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {useCdnThrough, useSlow} from '@/shared/slow'
@@ -38,8 +40,8 @@ import {Control, renameIn, Toolbar} from './History'
 const t = en.machines.history
 const d = en.machines.detail
 
-/** What a card shows, and its dialog: a family of series. */
-export type Family = 'path' | 'upstream' | 'leg' | 'target' | 'devices' | 'connected' | 'traffic'
+/** What a card shows, and its dialog: a family of series; `cdn`, a CDN's own hosts on its page. */
+export type Family = 'path' | 'upstream' | 'leg' | 'target' | 'devices' | 'connected' | 'traffic' | 'cdn'
 type Show = 'ms' | 'up'
 
 /** Categorical slots that never read as status: blue, violet, pink, light grey, then lighter of each. */
@@ -117,22 +119,25 @@ export const fig = (v: number | null, unit?: string): ReactNode =>
         </>
     )
 
+/** Whose history a dialog charts: a machine's; or a CDN's hosts, with the canaries that read them. */
+type Of =
+    {machine: Machine; cdn?: undefined; watchers?: undefined} | {cdn: Cdn; watchers: string[]; machine?: undefined}
+
 /**
  * What a MetricCard opens: its family's chart, large. Range, what it shows (latency or share through) and the stat;
  * series toggles by name (shift-click shows one alone); a crosshair with every series shown at that step, moved by
  * pointer or arrow keys; and each series' figures under it. One series shown, the area under it fades; several,
- * lines alone.
+ * lines alone. A CDN's: its hosts by name, every canary's readings or one's, its line dashed.
  */
 export function MetricDetailDialog({
-    machine: m,
     family,
     id,
     span: initialSpan,
     stat: initialStat,
     canary: initialCanary,
     onClose,
-}: {
-    machine: Machine
+    ...of
+}: Of & {
     family: Family
     id: string
     span: Span
@@ -146,13 +151,16 @@ export function MetricDetailDialog({
     const latencyFamily = family === 'path' || family === 'upstream' || family === 'leg' || family === 'target'
     const [show, setShow] = useState<Show>(latencyFamily && !id.startsWith('cdn:') ? 'ms' : 'up')
     const [picked, setPicked] = useState<Set<string> | null>(null)
-    const watchers = m.kind === 'canary' ? [] : (m.watched_by ?? [])
+    const {cdn} = of
+    const own = of.machine?.kind === 'canary'
+    const subject = of.machine ? of.machine.name : cdnLabel(of.cdn)
+    const watchers = of.machine ? (own ? [] : (of.machine.watched_by ?? [])) : of.watchers
     const slowOf = useSlow()
     const cdnThrough = useCdnThrough()
     // The latency's slow line, as its card's: a path's is its canary's own for this machine, a target's this canary's
     // own for it; an upstream's or a leg's, the default.
-    const slow = family === 'path' ? slowOf(canary, m.name) : family === 'target' ? slowOf(m.name, id) : slowOf()
-    const q = useQuery(historyQuery(m.name, span, canary))
+    const slow = family === 'path' ? slowOf(canary, subject) : family === 'target' ? slowOf(subject, id) : slowOf()
+    const q = useQuery(cdn ? cdnHistoryQuery(cdn.id, span, canary || undefined) : historyQuery(subject, span, canary))
     const parts = q.data && halves(q.data, span)
     const view = parts && build(parts.current, parts.previous, family, id, show, stat, span)
     const lines = view?.chart.lines ?? []
@@ -168,13 +176,15 @@ export function MetricDetailDialog({
     }
     const counts = family === 'devices' || family === 'connected' || family === 'traffic'
     const title =
-        family === 'target'
-            ? id.replace('@', ' · ')
-            : counts
-              ? d.titles[family]
-              : t.charts[show][family === 'path' || family === 'upstream' || family === 'leg' ? family : 'path']
-    const by = canary && m.kind !== 'canary' ? d.asReadBy(m.name, canary) : m.name
-    const name = useLineName()
+        family === 'cdn'
+            ? en.cdns.page.historyTitle
+            : family === 'target'
+              ? id.replace('@', ' · ')
+              : counts
+                ? d.titles[family]
+                : t.charts[show][family === 'path' || family === 'upstream' || family === 'leg' ? family : 'path']
+    const by = canary && !own ? d.asReadBy(subject, canary) : subject
+    const name = useLineName(!!cdn)
     const opened = name(id)
     return (
         <DialogFrame
@@ -211,6 +221,7 @@ export function MetricDetailDialog({
                     stat={latencyFamily && show === 'ms' ? stat : undefined}
                     onStat={setStat}
                     canary={canary}
+                    all={cdn && en.cdns.page.allCanaries}
                     watchers={watchers}
                     onCanary={setCanary}
                 >
@@ -282,19 +293,21 @@ export function MetricDetailDialog({
                         span={span}
                         format={view.format}
                         title={title}
-                        slow={latencyFamily && show === 'ms' ? slow : undefined}
-                        cdnThrough={cdnThrough}
+                        slow={latencyFamily && show === 'ms' ? slow : cdn?.line}
+                        cdnThrough={cdn?.line ?? cdnThrough}
                         rename={renameIn(
                             q.data,
                             view.chart.start,
                             view.chart.start + view.chart.times.length * view.chart.step,
                         )}
-                        renamedTo={m.name}
+                        renamedTo={subject}
+                        lineName={name}
                     />
                     <Stats
                         lines={visible}
                         rows={view.rows}
                         span={span}
+                        name={name}
                     />
                 </>
             )}
@@ -302,10 +315,11 @@ export function MetricDetailDialog({
     )
 }
 
-/** A line's name as its chip and readout say it: a CDN's by the name its relay gives it. */
-function useLineName() {
+/** A line's name as its chip and readout say it: a CDN's by the name its relay gives it, or on its page by host. */
+function useLineName(hosts = false) {
     const cdn = useCdnName()
-    return (id: string) => (id.startsWith('cdn:') ? t.cdnTitle(cdn(id.slice(4))) : id.split('/').join(' · '))
+    return (id: string) =>
+        id.startsWith('cdn:') ? (hosts ? id.slice(4) : t.cdnTitle(cdn(id.slice(4)))) : id.split('/').join(' · ')
 }
 
 type Row = {label: string; cell: (line: Line) => ReactNode}
@@ -420,9 +434,8 @@ const delta = (v: number | null, unit: string) =>
         <span className='k-delta'>{formatDelta(v, unit)}</span>
     )
 
-/** Each series' figures over the range. */
-function Stats({lines, rows, span}: {lines: Line[]; rows: Row[]; span: Span}) {
-    const name = useLineName()
+/** Each series' figures over the range; a CDN's named apart from its host, the host after it. */
+function Stats({lines, rows, span, name}: {lines: Line[]; rows: Row[]; span: Span; name: (id: string) => string}) {
     return (
         <table className='k-matrix md-stats'>
             <thead>
@@ -456,7 +469,9 @@ function Stats({lines, rows, span}: {lines: Line[]; rows: Row[]; span: Span}) {
                                     style={{background: colour(l.slot)}}
                                 />
                                 {name(l.id)}
-                                {l.id.startsWith('cdn:') && <span className='k-mono k-dim ml-2'>{l.id.slice(4)}</span>}
+                                {l.id.startsWith('cdn:') && name(l.id) !== l.id.slice(4) && (
+                                    <span className='k-mono k-dim ml-2'>{l.id.slice(4)}</span>
+                                )}
                             </span>
                         </th>
                         {rows.map((r) => (

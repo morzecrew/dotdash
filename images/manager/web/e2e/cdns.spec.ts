@@ -5,6 +5,28 @@ import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
 // The seed with CDNs (seeded.py cdns): edge-a in front of r1, gw at r2's door that c1 finds stalled, an unnamed one
 // in front of a1, and a host r1 reports that no CDN holds.
 const SPARE = 'q9.cdn.example.net'
+const HOSTS = ['q0.edge.example.net', 'q1.edge.example.net']
+
+/** Two days of hourly readings of edge-a's hosts, as c1 read them: q1 through 3 hours in 4. */
+async function history(page: Page) {
+    const hour = 3600
+    const end = Math.floor(Date.now() / 1000 / hour) * hour
+    const points = (up: (i: number) => number) =>
+        Array.from({length: 48}, (_, i) => {
+            const mean = up(i)
+            return {at: end - (47 - i) * hour, n: 1, mean, p50: mean, p90: mean, max: mean}
+        })
+    await page.route('**/api/cdns/*/history?*', (route) =>
+        route.fulfill({
+            json: {
+                start: end - 47 * hour,
+                end,
+                step: hour,
+                series: {[`cdn/${HOSTS[0]}`]: points(() => 1), [`cdn/${HOSTS[1]}`]: points((i) => (i % 4 ? 1 : 0))},
+            },
+        }),
+    )
+}
 
 async function seeded(page: Page, run: (service: Service) => Promise<void>) {
     const service = new Service(true, 'cdns')
@@ -32,6 +54,24 @@ test('the CDNs page lists each CDN, failing first, and makes a reported host one
         await expect(rows.first()).toContainText('gw')
         await expect(rows.first()).toContainText('download stalled at c1')
         await expect(rows.filter({hasText: 'edge-a'})).toContainText('1 of 1 canary')
+
+        // The Machines page's toolbar: a filter by name or any host, and Needs you, both in the URL.
+        const filter = page.getByRole('searchbox', {name: 'Filter by name or host'})
+        await filter.fill('gw7.gateway')
+        await expect(rows).toHaveCount(1)
+        await expect(rows.first()).toContainText('gw')
+        await expect(page).toHaveURL(/q=gw7\.gateway/)
+        await filter.fill('nothing-here')
+        await expect(page.getByText('No CDN matches these filters.')).toBeVisible()
+        await page.getByRole('button', {name: 'Clear filters'}).click()
+        await expect(rows).toHaveCount(3)
+        // gw, stalled at c1, and the one in front of a1, which no canary watches; edge-a gets through.
+        await page.getByRole('button', {name: /Needs you/}).click()
+        await expect(page).toHaveURL(/attention=true/)
+        await expect(rows).toHaveCount(2)
+        await expect(rows.filter({hasText: 'edge-a'})).toHaveCount(0)
+        await page.getByRole('button', {name: 'Any state'}).click()
+        await expect(rows).toHaveCount(3)
 
         const spare = page.getByRole('region', {name: 'Not in a CDN yet'})
         await expect(spare).toContainText(SPARE)
@@ -63,6 +103,7 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
         await expect(page).toHaveURL(/\/cdns\/cdn_0000e00a$/)
 
         await expect(page.getByRole('heading', {name: /edge-a/})).toBeVisible()
+        await expect(page.getByRole('tab', {name: 'Overview'})).toHaveAttribute('aria-selected', 'true')
         const hosts = page.getByRole('region', {name: 'Hosts'})
         await expect(hosts).toContainText('q0.edge.example.net')
         await expect(hosts).toContainText('q1.edge.example.net')
@@ -83,6 +124,28 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
             .click()
         await expect(page.getByText('edge-a goes back on devices’ links at Publish')).toBeVisible()
         await expect(page.getByText('Paused', {exact: true})).toHaveCount(0)
+    })
+})
+
+test('a CDN’s History tab has a card per host, and a card opens the chart viewer with every host', async ({page}) => {
+    await seeded(page, async (service) => {
+        await history(page)
+        await page.goto(`${service.url}/cdns/cdn_0000e00a`)
+        await page.getByRole('tab', {name: 'History'}).click()
+        const section = page.getByRole('region', {name: 'Hosts'})
+        await expect(section).toContainText('through, as every canary reads them')
+        await expect(section.getByRole('button', {name: new RegExp(`^${HOSTS[0]}`)})).toContainText('100')
+        const card = section.getByRole('button', {name: new RegExp(`^${HOSTS[1]}`)})
+        await expect(card).toContainText('75')
+        await card.click()
+
+        const detail = page.getByRole('dialog', {name: 'Through each host'})
+        await expect(detail).toContainText(`edge-a · opened from ${HOSTS[1]}`)
+        await expect(detail.getByRole('button', {name: '30 d'})).toBeVisible()
+        await expect(detail.getByRole('rowheader', {name: HOSTS[0], exact: true})).toBeVisible()
+        await expect(detail.getByRole('rowheader', {name: HOSTS[1], exact: true})).toBeVisible()
+        await detail.getByRole('button', {name: 'Close'}).last().click()
+        await expect(detail).toHaveCount(0)
     })
 })
 
