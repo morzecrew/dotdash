@@ -5115,7 +5115,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
-<p>A CDN in front of a relay goes by a name everywhere the manager lists it, its host in the tooltip and the chart's table: name each in the relay's Settings › Links. One without a name goes by its domain. The name is the manager's own and never goes out to machines.</p>
+<p>CDNs are the manager's own, each in front of a relay or a server, with a kind, its hosts and a name shown wherever its host was: pause one, move it, or put it whole in a pool. A host new to its relay stays off devices' links until a canary reads it through. Each CDN has a state, a checklist, and a check in Checks.</p>
 </li>
 <li>
 <p>The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.</p>
@@ -5132,6 +5132,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p>Your CDN names now reach devices' links: servers of 0.28 title the links through a CDN by its name. Upgrading turns each relay's CDN names and each server's CDN hosts into CDNs, so rename any name that says too much before you publish to a 0.28 server.</p>
+</li>
 <li>
 <p>Update to … on a machine names the release in its document when it can take one, so Publish installs it within a sync with no command to run. A release that needs you first, or a machine that takes no named release, still gets a ticket, and the dialog says which and why.</p>
 </li>
