@@ -371,7 +371,7 @@ def test_a_canarys_relay_line_carries_its_hysteria2_password_and_its_cdns(net, s
     docs, waiting = render(net, st, {**facts, "r1": r1})
     assert " door=o.example.org cdnpath=y" in docs["c1"]["secrets"]["targets"].splitlines()[0]
     assert [w for w in waiting if w.startswith("c1:")] == [
-        "c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org/e/t/s): it doesn't carry their settings"]
+        "c1: checks none of r1's CDNs with a cdn_extra in the roster (alt.example.org): it doesn't carry their settings"]
 
 
 def test_a_canary_from_before_targets_gets_no_document_and_is_told_to_update(net, st, facts):

@@ -135,6 +135,9 @@ cheap to replace, rather than this server and its upstream.
    (`sudo morzer secret edit relays`). Devices get a
    `r1 · cdn` link and an outbound, shaped as
    above, and [pools](devices.md#pools) take the relay's CDN names as members.
+   With the [manager](../manager.md#cdns), its next round does this; add the
+   CDN there too, so it names it, pauses it and puts it in pools, and a host
+   the relay doesn't list yet goes out from the manager alone.
 
 A CDN reads every request it passes on, and keeps logs. Through a relay too, the
 links go by a path of the CDNs' own, so the CDN never learns the path devices

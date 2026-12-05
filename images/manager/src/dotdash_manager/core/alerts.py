@@ -5,10 +5,12 @@ its next, so one flapping back meanwhile is never sent.
 
 Telegram's servers read every message: a line names a roster machine, its
 kind, a path's kind and a verdict word, never an address, a domain, a key, an
-id or anything else the facts carry. A CDN in front of a relay is "a CDN",
-and a path by any name but PATHS "a path". Pure."""
+id or anything else the facts carry. A CDN in front of a relay is by the
+name the operator gave it (roster.Cdn), else "a CDN", and a path by any name
+but PATHS "a path". Pure."""
 
 from . import status
+from .cdns import held
 from .health import BURN_AFTER, CERT_DAYS, readings
 from .roster import Network
 
@@ -90,10 +92,12 @@ def mark(alerted: dict[str, list], sent: list[tuple], names: set[str], at: int) 
         del alerted[k]
 
 
-def said(aspect: str, was: str | None, now: str | None) -> str:
+def said(aspect: str, was: str | None, now: str | None, cdns: dict[str, str] | None = None) -> str:
+    """cdns: each named CDN's name, by its hosts lowercased."""
     what, _, path = aspect.partition(":")
     if what == "path":
-        name = path if path in PATHS else "a CDN" if path.startswith("cdn:") else "a path"
+        cdn = path.startswith("cdn:") and (cdns or {}).get(path[4:].lower())
+        name = path if path in PATHS else f"CDN {cdn}" if cdn else "a CDN" if path.startswith("cdn:") else "a path"
         return f"{name} {'off' if now else 'on'}"
     if what == "stands":
         return f"stands in for {now}" if now else "waits again"
@@ -110,8 +114,8 @@ def said(aspect: str, was: str | None, now: str | None) -> str:
 
 def lines(net: Network, changes: list[tuple]) -> list[str]:
     """One line per change, "<kind> <machine>: <word>", LINES at most."""
-    out = []
+    out, named = [], {h: c.name for h, (_, c) in held(net).items() if c.name}
     for key, was, now in changes:
         name, aspect = key.split(" ", 1)
-        out.append(f"{net.find(name).kind} {name}: {said(aspect, was, now)}")
+        out.append(f"{net.find(name).kind} {name}: {said(aspect, was, now, named)}")
     return out[:LINES] + [f"and {len(out) - LINES} more: see the manager"] * (len(out) > LINES)

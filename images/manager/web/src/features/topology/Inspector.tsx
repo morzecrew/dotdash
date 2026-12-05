@@ -334,12 +334,14 @@ function describe(ctx: Ctx): View {
                             {r.entry_host && <Code value={r.entry_host} />}
                             {!!r.entries?.length && (
                                 <span className='k-t-meta'>
-                                    {entryTags(r.entries, cdnNamer(machines.values())).map(({label, host}, i) => (
-                                        <span key={label}>
-                                            {i > 0 && ', '}
-                                            {host ? <Tip content={host}>{label}</Tip> : label}
-                                        </span>
-                                    ))}
+                                    {entryTags(r.entries ?? [], r.cdns ?? [], cdnNamer(machines.values())).map(
+                                        ({label, host}, i) => (
+                                            <span key={label}>
+                                                {i > 0 && ', '}
+                                                {host ? <Tip content={host}>{label}</Tip> : label}
+                                            </span>
+                                        ),
+                                    )}
                                 </span>
                             )}
                         </div>

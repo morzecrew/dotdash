@@ -10,6 +10,7 @@ counts neither way."""
 
 import time
 
+from .cdns import advertised, fronts
 from .roster import Network, device
 
 BURN_AFTER = 3
@@ -72,12 +73,6 @@ def leg(f: dict, group: str) -> bool:
 def _watched(f: dict, kind: str) -> tuple[str, str]:
     """The server name and address a canary watching this machine is given."""
     return (f["domain"], f["domain"]) if kind == "server" else (f["site"], f["entry_host"])
-
-
-def fronts(f: dict) -> list[str]:
-    """The CDN names in front of a relay, by its facts: its cdn_hosts, then its
-    door's (origin_host), each without the path a gateway gives."""
-    return [*f.get("cdn_hosts", []), *(o.split("/")[0] for o in f.get("origin_host", "").split(",") if o)]
 
 
 def got(f: dict, target: dict) -> dict:
@@ -150,9 +145,13 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
     the machines' own fleet rows (Morzer.rows), say whether each looks
     blocked or down. A reading from more than AHEAD past now is dropped.
     A relay's record keeps a count per pool beside its own (pools: fails,
-    at), of the canaries speaking for that pool alone (pooled)."""
+    at), of the canaries speaking for that pool alone (pooled), and the CDN
+    hosts its line names that a canary has read through once (cdn_ok),
+    which ends their trial (cdns.trial). Its CDNs as the manager tells of
+    them (cdns.advertised)."""
     rows = rows or {}
     now = time.time() if now is None else now
+    facts = advertised(net, facts)
     targets = [*net.server, *net.relay]
     for gone in set(health) - {t.name for t in targets}:
         del health[gone]
@@ -227,6 +226,11 @@ def judge(net: Network, facts: dict, health: dict, rows: dict | None = None,
         # Per path too, a CDN in front as one: up when any canary got through
         # it this reading.
         ups = {p for f in seen for p, ok in got(f, facts[t.name]).items() if ok}
+        # A CDN host read through once, while its line names it, is out of trial.
+        if t.kind == "relay" and (ok := sorted(x for x in fronts(tf) if f"cdn:{x}" in ups or x in h.get("cdn_ok", []))):
+            h["cdn_ok"] = ok
+        else:
+            h.pop("cdn_ok", None)
         # What the canaries found of the relay's own address, REALITY's
         # included, which says nothing of a cdn-only relay.
         own = [] if only else seen
@@ -304,6 +308,7 @@ def pooled(net: Network, facts: dict, health: dict, burnt: set[str]) -> tuple[di
     devices get burnt for it at once, with no spare to stand in, is likelier
     that network down than every relay lost to it in the same hour: they
     keep them all, as every device does for judge's."""
+    facts = advertised(net, facts)
     held, stands, _ = spares(net, facts, health, burnt)
     out, listed = burnt | held, {m for ms in net.pools.values() for m in ms}
     hidden: dict[str, list[str]] = {}
@@ -349,7 +354,7 @@ def spares(net: Network, facts: dict, health: dict, burnt: set[str],
     pools don't find burnt too, which joins those pools alone. Returns the
     spares held back (kept from devices, as burnt relays are), each standing
     spare's relay, and what to say."""
-    hidden = hidden or {}
+    hidden, facts = hidden or {}, advertised(net, facts)
 
     def warm(name: str) -> bool:
         h = health.get(name, {})

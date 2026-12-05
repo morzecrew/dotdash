@@ -198,7 +198,9 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     t = views.topology(network())
     assert t.groups == ["a", "b"]
     assert t.servers[0].model_dump() == {"name": "a", "group": "a", "facts": True, "domain": "a.example.net", "port": 443,
-                                         "serves": ["reality", "xhttp", "cdn cdn.example.net"], "burnt": False,
+                                         "serves": ["reality", "xhttp"], "burnt": False,
+                                         "cdns": [{"id": "cdn_47441760", "name": None, "kind": "site",
+                                                   "hosts": ["cdn.example.net"], "paused": False}],
                                          "exit": "\U0001F1E9\U0001F1EA 203.0.113.7",
                                          "exit_score": {"risk": 66, "type": "Hosting", "proxy": None, "vpn": True,
                                                         "hosting": None},
@@ -206,7 +208,9 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
                                                        "upstream-b1": {"alive": False, "delay_ms": None}}}
     r1, r2, r3 = t.relays
     assert (r1.entry_host, r1.site, r1.off, r1.via, r1.burnt) == ("203.0.113.5", "r1.example.net", ["reality"], [], False)
-    assert r1.entries == ["reality", "xhttp", "mkcp 8447", "hy2 443", "cdn c.example.net", "origin o.example.net"]
+    assert r1.entries == ["reality", "xhttp", "mkcp 8447", "hy2 443"]
+    assert [(c.id, c.kind, c.hosts) for c in r1.cdns] == [(None, "site", ["c.example.net"]),
+                                                         (None, "door", ["o.example.net"])], "unclaimed, as reported"
     assert [x.model_dump() for x in r1.links] == [
         {"group": "a", "state": "live", "servers": {"a.example.net": True, "a2.example.net": False},
          "ms": {"a.example.net": 41}, "devices": 3, "list_age": 42},
@@ -238,11 +242,13 @@ def test_each_group_a_relay_serves_has_a_state_of_its_own():
     assert said(views.links(narrowed, narrowed.find("r1"), f)) == [("b", "refused", {"b.example.net": True})]
 
 
-def test_a_pool_takes_the_hosts_the_facts_name_and_the_servers_cdn_hosts():
-    hosts = [(h.host, h.kind, h.of, h.groups) for h in views.pool_hosts(network())]
-    assert hosts == [("203.0.113.5", "relay", "r1", ["a", "b"]), ("c.example.net", "cdn", "r1", ["a", "b"]),
-                     ("o.example.net", "cdn", "r1", ["a", "b"]), ("cdn.example.net", "cdn", "a", ["a"])], \
-        "r2 and r3 have no facts, so no host; an origin's path is left off"
+def test_a_pool_takes_the_hosts_the_facts_name_and_the_cdns():
+    hosts = [(h.host, h.kind, h.of, h.groups, h.hosts) for h in views.pool_hosts(network())]
+    assert hosts == [("203.0.113.5", "relay", "r1", ["a", "b"], ["203.0.113.5"]),
+                     ("c.example.net", "cdn", "r1", ["a", "b"], ["c.example.net"]),
+                     ("o.example.net", "cdn", "r1", ["a", "b"], ["o.example.net"]),
+                     ("cdn_47441760", "cdn", "a", ["a"], ["cdn.example.net"])], \
+        "r2 and r3 have no facts, so no host; an origin's path is left off; a CDN by its id"
 
 
 def test_a_relay_burnt_for_a_pool_says_which_and_its_spare_where_it_stands_in():

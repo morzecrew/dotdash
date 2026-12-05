@@ -253,7 +253,7 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert r.status_code == 201 and "own-a1" not in r.text
         m = r.json()
         assert (m["settings"], m["own_credentials"], m["joined"], m["live"]) == (
-            {"kind": "server", "provider": None, "address_since": None, "release": None, "group": "g", "cdn_hosts": []}, True, False, False)
+            {"kind": "server", "provider": None, "address_since": None, "release": None, "group": "g"}, True, False, False)
         assert c.post("/api/machines", json={"name": "a1", "settings": {"kind": "relay"}}).headers["x-error-code"] == \
             "manager.taken"
         r = c.post("/api/machines/a1/tickets", json={"action": "release"})
@@ -292,9 +292,9 @@ def test_a_fresh_server_is_added_installed_edited_and_released(tmp_path):
         assert c.get(f"/api/tickets/{ticket['ref']}").json()["state"] == "cancelled"
         assert bare.get(urls(ticket)[0]).status_code == 404, "a cancelled ticket's script is gone"
 
-        r = c.patch("/api/machines/a1", json={"settings": {"kind": "server", "group": "g", "cdn_hosts": ["c.example"]},
+        r = c.patch("/api/machines/a1", json={"settings": {"kind": "server", "group": "g", "provider": "p1"},
                                               "credentials": ""})
-        assert r.json()["settings"]["cdn_hosts"] == ["c.example"] and not r.json()["own_credentials"] and r.json()["joined"]
+        assert r.json()["settings"]["provider"] == "p1" and not r.json()["own_credentials"] and r.json()["joined"]
         r = c.patch("/api/machines/a1", json={"settings": {"kind": "relay"}})
         assert (r.status_code, r.headers["x-error-code"]) == (422, "manager.invalid")
         ticket = c.post("/api/machines/a1/tickets", json={"action": "install"}).json()

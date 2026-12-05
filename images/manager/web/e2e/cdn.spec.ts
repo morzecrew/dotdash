@@ -5,19 +5,27 @@ import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
 const EDGE = 'q0.edge.example.net'
 const GATEWAY = 'gw.example.org'
 
-test('a CDN goes by the name its relay’s settings give it, its host in the tooltip and the detail', async ({page}) => {
+test('a CDN goes by the name the operator gives it, its host in the tooltip and the detail', async ({page}) => {
     const service = new Service(true)
     const refused = cspRefusals(page)
     try {
         await service.start()
         await virtualAuthenticator(page)
         await setUp(page, service)
-        // r1's CDNs, as its facts would name them, and their history as c1 read them: the seed's relays have none.
-        await page.route('**/api/pools/hosts', (route) =>
-            route.fulfill({
-                json: [EDGE, GATEWAY].map((host) => ({host, kind: 'cdn', of: 'r1', groups: ['a'], held: []})),
-            }),
+        // A CDN of r1, named, through the API (its pages come later); the other host no CDN holds keeps its domain.
+        const made = await page.evaluate(
+            async ({url, host}) =>
+                (
+                    await fetch(`${url}/api/cdns`, {
+                        method: 'POST',
+                        headers: {'content-type': 'application/json'},
+                        body: JSON.stringify({name: 'edge', kind: 'site', of: 'r1', hosts: [{host}]}),
+                    })
+                ).status,
+            {url: service.url, host: EDGE},
         )
+        expect(made).toBe(201)
+        // Their history as c1 read them: the seed's relays have none.
         const hour = 3600
         const end = Math.floor(Date.now() / 1000 / hour) * hour
         const up = Array.from({length: 48}, (_, i) => ({
@@ -34,15 +42,6 @@ test('a CDN goes by the name its relay’s settings give it, its host in the too
             }),
         )
         await page.goto(`${service.url}/machines/r1`)
-
-        // Named in r1's settings; the other keeps its domain, the field's placeholder.
-        await page.getByRole('button', {name: 'Settings'}).click()
-        const settings = page.getByRole('dialog', {name: 'Settings · r1'})
-        await settings.getByRole('tab', {name: 'Links'}).click()
-        await expect(settings.getByLabel(GATEWAY)).toHaveAttribute('placeholder', 'example.org')
-        await settings.getByLabel(EDGE).fill('edge')
-        await settings.getByRole('button', {name: 'Save'}).click()
-        await expect(settings).toBeHidden()
 
         await page.getByRole('tab', {name: 'History'}).click()
         const card = page.getByRole('button', {name: /^CDN · edge/})

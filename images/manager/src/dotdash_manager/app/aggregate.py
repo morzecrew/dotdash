@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from .. import Refused
 from ..adapters.morzer import Authority
-from ..core import keys
+from ..core import cdns, keys
 from ..core.roster import Machine, Network, device, devices_by_name, qualify
 from .login import Factors
 
@@ -151,8 +151,12 @@ class Settings(Model):
     slow_lines: dict[str, dict[str, Annotated[int, Field(ge=50, le=5000)]]] = {}
     # The share through, in percent, under which the UI calls a CDN failing:
     # some CDNs get through 80 to 90 % of the time, and that is normal. The
-    # UI's alone, as slow_ms.
+    # UI's alone, as slow_ms. The default for a CDN without a line of its own
+    # in cdn_lines.
     cdn_through: int = Field(80, ge=1, le=100)
+    # A CDN's own line, by its id (roster.Network.cdns), in place of
+    # cdn_through: the UI's alone, as slow_lines.
+    cdn_lines: dict[str, Annotated[int, Field(ge=1, le=100)]] = {}
 
 
 class Dismissal(Model):
@@ -311,7 +315,15 @@ class Aggregate(BaseModel):
         """The aggregate network.sealed held. Through JSON, where strict
         validation takes a date as its ISO string. Each device's traffic of
         the days before 0.23, kept by its bare name, by <name>@<group> (Copy
-        does its id likewise), so the days after it are judged against them."""
+        does its id likewise), so the days after it are judged against them.
+        Each copy's roster from before 0.28 with CDNs (cdns.upgrade), its
+        relays' kinds as the facts kept for them say: here, where the facts
+        are, and on the dict, as a model's before validator would read the
+        rest as Python, where strict takes no date as its ISO string."""
+        facts = {n: k.get("facts") or {} for n, k in data.get("observed", {}).get("facts", {}).items()}
+        for side in ("draft", "live"):
+            if isinstance(roster := data.get(side, {}).get("roster"), dict):
+                cdns.upgrade(roster, facts)
         where = devices_by_name(data.get("live", {}).get("roster", {}).get("group", []))
         days = data.get("observed", {}).get("traffic", {}).get("days", {})
         for d, by in days.items():

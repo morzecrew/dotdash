@@ -1,7 +1,11 @@
 import {useQuery} from '@tanstack/react-query'
 
 import {machinesQuery, type Machine} from '@/features/machines/api'
+import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+
+/** A CDN as a relay's or server's node lists it (app/views.py CdnRef): no id for a host its relay reports alone. */
+export type CdnRef = Schemas['CdnRef']
 
 /** A CDN's name until the operator gives it one: its registrable domain, q0.edge.example.net as example.net. */
 export function cdnDomain(host: string): string {
@@ -11,10 +15,11 @@ export function cdnDomain(host: string): string {
     return labels.slice(-keep).join('.')
 }
 
-/** Each CDN's name, by its host: the one its relay's settings give it, else its domain. UI-only: no machine gets it. */
+/** Each CDN's name, by its host: the one the operator gave the CDN holding it, else its domain. */
 export function cdnNamer(machines: Iterable<Machine>): (host: string) => string {
     const names: Record<string, string> = {}
-    for (const m of machines) if (m.settings?.kind === 'relay') Object.assign(names, m.settings.cdn_names)
+    for (const m of machines)
+        for (const c of m.relay?.cdns ?? m.server?.cdns ?? []) for (const h of c.hosts) if (c.name) names[h] = c.name
     return (host) => names[host] ?? cdnDomain(host)
 }
 
@@ -28,13 +33,16 @@ export const pathLabel = (path: string, cdn: (host: string) => string) =>
 export type EntryTag = {label: string; host?: string}
 
 /**
- * A relay's entries as tags. The service writes its fronts as "cdn <host>,<host>" and "origin <host>,<host>"
- * (app/views.py): those become one tag per CDN, by its name, its host kept for the tooltip. The rest stay as they are.
+ * A relay's or server's entries as tags: its transports as they are, then one tag per CDN host (app/views.py
+ * CdnRef), cdn or origin (a door) by its name, its host kept for the tooltip. A paused CDN's hosts are left out.
  */
-export function entryTags(entries: string[], cdn: (host: string) => string): EntryTag[] {
-    return entries.flatMap((entry) => {
-        const [kind, hosts] = entry.split(' ', 2)
-        if ((kind !== 'cdn' && kind !== 'origin') || !hosts) return [{label: entry}]
-        return hosts.split(',').map((host) => ({label: `${kind} · ${cdn(host)}`, host}))
-    })
+export function entryTags(entries: string[], cdns: CdnRef[], cdn: (host: string) => string): EntryTag[] {
+    return [
+        ...entries.map((label) => ({label})),
+        ...cdns
+            .filter((c) => !c.paused)
+            .flatMap((c) =>
+                c.hosts.map((host) => ({label: `${c.kind === 'door' ? 'origin' : 'cdn'} · ${cdn(host)}`, host})),
+            ),
+    ]
 }

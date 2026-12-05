@@ -30,7 +30,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..adapters.morzer import KEEP
-from ..core import health
+from ..core import cdns, health
 from ..core.render import applied_keys, kept_pools, render, subscription_urls
 from ..core.roster import Machine, Network
 from .aggregate import Aggregate, Copy, Observed, Published
@@ -70,7 +70,9 @@ OWNED = {
     ("parameters", "subscription"): "the network's, as the first server taken over had it",
     ("parameters", "direct"): "the network's, as the first server taken over had it",
     ("parameters", "subscription_refresh"): "the network's, as Settings, Network give it",
-    ("parameters", "cdn_extra"): "the network's, as the first server taken over had it",
+    ("parameters", "cdn_extra"): "the network's, as the first server taken over had it, and the CDNs' extras",
+    ("parameters", "cdn_names"): "the names of the CDNs its devices' links go through, as CDNs gives them",
+    ("parameters", "cdn_hosts"): "its CDNs' hosts, as CDNs gives them",
     ("secrets", "servers"): "a line for each group it serves, from the servers that applied the group's keys",
     ("secrets", "via"): "the relay/1 lines of the relays it goes through, from their facts",
     ("release", "release"): "its release as Machines sets it, else its kind's under Settings, Network, or every "
@@ -141,7 +143,9 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
     """The canaries' verdicts for roster as of the last round: the relays to
     leave out (burnt, and spares held), the paths off, the spares standing in,
     who gets the hello split, the relays hidden from some pools alone (each
-    with its pools), and what to say."""
+    with its pools), and what to say. The paths off take the CDN hosts in
+    trial too (cdns.trial): new to their relay's line, read through by no
+    canary yet."""
     h = copy.deepcopy(o.health)
     burnt, said = health.judge(roster, facts, h, o.rows, o.at)
     hidden, more = health.pooled(roster, facts, h, burnt)
@@ -150,6 +154,8 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
     said += more
     off, more = health.blocked(roster, facts, h, burnt)
     said += more
+    for r, hs in cdns.trial(roster, facts, h).items():
+        off.setdefault(r, set()).update(f"cdn:{x}" for x in hs)
     split, more = health.splits(roster, h, burnt)
     return burnt | held, off, stands, split, hidden, said + more
 
@@ -157,7 +163,8 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
 def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
-                           health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows))
+                           health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows),
+                           takes_cdn_names(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
     # so it gets the parameter unset, which it would read in the secret's place.
@@ -201,6 +208,12 @@ def takes_name(roster: Network, rows: dict) -> set[str]:
     """The relays whose fleet row's release is 0.28 or later, which lets a
     document set its name (render): an older one refuses such a document whole."""
     return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
+
+
+def takes_cdn_names(roster: Network, rows: dict) -> set[str]:
+    """The servers whose fleet row's release is 0.28 or later, which take
+    cdn_names (render): an older one refuses a document naming it whole."""
+    return {s.name for s in roster.server if at_least((rows.get(s.name) or {}).get("version"), (0, 28))}
 
 
 def at_least(version: str | None, want: tuple[int, int]) -> bool:

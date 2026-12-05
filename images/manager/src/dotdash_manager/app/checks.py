@@ -20,6 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from ..core import cdns
 from ..core.health import CERT_DAYS
 from .aggregate import Aggregate, Dismissal, Outcome
 from .views import epoch
@@ -282,6 +283,14 @@ def machines(net: Aggregate) -> list[Check]:
                                     if p) or "No machine refuses the release its document names",
                      machines=deaf, fix="Take each over again, which lets the manager decide" if deaf
                      else "Turn the hold off once the release is fixed" if held else None, at=o.at or None))
+    live = net.live.roster
+    if live.cdns or any(r.cdn_only for r in live.relay):
+        warned = cdns.warnings(live, {n: k.facts for n, k in o.facts.items()})
+        said = [w for ws in warned.values() for w in ws]
+        out.append(Check(key="cdns", area="machines", state="warning" if said else "pass",
+                         title="Each CDN is set up and checked", said="; ".join(said) or "Every CDN is",
+                         machines=sorted({live.cdns[k].of if k in live.cdns else k for k in warned}),
+                         fix="CDNs: its page's checklist" if said else None, at=o.at or None))
     return out
 
 

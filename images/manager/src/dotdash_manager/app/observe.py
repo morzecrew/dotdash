@@ -314,7 +314,8 @@ class Observer:
             # As apply.documents renders the preview: a failing server leads no group here either.
             docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
                                      health.failing(live, o.health, o.rows), hidden=hidden,
-                                     named=apply.takes_name(live, o.rows))
+                                     named=apply.takes_name(live, o.rows),
+                                     cdn_named=apply.takes_cdn_names(live, o.rows))
             docs = apply.changed(o, live, docs) if net.settings.auto_apply else {}
             sent = await self.send(mz, live, o, docs, valid, now, "auto-apply",
                                    reason=deployments.reason(o, live, docs, events, since))

@@ -141,6 +141,10 @@ def test_lines_name_machines_and_verdicts_never_what_facts_carry():
     assert said == ["relay r1: its certificate ran out", "relay r1: a CDN off", "relay r1: a path off",
                     "relay r1: xhttp off", "relay r2: stands in for r1"]
     assert not [s for s in ("example", "203.0.113") if s in "\n".join(said)]
+    # A CDN the operator named goes by its name, never its host.
+    named = loads(ROSTER + '[cdns.cdn_0000000a]\nname = "edge-a"\nkind = "site"\nof = "r1"\n'
+                           'hosts = [{ host = "CDN.example.org" }]\n')
+    assert alerts.lines(named, alerts.due(now, {}, NOW))[1] == "relay r1: CDN edge-a off"
 
 
 def test_a_flapping_item_waits_and_one_back_meanwhile_is_never_sent():

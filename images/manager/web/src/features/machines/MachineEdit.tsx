@@ -19,7 +19,7 @@ import {Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
-import {groupsQuery, poolHostsQuery, poolsQuery} from '@/features/devices/api'
+import {groupsQuery, poolsQuery} from '@/features/devices/api'
 import {CheckChoice, CheckList} from '@/features/devices/Choices'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
@@ -37,21 +37,17 @@ import {blank, changedParts, MachineForm, type Choices, type Kind, type Part} fr
 const m = en.machine
 const f = en.forms
 
-/**
- * What a machine's settings can name: the draft's groups, its relays, what a canary may watch, and its pools; and the
- * CDNs in front of the machine edited (except), by host.
- */
+/** What a machine's settings can name: the draft's groups, its relays but the one edited (except), what a canary may
+ * watch, and its pools. */
 export function useChoices(except?: string): Choices {
     const groups = useQuery(groupsQuery).data ?? []
     const machines = useQuery(machinesQuery).data ?? []
     const pools = useQuery(poolsQuery).data ?? {}
-    const hosts = useQuery({...poolHostsQuery, enabled: !!except}).data ?? []
     return {
         groups: groups.map((g) => g.name),
         relays: machines.filter((x) => x.kind === 'relay' && x.name !== except).map((x) => x.name),
         watchable: machines.filter((x) => x.kind === 'server' || x.kind === 'relay').map((x) => x.name),
         pools: Object.keys(pools),
-        fronts: hosts.filter((h) => h.kind === 'cdn' && h.of === except).map((h) => h.host),
     }
 }
 
