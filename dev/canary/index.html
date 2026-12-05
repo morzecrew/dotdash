@@ -2107,6 +2107,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#on-a-small-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a small machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#on-a-mobile-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2492,6 +2503,11 @@ canary, set <code>targets</code> before updating it by hand, from <code>canary-c
 <code>relay-entry</code>, or the line the manager would give it, since its health check
 fails with none; its <code>dotdash_*</code> settings go with the update. Going back is a
 restore of its pre-update backup, not <code>morzer rollback</code>.</p>
+<h2 id="on-a-small-machine">On a small machine<a class="headerlink" href="#on-a-small-machine" title="Permanent link">&para;</a></h2>
+<p>A VM with 512 MB of memory runs a canary with swap: a 1 GiB swap file, or
+zram. Without swap, 1 GiB is the realistic minimum: Docker, morzer and the
+canary leave 512 MB too little room once <code>doctor</code> or an update runs the
+health check.</p>
 <h2 id="on-a-mobile-line">On a mobile line<a class="headerlink" href="#on-a-mobile-line" title="Permanent link">&para;</a></h2>
 <p>Mobile networks can be restricted where wired lines are not, so a canary on
 a wired line can't see what phones see. Run one on a small machine with a USB
