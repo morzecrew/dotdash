@@ -5193,6 +5193,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the <code>device-traffic</code> profile, and say how to turn it on where it's off.</p>
+</li>
+<li>
 <p>The CDNs page has the Machines page's toolbar: Needs you keeps the CDNs down, off, under their line, or not checked for a reason you can fix, and a filter finds one by its name or any of its hosts. A CDN's name no longer carries a tooltip.</p>
 </li>
 <li>
@@ -5213,6 +5216,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p>Apply's rollout counts its "sent … ago" and each machine's time on by itself while it rolls out, and its spinner turns.</p>
+</li>
+<li>
+<p>Apply's unchanged machines unfold below their line, which stays where it was.</p>
+</li>
 <li>
 <p>Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.</p>
 </li>
