@@ -1,9 +1,11 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {ArrowRight, Eye, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
+import {ArrowRight, Cloud, Eye, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
 import type {ReactNode} from 'react'
 
-import {CERT_WARN} from '@/features/machines/health'
+import {CdnState} from '@/features/cdns/CdnsPage'
+import {lastReading, pct} from '@/features/cdns/model'
+import {agoParts, CERT_WARN} from '@/features/machines/health'
 import type {Schemas} from '@/shared/api/client'
 import {cdnNamer, entryTags, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
@@ -26,16 +28,17 @@ export const ICON: Record<GraphNode['kind'], LucideIcon> = {
     server: Server,
     canary: Eye,
     upstream: Waypoints,
+    cdn: Cloud,
 }
 
-type Tone = 'warn' | 'bad'
+type Tone = 'warn' | 'bad' | 'info'
 /** A figure in the 2×2: a value with its muted unit, coloured only when it is wrong; a muted dash when unknown. */
 type Fig = {label: string; value?: ReactNode; unit?: string; tone?: Tone; tip?: ReactNode}
 type Section = {title?: string; count?: number; body: ReactNode}
 /** The sections drawn: an empty one is left out. */
 const keep = (...xs: (Section | false | null | undefined | '')[]) => xs.filter((x): x is Section => !!x)
 
-type View = {status: {text: string; tone?: Tone}; figs: Fig[]; sections: Section[]; foot?: ReactNode}
+type View = {status: {text: ReactNode; tone?: Tone}; figs: Fig[]; sections: Section[]; foot?: ReactNode}
 
 type Props = {
     node: GraphNode
@@ -273,6 +276,85 @@ function describe(ctx: Ctx): View {
         />
     )
     const m = machines.get(nameOf(node))
+
+    if (node.kind === 'cdn') {
+        const v = node.view
+        const seen = v?.seen ?? []
+        const canaries = new Set(seen.map((x) => x.canary)).size
+        const through = new Set(seen.filter((x) => x.through).map((x) => x.canary)).size
+        const share = pct(v?.through)
+        const relay = topology.relays.find((r) => r.name === node.of)
+        const hosts = node.cdn.hosts
+        // As its page's tile reads it: "12 min ago", never ahead; red where a canary failed, which says why.
+        const at = Math.max(0, ...seen.map((x) => x.at ?? 0))
+        const [ago, unit] = at ? agoParts(at) : [null, undefined]
+        const read = lastReading(seen)
+        return {
+            // Its state as the CDNs page says it, why in the tip; the kind until the manager's row is read.
+            status: {text: v ? <CdnState cdn={v} /> : en.cdns.kinds[node.cdn.kind]},
+            figs: [
+                {
+                    label: t.figs.through,
+                    value: share,
+                    unit: '%',
+                    tone: v && share != null && share < v.line ? 'bad' : undefined,
+                    tip: v && en.cdns.page.line(v.line),
+                },
+                {
+                    label: t.figs.canaries,
+                    value: canaries ? `${through}/${canaries}` : null,
+                    tone: canaries ? ratioTone(through, canaries) : undefined,
+                    tip: canaries ? en.cdns.page.reach(through, canaries) : undefined,
+                },
+                {label: t.figs.devices, value: v && (v.pools?.length ? v.pools.join(', ') : en.cdns.everyDevice)},
+                {label: t.figs.reading, value: ago, unit, tone: read?.bad ? 'bad' : undefined, tip: read?.text},
+            ],
+            sections: keep(
+                {
+                    title: t.sections.inFront,
+                    body: (
+                        <div className='k-rows'>
+                            {row({
+                                id: `${relay ? 'relay' : 'server'}:${node.of}`,
+                                icon: relay ? RadioTower : Server,
+                                title: node.of,
+                                meta: [en.cdns.kinds[node.cdn.kind], relay?.cdn_only && en.cdns.cdnOnly]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                            })}
+                        </div>
+                    ),
+                },
+                hosts.length > 0 && {
+                    title: t.sections.hosts,
+                    count: hosts.length,
+                    body: (
+                        <div className='k-rows'>
+                            {hosts.map((host) => {
+                                const h = v?.hosts.find((x) => x.host === host)
+                                return row({
+                                    id: `host:${host}`,
+                                    icon: Cloud,
+                                    title: <Code value={host} />,
+                                    meta: v && h && <CdnState cdn={{...h, line: v.line}} />,
+                                })
+                            })}
+                        </div>
+                    ),
+                },
+            ),
+            foot: v && (
+                <Link
+                    to='/cdns/$id'
+                    params={{id: v.id}}
+                    className={buttonClass({variant: 'secondary'})}
+                >
+                    {t.openCdn}
+                    <ArrowRight className='k-icon k-icon--sm' />
+                </Link>
+            ),
+        }
+    }
 
     if (node.kind === 'relay') {
         const r = node.relay

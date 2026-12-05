@@ -2093,7 +2093,9 @@ export const en = {
         layers: 'Show',
         canaries: 'Canaries',
         upstreamLines: 'Upstreams',
+        cdns: 'CDNs',
         search: 'Find a machine',
+        searchCdns: 'Find a machine or CDN',
         zoom: 'Zoom',
         zoomIn: 'Zoom in',
         zoomOut: 'Zoom out',
@@ -2104,6 +2106,7 @@ export const en = {
             server: 'Server',
             canary: 'Canary',
             upstream: 'Upstream',
+            cdn: 'CDN',
         } as Record<string, string>,
         waiting: 'waiting for facts',
         burnt: 'burnt',
@@ -2120,6 +2123,24 @@ export const en = {
         down: 'down',
         close: 'Clear the selection',
         open: 'Open machine',
+        openCdn: 'Open CDN',
+        /** A CDN's state in a word, on its pill and in its inspector's status, as the CDNs page tones it. */
+        cdnStates: {
+            through: 'through',
+            below: 'under its line',
+            off: 'off',
+            down: 'origin down',
+            trial: 'in trial',
+            paused: 'paused',
+            planned: 'planned',
+            unchecked: 'not checked',
+        } as Record<string, string>,
+        /** A CDN's line to its machine says what its style means, in its tooltip: no legend. */
+        cdnEdge: {
+            site: (cdn: string, of: string) => `Solid: HTTPS · site. ${cdn} fetches ${of}’s own site over HTTPS.`,
+            door: (cdn: string, of: string) => `Dashed: HTTP · door. ${cdn} fetches ${of}’s door in plain HTTP.`,
+        },
+        cdnEdgePaused: 'Faded: paused, devices don’t get it.',
         showOnly: (group: string) => `Show only ${group}`,
         status: {
             burnt: 'Burnt: out of devices’ links',
@@ -2157,6 +2178,8 @@ export const en = {
             ownNetwork: 'Own network',
             delay: 'Delay',
             server: 'Server',
+            through: 'Through · 24 h',
+            canaries: 'Canaries',
         },
         units: {ms: 'ms', days: 'days', of100: 'of 100'},
         sections: {
@@ -2170,6 +2193,8 @@ export const en = {
             servers: 'Servers',
             relays: 'Relays',
             reaches: 'What it reaches',
+            inFront: 'In front of',
+            hosts: 'Hosts',
         },
         rows: {
             address: 'Address',

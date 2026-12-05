@@ -1,8 +1,10 @@
 import dagre from '@dagrejs/dagre'
 
+import type {Cdn} from '@/features/cdns/api'
+import {cdnLabel, pct} from '@/features/cdns/model'
 import type {Machine, Reading} from '@/features/machines/api'
 import type {Schemas} from '@/shared/api/client'
-import {cdnNamer, pathLabel} from '@/shared/cdn'
+import {cdnNamer, pathLabel, type CdnRef} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 
 import type {Topology} from './api'
@@ -18,11 +20,13 @@ export type GraphNode =
     | {id: string; kind: 'server'; server: Server; watchedBy: string[]}
     | {id: string; kind: 'canary'; name: string; watches: string[]}
     | {id: string; kind: 'upstream'; server: string; tag: string; upstream: Upstream}
+    /** A CDN in front of a relay or server, as its node lists it; view: the CDNs page's row, its state and readings. */
+    | {id: string; kind: 'cdn'; of: string; cdn: CdnRef & {id: string}; view?: Cdn; paused: boolean}
 
 /**
  * live, down, refused, starting, absent: a relay's own last word on a group; via: a relay through another; serves:
  * a group's server, down when that server is; watch: a canary's target, blocked when its reading there fails a path;
- * up and gone: a server's upstream line answering or not.
+ * up and gone: a server's upstream line answering or not; site and door: a CDN to its machine, by its kind.
  */
 export type EdgeState = string
 
@@ -35,12 +39,14 @@ export type GraphEdge = {
     label?: string
     /** blocked: what stops it (sni, ip, tls, …), when the reading says. */
     cause?: string
+    /** site and door: its CDN is paused. */
+    muted?: boolean
 }
 
 export type Positioned = GraphNode & {x: number; y: number; width: number; height: number}
 
-/** Which parts to draw: some groups' chains or all, and the canaries and upstream lines beside the machines. */
-export type Layers = {groups?: string[]; canaries?: boolean; upstreams?: boolean}
+/** Which parts to draw: some groups' chains or all, and the canaries, upstream lines and CDNs beside the machines. */
+export type Layers = {groups?: string[]; canaries?: boolean; upstreams?: boolean; cdns?: boolean}
 
 export type Machines = Map<string, Machine>
 
@@ -51,15 +57,29 @@ type Options = {
     width?: (n: GraphNode) => number
     /** The space between ranks: the page stretches it to fill the pane. */
     ranksep?: number
+    /** The CDNs page's rows, by which a CDN's pill reads its state; drawn without, it reads none. */
+    cdns?: Cdn[]
 }
 
-/** Every node is one pill, 40 px. */
+/** Every machine is one pill, 40 px; a CDN a smaller one. */
 export const HEIGHT = 40
+export const CDN_HEIGHT = 32
 export const RANKSEP = 90
 const NODESEP = 24
 
 export const nameOf = (n: GraphNode) =>
-    n.kind === 'relay' ? n.relay.name : n.kind === 'server' ? n.server.name : n.kind === 'upstream' ? n.tag : n.name
+    n.kind === 'relay'
+        ? n.relay.name
+        : n.kind === 'server'
+          ? n.server.name
+          : n.kind === 'upstream'
+            ? n.tag
+            : n.kind === 'cdn'
+              ? cdnLabel({name: n.view ? n.view.name : n.cdn.name, hosts: n.cdn.hosts})
+              : n.name
+
+/** What Find matches a node by: its name, and a CDN's hosts too. */
+export const findsBy = (n: GraphNode) => (n.kind === 'cdn' ? [nameOf(n), ...n.cdn.hosts] : [nameOf(n)])
 
 /** A reading that finds a path through false or names what blocks it. */
 export const blocks = (r: Reading) => !!r.blocked_by || Object.values(r.paths ?? {}).some((through) => !through)
@@ -93,7 +113,7 @@ function blockOf(machines: Machines | undefined, canary: string, target: string)
 export function buildGraph(
     t: Topology,
     layers: Layers = {},
-    {machines, width = (n) => 120 + nameOf(n).length * 4, ranksep = RANKSEP}: Options = {},
+    {machines, width = (n) => 120 + nameOf(n).length * 4, ranksep = RANKSEP, cdns = []}: Options = {},
 ): {nodes: Positioned[]; edges: GraphEdge[]; width: number; height: number} {
     const only = layers.groups
     const relays = only ? relaysOf(t, only) : null
@@ -101,6 +121,24 @@ export function buildGraph(
     const keptServers = t.servers.filter((s) => !only || only.includes(s.group))
     const keptGroups = t.groups.filter((g) => !only || only.includes(g))
     const kept = new Set([...keptRelays.map((r) => r.name), ...keptServers.map((s) => s.name)])
+
+    const views = new Map(cdns.map((c) => [c.id, c]))
+    // Each machine's CDNs the manager holds (a host its relay reports alone has no page, and is in its Entry).
+    const fronts = (of: string, refs: CdnRef[] = []) =>
+        refs.flatMap((cdn) => {
+            if (!cdn.id) return []
+            const view = views.get(cdn.id)
+            return [
+                {
+                    id: `cdn:${cdn.id}`,
+                    kind: 'cdn' as const,
+                    of,
+                    cdn: {...cdn, id: cdn.id},
+                    view,
+                    paused: view ? view.paused : !!cdn.paused,
+                },
+            ]
+        })
 
     const watchers = new Map<string, string[]>()
     for (const [canary, watched] of Object.entries(t.canaries))
@@ -135,6 +173,12 @@ export function buildGraph(
                       upstream,
                   })),
               )
+            : []),
+        ...(layers.cdns
+            ? [
+                  ...keptRelays.flatMap((r) => fronts(r.name, r.cdns)),
+                  ...keptServers.flatMap((s) => fronts(s.name, s.cdns)),
+              ]
             : []),
     ]
     const ids = new Set(nodes.map((n) => n.id))
@@ -188,15 +232,33 @@ export function buildGraph(
                   ]
                 : [],
         ),
+        // Into its machine from the left, the devices' side: devices → CDN → relay reads left to right.
+        ...nodes.flatMap((n): GraphEdge[] =>
+            n.kind === 'cdn'
+                ? [{id: `front:${n.cdn.id}`, source: n.id, target: target(n.of), state: n.cdn.kind, muted: n.paused}]
+                : [],
+        ),
     ].filter((e) => ids.has(e.source) && ids.has(e.target))
 
-    const g = new dagre.graphlib.Graph()
-    g.setGraph({rankdir: 'LR', nodesep: NODESEP, ranksep, marginx: 0, marginy: 0})
-    g.setDefaultEdgeLabel(() => ({}))
-    // A label each: dagre writes its x and y into the one it is given.
-    for (const n of nodes) g.setNode(n.id, {width: width(n), height: HEIGHT})
-    for (const e of edges) g.setEdge(e.source, e.target)
-    dagre.layout(g)
+    const layout = (ns: GraphNode[], constraints?: {left: string; right: string}[]) => {
+        const g = new dagre.graphlib.Graph()
+        g.setGraph({rankdir: 'LR', nodesep: NODESEP, ranksep, marginx: 0, marginy: 0})
+        g.setDefaultEdgeLabel(() => ({}))
+        // A label each: dagre writes its x and y into the one it is given.
+        for (const n of ns) g.setNode(n.id, {width: width(n), height: n.kind === 'cdn' ? CDN_HEIGHT : HEIGHT})
+        for (const e of edges) if (g.hasNode(e.source) && g.hasNode(e.target)) g.setEdge(e.source, e.target)
+        dagre.layout(g, {constraints})
+        return g
+    }
+    // CDNs make room beside their machines, never reshuffle them: each column's machines keep the order the graph
+    // without CDNs gives them, one after the next.
+    const plain = nodes.filter((n) => n.kind !== 'cdn')
+    const base = plain.length < nodes.length ? layout(plain) : null
+    const placed = base && plain.map((n) => ({id: n.id, ...base.node(n.id)})).sort((a, b) => a.x - b.x || a.y - b.y)
+    const g = layout(
+        nodes,
+        placed?.slice(1).flatMap((n, i) => (placed[i]?.x === n.x ? [{left: placed[i].id, right: n.id}] : [])),
+    )
     const size = g.graph()
 
     return {
@@ -212,7 +274,7 @@ export function buildGraph(
 }
 
 /** A pill's one figure: what is wrong first, in its tone, else the most telling number. */
-export type Figure = {text: string; ms?: number; tone?: 'warn' | 'bad'}
+export type Figure = {text: string; ms?: number; tone?: 'warn' | 'bad' | 'info'}
 
 /** The fastest leg a relay holds to any server: the one its balancer takes. */
 export function fastest(links: GroupLink[]): number | null {
@@ -269,7 +331,21 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         return devices.length ? {text: tt.devices(Math.max(...devices))} : null
     }
     if (n.kind === 'canary') return {text: tt.watches(n.watches.length)}
+    if (n.kind === 'cdn') return cdnFigure(n.view)
     return n.upstream.alive ? ms(n.upstream.delay_ms) : {text: tt.down, tone: 'bad'}
+}
+
+/**
+ * A CDN's pill figure, toned as the CDNs page tones its state: its share through while it is read, red under its
+ * line; else its state in a word, origin down and below in red, off in amber, in trial in blue, the rest muted.
+ */
+export function cdnFigure(view?: Cdn): Figure | null {
+    if (!view) return null
+    const share = pct(view.through)
+    if ((view.state === 'through' || view.state === 'below') && share != null)
+        return {text: `${share} %`, ...(view.state === 'below' ? {tone: 'bad' as const} : {})}
+    const tone = view.state === 'down' ? 'bad' : view.state === 'off' ? 'warn' : view.state === 'trial' ? 'info' : null
+    return {text: en.topology.cdnStates[view.state] ?? view.state, ...(tone ? {tone} : {})}
 }
 
 /** How many ranks the layout has: the columns of centres dagre lined up. */
