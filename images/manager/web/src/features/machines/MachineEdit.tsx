@@ -200,6 +200,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
                 choices={choices}
                 staged={machine.staged}
                 part={p}
+                cdnOnly={machine.relay?.cdns?.length ? !!machine.relay.cdn_only : undefined}
             />
         )
     return (

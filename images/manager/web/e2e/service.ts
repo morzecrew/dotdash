@@ -35,7 +35,11 @@ export class Service {
     private process: ChildProcess | null = null
     private exit: Promise<void> | null = null
 
-    constructor(private readonly seeded = false) {}
+    /** seed: a variant of e2e/seeded.py's network, "cdns" for one with CDNs in front of its machines. */
+    constructor(
+        private readonly seeded = false,
+        private readonly seed?: 'cdns',
+    ) {}
 
     get url() {
         return `http://localhost:${this.port}`
@@ -44,7 +48,7 @@ export class Service {
     async start(): Promise<void> {
         this.port ||= await freePort()
         const args = this.seeded
-            ? ['python', SEEDED, this.data, String(this.port), WEB]
+            ? ['python', SEEDED, this.data, String(this.port), WEB, ...(this.seed ? [this.seed] : [])]
             : ['dotdash-manager', 'serve', '--data', this.data, '--port', String(this.port), '--web', WEB]
         const child = spawn('uv', ['run', '--locked', ...args], {
             cwd: MANAGER,

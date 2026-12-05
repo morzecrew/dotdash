@@ -22,6 +22,8 @@ import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStartRouteImport } from './routes/_app/start'
 import { Route as AppTopologyRouteImport } from './routes/_app/topology'
+import { Route as AppCdnsIndexRouteImport } from './routes/_app/cdns.index'
+import { Route as AppCdnsIdRouteImport } from './routes/_app/cdns.$id'
 import { Route as AppMachinesIndexRouteImport } from './routes/_app/machines.index'
 import { Route as AppMachinesNameRouteImport } from './routes/_app/machines.$name'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
@@ -97,6 +99,16 @@ const AppTopologyRoute = AppTopologyRouteImport.update({
   path: '/topology',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCdnsIndexRoute = AppCdnsIndexRouteImport.update({
+  id: '/cdns/',
+  path: '/cdns/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCdnsIdRoute = AppCdnsIdRouteImport.update({
+  id: '/cdns/$id',
+  path: '/cdns/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMachinesIndexRoute = AppMachinesIndexRouteImport.update({
   id: '/machines/',
   path: '/machines/',
@@ -161,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRouteWithChildren
   '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
+  '/cdns/$id': typeof AppCdnsIdRoute
   '/machines/$name': typeof AppMachinesNameRoute
   '/settings/advanced': typeof AppSettingsAdvancedRoute
   '/settings/alerts': typeof AppSettingsAlertsRoute
@@ -169,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
   '/settings/updates': typeof AppSettingsUpdatesRoute
+  '/cdns/': typeof AppCdnsIndexRoute
   '/machines/': typeof AppMachinesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
@@ -184,6 +198,7 @@ export interface FileRoutesByTo {
   '/start': typeof AppStartRoute
   '/topology': typeof AppTopologyRoute
   '/': typeof AppIndexRoute
+  '/cdns/$id': typeof AppCdnsIdRoute
   '/machines/$name': typeof AppMachinesNameRoute
   '/settings/advanced': typeof AppSettingsAdvancedRoute
   '/settings/alerts': typeof AppSettingsAlertsRoute
@@ -192,6 +207,7 @@ export interface FileRoutesByTo {
   '/settings/login': typeof AppSettingsLoginRoute
   '/settings/network': typeof AppSettingsNetworkRoute
   '/settings/updates': typeof AppSettingsUpdatesRoute
+  '/cdns': typeof AppCdnsIndexRoute
   '/machines': typeof AppMachinesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
 }
@@ -210,6 +226,7 @@ export interface FileRoutesById {
   '/_app/start': typeof AppStartRoute
   '/_app/topology': typeof AppTopologyRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/cdns/$id': typeof AppCdnsIdRoute
   '/_app/machines/$name': typeof AppMachinesNameRoute
   '/_app/settings/advanced': typeof AppSettingsAdvancedRoute
   '/_app/settings/alerts': typeof AppSettingsAlertsRoute
@@ -218,6 +235,7 @@ export interface FileRoutesById {
   '/_app/settings/login': typeof AppSettingsLoginRoute
   '/_app/settings/network': typeof AppSettingsNetworkRoute
   '/_app/settings/updates': typeof AppSettingsUpdatesRoute
+  '/_app/cdns/': typeof AppCdnsIndexRoute
   '/_app/machines/': typeof AppMachinesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
@@ -236,6 +254,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/start'
     | '/topology'
+    | '/cdns/$id'
     | '/machines/$name'
     | '/settings/advanced'
     | '/settings/alerts'
@@ -244,6 +263,7 @@ export interface FileRouteTypes {
     | '/settings/login'
     | '/settings/network'
     | '/settings/updates'
+    | '/cdns/'
     | '/machines/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -259,6 +279,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/topology'
     | '/'
+    | '/cdns/$id'
     | '/machines/$name'
     | '/settings/advanced'
     | '/settings/alerts'
@@ -267,6 +288,7 @@ export interface FileRouteTypes {
     | '/settings/login'
     | '/settings/network'
     | '/settings/updates'
+    | '/cdns'
     | '/machines'
     | '/settings'
   id:
@@ -284,6 +306,7 @@ export interface FileRouteTypes {
     | '/_app/start'
     | '/_app/topology'
     | '/_app/'
+    | '/_app/cdns/$id'
     | '/_app/machines/$name'
     | '/_app/settings/advanced'
     | '/_app/settings/alerts'
@@ -292,6 +315,7 @@ export interface FileRouteTypes {
     | '/_app/settings/login'
     | '/_app/settings/network'
     | '/_app/settings/updates'
+    | '/_app/cdns/'
     | '/_app/machines/'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
@@ -395,6 +419,20 @@ declare module '@tanstack/react-router' {
       path: '/topology'
       fullPath: '/topology'
       preLoaderRoute: typeof AppTopologyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cdns/': {
+      id: '/_app/cdns/'
+      path: '/cdns'
+      fullPath: '/cdns/'
+      preLoaderRoute: typeof AppCdnsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cdns/$id': {
+      id: '/_app/cdns/$id'
+      path: '/cdns/$id'
+      fullPath: '/cdns/$id'
+      preLoaderRoute: typeof AppCdnsIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/machines/': {
@@ -505,7 +543,9 @@ interface AppRouteChildren {
   AppStartRoute: typeof AppStartRoute
   AppTopologyRoute: typeof AppTopologyRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCdnsIdRoute: typeof AppCdnsIdRoute
   AppMachinesNameRoute: typeof AppMachinesNameRoute
+  AppCdnsIndexRoute: typeof AppCdnsIndexRoute
   AppMachinesIndexRoute: typeof AppMachinesIndexRoute
 }
 
@@ -518,7 +558,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppStartRoute: AppStartRoute,
   AppTopologyRoute: AppTopologyRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCdnsIdRoute: AppCdnsIdRoute,
   AppMachinesNameRoute: AppMachinesNameRoute,
+  AppCdnsIndexRoute: AppCdnsIndexRoute,
   AppMachinesIndexRoute: AppMachinesIndexRoute,
 }
 

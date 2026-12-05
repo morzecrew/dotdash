@@ -26,7 +26,7 @@ export type Choices = {groups: string[]; relays: string[]; watchable: string[]; 
 /** A tab of the settings dialog. */
 export type Part = 'general' | 'links' | 'release' | 'credential'
 
-const LINKS = ['server_link', 'off', 'via', 'via_link', 'via_fingerprint']
+const LINKS = ['server_link', 'off', 'cdn_only', 'via', 'via_link', 'via_fingerprint']
 /** The tab a setting is under. */
 export const partOf = (key: string): Part => (key === 'release' ? 'release' : LINKS.includes(key) ? 'links' : 'general')
 
@@ -51,6 +51,8 @@ type Props = {
     choices: Choices
     staged?: string | null
     part?: Part
+    /** A relay with CDNs in front of it: whether devices reach it through them alone now. Without, no such field. */
+    cdnOnly?: boolean
 }
 
 /** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
@@ -371,7 +373,7 @@ const IPV6 = ['allow', 'block'] as const
 const standbyIn = (r: Relay, all: string[]) =>
     r.standby === true ? (r.groups ?? all) : Array.isArray(r.standby) ? r.standby : []
 
-function RelayFields({value, onChange, choices, staged, part}: {value: Relay} & Omit<Props, 'value'>) {
+function RelayFields({value, onChange, choices, staged, part, cdnOnly}: {value: Relay} & Omit<Props, 'value'>) {
     const set = (change: Partial<Relay>) => onChange({...value, ...change})
     const on = under(part)
     return (
@@ -446,6 +448,14 @@ function RelayFields({value, onChange, choices, staged, part}: {value: Relay} & 
                         value={value.off ?? []}
                         onChange={(off) => set({off})}
                     />
+                    {cdnOnly !== undefined && (
+                        <Toggle
+                            label={f.cdnOnly}
+                            hint={f.cdnOnlyHint}
+                            checked={value.cdn_only ?? cdnOnly}
+                            onChange={(cdn_only) => set({cdn_only})}
+                        />
+                    )}
                     <Ticks
                         label={f.via}
                         hint={f.viaHint}

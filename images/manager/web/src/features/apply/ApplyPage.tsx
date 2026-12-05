@@ -30,6 +30,7 @@ import {machinesQuery} from '@/features/machines/api'
 import {pollsEvery} from '@/features/machines/health'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {errorText, isCode} from '@/shared/api/client'
+import {namedIn, useCdnIndex} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Card, SectionHeader} from '@/shared/ui/Card'
@@ -588,11 +589,27 @@ function MachineCard({machine: m, group, open, onToggle}: CardProps) {
 
 /** A line's words diffed, + and − each, so a host shows only where it changed: pools, relay flags, CDN extras. */
 function Words({change: c}: {change: Change}) {
+    const index = useCdnIndex()
+    const named = (w: string) => {
+        const name = namedIn(w, index)
+        return name && <span className='k-muted'> {name}</span>
+    }
     const [was = '', is = ''] = c.kind === 'changed' ? c.summary.split(' → ') : [c.summary, c.summary]
     const drop = (line: string) => line.split(' ').filter((w) => w && w !== c.item)
     const a = drop(was)
     const b = drop(is)
-    if (c.kind !== 'changed') return <span className='k-words'>{b.join(' ')}</span>
+    if (c.kind !== 'changed')
+        return (
+            <span className='k-words'>
+                {b.map((w, i) => (
+                    <span key={`${i}${w}`}>
+                        {i > 0 && ' '}
+                        {w}
+                        {named(w)}
+                    </span>
+                ))}
+            </span>
+        )
     return (
         <span className='k-words'>
             {b
@@ -603,6 +620,7 @@ function Words({change: c}: {change: Change}) {
                         className='k-words__add'
                     >
                         +{w}
+                        {named(w)}
                     </span>
                 ))}
             {a
@@ -613,6 +631,7 @@ function Words({change: c}: {change: Change}) {
                         className='k-words__del'
                     >
                         −{w}
+                        {named(w)}
                     </span>
                 ))}
         </span>
@@ -623,6 +642,7 @@ const WORDS = new Set(['pools', 'relay_flags', 'cdn_extra'])
 
 /** One change: its section, its sign, what it is, and the summary when it says more than the sign. */
 function ChangeLine({change: c}: {change: Change}) {
+    const named = namedIn(c.name === 'cdn_extra' ? (c.item ?? '') : '', useCdnIndex())
     const Section = SECTION_ICON[c.section]
     // A line's own words ("added", "changed") say no more than its sign.
     const generic = c.summary === c.kind
@@ -647,7 +667,10 @@ function ChangeLine({change: c}: {change: Change}) {
                 <span className='sr-only'> {t.kinds[c.kind]}</span>
             </span>
             <span className='k-change__what'>
-                <span className='k-change__item'>{item}</span>
+                <span className='k-change__item'>
+                    {item}
+                    {named && <span className='k-muted'> {named}</span>}
+                </span>
                 {name && <span className='k-change__name'>{name}</span>}
             </span>
             <span className='k-change__summary'>

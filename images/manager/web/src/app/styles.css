@@ -11,6 +11,7 @@
 @import '../shared/ui/kit.css' layer(kit);
 @import '../features/overview/overview.css' layer(kit);
 @import '../features/machines/machines.css' layer(kit);
+@import '../features/cdns/cdns.css' layer(kit);
 @import '../features/topology/topology.css' layer(kit);
 @import '../features/checks/checks.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);

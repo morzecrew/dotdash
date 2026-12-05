@@ -25,6 +25,36 @@ export function cdnNamer(machines: Iterable<Machine>): (host: string) => string 
 
 export const useCdnName = () => cdnNamer(useQuery(machinesQuery).data ?? [])
 
+/** A CDN as the hosts' index has it: its key (its id, or the one host its relay reports alone), name and machine. */
+export type CdnEntry = {key: string; id: string | null; name: string; named: boolean; of: string; hosts: string[]}
+
+/** Each host's CDN, as the machines' nodes list them: its name, else its first host's domain. */
+export function cdnIndex(machines: Iterable<Machine>): Map<string, CdnEntry> {
+    const out = new Map<string, CdnEntry>()
+    for (const m of machines)
+        for (const c of m.relay?.cdns ?? m.server?.cdns ?? []) {
+            const first = c.hosts[0] ?? ''
+            const entry = {
+                key: c.id ?? first,
+                id: c.id ?? null,
+                name: c.name ?? cdnDomain(first),
+                named: !!c.name,
+                of: m.name,
+                hosts: c.hosts,
+            }
+            for (const h of c.hosts) out.set(h, entry)
+        }
+    return out
+}
+
+export const useCdnIndex = () => cdnIndex(useQuery(machinesQuery).data ?? [])
+
+/** The name the operator gave the CDN of the first host a line's word or item carries, for a muted note after it. */
+export function namedIn(text: string, index: Map<string, CdnEntry>): string | null {
+    for (const [host, c] of index) if (c.named && text.includes(host)) return c.name
+    return null
+}
+
 /** A path as a label says it: cdn:<host> by its CDN's name ("CDN · edge"), the rest as they are. */
 export const pathLabel = (path: string, cdn: (host: string) => string) =>
     path.startsWith('cdn:') ? en.machines.history.cdnTitle(cdn(path.slice(4))) : path

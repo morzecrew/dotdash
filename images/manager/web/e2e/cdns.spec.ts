@@ -1,0 +1,87 @@
+import {expect, test, type Page} from '@playwright/test'
+
+import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
+
+// The seed with CDNs (seeded.py cdns): edge-a in front of r1, gw at r2's door that c1 finds stalled, an unnamed one
+// in front of a1, and a host r1 reports that no CDN holds.
+const SPARE = 'q9.cdn.example.net'
+
+async function seeded(page: Page, run: (service: Service) => Promise<void>) {
+    const service = new Service(true, 'cdns')
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        await run(service)
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+}
+
+test('the CDNs page lists each CDN, failing first, and makes a reported host one through its checklist', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/cdns`)
+        await expect(page.getByRole('heading', {name: 'CDNs'})).toBeVisible()
+        await expect(page.getByText('1 failing')).toBeVisible()
+        const rows = page.locator('tbody tr')
+        await expect(rows).toHaveCount(3)
+        await expect(rows.first()).toContainText('gw')
+        await expect(rows.first()).toContainText('download stalled at c1')
+        await expect(rows.filter({hasText: 'edge-a'})).toContainText('1 of 1 canary')
+
+        const spare = page.getByRole('region', {name: 'Not in a CDN yet'})
+        await expect(spare).toContainText(SPARE)
+        await spare.getByRole('button', {name: 'Make it a CDN'}).click()
+        const add = page.getByRole('dialog', {name: 'Add a CDN'})
+        await expect(add.getByRole('radio', {name: 'HTTPS · site'})).toBeChecked()
+        await expect(add.getByLabel('Host 1')).toHaveValue(SPARE)
+        await add.getByLabel('Name', {exact: true}).fill('edge-c')
+        await add.getByRole('button', {name: 'Add and show setup'}).click()
+
+        // Step two: its checklist, r1's SNI names already carrying the host.
+        const list = page.getByRole('dialog', {name: /edge-c/})
+        await expect(list.getByText('At the CDN')).toBeVisible()
+        await expect(list.getByText('r1’s SNI names carry every host')).toBeVisible()
+        await list.getByRole('button', {name: 'Open its page'}).click()
+        await expect(page.getByRole('heading', {name: /edge-c/})).toBeVisible()
+        await expect(page.getByRole('region', {name: 'Setup'})).toBeVisible()
+        await page.goto(`${service.url}/cdns`)
+        await expect(page.getByRole('region', {name: 'Not in a CDN yet'})).toHaveCount(0)
+    })
+})
+
+test('a CDN’s page reads its hosts and canaries, and pauses and resumes it through a confirm', async ({page}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/machines/r1`)
+        const card = page.getByRole('region', {name: 'CDNs'})
+        await expect(card).toContainText(SPARE)
+        await card.getByRole('link', {name: /edge-a/}).click()
+        await expect(page).toHaveURL(/\/cdns\/cdn_0000e00a$/)
+
+        await expect(page.getByRole('heading', {name: /edge-a/})).toBeVisible()
+        const hosts = page.getByRole('region', {name: 'Hosts'})
+        await expect(hosts).toContainText('q0.edge.example.net')
+        await expect(hosts).toContainText('q1.edge.example.net')
+        await expect(page.getByRole('region', {name: 'As canaries read it'})).toContainText('c1')
+
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: /Take off devices’ links/}).click()
+        const pause = page.getByRole('alertdialog', {name: 'Take edge-a off devices’ links?'})
+        await pause.getByRole('button', {name: 'Take off links'}).click()
+        await expect(page.getByText('edge-a goes off devices’ links at Publish')).toBeVisible()
+        await expect(page.getByText('Paused', {exact: true})).toBeVisible()
+
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: /Give devices its links again/}).click()
+        await page
+            .getByRole('alertdialog', {name: 'Give devices edge-a’s links again?'})
+            .getByRole('button', {name: 'Give links again'})
+            .click()
+        await expect(page.getByText('edge-a goes back on devices’ links at Publish')).toBeVisible()
+        await expect(page.getByText('Paused', {exact: true})).toHaveCount(0)
+    })
+})
