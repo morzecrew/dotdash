@@ -1239,6 +1239,21 @@ time, and that is normal. A CDN's own line, in its Settings, overrides it. All o
 once, outside the save bar and the draft, and are never published to a
 machine. A rename carries a canary's lines along.
 
+## Where the time goes
+
+Select a latency in a paths table, or **Break down** on a canary's row on
+Topology, to see where one canary's round trip on one path goes: the way to
+the entry, the relay's leg to the server that carried it and that server's
+upstream line, each with its last 24 hours. The relay's leg and the line are
+the figures those machines report; the way to the entry is what the round
+trip leaves, marked "about", unless the canary times it itself. The new
+connection splits into the tunnel's setup and the site's two round trips,
+beside the canary's own direct fetch. Under it, a line or two on what stands
+out. A figure that is missing, or from a release before 0.29, is never
+guessed: the bar stays whole and says why. A relay that doesn't report which
+server it picks is taken to use its fastest live leg, and a server's line by
+failover, its default; the tips say "assumed" where they do.
+
 ## Locking
 
 Every start leaves the manager locked: an update, a reboot, a crash. Until the
