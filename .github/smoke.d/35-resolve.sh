@@ -16,7 +16,9 @@ fetch() { # <url>: through 10-clients.sh's REALITY client
     -w '%{http_code}' --socks5-hostname 127.0.0.1:11080 "$1"
 }
 
-restore() { sudo morzer config set resolve=gateway probe_url=http://11.99.0.10:8000/ >/dev/null; }
+restore() {
+  sudo morzer config set resolve=gateway probe_url=http://11.99.0.10:8000/ upstream_probe_url=http://11.99.0.10:8000/ >/dev/null
+}
 
 # The control: with resolve=upstream the upstream is handed the name `target`,
 # which only it resolves, and its log shows it.
@@ -31,8 +33,9 @@ if ! grep -qF 'target:8000' <<<"${seen}"; then
 fi
 echo "35-resolve.sh: resolve=upstream hands the upstream the name, and its log shows it"
 
-# probe_url stays on the rig's address: the gate's observatory fetches it
-# through every line by name, which is the gate's traffic, not a client's.
+# upstream_probe_url stays on the rig's address: the gate's observatory
+# fetches it through every line by name, which is the gate's traffic, not a
+# client's.
 mark=$(lines)
 restore || die "could not switch to resolve=gateway"
 
