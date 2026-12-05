@@ -303,10 +303,15 @@ function skeleton(m: Machine): Section[] {
 }
 
 /** A leg's `<group>/<host>` as "group · server", the host its hint; a host no machine has stays as it is. */
-function legTitle(id: string, all: Machine[]) {
-    const [group, host = ''] = id.split('/')
+/**
+ * A leg's name, its host on hover: its group, the one leg there of ids (the legs shown beside it); of several, each by
+ * its server's name, else its host. The host is the name the relay dials, often not the server's domain.
+ */
+export function legTitle(id: string, all: Machine[], ids: string[] = [id]) {
+    const [group = id, host = ''] = id.split('/')
+    const alone = ids.filter((i) => i.split('/')[0] === group).length <= 1
     const name = machineAt(host, all)
-    return {title: `${group} · ${name ?? host}`, hint: name && host}
+    return {title: alone ? group : `${group} · ${name ?? host}`, hint: host || undefined}
 }
 
 /** The ids under a family, from a history's series: `<family>/<id>`, not its `/ms`. */
@@ -364,7 +369,7 @@ function sectionsOf(
             return {
                 family,
                 id: c.id,
-                ...(family === 'leg' ? legTitle(c.id, all) : {title: c.id}),
+                ...(family === 'leg' ? legTitle(c.id, all, idsOf(current, 'leg')) : {title: c.id}),
                 value: c.latest,
                 unit: 'ms',
                 delta: c.delta,
@@ -405,7 +410,7 @@ function sectionsOf(
             tone: share != null && share < lineOf(hosts[0] ?? '') ? 'bad' : undefined,
         }
     })
-    const counted = (name: string, family: Family, title: string, foot: string): Item | null => {
+    const counted = (name: string, family: Family, title: string, foot?: string): Item | null => {
         const points = current.series[name]
         if (!points?.length) return null
         const before = previous.series[name] ?? []
@@ -440,7 +445,7 @@ function sectionsOf(
     // reads (who connected, what they moved) does.
     const devices = [
         counted('connected', 'connected', t.connected, t.connectedFoot),
-        counted('traffic', 'traffic', t.traffic, t.trafficFoot),
+        counted('traffic', 'traffic', t.traffic),
     ].filter((c): c is Item => !!c)
     const paths: Section = {
         key: 'path',

@@ -53,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - With every machine on the newest release, Overview's Updates says Up to date with a quiet check, and drops its Update… button and its one-release bar. Settings › Updates says "Up to date: every machine runs …" and that new releases install nightly, not "tonight". Update now… stays there for pinning a release.
 
+- A relay's legs are named by their server group on its History cards and in their chart, its host on hover only: by the server's name, or else its host, only where a group has several. A machine's Traffic card has no foot line.
+
 ### Removed
 
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.
