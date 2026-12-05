@@ -5,7 +5,17 @@ import {throughSteps, type History} from '@/features/machines/history'
 
 import type {Cdn} from './api'
 import {hostsBody, hostsOk} from './CdnDialogs'
-import {cdnLabel, countParts, lastReading, origins, parseExtra, setupSteps, stateOf} from './model'
+import {
+    cdnLabel,
+    countParts,
+    edgesText,
+    lastReading,
+    origins,
+    parseEdges,
+    parseExtra,
+    setupSteps,
+    stateOf,
+} from './model'
 
 const cdn = (over: Partial<Cdn>): Cdn => ({
     id: 'cdn_0000000a',
@@ -148,5 +158,21 @@ describe('setting it up', () => {
         ])
         expect(hostsBody([row('a.example.net', {path: 'p'})], false)).toEqual([{host: 'a.example.net', extra: null}])
         expect(parseExtra('  ')).toBeNull()
+    })
+})
+
+describe('edge addresses', () => {
+    it('reads one per line or comma, any alone, and none as the relay’s own', () => {
+        expect(parseEdges(' 198.51.100.0/24\n2001:db8::/32, 192.0.2.1 ')).toEqual({
+            edges: ['198.51.100.0/24', '2001:db8::/32', '192.0.2.1'],
+            bad: undefined,
+        })
+        expect(parseEdges('ANY')).toEqual({edges: 'any'})
+        expect(parseEdges(' \n ')).toEqual({edges: null})
+        expect(parseEdges('192.0.2.1\nedge.example.net').bad).toBe('edge.example.net')
+        expect(parseEdges('192.0.2.0/024').bad).toBe('192.0.2.0/024')
+        expect(edgesText('any')).toBe('any')
+        expect(edgesText(['192.0.2.1', '198.51.100.0/24'])).toBe('192.0.2.1\n198.51.100.0/24')
+        expect(edgesText(null)).toBe('')
     })
 })

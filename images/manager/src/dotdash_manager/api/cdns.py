@@ -3,9 +3,10 @@ their state, added, changed, moved, paused and deleted in the draft; the
 hosts relays report that no CDN holds; a CDN's history and its checklist.
 
 Edits go to the draft, which nothing renders out until Publish. A CDN's own
-line is the manager's (Settings.cdn_lines), at once. The checklist carries
-the CDN path a door's XHTTP settings take, so it needs a sign-in in the last
-10 minutes, as a device's links do.
+line is the manager's (Settings.cdn_lines), at once. A CDN's read carries
+its relay's door as its facts report it, its port and edge addresses, which
+aren't secret. The checklist carries the CDN path a door's XHTTP settings
+take, so it needs a sign-in in the last 10 minutes, as a device's links do.
 """
 
 import time
@@ -23,6 +24,8 @@ from .network import edit, former, history, network_of
 
 router = APIRouter(prefix="/api")
 CdnId = Annotated[str, Field(pattern=r"^cdn_[0-9a-f]{8}$")]
+# A door's edge addresses (roster.Cdn.edges): each an IP address or range, or any.
+Edges = Annotated[list[Annotated[str, Field(max_length=49)]], Field(max_length=256)] | Literal["any"]
 
 
 class HostIn(BaseModel):
@@ -39,14 +42,16 @@ class NewCdn(BaseModel):
     # The relay or server it is in front of.
     of: str = Field(max_length=32)
     hosts: list[HostIn] = []
+    edges: Edges | None = None
 
 
 class CdnEdit(BaseModel):
-    """Each field sent changes, null too: its name, its hosts whole, and its
-    own line (Settings.cdn_lines, the manager's own, at once; null: the
-    default)."""
+    """Each field sent changes, null too: its name, its hosts whole, a door's
+    edge addresses (null: its relay's own), and its own line
+    (Settings.cdn_lines, the manager's own, at once; null: the default)."""
     name: Annotated[str, Field(max_length=32)] | None = None
     hosts: list[HostIn] | None = None
+    edges: Edges | None = None
     line: Annotated[int, Field(ge=1, le=100)] | None = None
 
 
@@ -112,7 +117,7 @@ async def edit_cdn(i: CdnId, body: CdnEdit, request: Request) -> views.CdnView:
     def change(n: Aggregate) -> bool:
         if (c := n.draft.roster.cdns.get(i)) is None:
             raise exc.not_found(f"No CDN {i} in the draft", code="manager.no_cdn")
-        changes: dict[str, Any] = {"name": body.name} if "name" in sent else {}
+        changes: dict[str, Any] = {k: getattr(body, k) for k in ("name", "edges") if k in sent}
         if "hosts" in sent:
             had = {h.host.lower(): h.path for h in c.hosts}
             changes["hosts"] = [{**h.model_dump(exclude={"path"}),

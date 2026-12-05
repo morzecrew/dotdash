@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from ..core import cdns
 from ..core.health import CERT_DAYS
 from .aggregate import Aggregate, Dismissal, Outcome
+from .apply import takes_relay_cdns
 from .views import epoch
 
 State = Literal["pass", "warning", "fail", "unknown", "na"]
@@ -284,8 +285,8 @@ def machines(net: Aggregate) -> list[Check]:
                      machines=deaf, fix="Take each over again, which lets the manager decide" if deaf
                      else "Turn the hold off once the release is fixed" if held else None, at=o.at or None))
     live = net.live.roster
-    if live.cdns or any(r.cdn_only for r in live.relay):
-        warned = cdns.warnings(live, {n: k.facts for n, k in o.facts.items()})
+    warned = cdns.warnings(live, {n: k.facts for n, k in o.facts.items()}, takes_relay_cdns(live, o.rows))
+    if live.cdns or any(r.cdn_only for r in live.relay) or warned:
         said = [w for ws in warned.values() for w in ws]
         out.append(Check(key="cdns", area="machines", state="warning" if said else "pass",
                          title="Each CDN is set up and checked", said="; ".join(said) or "Every CDN is",

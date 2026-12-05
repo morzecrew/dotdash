@@ -1954,6 +1954,13 @@ export const en = {
             gatewayPath: 'gateway path',
             gatewayPathTip: 'A path of its own, often a token: written in its Settings, never shown.',
             extra: 'XHTTP extra',
+            doorPort: 'Door port',
+            edges: 'Edge addresses',
+            edgesTip: 'The CDN’s gateway addresses the relay’s door answers, as the relay last reported them.',
+            anyAddress: 'any address',
+            noOne: 'no one',
+            edgesNext: (to: string, of: string) =>
+                `Publish sets ${to} on ${of}, and its Caddy restarts for a moment then.`,
             asRead: 'As canaries read it',
             asReadMeta: 'each canary’s newest reading',
             noReading: 'No canary has read it yet.',
@@ -2014,6 +2021,12 @@ export const en = {
         extra: 'XHTTP extra',
         extraHint: 'This host’s XHTTP extra, as a JSON object, if the CDN asks for one. Empty for none.',
         extraInvalid: 'Not a JSON object.',
+        edges: 'Edge addresses',
+        edgesHint: 'Optional: one per line, or any. Empty, the relay keeps its own.',
+        edgesTip: 'The CDN’s gateways, as it publishes them. They change: set them again when it lists new ones.',
+        edgesNote: (of: string) => `Publish sets them on ${of}; its Caddy restarts for a moment.`,
+        edgesOld: (of: string) => `update ${of} to 0.28 to set them from here`,
+        edgesInvalid: (bad: string) => `${bad} is not an IP address or range.`,
         alsoReported: (of: string) => `Also reported by ${of}`,
         next: 'Add and show setup',
         added: (name: string) => `${name} added to the draft`,
@@ -2047,6 +2060,14 @@ export const en = {
             doorHosts: 'Once the CDN gives its names, tell the relay',
             doorStale:
                 'When the CDN lists new edge addresses, set http_origin_from again: until then the door answers no one.',
+            // For a relay of 0.28 and later, whose SNI names and edge addresses the manager sets.
+            sniManaged: (of: string) => `Publish adds them to ${of}’s SNI names: nothing to run on it.`,
+            doorProfilesManaged: 'Read its profiles, then turn the door on with them',
+            edgesSet: (of: string) => `Publish sets its edge addresses on ${of}: nothing to run for them.`,
+            edgesMissing: (of: string) =>
+                `Give it the CDN’s edge addresses, or any, in its Settings: Publish sets them on ${of}`,
+            doorStaleManaged:
+                'When the CDN lists new edge addresses, set them again in its Settings: until then the door answers no one.',
             server: (of: string) => `Publish sets ${of}’s cdn_hosts: nothing to run on it.`,
             publish: 'Publish: devices get its links once its machine carries it',
             check: 'On a server, check it',

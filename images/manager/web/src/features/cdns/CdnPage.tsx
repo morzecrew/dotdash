@@ -29,6 +29,7 @@ import {Card, Row, RowList} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {EmptyState} from '@/shared/ui/EmptyState'
+import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {KpiTile} from '@/shared/ui/KpiTile'
 import {MenuContent, MenuItem, MenuSeparator} from '@/shared/ui/Menu'
 import {PageHeader} from '@/shared/ui/PageHeader'
@@ -356,7 +357,32 @@ function Hosts({cdn}: {cdn: Cdn}) {
             ) : (
                 <div className='k-card__body k-dim'>{t.hostsDoor}</div>
             )}
+            {cdn.door && (
+                <div className='k-card__body cd-door'>
+                    <KeyValueList
+                        items={[
+                            {label: p.doorPort, value: cdn.door.port},
+                            {label: p.edges, value: <DoorFrom cdn={cdn} />},
+                        ]}
+                    />
+                </div>
+            )}
         </Card>
+    )
+}
+
+/** Whom the door answers, as its relay reports it; where the draft sets other edges, what Publish sets, in a tooltip. */
+function DoorFrom({cdn}: {cdn: Cdn}) {
+    const words = (from?: string[] | 'any' | null) =>
+        from === 'any' ? p.anyAddress : from?.length ? from.join(', ') : p.noOne
+    const list = Array.isArray(cdn.door?.from) && cdn.door.from.length > 0
+    return (
+        <Tip
+            side='right'
+            content={cdn.edges_next ? p.edgesNext(words(cdn.edges_next), cdn.of) : p.edgesTip}
+        >
+            <span className={list ? 'k-mono' : undefined}>{words(cdn.door?.from)}</span>
+        </Tip>
     )
 }
 

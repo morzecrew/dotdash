@@ -290,6 +290,26 @@ def test_a_relay_is_taken_over_under_its_own_name():
     assert said == ["goes via r3, not taken over yet: take them over first, then r2 again, or its via changes at Publish"]
 
 
+def test_a_relay_taken_over_keeps_its_sni_names_and_its_doors_edges():
+    from test_alerts import row
+
+    net = fleet()
+    door = draft.add_cdn(net, {"kind": "door", "of": "r1", "hosts": []})
+    assert taken(net, "r1", "relay", relay_read(R1, cdn_hosts="c.example.net, d.example.net",
+                                                http_origin_from="192.0.2.1, 198.51.100.0/24")) == []
+    r = net.draft.roster
+    assert [(c.kind, [h.host for h in c.hosts], c.edges) for c in r.cdns.values() if c.of == "r1"] == [
+        ("door", [], ["192.0.2.1", "198.51.100.0/24"]), ("site", ["c.example.net"], None),
+        ("site", ["d.example.net"], None)]
+    # A relay of 0.28 takes both from them: its first document sets what it has.
+    net.observed.rows = {"r1": {**row(), "version": "0.28.0"}}
+    r1 = next(m for m in apply.preview(net)[0].machines if m.name == "r1")
+    assert (r1.state, r1.changes) == ("first", []), [c.summary for c in r1.changes]
+    said = taken(net, "r1", "relay", relay_read(R1, cdn_hosts="bad_host", http_origin_from="any"))
+    assert said == ["its cdn_hosts names 'bad_host', which is no host name: it goes"]
+    assert net.draft.roster.cdns[door].edges == ["192.0.2.1", "198.51.100.0/24"], "edges set stay"
+
+
 def test_a_takeover_refused_leaves_the_draft_as_it_was():
     net = fleet()
     before = net.draft

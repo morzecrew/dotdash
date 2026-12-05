@@ -7,7 +7,8 @@ nothing to publish. A test's launcher: never the service.
 
 With cdns, CDNs too, published: edge-a in front of r1, two hosts c1 reads
 through; gw at r2's door, which c1 finds stalled; and an unnamed one in front
-of a1, which no canary watches. r1 reports a host no CDN holds.
+of a1, which no canary watches. r1 reports a host no CDN holds. r2 runs
+0.28, whose SNI names and door's edge addresses the manager sets.
 
 Usage: seeded.py <data> <port> <web> [cdns]
 """
@@ -23,6 +24,7 @@ from dotdash_manager.api.app import HOST, create_app  # noqa: E402
 from dotdash_manager.app.aggregate import Aggregate, Copy, Settings  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import loads  # noqa: E402
+from test_alerts import row  # noqa: E402
 from test_apply import RECIPIENT, SUB, network  # noqa: E402
 from test_observe import Fake, facts  # noqa: E402
 
@@ -76,6 +78,8 @@ async def seeded(code, passphrase, keyring, net=None):
 
 vault.setup = seeded
 app.state.observer.morzer = Fake(read)
+if cdns:
+    app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
 # Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
 app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
                                                          unattended=True)

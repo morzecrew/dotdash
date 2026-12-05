@@ -116,3 +116,35 @@ test('Topology shows each CDN beside its machine, finds one by a host, and its i
         await expect(page).toHaveURL(/\/cdns\/cdn_0000e00a$/)
     })
 })
+
+test('a door CDN’s page reads its door, and its edge addresses saved in Settings show what Publish sets', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        // gw at r2's door: r2 runs 0.28, so Publish sets its edge addresses there.
+        await page.goto(`${service.url}/cdns/cdn_0000e00c`)
+        const hosts = page.getByRole('region', {name: 'Hosts'})
+        await expect(hosts.getByText('Door port')).toBeVisible()
+        await expect(hosts).toContainText('8880')
+        await expect(hosts).toContainText('any address')
+
+        await page.getByRole('button', {name: 'Settings'}).click()
+        const settings = page.getByRole('dialog', {name: 'Settings · gw'})
+        await expect(settings.getByText('Publish sets them on r2; its Caddy restarts for a moment.')).toBeVisible()
+        const edges = settings.getByLabel('Edge addresses')
+        await edges.fill('198.51.100.0/24\nedge.example.net')
+        await expect(settings.getByText('edge.example.net is not an IP address or range.')).toBeVisible()
+        await expect(settings.getByRole('button', {name: 'Save'})).toBeDisabled()
+        await edges.fill('198.51.100.0/24\n203.0.113.7')
+        await settings.getByRole('button', {name: 'Save'}).click()
+        await expect(settings).toHaveCount(0)
+
+        // r2 still answers any address until Publish: the tooltip says what Publish sets.
+        await hosts.getByText('any address').hover()
+        await expect(page.getByRole('tooltip')).toContainText('Publish sets 198.51.100.0/24, 203.0.113.7 on r2')
+        await page.getByRole('button', {name: 'Settings'}).click()
+        await expect(page.getByRole('dialog', {name: 'Settings · gw'}).getByLabel('Edge addresses')).toHaveValue(
+            '198.51.100.0/24\n203.0.113.7',
+        )
+    })
+})

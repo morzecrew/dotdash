@@ -3,6 +3,7 @@ canaries and client machines, and the settings every document shares. The
 network aggregate holds two of them, a draft and the live copy, and their
 invariants are the validators here."""
 
+import ipaddress
 import re
 import tomllib
 from collections import Counter
@@ -59,6 +60,20 @@ CdnHostName = Annotated[str, _matching(CDN_HOST, "not a host name")]
 # The path a door's shared name carries after its slash, as http_origin_host
 # takes it: often a gateway's token.
 GatewayPath = Annotated[str, _matching(r"[A-Za-z0-9._~/-]{1,200}", "not a path (letters, digits and ._~/-)")]
+# One of a door CDN's edge addresses, as a relay's http_origin_from takes it
+# and its Caddy checks it (caddy/start.sh): an IPv4 or IPv6 address or range,
+# its prefix a length, no zone.
+def check_edge(value: str) -> str:
+    try:
+        if not re.fullmatch(r"[0-9A-Fa-f.:]+(/(0|[1-9][0-9]{0,2}))?", value):
+            raise ValueError
+        ipaddress.ip_network(value, strict=False)
+    except ValueError:
+        raise ValueError(f"{value!r} is not an IP address or range") from None
+    return value
+
+
+Edge = Annotated[str, AfterValidator(check_edge)]
 # A path relay_flags' off= takes: one of the relay's own, or one CDN in front of it.
 OffPath = Annotated[str, _matching(r"reality|xhttp|mkcp|hysteria2|cdn:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*",
                                    "not reality, xhttp, mkcp, hysteria2 or cdn:<host>")]
@@ -212,9 +227,10 @@ class Cdn(Strict):
     names it gives (hosts). site: it fetches the machine's own site over
     HTTPS; door: a relay's http-origin door in plain HTTP. The manager tells
     devices of it (core.cdns): a relay's line on its servers, a server's
-    cdn_hosts, the canaries' lines and the pools. The machine keeps its door,
-    its SNI names (a relay's cdn_hosts), its domain and its certificates.
-    Paused: off devices' links (off=cdn:<host>) and still checked. Its name,
+    cdn_hosts, the canaries' lines and the pools. A relay of 0.28 and later
+    takes its SNI names (cdn_hosts) from its HTTPS CDNs too, and its door's
+    edge addresses (http_origin_from) from its doors' edges. The machine keeps
+    its door's profile and port, its domain and its certificates. Paused: off devices' links (off=cdn:<host>) and still checked. Its name,
     set, goes into devices' link titles (cdn_names, servers of 0.28 and later)."""
     name: CdnName | None = None
     kind: Literal["site", "door"]
@@ -222,6 +238,10 @@ class Cdn(Strict):
     of: Name
     hosts: list[CdnHost] = []
     paused: bool = False
+    # A door's edge addresses: the CDN's gateways, which its relay's door
+    # answers (http_origin_from, relays of 0.28 and later), as the CDN lists
+    # them; any, every address. None leaves the relay's own.
+    edges: Annotated[list[Edge], Field(min_length=1)] | Literal["any"] | None = None
 
 
 class Canary(Machine):
@@ -444,6 +464,8 @@ class Network(Strict):
             if not isinstance(m, Relay if c.kind == "door" else (Server, Relay)):
                 raise ValueError(f"{label} is in front of {c.of!r}, which is no "
                                  f"{'relay' if c.kind == 'door' else 'relay or server'} here: move or delete the CDN first")
+            if c.edges is not None and c.kind != "door":
+                raise ValueError(f"{label} has edge addresses, which only a door's relay answers")
             if c.kind == "site" and not c.hosts:
                 raise ValueError(f"{label} has no host: an HTTPS one needs one at least")
             if c.name and named.setdefault(c.name.lower(), i) != i:

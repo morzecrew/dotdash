@@ -93,20 +93,67 @@ def test_a_roster_of_027_migrates_to_cdns_and_renders_as_it_did():
         (None, "site", "a1", [("s2.example.net", None, None)], False),
         # Its extra and its pause go with it; a door's path stays the relay's.
         ("edge a", "site", "r1", [("c.example.net", None, {"uplinkHTTPMethod": "GET"})], True),
+        # Unnamed too: every host a relay reports, so a relay of 0.28 keeps its cdn_hosts.
+        (None, "site", "r1", [("u.example.net", None, {"a": 1})], True),
         ("door-a", "door", "r1", [("o.example.net", None, None)], False),
         ("Edge A 2", "site", "r2", [("w.example.net", None, None)], False)], key=str), \
         "x is reported by no relay and shared by two: their names go"
     assert got[cdns.made_id("r1", "c.example.net")][0] == "edge a", "the same id in the draft and live"
-    assert (net.cdn_extra, net.find("r1").off) == ({"u.example.net": {"a": 1}}, ["cdn:u.example.net"]), "unclaimed stay"
-    c, s = cdns.made_id("r1", "c.example.net"), cdns.made_id("a1", "s.example.net")
-    assert net.pools == {"p": ["laptop@a", c, "u.example.net", s]}
+    assert (net.cdn_extra, net.find("r1").off) == ({}, []), "each host's extra and pause go to its CDN"
+    c, u, s = (cdns.made_id(m, h) for m, h in (("r1", "c.example.net"), ("r1", "u.example.net"), ("a1", "s.example.net")))
+    assert net.pools == {"p": ["laptop@a", c, u, s]}
     st = fixed(net)
     docs, _ = render(net, st, facts(st), off={"r1": {"mkcp"}})
     assert json.dumps(docs, indent=1, sort_keys=True) + "\n" == GOLDEN.read_text(), "the first render is as before"
     assert loads(BEFORE).cdns.keys() == {cdns.made_id("a1", h) for h in ("s.example.net", "s2.example.net")}, \
         "with no facts (a roster file), a relay's names go: their kind is unknown"
-    # And again: a roster of 0.28 comes back as it was.
-    assert Network.model_validate(cdns.upgrade(net.model_dump(), {"r1": R1})) == net
+    # And again: a roster of 0.28 comes back as it was, a host reported since left out, for the operator to name.
+    later = {**R1, "cdn_hosts": [*R1["cdn_hosts"], "later.example.net"]}
+    assert Network.model_validate(cdns.upgrade(net.model_dump(), {"r1": later})) == net
+
+
+@pytest.mark.parametrize(("door", "edges"), [
+    ({"port": 8880, "from": ["192.0.2.1", "2001:db8::/32"]}, ["192.0.2.1", "2001:db8::/32"]),
+    ({"port": 8880, "from": "any"}, "any"),
+    ({"port": 8880, "from": []}, None),
+    ({"port": 8880, "from": ["192.0.2.1", "nope"]}, None),
+])
+def test_the_upgrade_seeds_a_doors_edges_from_its_relays_facts(door, edges):
+    net = migrated({"r1": {**R1, "door": door}, "r2": R2})
+    assert net.cdns[cdns.made_id("r1", "o.example.net")].edges == edges
+
+
+def test_a_relay_of_028_takes_its_sni_names_and_its_doors_edges_from_its_cdns(net):
+    st, door, w = fixed(net), cdns.made_id("r1", "o.example.net"), cdns.made_id("r2", "w.example.net")
+    f = facts(st)
+    rows = lambda v: {"r1": {"version": v}, "r2": {"version": v}}
+    assert apply.takes_relay_cdns(net, rows("0.27.9")) == set() == apply.takes_relay_cdns(net, {})
+    assert apply.takes_relay_cdns(net, rows("0.28.0")) == {"r1", "r2"}
+    p = render(net, st, f)[0]["r1"]["parameters"]
+    assert "cdn_hosts" not in p and "http_origin_from" not in p, "an older relay keeps its own"
+    docs = render(net, st, f, relay_cdns={"r1", "r2"})[0]
+    # Its HTTPS CDNs' hosts, a paused one's too, and no host it reports that no CDN holds (shared).
+    assert (docs["r1"]["parameters"]["cdn_hosts"], docs["r2"]["parameters"]["cdn_hosts"]) == (
+        "c.example.net,u.example.net", "w.example.net")
+    assert "http_origin_from" not in docs["r1"]["parameters"], "no door CDN has edges: the relay's own stays"
+    bare = edited(net, lambda r: r["cdns"].pop(w))
+    assert render(bare, st, f, relay_cdns={"r2"})[0]["r2"]["parameters"]["cdn_hosts"] == "none"
+    # Its doors' edges, each once.
+    two = edited(net, lambda r: [r["cdns"][door].update(edges=["192.0.2.1", "198.51.100.0/24"]), r["cdns"].update(
+        cdn_0000d00b={"kind": "door", "of": "r1", "hosts": [], "edges": ["198.51.100.0/24", "2001:db8::/32"]})])
+    assert render(two, st, f, relay_cdns={"r1"})[0]["r1"]["parameters"]["http_origin_from"] == \
+        "192.0.2.1,198.51.100.0/24,2001:db8::/32"
+    assert "http_origin_from" not in render(two, st, f)[0]["r1"]["parameters"]
+    # any wins.
+    anyone = edited(two, lambda r: r["cdns"]["cdn_0000d00b"].update(edges="any"))
+    assert render(anyone, st, f, relay_cdns={"r1"})[0]["r1"]["parameters"]["http_origin_from"] == "any"
+
+
+def test_a_host_a_relay_of_028_reports_that_no_cdn_holds_is_said_before_publish_drops_it(net):
+    f = facts(fixed(net))
+    assert "r1" not in cdns.warnings(net, f)
+    assert cdns.warnings(net, f, {"r1"})["r1"] == [
+        "the next Publish drops shared.example.net from r1's accepted names unless you make it a CDN"]
 
 
 def test_the_aggregate_migrates_both_copies_by_the_facts_kept():
@@ -115,7 +162,7 @@ def test_the_aggregate_migrates_both_copies_by_the_facts_kept():
             "observed": {"facts": {"r1": {"id": "inst_R1", "at": 1, "facts": R1}, "r2": {"id": "inst_R2", "at": 1,
                                                                                           "facts": R2}}}}
     net = Aggregate.load(data)
-    assert net.draft.roster == net.live.roster == migrated() and len(net.live.roster.cdns) == 5
+    assert net.draft.roster == net.live.roster == migrated() and len(net.live.roster.cdns) == 6
 
 
 @pytest.fixture
@@ -186,7 +233,7 @@ def test_a_paused_cdn_goes_off_devices_links(net):
     resumed = edited(net, lambda r: r["cdns"][cdns.made_id("r1", "c.example.net")].update(paused=False))
     assert "cdn:c.example.net" not in flags(render(resumed, st, facts(st))[0], "r1")
     back = edited(resumed, lambda r: r["relay"][0]["off"].append("cdn:c.example.net"))
-    assert back.cdns[cdns.made_id("r1", "c.example.net")].paused and back.find("r1").off == ["cdn:u.example.net"]
+    assert back.cdns[cdns.made_id("r1", "c.example.net")].paused and back.find("r1").off == []
 
 
 def test_a_pool_takes_a_cdn_as_its_hosts(net):
@@ -218,11 +265,11 @@ def test_a_servers_cdns_are_checked_where_its_facts_carry_a_cdn_path(net):
     assert " cdn=s.example.net,s2.example.net cdnpath=sp" in canary(render(net, st, f)[0])
 
 
-def network(net: Network, st: dict) -> Aggregate:
+def network(net: Network, st: dict, f: dict | None = None, rows: dict | None = None) -> Aggregate:
     return Aggregate(live=Copy(roster=net, **{k: st[k] for k in ("keys", "ids", "passwords")}),
                      draft=Copy(roster=net, **{k: st[k] for k in ("keys", "ids", "passwords")}),
                      observed=Observed(facts={n: Kept(id=f"inst_{n.upper()}", at=1, facts=v)
-                                              for n, v in facts(st).items()}))
+                                              for n, v in (f or facts(st)).items()}, rows=rows or {}))
 
 
 def test_a_doors_path_is_secret_in_the_publish_preview_and_deployments(net):
@@ -237,7 +284,9 @@ def test_a_doors_path_is_secret_in_the_publish_preview_and_deployments(net):
     assert [(n, i) for n, i, _ in changes["c1"]] == [("targets", None)] and "tok" not in repr(changes)
 
 
-def test_the_cdn_routes(tmp_path, net):
+def test_the_cdn_routes(tmp_path):
+    # u reported since the upgrade, so no CDN holds it.
+    net = migrated({"r1": {**R1, "cdn_hosts": ["c.example.net", "shared.example.net"]}, "r2": R2})
     st = fixed(net)
     agg = network(net, st)
     with started(tmp_path) as c:
@@ -285,6 +334,30 @@ def test_the_cdn_routes(tmp_path, net):
         assert c.get("/api/cdns/nope").status_code == 422
 
 
+def test_a_doors_edges_are_set_in_the_draft_and_its_door_read_with_any_session(tmp_path, net):
+    from test_alerts import row
+
+    st, d, site = fixed(net), cdns.made_id("r1", "o.example.net"), cdns.made_id("r1", "c.example.net")
+    f = {**facts(st), "r1": {**R1, "door": {"port": 8880, "from": ["192.0.2.1"]}}}
+    agg = network(net, st, f, rows={"r1": {**row(), "version": "0.28.0"}})
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        c.app.state.vault.network = agg
+        got = c.get(f"/api/cdns/{d}").json()
+        assert (got["door"], got["edges"], got["managed"], got["edges_next"]) == (
+            {"port": 8880, "from": ["192.0.2.1"]}, None, True, None), "none set: the relay's own stays"
+        got = c.patch(f"/api/cdns/{d}", json={"edges": ["198.51.100.0/24", "2001:db8::/32"]}).json()
+        assert (got["edges"], got["edges_next"]) == (["198.51.100.0/24", "2001:db8::/32"],) * 2
+        assert c.patch(f"/api/cdns/{d}", json={"edges": ["192.0.2.1"]}).json()["edges_next"] is None, "as it answers"
+        for bad in (["192.0.2.0/255.255.255.0"], [], ["fe80::1%eth0"]):
+            assert c.patch(f"/api/cdns/{d}", json={"edges": bad}).status_code == 422, bad
+        assert c.patch(f"/api/cdns/{site}", json={"edges": "any"}).status_code == 422, "a door's alone"
+        # The Publish preview shows both as parameters, whole: hosts and addresses.
+        changes = {ch.name: ch.summary for m in apply.preview(agg)[0].machines if m.name == "r1" for ch in m.changes}
+        assert (changes["cdn_hosts"], changes["http_origin_from"]) == ("c.example.net,u.example.net", "192.0.2.1")
+        assert c.patch(f"/api/cdns/{d}", json={"edges": None}).json()["edges"] is None
+
+
 @pytest.mark.parametrize(("cdns_toml", "said"), [
     ('[cdns.cdn_0000000a]\nkind = "door"\nof = "a1"\nhosts = [{ host = "d.example.net" }]\n',
      "an unnamed CDN of a1 is in front of 'a1', which is no relay here"),
@@ -295,6 +368,10 @@ def test_the_cdn_routes(tmp_path, net):
      "N.example.net is in front of a1 already: a host is one CDN's"),
     ('[cdns.cdn_0000000a]\nname = " e"\nkind = "site"\nof = "r1"\nhosts = [{ host = "e.example.net" }]\n',
      "not 1 to 32 letters"),
+    ('[cdns.cdn_0000000a]\nkind = "site"\nof = "r1"\nhosts = [{ host = "e.example.net" }]\nedges = "any"\n',
+     "has edge addresses, which only a door's relay answers"),
+    ('[cdns.cdn_0000000a]\nkind = "door"\nof = "r1"\nedges = ["192.0.2.1", "192.0.2.0/255.255.255.0"]\n',
+     "'192.0.2.0/255.255.255.0' is not an IP address or range"),
 ])
 def test_the_roster_holds_each_host_in_one_cdn_in_front_of_what_can_have_it(cdns_toml, said):
     with pytest.raises(Refused, match=said):

@@ -20,6 +20,8 @@
 #   line carries xhttp=;
 # - with the XHTTP path relay-entry adds, a device gets out over XHTTP behind
 #   the relay's site, under its certificate;
+# - a cdn_hosts word that is no host name, or a line break, stops Caddy, and
+#   morzer undoes the change;
 # - an app behind the site (cover) serves it, and doctor passes, its
 #   cover-site check on the own site; with the app gone, doctor fails;
 # - dropping the profile brings back the borrowed site, and devices on it.
@@ -185,6 +187,21 @@ sudo docker run -d --name relay-rig-xhttp --network host -v /rig/relay/xhttp:/et
 gets_out 18084 || die "a device under a CDN's own name did not get out behind the relay's site: $(sudo docker logs relay-rig-xhttp 2>&1 | tail -2)"
 sudo docker rm -f relay-rig-xhttp >/dev/null
 echo "${0##*/}: a CDN sending its own name as SNI and Host gets through the relay's site"
+# A cdn_hosts word that is no host name, or a line break, as a manager could
+# send: Caddy refuses to start on it (caddy/start.sh), so the change fails its
+# health check and morzer undoes it, Caddy back on the names before.
+for bad in 'cdn-b.test bad.test' $'cdn-b.test\nCERT_NAME=x'; do
+  ! sudo morzer config set "cdn_hosts=${bad}" >/dev/null 2>&1 || die "cdn_hosts=$(printf %q "${bad}") was taken"
+  [ "$(sudo morzer config get cdn_hosts)" = "${domain},cdn-b.test" ] ||
+    die "a refused cdn_hosts stayed: $(sudo morzer config get cdn_hosts)"
+done
+for _ in $(seq 15); do
+  openssl s_client -connect 127.0.0.1:443 -servername cdn-b.test </dev/null 2>/dev/null | openssl x509 -noout 2>/dev/null && break
+  sleep 2
+done
+openssl s_client -connect 127.0.0.1:443 -servername cdn-b.test </dev/null 2>/dev/null | openssl x509 -noout 2>/dev/null ||
+  die "Caddy did not come back on cdn_hosts as it was"
+echo "${0##*/}: Caddy refuses a cdn_hosts word that is no host name, and morzer undoes the change"
 # The CDNs' own path (cdnpath=), to the CDN inbound: a device disguised as
 # that inbound expects, which the server's CDN links through it are too
 # (client-config.sh; lint.yml holds the two equal), gets out by it.
