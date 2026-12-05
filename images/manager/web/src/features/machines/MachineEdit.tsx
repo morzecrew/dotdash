@@ -25,10 +25,10 @@ import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {SLOW_MS} from '@/shared/slow'
 import {Button as KitButton} from '@/shared/ui/Button'
-import {CredentialField} from '@/shared/ui/CredentialField'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {FormField} from '@/shared/ui/FormField'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
@@ -137,9 +137,11 @@ export function AddMachineDialog() {
                         onChange={setSettings}
                         choices={choices}
                     />
-                    <CredentialField
+                    <SecretField
+                        multiline
                         label={f.credentials}
                         hint={f.credentialsHint}
+                        kept={false}
                         value={credentials}
                         onChange={setCredentials}
                     />
@@ -183,11 +185,11 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
     const lines = useSlowLines(machine, edited)
     const part = (p: Part) =>
         p === 'credential' ? (
-            <CredentialField
+            <SecretField
+                multiline
                 label={f.credentials}
                 hint={f.credentialsHint}
                 kept={machine.own_credentials}
-                keptHint={f.credentialsKept}
                 value={credentials}
                 onChange={setCredentials}
                 onDrop={() => save.mutate({credentials: ''})}

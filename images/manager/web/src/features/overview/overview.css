@@ -403,6 +403,22 @@
     height: 14px;
     color: var(--mz-text-muted);
 }
+/* A write-only secret (SecretField): its row as Settings' rows, and in a dialog the field it unfolds under it. */
+.k-secret {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.k-secret > .k-field-row {
+    padding: 0;
+    border-top: 0;
+}
+.st-rows > .k-secret {
+    padding: 12px 0;
+}
+.st-rows > * + .k-secret {
+    border-top: 1px solid var(--k-divider);
+}
 .st-savebar {
     position: sticky;
     bottom: 16px;

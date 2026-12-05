@@ -48,19 +48,28 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await expect(save).toBeHidden()
         await expect(page.getByText(/^age1/)).toBeVisible()
 
-        // Telegram alerts: the token is write-only, and dropping it turns them off. No Test: it would reach Telegram.
+        // Telegram alerts: the token is write-only, set in its own dialog, never an open field on the page; dropping
+        // it turns them off. No Test: it would reach Telegram.
         await page.getByRole('link', {name: 'Alerts', exact: true}).click()
-        await page.getByLabel('Bot token', {exact: true}).fill(`123456:${'A'.repeat(35)}`)
+        const token = page.locator('.k-secret', {hasText: 'Bot token'})
+        await expect(token.getByText('Not set', {exact: true})).toBeVisible()
+        await expect(page.getByLabel('Bot token', {exact: true})).toHaveCount(0)
+        await token.getByRole('button', {name: 'Set…'}).click()
+        const setToken = page.getByRole('dialog', {name: 'Set bot token'})
+        await setToken.getByLabel('Bot token', {exact: true}).fill(`123456:${'A'.repeat(35)}`)
+        await setToken.getByRole('button', {name: 'Save'}).click()
+        await expect(setToken).toBeHidden()
+        await expect(token.getByText('Set', {exact: true})).toBeVisible()
         await page.getByLabel('Chat', {exact: true}).fill('-100123')
         await page.getByRole('button', {name: 'Save'}).click()
         await expect(page.getByText('Alerts on', {exact: true}).first()).toBeVisible()
         await page.reload()
-        await expect(page.getByLabel('Bot token', {exact: true})).toBeHidden()
-        await expect(page.getByText('Kept', {exact: true})).toBeVisible()
+        await expect(token.getByText('Set', {exact: true})).toBeVisible()
+        await expect(token.getByRole('button', {name: 'Change…'})).toBeVisible()
         await expect(page.getByLabel('Chat', {exact: true})).toHaveValue('-100123')
-        await page.getByRole('button', {name: 'More for the bot token'}).click()
+        await page.getByRole('button', {name: 'More for bot token'}).click()
         await page.getByRole('menuitem', {name: 'Drop the token: no alerts'}).click()
-        await expect(page.getByLabel('Bot token', {exact: true})).toHaveValue('')
+        await expect(token.getByText('Not set', {exact: true})).toBeVisible()
         await expect(page.getByRole('button', {name: 'Send a test'})).toBeHidden()
 
         // A network setting: the bar counts the change, and Save sends it to the draft.

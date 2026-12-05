@@ -298,6 +298,13 @@ manager and every machine, so a seized machine reaches every machine's
 backups there: scope it to `backups/` (list the target, read, write and
 delete under `backups/`), and turn on versioning or Object Lock there too.
 
+Each such secret, a credential document, the bot token, the sync hint's
+registration or a server's upstreams, is a row and never an open field: Set
+or Not set where the manager knows, **Set…** or **Change…**, and dropping
+the kept one from the row's menu. On a page, Set… opens a dialog that saves
+it at once; inside a dialog, such as a machine's Settings or a ticket, it
+unfolds the field in place, and folding it back clears what was typed.
+
 ## Tickets
 
 Every machine is taken over, installed or released by a one-time ticket,
@@ -1055,11 +1062,13 @@ To set it up:
    channel, then open `https://api.telegram.org/bot<token>/getUpdates` in a
    browser and read `chat.id` (a group's or channel's starts with `-100`). A
    public channel may be given as `@name` instead.
-3. Paste both under Settings, Alerts, save, and press **Send a test**: the
-   chat gets a test message, or the card says why it didn't.
+3. Under Settings, Alerts, **Set…** the token, which saves from its own
+   dialog, then type the chat, save, and press **Send a test**: the chat gets
+   a test message, or the card says why it didn't.
 
-The token is write-only, as the mirror's credential: no read shows it again.
-Dropping it turns alerts off.
+The token is write-only, as the mirror's credential: no read shows it again,
+and its row says only Set or Not set. Dropping it, from the row's menu,
+turns alerts off.
 
 ## Backups and the recovery kit
 

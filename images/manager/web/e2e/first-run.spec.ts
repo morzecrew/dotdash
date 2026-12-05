@@ -18,11 +18,17 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await setUp(page, service)
         await expect(page.getByRole('heading', {name: 'Set up the network'})).toBeVisible()
 
-        // The bucket: a directory, and a credential the manager keeps write-only.
+        // The bucket: a directory, and a credential the manager keeps write-only, set in its own dialog with the target.
         await page.getByLabel('Target', {exact: true}).fill(`file://${service.data}/bucket`)
-        await page.getByLabel('The manager’s credential document').fill('secret: smoke')
-        await page.getByRole('button', {name: 'Save', exact: true}).click()
-        await expect(page.getByText('Kept. Paste a new one to replace it.')).toBeVisible()
+        const credential = page.locator('.k-secret', {hasText: 'The manager’s credential document'})
+        await expect(credential.getByText('Not set', {exact: true})).toBeVisible()
+        await credential.getByRole('button', {name: 'Set…'}).click()
+        const setCredential = page.getByRole('dialog', {name: 'Set the manager’s credential document'})
+        await setCredential.getByLabel('The manager’s credential document').fill('secret: smoke')
+        await setCredential.getByRole('button', {name: 'Save', exact: true}).click()
+        await expect(setCredential).toBeHidden()
+        await expect(credential.getByText('Set', {exact: true})).toBeVisible()
+        await expect(credential.getByRole('button', {name: 'Change…'})).toBeVisible()
         await page.getByRole('button', {name: 'Test'}).click()
         await expect(page.getByText(`file://${service.data}/bucket answers to the manager's credential`)).toBeVisible()
 

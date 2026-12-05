@@ -49,10 +49,10 @@ import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
-import {CredentialField} from '@/shared/ui/CredentialField'
 import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
+import {SecretField} from '@/shared/ui/SecretField'
 import {toast} from '@/shared/ui/Toast'
 
 import {
@@ -449,7 +449,8 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                                 </select>
                             </Field>
                         )}
-                        <CredentialField
+                        <SecretField
+                            multiline
                             label={f.credentials}
                             hint={f.credentialsHint}
                             value={credentials}
@@ -991,23 +992,13 @@ function InstallDialog({
                     </div>
                 )}
                 {kind === 'server' && (
-                    <div className='k-field'>
-                        <label
-                            className='k-label'
-                            htmlFor={`${id}-upstreams`}
-                        >
-                            {m.upstreams}
-                        </label>
-                        <textarea
-                            id={`${id}-upstreams`}
-                            className='k-input k-mono h-auto py-2'
-                            rows={3}
-                            value={upstreams}
-                            spellCheck={false}
-                            onChange={(e) => setUpstreams(e.target.value)}
-                        />
-                        <span className='k-hint'>{m.upstreamsHint}</span>
-                    </div>
+                    <SecretField
+                        multiline
+                        label={m.upstreams}
+                        hint={m.upstreamsHint}
+                        value={upstreams}
+                        onChange={setUpstreams}
+                    />
                 )}
                 {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
                 <FormError error={error} />
