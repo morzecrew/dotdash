@@ -1119,6 +1119,14 @@
         0 0 0 1px var(--mz-border-strong),
         0 1px 3px rgba(0, 0, 0, 0.5);
 }
+/* Disabled, the whole control dims, the chosen one kept, so its place and what was picked hold. */
+.k-seg__item:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+.k-seg__item:disabled:hover {
+    color: var(--mz-text-muted);
+}
 .k-seg__item[aria-pressed='true'] .k-seg__count {
     color: var(--mz-text-dim);
 }

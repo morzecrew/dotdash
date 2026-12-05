@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A chart's Latency choice (Median, p90, Max) stays in place, disabled, while it shows Through, so the controls beside it no longer jump.
+
 - Topology's group pills and Inspector count a group's devices as the roster has them, where they counted a relay's list for it, its canaries included. A server's pill shows its fastest upstream once every one is up, and how many are up only while one is down.
 
 - A host taken out of a door CDN stayed on its relay, so devices kept an unnamed link through it. On relays of 0.29 and later the manager sets `http_origin_host` from their door CDNs, and `cdn_only` from their settings, so a removed host leaves at once.

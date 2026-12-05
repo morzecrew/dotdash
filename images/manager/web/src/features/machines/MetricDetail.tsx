@@ -230,7 +230,8 @@ export function MetricDetailDialog({
                 <Toolbar
                     span={span}
                     onSpan={setSpan}
-                    stat={latencyFamily && show === 'ms' ? stat : undefined}
+                    stat={latencyFamily ? stat : undefined}
+                    statOff={show !== 'ms'}
                     onStat={setStat}
                     canary={canary}
                     all={cdn && en.cdns.page.allCanaries}
