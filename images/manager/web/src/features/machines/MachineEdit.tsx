@@ -247,6 +247,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             staged={machine.staged}
             part={p}
             cdnOnly={machine.relay?.cdns?.length ? !!machine.relay.cdn_only : undefined}
+            entries={machine.relay?.facts ? machine.relay.entries : undefined}
         />
     )
     const part = (p: Part) =>

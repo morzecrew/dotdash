@@ -1,5 +1,5 @@
 import {Checkbox, Field, InfoTip, Input, Label, Switch} from '@morze/ui'
-import {useId, useState, type ReactNode} from 'react'
+import {useId, type ReactNode} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
@@ -78,6 +78,20 @@ type Props = {
     part?: Part
     /** A relay with CDNs in front of it: whether devices reach it through them alone now. Without, no such field. */
     cdnOnly?: boolean
+    /** A relay's own entries, as its facts name them ("reality", "mkcp 8447", "hy2 443"); unread, every path. */
+    entries?: string[]
+}
+
+// Every path a relay's off= names but its CDNs' (core/render.py PATHS), and how devices' links name each.
+const OFFABLE = ['reality', 'xhttp', 'mkcp', 'hysteria2'] as const
+const linkName = (p: string) => (p === 'hysteria2' ? 'hy2' : p)
+
+/** The paths a relay's form offers to leave out: those it serves (REALITY always), and any already out. */
+export function offable(entries: string[] | undefined, off: string[]): string[] {
+    if (!entries) return [...OFFABLE]
+    const named = entries.map((e) => e.split(' ')[0] ?? '')
+    const served = new Set(named.map((n) => (n === 'hy2' ? 'hysteria2' : n)))
+    return OFFABLE.filter((p) => p === 'reality' || served.has(p) || off.includes(p))
 }
 
 /** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
@@ -166,42 +180,6 @@ function ReleaseField({
     )
 }
 
-const split = (text: string) => text.split(/[\s,]+/).filter(Boolean)
-
-/** A list of words as one line: what is typed stays as typed, and the list follows it. */
-function ListInput({
-    label,
-    hint,
-    value,
-    onChange,
-}: {
-    label: string
-    hint: string
-    value: string[]
-    onChange: (v: string[]) => void
-}) {
-    const id = useId()
-    const [text, setText] = useState(value.join(' '))
-    return (
-        <Field>
-            <Labelled
-                id={id}
-                label={label}
-                hint={hint}
-            />
-            <Input
-                id={id}
-                className='font-mono text-xs'
-                value={text}
-                onChange={(e) => {
-                    setText(e.target.value)
-                    onChange(split(e.target.value))
-                }}
-            />
-        </Field>
-    )
-}
-
 /** Native: Radix's Select writes a <style> element, which the service's CSP refuses. */
 function Choice<T extends string>({
     label,
@@ -275,12 +253,17 @@ function Ticks({
     options,
     value,
     onChange,
+    name = (o) => o,
+    disabled,
 }: {
     label: string
     hint: string
     options: string[]
     value: string[]
     onChange: (v: string[]) => void
+    /** How an option reads, where it differs from its value. */
+    name?: (o: string) => string
+    disabled?: boolean
 }) {
     const id = useId()
     if (!options.length) return null
@@ -313,9 +296,10 @@ function Ticks({
                         <Checkbox
                             id={`${id}-${o}`}
                             checked={value.includes(o)}
+                            disabled={disabled}
                             onCheckedChange={(on) => onChange(on ? [...value, o] : value.filter((v) => v !== o))}
                         />
-                        <Label htmlFor={`${id}-${o}`}>{o}</Label>
+                        <Label htmlFor={`${id}-${o}`}>{name(o)}</Label>
                     </span>
                 ))}
             </div>
@@ -398,9 +382,20 @@ const IPV6 = ['allow', 'block'] as const
 const standbyIn = (r: Relay, all: string[]) =>
     r.standby === true ? (r.groups ?? all) : Array.isArray(r.standby) ? r.standby : []
 
-function RelayFields({value, onChange, choices, staged, part, cdnOnly}: {value: Relay} & Omit<Props, 'value'>) {
+function RelayFields({
+    value,
+    onChange,
+    choices,
+    staged,
+    part,
+    cdnOnly,
+    entries,
+}: {value: Relay} & Omit<Props, 'value'>) {
     const set = (change: Partial<Relay>) => onChange({...value, ...change})
     const on = under(part)
+    const off = value.off ?? []
+    const own = offable(entries, off)
+    const cdnsOnly = cdnOnly !== undefined && (value.cdn_only ?? cdnOnly)
     return (
         <Fields>
             {on('general') && (
@@ -467,20 +462,31 @@ function RelayFields({value, onChange, choices, staged, part, cdnOnly}: {value: 
                         options={SERVER_LINKS}
                         onChange={(server_link) => set({server_link: server_link ?? undefined})}
                     />
-                    <ListInput
-                        label={f.off}
-                        hint={f.offHint}
-                        value={value.off ?? []}
-                        onChange={(off) => set({off})}
-                    />
                     {cdnOnly !== undefined && (
                         <Toggle
                             label={f.cdnOnly}
                             hint={f.cdnOnlyHint}
-                            checked={value.cdn_only ?? cdnOnly}
+                            checked={cdnsOnly}
                             onChange={(cdn_only) => set({cdn_only})}
                         />
                     )}
+                    <Ticks
+                        label={f.devicePaths}
+                        hint={cdnsOnly ? f.devicePathsCdn : f.devicePathsHint}
+                        options={own}
+                        name={linkName}
+                        value={own.filter((p) => !off.includes(p))}
+                        disabled={cdnsOnly}
+                        // Off what's unticked; an off= this form doesn't offer stays.
+                        onChange={(ticked) =>
+                            set({
+                                off: [
+                                    ...off.filter((p) => !own.includes(p)),
+                                    ...own.filter((p) => !ticked.includes(p)),
+                                ],
+                            })
+                        }
+                    />
                     <Ticks
                         label={f.via}
                         hint={f.viaHint}

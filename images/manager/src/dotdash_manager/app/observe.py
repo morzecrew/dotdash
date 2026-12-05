@@ -301,6 +301,11 @@ class Observer:
         async with self.vault.changes:
             net = self.vault.network
             o = net.observed.model_copy(deep=True)
+            # A machine whose row read failed keeps the row read before, as its
+            # serial does: a read that got no answer is no news of the machine,
+            # and without its release a document stops naming what it took
+            # (apply.takes_release, takes_relay_cdns) until the next read.
+            rows = {**{n: r for n, r in o.rows.items() if n in mz.unread}, **rows}
             since, o.at, o.problems, o.rows, o.newer = o.at, now, problems, rows, mz.newer
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
