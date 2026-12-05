@@ -1717,6 +1717,7 @@ export const en = {
             failed: 'failed',
             froze: 'froze',
             slow: 'slow',
+            canary: 'Canary',
             canaryGroup: 'Canary · group',
             target: 'Target · group',
             extras: {burst: 'Burst', udp: 'UDP', ipv6: 'IPv6', cdn: 'CDN'},
