@@ -15,7 +15,7 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
-xray=ghcr.io/morzecrew/xray:26.11.9@sha256:1fcb4ed6e25e95533ea7edc54e9b22c9fae774064a692977df9afa2e9ab9663d
+xray=ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
 caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
 sudo docker pull -q "${xray}" >/dev/null || die "pulling ${xray} failed"
 sudo docker pull -q "${caddy}" >/dev/null || die "pulling ${caddy} failed"
