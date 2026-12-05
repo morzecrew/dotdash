@@ -18,7 +18,7 @@ from typing import Annotated, Any
 
 import segno
 from fastapi import APIRouter, Depends, Query, Request
-from forze.base.exceptions import CoreException, exc
+from forze.base.exceptions import exc
 from pydantic import BaseModel, Field, model_validator
 
 from .. import Refused
@@ -207,17 +207,7 @@ async def history(request: Request, name: Callable[[str], str | None], span: int
                              code="manager.invalid")
     end = int(time.time())
     start = (end - span) // step * step
-    try:
-        got = await request.app.state.vault.history.series(name, start, end, step)
-    except CoreException as e:
-        if e.code != "core.series.step_unserved":
-            raise
-        # ponytail: forze#1038 refuses a step under an hour where the rounds are
-        # gone from part of the span and the hours kept, as after a week switched
-        # off, even with no hour inside the gap; by the hour then, until it's fixed.
-        step = -(-step // HOUR) * HOUR
-        start = (end - span) // step * step
-        got = await request.app.state.vault.history.series(name, start, end, step)
+    got = await request.app.state.vault.history.series(name, start, end, step)
     return views.HistoryView(start=start, end=end, step=step,
                              series={n: [views.HistoryPoint(**b._asdict()) for b in bs] for n, bs in got.items()})
 
