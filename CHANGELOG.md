@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An upstream's delay says in its tip, on the Groups card, a server's page and Topology, what the gate's probe times.
 
+- A relay's Links settings tick the paths devices get, from what it serves, where Paths off was a line to type, which took `hy2` for the `hysteria2` the roster names. **CDN links only**, the old Devices reach it through its CDNs alone, sits above them and greys them out while on.
+
 - Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
 
 - A relay's `hysteria2` and `http-origin` profiles combine with any other, and no longer need `own-site`.
@@ -72,6 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.
 
 ### Fixed
+
+- A group's card on Overview, and the health line's paths through, count a server's paths only while devices reach it themselves (its group's direct on), where they added every server's to its relays'.
+
+- A machine whose fleet row the manager couldn't read in a round keeps the one read before, where Apply showed its documents dropping their release and a relay's `cdn_hosts`, changes Discard couldn't take back, until the next read.
 
 - A chart's Latency choice (Median, p90, Max) stays in place, disabled, while it shows Through, so the controls beside it no longer jump.
 

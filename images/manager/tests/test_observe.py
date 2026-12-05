@@ -59,7 +59,7 @@ class Fake:
 
     def __init__(self, facts: dict):
         self.facts, self.rows_, self.serials, self.sent, self.refuse, self.rounds = facts, {}, {}, [], "", 0
-        self.newer = {}
+        self.newer, self.unread = {}, set()
 
     def __call__(self, authority, machines):
         self.machines = {m.name: m for m in machines}
@@ -136,6 +136,23 @@ def test_a_round_reads_every_machine_and_keeps_what_it_read_sealed(tmp_path):
                                                    {"r9": "no facts read: nobody; left out"})
         assert o.health["r1"]["paths"] == {"reality": 0} and o.events == [[NOW, "r1", "watched"]]
         assert o.waiting == [] and mz.sent == [], "auto-apply off: nothing published"
+    asyncio.run(main())
+
+
+def test_a_row_whose_read_failed_keeps_the_one_read_before(tmp_path):
+    """A read that got no answer is no news of the machine: its release, and
+    what documents name by it, stay as they were; one that answered without
+    the row drops it."""
+    async def main():
+        net = network()
+        mz = Fake(facts(net))
+        mz.rows_ = {"a1": {"age": "1m0s ago", "version": "0.28.0"}, "r1": {"age": "2m0s ago", "version": "0.28.0"}}
+        v = await unlocked(tmp_path, net)
+        observer = Observer(v, mz, lambda: NOW)
+        await observer.observe()
+        mz.rows_, mz.unread = {}, {"r1"}
+        await observer.observe()
+        assert v.network.observed.rows == {"r1": {"age": "2m0s ago", "version": "0.28.0"}}
     asyncio.run(main())
 
 

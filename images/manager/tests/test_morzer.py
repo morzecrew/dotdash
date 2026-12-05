@@ -199,7 +199,7 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     out["data"]["rows"][0]["row"]["backup"] |= {"attestations_kept": 500}
     assert mz.rows()["r1"]["backup"]["attestations_kept"] == 500
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
-    assert mz.rows() == {}
+    assert (mz.rows(), mz.unread) == ({}, {"r1", "r2"}), "no answer: unread, which observe keeps the last row for"
 
 
 def test_a_row_a_newer_morzer_wrote_and_a_refusal_for_it_say_update_the_manager():
@@ -214,7 +214,7 @@ def test_a_row_a_newer_morzer_wrote_and_a_refusal_for_it_say_update_the_manager(
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, json.dumps(out), "")
     assert (mz.rows(), mz.newer) == ({}, {"r1": "0.21.0"})
     out["data"]["rows"][0]["signature"] = "signed-by-another-key"
-    assert (mz.rows(), mz.newer) == ({}, {}), "a row that doesn't verify says nothing"
+    assert (mz.rows(), mz.newer, mz.unread) == ({}, {}, set()), "a row that doesn't verify says nothing"
     refused = {"ok": False, "manager_version": "0.21.0", "error": {
         "message": f"the row of dotdash inst_R1 does not verify against the roster's key: {newer}"}}
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 2, json.dumps(refused), "")

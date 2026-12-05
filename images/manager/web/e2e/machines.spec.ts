@@ -96,7 +96,11 @@ test('Add a relay like it copies its groups, links, spare, standby and release, 
         await expect(dialog.getByLabel('How it reaches the servers')).toHaveValue('reality')
         await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('hold')
         await expect(dialog.getByRole('switch', {name: 'Hello split'})).not.toBeChecked()
-        await expect(dialog.getByRole('textbox', {name: 'Paths off'})).toHaveValue('')
+        // Every path ticked: none left out of devices' links.
+        for (const path of ['reality', 'xhttp', 'mkcp', 'hy2'])
+            await expect(
+                dialog.getByRole('group', {name: 'Paths devices get'}).getByRole('checkbox', {name: path}),
+            ).toBeChecked()
         await expect(dialog.getByRole('textbox', {name: 'Provider'})).toHaveValue('')
         await dialog.getByRole('button', {name: 'Add machine'}).click()
         await expect(page.getByText('r3 added to the draft', {exact: true})).toBeVisible()

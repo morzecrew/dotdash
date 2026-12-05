@@ -46,7 +46,19 @@ import {StatusText} from '@/shared/ui/StatusText'
 
 import {activityQuery, fleetHistoryQuery, type Activity, type FleetSpan} from './api'
 import {GroupChain} from './GroupChain'
-import {attention, byRelease, fleet, held, KIND_ICON, lastPublish, outRelease, overSlow, SCHEDULE} from './overview'
+import {
+    attention,
+    byRelease,
+    devicePaths,
+    fleet,
+    held,
+    indirect,
+    KIND_ICON,
+    lastPublish,
+    outRelease,
+    overSlow,
+    SCHEDULE,
+} from './overview'
 import {VersionBar} from './VersionBar'
 
 const t = en.overview
@@ -71,9 +83,15 @@ function FirstRun() {
     )
 }
 
+/** The servers devices don't reach themselves, by their groups' direct and the network's. */
+function useIndirect() {
+    const groups = useQuery(groupsQuery).data ?? []
+    return indirect(groups, useQuery(networkQuery).data?.direct !== false)
+}
+
 function Dashboard({machines}: {machines: Machine[]}) {
     const checks = useQuery(checksQuery).data ?? []
-    const n = fleet(machines, checks)
+    const n = fleet(machines, checks, useIndirect())
     const items = attention(machines, checks)
     const activity = useQuery(activityQuery).data ?? []
     const published = lastPublish(useQuery(deploymentsQuery).data ?? [])
@@ -198,7 +216,7 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
     const devices = useSuspenseQuery(devicesQuery).data
     const checks = useQuery(checksQuery).data ?? []
     const over = overSlow(machines, useSlow())
-    const n = fleet(machines, checks)
+    const n = fleet(machines, checks, useIndirect())
     const h = history.data
     const canaries = machines.filter((m) => m.kind === 'canary').map((m) => m.name)
 
@@ -382,6 +400,7 @@ function clock(at: number, now = new Date()) {
 function Groups({machines}: {machines: Machine[]}) {
     const groups = useSuspenseQuery(groupsQuery).data.filter((g) => g.servers.length > 0)
     const devices = groups.reduce((sum, g) => sum + g.devices.length, 0)
+    const skip = useIndirect()
     if (!groups.length) return null
     return (
         <>
@@ -401,7 +420,8 @@ function Groups({machines}: {machines: Machine[]}) {
             <div className='ov-groups'>
                 {groups.map((g) => {
                     const mine = machines.filter((m) => g.servers.includes(m.name) || g.relays.includes(m.name))
-                    const paths = mine.flatMap((m) => Object.values(m.paths ?? {}))
+                    // Devices' paths: a relay's, and its servers' only while devices reach them too (direct).
+                    const paths = devicePaths(mine, skip)
                     const failing = paths.filter((p) => p !== 'ok' && p !== 'off').length
                     return (
                         <Card
