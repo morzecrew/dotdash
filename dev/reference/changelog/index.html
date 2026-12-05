@@ -5148,6 +5148,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A relay renamed in its devices' links no longer loses its devices: since 0.26 it refused that document whole while its servers took the new name. Only a relay of 0.28 or later gets the name. An older one, one cut off included, gets its document again under its old name, and the manager says to update it.</p>
+</li>
+<li>
 <p>A request the manager never answers, as over a half-dead SSH tunnel, fails after 30 s for a page and 10 minutes for an action, saying so, and the page can try again. Before, it held its page or its button until a reload.</p>
 </li>
 <li>

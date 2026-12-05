@@ -4177,7 +4177,10 @@ see). <strong>Also in its devices' links</strong> sends the new name there too, 
 Publish: every device through it shows the new name at its next subscription
 refresh. The servers derive the relay's id from that name, so the relay and
 its servers change it in the same Publish; its devices may go without it for
-a minute or so while each applies its document.</p>
+a minute or so while each applies its document. This needs the relay at
+0.28.0 or later, which lets its document set its name: an older one keeps
+its own name in its links, and Apply says to update it, or to set <code>name</code> on
+it by hand.</p>
 <p>A group can't be renamed: its keys and every device's links are made from its
 name, so a renamed group is a new one.</p>
 <h2 id="a-rebuilt-machine">A rebuilt machine<a class="headerlink" href="#a-rebuilt-machine" title="Permanent link">&para;</a></h2>
