@@ -84,9 +84,11 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
         st["rotation"] = {"phase": phase, "since": 0,
                           "second": {g: {k: st["keys"][g][k] for k in rotate.KEYS} for g in ("a", "b")}}
         # r1 renamed in its links: its name goes to it on a release that
-        # manages name (named), and on an older one, nothing it would refuse.
+        # manages name (named), and on an older one, nothing it would refuse;
+        # likewise the servers' cdn_names, on 0.28 and later (cdn_named).
         docs += [render(net, st, facts, burnt={"r3"}, off={"r1": {"xhttp"}}, split={"a", "r1"})[0],
-                 render(net, st, facts, named={"r1"})[0], render(net, st, {})[0]]
+                 render(net, st, facts, named={"r1"}, cdn_named={s.name for s in net.server})[0],
+                 render(net, st, {})[0]]
     sent = set()
     for rendered in docs:
         for name, doc in rendered.items():
@@ -102,5 +104,5 @@ def test_every_name_a_document_carries_is_managed_by_its_bundle():
     # And every name the gateway documents carry is exercised, so dropping one shows here.
     assert {n for k, _, n in sent if k == "relay"} == {"ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group",
                                                       "servers", "via", "name"}
-    assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh"} <= {
+    assert {"name", "relays", "relay_flags", "relay_seed", "subscription_refresh", "cdn_names"} <= {
         n for k, _, n in sent if k == "server"}
