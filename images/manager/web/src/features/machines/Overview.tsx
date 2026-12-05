@@ -662,18 +662,32 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
     )
 }
 
-/** Each CDN once, by its name, its hosts merged over the targets it fronts: reachable from n of n, or where it failed. */
+/** Each CDN once, by its name, linking to its page, its hosts merged over the targets it fronts: reachable from n of n, or where it failed. */
 function Cdns({lines}: {lines: Line[]}) {
     const index = useCdnIndex()
     const cdns = new Map<
         string,
-        {name: string; hosts: Set<string>; of: Set<string>; failed: {target: string; why: string}[]; n: number}
+        {
+            id: string | null
+            name: string
+            hosts: Set<string>
+            of: Set<string>
+            failed: {target: string; why: string}[]
+            n: number
+        }
     >()
     for (const {target, reading} of lines)
         for (const [host, ok] of Object.entries(reading.cdn ?? {})) {
             const known = index.get(host)
             const key = known?.key ?? host
-            const c = cdns.get(key) ?? {name: known?.name ?? host, hosts: new Set(), of: new Set(), failed: [], n: 0}
+            const c = cdns.get(key) ?? {
+                id: known?.id ?? null,
+                name: known?.name ?? host,
+                hosts: new Set(),
+                of: new Set(),
+                failed: [],
+                n: 0,
+            }
             c.hosts.add(host)
             c.of.add(known?.of ?? (target.split('@')[0] || target))
             c.n++
@@ -688,7 +702,20 @@ function Cdns({lines}: {lines: Line[]}) {
                     <Row
                         key={key}
                         icon={Cloud}
-                        title={<Tip content={[...c.hosts].join(', ')}>{c.name}</Tip>}
+                        title={
+                            // Its page has its hosts; a host no CDN holds yet has no page, so its name is the host.
+                            c.id ? (
+                                <Link
+                                    to='/cdns/$id'
+                                    params={{id: c.id}}
+                                    className='k-mlink'
+                                >
+                                    {c.name}
+                                </Link>
+                            ) : (
+                                c.name
+                            )
+                        }
                         meta={o.inFront(and([...c.of]) ?? '')}
                         end={
                             c.failed.length ? (
@@ -811,6 +838,8 @@ function PathMatrix({
     const own = m.kind === 'canary'
     const canaries = [...new Set(lines.map((l) => l.canary))]
     const span = 1 + paths.length + cols.length
+    // A server is in one group, and so is a relay carrying one: each canary reads it once, so a row of its own.
+    const solo = !own && !compact && !flat && canaries.every((c) => lines.filter((l) => l.canary === c).length === 1)
     const rows = (canary: string) =>
         lines
             .filter((l) => l.canary === canary)
@@ -825,13 +854,14 @@ function PathMatrix({
                     address={address}
                     own={own}
                     flat={flat}
+                    solo={solo ? (all.find((a) => a.name === l.canary) ?? null) : undefined}
                 />
             ))
     return (
         <table className={cn('k-matrix mp-matrix', bare && 'mt-0')}>
             <thead>
                 <tr>
-                    <th scope='col'>{own ? x.target : x.canaryGroup}</th>
+                    <th scope='col'>{own ? x.target : solo ? x.canary : x.canaryGroup}</th>
                     {paths.map((p) => (
                         <th
                             key={p}
@@ -852,7 +882,7 @@ function PathMatrix({
                 </tr>
             </thead>
             <tbody>
-                {own || compact || flat
+                {own || compact || flat || solo
                     ? canaries.flatMap((c) => rows(c))
                     : canaries.map((c) => (
                           <CanaryRows
@@ -869,6 +899,16 @@ function PathMatrix({
     )
 }
 
+/** What a canary's line says beside its name: when it read, whom it speaks for, its own network. */
+function canaryFacts(canary?: Machine | null): string[] {
+    const pools = canary?.settings.kind === 'canary' ? (canary.settings.pools ?? []) : []
+    return [
+        canary?.reading_at && x.read(agoText(canary.reading_at)),
+        pools.length > 0 && o.speaksFor(and(pools) ?? ''),
+        canary?.direct_ms != null && x.direct(canary.direct_ms),
+    ].filter((f): f is string => !!f)
+}
+
 /** A canary's line over its rows: when it read, whom it speaks for, its own network. */
 function CanaryRows({
     canary,
@@ -881,12 +921,7 @@ function CanaryRows({
     span: number
     children: ReactNode
 }) {
-    const pools = canary?.settings.kind === 'canary' ? (canary.settings.pools ?? []) : []
-    const facts = [
-        canary?.reading_at && x.read(agoText(canary.reading_at)),
-        pools.length > 0 && o.speaksFor(and(pools) ?? ''),
-        canary?.direct_ms != null && x.direct(canary.direct_ms),
-    ].filter(Boolean)
+    const facts = canaryFacts(canary)
     return (
         <>
             <tr className='mp-matrix__group'>
@@ -917,6 +952,7 @@ function MatrixRow({
     address,
     own,
     flat,
+    solo,
 }: {
     line: Line
     paths: string[]
@@ -926,6 +962,8 @@ function MatrixRow({
     address?: string | null
     own: boolean
     flat?: boolean
+    /** One row per canary: the row is the canary's, named by it, its facts beside it (null: no such canary here). */
+    solo?: Machine | null
 }) {
     const [name = target, group = ''] = target.split('@')
     const of = own ? all.find((a) => a.name === name) : m
@@ -949,6 +987,17 @@ function MatrixRow({
                 name
             )}
             <span className='k-muted'>· {group}</span>
+        </span>
+    ) : solo !== undefined ? (
+        <span className='mp-matrix__canary inline-flex items-center gap-2 font-normal'>
+            <Link
+                to='/machines/$name'
+                params={{name: canary}}
+                className='k-mlink'
+            >
+                {canary}
+            </Link>
+            <span className='k-muted'>{canaryFacts(solo).join(' · ')}</span>
         </span>
     ) : flat ? (
         `${canary} · ${group}`

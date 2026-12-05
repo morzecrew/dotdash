@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Topology's canvas fills the window below its toolbar whatever the graph's size, the graph fitted and centred in it, where a small graph got a short canvas.
 
+- A server's Paths, and a relay's that carries one group, have a row per canary, under Canary: its name, when it read and whom it speaks for, then its paths. A relay carrying several groups keeps a canary's rows by group under its name.
+
+- A canary's CDNs link to each CDN's page, in place of a tooltip with its hosts.
+
+- Cards side by side on a machine's Document & sync, a canary's Overview and a CDN's Overview are one height.
+
 ### Fixed
 
 - A machine's facts read while it was writing them no longer say "not signed by the key the roster lists": the manager reads them again a moment later. A morzer refusal reads as its message, not as its JSON.

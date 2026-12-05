@@ -8,6 +8,8 @@
 }
 .mp-cols--even {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* Side by side cards of a row, one height: the shorter one's foot lines up with its neighbour's. */
+    align-items: stretch;
 }
 .mp-stack {
     display: flex;
@@ -209,7 +211,9 @@ tr:hover .mp-release .k-btn--link,
     font-size: 13px;
     color: var(--mz-text-dim);
 }
-.mp-matrix__group .k-mlink {
+/* A canary's name over its rows, or on its own row when it reads the machine once: a plain link, not a chip. */
+.mp-matrix__group .k-mlink,
+.mp-matrix__canary .k-mlink {
     padding: 0;
     background: none;
     font-size: 14px;
