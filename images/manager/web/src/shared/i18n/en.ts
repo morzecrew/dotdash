@@ -472,6 +472,7 @@ export const en = {
                 'Its timer leaves it for you: do what its release notes ask first, then update. The backup is still taken.',
             signIn: 'Asks for a recent sign-in',
             make: 'Make the command',
+            add: 'Add to draft',
             byDocument: 'Through its document.',
             documentLine: (version: string) =>
                 `Its release is set to ${version} in the draft, and Publish sends it: no command to run.`,

@@ -16,7 +16,7 @@ import {
     Label,
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Link, useNavigate} from '@tanstack/react-router'
+import {Link} from '@tanstack/react-router'
 import {
     Archive,
     ArrowRight,
@@ -758,7 +758,6 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
     const {make, issued} = useTickets()
     const network = useQuery(networkQuery).data
     const queryClient = useQueryClient()
-    const navigate = useNavigate()
     const u = m.updating
     const from = machine.release ?? ''
     const timer = TIMER[machine.kind]
@@ -767,9 +766,12 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
         mutationFn: () => nameRelease([machine], offer.version),
         onSuccess: async () => {
             await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
-            toast({title: en.network.update.after(machine.name, true, offer.version), icon: CircleArrowUp})
+            toast({
+                title: m.saved,
+                description: en.network.update.after(machine.name, true, offer.version),
+                tone: 'success',
+            })
             onClose()
-            await navigate({to: '/apply'})
         },
         onError: notifyError,
     })
@@ -826,7 +828,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                         ) : (
                             <FilePenLine className='k-icon k-icon--sm' />
                         )}
-                        {why ? u.make : en.network.update.add}
+                        {why ? u.make : u.add}
                     </Button>
                 </>
             }

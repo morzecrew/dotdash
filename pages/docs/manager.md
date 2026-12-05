@@ -375,9 +375,10 @@ is marked safe to roll back, and links its release notes:
 
 - **Through its document**, where the machine can take a named release
   (see [Holding a release, or naming one](#holding-a-release-or-naming-one)):
-  its **Release** goes to the draft as **Install 1.2.3, then stay on it**,
-  Apply opens, and after Publish it backs itself up and installs it within
-  its sync interval, rolling back if that fails. No command to run.
+  **Add to draft** sets its **Release** to **Install 1.2.3, then stay on it**
+  and leaves you on its page, and after Publish it backs itself up and
+  installs it within its sync interval, rolling back if that fails. No
+  command to run.
 - **Through a command** otherwise: a release that needs you first, which
   fails morzer's gate; a morzer before 0.21; a machine whose sync is off, or
   that refused the last release its document named (its

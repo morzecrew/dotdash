@@ -369,9 +369,12 @@ test('a machine page: the Release tile through an update, and a history card’s
         await page.getByRole('menuitem', {name: /^Update to 0\.27\.0/}).click()
         await expect(update.getByText('Through its document.')).toBeVisible()
         await expect(update.getByText('a1’s release goes to the draft')).toBeVisible()
-        await update.getByRole('button', {name: 'Add to draft and open Apply'}).click()
-        await expect(page).toHaveURL(/\/apply$/)
-        await expect(page.getByText('a1 updates to 0.27.0 after Publish').first()).toBeVisible()
+        // Added to the draft, it stays on the machine's page: the toast says so.
+        await update.getByRole('button', {name: 'Add to draft', exact: true}).click()
+        await expect(update).toBeHidden()
+        const added = page.locator('.mz-toast', {hasText: 'Saved to the draft'})
+        await expect(added.getByText('a1 updates to 0.27.0 after Publish')).toBeVisible()
+        await expect(page).toHaveURL(/\/machines\/a1$/)
         expect(refused).toEqual([])
     } finally {
         await service.dispose()

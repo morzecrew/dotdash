@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A CDN's page is laid out as a machine's: its tiles, then Overview with its hosts and readings, and History with a card per host that opens the chart of every host over 24 h, 7 d or 30 d. Its warnings join the line under its name, and the large chart at its foot is gone.
 
+- Update to … on a machine's page adds the release to the draft and stays on the page, with the saved-to-draft toast, rather than opening Apply.
+
 ### Fixed
 
 - Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
