@@ -527,7 +527,11 @@ class Morzer:
                         "operation": {k: word(op.get(k)) for k in ("kind", "outcome", "at")} if op else None,
                         "backup": {"targets": count(backup.get("targets")), "last_at": word(backup.get("last_at")),
                                    "pushed_at": word(backup.get("pushed_at")),
-                                   "problem": word(backup.get("problem"))} if backup else None}
+                                   "problem": word(backup.get("problem")),
+                                   # How many attestations it keeps, None for every one; absent from a
+                                   # morzer that doesn't say.
+                                   **({"attestations_kept": count(backup["attestations_kept"])}
+                                      if "attestations_kept" in backup else {})} if backup else None}
         return None
 
     def reach(self) -> tuple[bool, str]:

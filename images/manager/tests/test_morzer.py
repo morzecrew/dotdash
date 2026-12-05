@@ -191,6 +191,13 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     r1 = mz.rows()["r1"]
     assert r1["morzer"] == "0.21.0" and r1["sync"]["release"] == {
         "version": "0.26.0", "hold": False, "state": "refused", "why": "gate", "at": "2026-12-03T02:10:00Z"}
+    # How many attestations it keeps where its morzer says: None for every one, absent where it doesn't say.
+    out["data"]["rows"][0]["row"]["backup"] = {"targets": 1}
+    assert "attestations_kept" not in mz.rows()["r1"]["backup"]
+    out["data"]["rows"][0]["row"]["backup"] |= {"attestations_kept": None}
+    assert mz.rows()["r1"]["backup"]["attestations_kept"] is None
+    out["data"]["rows"][0]["row"]["backup"] |= {"attestations_kept": 500}
+    assert mz.rows()["r1"]["backup"]["attestations_kept"] == 500
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert mz.rows() == {}
 
