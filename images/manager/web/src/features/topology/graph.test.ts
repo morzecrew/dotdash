@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest'
 
+import type {Cdn} from '@/features/cdns/api'
+
 import type {Topology} from './api'
-import {buildGraph, chainOf, figureOf, HEIGHT, type Machines} from './graph'
+import {buildGraph, cdnFigure, chainOf, CDN_HEIGHT, figureOf, findsBy, HEIGHT, type Machines} from './graph'
 
 const relay = (name: string, over: object = {}) => ({
     name,
@@ -141,5 +143,110 @@ describe('the problems drawn', () => {
         expect(figureOf(node('relay:r3'), topology, machines)).toMatchObject({text: 'reality blocked', tone: 'warn'})
         expect(figureOf(node('server:a2'), topology, machines)).toMatchObject({tone: 'bad'})
         expect(figureOf(node('group:b'), topology, machines)?.tone).toBeUndefined()
+    })
+})
+
+describe('CDNs', () => {
+    const site = (id: string, name: string | null, hosts: string[]) => ({id, name, kind: 'site' as const, hosts})
+    const fronted: Topology = {
+        ...topology,
+        servers: topology.servers.map((s) =>
+            s.name === 'a1' ? {...s, cdns: [site('cdn_s', null, ['s.edge.example.net'])]} : s,
+        ),
+        relays: topology.relays.map((r) =>
+            r.name === 'r2'
+                ? {
+                      ...r,
+                      cdns: [
+                          site('cdn_a', 'edge-a', ['q0.edge.example.net', 'q1.edge.example.net']),
+                          {id: 'cdn_g', name: 'gw', kind: 'door' as const, hosts: ['gw7.gateway.example.org']},
+                          site('cdn_b', 'edge-b', ['q2.edge.example.net']),
+                          // A host r2 reports that no CDN holds: no page to open, so no pill.
+                          {kind: 'site' as const, hosts: ['q9.cdn.example.net']},
+                      ],
+                  }
+                : r,
+        ),
+    }
+    const view = (id: string, over: Partial<Cdn> = {}): Cdn => ({
+        id,
+        kind: 'site',
+        of: 'r2',
+        of_kind: 'relay',
+        hosts: [],
+        paused: false,
+        state: 'through',
+        through: 0.92,
+        line: 80,
+        live: true,
+        changed: false,
+        ...over,
+    })
+    const cdns = [
+        view('cdn_a', {name: 'edge-a'}),
+        view('cdn_g', {kind: 'door', paused: true, state: 'paused', through: null}),
+    ]
+    const plain = buildGraph(fronted)
+    const shown = buildGraph(fronted, {cdns: true}, {cdns})
+    const at = (id: string) => {
+        const n = shown.nodes.find((n) => n.id === id)
+        if (!n) throw new Error(`no ${id}`)
+        return n
+    }
+
+    it('draws none unless asked, and no pill for a host no CDN holds', () => {
+        expect(plain.nodes.some((n) => n.kind === 'cdn')).toBe(false)
+        expect(shown.nodes.filter((n) => n.kind === 'cdn').map((n) => n.id)).toEqual([
+            'cdn:cdn_a',
+            'cdn:cdn_g',
+            'cdn:cdn_b',
+            'cdn:cdn_s',
+        ])
+    })
+
+    it('puts each on the devices’ side of its machine, a smaller pill, its line solid or dashed by its kind', () => {
+        expect(at('cdn:cdn_a').x + at('cdn:cdn_a').width).toBeLessThan(at('relay:r2').x)
+        expect(at('cdn:cdn_s').x + at('cdn:cdn_s').width).toBeLessThan(at('server:a1').x)
+        expect(at('cdn:cdn_a').height).toBe(CDN_HEIGHT)
+        expect(shown.edges.filter((e) => e.id.startsWith('front:'))).toEqual([
+            {id: 'front:cdn_a', source: 'cdn:cdn_a', target: 'relay:r2', state: 'site', muted: false},
+            {id: 'front:cdn_g', source: 'cdn:cdn_g', target: 'relay:r2', state: 'door', muted: true},
+            {id: 'front:cdn_b', source: 'cdn:cdn_b', target: 'relay:r2', state: 'site', muted: false},
+            {id: 'front:cdn_s', source: 'cdn:cdn_s', target: 'server:a1', state: 'site', muted: false},
+        ])
+    })
+
+    it('stacks a machine’s CDNs in one column without overlap, and leaves the machines in their order', () => {
+        const stack = ['cdn:cdn_a', 'cdn:cdn_g', 'cdn:cdn_b'].map(at).sort((a, b) => a.y - b.y)
+        expect(new Set(stack.map((n) => n.x + n.width / 2)).size).toBe(1)
+        for (let i = 1; i < stack.length; i++)
+            expect(stack[i]?.y).toBeGreaterThanOrEqual((stack[i - 1]?.y ?? 0) + CDN_HEIGHT)
+        const order = (g: typeof shown) =>
+            g.nodes
+                .filter((n) => n.kind !== 'cdn')
+                .sort((a, b) => a.x - b.x || a.y - b.y)
+                .map((n) => n.id)
+        expect(order(shown)).toEqual(order(plain))
+        expect(buildGraph(fronted, {cdns: true}, {cdns}).nodes).toEqual(shown.nodes)
+    })
+
+    it('follows a CDN on to its relay’s groups, and a relay back to its CDNs', () => {
+        expect(chainOf(shown.edges, 'cdn:cdn_a').nodes.has('server:a1')).toBe(true)
+        expect(chainOf(shown.edges, 'relay:r2').nodes.has('cdn:cdn_g')).toBe(true)
+    })
+
+    it('is found by its name or a host, and named by its domain until it has a name', () => {
+        expect(findsBy(at('cdn:cdn_a'))).toEqual(['edge-a', 'q0.edge.example.net', 'q1.edge.example.net'])
+        expect(findsBy(at('cdn:cdn_s'))).toEqual(['example.net', 's.edge.example.net'])
+    })
+
+    it('shows its share through, red under its line, else its state in a word as the CDNs page tones it', () => {
+        expect(cdnFigure(view('x'))).toEqual({text: '92 %'})
+        expect(cdnFigure(view('x', {state: 'below', through: 0.5}))).toEqual({text: '50 %', tone: 'bad'})
+        expect(cdnFigure(view('x', {state: 'off', through: 0.1}))).toEqual({text: 'off', tone: 'warn'})
+        expect(cdnFigure(view('x', {state: 'trial', through: null}))).toEqual({text: 'in trial', tone: 'info'})
+        expect(cdnFigure(view('x', {state: 'paused', through: null}))).toEqual({text: 'paused'})
+        expect(cdnFigure(undefined)).toBeNull()
+        expect(at('cdn:cdn_g')).toMatchObject({paused: true})
     })
 })

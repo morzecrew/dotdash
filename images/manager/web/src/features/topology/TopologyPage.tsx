@@ -20,6 +20,7 @@ import {
 import {
     CircleHelp,
     CircleX,
+    Cloud,
     Eye,
     Maximize,
     Minus,
@@ -35,6 +36,7 @@ import {
 } from 'lucide-react'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 
+import {cdnsQuery} from '@/features/cdns/api'
 import {machinesQuery} from '@/features/machines/api'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
@@ -52,6 +54,7 @@ import {
     buildGraph,
     chainOf,
     figureOf,
+    findsBy,
     nameOf,
     RANKSEP,
     ranksOf,
@@ -70,7 +73,10 @@ const PAD = {x: 40, y: 56}
 const FIT = {padding: {top: PAD.y, bottom: PAD.y, left: PAD.x, right: PAD.x}, maxZoom: 1}
 const MAX_RANKSEP = 240
 
-/** Each pill's width from its text (14/500 name, 12/400 figure), so dagre lays out real sizes; 120 at least. */
+/**
+ * Each pill's width from its text (14/500 name, 12/400 figure), so dagre lays out real sizes; 120 at least. A CDN's
+ * smaller pill: a 13/500 name, 88 at least.
+ */
 function measurer() {
     const ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
     const width = (text: string, font: string) => {
@@ -78,13 +84,18 @@ function measurer() {
         ctx.font = `${font} "Golos Text", sans-serif`
         return ctx.measureText(text).width
     }
-    return (n: GraphNode, fig: Figure | null) =>
-        Math.max(
-            120,
+    return (n: GraphNode, fig: Figure | null) => {
+        const cdn = n.kind === 'cdn'
+        const icons = fig?.tone === 'bad' || fig?.tone === 'warn' ? 18 : 0
+        return Math.max(
+            cdn ? 88 : 120,
             Math.ceil(
-                64 + width(nameOf(n), '500 14px') + (fig ? 14 + width(fig.text, '400 12px') + (fig.tone ? 18 : 0) : 0),
+                (cdn ? 54 : 64) +
+                    width(nameOf(n), cdn ? '500 13px' : '500 14px') +
+                    (fig ? 14 + width(fig.text, '400 12px') + icons : 0),
             ),
         )
+    }
 }
 
 type PillData = Positioned & {
@@ -118,6 +129,8 @@ function Pill({data}: NodeProps<PillNode>) {
                 className={cn(
                     'tp-node',
                     data.kind === 'group' && 'tp-node--group',
+                    data.kind === 'cdn' && 'tp-node--cdn',
+                    data.kind === 'cdn' && data.paused && 'is-muted',
                     fig?.tone && `tp-node--${fig.tone}`,
                     data.selected && 'is-selected',
                     data.match && 'is-match',
@@ -152,10 +165,22 @@ function Pill({data}: NodeProps<PillNode>) {
     )
 }
 
-type LineData = {state: string; label?: string; tone?: 'via' | 'bad' | 'warn'; chain: boolean; dim: boolean}
+type LineData = {
+    state: string
+    label?: string
+    tone?: 'via' | 'bad' | 'warn'
+    /** What its style means, on hover: a CDN's line, in place of a legend. */
+    tip?: string
+    muted?: boolean
+    chain: boolean
+    dim: boolean
+}
 type LineEdge = Edge<LineData & Record<string, unknown>, 'line'>
 
-/** A left-to-right bezier, no arrowheads; grey when fine, coloured only when not, its label at the midpoint. */
+/**
+ * A left-to-right bezier, no arrowheads; grey when fine, coloured only when not, its label at the midpoint. One with a
+ * tip has a wider unseen stroke over it to hover.
+ */
 function Line({sourceX, sourceY, targetX, targetY, data}: EdgeProps<LineEdge>) {
     const [d, x, y] = getBezierPath({
         sourceX,
@@ -174,9 +199,18 @@ function Line({sourceX, sourceY, targetX, targetY, data}: EdgeProps<LineEdge>) {
                     'tp-edge',
                     data.state !== 'live' && data.state !== 'serves' && `tp-edge--${data.state}`,
                     data.chain && 'is-chain',
+                    data.muted && 'is-muted',
                     data.dim && 'is-dim',
                 )}
             />
+            {data.tip && (
+                <Hint content={data.tip}>
+                    <path
+                        d={d}
+                        className='tp-edge-hit'
+                    />
+                </Hint>
+            )}
             {data.label && (
                 <EdgeLabelRenderer>
                     <span
@@ -232,13 +266,16 @@ const MARK: Record<string, string> = {
 
 const word = (state: string) => WORD[state] ?? 'absent'
 
+/** A CDN's line to its machine, by its kind: its tooltip says what it means, never the legend. */
+const FRONT = new Set(['site', 'door'])
+
 /**
- * The legend from the edges drawn: with no problem and nothing waiting, one calm line ("All 4 links live") and the
- * keys of the neutral layers beside it; else every drawn word with its count, problems first.
+ * The legend from the edges drawn, CDNs' lines aside: with no problem and nothing waiting, one calm line ("All 4 links
+ * live") and the keys of the neutral layers beside it; else every drawn word with its count, problems first.
  */
 export function legendOf(edges: GraphEdge[]): LegendItem[] {
     const counts = new Map<string, number>()
-    for (const e of edges) counts.set(word(e.state), (counts.get(word(e.state)) ?? 0) + 1)
+    for (const e of edges) if (!FRONT.has(e.state)) counts.set(word(e.state), (counts.get(word(e.state)) ?? 0) + 1)
     const item = (w: string): LegendItem => ({
         key: w,
         mark: <span className={MARK[w]} />,
@@ -313,11 +350,12 @@ function Refit({on}: {on: string}) {
     return null
 }
 
-type Layer = 'canaries' | 'upstreams'
+type Layer = 'canaries' | 'upstreams' | 'cdns'
 /** What Show adds beside the machines, each a toggle in its menu. */
 const LAYERS: {layer: Layer; icon: LucideIcon; label: string}[] = [
     {layer: 'canaries', icon: Eye, label: en.topology.canaries},
     {layer: 'upstreams', icon: Waypoints, label: en.topology.upstreamLines},
+    {layer: 'cdns', icon: Cloud, label: en.topology.cdns},
 ]
 
 export function TopologyPage() {
@@ -386,6 +424,7 @@ function Graph({topology, machines}: GraphProps) {
     // The groups shown, or null for every group.
     const [shown, setShown] = useState<string[] | null>(null)
     const [layers, setLayers] = useState<Layer[]>([])
+    const cdns = useQuery({...cdnsQuery, enabled: layers.includes('cdns')}).data
     const [q, setQ] = useState('')
     const [picked, setPicked] = useState<string | null>(null)
     const pane = useRef<HTMLDivElement>(null)
@@ -410,21 +449,22 @@ function Graph({topology, machines}: GraphProps) {
             groups: shown ?? undefined,
             canaries: layers.includes('canaries'),
             upstreams: layers.includes('upstreams'),
+            cdns: layers.includes('cdns'),
         }
         const width = (n: GraphNode) => measure(n, figureOf(n, topology, machines))
-        const first = buildGraph(topology, opts, {machines, width})
+        const first = buildGraph(topology, opts, {machines, width, cdns})
         const ranks = ranksOf(first.nodes)
         if (ranks < 2 || !size.w) return first
         const spare = size.w - 2 * PAD.x - first.width
         const ranksep = Math.min(MAX_RANKSEP, Math.max(RANKSEP, RANKSEP + spare / (ranks - 1)))
-        return ranksep === RANKSEP ? first : buildGraph(topology, opts, {machines, width, ranksep})
-    }, [topology, machines, shown, layers, size.w, fonts])
+        return ranksep === RANKSEP ? first : buildGraph(topology, opts, {machines, width, ranksep, cdns})
+    }, [topology, machines, shown, layers, size.w, fonts, cdns])
 
     const selected = picked && graph.nodes.some((n) => n.id === picked) ? picked : null
     const chain = useMemo(() => (selected ? chainOf(graph.edges, selected) : null), [graph, selected])
     const needle = q.trim().toLowerCase()
     const matches = useMemo(
-        () => (needle ? graph.nodes.filter((n) => nameOf(n).toLowerCase().includes(needle)) : null),
+        () => (needle ? graph.nodes.filter((n) => findsBy(n).some((s) => s.toLowerCase().includes(needle))) : null),
         [graph, needle],
     )
     const matched = new Set(matches?.map((n) => n.id))
@@ -470,17 +510,20 @@ function Graph({topology, machines}: GraphProps) {
                 state: e.state,
                 chain: on,
                 dim,
-                ...(e.state === 'via'
-                    ? {label: t.via(e.label ?? ''), tone: 'via'}
-                    : e.state === 'blocked'
-                      ? {label: t.blockedLabel(e.cause), tone: 'bad'}
-                      : e.state === 'refused'
-                        ? {label: t.states.refused, tone: 'warn'}
-                        : {}),
+                ...(e.state === 'site' || e.state === 'door'
+                    ? {tip: frontTip(graph.nodes, e), muted: e.muted}
+                    : e.state === 'via'
+                      ? {label: t.via(e.label ?? ''), tone: 'via'}
+                      : e.state === 'blocked'
+                        ? {label: t.blockedLabel(e.cause), tone: 'bad'}
+                        : e.state === 'refused'
+                          ? {label: t.states.refused, tone: 'warn'}
+                          : {}),
             },
         }
     })
     const node = graph.nodes.find((n) => n.id === selected)
+    const find = layers.includes('cdns') ? t.searchCdns : t.search
     const height = `clamp(360px, ${Math.ceil(graph.height) + 192}px, calc(100dvh - 240px))`
     // The minimap only when the graph is larger than the pane at life size.
     const overflows = size.w > 0 && (graph.width + 2 * PAD.x > size.w + 1 || graph.height + 2 * PAD.y > size.h + 1)
@@ -529,8 +572,8 @@ function Graph({topology, machines}: GraphProps) {
                         type='search'
                         className='k-input'
                         value={q}
-                        placeholder={t.search}
-                        aria-label={t.search}
+                        placeholder={find}
+                        aria-label={find}
                         onChange={(e) => setQ(e.target.value)}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && matches?.[0]) setPicked(matches[0].id)
@@ -624,6 +667,14 @@ function Graph({topology, machines}: GraphProps) {
             </section>
         </>
     )
+}
+
+/** A CDN's line, said: its kind's style and what it fetches from its machine, and faded while paused. */
+function frontTip(nodes: GraphNode[], e: GraphEdge): string {
+    const cdn = nodes.find((n) => n.id === e.source)
+    const of = nodes.find((n) => n.id === e.target)
+    const said = t.cdnEdge[e.state as 'site' | 'door'](cdn ? nameOf(cdn) : '', of ? nameOf(of) : '')
+    return e.muted ? `${said} ${t.cdnEdgePaused}` : said
 }
 
 /** Client machines and pools: neither is a node, so one quiet card of rows below the graph. */

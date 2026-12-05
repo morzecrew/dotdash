@@ -92,6 +92,21 @@
     stroke: var(--mz-danger);
     stroke-dasharray: 3 3;
 }
+/* A CDN to its machine: solid over HTTPS (site), dashed over plain HTTP (door); faded while paused. Its tooltip, on a
+   wider unseen stroke over it, says so. */
+.tp-edge--door {
+    stroke-dasharray: 6 4;
+}
+.tp-edge.is-muted {
+    opacity: 0.4;
+}
+.tp-edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+    pointer-events: stroke;
+    cursor: help;
+}
 .tp-edge.is-chain {
     stroke: rgb(var(--tp-ink) / 0.5);
     stroke-width: 2;
@@ -222,6 +237,27 @@
     border-radius: 10px;
     background: var(--mz-surface);
     border-color: var(--mz-border);
+}
+/* CDNPill: smaller, beside the machine it is in front of */
+.tp-node--cdn {
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px 0 10px;
+    font-size: 13px;
+    line-height: 18px;
+}
+.tp-node--cdn .tp-node__icon .k-icon {
+    width: 16px;
+    height: 16px;
+}
+.tp-node--cdn.is-muted {
+    border-style: dashed;
+    background: var(--mz-surface);
+    color: var(--mz-text-dim);
+    box-shadow: none;
+}
+.tp-node--info .tp-node__fig {
+    color: var(--mz-info-text);
 }
 .tp-node--warn {
     border-color: color-mix(in srgb, var(--mz-warning) 50%, transparent);

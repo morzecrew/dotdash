@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager has a CDNs page, under Network: each CDN's share through over the last day, failing first, and the hosts relays report that no CDN holds. Add a CDN ends on its checklist, commands ready to copy. A CDN's page has its hosts, readings and history, and a Setup card that ticks itself.
 
+- Topology draws CDNs when you tick CDNs under Show: a small cloud pill beside its relay or server, with its name and share through, on a solid line for HTTPS or a dashed one for a door. Selecting one shows its readings and hosts, and Find takes a CDN's name or host.
+
 - The manager's slow line is set per canary and target, in the canary's Settings, as latency depends on where the two sit; Slow path above, by default, covers the rest. A CDN through below 80 % reads failing, not below 100 %: Settings › General sets it. Both take effect at once and never go out.
 
 - Devices' links through a named CDN are titled by its name, `r1 · edge a` for `r1 · cdn 2`, on a relay's CDNs and a server's own, from the server's new `cdn_names`, which the manager sets. Every device's app shows it, so pick a name that says nothing of the provider or the account. An unnamed CDN keeps its number.

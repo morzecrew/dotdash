@@ -85,3 +85,34 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
         await expect(page.getByText('Paused', {exact: true})).toHaveCount(0)
     })
 })
+
+test('Topology shows each CDN beside its machine, finds one by a host, and its inspector opens its page', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/topology`)
+        await expect(page.getByRole('button', {name: /^Relay r1/})).toBeVisible()
+        await expect(page.getByRole('button', {name: /^CDN /})).toHaveCount(0)
+        await page.getByRole('button', {name: 'Show'}).click()
+        await page.getByRole('menuitemcheckbox', {name: 'CDNs'}).click()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('button', {name: /^CDN edge-a/})).toBeVisible()
+        await expect(page.getByRole('button', {name: /^CDN gw/})).toBeVisible()
+        await expect(page.getByRole('button', {name: /^CDN example\.net/})).toBeVisible()
+
+        // Found by a host, not only its name: Enter selects the first match.
+        await page.getByRole('searchbox', {name: 'Find a machine or CDN'}).fill('gw7.gateway')
+        await page.keyboard.press('Enter')
+        const gw = page.getByRole('complementary', {name: 'gw'})
+        await expect(gw.getByRole('region', {name: 'In front of'})).toContainText('HTTP · door')
+        await page.keyboard.press('Escape')
+
+        await page.getByRole('button', {name: /^CDN edge-a/}).click()
+        const edge = page.getByRole('complementary', {name: 'edge-a'})
+        await expect(edge.getByText('Canaries')).toBeVisible()
+        await expect(edge.getByRole('region', {name: 'Hosts'})).toContainText('q1.edge.example.net')
+        await expect(edge.getByRole('region', {name: 'In front of'})).toContainText('r1')
+        await edge.getByRole('link', {name: 'Open CDN'}).click()
+        await expect(page).toHaveURL(/\/cdns\/cdn_0000e00a$/)
+    })
+})

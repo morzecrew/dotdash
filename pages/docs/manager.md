@@ -958,6 +958,11 @@ its CDNs, each opening its page.
   `sudo morzer task run cdn-check --output`. It carries the relay's CDN
   path, so it needs a sign-in in the last 10 minutes.
 - **Telegram alerts** name a CDN by its name, an unnamed one "a CDN".
+- **On Topology**, **Show** › **CDNs** draws each beside its machine, a
+  relay's on the devices' side: a small pill with its name and share through,
+  on a solid line for HTTPS and a dashed one for a door, faded while paused.
+  Selecting one shows its figures, its hosts and what it is in front of, with
+  **Open CDN** for its page; **Find** takes a CDN's name or host.
 
 ### CDNs from before 0.28
 
