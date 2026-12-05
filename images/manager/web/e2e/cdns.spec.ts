@@ -113,7 +113,7 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
         await page.getByRole('menuitem', {name: /Take off devices’ links/}).click()
         const pause = page.getByRole('alertdialog', {name: 'Take edge-a off devices’ links?'})
         await pause.getByRole('button', {name: 'Take off links'}).click()
-        await expect(page.getByText('edge-a goes off devices’ links at Publish')).toBeVisible()
+        await expect(page.getByText('edge-a goes off devices’ links at Publish', {exact: true})).toBeVisible()
         await expect(page.getByText('Paused', {exact: true})).toBeVisible()
 
         await page.getByRole('button', {name: 'Actions'}).click()
@@ -122,7 +122,7 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
             .getByRole('alertdialog', {name: 'Give devices edge-a’s links again?'})
             .getByRole('button', {name: 'Give links again'})
             .click()
-        await expect(page.getByText('edge-a goes back on devices’ links at Publish')).toBeVisible()
+        await expect(page.getByText('edge-a goes back on devices’ links at Publish', {exact: true})).toBeVisible()
         await expect(page.getByText('Paused', {exact: true})).toHaveCount(0)
     })
 })

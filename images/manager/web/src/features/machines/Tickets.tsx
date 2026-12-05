@@ -44,6 +44,7 @@ import {
 } from 'lucide-react'
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 
+import {observeNow} from '@/features/apply/api'
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
@@ -525,6 +526,16 @@ export function MachineActions({
     const shut = (o: boolean) => !o && setOpen(null)
     const client = machine.kind === 'client'
     const joined = machine.joined && !client
+    const queryClient = useQueryClient()
+    // ponytail: one round reads every machine's facts, as Apply's does; a per-machine read if a large fleet's round is slow.
+    const read = useMutation({
+        mutationFn: observeNow,
+        onSuccess: async () => {
+            await queryClient.invalidateQueries()
+            toast({title: en.apply.refreshed, tone: 'success'})
+        },
+        onError: notifyError,
+    })
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
             if (!pageKey(e) || open || settings) return
@@ -544,6 +555,16 @@ export function MachineActions({
                 >
                     <Terminal className='k-icon' />
                     {m.install}…
+                </Button>
+            )}
+            {joined && (
+                <Button
+                    variant='ghost'
+                    loading={read.isPending}
+                    onClick={() => read.mutate()}
+                >
+                    <RefreshCw className='k-icon' />
+                    {en.apply.refresh}
                 </Button>
             )}
             <Button onClick={() => onSettings(true)}>
