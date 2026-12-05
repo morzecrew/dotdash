@@ -358,14 +358,19 @@ parameters:
   probe_url:
     type: string
     default: https://www.gstatic.com/generate_204
-    description: URL the egress health check fetches through Xray and the upstreams, and the gate probes each upstreams line with every 10 s; any 2xx is healthy
-    services: [xray, gate]
+    description: URL the egress health check fetches through Xray and the upstreams; any 2xx is healthy
+    services: [xray]
+  upstream_probe_url:
+    type: string
+    default: http://www.gstatic.com/generate_204
+    description: "URL the gate fetches through each upstreams line every 10 s, on a new connection each time, to time it and pick the fastest; any 2xx is an answer, and one slower than 1.5 s counts as none. Plain HTTP, so its time is a round trip through the line and the upstream's connect to the site, with no TLS handshake on top; probe_url still checks HTTPS through them"
+    services: [gate]
 
 images:
   # hooks/policy reads the rendered config with it, run with no network, so
   # the host needs no jq of its own.
   jq: ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:1f4432ff6714b2bc343cae9a11809c8fab35a92c20d4ab17de2f29f8862cf0da
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:1fcb4ed6e25e95533ea7edc54e9b22c9fae774064a692977df9afa2e9ab9663d
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07

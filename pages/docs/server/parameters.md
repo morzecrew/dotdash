@@ -28,7 +28,8 @@
 | `network_mtu` | unset | for an [uplink below 1500](operations.md#an-uplink-below-1500), its MTU, 1280 to 1500, such as `1450`: `dotdash_egress` and `dotdash_edge`, the networks that cross it, take it, so devices' and sites' TCP fits it; unset leaves Docker's default, 1500 (`0` is refused). A change re-creates the gate and Caddy, seconds down |
 | `log_level` | `error` | Xray error log; `warning` and below name failed destinations |
 | `reality_max_time_diff` | `120000` | Milliseconds a REALITY hello may be off this machine's clock (Xray's `maxTimeDiff`): one outside it gets the site, as a stranger does. `120000` refuses a recorded hello replayed more than two minutes later, and turns away a device whose clock is off by more; `0` takes any. Keep the clock in sync, as `bootstrap.sh` does |
-| `probe_url` | `https://www.gstatic.com/generate_204` | fetched through the upstreams, and through each line every 10 s; an answer slower than 1.5 s counts as none |
+| `probe_url` | `https://www.gstatic.com/generate_204` | fetched through the upstreams by the health check |
+| `upstream_probe_url` | `http://www.gstatic.com/generate_204` | fetched through each upstreams line every 10 s on a new connection, to time it; an answer slower than 1.5 s counts as none. Plain HTTP, so its time is one round trip through the line, with no TLS handshake |
 | `probe_expect` | `.*` | regex the response must match, such as the exit IP |
 | `probe6_url` | `http://api6.ipify.org` | IPv6-only URL fetched through the IPv6 lines, with `ipv6=separate` |
 | `resolve` | `gateway` | `gateway`: this server resolves over `dns_resolver`; `upstream`: the upstream proxies see hostnames (no WireGuard, OpenVPN or `direct` line then) |

@@ -749,7 +749,10 @@ function describe(ctx: Ctx): View {
     const u = node.upstream
     return {
         status: u.alive ? {text: t.status.upstreamUp(u.delay_ms)} : {tone: 'bad', text: t.status.upstreamDown},
-        figs: [msFig(t.figs.delay, u.alive ? u.delay_ms : null), {label: t.figs.server, value: node.server}],
+        figs: [
+            {...msFig(t.figs.delay, u.alive ? u.delay_ms : null), tip: en.kit.upstreamDelay},
+            {label: t.figs.server, value: node.server},
+        ],
         sections: [],
         foot: open(node.server),
     }

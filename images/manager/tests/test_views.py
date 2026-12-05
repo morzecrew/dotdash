@@ -153,11 +153,13 @@ def test_each_machine_with_what_its_row_and_facts_say_besides():
 
 def test_a_canarys_reading_and_device_counts_keep_only_what_has_its_type():
     f = {"address": "203.0.113.5", "paths": {"reality": True, "xhttp": False, "mkcp": "yes"},
-         "latency_ms": {"reality": 412, "xhttp": True}, "blocked_by": "sni", "udp": {"reality": True},
+         "latency_ms": {"reality": 412, "xhttp": True}, "first_ms": {"reality": 1240, "xhttp": "x"}, "blocked_by": "sni",
+         "udp": {"reality": True},
          "stalled": {"xhttp": 16384}, "stalled_up": ["mkcp", 3], "reality_split": True, "burst": None}
     r = views.reading(f)
     assert (r.paths, r.latency_ms, r.blocked_by, r.stalled, r.stalled_up, r.burst) == (
         {"reality": True, "xhttp": False}, {"reality": 412}, "sni", {"xhttp": 16384}, ["mkcp"], None)
+    assert r.first_ms == {"reality": 1240}, "a first request on a new connection, typed as latency_ms is"
     assert views.reading({"paths": "no", "stalled_up": "x"}).model_dump()["paths"] == {}
     r = views.reading({"cdn": {"c.example": False, "d.example": False, "e.example": True},
                        "cdn_why": {"c.example": "stalled_up", "d.example": "<b>made up</b>", "e.example": 1}})

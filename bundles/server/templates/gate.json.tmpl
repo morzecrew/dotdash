@@ -18,7 +18,10 @@ group, upstream and under ipv6=separate ipv6, the first line is tagged
 <group>-0 and the rest <group>-b<n>, after upstream_pin moves a line to the
 front (gate.env), so the balancers below select them by prefix without
 knowing how many there are. Xray's burst observatory probes every one at
-probe_url every 10 s, each at a moment of its own, and a probe that takes
+upstream_probe_url every 10 s, each at a moment of its own, on a new
+connection each time: plain HTTP, so a probe's time is a round trip through
+the line and the upstream's connect to the site, where an HTTPS one adds the
+TLS handshake, a second round trip, to every reading. A probe that takes
 more than 1.5 s counts as failed. One failed probe takes a line out (sampling
 1), so a line gone silent takes new connections until its next probe: about
 8 s on average and 12 at worst every 10 s, against 18 and 31 every 30 s. Not
@@ -133,7 +136,7 @@ MTU; anything else picks networks-mtu.yaml, so it has to be one. */ -}}
 {{- end }}
 {{- end }}
   ],
-  "burstObservatory": {"subjectSelector": ["upstream-"{{ if $v6 }}, "ipv6-"{{ end }}], "pingConfig": {"destination": "{{ .Parameters.probe_url }}", "interval": "10s", "sampling": 1, "timeout": "1.5s"}},
+  "burstObservatory": {"subjectSelector": ["upstream-"{{ if $v6 }}, "ipv6-"{{ end }}], "pingConfig": {"destination": "{{ .Parameters.upstream_probe_url }}", "interval": "10s", "sampling": 1, "timeout": "1.5s"}},
   "routing": {
     "domainStrategy": "AsIs",
     "balancers": [

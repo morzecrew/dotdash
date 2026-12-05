@@ -114,7 +114,11 @@ class Reading(BaseModel):
     burst."""
     address: str | None = None
     paths: dict[str, bool] = {}
+    # A round trip through each path on a connection kept open, and its
+    # first fetch, on a new one with its handshakes. Before 0.29, latency_ms
+    # was that first fetch, and first_ms is absent.
     latency_ms: dict[str, int] = {}
+    first_ms: dict[str, int] = {}
     cdn: dict[str, bool] = {}
     # Why each CDN that failed did: unreachable (no fetch through), stalled
     # (a download stopped partway) or stalled_up (an upload did).
@@ -267,7 +271,8 @@ def reading(f: dict) -> Reading:
     one = lambda k, t: f.get(k) if type(f.get(k)) is t else None
     up = f.get("stalled_up")
     return Reading(address=one("address", str), paths=_typed(f.get("paths"), bool),
-                   latency_ms=_typed(f.get("latency_ms"), int), cdn=_typed(f.get("cdn"), bool),
+                   latency_ms=_typed(f.get("latency_ms"), int), first_ms=_typed(f.get("first_ms"), int),
+                   cdn=_typed(f.get("cdn"), bool),
                    cdn_why={k: w for k, w in _typed(f.get("cdn_why"), str).items()
                             if w in ("unreachable", "stalled", "stalled_up")},
                    blocked_by=one("blocked_by", str),

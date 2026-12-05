@@ -11,7 +11,9 @@
 #
 # A path is up when a fetch of probe_url through it succeeds in up to three
 # tries, as hooks/healthy checks, and the freeze checks did not find it
-# frozen. Those cost far more, so they run on a target's paths that are up
+# frozen. That fetch is on a new connection, its handshakes and all (first);
+# the same GET again on the connection it kept (fetch -again) is a round
+# trip with none, what a device that keeps its connections waits (latency). Those cost far more, so they run on a target's paths that are up
 # every freeze_interval seconds (3600), and in its first round. A network's
 # DPI may freeze a connection to a hosting address abroad after its first
 # 16-20 KB, leaving it open and silent; probe_url's fetch is too small to
@@ -73,12 +75,12 @@ answers() { nc -z -w 2 canary 11000 2>/dev/null; }
 keep() { cat >"$1.new" && mv "$1.new" "$1"; } # <file>: stdin into it, whole
 # Each check goes through the canary service's inbound for it, by its port
 # (targets.awk), on the project's network.
-up() { # <port> [url]: prints the milliseconds of the fetch that succeeded
+up() { # <port> [url]: prints the milliseconds of the fetch that succeeded, then of the same GET again on its connection, when that came
 	for try in 1 2 3; do
-		start=$(now_ms)
-		if XRAY_HEALTHCHECK_PROXY="http://canary:$1" XRAY_HEALTHCHECK_URL="${2:-$PROBE_URL}" XRAY_HEALTHCHECK_TIMEOUT=7s \
-			/opt/xray/xray-entrypoint healthcheck >/dev/null 2>&1; then
-			echo $(($(now_ms) - start))
+		# "<bytes> <ms> [<again ms>]", timed by fetch itself, its own start left out.
+		if out=$(/opt/xray/xray-entrypoint fetch -proxy "http://canary:$1" -again -timeout 7s -read-timeout 7s \
+			"${2:-$PROBE_URL}" 2>/dev/null); then
+			echo "${out#* }"
 			return 0
 		fi
 		[ "$try" = 3 ] || sleep 2
@@ -155,7 +157,7 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		*) transports="$transports $(rand):$c" ;;
 		esac
 	done
-	paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' cdn_why='' tcp='' next=
+	paths='' stalled='' stalled_up='' latency='' first='' udp='' ipv6='' cdn='' cdn_why='' tcp='' next=
 	# shellcheck disable=SC2086 # one transport per word
 	for c in $(printf '%s\n' $transports | sort -n | cut -d: -f2-); do
 		[ -z "$next" ] || sleep $(($(rand) % 4))
@@ -165,7 +167,10 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 			[ -z "$heavy" ] || freeze "$svc" "$p"
 			f=$(found "$svc")
 			case $f in
-			'') ok=true latency="${latency:+$latency, }\"$svc\": $ms" ;;
+			'')
+				ok=true first="${first:+$first, }\"$svc\": ${ms%% *}"
+				case $ms in *' '*) latency="${latency:+$latency, }\"$svc\": ${ms#* }" ;; esac
+				;;
 			up) ok=false stalled_up="${stalled_up:+$stalled_up, }\"$svc\"" ;;
 			*) ok=false stalled="${stalled:+$stalled, }\"$svc\": $f" ;;
 			esac
@@ -218,8 +223,8 @@ target() { # <i> <key> <server> <address> <port> <public key> <pin> <check>=<por
 		froze_at=$round froze_line=$line
 	fi
 	[ -z "$heavy$cdns" ] || remember "$key"
-	printf "line='%s'\nmeasured_at=%s\npaths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\ntcp=%s\n" \
-		"$line" "$at" "$paths" "$stalled" "$stalled_up" "$latency" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" "$tcp" | keep "/probe/$key"
+	printf "line='%s'\nmeasured_at=%s\npaths='%s'\nstalled='%s'\nstalled_up='%s'\nlatency='%s'\nfirst='%s'\nudp='%s'\nipv6='%s'\ncdn='%s'\ncdn_why='%s'\nreality_split=%s\ntcp=%s\n" \
+		"$line" "$at" "$paths" "$stalled" "$stalled_up" "$latency" "$first" "$udp" "$ipv6" "$cdn" "$cdn_why" "$reality_split" "$tcp" | keep "/probe/$key"
 }
 
 # Then, a target at a time, for each whose freeze checks ran this round, a

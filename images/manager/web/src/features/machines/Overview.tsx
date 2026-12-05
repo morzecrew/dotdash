@@ -40,7 +40,7 @@ export function readingsOf(m: Machine, all: Machine[]) {
 }
 
 /** A path in one reading, as the matrix shows it: through with its time, blocked, frozen, or unread. */
-export type Cell = {state: 'through' | 'blocked' | 'frozen' | 'none'; ms?: number; note?: string}
+export type Cell = {state: 'through' | 'blocked' | 'frozen' | 'none'; ms?: number; first?: number; note?: string}
 
 export function cell(r: Reading, path: string): Cell {
     const ok = r.paths?.[path]
@@ -49,7 +49,7 @@ export function cell(r: Reading, path: string): Cell {
     if (stalled != null) return {state: 'frozen', ms, note: t.stalled(stalled)}
     if (r.stalled_up?.includes(path)) return {state: 'frozen', ms, note: t.stalledUp}
     if (ok == null) return {state: 'none'}
-    return ok ? {state: 'through', ms} : {state: 'blocked'}
+    return ok ? {state: 'through', ms, first: r.first_ms?.[path]} : {state: 'blocked'}
 }
 
 /** Every path any of the readings tried, in the order devices try them. */
@@ -312,7 +312,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                                                 </StatusText>
                                             </Tip>
                                         ) : (
-                                            ms(u.delay_ms)
+                                            <Tip content={en.kit.upstreamDelay}>{ms(u.delay_ms)}</Tip>
                                         )
                                     }
                                 />
@@ -1075,6 +1075,7 @@ function MatrixRow({
                     <LatencyCell
                         key={p}
                         ms={c.ms}
+                        first={c.first}
                         canary={canary}
                         target={target}
                     />

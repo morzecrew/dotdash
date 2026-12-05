@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A canary's `latency_ms` is one round trip through each path: the probe's GET again on the connection it kept open, what a device that keeps its connections waits. It was the fetch on a new connection, about three times that, so charts drop from this release.
+
+- A canary's facts carry `first_ms`, that fetch on a new connection with its handshakes, shown in the tip of each paths-matrix latency.
+
+- The gate times each upstreams line by `upstream_probe_url`, plain HTTP by default, so a line's delay is about one round trip through it, where `probe_url`'s HTTPS added the TLS handshake, a second. `probe_url` is the health check's alone.
+
+- An upstream's delay says in its tip, on the Groups card, a server's page and Topology, what the gate's probe times.
+
 - A relay's Links settings tick the paths devices get, from what it serves, where Paths off was a line to type, which took `hy2` for the `hysteria2` the roster names. **CDN links only**, the old Devices reach it through its CDNs alone, sits above them and greys them out while on.
 
 - Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
