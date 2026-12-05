@@ -231,6 +231,7 @@ services:
       POOLS: ${DOTDASH_PARAM_POOLS:-}
       KCP_HEADER: ${DOTDASH_PARAM_KCP_HEADER:-dtls}
       KCP_OPEN: ${DOTDASH_PARAM_KCP_OPEN:-none}
+      UPSTREAM_MODE: ${DOTDASH_PARAM_UPSTREAM_MODE:-failover}
     volumes:
       - ${DOTDASH_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - type: image

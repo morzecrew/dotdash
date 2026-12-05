@@ -27,7 +27,7 @@ wait_for() {
   return 1
 }
 
-wait_for '^s1 +live +www\.gstatic\.com ok [0-9]+ ms; 1 devices, digest [0-9a-f]{8}, list [0-9]+ s old$' ||
+wait_for '^s1 +live +www\.gstatic\.com ok [0-9]+ ms(; picked www\.gstatic\.com)?; 1 devices, digest [0-9a-f]{8}, list [0-9]+ s old$' ||
   die "the servers task does not say s1 is live with one device: ${out}"
 grep -q '^gateway: last round [0-9]* s ago$' <<<"${out}" || die "the servers task does not say when the last round was: ${out}"
 echo "${0##*/}: the servers task says s1 is live, its server answering, with one device"

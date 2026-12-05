@@ -3,14 +3,15 @@
 # line each, as the image's gateway-status prints it, and what to look at for
 # a group that is not live:
 #
-#   a                live     a1.example.com ok 41 ms, a2.example.com down (503 Service Unavailable); 14 devices, digest 3f9a1c2b, list 42 s old
+#   a                live     a1.example.com ok 41 ms, a2.example.com down (503 Service Unavailable); picked a1.example.com; 14 devices, digest 3f9a1c2b, list 42 s old
 #   b                refused  b.example.com refused (no list for this relay (404))
 #   gateway: last round 12 s ago
 #
 # live: one of its servers serves this relay its device list, so its devices
 # get through; down: none answers, and its devices get nothing, kept from the
-# last list; refused: a server answers that it has no list for this relay,
-# which drops its devices; starting: no round yet. Exits 1 while the agent's
+# last list; picked: the server Xray sends the group's devices through now,
+# left out until it names one; refused: a server answers that it has no list
+# for this relay, which drops its devices; starting: no round yet. Exits 1 while the agent's
 # last round that reached Xray's API is over two minutes old, as the health
 # check does.
 set -u

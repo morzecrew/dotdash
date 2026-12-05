@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # What the server tells an authority it follows (manifest `published`): the
 # facts task's JSON names this server as its devices' links do, carries the
-# public key they carry, the days left on the site's certificate, and none of
-# their credentials; and each upstreams line's verdict by its tag, as the
+# public key they carry, the days left on the site's certificate, its
+# upstream_mode, and none of their credentials; and each upstreams line's
+# verdict by its tag, as the
 # observatory service last read it from the gate (every minute): the rig's
 # line alive with its time, a line added at a port nothing listens on down
 # with none, and neither line's address or login.
@@ -27,7 +28,11 @@ sid=$(param sid)
 ! grep -qF "${sid}" <<<"${facts}" || die "the facts carry the short id, a credential"
 # The CDN path, with no cdn_hosts set: a canary checks the server's CDNs by it.
 [ "$(jq -r .cdn_path <<<"${facts}")" = "$(sudo cat /run/dotdash/secrets/cdn_xhttp_path)" ] || die "the facts do not carry the CDN path"
-echo "${0##*/}: facts name the server, carry its public key, encryption, CDN path and certificate's days, and no short id"
+# The mode the gate runs the upstreams in: the default, which 36-upstreams.sh
+# leaves upstream_mode at.
+[ "$(jq -r .upstream_mode <<<"${facts}")" = failover ] ||
+  die "the facts' upstream_mode is not the default, failover: $(jq -c .upstream_mode <<<"${facts}")"
+echo "${0##*/}: facts name the server, carry its public key, encryption, CDN path, certificate's days and upstream_mode, and no short id"
 
 dead=$(random)
 before=$(sudo cat /run/dotdash/secrets/upstreams)

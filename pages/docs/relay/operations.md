@@ -69,7 +69,9 @@ can't read keeps it from starting: `doctor` says so at once, and Xray's log
 A [new server](../server/several-servers.md) sharing a group's keys goes
 into that group's line, which its `relay-config` prints with every server of
 the group. The relay uses whichever of a group's servers answers fastest,
-and the group stays live while one serves its list.
+and the group stays live while one serves its list. Its facts name the one
+it uses now under the group, as `picked`, left out until a server has
+answered Xray's checks.
 
 The relay reaches each group's servers over XHTTP with REALITY
 (`server_link=xhttp-reality`, the default), on the port and path the line's

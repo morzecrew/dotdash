@@ -8,7 +8,9 @@
 # fails every transport with the bytes it got; stopping the stand-in server
 # (pre-apply/10-server.sh) fails them outright. A path that is up has its
 # fetch's milliseconds, and control_url its own, from the first of its sites
-# that answered. rig@s1's Hysteria2 pin is the stand-in's, rig@s2's none.
+# that answered; each target the milliseconds of a plain TCP connect to it
+# (hop_ms), gone with the server. rig@s1's Hysteria2 pin is the stand-in's,
+# rig@s2's none.
 # The freeze stand-ins are sites only that server reaches (lib/sites.sh): a
 # freeze check that left around dotdash would get no byte and read nothing.
 # shellcheck source=/dev/null
@@ -31,7 +33,8 @@ jq -e --arg pin "${pin}" ". as \$f | (.targets | keys) == [\"rig@s1\", \"rig@s2\
     and .measured_at <= \$f.checked_at
     and .reality_split == true and .blocked_by == null and .burst == false and .ipv6 == {} and .cdn == {}
     and .stalled == {} and .stalled_up == [] and ((.latency_ms | keys) == (.paths | keys)) and (.latency_ms | all(. >= 0))
-    and ((.first_ms | keys) == (.paths | keys)) and (.first_ms | all(. >= 0))]
+    and ((.first_ms | keys) == (.paths | keys)) and (.first_ms | all(. >= 0))
+    and (.hop_ms | type == \"number\" and . >= 0 and . == floor)]
     | all)
   and .targets[\"rig@s1\"].paths == $(each true) and .targets[\"rig@s1\"].udp == $(each true)
   and .targets[\"rig@s1\"].hysteria2_pin == \$pin
@@ -91,7 +94,7 @@ since=$(($(date +%s) + 1))
 got=$(fresh "${since}")
 sudo docker start canary-rig-server >/dev/null
 jq -e ".internet == true and .targets[\"rig@s1\"].paths == $(each false) and .targets[\"rig@s1\"].udp == $(each false)
-  and ([.targets[] | .reality_split == false and .blocked_by == \"ip\" and .burst == null] | all)" <<<"${got}" >/dev/null ||
+  and ([.targets[] | .reality_split == false and .blocked_by == \"ip\" and .burst == null and (has(\"hop_ms\") | not)] | all)" <<<"${got}" >/dev/null ||
   die "facts with the server stopped: ${got}"
 sudo morzer config unset control_url >/dev/null || die "could not unset control_url"
 for _ in $(seq 12); do

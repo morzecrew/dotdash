@@ -4,8 +4,8 @@
 # also takes when given no address; without either, both take the relay's
 # domain. They carry the relay's name and nonce, the XHTTP and CDN paths
 # its site serves, and each server group's state as the gateway's agent
-# found it. A malformed name, which no server would take,
-# is refused by both, and name can't be unset.
+# found it, the server it routes each through among them. A malformed name,
+# which no server would take, is refused by both, and name can't be unset.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -43,7 +43,16 @@ got=$(jq -c '.groups.s1 | {state, servers, devices, digest, age: (.list_age < 12
   die "the facts' group s1 is not live with its server, one device, digest ${digest} and a recent list: $(jq -c .groups <<<"${facts}")"
 jq -e '.groups.s1.ms | keys == ["www.gstatic.com"] and (.["www.gstatic.com"] | type == "number" and . >= 0)' <<<"${facts}" >/dev/null ||
   die "the facts' group s1 has no latency for its server: $(jq -c .groups.s1 <<<"${facts}")"
-echo "${0##*/}: the facts carry each server group's state, servers, each one's latency, devices, list digest and age"
+# The server its balancer routes the group through: its one, once Xray's
+# observatory has checked it and the gateway's agent asked, a round or two.
+for _ in $(seq 36); do
+  ! jq -e '.groups.s1.picked == "www.gstatic.com"' <<<"${facts}" >/dev/null || break
+  sleep 5
+  facts=$(sudo morzer task run facts --output) || die "the facts task failed"
+done
+jq -e '.groups.s1.picked == "www.gstatic.com"' <<<"${facts}" >/dev/null ||
+  die "the facts' group s1 names no server it goes through: $(jq -c .groups.s1 <<<"${facts}")"
+echo "${0##*/}: the facts carry each server group's state, servers, each one's latency, the one picked, devices, list digest and age"
 
 # A malformed name: relay-entry and the facts refuse it, as no server would
 # take the line; and name can't be unset.
