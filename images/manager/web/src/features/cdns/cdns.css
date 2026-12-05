@@ -98,3 +98,8 @@
     font-size: 14px;
     line-height: 20px;
 }
+/* A door CDN's door under its hosts: a divider above, as between rows. */
+.cd-door {
+    border-top: 1px solid var(--k-divider);
+    padding-top: 16px;
+}

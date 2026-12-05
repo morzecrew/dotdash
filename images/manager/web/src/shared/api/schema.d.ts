@@ -1684,15 +1684,17 @@ export interface components {
         };
         /**
          * CdnEdit
-         * @description Each field sent changes, null too: its name, its hosts whole, and its
-         *     own line (Settings.cdn_lines, the manager's own, at once; null: the
-         *     default).
+         * @description Each field sent changes, null too: its name, its hosts whole, a door's
+         *     edge addresses (null: its relay's own), and its own line
+         *     (Settings.cdn_lines, the manager's own, at once; null: the default).
          */
         CdnEdit: {
             /** Name */
             name?: string | null;
             /** Hosts */
             hosts?: components["schemas"]["HostIn"][] | null;
+            /** Edges */
+            edges?: string[] | "any" | null;
             /** Line */
             line?: number | null;
         };
@@ -1836,6 +1838,16 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            /** Edges */
+            edges?: string[] | "any" | null;
+            /**
+             * Managed
+             * @default false
+             */
+            managed?: boolean;
+            door?: components["schemas"]["Door"] | null;
+            /** Edges Next */
+            edges_next?: string[] | "any" | null;
         };
         /** Ceremony */
         Ceremony: {
@@ -2072,6 +2084,13 @@ export interface components {
             until: "change" | "release" | "week";
             /** At */
             at: number;
+        };
+        /** Door */
+        Door: {
+            /** Port */
+            port: number;
+            /** From */
+            from: string[] | "any";
         };
         /**
          * ExitScore
@@ -2655,6 +2674,8 @@ export interface components {
              * @default []
              */
             hosts?: components["schemas"]["HostIn"][];
+            /** Edges */
+            edges?: string[] | "any" | null;
         };
         /** NewDevice */
         NewDevice: {

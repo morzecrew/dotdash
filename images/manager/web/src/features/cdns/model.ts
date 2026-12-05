@@ -122,5 +122,21 @@ export function parseExtra(text: string): Record<string, unknown> | null | undef
     }
 }
 
+const EDGE = /^[0-9A-Fa-f.:]+(\/(0|[1-9][0-9]{0,2}))?$/
+
+/**
+ * A door's edge addresses as typed, one per line (or commas): `any`, the addresses, or null with none (the relay keeps
+ * its own); `bad`, the first that is no address or range (the service checks each in full).
+ */
+export function parseEdges(text: string): {edges: string[] | 'any' | null; bad?: string} {
+    const words = text.split(/[\s,]+/).filter(Boolean)
+    if (!words.length) return {edges: null}
+    if (words.length === 1 && words[0]?.toLowerCase() === 'any') return {edges: 'any'}
+    return {edges: words, bad: words.find((w) => !EDGE.test(w))}
+}
+
+/** Edge addresses as the field shows them: one per line, or `any`. */
+export const edgesText = (edges?: string[] | 'any' | null) => (edges === 'any' ? 'any' : (edges ?? []).join('\n'))
+
 /** A name as cdn_names takes one: letters, digits, space, `.`, `_` and `-`, 1 to 32, no space at either end. */
 export const NAME = /^[A-Za-z0-9._-]([A-Za-z0-9._ -]{0,30}[A-Za-z0-9._-])?$/

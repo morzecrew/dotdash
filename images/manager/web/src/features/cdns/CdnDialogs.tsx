@@ -18,11 +18,11 @@ import {DialogFrame} from '@/shared/ui/Dialog'
 import {Skeleton} from '@/shared/ui/EmptyState'
 import {FormError} from '@/shared/ui/FormError'
 import {Picker} from '@/shared/ui/Picker'
-import {Tip} from '@/shared/ui/Tip'
+import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
 import {addCdn, cdnChecklist, editCdn, moveCdn, type Cdn, type CdnEdit, type HostIn, type Unclaimed} from './api'
-import {cdnLabel, NAME, origins, parseExtra} from './model'
+import {cdnLabel, edgesText, NAME, origins, parseEdges, parseExtra} from './model'
 
 const t = en.cdns
 const l = t.list
@@ -239,6 +239,66 @@ function NameField({value, onChange}: {value: string; onChange: (v: string) => v
     )
 }
 
+// --- Edge addresses ------------------------------------------------------------------------------------------------
+
+/**
+ * A door's edge addresses, one per line or `any`; empty leaves the relay's own. managed: its relay takes them (0.28
+ * and later), said in a note; false, an older relay, the field is disabled and its tooltip says why; unknown, neither.
+ */
+function EdgesField({
+    value,
+    onChange,
+    of,
+    managed,
+}: {
+    value: string
+    onChange: (v: string) => void
+    of: string
+    managed?: boolean
+}) {
+    const id = useId()
+    const {bad} = parseEdges(value)
+    const off = managed === false
+    const field = (
+        <textarea
+            id={id}
+            className='st-textarea font-mono text-[13px]'
+            rows={3}
+            spellCheck={false}
+            autoComplete='off'
+            placeholder={'198.51.100.0/24\n203.0.113.7'}
+            value={value}
+            disabled={off}
+            aria-invalid={!!bad}
+            onChange={(e) => onChange(e.target.value)}
+        />
+    )
+    return (
+        <div className={cn('k-field', bad && 'is-invalid')}>
+            <label
+                className='k-label'
+                htmlFor={id}
+            >
+                <Tip content={t.edgesTip}>{t.edges}</Tip>
+            </label>
+            {off ? (
+                <Hint content={t.edgesOld(of)}>
+                    <span
+                        tabIndex={0}
+                        className='block'
+                    >
+                        {field}
+                    </span>
+                </Hint>
+            ) : (
+                field
+            )}
+            <span className={bad ? 'k-error' : 'k-hint'}>{bad ? t.edgesInvalid(bad) : t.edgesHint}</span>
+            {managed && <span className='k-hint'>{t.edgesNote(of)}</span>}
+        </div>
+    )
+}
+
 // --- Add -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -260,6 +320,7 @@ export function AddCdnDialog({
     const [name, setName] = useState('')
     const [rows, setRows] = useState<HostRow[]>(() => [blank(start.host)])
     const [also, setAlso] = useState<string[]>([])
+    const [edgeText, setEdgeText] = useState('')
     const [made, setMade] = useState<Cdn | null>(null)
     const queryClient = useQueryClient()
     const navigate = useNavigate()
@@ -269,10 +330,22 @@ export function AddCdnDialog({
     const okHosts = hostsOk(rows)
     const door = kind === 'door'
     const hosts = [...hostsBody(rows, door), ...also.map((host) => ({host}))]
+    const edges = parseEdges(edgeText)
     const ready =
-        !!kind && !!picked && okHosts && (!name.trim() || NAME.test(name.trim())) && (door || hosts.length > 0)
+        !!kind &&
+        !!picked &&
+        okHosts &&
+        (!name.trim() || NAME.test(name.trim())) &&
+        (door ? !edges.bad : hosts.length > 0)
     const add = useMutation({
-        mutationFn: () => addCdn({kind: kind as Kind, of, name: name.trim() || undefined, hosts}),
+        mutationFn: () =>
+            addCdn({
+                kind: kind as Kind,
+                of,
+                name: name.trim() || undefined,
+                hosts,
+                ...(door && edges.edges && {edges: edges.edges}),
+            }),
         onSuccess: async (cdn) => {
             await machinesChanged(queryClient)
             toast({title: t.added(cdnLabel(cdn)), tone: 'success'})
@@ -379,6 +452,13 @@ export function AddCdnDialog({
                     onChange={setRows}
                     door={door}
                 />
+                {door && (
+                    <EdgesField
+                        value={edgeText}
+                        onChange={setEdgeText}
+                        of={of}
+                    />
+                )}
                 {spare.length > 0 && (
                     <div className='k-field'>
                         <span className='k-label'>{t.alsoReported(of)}</span>
@@ -458,8 +538,10 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
     const c = q.data
     const door = cdn.kind === 'door'
     const relay = cdn.of_kind === 'relay'
+    // A relay of 0.28 and later takes its SNI names and its door's edge addresses from the manager: nothing to run.
+    const managed = relay && !!cdn.managed
     const hosts = cdn.hosts.map((h) => h.host)
-    const missing = relay && !door ? hosts.filter((h) => c.sni?.[h] === false) : []
+    const missing = relay && !door && !managed ? hosts.filter((h) => c.sni?.[h] === false) : []
     // A relay's cdn_hosts replaces the list whole: every site host it carries, this CDN's with them.
     const node = machines.find((m) => m.name === cdn.of)?.relay
     const sni = [...new Set([...(node?.cdns ?? []).filter((x) => x.kind === 'site').flatMap((x) => x.hosts), ...hosts])]
@@ -549,7 +631,7 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                 {relay && !door && !missing.length && (
                     <Step
                         n={++n}
-                        title={<span className='k-dim'>{l.sniOk(cdn.of)}</span>}
+                        title={<span className='k-dim'>{managed ? l.sniManaged(cdn.of) : l.sniOk(cdn.of)}</span>}
                     />
                 )}
                 {door &&
@@ -560,13 +642,13 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                                 port,
                                 c.door_from === 'any' || !c.door_from
                                     ? l.anyAddress
-                                    : (c.door_from as string[]).join(', '),
+                                    : c.door_from.join(', ') || t.page.noOne,
                             )}
                         />
                     ) : (
                         <Step
                             n={++n}
-                            title={l.doorProfiles}
+                            title={managed ? l.doorProfilesManaged : l.doorProfiles}
                         >
                             <Code
                                 block
@@ -574,11 +656,26 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                             />
                             <Code
                                 block
-                                value='sudo morzer config set installation.profile=<its profiles>,http-origin http_origin_from=<edge addresses|any> && sudo morzer apply'
+                                value={`sudo morzer config set installation.profile=<its profiles>,http-origin${managed ? '' : ' http_origin_from=<edge addresses|any>'} && sudo morzer apply`}
                             />
                             <span className='k-muted'>{l.doorPort(port)}</span>
                         </Step>
                     ))}
+                {door && managed && (
+                    <Step
+                        n={++n}
+                        title={
+                            cdn.edges ? (
+                                <span className='k-dim'>{l.edgesSet(cdn.of)}</span>
+                            ) : (
+                                <span className='k-status--warn'>
+                                    <TriangleAlert className='k-icon k-icon--sm mr-1 inline' />
+                                    {l.edgesMissing(cdn.of)}
+                                </span>
+                            )
+                        }
+                    />
+                )}
                 {door && (
                     <Step
                         n={++n}
@@ -590,7 +687,7 @@ export function ChecklistBody({cdn}: {cdn: Cdn}) {
                         />
                         <span className='k-callout cd-warn'>
                             <TriangleAlert className='k-icon' />
-                            <span>{l.doorStale}</span>
+                            <span>{managed ? l.doorStaleManaged : l.doorStale}</span>
                         </span>
                     </Step>
                 )}
@@ -659,21 +756,30 @@ export function CdnSettingsDialog({cdn, onClose}: {cdn: Cdn; onClose: () => void
             : [blank()],
     )
     const [line, setLine] = useState(cdn.own_line != null ? String(cdn.own_line) : '')
+    const [edgeText, setEdgeText] = useState(edgesText(cdn.edges))
     const queryClient = useQueryClient()
     const door = cdn.kind === 'door'
     const lineOk = line === '' || (Number.isInteger(Number(line)) && Number(line) >= 1 && Number(line) <= 100)
     const okHosts = hostsOk(rows)
     const before = JSON.stringify(cdn.hosts.map((h) => ({host: h.host, extra: h.extra ?? null})))
     const hosts = hostsBody(rows, door)
+    const edges = parseEdges(edgeText)
     const body: CdnEdit = {
         ...((name.trim() || null) !== (cdn.name ?? null) && {name: name.trim() || null}),
         ...(JSON.stringify(hosts) !== before && {hosts}),
+        ...(door && JSON.stringify(edges.edges) !== JSON.stringify(cdn.edges ?? null) && {edges: edges.edges}),
         ...((line === '' ? null : Number(line)) !== (cdn.own_line ?? null) && {
             line: line === '' ? null : Number(line),
         }),
     }
     const changed = Object.keys(body).length > 0
-    const ready = changed && lineOk && okHosts && (!name.trim() || NAME.test(name.trim())) && (door || hosts.length > 0)
+    const ready =
+        changed &&
+        lineOk &&
+        okHosts &&
+        !edges.bad &&
+        (!name.trim() || NAME.test(name.trim())) &&
+        (door || hosts.length > 0)
     const save = useMutation({
         mutationFn: () => editCdn(cdn.id, body),
         onSuccess: async () => {
@@ -723,6 +829,14 @@ export function CdnSettingsDialog({cdn, onClose}: {cdn: Cdn; onClose: () => void
                     onChange={setRows}
                     door={door}
                 />
+                {door && (
+                    <EdgesField
+                        value={edgeText}
+                        onChange={setEdgeText}
+                        of={cdn.of}
+                        managed={!!cdn.managed}
+                    />
+                )}
                 <div className={cn('k-field', !lineOk && 'is-invalid')}>
                     <label
                         className='k-label'
