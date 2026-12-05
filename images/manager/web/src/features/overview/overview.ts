@@ -1,5 +1,6 @@
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
+import type {Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
@@ -7,11 +8,22 @@ import type {SlowOf} from '@/shared/slow'
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
 export const ownRelease = (m: Machine): string | null => ('release' in m.settings ? (m.settings.release ?? null) : null)
 
-/** The fleet in numbers: what the Overview's tiles count. */
-export function fleet(machines: Machine[], checks: Check[]) {
+/**
+ * The servers no device reaches itself, their group's direct off (or the network's, the group's unset): only their
+ * relays' paths are devices', so a tally of paths through leaves theirs out.
+ */
+export const indirect = (groups: Group[], networkDirect: boolean) =>
+    new Set(groups.filter((g) => !(g.direct ?? networkDirect)).flatMap((g) => g.servers))
+
+/** The paths devices take of these machines, as the canaries last found them: ok, off, or failed Nx. */
+export const devicePaths = (machines: Machine[], skip: Set<string>) =>
+    machines.filter((m) => !skip.has(m.name)).flatMap((m) => Object.values(m.paths ?? {}))
+
+/** The fleet in numbers: what the Overview's tiles count; skip, the servers devices don't reach themselves. */
+export function fleet(machines: Machine[], checks: Check[], skip = new Set<string>()) {
     const joined = machines.filter((m) => m.joined)
     const relays = machines.filter((m) => m.kind === 'relay')
-    const paths = machines.flatMap((m) => Object.values(m.paths ?? {}))
+    const paths = devicePaths(machines, skip)
     return {
         machines: machines.length,
         healthy: joined.filter((m) => verdict(m) === 'ok').length,
@@ -20,7 +32,7 @@ export function fleet(machines: Machine[], checks: Check[]) {
         relays: relays.length,
         relaysLive: relays.filter((m) => m.joined && !m.burnt && !m.down).length,
         relaysBurnt: relays.filter((m) => m.burnt).length,
-        // Every path of every server and relay as the canaries last found it: ok, off, or failed Nx.
+        // Every path devices take of a server or relay as the canaries last found it: ok, off, or failed Nx.
         paths: paths.length,
         through: paths.filter((p) => p === 'ok').length,
         failing: checks.filter((c) => c.state === 'fail').length,

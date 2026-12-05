@@ -67,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A group's card on Overview, and the health line's paths through, count a server's paths only while devices reach it themselves (its group's direct on), where they added every server's to its relays'.
+
 - A machine whose fleet row the manager couldn't read in a round keeps the one read before, where Apply showed its documents dropping their release and a relay's `cdn_hosts`, changes Discard couldn't take back, until the next read.
 
 - A chart's Latency choice (Median, p90, Max) stays in place, disabled, while it shows Through, so the controls beside it no longer jump.

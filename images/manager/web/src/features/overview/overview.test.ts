@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
+import type {Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
 
 import {slowOf} from '@/shared/slow'
@@ -9,6 +10,7 @@ import {slowOf} from '@/shared/slow'
 import {
     attention,
     fleet,
+    indirect,
     lastPublish,
     overSlow,
     ownRelease,
@@ -55,6 +57,19 @@ describe('fleet', () => {
         const n = fleet(machines, [check('x', 'fail'), check('y', 'warning'), check('z', 'pass')])
         expect(n).toMatchObject({machines: 4, joined: 3, healthy: 1, bad: 2, relays: 2, relaysLive: 0})
         expect(n).toMatchObject({relaysBurnt: 1, paths: 6, through: 4, failing: 1, warnings: 1})
+    })
+
+    it('leaves out the paths of servers no device reaches itself', () => {
+        const groups = [
+            {name: 'a', servers: ['a1'], direct: false},
+            {name: 'b', servers: ['b1'], direct: null},
+        ] as unknown as Group[]
+        expect([...indirect(groups, true)]).toEqual(['a1'])
+        expect([...indirect(groups, false)]).toEqual(['a1', 'b1'])
+        const all = fleet([server, relay], []).paths
+        expect(fleet([server, relay], [], indirect(groups, true)).paths).toBe(
+            all - Object.keys(server.paths ?? {}).length,
+        )
     })
 })
 
