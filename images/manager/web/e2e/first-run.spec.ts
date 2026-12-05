@@ -27,8 +27,8 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
         await setCredential.getByLabel('The manager’s credential document').fill('secret: smoke')
         await setCredential.getByRole('button', {name: 'Save', exact: true}).click()
         await expect(setCredential).toBeHidden()
-        await expect(credential.getByText('Set', {exact: true})).toBeVisible()
         await expect(credential.getByRole('button', {name: 'Change…'})).toBeVisible()
+        await expect(credential.getByText('Not set', {exact: true})).toHaveCount(0)
         await page.getByRole('button', {name: 'Test'}).click()
         await expect(page.getByText(`file://${service.data}/bucket answers to the manager's credential`)).toBeVisible()
 

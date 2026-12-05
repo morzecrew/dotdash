@@ -73,7 +73,6 @@ export const en = {
         howToFix: 'How to fix',
         /** A write-only secret's row: SecretField. */
         secret: {
-            set: 'Set',
             notSet: 'Not set',
             setUp: 'Set…',
             change: 'Change…',
@@ -2020,8 +2019,7 @@ export const en = {
         moreSite: 'XHTTP extra',
         path: 'Gateway path',
         pathHint: 'The path a name shared by every customer carries, after its slash. Write-only: never shown again.',
-        pathKept: 'It has one: type a new one to replace it.',
-        pathDrop: 'Drop it',
+        pathDrop: 'Drop the gateway path',
         pathDropped: 'Dropped at Save.',
         extra: 'XHTTP extra',
         extraHint: 'This host’s XHTTP extra, as a JSON object, if the CDN asks for one. Empty for none.',

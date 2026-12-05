@@ -299,9 +299,9 @@ backups there: scope it to `backups/` (list the target, read, write and
 delete under `backups/`), and turn on versioning or Object Lock there too.
 
 Each such secret, a credential document, the bot token, the sync hint's
-registration or a server's upstreams, is a row and never an open field: Set
-or Not set where the manager knows, **Set…** or **Change…**, and dropping
-the kept one from the row's menu. On a page, Set… opens a dialog that saves
+registration or a server's upstreams, is a row and never an open field:
+**Change…** and dropping the kept one from the row's menu, or **Set…**
+while none is, Not set beside it where the manager knows. On a page, Set… opens a dialog that saves
 it at once; inside a dialog, such as a machine's Settings or a ticket, it
 unfolds the field in place, and folding it back clears what was typed.
 
@@ -931,8 +931,10 @@ its CDNs, each opening its page.
   [plain-HTTP door](server/cdn.md#a-cdn-that-fetches-in-plain-http), and a
   host may carry the path its shared name needs after it. That path is
   often a token: Apply, the deployments and the machines' pages never show
-  it, and a CDN's read says only that a host has one. A host given none
-  keeps the path the relay reports for it.
+  it, and a CDN's read says only that a host has one. In the dialogs it is a
+  write-only row under the host's disclosure, **Set…** or **Change…**, and
+  dropping it there takes effect at Save. A host given none keeps the path
+  the relay reports for it.
 - **Its name**, optional and unique ignoring case: 1 to 32 letters, digits,
   spaces, dots, underscores and dashes. The manager shows it wherever it
   shows the host, which stays in the tooltip; one without a name goes by its
@@ -1068,8 +1070,8 @@ To set it up:
    a test message, or the card says why it didn't.
 
 The token is write-only, as the mirror's credential: no read shows it again,
-and its row says only Set or Not set. Dropping it, from the row's menu,
-turns alerts off.
+and its row offers only Change…, or Set… beside Not set. Dropping it, from
+the row's menu, turns alerts off.
 
 ## Backups and the recovery kit
 

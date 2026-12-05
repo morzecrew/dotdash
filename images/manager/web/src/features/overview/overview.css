@@ -396,11 +396,6 @@
     gap: 8px;
     height: 32px;
     font-size: 13px;
-    color: var(--mz-text-dim);
-}
-.st-kept .k-icon {
-    width: 14px;
-    height: 14px;
     color: var(--mz-text-muted);
 }
 /* A write-only secret (SecretField): its row as Settings' rows, and in a dialog the field it unfolds under it. */

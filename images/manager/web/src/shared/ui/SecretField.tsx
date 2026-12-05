@@ -1,6 +1,6 @@
 import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation} from '@tanstack/react-query'
-import {Ellipsis, Lock, Trash2} from 'lucide-react'
+import {Ellipsis, Trash2} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {en} from '@/shared/i18n/en'
@@ -17,7 +17,7 @@ type Common = {
     label: string
     /** What it is and where it goes, under the label. */
     hint: ReactNode
-    /** One is kept: "Set" and Change…; false: "Not set" and Set…; left out where the view can't know: Set… alone. */
+    /** One is kept: Change… and the drop; false: a muted "Not set" and Set…; left out where the view can't know: Set… alone. */
     kept?: boolean
     /** Drops the kept one at once; offered only while one is kept. */
     onDrop?: () => void
@@ -37,8 +37,8 @@ type InPlace = {value: string; onChange: (value: string) => void; onSave?: never
 type InModal = {onSave: (value: string) => Promise<unknown>; value?: never; onChange?: never}
 
 /**
- * A write-only secret, never shown back and never an open field by default: its label and what it is, whether one is
- * set where the view knows, Set… or Change…, and dropping the kept one, as Settings' Passphrase row.
+ * A write-only secret, never shown back and never an open field by default: its label and what it is, Change… and
+ * dropping the kept one, or Set… (and "Not set" where the view knows), as Settings' Passphrase row.
  */
 export function SecretField(props: Common & (InPlace | InModal)) {
     const {label, hint, kept, onDrop, dropLabel, multiline, placeholder} = props
@@ -67,12 +67,7 @@ export function SecretField(props: Common & (InPlace | InModal)) {
             htmlFor={inPlace && open ? id : undefined}
             changed={inPlace && !!props.value}
         >
-            {kept != null && (
-                <span className='st-kept'>
-                    {kept && <Lock className='k-icon' />}
-                    {kept ? s.set : s.notSet}
-                </span>
-            )}
+            {kept === false && <span className='st-kept'>{s.notSet}</span>}
             <Button
                 variant='ghost'
                 size='sm'
