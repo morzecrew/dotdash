@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update to … on a machine's page adds the release to the draft and stays on the page, with the saved-to-draft toast, rather than opening Apply.
 
+- Topology's canvas fills the window below its toolbar whatever the graph's size, the graph fitted and centred in it, where a small graph got a short canvas.
+
 ### Fixed
 
 - Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
