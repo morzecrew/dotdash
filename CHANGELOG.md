@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add a server like … and Add a relay like … in a server's or relay's Actions open Add machine under the next free name, with its group, or a relay's groups, tunnel groups, server link, spare and standby, and its release. Its provider, address date, domain, upstreams, credential and CDNs you fill in again.
 
+- A server's, relay's or canary's page has **Read facts now**, as Apply does: one round reads every machine's facts at once.
+
 ### Changed
 
 - A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the `device-traffic` profile, and say how to turn it on where it's off.
