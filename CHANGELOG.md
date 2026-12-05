@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
+
 ## [0.28.0] - 2026-12-05
 
 ### Added
