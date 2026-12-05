@@ -104,7 +104,9 @@ a line that is really down fails them itself. `upstream_mode` decides how the li
   rest in order, `ipv6-0` and on under `ipv6=separate`. Each says whether
   the line answered its last probe and how many milliseconds it took, as of
   the last minute, so a dead backup shows before the first line fails; the
-  [manager](../manager.md#exits) shows them on the server's page.
+  [manager](../manager.md#exits) shows them on the server's page. Beside
+  them, `upstream_mode` names the mode, so the manager knows which line
+  carried a reading.
 - `doctor` passes while any line carries. `exit-check` shows the exit in use.
   If you [pin the exit IP](operations.md#pin-the-exit-ip), match every line's
   address to stay quiet when another carries, such as

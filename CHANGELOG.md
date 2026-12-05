@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's, relay's or canary's page has **Read facts now**, as Apply does: one round reads every machine's facts at once.
 
-- A canary times its network's distance to each entry machine, a plain TCP connect to its address each round, in its facts as `hop_ms`. A relay's facts name the server, or relay, each group goes through now, as `picked`.
+- A canary times its network's distance to each entry machine, a plain TCP connect to its address each round, in its facts as `hop_ms`. A relay's facts name the server, or relay, each group goes through now, as `picked`, and a server's its `upstream_mode`.
 
 ### Changed
 

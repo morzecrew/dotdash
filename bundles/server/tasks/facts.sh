@@ -4,8 +4,10 @@
 # (manifest `published`). Public halves and addresses only: the REALITY public
 # key and the VLESS encryption string are what every device's link carries,
 # and the certificate's days left are on it for anyone to read. The CDN path
-# is what every device's CDN link to it carries.
-# The shared keys themselves come from the authority, which made them.
+# is what every device's CDN link to it carries. upstream_mode says how its
+# upstreams lines share the traffic, so the authority knows which one carried
+# a reading. The shared keys themselves come from the authority, which made
+# them.
 set -eu
 # shellcheck source=common.sh
 . /task/common.sh
@@ -66,6 +68,9 @@ fi
 # last read them from the gate (observatory.sh), every minute; left out,
 # with a word on stderr, when it has not for 5 minutes, or what it wrote is
 # not that shape, so the rest still goes out.
+# How the lines share the traffic (upstream_mode): failover, fastest or
+# balance, for every group, as the gate's balancers have it.
+printf ', "upstream_mode": %s' "$(str "${UPSTREAM_MODE:-failover}")"
 ups=/observatory/upstreams.json
 line='"[a-z][a-z0-9]{0,15}-(0|b[0-9]{1,3})":\{"alive":(true|false),"delay_ms":([0-9]{1,9}|null)\}'
 if [ -s "$ups" ] && [ $(($(date +%s) - $(stat -c %Y "$ups"))) -lt 300 ] &&
