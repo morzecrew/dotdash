@@ -55,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A relay's legs are named by their server group on its History cards and in their chart, its host on hover only: by the server's name, or else its host, only where a group has several. A machine's Traffic card has no foot line.
 
+- Settings › Deployments lists the newest 10, the older ones in Activity. A door CDN's checklist adds that a CDN taking an address only gets the relay's public IP and the door's port as its origin.
+
 ### Removed
 
 - **Breaking:** a relay's borrowed site, the `site` parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, `sudo morzer config set installation.domains=<it>`, then update it, and its servers take its new line, by hand or from the manager.

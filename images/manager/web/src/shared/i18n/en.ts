@@ -1130,7 +1130,7 @@ export const en = {
 
     deployments: {
         title: 'Deployments',
-        newest: 'the newest 100',
+        newest: 'the newest 10, older ones in Activity',
         causes: {publish: 'Publish', 'auto-apply': 'Auto-apply', renewal: 'Renewal'},
         revision: (n: number) => `revision ${n}`,
         serial: (n: number) => `document ${n}`,
@@ -2055,6 +2055,8 @@ export const en = {
             then: 'Then',
             origin: 'Origin',
             originDoor: 'Origin, in plain HTTP',
+            originAddress: (port: number) =>
+                `Or the relay’s public IP and port ${port}, where the CDN takes an address only`,
             originUnknown: (of: string) => `${of}’s address and its door’s port, as relay-entry prints them`,
             hostHeader: 'Host header',
             hostHeaderLine: (domain: string) => `its own name or its default, never ${domain}`,
