@@ -401,9 +401,10 @@ export const en = {
         removeTitle: (name: string) => `Remove ${name} from the draft?`,
         removeDescription: 'Once published, it keeps what it applied, and its document is no longer renewed.',
         removed: (name: string) => `${name} removed from the draft`,
-        rename: 'Rename',
-        renameTitle: (name: string) => `Rename ${name}`,
-        renameDescription: 'At once, not in the draft: Discard doesn’t undo it, and nothing changes on the machine.',
+        settingsNote: 'Goes to the draft until Publish; its name at once.',
+        nameNote: 'Its name changes at once, outside the draft.',
+        renameKeeps: (folder: string) =>
+            `At once, not in the draft: Discard doesn’t undo it. Nothing changes on the machine: it keeps its folder, backups/${folder}/, and every device keeps its id.`,
         renameLinks: 'Also in its devices’ links',
         renameLinksHint: (shown: string) =>
             `Devices see ${shown} in this relay’s link titles. Checked, the new name goes to the draft for Publish: every device through it shows it at its next subscription refresh, and the relay and its servers change its id together, so its devices may go without it for a minute or so while each applies.`,

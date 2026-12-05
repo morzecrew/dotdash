@@ -1257,12 +1257,14 @@ replaces.
 
 ## Renaming a machine
 
-**Rename…**, in a machine's Actions (or R on its page), renames it in the
-manager at once, and nothing changes on the machine itself. Its dialog says
-as you type whether the name is free and well formed: lowercase letters,
-digits and dashes, up to 24 for a relay and 32 for the others. It isn't part of the draft, so Discard
-doesn't undo it: the **Undo** in its toast renames it back as it was, the name
-its devices see too.
+**Name**, at the top of a machine's **Settings** (S on its page), renames it
+in the manager at once, and nothing changes on the machine itself. The field
+says as you type whether the name is free and well formed: lowercase letters,
+digits and dashes, up to 24 for a relay and 32 for the others. Save renames
+it first, then puts the dialog's other changes in the draft, as its foot
+says, and opens the machine's new page. The rename isn't part of the draft,
+so Discard doesn't undo it: the **Undo** in its toast renames it back as it
+was, the name its devices see too.
 
 - It stays in the folder on the target it joined under, `backups/<old name>/`,
   which its settings, its backup targets and its own credential name. Its

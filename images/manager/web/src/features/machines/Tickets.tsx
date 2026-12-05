@@ -31,7 +31,6 @@ import {
     Info,
     LoaderCircle,
     LogOut,
-    Pencil,
     RefreshCw,
     RotateCcw,
     Settings as Gear,
@@ -66,7 +65,7 @@ import {
     type TicketRequest,
 } from './api'
 import {pollsEvery} from './health'
-import {RenameDialog, SettingsDialog, useRemove} from './MachineEdit'
+import {SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 import {nameRelease, releaseNotes, ticketWhy, TIMER, within, type Offer} from './release'
 
@@ -497,7 +496,7 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'rename' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove'
 
 /** Whether a key press is the page's own: not typed into a field, nor under a dialog or a menu. */
 const pageKey = (e: KeyboardEvent) =>
@@ -510,9 +509,9 @@ const pageKey = (e: KeyboardEvent) =>
     )
 
 /**
- * Its header's actions: Install, the one primary, while it is not joined; Settings; and the menu, in two groups:
- * what changes in the manager (settings, rename), then what runs on the machine through a command (update, sync, take
- * over again), with release and remove last, in red. S and R open settings and rename while the page has focus.
+ * Its header's actions: Install, the one primary, while it is not joined; Settings, its name among them; and the menu,
+ * in two groups: what changes in the manager (settings), then what runs on the machine through a command (update,
+ * sync, take over again), with release and remove last, in red. S opens settings while the page has focus.
  */
 export function MachineActions({
     machine,
@@ -536,14 +535,13 @@ export function MachineActions({
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
             if (!pageKey(e) || open || settings) return
-            if (e.key === 's' && !client) onSettings(true)
-            else if (e.key === 'r') setOpen('rename')
-            else return
+            if (e.key !== 's') return
+            onSettings(true)
             e.preventDefault()
         }
         document.addEventListener('keydown', key)
         return () => document.removeEventListener('keydown', key)
-    }, [open, settings, client, onSettings])
+    }, [open, settings, onSettings])
     return (
         <>
             {!machine.joined && !client && (
@@ -555,12 +553,10 @@ export function MachineActions({
                     {m.install}…
                 </Button>
             )}
-            {!client && (
-                <Button onClick={() => onSettings(true)}>
-                    <Gear className='k-icon' />
-                    {m.settings}
-                </Button>
-            )}
+            <Button onClick={() => onSettings(true)}>
+                <Gear className='k-icon' />
+                {m.settings}
+            </Button>
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                     <Button>
@@ -572,21 +568,12 @@ export function MachineActions({
                     aria-label={m.actionsFor(machine.name)}
                     className='w-75'
                 >
-                    {!client && (
-                        <MenuItem
-                            icon={Gear}
-                            hint='S'
-                            onSelect={() => onSettings(true)}
-                        >
-                            {m.editSettings}…
-                        </MenuItem>
-                    )}
                     <MenuItem
-                        icon={Pencil}
-                        hint='R'
-                        onSelect={() => setOpen('rename')}
+                        icon={Gear}
+                        hint='S'
+                        onSelect={() => onSettings(true)}
                     >
-                        {m.rename}…
+                        {m.editSettings}…
                     </MenuItem>
                     {joined && (
                         <>
@@ -694,12 +681,6 @@ export function MachineActions({
                 <SyncNowDialog
                     machine={machine}
                     onClose={() => setOpen(null)}
-                />
-            )}
-            {open === 'rename' && (
-                <RenameDialog
-                    machine={machine}
-                    onOpenChange={shut}
                 />
             )}
             {settings && (
