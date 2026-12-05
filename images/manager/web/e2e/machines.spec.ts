@@ -1,0 +1,117 @@
+import {expect, test, type Page} from '@playwright/test'
+
+import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
+
+// The seeded network (seeded.py): group a, server a1, relays r1 and r2, canary c1.
+async function seeded(page: Page, run: (service: Service) => Promise<void>) {
+    const service = new Service(true)
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        await run(service)
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+}
+
+/** A machine's settings into the draft, as its Settings dialog sends them. */
+async function settle(page: Page, service: Service, name: string, settings: Record<string, unknown>) {
+    const r = await page.request.patch(`${service.url}/api/machines/${name}`, {
+        data: {settings},
+        headers: {Origin: service.url},
+    })
+    expect(r.ok()).toBe(true)
+}
+
+async function addLike(page: Page, service: Service, name: string, kind: string) {
+    await page.goto(`${service.url}/machines/${name}`)
+    await page.getByRole('button', {name: 'Actions'}).click()
+    await page.getByRole('menuitem', {name: new RegExp(`^Add a ${kind} like ${name}…`)}).click()
+    return page.getByRole('dialog', {name: `Add a ${kind} like ${name}`})
+}
+
+test('Add a server like it opens Add machine with its kind, group and release, under the next free name', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        await settle(page, service, 'a1', {
+            kind: 'server',
+            group: 'a',
+            release: '0.27.0',
+            provider: 'host-a',
+            address_since: '2026-11-01',
+        })
+        const dialog = await addLike(page, service, 'a1', 'server')
+        await expect(dialog).toContainText('From a1: its group and release. Fill in its provider and address date')
+        await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('a2')
+        await expect(dialog.getByLabel('Kind', {exact: true})).toHaveValue('server')
+        await expect(dialog.getByLabel('Server group')).toHaveValue('a')
+        await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('0.27.0')
+        // The operator's record per machine, never copied.
+        await expect(dialog.getByRole('textbox', {name: 'Provider'})).toHaveValue('')
+        await expect(dialog.getByLabel('Address since')).toHaveValue('')
+        await dialog.getByRole('button', {name: 'Add machine'}).click()
+        await expect(page.getByText('a2 added to the draft', {exact: true})).toBeVisible()
+        await expect(page).toHaveURL(/\/machines\/a2$/)
+        const a2 = await (await page.request.get(`${service.url}/api/machines/a2`)).json()
+        expect(a2.settings).toEqual({
+            kind: 'server',
+            group: 'a',
+            release: '0.27.0',
+            provider: null,
+            address_since: null,
+        })
+    })
+})
+
+test('Add a relay like it copies its groups, links, spare, standby and release, never its paths off', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        await settle(page, service, 'r1', {
+            kind: 'relay',
+            groups: ['a'],
+            tunnel_group: ['a'],
+            server_link: 'reality',
+            spare: true,
+            standby: true,
+            release: 'hold',
+            provider: 'host-r',
+            off: ['xhttp'],
+            split: true,
+        })
+        const dialog = await addLike(page, service, 'r1', 'relay')
+        await expect(dialog).toContainText(
+            'From r1: its groups, tunnel groups, server link, spare and standby, and release. Fill in',
+        )
+        // r2 is taken.
+        await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('r3')
+        await expect(dialog.getByLabel('Kind', {exact: true})).toHaveValue('relay')
+        for (const ticks of ['Groups it carries', 'Tunnel groups', 'Standby'])
+            await expect(dialog.getByRole('group', {name: ticks}).getByRole('checkbox', {name: 'a'})).toBeChecked()
+        await expect(dialog.getByRole('switch', {name: 'Spare'})).toBeChecked()
+        await expect(dialog.getByLabel('How it reaches the servers')).toHaveValue('reality')
+        await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('hold')
+        await expect(dialog.getByRole('switch', {name: 'Hello split'})).not.toBeChecked()
+        await expect(dialog.getByRole('textbox', {name: 'Paths off'})).toHaveValue('')
+        await expect(dialog.getByRole('textbox', {name: 'Provider'})).toHaveValue('')
+        await dialog.getByRole('button', {name: 'Add machine'}).click()
+        await expect(page.getByText('r3 added to the draft', {exact: true})).toBeVisible()
+        await expect(page).toHaveURL(/\/machines\/r3$/)
+        const r3 = await (await page.request.get(`${service.url}/api/machines/r3`)).json()
+        expect(r3.settings).toMatchObject({
+            groups: ['a'],
+            tunnel_group: ['a'],
+            server_link: 'reality',
+            spare: true,
+            standby: true,
+            release: 'hold',
+            provider: null,
+            off: [],
+            split: false,
+        })
+    })
+})

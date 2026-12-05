@@ -139,14 +139,21 @@ async def make_authority(body: NewAuthority, request: Request) -> views.Authorit
     return views.authority(await edit(request, change))
 
 
-def machine_views(request: Request) -> list[views.MachineView]:
-    """Every machine, with its staged release's rollback safety and its update ticket."""
-    return views.machines(network_of(request), request.app.state.releases.known, request.app.state.tickets.updates())
+def machine_views(request: Request, shares: views.Shares | None = None) -> list[views.MachineView]:
+    """Every machine, with its staged release's rollback safety and its update
+    ticket; and its share through (views.through), given shares."""
+    return views.machines(network_of(request), request.app.state.releases.known, request.app.state.tickets.updates(),
+                          shares)
 
 
 @router.get("/machines")
-def list_machines(request: Request) -> list[views.MachineView]:
-    return machine_views(request)
+async def list_machines(request: Request) -> list[views.MachineView]:
+    """Every machine, a server's, relay's and canary's share through over the
+    last day and by the hour: one read of the history, as /api/cdns."""
+    end = int(time.time())
+    got = await request.app.state.vault.history.series(views.through_name(former(network_of(request))),
+                                                       end - DAY, end, HOUR)
+    return machine_views(request, views.through(got, end - DAY, end))
 
 
 @router.get("/machines/{name}")

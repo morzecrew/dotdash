@@ -1,15 +1,4 @@
 /* The CDN pages' own rules over kit.css (cd-*): imported by src/app/styles.css into the kit's layer. */
-.cd-through {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-}
-.cd-through .k-spark {
-    width: 72px;
-    height: 24px;
-    flex: none;
-}
 .cd-kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }

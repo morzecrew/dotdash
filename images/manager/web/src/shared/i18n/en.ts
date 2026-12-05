@@ -375,6 +375,15 @@ export const en = {
     machine: {
         add: 'Add machine',
         addDescription: 'To the draft, to install with its ticket.',
+        addLike: (kind: string, name: string) => `Add a ${kind} like ${name}`,
+        addLikeDesc: (kind: string) =>
+            kind === 'server'
+                ? 'its group and release, ready: a second server backs the group up once published'
+                : 'its groups, server link, spare, standby and release, ready',
+        likeCopied: (kind: string, name: string, release: boolean) =>
+            kind === 'server'
+                ? `From ${name}: its group${release ? ' and release' : ''}. Fill in its provider and address date here, its domain and upstreams in its install ticket.`
+                : `From ${name}: its groups, tunnel groups, server link, spare and standby${release ? ', and release' : ''}. Fill in its provider and address date here, its domain in its install ticket.`,
         added: (name: string) => `${name} added to the draft`,
         takeOver: 'Take over',
         takeOverDescription:
@@ -1508,6 +1517,12 @@ export const en = {
             health: 'Health',
             release: 'Release',
             seen: 'Last seen',
+            through: 'Through · 24 h',
+            throughTips: {
+                target: 'Servers and relays: the canaries’ readings of its paths that got through.',
+                canary: 'Canaries: its own readings, of every target, that got through. A dip on all of them is its own network.',
+                client: 'Clients: —, nothing reads them.',
+            },
         },
         healthWords: {
             notJoined: 'not joined',

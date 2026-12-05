@@ -3,6 +3,7 @@ import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
 import {ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
+import {pct} from '@/features/cdns/model'
 import {networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Card} from '@/shared/ui/Card'
@@ -13,6 +14,7 @@ import {PageHeader} from '@/shared/ui/PageHeader'
 import {MultiPicker} from '@/shared/ui/Picker'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint} from '@/shared/ui/Tip'
 
 import {machinesQuery, type Machine} from './api'
@@ -51,9 +53,11 @@ type Column = {
     id: string
     label: string
     cell: (r: Row) => ReactNode
-    /** What the column sorts by. */
-    sort: (r: Row) => string | number
+    /** What the column sorts by: null, a "—", last either way. */
+    sort: (r: Row) => string | number | null
     left?: boolean
+    /** What its header means, in a dotted tooltip. */
+    tip?: ReactNode
 }
 
 const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3}
@@ -133,6 +137,40 @@ const SEEN: Column = {
     cell: ({machine: m}) => (m.seen_at ? <span className='k-dim'>{agoText(m.seen_at)}</span> : muted),
 }
 
+/**
+ * Through over the last day, each row its own kind's: a server's or relay's canaries' readings of it, a canary's own of
+ * every target; a client's "—". Its trend coloured by the row's health. The tip explains the kinds the tab shows.
+ */
+const through = (kind: Kind): Column => {
+    const tips = c.throughTips
+    const lines =
+        kind === 'all' ? [tips.target, tips.canary, tips.client] : [kind === 'canary' ? tips.canary : tips.target]
+    return {
+        id: 'through',
+        label: c.through,
+        tip: (
+            <span className='flex flex-col gap-1'>
+                {lines.map((l) => (
+                    <span key={l}>{l}</span>
+                ))}
+            </span>
+        ),
+        sort: ({machine: m}) => m.through ?? null,
+        cell: ({machine: m}) => {
+            const share = pct(m.through)
+            if (share == null) return muted
+            const tone = healthOf(m).tone
+            return (
+                <ThroughFigure
+                    share={share}
+                    trend={m.trend?.map((v) => pct(v))}
+                    tone={tone === 'bad' || tone === 'warn' ? tone : undefined}
+                />
+            )
+        },
+    }
+}
+
 const code = (value?: string | null) => (value ? <Code value={value} /> : muted)
 
 /** The columns a kind filter puts in Kind's place: its own. */
@@ -171,18 +209,20 @@ const BY_KIND: Record<Kind, Column[]> = {
 
 type Sort = {id: string; desc: boolean} | null
 
-const compare = (k: (r: Row) => string | number) => (a: Row, b: Row) => {
+const compare = (k: Column['sort']) => (a: Row, b: Row) => {
     const x = k(a)
     const y = k(b)
     return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
 }
 
-/** By the column picked, then name; else by kind, then name. */
-function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
+/** By the column picked, "—" last either way, then name; else by kind, then name. */
+export function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
     const key = sort && columns.find((col) => col.id === sort.id)?.sort
     const byName = compare(NAME.sort)
     if (!key || !sort) return [...rows].sort((a, b) => compare(KIND.sort)(a, b) || byName(a, b))
-    return [...rows].sort((a, b) => (sort.desc ? compare(key)(b, a) : compare(key)(a, b)) || byName(a, b))
+    const none = (r: Row) => Number(key(r) == null)
+    const by = compare(key)
+    return [...rows].sort((a, b) => none(a) - none(b) || (sort.desc ? by(b, a) : by(a, b)) || byName(a, b))
 }
 
 export function MachinesPage() {
@@ -263,7 +303,7 @@ function MachinesList({rows}: {rows: Row[]}) {
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
     const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
-    const columns = [NAME, ...BY_KIND[kind], HEALTH, release(setUpdating), SEEN]
+    const columns = [NAME, ...BY_KIND[kind], HEALTH, through(kind), release(setUpdating), SEEN]
     const q = search.q?.toLowerCase()
     const inState = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
     const shown = sorted(
@@ -325,24 +365,34 @@ function MachinesList({rows}: {rows: Row[]}) {
                     <table className='mp-table mp-table--top'>
                         <thead>
                             <tr>
-                                {columns.map((col) => (
-                                    <th
-                                        key={col.id}
-                                        scope='col'
-                                        className={col.left ? 'is-left' : undefined}
-                                        aria-sort={
-                                            sort?.id === col.id ? (sort.desc ? 'descending' : 'ascending') : undefined
-                                        }
-                                    >
+                                {columns.map((col) => {
+                                    const button = (
                                         <button
                                             type='button'
-                                            title={t.sortBy(col.label)}
+                                            title={col.tip ? undefined : t.sortBy(col.label)}
+                                            className={col.tip ? 'k-tip' : undefined}
                                             onClick={() => toggle(col.id)}
                                         >
                                             {col.label}
                                         </button>
-                                    </th>
-                                ))}
+                                    )
+                                    return (
+                                        <th
+                                            key={col.id}
+                                            scope='col'
+                                            className={col.left ? 'is-left' : undefined}
+                                            aria-sort={
+                                                sort?.id === col.id
+                                                    ? sort.desc
+                                                        ? 'descending'
+                                                        : 'ascending'
+                                                    : undefined
+                                            }
+                                        >
+                                            {col.tip ? <Hint content={col.tip}>{button}</Hint> : button}
+                                        </th>
+                                    )
+                                })}
                                 <th
                                     scope='col'
                                     aria-label={t.open}

@@ -901,6 +901,18 @@
 .k-spark--bad {
     --k-line: var(--mz-danger);
 }
+/* A share through in a list's cell: its sparkline, then the figure */
+.k-through {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+.k-through .k-spark {
+    width: 72px;
+    height: 24px;
+    flex: none;
+}
 
 /* ---------- 13 · MetricCard ---------- */
 .k-metrics {

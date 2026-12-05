@@ -514,6 +514,17 @@ relay from devices' links.
       them has facts.
 4. **Apply**, then **Publish**.
 
+A second machine like one you have starts from it: **Add a server like …**
+and **Add a relay like …**, in a server's or relay's **Actions**, open Add
+machine under the next free name (`a1` makes `a2`, `edge` makes `edge-2`).
+A server keeps its kind, its group and its own release: a group shares keys,
+relay seed and exit, so a second server there is the group's fault
+tolerance, which Publish wires in. A relay keeps its groups, tunnel groups,
+server link, spare, standby and release. Neither copies its provider and
+address date, your record per machine, its credential, its CDNs or its
+pools; its domain and upstreams, which the manager never keeps, go in its
+install ticket again. The dialog's first line says what came from it.
+
 The script installs what the machine lacks (`scripts/bootstrap.sh`, on a fresh
 Debian or Ubuntu), runs its `init` with the values it needs, points it at the
 manager and applies. On a machine installed already it leaves the
@@ -878,6 +889,14 @@ one canary read them: where two or more watch the machine, pick which under
 latencies. A machine no canary watches has no path charts: add it to a
 canary's watches. A server works too with `direct=false`, which keeps its
 address out of devices' links, not the canary out.
+
+**Machines** shows each one's **Through · 24 h** on every tab: a server's or
+relay's share of its canaries' readings of its paths that got through, as a
+CDN's on CDNs; a canary's of its own readings of every target, so a dip on
+all of them points at its own network rather than at them; a client's is —,
+as nothing reads it. Beside it, its trend by the hour, in the colour of its
+health. It sorts, the lowest first, — last either way. One read of the
+history makes it for the whole list, as for CDNs.
 
 - **How long**: every round for 7 days, then each hour's count, mean,
   median, p90 and max for 90 days. Older is dropped. The median and p90 are
