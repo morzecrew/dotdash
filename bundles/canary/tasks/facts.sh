@@ -44,11 +44,16 @@
 # the probe's last round, so a canary whose own network is down is not read
 # as its targets blocked; null when control_url is none.
 #
-# latency_ms gives each path that is up the time its probe_url fetch took, a
-# new connection's worth: this network's leg, the target's, and on to the
-# site. direct_ms is the fetch of control_url's first site that answered,
-# without dotdash, this network's leg alone, null when none answered or
-# control_url is none. To 10 ms (/proc/uptime).
+# latency_ms gives each path that is up one round trip through it: the
+# probe_url GET sent again on the connection the first left open, this
+# network's leg, the target's and on to the site, with no handshake, what a
+# device that keeps its connections waits; left out for a path whose
+# connection did not hold. first_ms is that first fetch, on a new
+# connection, its handshakes and all: the one less the other is what
+# setting a connection up costs. Both to the millisecond. direct_ms is the
+# fetch of control_url's first site that answered, without dotdash, on a new
+# connection, this network's leg alone, null when none answered or
+# control_url is none, to 10 ms (/proc/uptime).
 #
 # hysteria2_pin is the pin Hysteria2 is checked with (the line's hy2=), or
 # none: by it the authority knows this release takes one.
@@ -71,21 +76,22 @@ control_at=0 internet=null direct=null
 objs=''
 while read -r i key server address port pbk pin checks; do
 	[ -n "$key" ] || continue
-	line='' measured_at=0 burst=null paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' cdn_why='' reality_split=null tcp=''
+	line='' measured_at=0 burst=null paths='' stalled='' stalled_up='' latency='' first='' udp='' ipv6='' cdn='' cdn_why='' reality_split=null tcp=''
 	# shellcheck source=/dev/null # probe.sh's
 	[ ! -f "/probe/$key" ] || . "/probe/$key"
 	# shellcheck source=/dev/null
 	[ ! -f "/probe/$key.heavy" ] || . "/probe/$key.heavy"
 	at=$measured_at
 	if [ "$line" != "$i $key $server $address $port $pbk $pin $checks" ] || [ $((now - measured_at)) -gt "$fresh" ]; then
-		at=null burst=null paths='' stalled='' stalled_up='' latency='' udp='' ipv6='' cdn='' cdn_why='' reality_split=null
+		at=null burst=null paths='' stalled='' stalled_up='' latency='' first='' udp='' ipv6='' cdn='' cdn_why='' reality_split=null
 	fi
 	case $paths in
 	*'"reality": true'*)
 		if [ "$burst" = true ]; then
 			paths=$(printf '%s' "$paths" | sed 's/"reality": true/"reality": false/')
-			# Its time goes too.
+			# Its times go too.
 			latency=$(printf '%s' "$latency" | sed 's/"reality": [0-9]*\(, \)\{0,1\}//; s/, $//')
+			first=$(printf '%s' "$first" | sed 's/"reality": [0-9]*\(, \)\{0,1\}//; s/, $//')
 		fi
 		;;
 	*) burst=null ;;
@@ -101,9 +107,9 @@ while read -r i key server address port pbk pin checks; do
 			else blocked_by='"tls"'; fi ;;
 		esac ;;
 	esac
-	objs="${objs:+$objs, }$(printf '"%s": {"server": %s, "address": %s, "public_key": %s, "measured_at": %s, "paths": {%s}, "cdn": {%s}, "cdn_why": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "hysteria2_pin": %s}' \
+	objs="${objs:+$objs, }$(printf '"%s": {"server": %s, "address": %s, "public_key": %s, "measured_at": %s, "paths": {%s}, "cdn": {%s}, "cdn_why": {%s}, "reality_split": %s, "burst": %s, "blocked_by": %s, "udp": {%s}, "ipv6": {%s}, "stalled": {%s}, "stalled_up": [%s], "latency_ms": {%s}, "first_ms": {%s}, "hysteria2_pin": %s}' \
 		"$key" "$(str "$server")" "$(str "$address")" "$(str "$pbk")" "$at" "$paths" "$cdn" "$cdn_why" "$reality_split" "$burst" "$blocked_by" "$udp" "$ipv6" \
-		"$stalled" "$stalled_up" "$latency" "$(str "$pin")")"
+		"$stalled" "$stalled_up" "$latency" "$first" "$(str "$pin")")"
 done <<EOF
 $lines
 EOF

@@ -9,6 +9,7 @@ import type {Machine} from '@/features/machines/api'
 import {verdict} from '@/features/machines/health'
 import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
+import {Tip} from '@/shared/ui/Tip'
 
 const t = en.overview
 
@@ -170,7 +171,11 @@ export function GroupChain({group, machines}: {group: Group; machines: Machine[]
                 <span className='ov-chain__mid ov-chain__server k-dim'>{t.noServer}</span>
             )}
             <Leg
-                label={delays.length > 0 && `${low === high ? low : `${low}–${high}`} ms`}
+                label={
+                    delays.length > 0 && (
+                        <Tip content={en.kit.upstreamDelay}>{`${low === high ? low : `${low}–${high}`} ms`}</Tip>
+                    )
+                }
                 className='ov-chain__mid ov-chain__up'
             />
             <div className='k-chain__node ov-chain__mid ov-chain__exit'>

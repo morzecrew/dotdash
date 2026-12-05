@@ -30,7 +30,8 @@ jq -e --arg pin "${pin}" ". as \$f | (.targets | keys) == [\"rig@s1\", \"rig@s2\
   and ([.targets[] | .server == \"www.gstatic.com\" and (.address | length > 0) and (.public_key | length > 0)
     and .measured_at <= \$f.checked_at
     and .reality_split == true and .blocked_by == null and .burst == false and .ipv6 == {} and .cdn == {}
-    and .stalled == {} and .stalled_up == [] and ((.latency_ms | keys) == (.paths | keys)) and (.latency_ms | all(. > 0))]
+    and .stalled == {} and .stalled_up == [] and ((.latency_ms | keys) == (.paths | keys)) and (.latency_ms | all(. >= 0))
+    and ((.first_ms | keys) == (.paths | keys)) and (.first_ms | all(. >= 0))]
     | all)
   and .targets[\"rig@s1\"].paths == $(each true) and .targets[\"rig@s1\"].udp == $(each true)
   and .targets[\"rig@s1\"].hysteria2_pin == \$pin
@@ -63,7 +64,7 @@ got=$(fresh "${since}")
 since=$(date +%s)
 sudo morzer config unset freeze_url >/dev/null || die "could not unset freeze_url"
 jq -e ".internet == true and .targets[\"rig@s1\"].paths == $(each false) and .targets[\"rig@s2\"].paths == {reality: false}
-  and ([.targets[] | .blocked_by == \"freeze\" and .latency_ms == {} and (.stalled | length > 0 and all(. > 0 and . < 65536))] | all)
+  and ([.targets[] | .blocked_by == \"freeze\" and .latency_ms == {} and .first_ms == {} and (.stalled | length > 0 and all(. > 0 and . < 65536))] | all)
   and (.targets[\"rig@s1\"].stalled | keys) == [\"hysteria2\", \"mkcp\", \"reality\"]" \
   <<<"${got}" >/dev/null || die "facts with freeze_url stopping after 20 KB: ${got}"
 echo "25-facts.sh: freeze_url stopped after 20 KB: every transport reads down, $(jq -c '.targets | map_values(.stalled)' <<<"${got}")"

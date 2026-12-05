@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A canary's `latency_ms` is one round trip through each path: the probe's GET again on the connection it kept open, what a device that keeps its connections waits. It was the fetch on a new connection, about three times that, so charts drop from this release.
+
+- A canary's facts carry `first_ms`, that fetch on a new connection with its handshakes, shown in the tip of each paths-matrix latency.
+
+- An upstream's delay says in its tip, on the Groups card, a server's page and Topology, that it is a new HTTPS request through the line, about two round trips.
+
 - Every relay serves a site of its own under its domain, which it now requires, as a server does: Caddy, subscriptions through the relay, XHTTP, CDNs and the door come with any relay. Its facts always carry its CDN path, and `entry_host` left at `none` takes the domain.
 
 - A relay's `hysteria2` and `http-origin` profiles combine with any other, and no longer need `own-site`.

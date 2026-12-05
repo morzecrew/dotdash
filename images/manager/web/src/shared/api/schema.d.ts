@@ -2894,6 +2894,13 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * First Ms
+             * @default {}
+             */
+            first_ms?: {
+                [key: string]: number;
+            };
+            /**
              * Cdn
              * @default {}
              */

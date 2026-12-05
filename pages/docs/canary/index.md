@@ -159,11 +159,18 @@ them answered:
 sudo morzer config set control_url=https://www.example.net/,https://www.example.org/
 ```
 
-`facts` also times things, to 10 ms. `latency_ms` gives each transport that
-gets through the time its `probe_url` fetch took on a new connection:
-this network's leg, the target's, and on to the site. `direct_ms` is the
-fetch of the first `control_url` site that answered, without dotdash, this
-network's leg alone: the one less the other is what dotdash adds.
+`facts` also times things. `latency_ms` gives each transport that gets
+through one round trip: the `probe_url` GET sent a second time on the
+connection the first one left open. That covers this network's leg, the
+target's and on to the site, with no handshake, which is what a device that
+keeps its connections open waits for. `first_ms` is the first fetch, on a new
+connection, with every handshake on the way. Expect roughly three round trips:
+the tunnel, the site's TLS, then the request. The one less the other is what
+setting a connection up costs. Both are to the millisecond. A transport whose
+connection did not stay open has no `latency_ms` that round. `direct_ms` is the
+fetch of the first `control_url` site that answered, without dotdash, on a new
+connection: this network's leg alone, to 10 ms. Set it beside `first_ms`, not
+`latency_ms`.
 
 When REALITY fails, `facts` says what stops it, from the canary's own network,
 as `blocked_by`:

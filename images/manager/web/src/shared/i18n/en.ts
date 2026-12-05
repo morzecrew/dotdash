@@ -66,6 +66,10 @@ export const en = {
         trendAfter: 'a trend after 3',
         readings: (n: number) => `${n.toLocaleString('en')} readings`,
         slow: (ms: number, over: number) => `${ms} ms · slow, over ${over} ms`,
+        // A canary's latency is a round trip on a connection kept open; its first fetch set the connection up.
+        first: (ms: number) => `A round trip on a kept connection · the first request, on a new one, took ${ms} ms`,
+        // An upstream's delay is the server's balancer probe: a new connection each time.
+        upstreamDelay: 'A new HTTPS request through the line, its TLS handshake included: about two round trips',
         /** An ⓘ's name: "About subscription URLs", "About IPv6 on the relays". */
         about: (label: string) =>
             `About ${/^.[A-Z]/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)}`,
