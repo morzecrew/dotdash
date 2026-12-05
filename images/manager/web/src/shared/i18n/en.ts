@@ -1808,7 +1808,7 @@ export const en = {
             inTime: (span: string) => `in ${span}`,
             updateTo: (version: string) => `Update to ${version}…`,
             newest: 'Newest',
-            safe: (at: string) => `marked safe to roll back: its timer installs it at ${at} UTC`,
+            safe: 'marked safe to roll back',
             leftForYou: 'left for you: not marked safe to roll back',
             byItself: 'By itself',
             nightly: (at: string) => `installs nightly at ${at} UTC, what may roll back`,

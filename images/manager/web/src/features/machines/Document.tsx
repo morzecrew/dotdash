@@ -203,9 +203,7 @@ function ReleaseCard({machine: m, offer, onUpdate}: {machine: Machine; offer: Of
                                 <>
                                     {offer.version}{' '}
                                     {offer.rollbackSafe != null && (
-                                        <span className='k-muted'>
-                                            · {offer.rollbackSafe ? c.safe(timer ?? '') : c.leftForYou}
-                                        </span>
+                                        <span className='k-muted'>· {offer.rollbackSafe ? c.safe : c.leftForYou}</span>
                                     )}
                                 </>
                             ),
