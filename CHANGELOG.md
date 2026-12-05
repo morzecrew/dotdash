@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A machine's facts read while it was writing them no longer say "not signed by the key the roster lists": the manager reads them again a moment later. A morzer refusal reads as its message, not as its JSON.
+
 - Apply's rollout counts its "sent … ago" and each machine's time on by itself while it rolls out, and its spinner turns.
 
 - Apply's unchanged machines unfold below their line, which stays where it was.

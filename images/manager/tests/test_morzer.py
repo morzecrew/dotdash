@@ -212,6 +212,35 @@ def test_a_row_a_newer_morzer_wrote_and_a_refusal_for_it_say_update_the_manager(
     assert mz.facts(mz.machines[0]) == (None, f"no facts read: {OLDER}")
 
 
+def test_a_facts_pair_read_mid_write_is_read_again_and_an_error_shows_its_message(monkeypatch):
+    """state facts reads the ciphertext and its signature in two requests, so a
+    pair the machine writes between them reads as signed by no key: read again,
+    once. Whatever still fails says morzer's message and hint, not its JSON."""
+    import dotdash_manager.adapters.morzer as module
+    monkeypatch.setattr(module, "TORN_WAIT", 0)
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
+    torn = {"ok": False, "error": {"message": "the facts beside the row of dotdash-canary inst_C1 are not signed by "
+                                              "the key the roster lists for it", "hint": "only the machine's key vouches"}}
+    calls = []
+
+    def run(*args, stdin=None):
+        calls.append(args)
+        if len(calls) == 1:
+            return subprocess.CompletedProcess(args, 2, json.dumps(torn), "")
+        return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"facts": json.dumps(RELAY)}}), "")
+    mz.run = run
+    c1 = mz.machines[0]
+    assert mz.facts(c1)[0] is not None and len(calls) == 2
+    mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 2, json.dumps(torn), "")
+    assert mz.facts(c1) == (None, "no facts read: the facts beside the row of dotdash-canary inst_C1 are "
+                                              "not signed by the key the roster lists for it (only the machine's key vouches)")
+    other = {"ok": False, "error": {"message": "no facts are published beside the row of dotdash-canary inst_C1"}}
+    calls.clear()
+    mz.run = lambda *args, stdin=None: (calls.append(args), subprocess.CompletedProcess(args, 2, json.dumps(other), ""))[1]
+    assert mz.facts(c1) == (None, "no facts read: no facts are published beside the row of dotdash-canary inst_C1")
+    assert len(calls) == 1, "only a torn pair is read again"
+
+
 def test_gather_reads_facts_side_by_side_and_keeps_who_answered():
     machines = "".join(f'[[relay]]\nname = "r{i}"\nid = "inst_{i}"\nkey = "RW{i}"\n' for i in range(6))
     mz = adapter(machines + '[[relay]]\nname = "new"\n')
