@@ -19,6 +19,7 @@ from ..core import cdns as cdn_rules
 from ..core import status
 from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
+from ..core.latency import Breakdown, split
 from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
 from .aggregate import Aggregate
 from .releases import Channel, ReleaseInfo
@@ -841,9 +842,12 @@ class HistoryView(BaseModel):
     # 1 while its own fleet row is fresh; a relay's devices/<group>, the
     # devices on its list for it; connected, a server's or relay's devices
     # at an address; traffic, the bytes they moved, a step's total its mean
-    # times n (observe.points). On a canary's page, its own readings
-    # by target: path/<target>@<group>/<path>, its /ms, and
-    # cdn/<target>@<group>/<name>. Steps with no points are left out.
+    # times n (observe.points); first/<path>, a canary's first fetch on a
+    # new connection, and hop, its connect to the machine (0.29 and later).
+    # On a canary's page, its own readings by target:
+    # path/<target>@<group>/<path>, its /ms, first/<target>@<group>/<path>,
+    # hop/<target>@<group> and cdn/<target>@<group>/<name>. Steps with no
+    # points are left out.
     series: dict[str, list[HistoryPoint]]
 
 
@@ -873,16 +877,98 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
             if by == machine:
                 # A canary's own readings, each by the target it read.
                 return {"path": f"path/{target}/{x}", "ms": f"path/{target}/{x}/ms",
-                        "cdn": f"cdn/{target}/{x}"}.get(what)
+                        "first": f"first/{target}/{x}", "hop": f"hop/{target}", "cdn": f"cdn/{target}/{x}"}.get(what)
             if m != machine or canary not in (None, by):
                 return None
-            return {"path": f"path/{x}", "ms": f"path/{x}/ms", "cdn": f"cdn/{x}"}.get(what)
+            return {"path": f"path/{x}", "ms": f"path/{x}/ms", "first": f"first/{x}", "hop": "hop",
+                    "cdn": f"cdn/{x}"}.get(what)
         m, _, rest = rest.partition("/")
         if now(m, m) != machine:
             return None
         if kind in ("relay", "devices"):
             return f"{'leg' if kind == 'relay' else kind}/{rest}" if group in (None, rest.partition("/")[0]) else None
         return {"upstream": f"upstream/{rest}", "row": rest, "connected": "connected", "traffic": "traffic"}.get(kind)
+    return name
+
+
+class LatencyView(Breakdown):
+    """Where the time goes on one path a canary read through one target
+    (core.latency): the canary, the target and its group, the path, the
+    relay on the way; the releases of the canary and of the server that
+    carried it; when the canary read it and the relay and the server last
+    reported; since when the line that carried it is down, while it is."""
+    canary: str
+    target: str
+    group: str
+    path: str
+    relay: str | None = None
+    canary_release: str | None = None
+    server_release: str | None = None
+    read_at: int | None = None
+    leg_at: int | None = None
+    upstream_at: int | None = None
+    down_since: int | None = None
+    # Each figure's last day, one value a step from start, the step's
+    # median, None where nothing was read: latency, first, hop (measured, or
+    # derived step by step as the hop is), leg and upstream.
+    start: int = 0
+    step: int = 0
+    series: dict[str, list[float | None]] = {}
+
+
+def latency(net: Aggregate, canary: str, key: str, path: str) -> tuple[LatencyView, str | None, list[str]] | None:
+    """canary's last reading of path through key (<machine>@<group>) split,
+    the host the relay names the carrying server by, and the upstreams tags
+    whose delays made its upstream; None unless it read a latency there."""
+    from .apply import at_least
+
+    r = net.draft.roster if net.draft.roster.find(canary) else net.live.roster
+    o = net.observed
+    facts = {n: k.facts for n, k in o.facts.items()}
+    got = next((x for c, k, x in readings(r, {canary: facts.get(canary) or {}}) if c == canary and k == key), None)
+    name, _, group = key.partition("@")
+    m = r.find(name)
+    if got is None or type(_typed(got.get("latency_ms"), int).get(path)) is not int:
+        return None
+    if not isinstance(m, (Relay, Server)):
+        return None
+    version = lambda n: (o.rows.get(n) or {}).get("version")  # noqa: E731
+    at = lambda n: (k := o.facts.get(n)) and k.at  # noqa: E731
+    servers = {s.name: (facts.get(s.name) or {}, at_least(version(s.name), (0, 29)))
+               for s in (r.servers_of(group) if isinstance(m, Relay) else [m])}
+    relay = _typed((facts.get(name) or {}).get("groups"), dict).get(group, {}) if isinstance(m, Relay) else None
+    b = split(got, path, servers, relay)
+    f = servers[b.server][0] if b.server else {}
+    tags = [b.line] if b.line else [t for t in _typed(f.get("upstreams"), dict) if t.startswith("upstream-")]
+    view = LatencyView(**b.model_dump(), canary=canary, target=name, group=group, path=path,
+                       relay=name if relay is not None else None, canary_release=version(canary),
+                       server_release=b.server and version(b.server), read_at=got.get("checked_at"),
+                       leg_at=at(name) if relay is not None else None, upstream_at=b.server and at(b.server))
+    return view, f.get("domain") if relay is not None else None, tags
+
+
+def latency_name(v: LatencyView, host: str | None, tags: list[str],
+                 former: dict[str, str] | None = None) -> Callable[[str], str | None]:
+    """A history key's series in LatencyView: the canary's latency, first
+    and hop for its target and path, the relay's leg to host, the server's
+    delay of each of tags, and line, the carrying line 1 up or 0 down; by the
+    names the machines have now (former, Observed.former)."""
+    key, now = f"{v.target}@{v.group}", (former or {}).get
+    want = {f"canary/{key}/{v.canary}/ms/{v.path}": "latency", f"canary/{key}/{v.canary}/first/{v.path}": "first",
+            f"canary/{key}/{v.canary}/hop": "hop", **{f"upstream/{v.server}/{t}/ms": "upstream" for t in tags}}
+    if v.relay and host:
+        want[f"relay/{v.relay}/{v.group}/{host}/ms"] = "leg"
+    if v.line:
+        want[f"upstream/{v.server}/{v.line}"] = "line"
+
+    def name(k: str) -> str | None:
+        kind, *parts = k.split("/")
+        if kind == "canary" and len(parts) > 1:
+            m, _, g = parts[0].partition("@")
+            parts[:2] = [f"{now(m, m)}@{g}", now(parts[1], parts[1])]
+        elif parts:
+            parts[0] = now(parts[0], parts[0])
+        return want.get("/".join([kind, *parts]))
     return name
 
 

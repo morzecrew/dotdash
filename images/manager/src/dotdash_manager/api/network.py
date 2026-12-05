@@ -187,6 +187,49 @@ async def get_history(
     return got.model_copy(update={"renames": views.renames(net.observed.former, net.observed.former_at).get(machine, [])})
 
 
+@router.get("/machines/{name}/latency")
+async def machine_latency(
+        name: str, request: Request,
+        target: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}@[a-z][a-z0-9]{0,15}$")],
+        path: Annotated[str, Query(pattern=r"^[a-z0-9-]{1,32}$")]) -> views.LatencyView:
+    """Where the time goes on one path canary name read through target
+    (<machine>@<group>), split by the legs it crossed (core.latency), with
+    each figure's last day by the hour, on the same steps."""
+    net = network_of(request)
+    got = views.latency(net, name, target, path)
+    if got is None:
+        raise exc.not_found(f"{name} read no latency through {target} on {path}", code="manager.no_reading")
+    v, host, tags = got
+    named = views.latency_name(v, host, tags, former(net))
+    h = await history(request, named, DAY, HOUR)
+    steps = -(-(h.end - h.start) // h.step)
+
+    def along(points: list[views.HistoryPoint]) -> list[float | None]:
+        out: list[float | None] = [None] * steps
+        for p in points:
+            if 0 <= (i := (p.at - h.start) // h.step) < steps:
+                out[i] = round(p.p50, 1)
+        return out
+
+    series = {n: along(ps) for n, ps in h.series.items() if n != "line"}
+    rt, up = series.get("latency"), series.get("upstream")
+    leg = series.get("leg") if v.leg and v.leg.how == "measured" else [0.0] * steps
+    if "hop" not in series and v.hop and v.hop.how == "derived" and rt and up and leg:
+        # Step by step as the hop now is: what the leg, where measured, and the line leave of the round trip.
+        series["hop"] = [None if None in xs else max(0.0, round(xs[0] - xs[1] - xs[2], 1)) for xs in zip(rt, leg, up)]
+    since = None
+    if "line_down" in v.why and v.line:
+        # The first minute of the run of minutes, up to now, the line read down in.
+        end = int(time.time())
+        got = await request.app.state.vault.history.series(lambda k: "line" if named(k) == "line" else None,
+                                                           end - DAY, end, 60)
+        for b in reversed(got.get("line", [])):
+            if b.mean > 0:
+                break
+            since = b.at
+    return v.model_copy(update={"start": h.start, "step": h.step, "series": series, "down_since": since})
+
+
 def former(net: Aggregate) -> dict[str, str]:
     """Observed.former, but the names a machine has now."""
     # ponytail: a former name another machine took since (any but the first, its folder's, which stays taken)

@@ -1,11 +1,13 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
 import {ArrowRight, Cloud, Eye, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
-import type {ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
 import {lastReading, pct} from '@/features/cdns/model'
 import {agoParts, CERT_WARN} from '@/features/machines/health'
+import {LatencyDialog} from '@/features/machines/Latency'
+import {slowest, type At} from '@/features/machines/latency'
 import type {Schemas} from '@/shared/api/client'
 import {cdnNamer, entryTags, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
@@ -57,7 +59,8 @@ type Props = {
 export function Inspector({node, topology, machines, drawn, group, onGroup, onSelect, onClose}: Props) {
     const name = nameOf(node)
     const Icon = ICON[node.kind]
-    const view = describe({node, topology, machines, drawn, group, onGroup, onSelect})
+    const [at, setAt] = useState<At | null>(null)
+    const view = describe({node, topology, machines, drawn, group, onGroup, onSelect, onBreak: setAt})
     return (
         <aside
             className='tp-insp'
@@ -144,17 +147,25 @@ export function Inspector({node, topology, machines, drawn, group, onGroup, onSe
                 ))}
             </div>
             {view.foot && <footer className='tp-insp__foot'>{view.foot}</footer>}
+            {at && (
+                <LatencyDialog
+                    key={`${at.canary}/${at.target}/${at.path}`}
+                    at={at}
+                    onClose={() => setAt(null)}
+                />
+            )}
         </aside>
     )
 }
 
-/** A row of a section: a node in the graph selects it; one not drawn is plain. */
+/** A row of a section: a node in the graph selects it; one not drawn is plain. With an action, the action beside it. */
 function NodeRow({
     id,
     icon: Icon,
     title,
     meta,
     end,
+    action,
     drawn,
     onSelect,
 }: {
@@ -163,9 +174,38 @@ function NodeRow({
     title: ReactNode
     meta?: ReactNode
     end?: ReactNode
+    action?: ReactNode
     drawn: Set<string>
     onSelect: (id: string) => void
 }) {
+    if (action) {
+        const main = (
+            <>
+                <span className='k-row__title'>{title}</span>
+                {meta && <span className='k-row__meta'>{meta}</span>}
+            </>
+        )
+        return (
+            <div className='k-row li-insp-row'>
+                <span className='k-row__lead'>
+                    <Icon className='k-icon' />
+                </span>
+                {drawn.has(id) ? (
+                    <button
+                        type='button'
+                        className='li-insp-row__main'
+                        onClick={() => onSelect(id)}
+                    >
+                        {main}
+                    </button>
+                ) : (
+                    <span className='li-insp-row__main'>{main}</span>
+                )}
+                {end != null && <span className='k-row__end'>{end}</span>}
+                {action}
+            </div>
+        )
+    }
     const inner = (
         <>
             <span className='k-row__lead'>
@@ -262,7 +302,7 @@ const watchedBy = (names: string[]): Section | false =>
         ),
     }
 
-type Ctx = Omit<Props, 'onClose'>
+type Ctx = Omit<Props, 'onClose'> & {onBreak: (at: At) => void}
 
 /** What the inspector says of each kind of node, from what the page loads: the topology and the fleet's rows. */
 function describe(ctx: Ctx): View {
@@ -707,6 +747,7 @@ function describe(ctx: Ctx): View {
                                     .filter(([, ok]) => !ok)
                                     .map(([p]) => p)
                                 const bad = [...failing, ...(r.blocked_by ? [r.blocked_by] : [])]
+                                const path = slowest(r)
                                 return row({
                                     id: `${isRelay ? 'relay' : 'server'}:${target}`,
                                     icon: isRelay ? RadioTower : Server,
@@ -726,6 +767,17 @@ function describe(ctx: Ctx): View {
                                             {bad.join(' · ')}
                                         </StatusText>
                                     ) : undefined,
+                                    action: path && (
+                                        <Button
+                                            variant='ghost'
+                                            size='sm'
+                                            className='li-break'
+                                            aria-label={en.machines.latency.breakDownOf(key.replace('@', ' · '))}
+                                            onClick={() => ctx.onBreak({canary: node.name, target: key, path})}
+                                        >
+                                            {en.machines.latency.breakDown}
+                                        </Button>
+                                    ),
                                 })
                             })}
                         </div>

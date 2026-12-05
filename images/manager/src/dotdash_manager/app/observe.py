@@ -140,8 +140,10 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
     """What a round adds to the history, by key:
 
     - canary/<target>/<canary>/path/<path>: 1 through, 0 not; .../ms/<path>,
-      its latency; .../cdn/<name>, 1 or 0: once per reading (its checked_at
-      new since the last round), of a canary whose own network was up;
+      its latency; .../first/<path>, its first fetch, on a new connection;
+      .../hop, the canary's connect to the target; .../cdn/<name>, 1 or 0:
+      once per reading (its checked_at new since the last round), of a
+      canary whose own network was up;
     - upstream/<server>/<tag>: 1 up, 0 down, and .../ms, its delay; and
       relay/<relay>/<group>/<host>: its leg to that server (or relay, with
       via) 1 live, 0 not, and .../ms, its time: while its facts were read
@@ -160,9 +162,13 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
         if r.get("internet") is False or (last and last.facts.get("checked_at") == r.get("checked_at")):
             continue
         at = f"canary/{key}/{c}"
-        paths, ms, cdn = (r.get(k) if isinstance(r.get(k), dict) else {} for k in ("paths", "latency_ms", "cdn"))
+        paths, ms, first, cdn = (r.get(k) if isinstance(r.get(k), dict) else {}
+                                 for k in ("paths", "latency_ms", "first_ms", "cdn"))
         out |= {f"{at}/path/{p}": int(v) for p, v in paths.items() if type(v) is bool}
         out |= {f"{at}/ms/{p}": v for p, v in ms.items() if type(v) is int and v >= 0}
+        out |= {f"{at}/first/{p}": v for p, v in first.items() if type(v) is int and v >= 0}
+        if type(r.get("hop_ms")) is int and r["hop_ms"] >= 0:
+            out[f"{at}/hop"] = r["hop_ms"]
         out |= {f"{at}/cdn/{h}": int(v) for h, v in cdn.items() if type(v) is bool}
     for m in net.machines():
         if not m.joined:

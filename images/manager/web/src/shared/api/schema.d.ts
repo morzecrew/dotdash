@@ -514,6 +514,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machines/{name}/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Machine Latency
+         * @description Where the time goes on one path canary name read through target
+         *     (<machine>@<group>), split by the legs it crossed (core.latency), with
+         *     each figure's last day by the hour, on the same steps.
+         */
+        get: operations["machine_latency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/history/fleet": {
         parameters: {
             query?: never;
@@ -2325,6 +2347,97 @@ export interface components {
              */
             generate?: boolean;
         };
+        /**
+         * LatencyView
+         * @description Where the time goes on one path a canary read through one target
+         *     (core.latency): the canary, the target and its group, the path, the
+         *     relay on the way; the releases of the canary and of the server that
+         *     carried it; when the canary read it and the relay and the server last
+         *     reported; since when the line that carried it is down, while it is.
+         */
+        LatencyView: {
+            /** Latency */
+            latency: number;
+            /** First */
+            first?: number | null;
+            /** Direct */
+            direct?: number | null;
+            /** Setup */
+            setup?: number | null;
+            /** Server */
+            server?: string | null;
+            /** Carried */
+            carried?: ("reported" | "only" | "assumed") | null;
+            /** Line */
+            line?: string | null;
+            /**
+             * Line Sure
+             * @default true
+             */
+            line_sure?: boolean;
+            /** Line Range */
+            line_range?: [
+                number,
+                number
+            ] | null;
+            /**
+             * Https
+             * @default false
+             */
+            https?: boolean;
+            hop?: components["schemas"]["Part"] | null;
+            leg?: components["schemas"]["Part"] | null;
+            upstream?: components["schemas"]["Part"] | null;
+            /**
+             * Why
+             * @default []
+             */
+            why?: ("no_server" | "server_old" | "no_line" | "line_down" | "canary_old")[];
+            /**
+             * Stands
+             * @default []
+             */
+            stands?: ("setup" | "upstream" | "entry" | "leg")[];
+            /** Canary */
+            canary: string;
+            /** Target */
+            target: string;
+            /** Group */
+            group: string;
+            /** Path */
+            path: string;
+            /** Relay */
+            relay?: string | null;
+            /** Canary Release */
+            canary_release?: string | null;
+            /** Server Release */
+            server_release?: string | null;
+            /** Read At */
+            read_at?: number | null;
+            /** Leg At */
+            leg_at?: number | null;
+            /** Upstream At */
+            upstream_at?: number | null;
+            /** Down Since */
+            down_since?: number | null;
+            /**
+             * Start
+             * @default 0
+             */
+            start?: number;
+            /**
+             * Step
+             * @default 0
+             */
+            step?: number;
+            /**
+             * Series
+             * @default {}
+             */
+            series?: {
+                [key: string]: (number | null)[];
+            };
+        };
         /** Link */
         Link: {
             /** Url */
@@ -2779,6 +2892,22 @@ export interface components {
             ok: boolean;
             /** Said */
             said: string;
+        };
+        /** Part */
+        Part: {
+            /** Ms */
+            ms: number;
+            /**
+             * How
+             * @default measured
+             * @enum {string}
+             */
+            how?: "measured" | "derived";
+            /**
+             * Below
+             * @default false
+             */
+            below?: boolean;
         };
         /**
          * PasskeyInfo
@@ -4508,6 +4637,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    machine_latency: {
+        parameters: {
+            query: {
+                target: string;
+                path: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatencyView"];
                 };
             };
             /** @description Validation Error */

@@ -10,10 +10,14 @@ through; gw at r2's door, which c1 finds stalled; and an unnamed one in front
 of a1, which no canary watches. r1 reports a host no CDN holds. r2 runs
 0.28, whose SNI names and door's edge addresses the manager sets.
 
-Usage: seeded.py <data> <port> <web> [cdns]
+With latency, every machine on 0.29: c1 reads xhttp through r1 in 168 ms, 412
+on a new connection, reality blocked; r1's leg to a1 is 22 ms, a1's line 96.
+
+Usage: seeded.py <data> <port> <web> [cdns|latency]
 """
 
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
@@ -47,6 +51,7 @@ hosts = [{host = "s.edge.example.net"}]
 
 data, port, web = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
 cdns = sys.argv[4:] == ["cdns"]
+latency = sys.argv[4:] == ["latency"]
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 if cdns:
     roster = SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS
@@ -67,6 +72,13 @@ if cdns:
     read["c1"]["targets"]["r2@a"] = {"server": "www.example.net", "address": "203.0.113.2", "paths": {"reality": True},
                                        "cdn": {"gw7.gateway.example.org": False},
                                        "cdn_why": {"gw7.gateway.example.org": "stalled"}}
+if latency:
+    read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
+    read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
+                                    "ms": {"a1.example.net": 22}}}}
+    read["c1"] |= {"checked_at": int(time.time()), "direct_ms": 41}
+    read["c1"]["targets"]["r1@a"] |= {"paths": {"xhttp": True, "reality": False}, "latency_ms": {"xhttp": 168},
+                                      "first_ms": {"xhttp": 412}}
 
 app = create_app(data, port, web)
 vault, setup = app.state.vault, app.state.vault.setup
@@ -80,6 +92,8 @@ vault.setup = seeded
 app.state.observer.morzer = Fake(read)
 if cdns:
     app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
+if latency:
+    app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
 # Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
 app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
                                                          unattended=True)

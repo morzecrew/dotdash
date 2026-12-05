@@ -1,7 +1,7 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
 import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
-import type {ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
@@ -20,6 +20,8 @@ import {Tip} from '@/shared/ui/Tip'
 import type {Machine, Reading} from './api'
 import {agoText} from './health'
 import {byPath} from './history'
+import {LatencyDialog} from './Latency'
+import type {At} from './latency'
 import {and} from './MachinePage'
 
 const t = en.machines
@@ -833,6 +835,7 @@ function PathMatrix({
     /** A few rows alone: each named by its canary and group, no canary rows. */
     flat?: boolean
 }) {
+    const [at, setAt] = useState<At | null>(null)
     const paths = pathsOf(lines.map((l) => l.reading))
     const cols = extras ? EXTRAS.filter((e) => lines.some((l) => has(l.reading, e))) : []
     const own = m.kind === 'canary'
@@ -855,47 +858,57 @@ function PathMatrix({
                     own={own}
                     flat={flat}
                     solo={solo ? (all.find((a) => a.name === l.canary) ?? null) : undefined}
+                    onOpen={setAt}
                 />
             ))
     return (
-        <table className={cn('k-matrix mp-matrix', bare && 'mt-0')}>
-            <thead>
-                <tr>
-                    <th scope='col'>{own ? x.target : solo ? x.canary : x.canaryGroup}</th>
-                    {paths.map((p) => (
-                        <th
-                            key={p}
-                            scope='col'
-                        >
-                            {p}
-                        </th>
-                    ))}
-                    {cols.map((c, i) => (
-                        <th
-                            key={c}
-                            scope='col'
-                            className={i === 0 ? 'mp-sep' : undefined}
-                        >
-                            {x.extras[c]}
-                        </th>
-                    ))}
-                </tr>
-            </thead>
-            <tbody>
-                {own || compact || flat || solo
-                    ? canaries.flatMap((c) => rows(c))
-                    : canaries.map((c) => (
-                          <CanaryRows
-                              key={c}
-                              canary={all.find((a) => a.name === c)}
-                              name={c}
-                              span={span}
-                          >
-                              {rows(c)}
-                          </CanaryRows>
-                      ))}
-            </tbody>
-        </table>
+        <>
+            <table className={cn('k-matrix mp-matrix', bare && 'mt-0')}>
+                <thead>
+                    <tr>
+                        <th scope='col'>{own ? x.target : solo ? x.canary : x.canaryGroup}</th>
+                        {paths.map((p) => (
+                            <th
+                                key={p}
+                                scope='col'
+                            >
+                                {p}
+                            </th>
+                        ))}
+                        {cols.map((c, i) => (
+                            <th
+                                key={c}
+                                scope='col'
+                                className={i === 0 ? 'mp-sep' : undefined}
+                            >
+                                {x.extras[c]}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {own || compact || flat || solo
+                        ? canaries.flatMap((c) => rows(c))
+                        : canaries.map((c) => (
+                              <CanaryRows
+                                  key={c}
+                                  canary={all.find((a) => a.name === c)}
+                                  name={c}
+                                  span={span}
+                              >
+                                  {rows(c)}
+                              </CanaryRows>
+                          ))}
+                </tbody>
+            </table>
+            {at && (
+                <LatencyDialog
+                    key={`${at.canary}/${at.target}/${at.path}`}
+                    at={at}
+                    onClose={() => setAt(null)}
+                />
+            )}
+        </>
     )
 }
 
@@ -953,6 +966,7 @@ function MatrixRow({
     own,
     flat,
     solo,
+    onOpen,
 }: {
     line: Line
     paths: string[]
@@ -964,6 +978,8 @@ function MatrixRow({
     flat?: boolean
     /** One row per canary: the row is the canary's, named by it, its facts beside it (null: no such canary here). */
     solo?: Machine | null
+    /** A latency's cell opens where its time goes. */
+    onOpen: (at: At) => void
 }) {
     const [name = target, group = ''] = target.split('@')
     const of = own ? all.find((a) => a.name === name) : m
@@ -1078,6 +1094,8 @@ function MatrixRow({
                         first={c.first}
                         canary={canary}
                         target={target}
+                        onOpen={() => onOpen({canary, target, path: p})}
+                        label={en.machines.latency.cell(target.replace('@', ' · '), p, Math.round(c.ms))}
                     />
                 )
             })}

@@ -1740,6 +1740,151 @@ export const en = {
             unwatched: (name: string) => `No canary watches ${name}`,
             unwatchedText: 'Add it to a canary’s Watches: its paths show here from its next reading.',
         },
+        /** Where the time goes: one canary's reading of one path, split by the legs it crossed. */
+        latency: {
+            title: 'Where the time goes',
+            open: 'Select for where the time goes',
+            cell: (target: string, path: string, ms: number) => `${target}, ${path}, ${ms} ms: where the time goes`,
+            breakDown: 'Break down',
+            breakDownOf: (target: string) => `Break down ${target}: where the time goes`,
+            path: 'Path',
+            read: (when: string) => `read ${when}`,
+            readTip: (canary: string, when: string, leg: string | null, up: string | null) =>
+                `${canary} read the path ${when}${leg ? `; ${leg}` : ''}${up ? `${leg ? ',' : ';'} ${up}` : ''}.`,
+            legAt: (relay: string, when: string) => `${relay} reported its leg ${when}`,
+            upAt: (server: string, when: string) => `${server} its upstream line ${when}`,
+            kinds: {canary: 'canary', relay: 'relay', server: 'server'} as Record<string, string>,
+            withRelease: (kind: string, release: string) => `${kind} · ${release}`,
+            site: 'site',
+            siteFig: 'what it fetches',
+            before: 'a release before 0.29',
+            ms: (ms: number) => `${ms} ms`,
+            about: (ms: number) => `about ${ms} ms`,
+            toServer: (server: string, ms: number) => `to ${server}, about ${ms}`,
+            lineMs: (ms: number, line: string) => `${ms} ms · ${line}`,
+            anyLine: (ms: number) => `about ${ms} ms · any line`,
+            httpsMs: (ms: number) => `${ms} ms HTTPS`,
+            lineDown: (line: string) => `${line} down`,
+            notSplit: 'not split',
+            notReported: 'not reported',
+            roundTrip: 'Round trip',
+            newConnection: 'New connection',
+            setup: 'setup',
+            siteTls: 'site TLS',
+            request: 'request',
+            direct: 'direct',
+            slowLine: 'slow line',
+            notMeasured: 'not measured',
+            aboutNumber: (ms: number) => `about ${ms}`,
+            rtAria: (ms: number, parts: string) => `Round trip ${ms} ms: ${parts}`,
+            rtWhole: (ms: number) => `Round trip ${ms} ms, not split`,
+            newAria: (ms: number, setup: number, rt: number) =>
+                `New connection ${ms} ms: setup about ${setup}, the site’s TLS ${rt}, the request ${rt}`,
+            segNames: {hop: 'to the entry', leg: 'relay leg', up: 'upstream line', rest: 'the rest'},
+            day: 'Round trip · 24 h',
+            own: (canary: string) => `${canary}’s own history`,
+            toEntry: 'To the entry',
+            toNamed: (server: string) => `To ${server}`,
+            leg: 'Relay leg',
+            upstream: 'Upstream line',
+            aboutWord: 'about',
+            https: 'HTTPS',
+            stands: 'What stands out',
+            note: 'Read only · each figure is its machine’s last report',
+            openMachine: (name: string) => `Open ${name}`,
+            blocked: (path: string) => `${path} is blocked on this path`,
+            frozen: (path: string) => `${path} froze on this path`,
+            noRoundTrip: (path: string) => `${path} got through, with no round trip to split`,
+            noRoundTripText: 'Its kept connection did not hold at this reading.',
+            tips: {
+                roundTrip: (canary: string, via: string) =>
+                    `Measured by ${canary}: a second request on the connection it keeps open, through ${via} to the site and back. One round trip, end to end.`,
+                newConnection: (canary: string) =>
+                    `Measured by ${canary}: its first request, on a new connection. The tunnel’s setup, the site’s TLS and the request: about three round trips.`,
+                direct: (canary: string) =>
+                    `Measured by ${canary}: the site fetched straight, no tunnel, on a new connection. What a new connection costs without the tunnel.`,
+                slowOwn: (canary: string, target: string) =>
+                    `${canary}’s slow line for ${target}, set in the canary’s Settings. A round trip past it reads amber.`,
+                slowDefault: (canary: string) =>
+                    `The slow line in Settings › General: ${canary} sets none of its own here. A round trip past it reads amber.`,
+                hopDerived: (ms: number, rt: number, leg: number | null, up: number, canary: string, entry: string) =>
+                    `About ${ms} ms, derived: round trip ${rt}${leg != null ? ` − relay leg ${leg}` : ''} − upstream line ${up}. ${canary} to ${entry} and back: what a device near ${canary} pays to reach the entry.`,
+                hopMeasured: (canary: string, entry: string) =>
+                    `Measured by ${canary}: its TCP connect to ${entry}’s address, the fastest of three. ${canary} to ${entry} and back: what a device near ${canary} pays to reach the entry.`,
+                hopBelow: (rt: number, leg: number | null, up: number) =>
+                    `About 0: ${leg != null ? `the relay leg (${leg}) and the upstream line (${up}) add up to` : `the upstream line (${up}) is`} more than the round trip (${rt}). They were read at different times, minutes apart. Shown as 0 until the next readings agree.`,
+                hopToServer: (ms: number, rt: number, up: number, relay: string, server: string, canary: string) =>
+                    `About ${ms} ms, derived: round trip ${rt} − upstream line ${up}. ${relay} hasn’t reported its leg to ${server}, so this is ${canary} to ${server}, through ${relay}.`,
+                apart: (n: number, min: number) =>
+                    `From ${n === 2 ? 'two' : 'three'} machines’ last reports, up to ${min} min apart.`,
+                legMeasured: (relay: string, server: string) =>
+                    `Measured by ${relay}: its time to ${server}, which it reports for each server. The same figure as on its line in Topology.`,
+                legDerived: (ms: number, rt: number, hop: number, up: number, relay: string, server: string) =>
+                    `About ${ms} ms, derived: round trip ${rt} − to the entry ${hop} − upstream line ${up}. ${relay} hasn’t reported its leg to ${server}.`,
+                carriedReported: (relay: string, server: string) => `${relay} reports it picks ${server} now.`,
+                carriedAssumed: (relay: string, server: string) =>
+                    `Assumed: ${server}, ${relay}’s fastest live leg; ${relay} doesn’t report which server it picks.`,
+                upMeasured: (server: string, line: string) =>
+                    `Measured by ${server}’s gate: a probe through ${line} to the site on a new connection, plain HTTP, about one round trip.`,
+                upHttps: (server: string) =>
+                    `Measured by ${server}’s gate over HTTPS, as before 0.29: about two round trips.`,
+                lineAssumed: (line: string, server: string) =>
+                    `Assumed: ${line}, as failover, the default, takes the first line while it answers; ${server}’s facts don’t say its mode.`,
+                lineBalance: (server: string, lo: number, hi: number) =>
+                    `${server} balances its lines, any of them per connection: this is their mean, from ${lo} to ${hi} ms.`,
+                setup: (ms: number, first: number, rt: number) =>
+                    `About ${ms} ms, derived: new connection ${first} − 2 × round trip ${rt}, since the site’s TLS and the request take a round trip each. What the tunnel’s own handshakes cost.`,
+                siteTls:
+                    'Taken as one round trip: the site’s TLS handshake runs through the tunnel just as the request does.',
+                rest: (ms: number) =>
+                    `The rest, about ${ms} ms: what the machines on the way add beyond each leg’s own time.`,
+                notMeasured: (canary: string, release: string) =>
+                    `${canary} runs ${release}: it times a new connection from 0.29.`,
+                why: {
+                    no_server: (relay: string, group: string) =>
+                        `${relay} reports no leg into ${group}: which server carried it isn’t known.`,
+                    server_old: (server: string) =>
+                        `${server} times its upstream delay over HTTPS until 0.29, about two round trips: it can’t be taken from a one-round-trip latency.`,
+                    no_line: (server: string) => `${server} has reported no upstream delay.`,
+                    line_down: (line: string) => `${line} has no delay: it is down.`,
+                    canary_old: (canary: string, release: string) =>
+                        `${canary} runs ${release}: its figure is a new connection’s, about three round trips, until 0.29.`,
+                },
+            },
+            out: {
+                slow: (what: string) => `Slow: ${what}.`,
+                slowNone: 'no one part is most of it',
+                slowPast: 'past the slow line',
+                slowUpstream: 'most of it is the upstream line',
+                slowEntry: (to: string) => `most of it is the way to ${to}`,
+                slowLeg: 'most of it is the relay leg',
+                upstream: (up: number, rt: number) => `The upstream line is most of it: ${up} of ${rt} ms.`,
+                upstreamMore: (line: string | null) =>
+                    `That is ${line ? `${line}’s` : 'the lines’'} own delay to the site; nothing to fix on our side.`,
+                entry: (to: string, hop: string, rt: number) => `Most of it is the way to ${to}: ${hop} of ${rt} ms.`,
+                entryRelay: (canary: string) => `${canary} is far from it; devices near ${canary} pay the same.`,
+                entryServer: (canary: string, server: string) =>
+                    `${canary} is far from ${server}; devices near it would gain from a relay closer to them.`,
+                leg: (leg: number, rt: number) => `The relay leg is most of it: ${leg} of ${rt} ms.`,
+                legMore: (relay: string, server: string) => `${relay} and ${server} are far apart.`,
+                setupRelay: 'New connections cost 3+ round trips: the relay may not keep its connection to the server.',
+                setupServer: (server: string) =>
+                    `New connections cost 3+ round trips: ${server} may be slow to set them up.`,
+                serverOld: (server: string, release: string) =>
+                    `Not split yet: ${server} runs ${release}, so its upstream delay is timed over HTTPS, about two round trips.`,
+                serverOldMore: (server: string) =>
+                    `From 0.29 it is plain HTTP, one round trip: update ${server} and the split appears.`,
+                canaryOld: (canary: string, release: string) => `${canary} runs ${release}.`,
+                canaryOldMore:
+                    'It times new connections from 0.29, and a round trip apart from them: until then its figure is a new connection’s, not split.',
+                lineDown: (line: string, since: string | null) =>
+                    `${line} has no delay: ${since ? `down since ${since}` : 'it is down'}.`,
+                lineDownMore: 'The round trip is split once it answers again.',
+                noLine: (server: string) => `Not split: ${server} reports no upstream delay yet.`,
+                noServer: (group: string) => `Not split: which of ${group}’s servers carried it isn’t known.`,
+                noServerMore: (relay: string) => `${relay} reports no leg into the group.`,
+            },
+        },
         history: {
             range: 'Range',
             spans: {day: '24 h', week: '7 d', month: '30 d'},
