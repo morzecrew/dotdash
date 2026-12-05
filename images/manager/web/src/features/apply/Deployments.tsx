@@ -26,6 +26,7 @@ import {Button} from '@/shared/ui/Button'
 import {SectionHeader} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {Hint, Tip} from '@/shared/ui/Tip'
+import {useNow} from '@/shared/useNow'
 
 import {deploymentsQuery, type Deployment} from './api'
 import {LINGER, rollout, type Row, type Step} from './rollout'
@@ -61,6 +62,8 @@ export function Rollout() {
         refetchInterval: (query) => (busy(query.state.data?.[0]) ? 10_000 : 60_000),
     }).data?.[0]
     const machines = useQuery({...machinesQuery, refetchInterval: busy(latest) ? 10_000 : 60_000}).data ?? []
+    // Re-renders each second while it rolls out, so "sent 12 seconds ago" and each row's time count on.
+    useNow(busy(latest))
     if (!latest) return null
     const r = rollout(latest, machines, now())
     if (!r.active) return null
@@ -78,7 +81,7 @@ export function Rollout() {
         >
             <div className={cn('k-card__head', waiting ? 'k-step--wait' : r.refused > 0 && 'k-step--bad')}>
                 <span className='k-step__icon'>
-                    <Icon className='k-icon' />
+                    <Icon className={cn('k-icon', waiting > 0 && 'k-icon--spin')} />
                 </span>
                 <h2
                     id={id}

@@ -455,6 +455,15 @@ function Changes({machines, blocked}: {machines: MachineChanges[]; blocked: bool
             if (!next.delete(name)) next.add(name)
             return next
         })
+    const card = (m: MachineChanges) => (
+        <MachineCard
+            key={m.name}
+            machine={m}
+            group={groupOf(m.name)}
+            open={open.has(m.name)}
+            onToggle={() => toggle(m.name)}
+        />
+    )
     return (
         <section>
             <SectionHeader
@@ -474,17 +483,7 @@ function Changes({machines, blocked}: {machines: MachineChanges[]; blocked: bool
             {machines.length === 0 ? (
                 <p className='k-hint'>{t.none}</p>
             ) : (
-                <div className='k-mcards'>
-                    {[...shown, ...(unchanged ? quiet : [])].map((m) => (
-                        <MachineCard
-                            key={m.name}
-                            machine={m}
-                            group={groupOf(m.name)}
-                            open={open.has(m.name)}
-                            onToggle={() => toggle(m.name)}
-                        />
-                    ))}
-                </div>
+                shown.length > 0 && <div className='k-mcards'>{shown.map(card)}</div>
             )}
             {quiet.length > 0 && (
                 <p className='k-after'>
@@ -508,6 +507,8 @@ function Changes({machines, blocked}: {machines: MachineChanges[]; blocked: bool
                     </button>
                 </p>
             )}
+            {/* Below its line, which stays where it was: unfolding never moves it. */}
+            {unchanged && quiet.length > 0 && <div className='k-mcards'>{quiet.map(card)}</div>}
         </section>
     )
 }

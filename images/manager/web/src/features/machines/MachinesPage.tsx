@@ -401,7 +401,7 @@ const release = (onUpdate: (r: Row) => void): Column => ({
         if (u && (u.state === 'pending' || u.state === 'running'))
             return (
                 <span className='k-status k-status--info'>
-                    <LoaderCircle className='k-icon k-icon--sm mp-spin' />
+                    <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
                     {t.updating(u.version)}
                 </span>
             )

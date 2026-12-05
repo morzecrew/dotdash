@@ -435,8 +435,9 @@ function sectionsOf(
             readings: readingsIn(current, name),
         }
     }
+    // Devices on its lists move only when the roster does, so they make no trend: what a device-traffic profile
+    // reads (who connected, what they moved) does.
     const devices = [
-        ...idsOf(current, 'devices').map((g) => counted(`devices/${g}`, 'devices', t.devicesIn(g), t.devicesFoot)),
         counted('connected', 'connected', t.connected, t.connectedFoot),
         counted('traffic', 'traffic', t.traffic, t.trafficFoot),
     ].filter((c): c is Item => !!c)
@@ -447,9 +448,16 @@ function sectionsOf(
         items: [...latency('path'), ...cdns],
         empty: m.watched_by?.length ? t.none : t.unwatched,
     }
-    const tail: Section[] = devices.length
-        ? [{key: 'devices', title: t.groups.devices, meta: t.metas.devices, items: devices}]
-        : []
+    // Its facts carry traffic once the profile is on: until a reading counts, nothing kept yet; without it, how to.
+    const tail: Section[] = [
+        {
+            key: 'devices',
+            title: t.groups.devices,
+            meta: t.metas.devices,
+            items: devices,
+            empty: m.traffic ? t.none : t.noTraffic,
+        },
+    ]
     const upstreams: Section = {
         key: 'upstream',
         title: t.groups.upstream,

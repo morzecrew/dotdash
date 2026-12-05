@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A server's or relay's History no longer charts its devices on each list, a count that moves only when the roster does. Its Devices cards are who connected and what they moved, read by the `device-traffic` profile, and say how to turn it on where it's off.
+
 - The CDNs page has the Machines page's toolbar: Needs you keeps the CDNs down, off, under their line, or not checked for a reason you can fix, and a filter finds one by its name or any of its hosts. A CDN's name no longer carries a tooltip.
 
 - A CDN's page is laid out as a machine's: its tiles, then Overview with its hosts and readings, and History with a card per host that opens the chart of every host over 24 h, 7 d or 30 d. Its warnings join the line under its name, and the large chart at its foot is gone.
@@ -22,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Topology's canvas fills the window below its toolbar whatever the graph's size, the graph fitted and centred in it, where a small graph got a short canvas.
 
 ### Fixed
+
+- Apply's rollout counts its "sent … ago" and each machine's time on by itself while it rolls out, and its spinner turns.
+
+- Apply's unchanged machines unfold below their line, which stays where it was.
 
 - Apply's rollout keeps each machine's time on one line, so its rows line up, a waiting one's included.
 

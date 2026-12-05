@@ -506,6 +506,3 @@ tr:hover .mp-release .k-btn--link,
 .k-tl.is-waiting .k-tl__text {
     color: var(--k-text-disabled);
 }
-.mp-spin {
-    animation: k-spin 0.8s linear infinite;
-}
