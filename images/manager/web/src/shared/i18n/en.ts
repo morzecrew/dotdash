@@ -349,10 +349,13 @@ export const en = {
         syncTunnelHint: 'the bucket sees its servers’ exits, not this address',
         standby: 'Standby',
         standbyHint: 'Last in devices’ links, used once every other fails: in the groups ticked.',
-        off: 'Paths off',
-        offHint: 'Its own off= in relay_flags: reality, xhttp, mkcp or hy2. A CDN goes off by its Pause, on its page.',
-        cdnOnly: 'Devices reach it through its CDNs alone',
-        cdnOnlyHint: 'its own address leaves devices’ links while a CDN is in front of it',
+        devicePaths: 'Paths devices get',
+        devicePathsHint:
+            'Its own paths in devices’ links: one unticked leaves them (off= in the servers’ relay_flags). A CDN goes off by its Pause, on its page.',
+        devicePathsCdn: 'CDN links only is on: devices get none of these while a CDN is in front of it.',
+        cdnOnly: 'CDN links only',
+        cdnOnlyHint:
+            'devices get its CDN links alone, its own address in none, while a CDN is in front of it; its paths come back if none is',
         split: 'Hello split',
         ipv6: 'IPv6',
         ipv6Network: 'The network’s',
