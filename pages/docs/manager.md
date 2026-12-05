@@ -514,6 +514,17 @@ relay from devices' links.
       them has facts.
 4. **Apply**, then **Publish**.
 
+A second machine like one you have starts from it: **Add a server like …**
+and **Add a relay like …**, in a server's or relay's **Actions**, open Add
+machine under the next free name (`a1` makes `a2`, `edge` makes `edge-2`).
+A server keeps its kind, its group and its own release: a group shares keys,
+relay seed and exit, so a second server there is the group's fault
+tolerance, which Publish wires in. A relay keeps its groups, tunnel groups,
+server link, spare, standby and release. Neither copies its provider and
+address date, your record per machine, its credential, its CDNs or its
+pools; its domain and upstreams, which the manager never keeps, go in its
+install ticket again. The dialog's first line says what came from it.
+
 The script installs what the machine lacks (`scripts/bootstrap.sh`, on a fresh
 Debian or Ubuntu), runs its `init` with the values it needs, points it at the
 manager and applies. On a machine installed already it leaves the

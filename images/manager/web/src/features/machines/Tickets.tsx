@@ -25,6 +25,7 @@ import {
     CircleArrowUp,
     CircleX,
     Copy,
+    CopyPlus,
     Download,
     ExternalLink,
     FilePenLine,
@@ -66,7 +67,7 @@ import {
     type TicketRequest,
 } from './api'
 import {pollsEvery} from './health'
-import {SettingsDialog, useRemove} from './MachineEdit'
+import {AddMachineDialog, SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 import {nameRelease, releaseNotes, ticketWhy, TIMER, within, type Offer} from './release'
 
@@ -488,7 +489,7 @@ export function Command({text}: {text: string}) {
 export const SYNC_NOW = 'sudo morzer sync now'
 export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
-type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove'
+type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove' | 'like'
 
 /** Whether a key press is the page's own: not typed into a field, nor under a dialog or a menu. */
 const pageKey = (e: KeyboardEvent) =>
@@ -567,6 +568,15 @@ export function MachineActions({
                     >
                         {m.editSettings}…
                     </MenuItem>
+                    {(machine.kind === 'server' || machine.kind === 'relay') && (
+                        <MenuItem
+                            icon={CopyPlus}
+                            desc={m.addLikeDesc(machine.kind)}
+                            onSelect={() => setOpen('like')}
+                        >
+                            {m.addLike(f.kinds[machine.kind]?.toLowerCase() ?? machine.kind, machine.name)}…
+                        </MenuItem>
+                    )}
                     {joined && (
                         <>
                             <MenuSeparator />
@@ -666,6 +676,12 @@ export function MachineActions({
                 <UpdateDialog
                     machine={machine}
                     offer={offer}
+                    onClose={() => setOpen(null)}
+                />
+            )}
+            {open === 'like' && (
+                <AddMachineDialog
+                    like={machine}
                     onClose={() => setOpen(null)}
                 />
             )}

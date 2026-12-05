@@ -32,7 +32,16 @@ import {SecretField} from '@/shared/ui/SecretField'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
-import {blank, changedParts, MachineForm, type Choices, type Kind, type Part} from './MachineForm'
+import {
+    blank,
+    changedParts,
+    likeSettings,
+    MachineForm,
+    nextName,
+    type Choices,
+    type Kind,
+    type Part,
+} from './MachineForm'
 
 const m = en.machine
 const f = en.forms
@@ -58,40 +67,56 @@ export async function machinesChanged(queryClient: ReturnType<typeof useQueryCli
 
 const KINDS: Kind[] = ['server', 'relay', 'canary']
 
-/** A new machine for the draft, by kind, then its page, where its install ticket is. */
-export function AddMachineDialog() {
+/**
+ * A new machine for the draft, by kind, then its page, where its install ticket is. like: a server or relay to start
+ * from (likeSettings), under the next free name, open from the start, mounted while open; its line says what came from
+ * it and what to fill in.
+ */
+export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () => void}) {
     const id = useId()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const [settings, setSettings] = useState<Settings>(blank('server'))
+    const names = (useQuery(machinesQuery).data ?? []).map((x) => x.name)
+    const [open, setOpen] = useState(!!like)
+    const [name, setName] = useState(() => (like ? nextName(like.name, names) : ''))
+    const [settings, setSettings] = useState<Settings>(() => (like ? likeSettings(like) : blank('server')))
     const [credentials, setCredentials] = useState('')
     const choices = useChoices()
     const queryClient = useQueryClient()
     const navigate = useNavigate()
+    const shut = (o: boolean) => {
+        setOpen(o)
+        if (!o) onClose?.()
+    }
     const add = useMutation({
         mutationFn: () => addMachine(name.trim(), settings, credentials || undefined),
         onSuccess: async (made) => {
             await machinesChanged(queryClient)
             toast({title: m.added(made.name), tone: 'success'})
-            setOpen(false)
+            shut(false)
             await navigate({to: '/machines/$name', params: {name: made.name}})
         },
     })
+    const kind = like && (f.kinds[like.kind] ?? like.kind).toLowerCase()
     return (
         <Dialog
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={shut}
         >
-            <DialogTrigger asChild>
-                <KitButton variant='primary'>
-                    <Plus className='k-icon' />
-                    {m.add}
-                </KitButton>
-            </DialogTrigger>
+            {!like && (
+                <DialogTrigger asChild>
+                    <KitButton variant='primary'>
+                        <Plus className='k-icon' />
+                        {m.add}
+                    </KitButton>
+                </DialogTrigger>
+            )}
             <DialogContent size='lg'>
                 <DialogHeader>
-                    <DialogTitle>{m.add}</DialogTitle>
-                    <DialogDescription>{m.addDescription}</DialogDescription>
+                    <DialogTitle>{like ? m.addLike(kind ?? '', like.name) : m.add}</DialogTitle>
+                    <DialogDescription>
+                        {like
+                            ? m.likeCopied(like.kind, like.name, 'release' in like.settings && !!like.settings.release)
+                            : m.addDescription}
+                    </DialogDescription>
                 </DialogHeader>
                 <form
                     className='flex flex-col gap-4'

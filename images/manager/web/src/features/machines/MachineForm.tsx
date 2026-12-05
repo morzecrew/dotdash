@@ -4,7 +4,7 @@ import {useId, useState, type ReactNode} from 'react'
 import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 
-import type {Settings} from './api'
+import type {Machine, Settings} from './api'
 
 const f = en.forms
 
@@ -16,6 +16,31 @@ export type Kind = 'server' | 'relay' | 'canary'
 /** A new machine's settings: its kind's defaults, as the service has them; a canary watching what is given. */
 export const blank = (kind: Kind, watches?: string): Settings =>
     kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches: watches ? [watches] : []}
+
+/**
+ * A new machine's settings like x's, a server's or relay's: a server's kind, group (`a`, the roster's only one, where
+ * it names none) and its own release; a relay's groups, tunnel groups, server link, spare, standby and release. Never
+ * its provider or address date, the operator's record per machine; nor what Add takes nowhere (a relay's cdn_only,
+ * which its CDNs, not copied, would decide; pools).
+ */
+export function likeSettings(x: Machine): Settings {
+    const s = x.settings
+    if (s.kind === 'server') return {kind: 'server', group: s.group ?? x.groups[0] ?? null, release: s.release}
+    if (s.kind === 'relay') {
+        const {groups, tunnel_group, server_link, spare, standby, release} = s
+        return {kind: 'relay', groups, tunnel_group, server_link, spare, standby, release}
+    }
+    return blank('server')
+}
+
+/** The next free name after a machine's: `a1` to `a2`, `edge` to `edge-2`, past any taken. */
+export function nextName(name: string, taken: string[]): string {
+    const m = /^(.*?)(\d+)$/.exec(name)
+    const stem = m ? m[1] : `${name}-`
+    let n = m ? Number(m[2]) + 1 : 2
+    while (taken.includes(`${stem}${n}`)) n++
+    return `${stem}${n}`
+}
 
 /**
  * The names a machine's settings can point at: the draft's groups, relays, what a canary may watch and its pools; and
