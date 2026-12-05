@@ -229,6 +229,8 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
     assert (r2.facts, r2.via, r2.via_link, r2.spare, r2.standing_in_for) == (False, ["r1"], "reality", True, "r9")
     assert r3.entry_host is None and [x.state for x in r3.links] == ["absent", "absent"]
     assert (t.canaries, t.clients, t.pools) == ({"c1": ["r1"]}, {"home": "phone@a"}, {"p": ["phone@a", "203.0.113.5"]})
+    # Each group's devices as the roster has them, where r1's list for a counts its canaries too.
+    assert t.devices == {g.name: len(g.devices) for g in network().live.roster.group} and t.devices["a"] < 3
     out = t.model_dump_json()
     assert not any(s in out for s in ("secretpath", "tok", '"K"', '"P"', '"S"', "0123abcd"))
     assert not t.draft

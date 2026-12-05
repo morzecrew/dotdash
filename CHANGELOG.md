@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Checks warn about a machine that keeps every attestation (`retention.attestations` unset), which piles them up on the bucket for good. Only a machine whose morzer reports it in its row is judged.
+
 - Machines has a Through · 24 h column on every tab: a server's or relay's share of its canaries' path readings that got through, a canary's of its own readings of every target, so a dip on all of them points at its network. Its sparkline takes the row's health colour, and it sorts with a client's — last.
 
 - Add a server like … and Add a relay like … in a server's or relay's Actions open Add machine under the next free name, with its group, or a relay's groups, tunnel groups, server link, spare and standby, and its release. Its provider, address date, domain, upstreams, credential and CDNs you fill in again.
@@ -64,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A chart's Latency choice (Median, p90, Max) stays in place, disabled, while it shows Through, so the controls beside it no longer jump.
+
+- Topology's group pills and Inspector count a group's devices as the roster has them, where they counted a relay's list for it, its canaries included. A server's pill shows its fastest upstream once every one is up, and how many are up only while one is down.
 
 - A host taken out of a door CDN stayed on its relay, so devices kept an unnamed link through it. On relays of 0.29 and later the manager sets `http_origin_host` from their door CDNs, and `cdn_only` from their settings, so a removed host leaves at once.
 

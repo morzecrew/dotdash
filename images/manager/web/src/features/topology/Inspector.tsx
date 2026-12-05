@@ -400,7 +400,11 @@ function describe(ctx: Ctx): View {
                                     id: `group:${l.group}`,
                                     icon: Network,
                                     title: l.group,
-                                    meta: [l.devices != null && t.devices(l.devices), t.servers(servers)]
+                                    meta: [
+                                        topology.devices?.[l.group] != null &&
+                                            t.devices(topology.devices[l.group] ?? 0),
+                                        t.servers(servers),
+                                    ]
                                         .filter(Boolean)
                                         .join(' · '),
                                     end: <LinkEnd link={l} />,
@@ -576,7 +580,6 @@ function describe(ctx: Ctx): View {
         const servers = topology.servers.filter((s) => s.group === node.name)
         const isDown = (s: Schemas['ServerNode']) => s.burnt || !!machines.get(s.name)?.down
         const down = servers.filter(isDown).length
-        const devices = carriers.map((c) => c.link.devices).filter((d): d is number => d != null)
         const figure = figureOf(node, topology, machines)
         return {
             status: down
@@ -597,8 +600,7 @@ function describe(ctx: Ctx): View {
                     value: carriers.length ? `${live}/${carriers.length}` : null,
                     tone: carriers.length ? ratioTone(live, carriers.length) : undefined,
                 },
-                // Every relay lists the same devices for a group: the longest list is the group's.
-                {label: t.figs.devices, value: devices.length ? Math.max(...devices) : null},
+                {label: t.figs.devices, value: topology.devices?.[node.name] ?? null},
                 msFig(t.figs.fastestLeg, fastest(carriers.map((c) => c.link))),
             ],
             sections: keep(
