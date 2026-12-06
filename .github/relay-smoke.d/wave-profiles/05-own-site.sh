@@ -4,7 +4,8 @@
 # as a relay of 0.28 under own-site has it, and smoke-update updates one so
 # from the published release: dropping it changes nothing the relay
 # renders, and setting it again, beside another profile too, is taken. The
-# hooks after this one run without it.
+# hooks after this one in its wave run without it; the other waves' with it,
+# which renders the same.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail

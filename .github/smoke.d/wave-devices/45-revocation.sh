@@ -6,6 +6,10 @@
 # 3. rotating reality_key locks out every link printed before, and the links
 #    client-config prints after work.
 #
+# Then 10-clients.sh's REALITY client is started again on the rotated key,
+# and this hook's own are gone, for the waves rehearse.sh runs after this one
+# in the same rig.
+#
 # Each device is a REALITY client built from client-config's link for it, as
 # 10-clients.sh builds them; 10-clients.sh's own client (SOCKS on 11080) is the
 # device that stays.
@@ -64,3 +68,8 @@ locked_out 11080 || die "a link printed before reality_key was rotated still get
 device rotated 11091 all
 gets_through 11091 || die "a link printed after reality_key was rotated does not get through"
 echo "45-revocation.sh: rotating reality_key locks out the old links, and the new ones work"
+
+# Back: 10-clients.sh's REALITY client on the rotated key, as it built it.
+device reality 11080 all
+gets_through 11080 || die "10-clients.sh's REALITY client, started again on the rotated key, does not get through"
+sudo docker rm -f dotdash-rig-spare dotdash-rig-rotated >/dev/null
