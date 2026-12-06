@@ -61,7 +61,7 @@ type Column = {
 }
 
 const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3}
-const HEALTH_RANK = {bad: 0, warn: 1, unknown: 2, ok: 3}
+const HEALTH_RANK = {bad: 0, warn: 1, info: 2, unknown: 3, ok: 4}
 const muted = <span className='k-muted'>{t.none}</span>
 
 const NAME: Column = {

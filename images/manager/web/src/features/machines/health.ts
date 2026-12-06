@@ -92,12 +92,13 @@ export function agoParts(at: number, now = Date.now() / 1000): [number, string] 
 export const agoText = (at: number, now?: number) => agoParts(at, now).join(' ')
 
 /** Its health: a tone, a word, the line under it, and what that line's tooltip says where it has one. */
-export type Health = {tone: 'ok' | 'warn' | 'bad' | 'unknown'; word: string; detail?: string; tip?: string}
+export type Health = {tone: 'ok' | 'warn' | 'bad' | 'info' | 'unknown'; word: string; detail?: string; tip?: string}
 
 /**
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
  * otherwise, red for what stops it (no fresh row, or one from a newer morzer than the manager's, burnt, document
- * refused, down), amber for what wants a look or passes (its row written mid-update).
+ * refused, down), amber for what wants a look, blue for what passes (its row written mid-update), as the Release tile
+ * draws an update that runs.
  */
 export function healthOf(m: Machine, now?: number): Health {
     const h = t.health
@@ -113,7 +114,7 @@ export function healthOf(m: Machine, now?: number): Health {
     const busy = busyWord(m)
     if (busy) {
         const doing = busy.toLowerCase()
-        return {tone: 'warn', word: busy, detail: h.busyDetail(doing), tip: h.busyTip(doing)}
+        return {tone: 'info', word: busy, detail: h.busyDetail(doing), tip: h.busyTip(doing)}
     }
     const counted = m.services != null && m.running != null
     if (counted && (m.running ?? 0) < (m.services ?? 0))

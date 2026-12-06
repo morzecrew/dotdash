@@ -2727,6 +2727,13 @@
 .k-kpi--bad .k-kpi__label .k-icon {
     color: var(--mz-danger-text);
 }
+.k-kpi--info {
+    border-color: color-mix(in srgb, var(--mz-info) 34%, transparent);
+}
+.k-kpi--info .k-kpi__value,
+.k-kpi--info .k-kpi__label .k-icon {
+    color: var(--mz-info-text);
+}
 .k-kpi--muted .k-kpi__value {
     color: var(--mz-text-muted);
 }
@@ -2735,6 +2742,9 @@
 }
 .k-kpi__sub--bad {
     color: var(--mz-danger-text);
+}
+.k-kpi__sub--info {
+    color: var(--mz-info-text);
 }
 a.k-kpi {
     transition: border-color 0.15s;

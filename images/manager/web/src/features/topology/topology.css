@@ -473,6 +473,9 @@
 .tp-fig__value--bad {
     color: var(--mz-danger-text);
 }
+.tp-fig__value--info {
+    color: var(--mz-info-text);
+}
 .tp-fig__value--none {
     color: var(--mz-text-muted);
     font-weight: 400;

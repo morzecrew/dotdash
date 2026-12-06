@@ -173,6 +173,11 @@
     background: var(--k-warn-wash);
     border-color: transparent;
 }
+.k-chain__glyph--info {
+    color: var(--mz-info);
+    background: var(--k-info-wash);
+    border-color: transparent;
+}
 
 /* VersionBar extras: the newest release in the accent, older ones in neutral steps, the nearer the stronger; a held
    machine is hatched. A swatch matches its segment. */
@@ -377,16 +382,50 @@
 .k-card__head + .st-rows {
     border-top: 1px solid var(--k-divider);
 }
+/* A number and its unit in one field: the wrapper draws the box, so each is as wide as the next, the unit inside. */
 .st-num {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    width: 112px;
+    height: 32px;
+    padding-right: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--mz-border);
+    background: var(--k-well);
 }
-.st-num .k-input {
-    width: 88px;
+.st-num:hover {
+    border-color: var(--mz-border-strong);
+}
+.st-num:focus-within {
+    border-color: var(--k-primary-line);
+    box-shadow: 0 0 0 3px rgba(168, 124, 248, 0.18);
+}
+.k-field.is-invalid .st-num,
+.st-num:has(.k-input[aria-invalid='true']) {
+    border-color: rgba(255, 100, 130, 0.6);
+}
+.st-num:has(.k-input[disabled]) {
+    background: transparent;
+}
+.st-num .k-input,
+.st-num .k-input:focus {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 6px 0 10px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
     text-align: right;
+    appearance: textfield;
+}
+.st-num .k-input::-webkit-inner-spin-button,
+.st-num .k-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 .st-num .k-unit {
+    flex: none;
     margin: 0;
     font-size: 13px;
 }

@@ -17,13 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A machine page's header gives when its row was written only while its Health tile says healthy: otherwise the tile gives the row's age.
 
+- A number in the manager's settings and dialogs takes its unit inside its field, so the fields line up whatever their unit.
+
 - The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.
 
 - **A device's Edit** holds its name, group, pools and desktop, so its row's menu is Show links, Edit, Renew link and Revoke. Machines and CDNs open theirs from **Edit** too, E on a machine's page. A device's Links name each link by its server or relay rather than its host.
 
 ### Fixed
 
-- A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads **Updating**, **Applying** or **Restarting** in amber everywhere, not **Down**. It needs nothing of you and alerts nothing until its next row.
+- A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads **Updating**, **Applying** or **Restarting** in blue everywhere, as its Release tile shows the update, not **Down**. It needs nothing of you and alerts nothing until its next row.
 
 - A relay's leg to a server that is itself down or updating reads **waits for** that server, muted, on both their pages and the topology. Otherwise it reads **no answer** or **refused**, never the relay down.
 
