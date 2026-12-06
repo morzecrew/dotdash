@@ -7,7 +7,19 @@
         <loc>https://morzecrew.github.io/dotdash/dev/canary/</loc>
       </url>
       <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/canary/checks/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/canary/install/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/canary/reference/</loc>
+      </url>
+      <url>
         <loc>https://morzecrew.github.io/dotdash/dev/client/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/client/install/</loc>
       </url>
       <url>
         <loc>https://morzecrew.github.io/dotdash/dev/client/mac/</loc>
@@ -29,6 +41,33 @@
       </url>
       <url>
         <loc>https://morzecrew.github.io/dotdash/dev/manager/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/access/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/blocking/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/cdns/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/devices/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/first-run/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/install/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/machines/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/monitoring/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/manager/publish/</loc>
       </url>
       <url>
         <loc>https://morzecrew.github.io/dotdash/dev/reference/changelog/</loc>
