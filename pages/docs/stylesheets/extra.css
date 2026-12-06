@@ -1,29 +1,44 @@
-/* The brand's violet, the dot and dash's, on graphite: the manager's look. */
+/* Graphite, as the manager is. The brand's violet is an accent only: link
+   underlines, hover and focus. */
 [data-md-color-primary="custom"] {
-  --md-primary-fg-color: #6d4fd8;
-  --md-primary-fg-color--light: #8b6cf0;
-  --md-primary-fg-color--dark: #5a3fc0;
+  --md-primary-fg-color: #2a2733;
+  --md-primary-fg-color--light: #4a4654;
+  --md-primary-fg-color--dark: #17151c;
   --md-primary-bg-color: #ffffff;
   --md-primary-bg-color--light: #ffffffb3;
-  --md-typeset-a-color: #6d4fd8;
-}
-
-[data-md-color-scheme="slate"] {
-  --md-hue: 258deg;
-}
-
-[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
-  --md-primary-fg-color: #b397f3;
-  --md-primary-fg-color--light: #c9b6f7;
-  --md-primary-fg-color--dark: #9d7cf0;
-  --md-primary-bg-color: #0b0a10;
-  --md-primary-bg-color--light: #0b0a10b3;
-  --md-typeset-a-color: #b397f3;
+  --md-typeset-a-color: #2a2733;
 }
 
 [data-md-color-accent="custom"] {
-  --md-accent-fg-color: #8b6cf0;
-  --md-accent-fg-color--transparent: #8b6cf01a;
+  --md-accent-fg-color: #6d4fd8;
+  --md-accent-fg-color--transparent: #6d4fd81a;
   --md-accent-bg-color: #ffffff;
   --md-accent-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-primary-fg-color: #dcd9e3;
+  --md-primary-fg-color--light: #ecebf2;
+  --md-primary-fg-color--dark: #b9b5c4;
+  --md-primary-bg-color: #0b0a10;
+  --md-primary-bg-color--light: #0b0a10b3;
+  --md-typeset-a-color: #e6e3ec;
+}
+
+[data-md-color-scheme="slate"][data-md-color-accent="custom"] {
+  --md-accent-fg-color: #b397f3;
+  --md-accent-fg-color--transparent: #b397f31a;
+}
+
+/* Links in running text: the text's own colour, a faint violet underline. */
+.md-typeset :is(p, li, td, dd) a:not(.md-button) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--md-accent-fg-color) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset :is(p, li, td, dd) a:not(.md-button):is(:hover, :focus-visible) {
+  color: var(--md-accent-fg-color);
+  text-decoration-color: currentColor;
 }
