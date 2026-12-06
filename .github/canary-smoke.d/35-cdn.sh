@@ -123,7 +123,10 @@ grep -qE "\"host\":\"cdn\\.test\",\"uri\":\"/${path}\",.*\"X-Part-0\"" <<<"${log
 echo "${0##*/}: each CDN name gets through the stand-in: $(jq -c '.targets["rig@s2"].cdn' <<<"${got}")"
 
 sudo docker stop canary-rig-cdn >/dev/null
-got=$(fresh "$(($(date +%s) + 1))")
+# CDNs are checked every cdn_interval, not every round: a round soon after
+# the stop can still carry the last CDN check, so wait for one that has none
+# through.
+got=$(fresh "$(($(date +%s) + 1))" '[.targets["rig@s2"].cdn[]] | any | not')
 jq -e '.targets["rig@s2"] | .paths.reality == true and .cdn == {"cdn.test": false, "door.test": false, "gw.door.test": false}
   and .cdn_why == {"cdn.test": "unreachable", "door.test": "unreachable", "gw.door.test": "unreachable"}' <<<"${got}" >/dev/null ||
   die "facts with the CDN stand-in stopped: ${got}"
