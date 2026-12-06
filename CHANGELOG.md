@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-06
+
 ### Added
 
 - The manager sends a named release for more than one machine in waves: one server of each group at a time, then half the relays, then canaries and clients. A failed update, a refused document or a slow wave pauses it, and the Overview and Apply offer **Go on now** and **Stop**.
