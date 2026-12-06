@@ -107,7 +107,7 @@ test('a CDN’s page reads its hosts and canaries, and pauses and resumes it thr
         const hosts = page.getByRole('region', {name: 'Hosts'})
         await expect(hosts).toContainText('q0.edge.example.net')
         await expect(hosts).toContainText('q1.edge.example.net')
-        await expect(page.getByRole('region', {name: 'As canaries read it'})).toContainText('c1')
+        await expect(hosts.getByRole('columnheader', {name: 'c1 · a'})).toBeVisible()
 
         await page.getByRole('button', {name: 'Actions'}).click()
         await page.getByRole('menuitem', {name: /Take off devices’ links/}).click()

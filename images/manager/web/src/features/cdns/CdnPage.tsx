@@ -1,4 +1,4 @@
-import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
+import {cn, DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
 import {
@@ -6,7 +6,6 @@ import {
     ChevronDown,
     Cloud,
     CloudOff,
-    Eye,
     Info,
     ListChecks,
     MoveRight,
@@ -36,12 +35,13 @@ import {StatusLine} from '@/features/machines/MachinePage'
 import {MachineLink} from '@/features/machines/Overview'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
-import {Card, Row, RowList} from '@/shared/ui/Card'
+import {Card} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
 import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {KpiTile} from '@/shared/ui/KpiTile'
+import {LatencyCell} from '@/shared/ui/LatencyCell'
 import {MenuContent, MenuItem, MenuSeparator} from '@/shared/ui/Menu'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {Sparkline} from '@/shared/ui/Sparkline'
@@ -89,7 +89,6 @@ function CdnView({cdn}: {cdn: Cdn}) {
     const [tab, setTab] = useState<Tab>('overview')
     const machines = useQuery(machinesQuery).data ?? []
     const only = !!machines.find((m) => m.name === cdn.of)?.relay?.cdn_only
-    const s = stateOf(cdn)
     const sep = <span className='k-sep'>·</span>
     const close = () => setOpen(null)
     // Who reads it: the canaries watching its machine, and any that read it before.
@@ -125,9 +124,13 @@ function CdnView({cdn}: {cdn: Cdn}) {
                                         <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
                                     </>
                                 )}
-                                {sep}
-                                <CdnState cdn={cdn} />
-                                {cdn.through != null && s.tone !== 'muted' && <> {p.over}</>}
+                                {/* Its share through is the first tile's; a state with no share, here. */}
+                                {cdn.through == null && (
+                                    <>
+                                        {sep}
+                                        <CdnState cdn={cdn} />
+                                    </>
+                                )}
                             </>
                         }
                         wrong={(cdn.warnings ?? []).map((line) => ({tone: 'warn', line}))}
@@ -161,10 +164,7 @@ function CdnView({cdn}: {cdn: Cdn}) {
                                 onChecklist={() => setOpen('checklist')}
                             />
                         )}
-                        <div className='mp-cols mp-cols--even'>
-                            <Hosts cdn={cdn} />
-                            <AsRead cdn={cdn} />
-                        </div>
+                        <Hosts cdn={cdn} />
                     </div>
                 )}
                 {tab === 'history' && (
@@ -359,34 +359,102 @@ function Setup({cdn, onChecklist}: {cdn: Cdn; onChecklist: () => void}) {
     )
 }
 
+/**
+ * Its hosts as a machine's Overview reads its paths: a row per host, its share through and each canary's newest
+ * reading of it, a muted check through, a red dash and why not; then a door's port and edges.
+ */
 function Hosts({cdn}: {cdn: Cdn}) {
+    const seen = cdn.seen ?? []
+    const readers = [...new Set(seen.map((s) => `${s.canary} · ${s.group}`))].sort()
+    const reading = (host: string, reader: string) =>
+        seen.find((s) => s.host === host && `${s.canary} · ${s.group}` === reader)
     return (
         <Card
             title={p.hosts}
             meta={p.hostsMeta}
         >
             {cdn.hosts.length ? (
-                <RowList>
-                    {cdn.hosts.map((x) => (
-                        <Row
-                            key={x.host}
-                            icon={Cloud}
-                            title={<Code value={x.host} />}
-                            meta={
-                                (x.path || x.extra) && (
-                                    <>
-                                        {x.path && <Tip content={p.gatewayPathTip}>{p.gatewayPath}</Tip>}
-                                        {x.path && x.extra && ' · '}
-                                        {x.extra && <Tip content={JSON.stringify(x.extra)}>{p.extra}</Tip>}
-                                    </>
-                                )
-                            }
-                            end={<CdnState cdn={{...x, line: cdn.line}} />}
-                        />
-                    ))}
-                </RowList>
+                <table className='k-matrix mp-matrix mt-0'>
+                    <thead>
+                        <tr>
+                            <th scope='col'>{p.host}</th>
+                            <th scope='col'>{p.tiles.through}</th>
+                            {readers.map((r, i) => (
+                                <th
+                                    key={r}
+                                    scope='col'
+                                    className={i === 0 ? 'mp-sep' : undefined}
+                                >
+                                    {r}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {cdn.hosts.map((x) => (
+                            <tr key={x.host}>
+                                <th
+                                    scope='row'
+                                    className='is-left'
+                                >
+                                    <span className='mp-matrix__target'>
+                                        <Cloud className='k-icon k-icon--sm' />
+                                        <Code value={x.host} />
+                                        {x.path && (
+                                            <span className='k-row__meta'>
+                                                <Tip content={p.gatewayPathTip}>{p.gatewayPath}</Tip>
+                                            </span>
+                                        )}
+                                        {x.extra && (
+                                            <span className='k-row__meta'>
+                                                <Tip content={JSON.stringify(x.extra)}>{p.extra}</Tip>
+                                            </span>
+                                        )}
+                                    </span>
+                                </th>
+                                <td>
+                                    <Share cdn={{...x, line: cdn.line}} />
+                                </td>
+                                {readers.map((r, i) => {
+                                    const s = reading(x.host, r)
+                                    const cls = i === 0 ? 'mp-sep' : undefined
+                                    const at = s?.at ? ` · ${agoText(s.at)}` : ''
+                                    return !s ? (
+                                        <td
+                                            key={r}
+                                            className={cn('k-muted', cls)}
+                                        >
+                                            –
+                                        </td>
+                                    ) : s.through ? (
+                                        <td
+                                            key={r}
+                                            className={cn('mp-ok', cls)}
+                                        >
+                                            <Tip content={`${p.through}${at}`}>
+                                                <Check
+                                                    className='k-icon'
+                                                    aria-label={`${p.through}${at}`}
+                                                />
+                                            </Tip>
+                                        </td>
+                                    ) : (
+                                        <LatencyCell
+                                            key={r}
+                                            className={cls}
+                                            failed={`${en.machines.cdnWhy[s.why ?? 'unreachable']}${at}`}
+                                        />
+                                    )
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             ) : (
                 <div className='k-card__body k-dim'>{t.hostsDoor}</div>
+            )}
+            {!seen.length && (
+                <div className='k-card__body k-dim'>{cdn.state === 'unchecked' && cdn.why ? cdn.why : p.noReading}</div>
             )}
             {cdn.door && (
                 <div className='k-card__body cd-door'>
@@ -402,6 +470,22 @@ function Hosts({cdn}: {cdn: Cdn}) {
     )
 }
 
+/** A host's share through under its column's title: the figure alone, its tone and tip; a state with no share in words. */
+function Share({cdn}: {cdn: Parameters<typeof CdnState>[0]['cdn']}) {
+    const s = stateOf(cdn)
+    const share = pct(cdn.through)
+    if (share == null || s.tone === 'muted') return <CdnState cdn={cdn} />
+    const text = (
+        <StatusText
+            tone={s.tone}
+            dot={s.tone === 'ok'}
+        >
+            {share} %
+        </StatusText>
+    )
+    return s.tip ? <Tip content={s.tip}>{text}</Tip> : text
+}
+
 /** Whom the door answers, as its relay reports it; where the draft sets other edges, what Publish sets, in a tooltip. */
 function DoorFrom({cdn}: {cdn: Cdn}) {
     const words = (from?: string[] | 'any' | null) =>
@@ -414,44 +498,6 @@ function DoorFrom({cdn}: {cdn: Cdn}) {
         >
             <span className={list ? 'k-mono' : undefined}>{words(cdn.door?.from)}</span>
         </Tip>
-    )
-}
-
-/** Each canary's newest reading of each host: through, or why not, and when. */
-function AsRead({cdn}: {cdn: Cdn}) {
-    const many = cdn.hosts.length > 1
-    return (
-        <Card
-            title={p.asRead}
-            meta={p.asReadMeta}
-        >
-            {cdn.seen?.length ? (
-                <RowList>
-                    {cdn.seen.map((s) => (
-                        <Row
-                            key={`${s.canary}@${s.group}/${s.host}`}
-                            icon={Eye}
-                            title={`${s.canary} · ${s.group}`}
-                            meta={[many && s.host, s.at && agoText(s.at)].filter(Boolean).join(' · ') || undefined}
-                            end={
-                                s.through ? (
-                                    <span className='k-dim'>{p.through}</span>
-                                ) : (
-                                    <StatusText
-                                        tone='bad'
-                                        icon
-                                    >
-                                        {en.machines.cdnWhy[s.why ?? 'unreachable']}
-                                    </StatusText>
-                                )
-                            }
-                        />
-                    ))}
-                </RowList>
-            ) : (
-                <div className='k-card__body k-dim'>{cdn.state === 'unchecked' && cdn.why ? cdn.why : p.noReading}</div>
-            )}
-        </Card>
     )
 }
 

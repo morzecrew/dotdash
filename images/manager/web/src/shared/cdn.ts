@@ -26,7 +26,15 @@ export function cdnNamer(machines: Iterable<Machine>): (host: string) => string 
 export const useCdnName = () => cdnNamer(useQuery(machinesQuery).data ?? [])
 
 /** A CDN as the hosts' index has it: its key (its id, or the one host its relay reports alone), name and machine. */
-export type CdnEntry = {key: string; id: string | null; name: string; named: boolean; of: string; hosts: string[]}
+export type CdnEntry = {
+    key: string
+    id: string | null
+    name: string
+    named: boolean
+    kind: CdnRef['kind']
+    of: string
+    hosts: string[]
+}
 
 /** Each host's CDN, as the machines' nodes list them: its name, else its first host's domain. */
 export function cdnIndex(machines: Iterable<Machine>): Map<string, CdnEntry> {
@@ -39,6 +47,7 @@ export function cdnIndex(machines: Iterable<Machine>): Map<string, CdnEntry> {
                 id: c.id ?? null,
                 name: c.name ?? cdnDomain(first),
                 named: !!c.name,
+                kind: c.kind,
                 of: m.name,
                 hosts: c.hosts,
             }

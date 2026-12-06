@@ -1,4 +1,3 @@
-import {Button, Field, FieldHint, Input, Label, ToggleGroup, ToggleGroupItem} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {useRouter} from '@tanstack/react-router'
 import {History} from 'lucide-react'
@@ -6,8 +5,10 @@ import {useId, useState} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
 import {FormError} from '@/shared/ui/FormError'
 import {PassphraseField} from '@/shared/ui/PassphraseField'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 
 import {restore, statusQuery} from './api'
 
@@ -56,58 +57,66 @@ export function RestoreForm() {
                 if (typeof file === 'object' && file !== null && !mismatch) go.mutate()
             }}
         >
-            <p className='text-sm text-(--mz-text-dim)'>{t.description}</p>
-            <Field>
-                <Label htmlFor={`${id}-code`}>{en.setup.code}</Label>
-                <Input
+            <p className='lk-card__desc'>{t.description}</p>
+            <div className='k-field'>
+                <label
+                    className='k-label'
+                    htmlFor={`${id}-code`}
+                >
+                    {en.setup.code}
+                </label>
+                <input
                     id={`${id}-code`}
-                    className='font-mono'
+                    className='k-input font-mono'
                     value={code}
                     autoComplete='off'
                     maxLength={64}
                     required
                     onChange={(e) => setCode(e.target.value)}
                 />
-                <FieldHint>{en.setup.codeHint}</FieldHint>
-            </Field>
-            <Field>
-                <Label>{t.from}</Label>
-                <ToggleGroup
-                    type='single'
-                    appearance='segmented'
-                    size='sm'
+                <span className='k-hint'>{en.setup.codeHint}</span>
+            </div>
+            <div className='k-field'>
+                <span className='k-label'>{t.from}</span>
+                <SegmentedControl
                     aria-label={t.from}
+                    className='self-start'
                     value={source}
-                    onValueChange={(v) => {
-                        if (!v) return
-                        setSource(v as Source)
+                    onChange={(v) => {
+                        setSource(v)
                         setFile(null)
                     }}
+                    options={[
+                        {value: 'snapshot', label: t.snapshot},
+                        {value: 'kit', label: t.kit},
+                    ]}
+                />
+            </div>
+            <div className='k-field'>
+                <label
+                    className='k-label'
+                    htmlFor={`${id}-file`}
                 >
-                    <ToggleGroupItem value='snapshot'>{t.snapshot}</ToggleGroupItem>
-                    <ToggleGroupItem value='kit'>{t.kit}</ToggleGroupItem>
-                </ToggleGroup>
-            </Field>
-            <Field>
-                <Label htmlFor={`${id}-file`}>{t.file}</Label>
+                    {t.file}
+                </label>
                 <input
                     id={`${id}-file`}
                     key={source}
                     type='file'
                     accept='.json,application/json'
                     required
-                    className='mz-input py-1.5 text-sm'
+                    className='k-input py-1.5'
                     onChange={async (e) => {
                         const chosen = e.target.files?.[0]
                         setFile(chosen ? readRestoreFile(await chosen.text(), source) : null)
                     }}
                 />
                 {typeof file === 'string' ? (
-                    <p className='text-sm text-(--mz-danger-text)'>{file}</p>
+                    <span className='k-error'>{file}</span>
                 ) : (
-                    <FieldHint>{source === 'snapshot' ? t.snapshotHint : t.kitHint}</FieldHint>
+                    <span className='k-hint'>{source === 'snapshot' ? t.snapshotHint : t.kitHint}</span>
                 )}
-            </Field>
+            </div>
             {source === 'snapshot' ? (
                 <PassphraseField
                     label={t.passphraseThen}
@@ -133,11 +142,11 @@ export function RestoreForm() {
             <FormError error={go.error} />
             <Button
                 type='submit'
-                size='lg'
+                className='w-full'
                 loading={go.isPending}
                 disabled={typeof file !== 'object' || file === null || mismatch}
             >
-                <History />
+                <History className='k-icon' />
                 {t.submit}
             </Button>
         </form>

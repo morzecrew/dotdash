@@ -620,15 +620,6 @@ button.li-insp-row__main {
 .li-empty {
     padding: 24px 8px 16px;
 }
-.li-chain {
-    padding: 12px 16px;
-    border: 1px solid var(--mz-border);
-    border-radius: 10px;
-    background: var(--k-well);
-}
-.li-chain .k-chain__link {
-    flex: 1 1 72px;
-}
 .li-bars {
     display: grid;
     grid-template-columns: 132px minmax(0, 1fr);
@@ -680,7 +671,6 @@ button.li-insp-row__main {
     align-items: center;
     justify-content: center;
     min-width: 0;
-    padding: 0 6px;
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
@@ -688,6 +678,33 @@ button.li-insp-row__main {
     white-space: nowrap;
     overflow: hidden;
     box-shadow: inset -2px 0 0 var(--mz-elevated);
+    /* Its label fits its width: whole, its figure alone, or nothing in a sliver. No padding on the segment, so a
+       2 ms one stays as thin as its share. */
+    container-type: inline-size;
+}
+.li-seg__full,
+.li-seg__short {
+    min-width: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.li-seg__short {
+    display: none;
+    padding: 0 4px;
+}
+@container (max-width: 119px) {
+    .li-seg__full {
+        display: none;
+    }
+    .li-seg__short {
+        display: block;
+    }
+}
+@container (max-width: 29px) {
+    .li-seg__short {
+        display: none;
+    }
 }
 .li-seg:last-child {
     box-shadow: none;

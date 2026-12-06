@@ -59,10 +59,16 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
-    padding: 16px 20px 8px;
-    font-size: 13px;
-    line-height: 18px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--k-divider);
+    background: var(--k-well);
+    font-size: 12px;
+    line-height: 16px;
     font-weight: 600;
+    color: var(--mz-text-dim);
+}
+.k-card > .ck-area:first-child {
+    border-radius: 12px 12px 0 0;
 }
 .ck-area span {
     font-weight: 400;

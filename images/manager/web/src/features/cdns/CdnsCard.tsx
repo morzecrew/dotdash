@@ -7,14 +7,15 @@ import {Card, RowLink, RowList} from '@/shared/ui/Card'
 
 import {cdnsQuery} from './api'
 import {CdnState} from './CdnsPage'
-import {cdnLabel} from './model'
+import {cdnLabel, stateOf} from './model'
 
 const t = en.cdns
 const o = en.machines.overview
 
 /**
  * A relay's or server's CDNs on its Overview, each opening its page, with its kind, hosts and state; a host its relay
- * reports that no CDN holds opens the CDNs page, where it can be made one. None, no card.
+ * reports that no CDN holds opens the CDNs page, where it can be made one. None, no card. A canary's CDNs card
+ * (machines/Overview.tsx Cdns) draws its rows the same way, with its own readings at the end.
  */
 export function CdnsCard({refs}: {refs: CdnRef[]}) {
     const views = new Map((useQuery(cdnsQuery).data ?? []).map((c) => [c.id, c]))
@@ -39,6 +40,7 @@ export function CdnsCard({refs}: {refs: CdnRef[]}) {
                             title={cdnLabel(r)}
                             meta={meta}
                             end={view && <CdnState cdn={view} />}
+                            endMeta={view?.through != null && stateOf(view).tone !== 'muted' ? t.page.over : undefined}
                         />
                     ) : (
                         <RowLink

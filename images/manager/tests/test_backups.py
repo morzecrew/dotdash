@@ -232,8 +232,7 @@ def test_verify_reads_back_each_copys_newest_snapshot_and_opens_it(tmp_path):
     name = b.files()[0].name
     got = asyncio.run(b.verify())
     assert got["bucket"].ok and got["mirror"].ok and v.network.verified == got
-    assert got["bucket"].said == (f"{name} in the bucket opens with your passphrase; its live network is the one "
-                                  "publishing now; with no recovery kit: none was set up when it was taken")
+    assert got["bucket"].said == f"{name} in the bucket opens with your passphrase; it has no recovery kit"
     net.live = net.live.model_copy(update={"roster": loads(ROSTER + '[[relay]]\nname = "r9"\n')})
     assert "from before the last publish" in asyncio.run(b.verify())["bucket"].said
     # A corrupt copy in the mirror, an earlier passphrase's in the bucket.

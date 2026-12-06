@@ -706,6 +706,12 @@
     gap: 16px;
     color: var(--mz-text-dim);
 }
+.k-row__aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
 .k-row__fig {
     font-weight: 600;
     color: var(--mz-text);
@@ -1091,6 +1097,14 @@
     border-radius: 8px;
     background: var(--k-well);
     border: 1px solid var(--mz-border);
+}
+.k-seg--full {
+    display: flex;
+}
+.k-seg--full .k-seg__item {
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: nowrap;
 }
 .k-seg__item {
     display: inline-flex;
@@ -2667,6 +2681,10 @@
     gap: 10px;
     font-size: 13px;
     color: var(--mz-text-dim);
+}
+.lk-rule {
+    border: 0;
+    border-top: 1px solid var(--k-divider);
 }
 .lk-aside {
     font-size: 13px;

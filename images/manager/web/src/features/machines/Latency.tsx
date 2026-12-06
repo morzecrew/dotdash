@@ -1,7 +1,7 @@
 import {cn} from '@morze/ui'
 import {useQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
-import {CircleX, Clock, Eye, Globe, Info, RadioTower, Server, TriangleAlert} from 'lucide-react'
+import {CircleX, Clock, Info, TriangleAlert} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -10,7 +10,6 @@ import {useSlow} from '@/shared/slow'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {DialogFrame} from '@/shared/ui/Dialog'
 import {EmptyState, Skeleton} from '@/shared/ui/EmptyState'
-import {GroupChain, type ChainLink, type ChainNode} from '@/shared/ui/GroupChain'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {Sparkline} from '@/shared/ui/Sparkline'
 import {Tag} from '@/shared/ui/StatusText'
@@ -44,6 +43,14 @@ function lead(text: string, by?: string | false | null): ReactNode {
         </>
     )
 }
+
+/** A segment's label: whole where it fits, its figure alone where only that does, none in a sliver (machines.css). */
+const SegText = ({full, short}: {full: ReactNode; short: ReactNode}) => (
+    <>
+        <span className='li-seg__full'>{full}</span>
+        <span className='li-seg__short'>{short}</span>
+    </>
+)
 
 const Ms = ({ms}: {ms: number}) => (
     <>
@@ -279,55 +286,6 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
             : null
     const lines = standsOut(v, slow, since)
 
-    // The chain: canary, the relay, the server, the site, each link its figure.
-    const nodes: ChainNode[] = [
-        {
-            icon: Eye,
-            name: v.canary,
-            fig: why.includes('canary_old')
-                ? L.withRelease(L.kinds.canary ?? '', rel(v.canary_release))
-                : L.kinds.canary,
-        },
-    ]
-    const links: ChainLink[] = []
-    const hopLabel = v.hop
-        ? merged
-            ? L.toServer(server, v.hop.ms)
-            : v.hop.how === 'derived'
-              ? L.about(v.hop.ms)
-              : L.ms(v.hop.ms)
-        : L.notSplit
-    if (v.relay) {
-        nodes.push({icon: RadioTower, name: v.relay, fig: L.kinds.relay})
-        links.push({label: hopLabel})
-    }
-    if (v.server) {
-        nodes.push({
-            icon: Server,
-            name: v.server,
-            fig: v.https ? L.withRelease(L.kinds.server ?? '', rel(v.server_release)) : L.kinds.server,
-        })
-        links.push({
-            label: !v.relay
-                ? hopLabel
-                : v.leg
-                  ? v.leg.how === 'derived'
-                      ? L.about(v.leg.ms)
-                      : L.ms(v.leg.ms)
-                  : merged
-                    ? undefined
-                    : L.notReported,
-        })
-    }
-    nodes.push({icon: Globe, name: L.site, fig: L.siteFig})
-    links.push(
-        v.upstream
-            ? {label: v.https ? L.httpsMs(up) : v.line ? L.lineMs(up, v.line) : L.anyLine(up)}
-            : why.includes('line_down') && v.line
-              ? {label: L.lineDown(v.line), tone: 'bad'}
-              : {},
-    )
-
     // The bars, on one scale: the round trip by its parts, the new connection by its round trips.
     const segs = segments(v).filter((x) => x.ms > 0)
     const sum = Math.max(
@@ -381,18 +339,13 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
             ms: v.upstream.ms,
             about: !!v.line_range,
             values: s.upstream,
+            // Which line, the one figure of the path the title and the bars don't give.
+            foot: v.line ?? undefined,
         },
     ].filter((p) => !!p)
 
     return (
         <>
-            <div className='li-chain'>
-                <GroupChain
-                    nodes={nodes}
-                    links={links}
-                />
-            </div>
-
             <div className='li-bars'>
                 <div className='li-bars__label'>
                     <span className='li-bars__name'>
@@ -425,7 +378,10 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
                                     className={cn('li-seg', SEG_CLASS[x.kind], x.about && 'li-seg--about')}
                                     style={{width: share(x.ms, sum)}}
                                 >
-                                    {segLabel(x)}
+                                    <SegText
+                                        full={segLabel(x)}
+                                        short={x.ms}
+                                    />
                                 </span>
                             ))
                         ) : (
@@ -471,22 +427,39 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
                                     className='li-seg li-seg--setup li-seg--about'
                                     style={{width: share(setup, whole)}}
                                 >
-                                    <Tip content={lead(T.setup(setup, v.first, v.latency))}>{L.setup}</Tip>
-                                    &nbsp;{L.aboutNumber(setup)}
+                                    <SegText
+                                        full={
+                                            <>
+                                                <Tip content={lead(T.setup(setup, v.first, v.latency))}>{L.setup}</Tip>
+                                                &nbsp;{L.aboutNumber(setup)}
+                                            </>
+                                        }
+                                        short={setup}
+                                    />
                                 </span>
                             )}
                             <span
                                 className='li-seg li-seg--rt'
                                 style={{width: share(v.latency, whole)}}
                             >
-                                <Tip content={T.siteTls}>{L.siteTls}</Tip>
-                                &nbsp;· {v.latency}
+                                <SegText
+                                    full={
+                                        <>
+                                            <Tip content={T.siteTls}>{L.siteTls}</Tip>
+                                            &nbsp;· {v.latency}
+                                        </>
+                                    }
+                                    short={v.latency}
+                                />
                             </span>
                             <span
                                 className='li-seg li-seg--rt'
                                 style={{width: share(v.latency, whole)}}
                             >
-                                {L.request} · {v.latency}
+                                <SegText
+                                    full={`${L.request} · ${v.latency}`}
+                                    short={v.latency}
+                                />
                             </span>
                         </div>
                         {v.direct != null && (

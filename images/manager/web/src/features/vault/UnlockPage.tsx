@@ -44,8 +44,7 @@ export function UnlockPage() {
                 {wait && <p className='k-hint'>{en.unlock.waitFor(Math.ceil(wait))}</p>}
                 <Button
                     type='submit'
-                    variant='primary'
-                    className='h-9 w-full'
+                    className='w-full'
                     loading={open.isPending}
                 >
                     {!open.isPending && <LockKeyholeOpen className='k-icon k-icon--sm' />}

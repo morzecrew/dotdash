@@ -1,10 +1,10 @@
-import {Alert, AlertDescription, Button} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {Link, useNavigate} from '@tanstack/react-router'
-import {ScrollText} from 'lucide-react'
+import {Info, ScrollText} from 'lucide-react'
 
 import {en} from '@/shared/i18n/en'
 import {AuthCard} from '@/shared/ui/AuthCard'
+import {Button} from '@/shared/ui/Button'
 import {FormError} from '@/shared/ui/FormError'
 
 import {finishRecovery, startRecovery} from './api'
@@ -30,9 +30,10 @@ export function RecoverPage() {
         >
             {start.isSuccess ? (
                 <>
-                    <Alert tone='info'>
-                        <AlertDescription>{en.recovery.started}</AlertDescription>
-                    </Alert>
+                    <p className='k-callout'>
+                        <Info className='k-icon' />
+                        <span>{en.recovery.started}</span>
+                    </p>
                     <CodeForm
                         label={en.recovery.code}
                         submit={en.recovery.submit}
@@ -48,11 +49,11 @@ export function RecoverPage() {
                 <>
                     <FormError error={start.error} />
                     <Button
-                        variant='secondary'
+                        className='w-full'
                         loading={start.isPending}
                         onClick={() => start.mutate()}
                     >
-                        <ScrollText />
+                        <ScrollText className='k-icon' />
                         {en.recovery.start}
                     </Button>
                 </>

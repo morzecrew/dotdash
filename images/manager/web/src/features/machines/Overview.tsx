@@ -664,7 +664,10 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
     )
 }
 
-/** Each CDN once, by its name, linking to its page, its hosts merged over the targets it fronts: reachable from n of n, or where it failed. */
+/**
+ * Each CDN once, by its name, opening its page, its hosts merged over the targets it fronts: reachable from n of n, or
+ * where it failed. Its rows are drawn as a relay's CDNs card draws them (cdns/CdnsCard.tsx), its readings at the end.
+ */
 function Cdns({lines}: {lines: Line[]}) {
     const index = useCdnIndex()
     const cdns = new Map<
@@ -672,7 +675,7 @@ function Cdns({lines}: {lines: Line[]}) {
         {
             id: string | null
             name: string
-            hosts: Set<string>
+            kind: string | null
             of: Set<string>
             failed: {target: string; why: string}[]
             n: number
@@ -685,12 +688,11 @@ function Cdns({lines}: {lines: Line[]}) {
             const c = cdns.get(key) ?? {
                 id: known?.id ?? null,
                 name: known?.name ?? host,
-                hosts: new Set(),
+                kind: (known && en.cdns.kinds[known.kind]) ?? null,
                 of: new Set(),
                 failed: [],
                 n: 0,
             }
-            c.hosts.add(host)
             c.of.add(known?.of ?? (target.split('@')[0] || target))
             c.n++
             if (!ok) c.failed.push({target, why: t.cdnWhy[reading.cdn_why?.[host] ?? ''] ?? 'unreachable'})
@@ -700,42 +702,50 @@ function Cdns({lines}: {lines: Line[]}) {
     return (
         <Card title={o.cdns}>
             <RowList>
-                {[...cdns].map(([key, c]) => (
-                    <Row
-                        key={key}
-                        icon={Cloud}
-                        title={
-                            // Its page has its hosts; a host no CDN holds yet has no page, so its name is the host.
-                            c.id ? (
-                                <Link
-                                    to='/cdns/$id'
-                                    params={{id: c.id}}
-                                    className='k-mlink'
-                                >
-                                    {c.name}
-                                </Link>
-                            ) : (
-                                c.name
-                            )
-                        }
-                        meta={o.inFront(and([...c.of]) ?? '')}
-                        end={
-                            c.failed.length ? (
-                                <StatusText
-                                    tone='bad'
-                                    icon
-                                >
-                                    {o.cdnFailed(
-                                        c.failed[0]?.why ?? '',
-                                        c.failed.map((f) => f.target.replace('@', ' · ')).join(', '),
-                                    )}
-                                </StatusText>
-                            ) : (
-                                <span className='k-dim'>{o.reachableFrom(c.n, c.n)}</span>
-                            )
-                        }
-                    />
-                ))}
+                {[...cdns].map(([key, c]) => {
+                    const meta = [c.kind, o.inFront(and([...c.of]) ?? '')].filter(Boolean).join(' · ')
+                    const end = c.failed.length ? (
+                        <StatusText
+                            tone='bad'
+                            icon
+                        >
+                            {c.failed[0]?.why}
+                        </StatusText>
+                    ) : (
+                        <StatusText
+                            tone='ok'
+                            dot
+                        >
+                            {o.reachable}
+                        </StatusText>
+                    )
+                    const endMeta = c.failed.length
+                        ? o.at(c.failed.map((f) => f.target.replace('@', ' · ')).join(', '))
+                        : o.fromOf(c.n, c.n)
+                    // A host no CDN holds yet has no page: the CDNs page, where it can be made one.
+                    return c.id ? (
+                        <RowLink
+                            key={key}
+                            to='/cdns/$id'
+                            params={{id: c.id}}
+                            icon={Cloud}
+                            title={c.name}
+                            meta={meta}
+                            end={end}
+                            endMeta={endMeta}
+                        />
+                    ) : (
+                        <RowLink
+                            key={key}
+                            to='/cdns'
+                            icon={Cloud}
+                            title={<span className='k-mono k-dim'>{c.name}</span>}
+                            meta={meta}
+                            end={end}
+                            endMeta={endMeta}
+                        />
+                    )
+                })}
             </RowList>
         </Card>
     )

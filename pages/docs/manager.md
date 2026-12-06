@@ -655,7 +655,8 @@ after (hover its time for the document's serial): **applied**, **refused** with 
 and why, **superseded** when it applied a later document first, or still
 **waiting**. A document in the bucket is not yet one a machine runs, so a
 machine left waiting is one to look at. The newest 100 are kept, in the
-sealed store, never a document itself.
+sealed store, never a document itself: Apply shows the newest 10, and
+**Show older** the rest.
 
 ## Sync hint
 
