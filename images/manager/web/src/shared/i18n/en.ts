@@ -593,6 +593,7 @@ export const en = {
             runs: (version: string) => `Runs ${version}`,
             joined: 'Joined, its facts in',
             released: 'Released',
+            uninstalled: 'Uninstalled',
         },
         closeNote: (update: boolean) =>
             update
@@ -604,10 +605,13 @@ export const en = {
             from ? `The update failed; ${name} stays on ${from}` : `The update on ${name} failed`,
         openApply: 'See its diff in Apply',
         close: 'Close',
-        actions: {takeover: 'Take over', install: 'Install', release: 'Release', update: 'Update'} as Record<
-            string,
-            string
-        >,
+        actions: {
+            takeover: 'Take over',
+            install: 'Install',
+            release: 'Release',
+            update: 'Update',
+            uninstall: 'Uninstall',
+        } as Record<string, string>,
     },
 
     unlock: {
@@ -1744,6 +1748,15 @@ export const en = {
                 takeOver: (app: string) => `Take over ${app}`,
                 notServed: 'followed, not what the site serves',
                 add: 'Add a cover app',
+                swap: (app: string) => `Swap ${app}`,
+                swapTitle: (app: string, host: string) => `Swap ${app} on ${host}`,
+                swapLine: (app: string, host: string) =>
+                    `The new app installs beside ${app}, with its own made-up names and passwords, and ${host}’s site serves it once it runs. Then uninstall ${app} from here.`,
+                uninstall: (app: string) => `Uninstall ${app}`,
+                uninstallTitle: (app: string, host: string) => `Uninstall ${app} from ${host}?`,
+                uninstallLine: (app: string, host: string, serves: boolean) =>
+                    `A command you run on ${host} takes ${app} off it with its data there; its backups on the bucket stay.` +
+                    (serves ? ` ${host}’s site then serves the bundled page.` : ''),
                 addTitle: (host: string) => `Add a cover app to ${host}`,
                 addLine: (host: string) =>
                     `A command you run on ${host} installs it, with its own made-up names and passwords; ${host}’s site serves it once it runs.`,

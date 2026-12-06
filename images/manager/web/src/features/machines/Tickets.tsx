@@ -165,6 +165,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     const state = ticket?.state ?? 'open'
     const ended = state === 'failed' || state === 'expired' || state === 'cancelled'
     const update = issued.action === 'update'
+    const uninstall = issued.action === 'uninstall'
     // A machine taken over is in the draft only once its script's output is in: 404 until then.
     const machine = useQuery({
         ...machineQuery(issued.name),
@@ -173,7 +174,8 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         retry: false,
     }).data
     // An update is done once its script says so: the row shows the release at the manager's next round.
-    const done = update ? state === 'done' : settled(issued.action, machine)
+    // An uninstalled cover app is gone from the draft once its script says so: its 404 says nothing earlier.
+    const done = update || uninstall ? state === 'done' : settled(issued.action, machine)
     const told = useRef(false)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
@@ -198,7 +200,13 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     const left = Math.max(0, Math.round(issued.ticket.expires_at - now / 1000))
     const fetched = state !== 'open' && state !== 'expired' && state !== 'cancelled'
     const final =
-        issued.action === 'release' ? t.steps.released : update ? t.steps.runs(issued.version ?? '') : t.steps.joined
+        issued.action === 'release'
+            ? t.steps.released
+            : update
+              ? t.steps.runs(issued.version ?? '')
+              : uninstall
+                ? t.steps.uninstalled
+                : t.steps.joined
     const steps: Step[] = [
         {
             icon: fetched ? Check : Terminal,
@@ -230,7 +238,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                       : undefined,
         },
         {
-            icon: issued.action === 'release' ? LogOut : update ? CircleArrowUp : UserCheck,
+            icon: issued.action === 'release' ? LogOut : update ? CircleArrowUp : uninstall ? Trash2 : UserCheck,
             state: done ? 'done' : 'waiting',
             text: done ? <strong>{final}</strong> : final,
             meta: done && update ? t.updatedNext : undefined,

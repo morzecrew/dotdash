@@ -4033,14 +4033,16 @@ export interface components {
          *     one its update timer doesn't install by itself. product, with
          *     takeover or install: the cover app of that product on the joined server
          *     or relay named, which joins as a machine of its own (roster.App);
-         *     installed, its host's site serves it (core.cover).
+         *     installed, its host's site serves it (core.cover). uninstall: a joined
+         *     cover app, off its host with its data, its host's site back on the
+         *     bundled page where it served it.
          */
         TicketRequest: {
             /**
              * Action
              * @enum {string}
              */
-            action: "takeover" | "install" | "release" | "update";
+            action: "takeover" | "install" | "release" | "update" | "uninstall";
             /** Product */
             product?: ("vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify") | null;
             /** Kind */

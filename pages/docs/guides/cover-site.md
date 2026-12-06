@@ -131,6 +131,24 @@ app** on its **Cover** card:
 The host has to be joined, and its facts have to name the domain its site
 serves. The card offers nothing in place of an app of your own.
 
+### Swap or uninstall a cover app
+
+A site that serves a followed app alone offers **Swap** and **Uninstall** on
+its **Cover** card:
+
+- **Swap** installs another app beside the first, as **Add a cover app**
+  does, and the site serves the new one once it runs. It never serves the
+  bundled page in between. Then **Uninstall** the old one, which the card
+  now offers.
+- **Uninstall** gives a command that takes the app off the machine with its
+  data there; its backups on the bucket stay. If the site served it, the
+  command first sets the site back to the bundled page. The app then leaves
+  the draft, and Publish stops its document.
+
+**Checks** warns about a site that serves the bundled page, the same on every
+site without an app. With three sites or more, it warns too when one app
+serves most of them.
+
 ### Follow a cover app
 
 A dotdash-utils cover app you installed by hand can follow the manager, as its
