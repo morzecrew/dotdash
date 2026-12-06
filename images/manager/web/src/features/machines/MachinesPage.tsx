@@ -199,15 +199,8 @@ const BY_KIND: Record<Kind, Column[]> = {
             cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
         },
     ],
-    utility: [
-        {
-            id: 'zone',
-            label: en.machine.zone,
-            left: true,
-            sort: ({machine: m}) => m.acme_dns?.zone ?? '',
-            cell: ({machine: m}) => code(m.acme_dns?.zone),
-        },
-    ],
+    // Each utility's own kind, as more than one bundle takes it: Acme DNS.
+    utility: [KIND],
 }
 
 type Sort = {id: string; desc: boolean} | null
@@ -306,7 +299,15 @@ function MachinesList({rows}: {rows: Row[]}) {
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
     const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
-    const columns = [NAME, ...BY_KIND[kind], HEALTH, through(kind), release(setUpdating), SEEN]
+    // Utilities carry no paths, so nothing reads them through.
+    const columns = [
+        NAME,
+        ...BY_KIND[kind],
+        HEALTH,
+        ...(kind === 'utility' ? [] : [through(kind)]),
+        release(setUpdating),
+        SEEN,
+    ]
     const q = search.q?.toLowerCase()
     const inState = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
     const shown = sorted(

@@ -60,6 +60,7 @@ import {useNow} from '@/shared/useNow'
 
 import {
     cancelTicket,
+    kindLabel,
     machineQuery,
     makeTicket,
     ticketCommand,
@@ -811,7 +812,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
             open
             onOpenChange={(o) => !o && onClose()}
             title={m.updateTitle(machine.name, offer.version)}
-            description={u.description(en.forms.kinds[machine.kind] ?? machine.kind, from, offer.from)}
+            description={u.description(kindLabel(machine), from, offer.from)}
             note={why ? u.signIn : undefined}
             onSubmit={(e) => {
                 e.preventDefault()

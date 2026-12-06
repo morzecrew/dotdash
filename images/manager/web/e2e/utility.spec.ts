@@ -13,11 +13,12 @@ test('acme-dns is a machine of its own: its tab, its page and what the manager f
 
         await page.goto(`${service.url}/machines?kind=utility`)
         const row = page.getByRole('row', {name: /^ns /})
-        await expect(row.getByText('auth.example.org')).toBeVisible()
+        await expect(row.getByText('Acme DNS')).toBeVisible()
+        await expect(page.getByRole('columnheader', {name: /Through/})).toHaveCount(0)
         await expect(page.getByRole('row', {name: /^a1 /})).toHaveCount(0)
 
         await row.getByRole('link', {name: 'ns'}).click()
-        await expect(page.getByRole('heading', {name: /^ns/})).toContainText('Utility · acme-dns')
+        await expect(page.getByRole('heading', {name: /^ns/})).toContainText('Acme DNS')
         const answers = page.getByRole('region', {name: 'acme-dns'})
         await expect(answers.getByText('https://auth.example.org')).toBeVisible()
         await expect(answers.getByText('answers')).toHaveCount(2)
