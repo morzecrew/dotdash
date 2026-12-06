@@ -5408,6 +5408,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A server mid-update keeps its place in its group's order, so auto-apply sends its relays no document as it goes and none as it comes back. Past <strong>Updating for at most</strong>, or after a failed update, it goes last as before.</p>
+</li>
+<li>
 <p>A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads <strong>Updating</strong>, <strong>Applying</strong> or <strong>Restarting</strong> in blue everywhere, as its Release tile shows the update, not <strong>Down</strong>. It needs nothing of you and alerts nothing until its next row.</p>
 </li>
 <li>
