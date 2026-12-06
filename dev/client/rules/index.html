@@ -2460,6 +2460,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2931,6 +2942,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3033,17 +3055,16 @@
 
 
 <h1 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h1>
-<p>Everything goes through dotdash unless a rule says otherwise. Three parameters
-hold the rules, checked in this order:</p>
+<p>Everything goes through dotdash unless a rule says otherwise. Three
+parameters hold the rules, checked in this order:</p>
 <ul>
 <li><code>block_rules</code>: destinations refused;</li>
-<li><code>proxy_rules</code>: destinations sent through dotdash, even when a direct rule
-  matches them too, such as one site out of a list that otherwise goes
-  around dotdash;</li>
-<li><code>direct_rules</code>: destinations reached directly, around dotdash.</li>
+<li><code>proxy_rules</code>: destinations sent through dotdash even when a direct rule
+  matches them too;</li>
+<li><code>direct_rules</code>: destinations reached around dotdash.</li>
 </ul>
-<p>Each holds rules in the apps' classical form without the target, one per
-line, with <code>#</code> for comments:</p>
+<p>One rule per line, in the apps' classical form without the target. <code>#</code>
+starts a comment:</p>
 <div class="highlight"><pre><span></span><code># around dotdash
 DOMAIN-SUFFIX,example.net
 IP-CIDR,192.168.0.0/16
@@ -3090,60 +3111,62 @@ IP-CIDR,192.168.0.0/16
 </tr>
 </tbody>
 </table>
-<p>A line of another type stops the change: <code>morzer</code> says which line.</p>
-<p>Edit them in an editor, or set them from a file:</p>
+<p>Edit the rules in an editor, or set them from a file:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>direct_rules
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">direct_rules</span><span class="o">=</span>rules.txt
 </code></pre></div>
 <h2 id="several-conditions-at-once">Several conditions at once<a class="headerlink" href="#several-conditions-at-once" title="Permanent link">&para;</a></h2>
-<p>Each line is a rule of its own, and the first that matches, in the order
-above, decides. So a proxy rule for a name takes every port of it: with
-<code>DOMAIN-SUFFIX,github.com</code> in <code>proxy_rules</code>, SSH to GitHub goes through
-dotdash whatever <code>direct_rules</code> says. An <code>AND</code> line, in the apps' form,
-matches only when all its conditions do:</p>
+<p>The first matching rule decides. A rule for a name covers all its ports. An
+<code>AND</code> line matches only when all its conditions do:</p>
 <div class="highlight"><pre><span></span><code># proxy_rules: GitHub's web through dotdash
 AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
 </code></pre></div>
 <div class="highlight"><pre><span></span><code># direct_rules: SSH around it, GitHub's included
 DST-PORT,22
 </code></pre></div>
-<p>An <code>AND</code> line holds at most one name condition (<code>DOMAIN</code>, <code>DOMAIN-SUFFIX</code>,
-<code>DOMAIN-KEYWORD</code>, <code>DOMAIN-REGEX</code>, <code>GEOSITE</code>), one address condition
-(<code>IP-CIDR</code>, <code>IP-CIDR6</code>, <code>GEOIP</code>) and one <code>DST-PORT</code>. Two of a kind stop the
-change: for either of two names, write two lines. <code>OR</code> and <code>NOT</code> aren't
-taken.</p>
+<ul>
+<li>It holds at most one name, one address and one <code>DST-PORT</code> condition.</li>
+<li>For either of two names, write two lines. <code>OR</code> and <code>NOT</code> aren't taken.</li>
+</ul>
 <h2 id="other-geodata">Other geodata<a class="headerlink" href="#other-geodata" title="Permanent link">&para;</a></h2>
-<p><code>GEOSITE</code> and <code>GEOIP</code> rules name lists in Xray's own <code>geosite.dat</code> and
-<code>geoip.dat</code>. Lists of your choice need those files from elsewhere: give
-<code>geosite</code> (or <code>geoip</code>) a URL and the file's sha256: a pinned version rather
-than one that changes, with no login or query in the URL, which the client's
-log would show:</p>
+<p>For lists beyond Xray's own <code>geosite.dat</code> and <code>geoip.dat</code>, give the client
+other files:</p>
+<ol>
+<li>
+<p>Set <code>geosite</code> (or <code>geoip</code>) to a pinned file's URL and sha256. The URL
+   shows in the log, so keep logins and queries out of it:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sL<span class="w"> </span>&lt;url&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>sha256sum
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">geosite</span><span class="o">=</span><span class="s2">"&lt;url&gt; &lt;sha256&gt;"</span>
 </code></pre></div>
-<p>The client fetches the file through dotdash once it runs, within a minute,
-tests the rules on it, keeps it, and restarts on it; its log says
-<code>geosite.dat: fetched</code>. Add the rules that name its lists then: until it is
-there, Xray has its own file, which lacks them. A client that has such rules
-and no file yet, as after a reinstall, fetches it at start, once, directly,
-where it can: not under <code>tun</code>, whose kill switch stops it, so unset those
-rules until the file is back. A fetched file replaces Xray's own entirely,
-so every list a rule names has to be in it. Unset, the client is back on
-Xray's own.</p>
+</li>
+<li>
+<p>Wait for <code>geosite.dat: fetched</code> in the client's log, within a minute.</p>
+</li>
+<li>Add the rules that name its lists.</li>
+</ol>
+<p>The file replaces Xray's own, so it must hold every list a rule names. Unset
+the parameter to go back.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>After a reinstall, the client fetches the file once at start, directly.
+Under <code>tun</code> the kill switch blocks that fetch. Unset the rules that need
+the file until it is back.</p>
+</div>
 <h2 id="ip-rules-match-addresses-not-names">IP rules match addresses, not names<a class="headerlink" href="#ip-rules-match-addresses-not-names" title="Permanent link">&para;</a></h2>
-<p>An IP rule matches only an address an app gives. A name is never looked up
-to match one, so this machine's resolver never learns the names that go
-through dotdash. <code>no-resolve</code>, which older rules carry, changes nothing.</p>
+<p>An IP rule matches only an address an app gives. Names are never looked up
+to match one. <code>no-resolve</code> changes nothing.</p>
 <h2 id="when-dotdash-is-out-of-reach">When dotdash is out of reach<a class="headerlink" href="#when-dotdash-is-out-of-reach" title="Permanent link">&para;</a></h2>
-<p>With no links at all, as on a first start that can't fetch the subscription,
-everything but the direct rules is refused: nothing leaves around dotdash by
-accident.</p>
-<p>When every link failed its last check, as just after the server was down,
-traffic takes the subscription's first link rather than waiting up to two
-minutes for the next check, so the client carries traffic again as soon as
-the server is back. With a <a href="../../relay/install/#4-on-each-server-the-relays-line-in-relays">standby relay</a>,
-its links come first and are never checked: the client goes through it only
-then.</p>
+<ul>
+<li>With no links, everything but the direct rules is refused.</li>
+<li>When every link failed its last check, traffic takes the first link. With a
+  <a href="../../relay/install/#4-on-each-server-the-relays-line-in-relays">standby relay</a>,
+  it takes the relay's.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A change is refused:</strong> a line has an unknown type, or an <code>AND</code> line has
+  two conditions of one kind. <code>morzer</code> names the line.</li>
+</ul>
 
 
 

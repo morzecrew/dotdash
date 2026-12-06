@@ -2421,6 +2421,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenFlux fallback
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -2436,6 +2453,37 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2783,6 +2831,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -2794,6 +2847,25 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2895,33 +2967,34 @@
 
 
 <h1 id="openflux-fallback">OpenFlux fallback<a class="headerlink" href="#openflux-fallback" title="Permanent link">&para;</a></h1>
-<p>For a client on a network that may, one day, let through only a handful of
-services: a laptop on a phone's hotspot, a router on a mobile modem. When
-every dotdash link fails its probe, the <code>openflux</code> profile hands the traffic
-to an <a href="https://github.com/p1neappleXpress/OpenFlux">OpenFlux</a> client. That
-client reaches this device's OpenFlux exit on a dotdash server over a room or
-call on such a service. When a link answers its probe again, the traffic
-goes back to it.</p>
-<p>It needs the server's <a href="../../server/openflux/"><code>openflux</code> profile</a> with a
-channel for this device. On the server:</p>
+<p>When every dotdash link fails its probe, the <code>openflux</code> profile hands traffic
+to an <a href="https://github.com/p1neappleXpress/OpenFlux">OpenFlux</a> client. It
+reaches this device's exit on a dotdash server over a call service the
+network still lets through. The server needs its
+<a href="../../server/openflux/"><code>openflux</code> profile</a>, with a channel for this
+device.</p>
+<ol>
+<li>
+<p>On the server, print the device's link:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>openflux-link<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>laptop
 </code></pre></div>
-<p>Then on the client:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>openflux_link<span class="w">        </span><span class="c1"># paste the line it printed</span>
+</li>
+<li>
+<p>On the client, paste the line and turn the profile on:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>openflux_link
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>openflux
 </code></pre></div>
+</li>
+</ol>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Speed:</strong> 1-2 Mbit/s in the lab, enough for messages and pages. The link
-  stays the way out until a dotdash link answers its probe again, at most
-  a minute later.</li>
-<li><strong>One device, one channel.</strong> The link is this device's own. A phone with
-  the OpenFlux app on the same link pushes this client off its channel, and
-  the other way round. Give each its own line on the server.</li>
-<li><strong>Not with <code>tun</code>.</strong> The profile serves the proxy port and, shared,
-  the LAN's apps set to it. The whole machine and the LAN gateway go
-  without it for now.</li>
-<li><strong>Carriers that need no account only:</strong> the client runs headless, with no
-  way to answer a captcha a carrier may ask for.</li>
+<li><strong>Speed:</strong> 1-2 Mbit/s in the lab, enough for messages and pages.</li>
+<li><strong>Switching back:</strong> traffic returns to dotdash within a minute of a link
+  answering its probe.</li>
+<li><strong>One channel per device.</strong> Another app on the same link pushes this
+  client off. Give each its own line on the server.</li>
+<li><strong>Not with <code>tun</code>.</strong> It serves only the proxy port.</li>
+<li><strong>Only carriers that need no account.</strong> The client can't answer a captcha.</li>
 </ul>
 
 

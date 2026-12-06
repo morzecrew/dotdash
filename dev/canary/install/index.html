@@ -2609,6 +2609,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#one-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One server
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-targets-and-relays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2635,6 +2646,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         On a mobile line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2872,6 +2894,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#one-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One server
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-targets-and-relays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2898,6 +2931,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         On a mobile line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2931,8 +2975,8 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Set up a canary for one server, then give it more targets, relays among them,
-and put it where devices are.</p>
+<p>Set up a canary for one server, then add more targets, relays among them.</p>
+<h2 id="one-server">One server<a class="headerlink" href="#one-server" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
 <p><strong>On a server</strong>, add a <code>&lt;uuid&gt; canary</code> line to <code>vless_clients</code>, then print
@@ -2940,12 +2984,12 @@ and put it where devices are.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>vless_clients
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>canary-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>canary
 </code></pre></div>
-<p>It prints <code>init</code>, the <code>targets</code> secret with a line for each server of
-the group (keep the ones the canary is to check), and <code>apply</code>.</p>
+<p>It prints <code>init</code>, the <code>targets</code> secret and <code>apply</code>. Keep only the
+<code>targets</code> lines the canary should check.</p>
 </li>
 <li>
-<p><strong>On the canary machine</strong>, run what that printed. The recovery recipient
-   can be the server's own.</p>
+<p><strong>On the canary machine</strong>, run what it printed. The recovery recipient can
+   be the server's own.</p>
 </li>
 <li>
 <p><strong>Alerts:</strong> add a notify target and run <code>doctor</code> every 10 minutes:</p>
@@ -2954,29 +2998,19 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 </code></pre></div>
 </li>
 </ol>
-<p>A canary with no target has nothing to check, and <code>doctor</code> says so until
-<code>targets</code> is set.</p>
 <h2 id="several-targets-and-relays">Several targets, and relays<a class="headerlink" href="#several-targets-and-relays" title="Permanent link">&para;</a></h2>
-<p>To check more, add lines to <code>targets</code>, one per target, at most 50:</p>
+<p>Add one line per target to <code>targets</code>, at most 50:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>targets
 </code></pre></div>
 <ul>
-<li><strong>Another group's servers:</strong> the lines that group's <code>canary-config</code> prints,
-  with the canary's id in that group (its own <code>vless_clients</code> line there).</li>
-<li><strong>A relay:</strong> the line its <code>relay-entry</code> prints, once for each group to check
-  it in. Fill in the group, <code>&lt;group&gt;</code>, and the canary's id there, <code>&lt;id&gt;</code>, as
-  that group's <code>canary-config</code> prints them. With Hysteria2, <code>&lt;password&gt;</code> is
-  the part of the canary's <code>hysteria2://</code> link through the relay before the
-  <code>@</code>, which its server prints:
-  <code>client-config --output -- --full --relay &lt;relay&gt; &lt;canary&gt;</code>. The canary
-  then connects through the relay, as a phone on that network would, so it
-  checks the relay's entry and that group behind it
-  (<a href="../../relay/gateway/#health-per-group">Health per group</a>).</li>
+<li><strong>Another group's servers:</strong> that group's <code>canary-config</code> lines. The
+  canary needs a <code>vless_clients</code> line there.</li>
+<li><strong>A relay:</strong> its <code>relay-entry</code> line, once per group. Fill in <code>&lt;group&gt;</code> and
+  <code>&lt;id&gt;</code> from that group's <code>canary-config</code>.</li>
+<li><strong>With Hysteria2:</strong> fill in <code>&lt;password&gt;</code>, the part before the <code>@</code> of
+  <code>client-config --output -- --full --relay &lt;relay&gt; &lt;canary&gt;</code> on its server.</li>
 </ul>
-<p>A relay checked in two groups is two targets: one getting through and the
-other not says the relay answers, and its way to the second group's servers
-is down.</p>
-<p>A <code>canary/1</code> line, one per target:</p>
+<p>The line's form:</p>
 <div class="highlight"><pre><span></span><code>canary/1 &lt;machine&gt;@&lt;group&gt; &lt;server&gt; &lt;address&gt; &lt;port&gt; &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; &lt;id&gt; [&lt;token&gt;=&lt;value&gt; ...]
 </code></pre></div>
 <table>
@@ -2993,31 +3027,31 @@ is down.</p>
 </tr>
 <tr>
 <td><code>address</code></td>
-<td>where to connect: a server's domain, a relay's entry host</td>
+<td>a server's domain, a relay's entry host</td>
 </tr>
 <tr>
 <td><code>port</code></td>
-<td>REALITY's port: a server's <code>https_port</code>, 443 for a relay</td>
+<td>a server's <code>https_port</code>, 443 for a relay</td>
 </tr>
 <tr>
 <td><code>public key</code>, <code>short id</code>, <code>encryption</code>, <code>id</code></td>
-<td>as a device's link carries them: the <code>pbk</code>, the <code>sid</code>, the <code>encryption=</code>, and the canary's id in that group</td>
+<td>the link's <code>pbk</code>, <code>sid</code>, <code>encryption=</code>, and the canary's id</td>
 </tr>
 <tr>
 <td><code>xhttp=&lt;path&gt;</code></td>
-<td>XHTTP, through the server's cover site or the relay's own site</td>
+<td>XHTTP through the cover site or the relay's site</td>
 </tr>
 <tr>
 <td><code>xr=&lt;port&gt;</code></td>
-<td><a href="../../server/xhttp-reality/">XHTTP with REALITY</a> on its own port, on the <code>xhttp=</code> path</td>
+<td><a href="../../server/xhttp-reality/">XHTTP with REALITY</a> on its own port</td>
 </tr>
 <tr>
 <td><code>kcp=&lt;port&gt;,&lt;header&gt;,&lt;open&gt;,&lt;seed&gt;</code></td>
-<td><a href="../../server/mkcp/">mKCP</a>: its port, <code>kcp_header</code>, <code>kcp_open</code> and seed</td>
+<td><a href="../../server/mkcp/">mKCP</a></td>
 </tr>
 <tr>
 <td><code>hy2=&lt;port&gt;,&lt;password&gt;,&lt;pin&gt;</code></td>
-<td><a href="../../server/hysteria2/">Hysteria2</a>: its port, the canary's Hysteria2 password there (never the id, but one derived from it), and the certificate's pin under <a href="../../server/hysteria2/#its-own-certificate"><code>hysteria2_cert=own</code></a>, else <code>none</code></td>
+<td><a href="../../server/hysteria2/">Hysteria2</a>; the pin under <a href="../../server/hysteria2/#its-own-certificate"><code>hysteria2_cert=own</code></a>, else <code>none</code></td>
 </tr>
 <tr>
 <td><code>cdn=&lt;name&gt;,...</code>, <code>door=&lt;name&gt;[/&lt;path&gt;],...</code>, <code>cdnpath=&lt;path&gt;</code></td>
@@ -3025,22 +3059,28 @@ is down.</p>
 </tr>
 </tbody>
 </table>
-<p>The line holds what devices' links carry, and the canary's id: it is as
-private as a device's link.</p>
+<p>Keep the line as private as a device's link.</p>
 <h2 id="on-a-small-machine">On a small machine<a class="headerlink" href="#on-a-small-machine" title="Permanent link">&para;</a></h2>
-<p>A VM with 512 MB of memory runs a canary with swap: a 1 GiB swap file, or
-zram. Without swap, 1 GiB is the realistic minimum: Docker, morzer and the
-canary leave 512 MB too little room once <code>doctor</code> or an update runs the
-health check.</p>
+<p>A VM with 512 MB of memory needs swap: a 1 GiB swap file, or zram. Without
+swap, use 1 GiB.</p>
 <h2 id="on-a-mobile-line">On a mobile line<a class="headerlink" href="#on-a-mobile-line" title="Permanent link">&para;</a></h2>
-<p>Mobile networks can be restricted where wired lines are not, so a canary on
-a wired line can't see what phones see. Run one on a small machine with a USB
-mobile modem on the network you care about, with mobile data as its only way
-out, and give it the relays phones use. One for each network and region that
-matters. A canary that fails there while the relay's <code>servers</code> task shows
-the canary's group <code>live</code> means the relay's address no longer gets through
-for devices. With the manager, tick the pools of the devices on that network
-in the canary's settings, so a relay it loses leaves those devices alone.</p>
+<p>Mobile networks can be stricter than wired lines. For each mobile network
+and region that matters:</p>
+<ol>
+<li>Run a canary on a small machine with a USB mobile modem on that network.
+   Make mobile data its only way out.</li>
+<li>Give it the relays phones use.</li>
+<li>With the manager, tick the pools of that network's devices in the canary's
+   settings.</li>
+</ol>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>doctor</code> says there is nothing to check:</strong> add a line to <code>targets</code>.</li>
+<li><strong>A relay fails in one group only:</strong> its way to that group's servers is
+  down.</li>
+<li><strong>A relay fails while its <code>servers</code> task shows the group <code>live</code>:</strong> devices
+  on that network can't reach the relay's address.</li>
+</ul>
 
 
 

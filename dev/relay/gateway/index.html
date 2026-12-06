@@ -2151,17 +2151,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#through-another-relay" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Through another relay
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-a-seized-relay-gives-away" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2173,10 +2162,21 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#moving-from-018" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Moving from 0.18
+        Upgrading from 0.18
       </span>
     </span>
   </a>
@@ -2960,17 +2960,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#through-another-relay" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Through another relay
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-a-seized-relay-gives-away" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2982,10 +2971,21 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#moving-from-018" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Moving from 0.18
+        Upgrading from 0.18
       </span>
     </span>
   </a>
@@ -3019,49 +3019,36 @@
 
 
 <h1 id="one-relay-several-server-groups">One relay, several server groups<a class="headerlink" href="#one-relay-several-server-groups" title="Permanent link">&para;</a></h1>
-<p>Every relay is a gateway: it carries each device on to that device's own
-server group, and to no other. A relay with one line in <code>servers</code> and one
-with five run the same way. Groups are unrelated networks of servers, each
-with its own keys, devices and exit: <code>a</code> and <code>b</code> below.</p>
+<p>Every relay carries each device to that device's own server group, and to no
+other. Groups are unrelated sets of servers, each with its own keys, devices
+and exit: <code>a</code> and <code>b</code> below.</p>
 <h2 id="how-a-device-finds-its-group">How a device finds its group<a class="headerlink" href="#how-a-device-finds-its-group" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Its id.</strong> Each group's servers serve the relay a list of their devices,
-  which the relay fetches through its own tunnel to that group every
-  minute, at an internal name only relays may ask for. The list names each
-  device by its <a href="#pseudonyms">pseudonym</a>, never its name, and the relay names
-  it <code>&lt;pseudonym&gt;@&lt;group&gt;</code> and sends it to that group's servers alone.</li>
-<li><strong>Its subscription.</strong> A device keeps its URL, <code>https://&lt;relay&gt;/&lt;token&gt;</code>.
-  The relay's site routes it by the token's first 12 hex characters, which
-  the device's group lists with each device, and the group's server serves
-  it. The relay never holds a whole token: a seized relay can fetch only the
-  subscriptions devices ask it for, as before.</li>
-<li><strong>No restart.</strong> A device added or deleted on its server reaches the relay
-  within a minute, through Xray's API. One exception: a device deleted while
-  it is connected restarts the relay's Xray, which alone cuts a connection
-  already open. Every device's connections then drop, and each device's first
-  try after it fails once.</li>
+<li><strong>By its id.</strong> Every minute, the relay fetches each group's device list
+  through its tunnel to that group. The list names each device by its
+  <a href="#pseudonyms">pseudonym</a>. The relay sends it to that group's servers alone.</li>
+<li><strong>By its subscription,</strong> <code>https://&lt;relay&gt;/&lt;token&gt;</code>. The relay routes it by
+  the token's first 12 hex characters. It never holds a whole token.</li>
+<li><strong>With no restart.</strong> Devices added or deleted on a server reach the relay
+  within a minute.</li>
 </ul>
 <h2 id="isolation">Isolation<a class="headerlink" href="#isolation" title="Permanent link">&para;</a></h2>
-<p>The relay's routing comes from its image, not a template, and three of its
-rules fail closed:</p>
+<p>Three routing rules fail closed:</p>
 <ul>
 <li>the default way out is a blackhole;</li>
-<li>a group whose servers are all down, or not reached yet after a start,
-  falls back to its own first server, never to another group's;</li>
+<li>a group whose servers are all down falls back to its own first server, not
+  another group's;</li>
 <li>the last rule blocks whatever no other rule took.</li>
 </ul>
-<p>So with <code>b</code>'s servers down, <code>b</code>'s devices and subscriptions get nothing,
-and never reach <code>a</code>'s servers or exit. A device can't ask any server for its
-internal names through the relay either.</p>
-<p>An id that two groups list, which Xray would take for one device, is dropped
-from both, as is a subscription prefix two groups share: that device
-fetches from its server or another relay. <code>servers</code> names what was dropped.</p>
+<p>With <code>b</code>'s servers down, <code>b</code>'s devices get nothing. They never reach <code>a</code>'s
+servers or exit. An id or subscription prefix that two groups list is dropped
+from both. <code>servers</code> names what was dropped.</p>
 <h2 id="health-per-group">Health per group<a class="headerlink" href="#health-per-group" title="Permanent link">&para;</a></h2>
-<p>morzer's health check says only that the relay's own machinery works: Xray
+<p>morzer's health check covers only the relay's machinery. It passes when Xray
 runs on the <code>servers</code> and <code>via</code> it was given, and its agent reached Xray in
 the last two minutes. An idle relay, or one whose groups are all down, is
-healthy, and a <code>servers</code> line a server doesn't take yet rolls nothing back.</p>
-<p>Each group has a state of its own:</p>
+healthy.</p>
+<p>Each group has its own state:</p>
 <table>
 <thead>
 <tr>
@@ -3094,68 +3081,68 @@ healthy, and a <code>servers</code> line a server doesn't take yet rolls nothing
 </tbody>
 </table>
 <p><code>refused</code> means this relay's line is not in that server's <code>relays</code>, or the
-relay's <code>servers</code> line for the group is out of date. The state is in the
-<code>servers</code> task, in the facts under <code>groups</code>, in the log
-(<code>gateway: group b down: …</code>), and under the <code>metrics</code> profile in
-<code>dotdash_group_live{group}</code>, <code>dotdash_group_devices{group}</code> and
-<code>dotdash_group_list_age_seconds{group}</code>. morzer's <code>notify</code> fires only on a
-failed health check, so alert on <code>dotdash_group_live == 0</code> for a group.</p>
-<p>A canary checks a relay as a device of one group, a target per group: each
-verdict covers the relay's entry from the device's network and that one group
-behind it. <code>r1@a</code> passing while <code>r1@b</code> fails and <code>servers</code> says <code>b down</code>
-means the entry is fine and <code>b</code> is down.</p>
+relay's <code>servers</code> line for the group is out of date.</p>
+<p>The state shows in:</p>
+<ul>
+<li>the <code>servers</code> task;</li>
+<li>the facts, under <code>groups</code>;</li>
+<li>the log, as <code>gateway: group b down: …</code>;</li>
+<li>the <code>metrics</code> profile's <code>dotdash_group_live{group}</code>,
+  <code>dotdash_group_devices{group}</code> and <code>dotdash_group_list_age_seconds{group}</code>.</li>
+</ul>
+<p>morzer's <code>notify</code> fires only on a failed health check. Alert on
+<code>dotdash_group_live == 0</code> for a group.</p>
+<p>A canary checks a relay once per group. If <code>r1@a</code> passes, <code>r1@b</code> fails and
+<code>servers</code> says <code>b down</code>, the relay is fine and <code>b</code> is down.</p>
 <h2 id="pseudonyms">Pseudonyms<a class="headerlink" href="#pseudonyms" title="Permanent link">&para;</a></h2>
-<p>A relay never learns a device's name. Its group's servers name each device
-in the list by a pseudonym: the first 12 hex characters of
-<code>sha256("&lt;relay_seed&gt;:device:&lt;name&gt;")</code>. Without the group's <code>relay_seed</code>,
-which relays never get, the pseudonym can't be turned back into the name.
-So the relay's facts, its <code>servers</code> task and its log show
-<code>3f9a1c2b4d5e@b</code>, not <code>alice-phone@b</code>. The
-<a href="../../manager/devices/#leaked-links">manager</a> maps them back. By hand,
-on any server of the group:</p>
+<p>A relay never learns a device's name. Servers list each device by a
+pseudonym: the first 12 hex characters of
+<code>sha256("&lt;relay_seed&gt;:device:&lt;name&gt;")</code>. Relays never get <code>relay_seed</code>. The
+relay's facts, <code>servers</code> task and log show <code>3f9a1c2b4d5e@b</code>, not
+<code>alice-phone@b</code>.</p>
+<p>The <a href="../../manager/devices/#leaked-links">manager</a> maps them back. By hand, on
+any server of the group:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>device-pseudonyms<span class="w"> </span>--output<span class="w">                   </span><span class="c1"># every device: &lt;pseudonym&gt; &lt;name&gt;</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>device-pseudonyms<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>3f9a1c2b4d5e<span class="w">   </span><span class="c1"># one, by pseudonym or name</span>
 </code></pre></div>
-<p>A device with no name has no pseudonym. The relay names it by the first 8
-hex characters of its id's SHA-256. A new <code>relay_seed</code> gives every device a
-new pseudonym, and cuts off every relay anyway. Servers named devices by
-name before: the first list a relay gets once its servers update renames
-every device, which restarts the relay's Xray once if one is connected.
-Every connection through it then drops, as on an update.</p>
-<h2 id="through-another-relay">Through another relay<a class="headerlink" href="#through-another-relay" title="Permanent link">&para;</a></h2>
-<p><code>via</code> works per group with no special case. Relay X lists relay Y's line in
-its <code>via</code> secret; for each group, X reaches Y with its own id there, and Y
-lets it in because that group's list for Y holds X's id, which it does only
-while that group's servers have <code>X via=Y</code> in <code>relay_flags</code>. No list holds
-another relay's id otherwise. A group Y doesn't serve, or whose servers lack
-the flag, is refused at Y, and X shows it <code>down</code>.</p>
+<ul>
+<li>A device with no name shows as the first 8 hex characters of its id's
+  SHA-256.</li>
+<li>A new <code>relay_seed</code> gives every device a new pseudonym. It also cuts off
+  every relay.</li>
+</ul>
 <h2 id="what-a-seized-relay-gives-away">What a seized relay gives away<a class="headerlink" href="#what-a-seized-relay-gives-away" title="Permanent link">&para;</a></h2>
-<p>Every group's <code>server/1</code> line, each a way into that group's servers and exit;
-the relay's keys; and, while it runs, every group's device ids and
-<a href="#pseudonyms">pseudonyms</a>, which it holds in memory alone, but not their
-names, and the ids of the relays that go through it (<code>via=</code>), but no other
-relay's. The <code>servers</code> secret is on disk, encrypted to the
-machine's own identity on the same disk. Its logs hold every SSH login's
-source address, unless you come in through a jump host
-(<a href="../../#what-every-machine-needs">What every machine needs</a>). Delete the relay's line from each
-server's <code>relays</code> to cut it off. The ids of relays that went through it
-would still let its taker in: delete their lines too, or give each a new
-<code>nonce</code> and line (<a href="../operations/#keys">Keys</a>). A new <code>relay_seed</code> on a group
-cuts off every relay of that group.</p>
-<p>Under <code>cert_issuer=acme-dns</code> it also holds the key of the wildcard over its
-parent, valid for every other relay under it until it expires. Placed in the
-path, its taker can pass for those relays on Hysteria2 and read the
-destinations of devices that use it there, and their passwords on that relay,
-which open nothing else; REALITY and XHTTP check keys of each relay's own. A
-relay under <a href="../reference/#profiles"><code>hysteria2_cert=own</code></a> is out of it:
-devices pin its own certificate.</p>
-<h2 id="moving-from-018">Moving from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>
-<p>From 0.21 a server no longer reads the relay lines of 0.18, so it can't
-serve a relay of 0.18: <code>client-config</code> refuses such a line, and the <code>lists</code>
-health check fails while <code>relays</code> holds one. A fleet still at 0.18 updates
-to 0.20 first, moves its relays to <code>relay/1</code> lines there, as
+<ul>
+<li>every group's <code>server/1</code> line, each a way into that group's servers and
+  exit;</li>
+<li>the relay's keys;</li>
+<li>while it runs, every group's device ids and pseudonyms, but not names;</li>
+<li>the ids of relays that go through it (<code>via=</code>);</li>
+<li>every SSH login's source address, unless you use a jump host
+  (<a href="../../#what-every-machine-needs">What every machine needs</a>);</li>
+<li>under <code>cert_issuer=acme-dns</code>, the wildcard key over its parent
+  (<a href="../reference/#hysteria2">Hysteria2</a>).</li>
+</ul>
+<p>To cut it off:</p>
+<ol>
+<li>Delete its line from each server's <code>relays</code>.</li>
+<li>Delete the lines of relays that went through it too, or give each a new
+   <code>nonce</code> and line (<a href="../operations/#keys">Keys</a>).</li>
+</ol>
+<p>A new <code>relay_seed</code> on a group cuts off every relay of that group.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Every device's connections drop at once:</strong> a device was deleted while
+  connected. That restarts the relay's Xray. Each device's next try fails
+  once.</li>
+<li><strong>A device can't use the relay:</strong> two groups list its id or subscription
+  prefix. It fetches from its server or another relay instead.</li>
+</ul>
+<h2 id="moving-from-018">Upgrading from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>
+<p>Servers no longer read 0.18 relay lines. A fleet still at 0.18 updates to
+0.20 first and moves its relays to <code>relay/1</code> lines there, as
 <a href="https://github.com/morzecrew/dotdash/blob/v0.20.0/pages/docs/relay/gateway.md#moving-from-018">0.20's Moving from 0.18</a>
-says, and only then goes on to 0.21.</p>
+says. Then it goes on.</p>
 
 
 

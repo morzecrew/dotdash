@@ -2931,8 +2931,10 @@
 
 
 <h1 id="canary-reference">Canary reference<a class="headerlink" href="#canary-reference" title="Permanent link">&para;</a></h1>
-<p>The canary's parameters, its one secret and its tasks.</p>
+<p>The canary's parameters, secret and tasks.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
+<p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>. URLs take <code>http://</code> or
+<code>https://</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2950,52 +2952,52 @@
 <tr>
 <td><code>check_interval</code></td>
 <td><code>60</code></td>
-<td>seconds from the start of one round of the probe's checks to the next (<a href="../checks/#what-the-checks-cost">what they cost</a>)</td>
+<td>seconds from one round's start to the next; <code>300</code> on a metered line (<a href="../checks/#what-the-checks-cost">cost</a>)</td>
 </tr>
 <tr>
 <td><code>freeze_interval</code></td>
 <td><code>600</code></td>
-<td>seconds between a target's freeze checks and burst; what they found holds meanwhile</td>
+<td>seconds between a target's <a href="../checks/#freezes">freeze checks</a> and burst; <code>3600</code> on a metered line</td>
 </tr>
 <tr>
 <td><code>cdn_interval</code></td>
 <td><code>3600</code></td>
-<td>seconds between the checks of each CDN in front of a relay, freeze checks included; what they found holds meanwhile</td>
+<td>seconds between the checks of each CDN in front of a relay or server</td>
 </tr>
 <tr>
 <td><code>download_url</code></td>
 <td><code>https://speed.cloudflare.com/__down?bytes=1000000</code></td>
-<td>what <code>measure</code> downloads for its Mbit/s, <code>http://</code> or <code>https://</code>; <code>none</code> skips the downloads</td>
+<td>what <code>measure</code> downloads for its Mbit/s; <code>none</code> skips it</td>
 </tr>
 <tr>
 <td><code>control_url</code></td>
 <td><code>none</code></td>
-<td>sites this canary's network reaches without dotdash, comma-separated, which the probe fetches directly each round; <code>none</code> for no such check</td>
+<td>sites reached without dotdash, comma-separated (<a href="../checks/#the-canarys-own-network">own network</a>)</td>
 </tr>
 <tr>
 <td><code>freeze_url</code></td>
 <td><code>https://speed.cloudflare.com/__down?bytes=65536</code></td>
-<td>what the freeze checks download through each transport after <code>probe_url</code>, past the 16-20 KB a freeze lets through, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
-</tr>
-<tr>
-<td><code>burst_check</code></td>
-<td><code>true</code></td>
-<td>whether the freeze checks end with a burst through each target's REALITY, for a network that freezes a device opening several connections at once; <code>false</code> skips it</td>
+<td>what the freeze checks download; <code>none</code> skips it</td>
 </tr>
 <tr>
 <td><code>freeze_up_url</code></td>
 <td><code>https://speed.cloudflare.com/__up</code></td>
-<td>where the freeze checks upload 64 KB through each transport, for a freeze counted on what the device sends, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
+<td>where the freeze checks upload 64 KB; <code>none</code> skips it</td>
+</tr>
+<tr>
+<td><code>burst_check</code></td>
+<td><code>true</code></td>
+<td><code>false</code> skips the burst through REALITY</td>
 </tr>
 <tr>
 <td><code>udp_target</code></td>
 <td><code>1.1.1.1:53</code></td>
-<td>a DNS server, <code>host:port</code>, that the probe asks over UDP through each transport, for <code>udp</code></td>
+<td>a DNS server, <code>host:port</code>, asked over UDP for <code>udp</code></td>
 </tr>
 <tr>
 <td><code>ipv6_url</code></td>
 <td><code>none</code></td>
-<td>an address reachable over IPv6 alone (an AAAA record only, <code>http://</code> or <code>https://</code>), which the probe fetches through each transport, for <code>ipv6</code>; <code>none</code> for no such check</td>
+<td>an address reachable over IPv6 alone (AAAA only), fetched for <code>ipv6</code></td>
 </tr>
 </tbody>
 </table>
@@ -3010,7 +3012,7 @@
 <tbody>
 <tr>
 <td><code>targets</code></td>
-<td>a <a href="../install/#several-targets-and-relays"><code>canary/1</code> line</a> per target, as a server's <code>canary-config</code> or a relay's <code>relay-entry</code> prints it, or the manager sends it</td>
+<td>a <a href="../install/#several-targets-and-relays"><code>canary/1</code> line</a> per target, at most 50</td>
 </tr>
 </tbody>
 </table>
@@ -3025,11 +3027,11 @@
 <tbody>
 <tr>
 <td><code>measure --output -- [count] [url] [timeout]</code></td>
-<td>each transport of each target <code>count</code> times (20 by default), as JSON</td>
+<td>each transport of each target <code>count</code> times (20 by default), as JSON (<a href="../checks/#measure-on-demand">Measure on demand</a>)</td>
 </tr>
 <tr>
 <td><code>facts --output</code></td>
-<td>the probe's latest reading per target and when it began: what it was given, whether each transport and each CDN in front of a relay gets through (<code>freeze_url</code> included), the bytes a stopped download got; and whether <code>control_url</code> answers, as JSON; what the manager reads</td>
+<td>the latest reading of each target, and whether <code>control_url</code> answers, as JSON (<a href="../checks/">What it checks</a>)</td>
 </tr>
 </tbody>
 </table>

@@ -2956,9 +2956,9 @@
 
 
 <h1 id="client-reference">Client reference<a class="headerlink" href="#client-reference" title="Permanent link">&para;</a></h1>
-<p>The client's parameters, secrets, tasks and health check.</p>
+<p>The client's parameters, secrets, tasks and health checks.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
-<p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>; edit a rules parameter
+<p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>. Edit a rules parameter
 with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <table>
 <thead>
@@ -2972,7 +2972,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>listen</code></td>
 <td><code>127.0.0.1</code></td>
-<td>the address the proxy port is published on; anything but <code>127.0.0.1</code> asks devices for <code>proxy_user</code> and <code>proxy_password</code> (<a href="../network/">sharing</a>)</td>
+<td>the proxy port's address; any other asks devices for <code>proxy_user</code> and <code>proxy_password</code> (<a href="../network/">sharing</a>)</td>
 </tr>
 <tr>
 <td><code>port</code></td>
@@ -2980,19 +2980,19 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td>the SOCKS5 and HTTP proxy port</td>
 </tr>
 <tr>
-<td><code>geoip</code></td>
-<td>empty</td>
-<td>a <code>geoip.dat</code> in place of Xray's own, as <code>&lt;url&gt; &lt;sha256&gt;</code> (<a href="../rules/#other-geodata">other geodata</a>)</td>
-</tr>
-<tr>
-<td><code>geosite</code></td>
-<td>empty</td>
-<td>a <code>geosite.dat</code> in place of Xray's own, as <code>&lt;url&gt; &lt;sha256&gt;</code></td>
-</tr>
-<tr>
 <td><code>proxy_user</code></td>
 <td><code>dotdash</code></td>
 <td>the username devices give beyond <code>127.0.0.1</code></td>
+</tr>
+<tr>
+<td><code>subscription_interval</code></td>
+<td><code>3600</code></td>
+<td>seconds between subscription fetches (<a href="../#the-subscription">The subscription</a>)</td>
+</tr>
+<tr>
+<td><code>probe_url</code></td>
+<td><code>https://www.gstatic.com/generate_204</code></td>
+<td>what link picking and the health check fetch through dotdash; any 2xx is healthy</td>
 </tr>
 <tr>
 <td><code>direct_rules</code></td>
@@ -3007,52 +3007,52 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>proxy_rules</code></td>
 <td>a comment</td>
-<td>destinations sent through dotdash even when a direct rule matches them too, one rule per line</td>
+<td>destinations sent through dotdash even when a direct rule matches, one rule per line</td>
 </tr>
 <tr>
-<td><code>subscription_interval</code></td>
-<td><code>3600</code></td>
-<td>seconds between fetches of the subscription</td>
+<td><code>geoip</code></td>
+<td>empty</td>
+<td>a <code>geoip.dat</code> in place of Xray's own, as <code>&lt;url&gt; &lt;sha256&gt;</code> (<a href="../rules/#other-geodata">other geodata</a>)</td>
 </tr>
 <tr>
-<td><code>probe_url</code></td>
-<td><code>https://www.gstatic.com/generate_204</code></td>
-<td>what picking the fastest link and the health check fetch through dotdash</td>
+<td><code>geosite</code></td>
+<td>empty</td>
+<td>a <code>geosite.dat</code> in place of Xray's own, as <code>&lt;url&gt; &lt;sha256&gt;</code></td>
 </tr>
 <tr>
 <td><code>cdn</code></td>
 <td><code>use</code></td>
-<td><code>skip</code>: links through a CDN are never picked nor probed; only a subscription with nothing else still sends traffic to one. A dotdash server of 0.13.0 or later tells a relay's CDN links apart</td>
+<td><code>skip</code>: CDN links are never picked or probed, unless the subscription has nothing else</td>
 </tr>
 <tr>
 <td><code>ipv6</code></td>
 <td><code>allow</code></td>
-<td><code>block</code>: every IPv6 destination refused before any other rule, a direct rule's included, so apps fall back to IPv4; with <code>tun</code> it is still taken in, so nothing leaves around dotdash</td>
-</tr>
-<tr>
-<td><code>gateway</code></td>
-<td><code>false</code></td>
-<td>under <code>tun</code>, this machine is its LAN's gateway, and <code>doctor</code> checks the host for it (<a href="../tun/#a-gateway-for-the-lan">gateway</a>)</td>
-</tr>
-<tr>
-<td><code>dns_listen</code></td>
-<td><code>none</code></td>
-<td>under <code>tun</code>, the address and port that answers the LAN's DNS, such as <code>192.168.1.10:53</code> (<a href="../tun/#a-gateway-for-the-lan">gateway</a>)</td>
-</tr>
-<tr>
-<td><code>inbound_ports</code></td>
-<td>empty</td>
-<td>under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose connections from off the machine's networks, as its router forwards them, are answered the way they came, around TUN: replies alone, IPv4 (<a href="../tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
+<td><code>block</code>: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4</td>
 </tr>
 <tr>
 <td><code>dns_server</code></td>
 <td><code>1.1.1.1</code></td>
-<td>under <code>tun</code>, the DNS server asked directly, around dotdash, for dotdash's server names, the direct rules and the LAN's own names (<a href="../tun/">tun</a>)</td>
+<td>under <code>tun</code>, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names (<a href="../tun/">tun</a>)</td>
+</tr>
+<tr>
+<td><code>gateway</code></td>
+<td><code>false</code></td>
+<td>under <code>tun</code>, this machine is the LAN's gateway (<a href="../tun/#a-gateway-for-the-lan">gateway</a>)</td>
+</tr>
+<tr>
+<td><code>dns_listen</code></td>
+<td><code>none</code></td>
+<td>under <code>tun</code>, the address and port answering the LAN's DNS, such as <code>192.168.1.10:53</code></td>
+</tr>
+<tr>
+<td><code>inbound_ports</code></td>
+<td>empty</td>
+<td>under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose forwarded connections are answered around TUN; IPv4 (<a href="../tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
 </tr>
 </tbody>
 </table>
-<p>Profiles (<code>installation.profile</code>): <code>tun</code>, the <a href="../tun/">whole machine</a>,
-Linux-only; <code>openflux</code>, the <a href="../openflux/">OpenFlux fallback</a>.</p>
+<p>Profiles (<code>installation.profile</code>): <a href="../tun/"><code>tun</code></a>, Linux only, and
+<a href="../openflux/"><code>openflux</code></a>, not with <code>tun</code>.</p>
 <h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3066,7 +3066,7 @@ Linux-only; <code>openflux</code>, the <a href="../openflux/">OpenFlux fallback<
 <tr>
 <td><code>subscription_url</code></td>
 <td>no</td>
-<td>the device's subscription URLs, as the server's <code>client-config</code> prints them, one a line: each fetch tries them in turn and takes the first that answers, so a server or relay down or blocked leaves the others</td>
+<td>the device's subscription URLs from <code>client-config</code>, one a line; each fetch takes the first that answers</td>
 </tr>
 <tr>
 <td><code>proxy_password</code></td>
@@ -3076,7 +3076,7 @@ Linux-only; <code>openflux</code>, the <a href="../openflux/">OpenFlux fallback<
 <tr>
 <td><code>openflux_link</code></td>
 <td>no</td>
-<td>under the <code>openflux</code> profile, this device's OpenFlux link, as the server's <code>openflux-link</code> task prints it (<a href="../openflux/">OpenFlux</a>)</td>
+<td>under <code>openflux</code>, the line the server's <code>openflux-link</code> task prints</td>
 </tr>
 </tbody>
 </table>
@@ -3096,12 +3096,13 @@ Linux-only; <code>openflux</code>, the <a href="../openflux/">OpenFlux fallback<
 </tbody>
 </table>
 <h2 id="health">Health<a class="headerlink" href="#health" title="Permanent link">&para;</a></h2>
-<p><code>doctor</code> and each <code>apply</code> fetch <code>probe_url</code> through dotdash; under <code>tun</code>,
-check that the <a href="../tun/#the-kill-switch">kill switch</a>'s rules are in place,
-IPv6's too, and its DNS table; with <code>inbound_ports</code>, its rules and table, and
-an <code>rp_filter</code> that lets its connections in
-(<a href="../tun/#rp_filter">rp_filter</a>); and with <code>gateway=true</code>, check that the
-host forwards the LAN into TUN.</p>
+<p><code>doctor</code> and each <code>apply</code> check:</p>
+<ul>
+<li><code>through-dotdash</code>: <code>probe_url</code> through dotdash, in up to three tries;</li>
+<li><code>killswitch</code>, under <code>tun</code>: the <a href="../tun/#the-kill-switch">kill switch</a>'s
+  rules, and with <code>inbound_ports</code> the <a href="../tun/#rp_filter">rp_filter</a>;</li>
+<li><code>gateway</code>, with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
+</ul>
 
 
 

@@ -2895,18 +2895,11 @@
 
 
 <h1 id="share-the-proxy-port">Share the proxy port<a class="headerlink" href="#share-the-proxy-port" title="Permanent link">&para;</a></h1>
-<p>The proxy port, 7890, is SOCKS5 and HTTP on one port. At first it listens on
-<code>127.0.0.1</code>, for this machine alone, and asks for nothing. To let other
-devices on the LAN use it, publish it on an address they can reach. Devices
-then have to give a username and a password: <code>dotdash</code> and the generated
-<code>proxy_password</code> secret.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><code>192.168.1.10</code> below stands for this machine's LAN address: use yours.</p>
-</div>
+<p>The proxy port, 7890, serves SOCKS5 and HTTP on <code>127.0.0.1</code>. Published on
+the LAN, it asks for the user <code>dotdash</code> and the generated <code>proxy_password</code>.</p>
 <ol>
 <li>
-<p><strong>Find this machine's LAN address</strong>, the one devices reach it at:</p>
+<p><strong>Find this machine's LAN address.</strong> <code>192.168.1.10</code> below stands for it:</p>
 <div class="highlight"><pre><span></span><code>hostname<span class="w"> </span>-I<span class="w">     </span><span class="c1"># this machine's addresses, such as 192.168.1.10</span>
 </code></pre></div>
 </li>
@@ -2914,10 +2907,8 @@ then have to give a username and a password: <code>dotdash</code> and the genera
 <p><strong>Publish the port</strong> on that address:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">listen</span><span class="o">=</span><span class="m">192</span>.168.1.10
 </code></pre></div>
-<p>Or on every address of this machine with <code>listen=0.0.0.0</code>, which keeps
-working if the address changes but also publishes the port on any other
-network the machine is on. Allow 7890/tcp from the LAN if the machine has
-a firewall.</p>
+<p><code>listen=0.0.0.0</code> publishes it on every network the machine is on. If the
+machine has a firewall, allow 7890/tcp from the LAN.</p>
 </li>
 <li>
 <p><strong>Print the settings</strong> devices need:</p>
@@ -2930,17 +2921,16 @@ http://dotdash:&lt;password&gt;@192.168.1.10:7890
 Or, for an app that asks for them apart: server 192.168.1.10, port 7890,
 username dotdash, password &lt;password&gt;.
 </code></pre></div>
-<p>With <code>listen=0.0.0.0</code> the task can't tell which address devices use, so
-give it after <code>--</code>: <code>proxy-config --output -- 192.168.1.10</code>.</p>
+<p>With <code>listen=0.0.0.0</code>, add the address:
+<code>proxy-config --output -- 192.168.1.10</code>.</p>
 </li>
 </ol>
-<p>A new password, which every device then needs:</p>
+<p>To set a new password, which every device then needs:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>rotate<span class="w"> </span>proxy_password
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>proxy-config<span class="w"> </span>--output
 </code></pre></div>
-<p>Back to this machine alone: <code>sudo morzer config unset listen</code>.</p>
-<p>Beyond <code>127.0.0.1</code> the password can't be turned off: an open proxy on a LAN
-serves whoever else gets on it.</p>
+<p>To stop sharing: <code>sudo morzer config unset listen</code>. Beyond <code>127.0.0.1</code> the
+password can't be turned off.</p>
 
 
 

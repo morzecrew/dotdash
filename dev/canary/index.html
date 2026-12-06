@@ -2792,10 +2792,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#with-the-manager" class="md-nav__link">
+  <a href="#how-it-works" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        With the manager
+        How it works
       </span>
     </span>
   </a>
@@ -2803,10 +2803,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#in-this-section" class="md-nav__link">
+  <a href="#with-the-manager" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        In this section
+        With the manager
       </span>
     </span>
   </a>
@@ -2840,49 +2840,41 @@
 
 
 <h1 id="canary">Canary<a class="headerlink" href="#canary" title="Permanent link">&para;</a></h1>
-<p>The <code>dotdash-canary</code> bundle (<code>ghcr.io/morzecrew/dotdash/canary</code>) runs on a
-machine inside the network you worry about. It connects to dotdash servers
-and <a href="../relay/">relays</a> as a device would. Its facts say which of
-them it gets through to, for a <a href="#with-the-manager">manager</a> to judge, and it
-fails <code>doctor</code> when it gets through to none: you hear about a block before
-your users do. One target blocked while others get through is what it
-watches for, not a fault of its own: it installs, updates and passes its
-health check all the same, and <code>doctor</code> names the blocked one. It
-needs Docker, sops, age and morzer
-(<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and no open port.</p>
-<p>One canary checks several <strong>targets</strong>. A target is one server or relay,
-checked as a device of one server group, and named <code>&lt;machine&gt;@&lt;group&gt;</code>: a
-server in its own group, <code>a-1@a</code>, a relay in each group it serves,
-<code>r1@a</code> and <code>r1@b</code>. The <code>targets</code> secret holds a <code>canary/1</code> line for each.</p>
-<h2 id="with-the-manager">With the manager<a class="headerlink" href="#with-the-manager" title="Permanent link">&para;</a></h2>
-<p>A canary that follows the <a href="../manager/">manager</a> gets its <code>targets</code> from
-it: a line for each server it watches, in its group, and for each relay in
-every group it serves that has a server, by an id of the canary's own in
-each. Each target knows that id only from a document of its own, so the
-manager makes the canary's install ticket once every target has applied one
-naming it: Publish after adding the canary, and let them sync (or
-<code>sudo morzer sync now</code> on them). Until then the ticket says which one it
-waits for. Before every fleet publish its <code>facts</code> give the manager the probe's
-latest reading of each target, whether its transports get through, and the
-manager leaves a relay its canaries can't get through out of devices' links.
-A reading counts once, by its <code>measured_at</code>, however often it is published. A canary that speaks for
-device pools, the ones on its network, judges for them too: a relay only it
-and the other canaries of those pools can't get through leaves those pools'
-devices alone (<a href="../manager/blocking/#burnt-for-a-pool">per pool</a>).</p>
-<p>A canary set up before targets checked one server or relay, by <code>dotdash_*</code>
-settings and profiles that are gone. Update the manager first. Then, on each
-canary, set <code>targets</code> before updating it by hand, from <code>canary-config</code> or
-<code>relay-entry</code>, or the line the manager would give it, since its health check
-fails with none; its <code>dotdash_*</code> settings go with the update. Going back is a
-restore of its pre-update backup, not <code>morzer rollback</code>.</p>
-<h2 id="in-this-section">In this section<a class="headerlink" href="#in-this-section" title="Permanent link">&para;</a></h2>
+<p>The <code>dotdash-canary</code> bundle (<code>ghcr.io/morzecrew/dotdash/canary</code>) connects to
+dotdash servers and <a href="../relay/">relays</a> from inside the network you
+worry about, as a device would. It reports which of them get through, so you
+hear about a block before your users do.</p>
+<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="install/">Install</a>: one target, then several, relays among them, and
-  where to run a canary.</li>
-<li><a href="checks/">What it checks</a>: each round's checks, what they cost, and what
-  <code>facts</code> reports.</li>
-<li><a href="reference/">Reference</a>: parameters, secrets and tasks.</li>
+<li>One canary checks several <strong>targets</strong>.</li>
+<li>A target is one server or relay, checked as a device of one server group.</li>
+<li>A target is named <code>&lt;machine&gt;@&lt;group&gt;</code>. A server in its own group is
+  <code>a-1@a</code>. A relay serving two groups is <code>r1@a</code> and <code>r1@b</code>.</li>
+<li>The <code>targets</code> secret holds one
+  <a href="install/#several-targets-and-relays"><code>canary/1</code> line</a> per target.</li>
+<li><code>doctor</code> fails only when no target gets through. It names each blocked
+  target.</li>
+<li>The machine needs Docker, sops, age and morzer
+  (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>). It opens no port.</li>
 </ul>
+<h2 id="with-the-manager">With the manager<a class="headerlink" href="#with-the-manager" title="Permanent link">&para;</a></h2>
+<p>The <a href="../manager/">manager</a> sends a canary its <code>targets</code>. It adds a
+line for each server the canary watches, and for each relay in every group it
+serves that has a server.</p>
+<ol>
+<li>Add the canary in the manager and <strong>Publish</strong>.</li>
+<li>Let every target sync, or run <code>sudo morzer sync now</code> on each.</li>
+<li>Take the canary's install ticket. Until every target has applied a
+   document naming the canary, the ticket says which one it waits for.</li>
+</ol>
+<p>The manager reads the canary's <code>facts</code> before every fleet publish. It drops a
+relay the canaries can't get through from devices' links
+(<a href="../manager/blocking/">Blocking</a>). Each reading counts once, by its
+<code>measured_at</code>.</p>
+<p>With canaries on several networks, tick in each canary's settings the pools
+whose devices are on its network
+(<a href="../manager/blocking/#burnt-for-a-pool">Burnt for a pool</a>).</p>
+<p>Next: <a href="install/">install a canary</a>.</p>
 
 
 

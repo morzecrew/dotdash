@@ -2167,6 +2167,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3014,6 +3025,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3043,112 +3065,81 @@
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
 <p>A relay carries devices of one or more server groups. A server group is one
 server, or <a href="../../server/several-servers/">several sharing keys</a>, with a
-<code>name</code>. Two lines pass between them: the relay's line goes into each
-server's <code>relays</code>, and each server's line for the relay goes into the
-relay's <code>servers</code>. Nobody copies devices or ids by hand. The relay fetches
-each group's devices from its servers every minute. A relay still at 0.18
-moves while its servers run 0.20: <a href="../gateway/#moving-from-018">Moving from 0.18</a>.</p>
+<code>name</code>. The relay's line goes into each server's <code>relays</code>. Each server's line
+for the relay goes into the relay's <code>servers</code>.</p>
 <p><img alt="Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links" src="../../assets/diagrams/relay-setup.light.svg#only-light" />
 <img alt="Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links" src="../../assets/diagrams/relay-setup.dark.svg#only-dark" /></p>
-<p>Each server needs a <code>name</code> first, the same on every server of a group: 1 to
-16 lowercase letters and digits, starting with a letter, such as <code>a</code>. Every
-device's app may show it, so pick one that says nothing about the server:</p>
+<p>First give every server of a group the same <code>name</code>: 1 to 16 lowercase letters
+and digits, starting with a letter. Apps may show it, so pick one that says
+nothing about the server:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">name</span><span class="o">=</span>a<span class="w">   </span><span class="c1"># on each server of the group</span>
 </code></pre></div>
 <h2 id="1-point-a-domain-at-it">1. Point a domain at it<a class="headerlink" href="#1-point-a-domain-at-it" title="Permanent link">&para;</a></h2>
-<p>Devices send the relay's domain, and anyone probing the relay without its
-keys meets the site the relay serves under it, with a certificate from Let's
-Encrypt. To the network the name and the address agree, as they do for any
-real site. It needs:</p>
 <ul>
-<li>a domain, <code>relay.example.net</code>, with an <code>A</code> record for the relay's address.
-  Keep relays under a parent of their own, apart from the servers' (a
-  different domain, or <code>*.r.example.net</code> beside the servers' <code>*.s.example.net</code>):
-  a relay's name then tells nothing about the servers, and with a
-  <a href="../../server/certificates/">wildcard certificate</a> its own name stays out of
-  the certificate logs. The site completes TLS for that name and its CDN
-  names alone, so a scan with a made-up name under the parent finds nothing;</li>
-<li>port 80 open as well as 443, for the certificate, or another
+<li>Point <code>relay.example.net</code> at the relay with an <code>A</code> record.</li>
+<li>Keep relays under their own parent, such as <code>*.r.example.net</code>, apart from
+  the servers.</li>
+<li>A <a href="../../server/certificates/">wildcard certificate</a> keeps the name out of
+  certificate logs.</li>
+<li>Open ports 80 and 443, or pick another
   <a href="../reference/#parameters"><code>cert_issuer</code></a>.</li>
 </ul>
-<p>Your own pages go in <code>/srv/dotdash-relay</code>; without them it serves a plain
-bundled page titled with the domain. Better still, put an app behind it
-(<code>cover</code>), as on a <a href="../../server/cover-site/#an-app-instead-of-pages">server</a>,
-on the network <code>dotdash-relay_edge</code>.</p>
+<p>The site serves your pages from <code>/srv/dotdash-relay</code>. Better, put an
+<a href="../../server/cover-site/#an-app-instead-of-pages">app</a> behind it with
+<code>cover</code>, on the network <code>dotdash-relay_edge</code>.</p>
 <h2 id="2-on-the-relay-install">2. On the relay: install<a class="headerlink" href="#2-on-the-relay-install" title="Permanent link">&para;</a></h2>
 <p>Install Docker, sops, age and morzer
-(<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and make a
-recovery key as for the server:</p>
+(<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and make a recovery
+key:</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/relay-recovery.key<span class="w">   </span><span class="c1"># keep it off the machine</span>
 </code></pre></div>
-<p>Then install it with its domain, which it requires, and a <code>name</code>: 1 to 24
-letters, digits, dots, dashes or underscores, unique among each group's
-relays. Devices' links through it carry the name, <code>r1 · reality</code>, so it too
-should say nothing about where the relay is hosted:</p>
+<p>Install the relay with its domain and a <a href="../reference/#parameters"><code>name</code></a>.
+Pick a name that says nothing about where the relay is hosted:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/relay:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--domain<span class="w"> </span>relay.example.net<span class="w"> </span>--set<span class="w"> </span><span class="nv">name</span><span class="o">=</span>r1
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
-<p>The relay generates its own keys at <code>init</code>, and a nonce, from which each
-server derives the relay's id there. It is healthy and idle now: it serves
-its site and lets nobody in.</p>
+<p>The relay is now healthy and idle. It serves its site and lets nobody in.</p>
 <h2 id="3-on-the-relay-its-line">3. On the relay: its line<a class="headerlink" href="#3-on-the-relay-its-line" title="Permanent link">&para;</a></h2>
-<p><code>relay-entry</code> gives the relay's domain as the address devices reach it at:
-links then name it, and <a href="../operations/#move-a-relay">moving the relay</a> needs
-only a DNS change. To have links dial its public IP instead, give the IP
-after <code>--</code>, or set <code>entry_host</code>:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output<span class="w">   </span><span class="c1"># or: --output -- 198.51.100.7</span>
 </code></pre></div>
-<p>It prints one line, the same for every server, and further down the line a
-<a href="../../canary/">canary</a> checks this relay by. The first:</p>
+<p>It prints the relay's line, then a line for a <a href="../../canary/">canary</a>:</p>
 <div class="highlight"><pre><span></span><code>relay/1 r1 &lt;nonce&gt; relay.example.net relay.example.net &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; xhttp=&lt;path&gt;
 </code></pre></div>
-<p>The fields after the encryption are the relay's transports: <code>xhttp=</code>, through
-its site, <code>kcp=</code> under <code>mkcp</code>, <code>hy2=</code> under <code>hysteria2</code>, and its CDNs'
-<code>cdn=</code>, <code>cdnpath=</code> and <code>origin=</code>. The line holds what devices' links through
-the relay carry, so it is as private as a device's link.</p>
+<p>Links name the domain, so <a href="../operations/#move-a-relay">moving the relay</a>
+takes a DNS change. For links to its IP, give it after <code>--</code>, or set
+<code>entry_host</code>. Keep the line as private as a device's link.</p>
 <h2 id="4-on-each-server-the-relays-line-in-relays">4. On each server: the relay's line in <code>relays</code><a class="headerlink" href="#4-on-each-server-the-relays-line-in-relays" title="Permanent link">&para;</a></h2>
-<p>On every server of each group the relay is to serve:</p>
+<p>On every server of each group the relay serves, paste the line, one per
+relay:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>relays
 </code></pre></div>
-<p>Paste the line. While a server's <code>relays</code> parameter, from before 0.21, still
-holds a line, the server reads it in place of the secret:
-<a href="../../server/secrets/#moving-relays-into-the-secret">move it into the secret</a>
-first. The server's Xray restarts, letting the relay in by an id it
-derives from its own <code>relay_seed</code> and the relay's name and nonce, and the
-server starts serving the relay its devices. One line per relay; a second
-line with a name already there is refused.</p>
-<p>Whether devices use the relay's links last, or not through some of its
-transports, is the server's <code>relay_flags</code>, one line per relay, which
-changes no relay line and restarts nothing:</p>
+<p>The server's Xray restarts and lets the relay in.</p>
+<p>For a last-resort relay, add <code>standby</code> to the server's
+<a href="../../server/parameters/"><code>relay_flags</code></a>. Devices keep its links last and
+unchecked, and use them only once every other link has failed:</p>
 <div class="highlight"><pre><span></span><code>r1 standby
 r2 off=reality split
 </code></pre></div>
-<p><code>standby</code> keeps a relay idle while the others get through: devices hold its
-links, last, but their Xray configs, dotdash-client's included, don't check
-them, and send traffic through it only once every other link has failed.</p>
 <h2 id="5-on-each-server-its-line-for-the-relay">5. On each server: its line for the relay<a class="headerlink" href="#5-on-each-server-its-line-for-the-relay" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>r1
 </code></pre></div>
 <p>It prints one line, the same on every server of the group:</p>
 <div class="highlight"><pre><span></span><code>server/1 a a.example.com 443 &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; &lt;r1's id on a&gt;
 </code></pre></div>
-<p>The relay's id there is its way into the group's servers, so the line is a
-credential. <code>relay-config</code> refuses a relay whose line is not in <code>relays</code>, or
-while <code>name</code> is unset. With <a href="../../server/several-servers/">several servers</a>,
-the line names each: <code>server/1 a a1.example.com,a2.example.com …</code>. A relay
-whose provider's resolver should not see the servers' names can be given an
-IP for each, in their order: add <code>address=203.0.113.4,203.0.113.5</code> to the
-line.</p>
+<ul>
+<li>The line is a credential. It holds the relay's id on the group.</li>
+<li>With <a href="../../server/several-servers/">several servers</a>, it names each:
+  <code>server/1 a a1.example.com,a2.example.com …</code>.</li>
+<li>To hide the servers' names from the relay's resolver, add their IPs in
+  order: <code>address=203.0.113.4,203.0.113.5</code>.</li>
+</ul>
 <h2 id="6-on-the-relay-servers">6. On the relay: <code>servers</code><a class="headerlink" href="#6-on-the-relay-servers" title="Permanent link">&para;</a></h2>
+<p>Add one line per group, as its <code>relay-config</code> printed it:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>servers
 </code></pre></div>
-<p>One line per group, each as its <code>relay-config</code> printed it. Xray restarts with
-every group, and within a minute it has fetched each group's devices through
-that group's own servers. A line Xray can't read keeps it from starting:
-<code>doctor</code> says so at once, and <code>sudo docker compose -p dotdash-relay logs
-xray</code> names the line. Fix it and save again.</p>
+<p>Xray restarts. Within a minute it has each group's devices.</p>
 <h2 id="7-check">7. Check<a class="headerlink" href="#7-check" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>servers<span class="w"> </span>--output
 </code></pre></div>
@@ -3156,38 +3147,41 @@ xray</code> names the line. Fix it and save again.</p>
 b                live     b.example.com ok 63 ms; picked b.example.com; 3 devices, digest 0d1e2f3a, list 42 s old
 gateway: last round 18 s ago
 </code></pre></div>
-<p><code>picked</code> is the server Xray sends that group's devices through now, the
-fastest that answers.</p>
-<p>A group that is <code>refused</code> has servers that answer but have no list for this
-relay: its line is not in their <code>relays</code>, or its <code>servers</code> line is out of
-date. <code>down</code> is no server answering. <code>entry-check</code> then tries each of the
-relay's entries for each live group, as a device would
-(<a href="../operations/#check-each-entry">Check each entry</a>).</p>
+<p>Each group should be <code>live</code>. <code>picked</code> is the server in use, the fastest that
+answers (<a href="../gateway/#health-per-group">Health per group</a>). Then
+<a href="../operations/#check-each-entry">check each entry</a>.</p>
 <h2 id="8-devices">8. Devices<a class="headerlink" href="#8-devices" title="Permanent link">&para;</a></h2>
-<p><code>client-config</code> on each device's own server now prints a <code>r1 · reality</code>
-link for the device, and the Xray config falls back to the relays when the
-server itself is out of reach. A <code>r1 · xhttp</code> link joins it: XHTTP over TLS behind the relay's site, for networks that block REALITY
-over raw TCP, the transport blocked most often since early 2026.
-Subscriptions pick the links up by themselves; otherwise resend them. Do it
-now, while devices can still reach the server.</p>
-<p>With subscriptions on, each device also gets its subscription through the
-relay, under its server's
-(<code>client-config -- phone</code>):</p>
+<p><code>client-config</code> now gives each device a <code>r1 · reality</code> link and a
+<code>r1 · xhttp</code> link. Devices fall back to them when the server is out of reach.
+Subscriptions pick them up. Otherwise resend the links.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Send devices their relay links now, while they can still reach the
+server.</p>
+</div>
+<p>With subscriptions on, <code>client-config -- phone</code> also prints a subscription
+URL through the relay:</p>
 <div class="highlight"><pre><span></span><code>https://a.example.com/&lt;token&gt;
 through the relay relay.example.net: https://relay.example.net/&lt;token&gt;
 </code></pre></div>
-<p>Give a device inside the restricted network the second one, which
-<code>client-config -- --relay r1 phone</code> prints alone. The relay
-fetches it from the device's own servers through its tunnel, so the app
-keeps refreshing its links while only some addresses get through, and
-nothing between the relay and the server can read them. The relay never
-holds the token: it routes by its first 12 hex characters.</p>
-<p>To check, connect a phone on the target network with its relay link alone.</p>
-<p>A device is added to or deleted from its server's <code>vless_clients</code>, and
-nothing else: the relay follows within a minute. Another server group: its
-<code>name</code>, the relay's line in its <code>relays</code>, and its <code>relay-config</code> line in the
-relay's <code>servers</code>. One relay serving several groups is a
-<a href="../gateway/">gateway</a>.</p>
+<p>Give devices inside the restricted network the second URL.
+<code>client-config -- --relay r1 phone</code> prints it alone.</p>
+<p>To check, connect a phone on the target network with only its relay link.</p>
+<p>Later, manage devices on their server alone. To add a group, name its
+servers and repeat steps 4 to 6.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A server refuses a second line with the same name:</strong> each relay name
+  appears once in <code>relays</code>.</li>
+<li><strong><code>relay-config</code> refuses the relay:</strong> its line is not in <code>relays</code>, or the
+  server's <code>name</code> is unset.</li>
+<li><strong><code>doctor</code> fails after editing <code>servers</code>:</strong> Xray can't read a line.
+  <code>sudo docker compose -p dotdash-relay logs xray</code> names it. Fix it and save
+  again.</li>
+<li><strong>A group shows <code>refused</code>:</strong> the relay's line is not in that group's
+  <code>relays</code>, or its <code>servers</code> line is out of date.</li>
+<li><strong>A group shows <code>down</code>:</strong> none of its servers answers.</li>
+</ul>
 <p>Next: <a href="../operations/">keeping it running</a>.</p>
 
 

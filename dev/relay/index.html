@@ -2840,69 +2840,52 @@
 
 
 <h1 id="relay">Relay<a class="headerlink" href="#relay" title="Permanent link">&para;</a></h1>
-<p>Some networks let only a set list of addresses through, for a region or for
-mobile data. A device there can't reach a dotdash server outside at all. The
-<code>dotdash-relay</code> bundle (<code>ghcr.io/morzecrew/dotdash/relay</code>) runs on a machine
-inside that network, whose address does get through, and carries each device
-on to its own server group: one server, or several sharing keys. One relay
-can serve several groups (<a href="gateway/">gateway</a>).</p>
+<p>The <code>dotdash-relay</code> bundle (<code>ghcr.io/morzecrew/dotdash/relay</code>) runs inside a
+network that lets only some addresses through, for a region or for mobile
+data. It carries each device on to its own server group: one server, or
+several sharing keys. One relay can serve several groups
+(<a href="gateway/">gateway</a>).</p>
 <p><img alt="A phone of group a connects to the relay inside the restricted network on 443 under the name of its site; the relay carries it on to group a's fastest server, and devices of group b to group b's" src="../assets/diagrams/relay.light.svg#only-light" />
 <img alt="A phone of group a connects to the relay inside the restricted network on 443 under the name of its site; the relay carries it on to group a's fastest server, and devices of group b to group b's" src="../assets/diagrams/relay.dark.svg#only-dark" /></p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Devices connect to the relay on 443 with REALITY, under the relay's own
-  domain, which points at it and names a site the relay serves, as a server
-  does. To the network, the connection looks like one to that site.</li>
-<li>Anyone probing the relay's 443 without its keys meets that site, with a
-  certificate for its name.</li>
-<li>The relay has keys of its own. A device uses the same id as on its server,
-  with a separate link per relay, named after the relay: <code>r1 · reality</code>. The
-  relay fetches each group's devices from its servers every minute, through
-  its own tunnel, so nobody copies them by hand.</li>
-<li>The relay goes on to each group's servers as one client of its own, by an
-  id each server derives from its own secret and the relay's line. With
-  <a href="../server/several-servers/">several servers</a> in a group, it uses
-  whichever answers fastest, so a ban on one address doesn't cut it off.</li>
-<li>It can go through another relay instead (<code>via</code>), so the servers never
-  see its address: <a href="operations/#through-another-relay">Through another relay</a>.</li>
-<li>Nothing leaves the relay except to dotdash: traffic still exits through
-  its group's upstream proxy, and a device never reaches another group's
-  servers or exit.</li>
+  domain. A probe without the relay's keys meets the site it serves there.</li>
+<li>A device keeps its id, with one link per relay, such as <code>r1 · reality</code>.</li>
+<li>The relay fetches each group's devices from its servers every minute.</li>
+<li>It reaches a group's servers as one client, and uses the fastest that
+  answers.</li>
+<li>It can go through <a href="operations/#through-another-relay">another relay</a>, so
+  the servers never see its address.</li>
+<li>Traffic leaves only through the device's own group and its upstream.</li>
 </ul>
-<p>It can also help where home and mobile lines slow down TLS to faraway
-hosting: devices then reach only a nearby address, and the relay's own
-link to the server runs from its hosting network, which the slowdown may not
-reach.</p>
+<p>A relay also helps where home and mobile lines slow down TLS to faraway
+hosting.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The relay's address must get through.</strong> Whether one does depends on the
-  network, the provider and the day:</li>
-<li>host it in a network whose addresses get through, such as a large
-    cloud or hosting provider inside the restricted network. A public list
-    of such subnets is a first filter only, because such lists go stale;</li>
-<li>test it from each network that matters, on mobile data with Wi-Fi off,
-    before relying on it;</li>
-<li>run at least two relays, in different networks, so one blocked
-    address costs devices nothing. A spare left installed is <a href="operations/#move-a-relay">moved into
-    place</a> with a DNS change;</li>
-<li>expect the subnets that get through to shrink, and keep a
-    <a href="../server/cdn/">local CDN</a> as another way in.</li>
-<li>On those networks only 443 and TCP get through: the
-  <a href="../server/dns-tunnel/">DNS tunnel</a> is no use there.</li>
-<li><strong>Devices need the relay links before restrictions start.</strong> An app can't
-  refresh a subscription from the server's site while only some addresses get
-  through, though it can through a relay, whose site serves it. See
-  <a href="../ways-in/">Keep more than one way in</a>.</li>
-<li><strong>The relay needs a domain of its own,</strong> pointing at it, as a server does.</li>
-<li>The machine needs Docker, sops, age and morzer
-  (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and ports 443
-  and 80 free (80 for its certificate).</li>
-<li>The official sing-box apps, Karing and NekoBox can't connect to dotdash,
-  relay or not: they lack VLESS Encryption and the key share Xray's REALITY
-  requires.</li>
+<li><strong>The relay's address must get through.</strong><ul>
+<li>Host it on a network whose addresses get through, such as a large cloud
+  or hosting provider inside the restricted network.</li>
+<li>Treat public lists of such subnets as a first filter only.</li>
+<li>Test it from each network that matters, on mobile data with Wi-Fi off.</li>
+<li>Run at least two relays, on different networks. A spare can be
+  <a href="operations/#move-a-relay">moved into place</a> with a DNS change.</li>
+<li>Keep a <a href="../server/cdn/">local CDN</a> as another way in.</li>
 </ul>
-<p>Next: <a href="install/">set one up</a>. A relay of 0.18 already running moves to
-the gateway as in <a href="gateway/#moving-from-018">Moving from 0.18</a>.</p>
+</li>
+<li>Only 443 and TCP get through there, so the
+  <a href="../server/dns-tunnel/">DNS tunnel</a> doesn't help.</li>
+<li><strong>Give devices the relay links before restrictions start.</strong> Under them,
+  apps can refresh subscriptions only through a relay
+  (<a href="../ways-in/">Keep more than one way in</a>).</li>
+<li><strong>The relay needs a domain of its own</strong>, pointing at it.</li>
+<li>The machine needs Docker, sops, age and morzer
+  (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and ports 443 and
+  80 free.</li>
+<li>The official sing-box apps, Karing and NekoBox can't connect to dotdash.
+  They lack VLESS Encryption and the key share Xray's REALITY requires.</li>
+</ul>
+<p>Next: <a href="install/">set one up</a>.</p>
 
 
 

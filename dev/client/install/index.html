@@ -2818,16 +2818,13 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Set the client up on a Linux machine from a device of its own on the server,
-and check that it gets out.</p>
-<p>The machine needs Docker, sops, age and morzer
-(<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>); a Mac,
-<a href="../mac/#what-the-mac-needs">what it needs</a>.</p>
+<p>Set the client up on a Linux machine and check that it gets out. For a Mac,
+see <a href="../mac/">On a Mac</a>. The machine needs Docker, sops, age and morzer
+(<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>).</p>
 <ol>
 <li>
 <p><strong>On the server</strong>, with <a href="../../server/devices/#subscriptions">subscriptions</a>
-   on, add a device for this machine, a <code>&lt;uuid&gt; home</code> line in
-   <code>vless_clients</code>, and print its URL:</p>
+   on, add a <code>&lt;uuid&gt; home</code> line to <code>vless_clients</code>. Print its URL:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>vless_clients
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>home
 </code></pre></div>
@@ -2842,14 +2839,14 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
 </li>
 <li>
-<p><strong>Check</strong> that the port gets out through dotdash; <code>204</code> means it does:</p>
+<p><strong>Check</strong> the port. <code>204</code> means it gets out through dotdash:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>--proxy<span class="w"> </span>socks5h://127.0.0.1:7890<span class="w"> </span>https://www.gstatic.com/generate_204<span class="w"> </span>-w<span class="w"> </span><span class="s1">'%{http_code}\n'</span>
 </code></pre></div>
 </li>
 </ol>
-<p>The port is on <code>127.0.0.1</code>, for this machine alone. Next:
-<a href="../network/">share it with the LAN</a>, or send the
-<a href="../tun/">whole machine</a> through dotdash.</p>
+<p>The port listens on <code>127.0.0.1</code> only. Next:
+<a href="../network/">share it with the LAN</a>, or send the <a href="../tun/">whole machine</a>
+through dotdash.</p>
 
 
 

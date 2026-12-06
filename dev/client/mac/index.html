@@ -2417,6 +2417,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2953,6 +2964,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3055,29 +3077,23 @@
 
 
 <h1 id="on-a-mac">On a Mac<a class="headerlink" href="#on-a-mac" title="Permanent link">&para;</a></h1>
-<p>dotdash-client runs on a Mac with Apple silicon and Docker Desktop, as a
-proxy port: apps on the Mac that are set to use it go through dotdash, with
-the <a href="../rules/">rules</a> as on Linux. Nothing routes the rest of the Mac. The
-<a href="../tun/"><code>tun</code> profile</a>, and the LAN gateway with it, is Linux-only, and a
-Mac refuses it.</p>
+<p>On a Mac, dotdash-client runs as a proxy port, with the same
+<a href="../rules/">rules</a> as on Linux. Only apps set to use it go through dotdash.</p>
 <h2 id="what-the-mac-needs">What the Mac needs<a class="headerlink" href="#what-the-mac-needs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Apple silicon.</strong> Intel Macs are not supported.</li>
-<li>
-<p><strong>Docker Desktop</strong>, with two settings:</p>
-<ul>
-<li>Advanced: allow the default Docker socket, which morzer reaches the
-  engine through;</li>
-<li>Resources, File sharing: add <code>/opt</code>, where morzer unpacks releases.</li>
+<li><strong>Docker Desktop</strong>, set to:<ul>
+<li>allow the default Docker socket (Advanced);</li>
+<li>share <code>/opt</code> (Resources, File sharing);</li>
+<li>start when you sign in (General). The proxy runs only while Docker
+  Desktop does.</li>
 </ul>
-<p>And, under General, start it when you sign in: the proxy runs only while
-Docker Desktop does.
-- <strong>FileVault on</strong>, in System Settings, Privacy &amp; Security. Secrets are on
-  disk on a Mac, and morzer's <code>init</code> refuses without it.
-- <strong>morzer 0.18.0 or later and <code>sops</code>, for root, in <code>/usr/local/bin</code>.</strong> Not
-  from Homebrew: root runs a tool only from a directory only root can
-  change. <a href="https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac">Installing morzer on a Mac</a>
-  has the commands for both:</p>
+</li>
+<li><strong>FileVault on.</strong> <code>init</code> refuses without it.</li>
+<li>
+<p><strong>morzer 0.18.0 or later and <code>sops</code> in <code>/usr/local/bin</code>.</strong> Not from
+  Homebrew: root runs tools only from a directory only root can change. See
+  <a href="https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac">Installing morzer on a Mac</a>:</p>
 <div class="highlight"><pre><span></span><code>brew<span class="w"> </span>install<span class="w"> </span>zstd<span class="w">     </span><span class="c1"># install.sh unpacks with it</span>
 curl<span class="w"> </span>-fsSL<span class="w"> </span>https://morzecrew.github.io/morzer/install.sh<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>sh<span class="w"> </span>-s<span class="w"> </span>--<span class="w"> </span>--dir<span class="w"> </span>/usr/local/bin
@@ -3085,8 +3101,10 @@ curl<span class="w"> </span>-fsSL<span class="w"> </span>https://morzecrew.githu
 </li>
 </ul>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<p>As on Linux: <a href="../install/">add a device on the server</a> and print its
-URL, then on the Mac:</p>
+<ol>
+<li><a href="../install/">Add a device on the server</a> and print its URL.</li>
+<li>
+<p>On the Mac:</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/client-recovery.key<span class="w">   </span><span class="c1"># keep it off the Mac</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/client:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…
@@ -3094,20 +3112,13 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w">
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 sudo<span class="w"> </span>morzer<span class="w"> </span>doctor
 </code></pre></div>
-<p>Then check the port as on Linux, step 3 of <a href="../install/">Install</a>. It
-is on the Mac's own <code>127.0.0.1:7890</code>. Another proxy app already on 7890 makes
-<code>apply</code> refuse the busy port: give dotdash another, such as
-<code>sudo morzer config set port=7891</code>.</p>
-<p><code>doctor</code> warns about two things on every Mac, and both are expected:</p>
-<ul>
-<li><code>secrets.ephemeral-storage</code>: a Mac has no memory-backed filesystem, so
-  secrets are on disk, where FileVault covers them;</li>
-<li><code>secrets.owner</code>: the client's secrets name the user that reads them, which
-  a Mac doesn't enforce. Each is mounted into the one container that reads
-  it.</li>
-</ul>
-<p>It fails <code>secrets.disk-encryption</code> while FileVault is off, and
-<code>runtime.file-sharing</code> while <code>/opt</code> isn't shared.</p>
+</li>
+<li>
+<p>Check the port on <code>127.0.0.1:7890</code>, as in step 3 of <a href="../install/">Install</a>.</p>
+</li>
+</ol>
+<p><code>doctor</code> warns about <code>secrets.ephemeral-storage</code> and <code>secrets.owner</code> on every
+Mac. Both are expected.</p>
 <h2 id="what-runs-on-a-mac">What runs on a Mac<a class="headerlink" href="#what-runs-on-a-mac" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3119,7 +3130,7 @@ is on the Mac's own <code>127.0.0.1:7890</code>. Another proxy app already on 78
 <tbody>
 <tr>
 <td><strong>Proxy port</strong>, the default</td>
-<td>yes, on the Mac's <code>127.0.0.1</code>, or <a href="../network/">shared with the LAN</a></td>
+<td>yes, on <code>127.0.0.1</code>, or <a href="../network/">shared with the LAN</a></td>
 </tr>
 <tr>
 <td><a href="../openflux/"><code>openflux</code></a> profile</td>
@@ -3131,24 +3142,24 @@ is on the Mac's own <code>127.0.0.1:7890</code>. Another proxy app already on 78
 </tr>
 <tr>
 <td><a href="../tun/#a-gateway-for-the-lan"><code>gateway=true</code></a></td>
-<td>no: it needs <code>tun</code>, and its check fails and says so</td>
+<td>no: it needs <code>tun</code></td>
 </tr>
 </tbody>
 </table>
-<p><code>dns_listen</code>, <code>dns_server</code> and <code>inbound_ports</code> belong to <code>tun</code>, and do nothing
-on a Mac.</p>
-<p>To share the port, as <a href="../network/">Share the proxy port</a> says, find the
-Mac's address with <code>ipconfig getifaddr en0</code> (Wi-Fi). With the macOS firewall
-on, allow Docker's incoming connections when it asks.</p>
-<p>The <code>killswitch</code> container runs on a Mac too. It takes <code>tun</code>'s rules out
-when that profile is left; on a Mac, where <code>tun</code> never runs, it finds none
-and idles, in Docker Desktop's VM, not on the Mac.</p>
+<p><code>dns_listen</code>, <code>dns_server</code> and <code>inbound_ports</code> do nothing on a Mac. The
+<code>killswitch</code> container runs but idles.</p>
+<p>To <a href="../network/">share the port</a>, find the Mac's address with
+<code>ipconfig getifaddr en0</code> (Wi-Fi). If the macOS firewall asks, allow Docker's
+incoming connections.</p>
 <h2 id="point-the-mac-at-the-port">Point the Mac at the port<a class="headerlink" href="#point-the-mac-at-the-port" title="Permanent link">&para;</a></h2>
-<p><strong>For the whole Mac</strong>, every app that follows the system's proxy settings,
-as browsers and most apps do: System Settings, Network, your network, such
-as Wi-Fi, Details, Proxies. Turn on <strong>Web proxy (HTTP)</strong> and <strong>Secure web
-proxy (HTTPS)</strong>, each with server <code>127.0.0.1</code> and port <code>7890</code>, and keep the
-default bypass list. The port answers both. Or in Terminal:</p>
+<p><strong>For the whole Mac:</strong></p>
+<ol>
+<li>Open System Settings, Network, your network, Details, Proxies.</li>
+<li>Turn on <strong>Web proxy (HTTP)</strong> and <strong>Secure web proxy (HTTPS)</strong>, both
+   <code>127.0.0.1</code> port <code>7890</code>.</li>
+<li>Keep the default bypass list.</li>
+</ol>
+<p>Or in Terminal:</p>
 <div class="highlight"><pre><span></span><code>networksetup<span class="w"> </span>-listallnetworkservices<span class="w">                 </span><span class="c1"># Wi-Fi, Ethernet, …</span>
 sudo<span class="w"> </span>networksetup<span class="w"> </span>-setwebproxy<span class="w"> </span>Wi-Fi<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="m">7890</span>
 sudo<span class="w"> </span>networksetup<span class="w"> </span>-setsecurewebproxy<span class="w"> </span>Wi-Fi<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="m">7890</span>
@@ -3156,28 +3167,29 @@ sudo<span class="w"> </span>networksetup<span class="w"> </span>-setsecurewebpro
 sudo<span class="w"> </span>networksetup<span class="w"> </span>-setwebproxystate<span class="w"> </span>Wi-Fi<span class="w"> </span>off
 sudo<span class="w"> </span>networksetup<span class="w"> </span>-setsecurewebproxystate<span class="w"> </span>Wi-Fi<span class="w"> </span>off
 </code></pre></div>
-<p>The setting is per network: a Mac on Wi-Fi and Ethernet needs it on each.</p>
-<p><strong>For one app</strong>, in its own proxy settings: SOCKS5 or HTTP, <code>127.0.0.1</code>,
-port <code>7890</code>. Terminal tools read variables:</p>
+<p>Set it on each network the Mac uses, such as Wi-Fi and Ethernet.</p>
+<p><strong>For one app</strong>, set its proxy to SOCKS5 or HTTP, <code>127.0.0.1</code>, port <code>7890</code>.
+Terminal tools read variables:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">http_proxy</span><span class="o">=</span>http://127.0.0.1:7890<span class="w"> </span><span class="nv">https_proxy</span><span class="o">=</span>http://127.0.0.1:7890
 <span class="nb">export</span><span class="w"> </span><span class="nv">all_proxy</span><span class="o">=</span>socks5h://127.0.0.1:7890
 </code></pre></div>
-<p>No PAC file is needed: Xray already sends what the
-<a href="../rules/">direct rules</a> name around dotdash, so one proxy for everything is
-enough.</p>
+<p>No PAC file is needed. Xray already sends the <a href="../rules/">direct rules</a> around
+dotdash.</p>
 <h2 id="what-is-weaker-than-on-linux">What is weaker than on Linux<a class="headerlink" href="#what-is-weaker-than-on-linux" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Only apps set to the proxy go through dotdash.</strong> Apps that ignore the
-  proxy settings, and most calls, reach the internet directly, and no kill
-  switch holds them back while dotdash is out of reach.</li>
-<li><strong>Nothing runs before a login.</strong> With FileVault on, Docker Desktop starts
-  when its user signs in, and the proxy with it. Until then, apps set to the
-  proxy reach nothing.</li>
-<li><strong>Secrets are on disk</strong>, readable by root and the user who runs Docker
-  Desktop. FileVault keeps them from a Mac that is off.</li>
+<li><strong>Only apps set to the proxy go through dotdash.</strong> There is no kill
+  switch.</li>
+<li><strong>Nothing runs before a login</strong>, as Docker Desktop starts at sign-in.</li>
+<li><strong>Secrets are on disk</strong>, readable by root and the Docker Desktop user.</li>
 </ul>
-<p>morzer's <a href="https://morzecrew.github.io/morzer/latest/explanation/platforms/">Platforms</a>
-names each way a Mac is a weaker host, and why.</p>
+<p>More in morzer's <a href="https://morzecrew.github.io/morzer/latest/explanation/platforms/">Platforms</a>.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
+  <code>sudo morzer config set port=7891</code>.</li>
+<li><strong><code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> turn FileVault on.</li>
+<li><strong><code>doctor</code> fails <code>runtime.file-sharing</code>:</strong> share <code>/opt</code> in Docker Desktop.</li>
+</ul>
 
 
 
