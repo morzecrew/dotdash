@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Device} from './api'
-import {checkName} from './rename'
+import {checkName, takenIn} from './rename'
 
 const device = (name: string, group: string, state: Device['state'] = 'live'): Device => ({
     id: `${name}@${group}`,
@@ -37,5 +37,24 @@ describe('checkName', () => {
         expect(checkName('atlas', phone, devices, ['atlas']).ok).toBe(false)
         expect(checkName('relay-tab', phone, devices, []).ok).toBe(false)
         expect(checkName('canary-x', phone, devices, []).ok).toBe(false)
+    })
+})
+
+describe('takenIn', () => {
+    const ids = (...ds: Device[]) => ds.map((d) => d.id)
+
+    it('names a mover whose name the group holds, but not a revoked one’s', () => {
+        expect(takenIn('main', ids(device('laptop', 'reserve')), devices)).toEqual([])
+        expect(takenIn('reserve', ids(phone), [...devices, device('phone', 'reserve')])).toEqual(['phone'])
+        expect(takenIn('main', ids(device('old', 'reserve')), [...devices, device('old', 'reserve')])).toEqual([])
+    })
+
+    it('names every one in a bulk move, and two movers that share a name', () => {
+        const spare = [...devices, device('phone', 'spare'), device('tablet', 'spare'), device('laptop', 'spare')]
+        const movers = ids(phone, device('tablet', 'main'), device('laptop', 'reserve'))
+        expect(takenIn('spare', movers, spare)).toEqual(['phone', 'tablet', 'laptop'])
+        const twins = [...devices, device('phone', 'reserve')]
+        expect(takenIn('spare', ids(phone, device('phone', 'reserve')), twins)).toEqual(['phone'])
+        expect(takenIn('main', ids(phone, device('laptop', 'reserve')), devices)).toEqual([])
     })
 })

@@ -10,9 +10,9 @@ Each row shows a device's group, pools and link state: **Live**, **Kept**,
 **After Publish**, **New links at Publish** or **Stop at Publish**.
 
 **Add device** asks for a name, a group, pools and **Desktop**. A desktop gets
-no CDN links. The row's menu has **Show links…**, **Settings…**,
-**Rename…**, **Move to group…**, **Pools…**, **Renew link…** and
-**Revoke…**. Tick several devices to act on them together.
+no CDN links. The row's menu has **Show links…**, **Edit…**, **Renew
+link…** and **Revoke…**. **Edit…** holds its name, group, pools and
+**Desktop**. Tick several devices to act on them together.
 
 ## A device's id
 
@@ -20,7 +20,8 @@ A device keeps its id, links and subscription URL for life.
 
 - **Renamed**: only its name on the servers changes, at Publish.
 - **Moved**: it gets the new group's links and subscription URL at Publish.
-  The old ones stop working.
+  The old ones stop working. A group that holds a device of the same name
+  can't be picked.
 - **Renew link…**: a new id and new links, for a link that may have leaked.
 - **Revoked and added again**: a new id and new links.
 
@@ -35,8 +36,8 @@ device again instead. It gets a new id and new links.
 ## Showing links
 
 **Show links…** asks you to sign in again. It shows one subscription URL per
-server of the group, then one per relay, each with a copy button and a QR
-code. All serve the same subscription. With subscriptions off, run
+server of the group, then one per relay, each named by its server or relay,
+with a copy button and a QR code. All serve the same subscription. With subscriptions off, run
 `client-config` on a server.
 
 ## Groups

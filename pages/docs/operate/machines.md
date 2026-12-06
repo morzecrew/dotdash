@@ -5,7 +5,7 @@ the manager.
 
 ## Renaming a machine
 
-1. Open the machine's **Settings** (S on its page).
+1. Open the machine's **Edit** (E on its page).
 2. Type the new **Name**: lowercase letters, digits and dashes, up to 24 for a
    relay and 32 for the others.
 3. Save. The rename happens at once, outside the draft. The dialog's other

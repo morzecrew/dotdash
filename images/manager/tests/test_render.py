@@ -7,7 +7,7 @@ import pytest
 
 from dotdash_manager import Refused
 from dotdash_manager.core import keys as state
-from dotdash_manager.core.render import flags_line, relay_id, relay_line, render
+from dotdash_manager.core.render import applied_keys, flags_line, relay_id, relay_line, render, subscription_urls
 from dotdash_manager.core.roster import loads
 
 VECTORS = Path(__file__).resolve().parents[3] / ".github" / "tests" / "relay-id.json"
@@ -286,6 +286,9 @@ def test_a_client_machine_gets_every_url_of_its_device(net, st, facts):
     token = hashlib.sha256(f"{st['keys']['a']['subscription_key']}:{st['ids']['phone@a']}".encode()).hexdigest()[:32]
     urls = [f"https://{h}/{token}" for h in ("a1.example.net", "a2.example.net", "r1.example.net")]
     assert docs["home"]["secrets"]["subscription_url"].splitlines() == urls
+    # Each named by the machine it enters, the server or the relay, never by its host.
+    named = subscription_urls(net, st, facts, "phone@a", applied_keys(net, st, facts, "a"), set(), {})
+    assert [(r, n) for _, r, n in named] == [(False, "a1"), (False, "a2"), (True, "r1")]
     # A server likelier down than up goes last, so it never leads.
     docs, _ = render(net, st, facts, failing={"a1"})
     assert docs["home"]["secrets"]["subscription_url"].splitlines() == [urls[1], urls[0], urls[2]]

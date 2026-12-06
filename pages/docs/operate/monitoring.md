@@ -89,7 +89,7 @@ A path reads slow above its line. Lines are set per canary and target:
 
 | Setting | Where | Default |
 |---|---|---|
-| **Slow lines** | a canary's Settings, per target, 50 to 5000 ms | the default |
+| **Slow lines** | a canary's **Edit**, per target, 50 to 5000 ms | the default |
 | **Slow path above, by default** | Settings, **General**, **This manager**; also for upstream lines and relay legs | 300 ms |
 | **Default CDN line** | beside it; a CDN reads red below it, unless it sets its own | 80 % |
 

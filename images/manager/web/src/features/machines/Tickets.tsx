@@ -33,8 +33,8 @@ import {
     LoaderCircle,
     LogOut,
     RefreshCw,
+    Pencil,
     RotateCcw,
-    Settings as Gear,
     ShieldCheck,
     Terminal,
     Trash2,
@@ -503,9 +503,9 @@ const pageKey = (e: KeyboardEvent) =>
     )
 
 /**
- * Its header's actions: Install, the one primary, while it is not joined; Settings, its name among them; and the menu,
- * in two groups: what changes in the manager (settings), then what runs on the machine through a command (update,
- * sync, take over again), with release and remove last, in red. S opens settings while the page has focus.
+ * Its header's actions: Install, the one primary, while it is not joined; Edit, its name among its settings; and the
+ * menu, in two groups: what changes in the manager (settings), then what runs on the machine through a command (update,
+ * sync, take over again), with release and remove last, in red. E opens Edit while the page has focus.
  */
 export function MachineActions({
     machine,
@@ -539,7 +539,7 @@ export function MachineActions({
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
             if (!pageKey(e) || open || settings) return
-            if (e.key !== 's') return
+            if (e.key !== 'e') return
             onSettings(true)
             e.preventDefault()
         }
@@ -568,8 +568,8 @@ export function MachineActions({
                 </Button>
             )}
             <Button onClick={() => onSettings(true)}>
-                <Gear className='k-icon' />
-                {m.settings}
+                <Pencil className='k-icon' />
+                {m.edit}
             </Button>
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
@@ -583,11 +583,11 @@ export function MachineActions({
                     className='w-75'
                 >
                     <MenuItem
-                        icon={Gear}
-                        hint='S'
+                        icon={Pencil}
+                        hint='E'
                         onSelect={() => onSettings(true)}
                     >
-                        {m.editSettings}…
+                        {m.edit}…
                     </MenuItem>
                     {(machine.kind === 'server' || machine.kind === 'relay') && (
                         <MenuItem

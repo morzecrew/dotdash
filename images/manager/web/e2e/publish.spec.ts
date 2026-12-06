@@ -37,10 +37,10 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(page.getByRole('alertdialog', {name: 'Take over r2 again?'})).toBeVisible()
         await page.keyboard.press('Escape')
         await page.getByRole('button', {name: 'Actions'}).click()
-        // Rename is in Settings, not the menu.
+        // Rename is in Edit, not the menu.
         await expect(page.getByRole('menuitem', {name: /^Rename/})).toHaveCount(0)
-        await page.getByRole('menuitem', {name: 'Edit settings…'}).click()
-        const settings = page.getByRole('dialog', {name: 'Settings · r2'})
+        await page.getByRole('menuitem', {name: 'Edit…'}).click()
+        const settings = page.getByRole('dialog', {name: 'Edit r2'})
         await expect(settings.getByText('Groups it carries')).toBeVisible()
         await settings.getByRole('tab', {name: 'Links'}).click()
         await expect(settings.getByLabel('How it reaches the servers')).toBeVisible()
@@ -73,8 +73,8 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('tab', {name: 'History'}).click()
         await expect(page.getByRole('region', {name: 'Targets'})).toBeVisible()
         await page.getByRole('button', {name: 'Actions'}).click()
-        await page.getByRole('menuitem', {name: 'Edit settings…'}).click()
-        const watches = page.getByRole('dialog', {name: 'Settings · c1'})
+        await page.getByRole('menuitem', {name: 'Edit…'}).click()
+        const watches = page.getByRole('dialog', {name: 'Edit c1'})
         await expect(watches.getByRole('checkbox', {name: 'r1'})).toBeChecked()
         await expect(watches.getByRole('checkbox', {name: 'a1'})).not.toBeChecked()
         // Its own credential: no open field until Set… unfolds one in place, and folding it back clears it.
@@ -97,10 +97,8 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await expect(toast.getByText('Saved to the draft')).toBeVisible()
         await toast.getByRole('button', {name: 'Undo'}).click()
         await expect(page).toHaveURL(/\/machines\/c1$/)
-        await page.getByRole('button', {name: 'Settings', exact: true}).click()
-        await expect(
-            page.getByRole('dialog', {name: 'Settings · c1'}).getByRole('checkbox', {name: 'a1'}),
-        ).toBeChecked()
+        await page.getByRole('button', {name: 'Edit', exact: true}).click()
+        await expect(page.getByRole('dialog', {name: 'Edit c1'}).getByRole('checkbox', {name: 'a1'})).toBeChecked()
         await page.keyboard.press('Escape')
 
         await page.getByRole('link', {name: 'Devices'}).click()
@@ -132,7 +130,7 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
         await page.getByRole('menuitem', {name: 'Links…'}).click()
         const links = page.getByRole('dialog', {name: 'Links for tablet'})
         await expect(links.getByRole('img', {name: 'QR code of link 1'}).locator('svg')).toBeVisible()
-        await expect(links.getByText('a1.example.net')).toBeVisible()
+        await expect(links.getByRole('radio', {name: 'a1', exact: true})).toBeVisible()
         await page.keyboard.press('Escape')
 
         // A pool of tablet and r1, by the host r1's facts name: picked from what the manager knows.
@@ -149,9 +147,12 @@ test('add a device, publish the draft, and show its links', async ({page}) => {
 
         // A live device renamed keeps its id: one row, renamed, saying what it was.
         await tablet.getByRole('button', {name: 'Actions for tablet'}).click()
-        await page.getByRole('menuitem', {name: 'Rename'}).click()
+        await page.getByRole('menuitem', {name: 'Edit…'}).click()
+        await page.getByRole('dialog', {name: 'Edit tablet'}).getByRole('button', {name: 'Rename…'}).click()
         await page.getByRole('dialog', {name: 'Rename tablet'}).getByLabel('New name').fill('pad')
         await page.getByRole('dialog', {name: 'Rename tablet'}).getByLabel('New name').press('Enter')
+        await expect(page.getByRole('dialog', {name: 'Edit pad'})).toBeVisible()
+        await page.keyboard.press('Escape')
         const pad = page.getByRole('row', {name: /pad/})
         await expect(pad).toHaveCount(1)
         await expect(pad.getByText('Renamed')).toBeVisible()

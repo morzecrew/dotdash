@@ -15,7 +15,7 @@ through over the last day. **Needs you** filters the ones that need action.
 
 A CDN's page has an **Overview** (hosts, a door's port and addresses, each
 canary's newest reading) and a **History** of each host's share through. Its
-**Settings** hold its name, hosts, edge addresses and line. Its **Actions**
+**Edit** holds its name, hosts, edge addresses and line. Its **Actions**
 are its checklist, **Move to another machine**, **Take off devices' links**,
 **Give devices its links again** and **Delete**.
 

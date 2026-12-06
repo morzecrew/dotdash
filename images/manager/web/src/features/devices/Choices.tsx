@@ -64,7 +64,7 @@ export function CheckChoice({checked, onChange, label, hint}: CheckProps) {
     )
 }
 
-export type Option = {value: string; label: ReactNode; hint?: ReactNode; end?: ReactNode}
+export type Option = {value: string; label: ReactNode; hint?: ReactNode; end?: ReactNode; disabled?: boolean}
 
 /** One of a few, each a row with its hint: a server group, say; `end` sits at the row's end, outside its hit area. */
 export function RadioList({
@@ -94,6 +94,7 @@ export function RadioList({
                             name={id}
                             {...named(`${id}-${o.value}`, o.hint)}
                             checked={o.value === value}
+                            disabled={o.disabled}
                             onChange={() => onChange(o.value)}
                         />
                         <Text

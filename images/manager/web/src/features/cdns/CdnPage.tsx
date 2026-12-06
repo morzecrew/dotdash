@@ -1,18 +1,7 @@
 import {cn, DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {
-    Check,
-    ChevronDown,
-    Cloud,
-    CloudOff,
-    Info,
-    ListChecks,
-    MoveRight,
-    Play,
-    Settings as Gear,
-    Trash2,
-} from 'lucide-react'
+import {Check, ChevronDown, Cloud, CloudOff, Info, ListChecks, MoveRight, Pencil, Play, Trash2} from 'lucide-react'
 import {useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -214,8 +203,8 @@ function Actions({cdn, onOpen}: {cdn: Cdn; onOpen: (o: Open) => void}) {
     return (
         <>
             <Button onClick={() => onOpen('settings')}>
-                <Gear className='k-icon' />
-                {t.settings}
+                <Pencil className='k-icon' />
+                {t.edit}
             </Button>
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>

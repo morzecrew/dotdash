@@ -180,7 +180,7 @@ test('Topology shows each CDN beside its machine, finds one by a host, and its i
     })
 })
 
-test('a door CDN’s page reads its door, and its edge addresses saved in Settings show what Publish sets', async ({
+test('a door CDN’s page reads its door, and its edge addresses saved in Edit show what Publish sets', async ({
     page,
 }) => {
     await seeded(page, async (service) => {
@@ -191,8 +191,8 @@ test('a door CDN’s page reads its door, and its edge addresses saved in Settin
         await expect(hosts).toContainText('8880')
         await expect(hosts).toContainText('any address')
 
-        await page.getByRole('button', {name: 'Settings'}).click()
-        const settings = page.getByRole('dialog', {name: 'Settings · gw'})
+        await page.getByRole('button', {name: 'Edit', exact: true}).click()
+        const settings = page.getByRole('dialog', {name: 'Edit gw'})
         await expect(settings.getByText('Publish sets them on r2; its Caddy restarts for a moment.')).toBeVisible()
         // Its gateway path is write-only: a row with Set…, unfolding the field in place and folding it away again.
         await settings.getByRole('button', {name: 'Path and XHTTP extra'}).click()
@@ -214,8 +214,8 @@ test('a door CDN’s page reads its door, and its edge addresses saved in Settin
         // r2 still answers any address until Publish: the tooltip says what Publish sets.
         await hosts.getByText('any address').hover()
         await expect(page.getByRole('tooltip')).toContainText('Publish sets 198.51.100.0/24, 203.0.113.7 on r2')
-        await page.getByRole('button', {name: 'Settings'}).click()
-        await expect(page.getByRole('dialog', {name: 'Settings · gw'}).getByLabel('Edge addresses')).toHaveValue(
+        await page.getByRole('button', {name: 'Edit', exact: true}).click()
+        await expect(page.getByRole('dialog', {name: 'Edit gw'}).getByLabel('Edge addresses')).toHaveValue(
             '198.51.100.0/24\n203.0.113.7',
         )
     })
