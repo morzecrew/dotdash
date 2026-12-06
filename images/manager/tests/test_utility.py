@@ -4,7 +4,7 @@ token, its document and install, and the manager's own look at it."""
 import pytest
 
 from dotdash_manager import Refused
-from dotdash_manager.app import acme, checks, draft
+from dotdash_manager.app import acme, apply, checks, draft
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Probe
 from dotdash_manager.app.views import machines
 from dotdash_manager.core import alerts, join, takeover
@@ -44,6 +44,12 @@ def test_its_document_brings_its_token_once_its_facts_say_it_takes_one():
     # One released before 0.4.0 publishes no facts, and doesn't manage register_token.
     docs, waiting = render(net, st, {})
     assert "ns" not in docs and "ns: waits for its facts, which acme-dns publishes from dotdash-utils 0.4.0 on" in waiting
+
+
+def test_its_release_goes_in_its_document_as_any_machines():
+    c = Copy(roster=loads(ROSTER.replace('key = "RWn"', 'key = "RWn"\nrelease = "hold"')))
+    o = Observed(rows={"ns": {"morzer": "0.21.0"}})
+    assert apply.documents(c, {"ns": FACTS}, o)[0]["ns"]["release"] == {"hold": True}
 
 
 def test_an_acme_dns_taken_over_joins_and_gets_a_token_of_the_managers():

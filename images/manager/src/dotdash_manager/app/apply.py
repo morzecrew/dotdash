@@ -196,8 +196,8 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) 
 
 
 def releasing(roster: Network) -> list[Machine]:
-    """The machines a document names a release for: servers, relays and canaries."""
-    return [*roster.server, *roster.relay, *roster.canary]
+    """The machines a document names a release for: servers, relays, canaries and acme-dns."""
+    return [*roster.server, *roster.relay, *roster.canary, *roster.utility]
 
 
 def word(roster: Network, m: Machine, kind: str) -> str | None:
