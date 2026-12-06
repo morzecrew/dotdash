@@ -1,19 +1,36 @@
 # OpenFlux
 
-The way in for when nothing else gets through. Some networks let through only
-a handful of services. Where neither a relay nor a CDN answers there,
-[OpenFlux](https://github.com/p1neappleXpress/OpenFlux) may still work:
-a device and your server meet on a room or a call on one of
-those services. It is slow, a second app on the device, and runs on other
-companies' services, so it only sits under the other
-[ways in](../ways-in.md). It never replaces them.
+The way in for networks that let only a handful of services through, where no
+relay or CDN answers. A device and your server meet in a room or a call on one
+of those services, through
+[OpenFlux](https://github.com/p1neappleXpress/OpenFlux). It is slow and needs
+a second app, so keep it under the other [ways in](../ways-in.md).
 
-```sh
-sudo morzer config set installation.profile=xdns,openflux    # beside the profiles you run
-sudo morzer config edit openflux_channels
-```
+## Turning it on
 
-One line per device that gets a channel:
+1. Add the `openflux` profile beside the profiles you run:
+
+    ```sh
+    sudo morzer config set installation.profile=xdns,openflux
+    ```
+
+2. List the devices that get a channel ([below](#channels)):
+
+    ```sh
+    sudo morzer config edit openflux_channels
+    ```
+
+3. Print a device's link for its OpenFlux app. Hand it over as any link ([ways
+   in](../ways-in.md#during)).
+
+    ```sh
+    sudo morzer task run openflux-link --output -- phone
+    ```
+
+## Channels
+
+`openflux_channels` takes one line per device, a `vless_clients` name or UUID,
+then its kinds:
 
 ```text
 # <device> <kind>[=<link>] ...
@@ -22,80 +39,58 @@ laptop tm                                    # a call made for it (below)
 tablet tm=<a call link of yours>
 ```
 
-- **The device** is a `vless_clients` name, or the UUID of an unnamed line.
-  A device not in `vless_clients` gets no channel, and the log says so.
-- **The kinds** are short names for OpenFlux's transport types. The channel's
-  session runs over all of them, and carries on over the others when one
-  fails.
+| Kind | What it is | Needs |
+| --- | --- | --- |
+| `tm` | a call, the fastest | a call link of yours, or one made for it ([below](#calls-made-for-you)) |
+| `co` | rooms | nothing: it makes its own, once |
 
-  | Kind | What it is | Needs |
-  | --- | --- | --- |
-  | `tm` | a call, the fastest | a call link of yours, or one made for it ([below](#calls-made-for-you)) |
-  | `co` | rooms | nothing: it makes its own, once |
-- **Each channel is an exit of its own**, because an OpenFlux exit serves one
-  client at a time. In the lab one took about 20 MiB idle, and 45 MiB and a
-  third of a core while busy.
-
-Then give the device its link, in the OpenFlux app (paste it, or scan a QR
-code made from it):
-
-```sh
-sudo morzer task run openflux-link --output -- phone
-```
-
-The link holds the channel's key. Hand it over as you would any link
-([ways in](../ways-in.md#during)).
-
-## What it does
-
-- **Device traffic takes the way the other links' does**: each exit opens
-  its connections through Xray, under the same rules (BitTorrent, mail on
-  port 25 and private addresses blocked, `resolve` and `ipv6` as set), and
-  out through the upstreams. UDP goes the same way where `upstream_udp` is
-  on, and is dropped where it is off. Only the connections to the carrier,
-  the service the rooms or calls are on, leave the server directly.
-- **The link stays good** across restarts and releases. Each device's key,
-  rooms and link are kept on the `dotdash_openflux` volume.
-- **A leaked link shows itself.** A second app on the same link takes the
-  channel over, and the two keep pushing each other off, so the owner sees
-  outages. Delete the device from `vless_clients` and add it again with a new
-  UUID: it loses its old key and rooms, and gets new ones and a new link.
-  Leaving a device out of `openflux_channels` stops its channel but keeps its
-  link for its return.
-- **Not counted by device.** OpenFlux traffic reaches Xray as the exits'
-  one hop, not as the device, so the `device-traffic` profile doesn't see it.
+The channel runs over all of a line's kinds and carries on when one fails.
+Each channel is an exit of its own. In the lab, one took about 20 MiB idle,
+and 45 MiB and a third of a core while busy.
 
 ## Calls made for you
 
-With `call_provider=tm` and the `call_token` secret, a bare `tm` in a device's
-line gets that device a call of its own, made once through the provider's API
-and kept with the device's key. The waiting room is open, so the exit and the
-app join with the link alone.
+With `call_provider=tm` and the `call_token` secret, a bare `tm` gets the
+device a call of its own. It is made once through the provider's API, with an
+open waiting room.
 
 ```sh
 sudo morzer config set call_provider=tm
 sudo morzer secret edit call_token    # the token alone
 ```
 
-- **Calls are never deleted.** Deleting a call through the API needs the
-  service's business plan, so a deleted device's call stays behind, unused:
-  the device's new key makes the old link useless.
-- **Use an account of its own** if you can. Every call belongs to it, so a
-  ban takes them all down, and the calls tie that account to the server.
+- Calls are never deleted. A deleted device's call stays behind, useless
+  without its key.
+- Use an account of its own if you can. A ban takes down every call.
+
+## What devices get
+
+- The same rules as the other links: through Xray and the upstreams, `resolve`
+  and `ipv6` as set, BitTorrent, port 25 and private addresses blocked.
+- UDP only where `upstream_udp` is on. Only the connections to the carrier
+  leave the server directly.
+- A link that survives restarts and releases, kept on the `dotdash_openflux`
+  volume.
+- No count by device in the `device-traffic` profile.
 
 ## Speed and limits
 
-- In the lab, `tm` carried 8 Mbit/s down and 6 up with no stall, and
-  more once a long transfer had it add participants. It never goes quiet:
-  each side moves about 2.3 Mbit/s even idle, about 1 GB an hour.
-- `co` carried 1-2 Mbit/s. Under sustained load it stalled after
-  about a minute, and the channel came back on its own about 45 s later.
-  That is enough for messages and pages, not for video; idle, it is near
-  silent.
-- When rooms or a call can't be made, the log says so; the channel then runs
-  on its other kinds, and tries again at the next start.
-- Carriers break when the services change, until OpenFlux catches up, and
-  using them may break those services' terms.
-- The exit and the app must speak the same OpenFlux version: a change to how
-  keys are derived has broken handshakes between versions before. dotdash
-  moves its OpenFlux release by hand, and says so in the changelog.
+| Kind | In the lab |
+| --- | --- |
+| `tm` | 8 Mbit/s down and 6 up, more on long transfers. About 2.3 Mbit/s each way even idle, about 1 GB an hour |
+| `co` | 1-2 Mbit/s. Stalls after about a minute of sustained load and recovers about 45 s later. Fine for messages and pages, not video. Near silent idle |
+
+- Carriers break when the services change, until OpenFlux catches up. Using
+  them may break those services' terms.
+- The exit and the app must run the same OpenFlux version. The changelog says
+  when dotdash moves its OpenFlux release.
+
+## Troubleshooting
+
+- A device gets no channel, and the log says so: add it to `vless_clients`.
+- The log says rooms or a call can't be made: the channel uses its other kinds
+  and retries at the next start.
+- The owner sees outages: a second app shares the link. Delete the device from
+  `vless_clients` and add it again with a new UUID, for a new key and link.
+- To stop a device's channel but keep its link, leave it out of
+  `openflux_channels`.
