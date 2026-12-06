@@ -507,7 +507,12 @@ function Graph({topology, machines}: GraphProps) {
         draggable: false,
         connectable: false,
     }))
-    const edges = graph.edges.map((e): LineEdge => {
+    // A canary's line draws where it finds a path blocked, or for the canary or a machine it watches once selected:
+    // every watch drawn at once crosses the whole graph.
+    const edges = graph.edges.flatMap((e): LineEdge[] =>
+        e.state !== 'watch' || chain?.edges.has(e.id) ? [line(e)] : [],
+    )
+    function line(e: (typeof graph.edges)[number]): LineEdge {
         const on = !!chain?.edges.has(e.id)
         const dim = !!lit && !on && !(matches && !chain && matched.has(e.source) && matched.has(e.target))
         return {
@@ -530,7 +535,7 @@ function Graph({topology, machines}: GraphProps) {
                           : {}),
             },
         }
-    })
+    }
     const node = graph.nodes.find((n) => n.id === selected)
     const find = layers.includes('cdns') ? t.searchCdns : t.search
     const height = `calc(100dvh - ${top + 32}px)`

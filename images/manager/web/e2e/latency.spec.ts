@@ -61,3 +61,25 @@ test('a canary’s row in Topology breaks down its slowest path', async ({page})
         await expect(page).toHaveURL(/\/machines\/c1$/)
     })
 })
+
+test('Topology lists who watches a machine with their readings, and an upstream its exit', async ({page}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/topology`)
+        await page.getByRole('button', {name: 'Show'}).click()
+        await page.getByRole('menuitemcheckbox', {name: 'Canaries'}).click()
+        await page.getByRole('menuitemcheckbox', {name: 'Upstreams'}).click()
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', {name: /^Relay r1/}).click()
+        const watched = page.getByRole('complementary', {name: 'r1'}).getByRole('region', {name: 'Watched by'})
+        await expect(watched).toContainText('c1 · a')
+        await expect(watched).toContainText('xhttp 168 ms')
+
+        await page.getByRole('button', {name: /^Upstream upstream-0/}).click()
+        const exit = page.getByRole('complementary', {name: 'upstream-0'}).getByRole('region', {name: 'Exit'})
+        await expect(exit).toContainText('203.0.113.7')
+        await expect(exit.getByRole('link', {name: 'CleanIP'})).toHaveAttribute(
+            'href',
+            'https://cleanip.io/203.0.113.7',
+        )
+    })
+})

@@ -262,6 +262,25 @@ export function buildGraph(
         placed?.slice(1).flatMap((n, i) => (placed[i]?.x === n.x ? [{left: placed[i].id, right: n.id}] : [])),
     )
     const size = g.graph()
+    // A canary reading a CDN: its line to the CDN, blocked where a reading of one of its hosts failed. Left out of the
+    // layout, which keeps each CDN beside its machine.
+    const reads = nodes.flatMap((n): GraphEdge[] => {
+        if (n.kind !== 'cdn' || !n.view) return []
+        const by = new Map<string, NonNullable<Cdn['seen']>>()
+        for (const s of n.view.seen ?? []) by.set(s.canary, [...(by.get(s.canary) ?? []), s])
+        return [...by]
+            .filter(([canary]) => ids.has(`canary:${canary}`))
+            .map(([canary, seen]) => {
+                const failed = seen.find((s) => !s.through)
+                return {
+                    id: `watch:${canary}>${n.id}`,
+                    source: `canary:${canary}`,
+                    target: n.id,
+                    state: failed ? 'blocked' : 'watch',
+                    ...(failed?.why ? {cause: failed.why} : {}),
+                }
+            })
+    })
 
     return {
         nodes: nodes.map((n) => {
@@ -269,7 +288,7 @@ export function buildGraph(
             // dagre places centres; xyflow wants the top left corner.
             return {...n, x: x - width / 2, y: y - height / 2, width, height}
         }),
-        edges,
+        edges: [...edges, ...reads],
         width: size.width ?? 0,
         height: size.height ?? 0,
     }
