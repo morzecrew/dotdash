@@ -1543,6 +1543,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  XHTTP with REALITY
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1558,6 +1575,59 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2792,6 +2862,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -2803,6 +2878,47 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2916,14 +3032,30 @@
 
 
 <h1 id="xhttp-with-reality">XHTTP with REALITY<a class="headerlink" href="#xhttp-with-reality" title="Permanent link">&para;</a></h1>
-<p>A third link on its own port (<code>xhttp_reality_port</code>, 8443), for a network that
-passes another port better than 443. Xray-core clients (v2rayN, v2rayNG) and mihomo.
-Open the port in the provider's firewall, then:</p>
+<p>A third link on its own TCP port, for a network that passes another port
+better than 443.</p>
+<h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <code>xhttp_reality_port</code> (<code>8443</code>) in the provider's firewall. It must
+   differ from <code>https_port</code> and <code>http_port</code>.</li>
+<li>
+<p>Add the profile:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>xhttp-reality<span class="w">   </span><span class="c1"># with the DNS tunnel: xdns,xhttp-reality</span>
 </code></pre></div>
-<p>Off: set the previous profile (<code>xdns</code>) or
-<code>sudo morzer config unset installation.profile</code>, before any rollback to a
-release without it.</p>
+</li>
+</ol>
+<h2 id="what-devices-get">What devices get<a class="headerlink" href="#what-devices-get" title="Permanent link">&para;</a></h2>
+<ul>
+<li>An <a href="../devices/#links-and-the-xray-config"><code>s1 · xhttp+reality</code></a> link and an
+  outbound in the Xray config.</li>
+<li>Xray-core clients (v2rayN, v2rayNG) and mihomo read it.</li>
+<li>Relays use it too, once their <code>server/1</code> line carries the <code>xr=</code> that
+  <code>relay-config</code> adds (<a href="../../relay/reference/#parameters"><code>server_link</code></a>).</li>
+</ul>
+<h2 id="turning-it-off">Turning it off<a class="headerlink" href="#turning-it-off" title="Permanent link">&para;</a></h2>
+<p>Set the previous profile (<code>xdns</code>), or run
+<code>sudo morzer config unset installation.profile</code>. Do it before any rollback to
+a release without the profile.</p>
 
 
 

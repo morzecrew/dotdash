@@ -1674,10 +1674,43 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-domain-of-its-own" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         A domain of its own
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2864,10 +2897,43 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-domain-of-its-own" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         A domain of its own
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2988,19 +3054,29 @@
 
 
 <h1 id="dns-tunnel">DNS tunnel<a class="headerlink" href="#dns-tunnel" title="Permanent link">&para;</a></h1>
-<p>A fallback for networks that pass little but DNS. The Xray config from
-<code>client-config</code> switches to it when the other transports fail.</p>
+<p>A slow fallback for networks that pass little but DNS. Devices switch to it
+when every other link fails.</p>
+<h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p>Delegate the tunnel's zone to the server. By default, <code>xdns_domain</code> is <code>t</code>
+   under the domain:</p>
 <div class="highlight"><pre><span></span><code>ns.example.com.  A   &lt;server IP&gt;
 t.example.com.   NS  ns.example.com.
 </code></pre></div>
-<p>Open 53/udp, then add <code>--profile xdns</code> to <code>init</code>, or:</p>
+</li>
+<li>
+<p>Open 53/udp in the provider's firewall.</p>
+</li>
+<li>
+<p>Add the <code>xdns</code> profile, with <code>--profile xdns</code> at <code>init</code>, or:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>xdns
 </code></pre></div>
-<p>If <code>systemd-resolved</code> holds port 53, set <code>xdns_bind</code> to the public IP.</p>
+</li>
+</ol>
 <h2 id="a-domain-of-its-own">A domain of its own<a class="headerlink" href="#a-domain-of-its-own" title="Permanent link">&para;</a></h2>
-<p>Better: a resolver that flags tunnel queries blocks the domain above them,
-which would take the site with it. Use a cheap, unrelated domain
-(<code>example.net</code>) for nothing but the tunnel:</p>
+<p>A resolver that flags tunnel queries blocks the domain above them, site
+included. Give the tunnel a cheap, unrelated domain:</p>
 <div class="highlight"><pre><span></span><code>; at example.net's DNS provider
 ns.example.net.  A   &lt;server IP&gt;
 t.example.net.   NS  ns.example.net.
@@ -3009,6 +3085,22 @@ t.example.net.   NS  ns.example.net.
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">xdns_domain</span><span class="o">=</span>t.example.net
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--full<span class="w"> </span>phone<span class="w">   </span><span class="c1"># resend: the config names the zone</span>
 </code></pre></div>
+<h2 id="what-devices-get">What devices get<a class="headerlink" href="#what-devices-get" title="Permanent link">&para;</a></h2>
+<ul>
+<li>An <code>xdns</code> outbound in the Xray config (<code>client-config --full</code>), used only
+  when no other link answers.</li>
+<li>A <code>standby</code> relay takes that place when there is one.</li>
+<li>Share links don't carry the tunnel.</li>
+<li>Under <code>direct=false</code>, devices get no tunnel.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Port 53 is taken by <code>systemd-resolved</code>: set <code>xdns_bind</code> to the public IP.</li>
+<li>Replies get lost: lower <code>xdns_mtu</code> (<code>900</code>).</li>
+<li>Resolvers refuse the queries: raise <code>xdns_tti</code> (<code>50</code>).</li>
+<li>Only the network's own resolver answers: put its address in
+  <code>xdns_resolvers</code>.</li>
+</ul>
 
 
 

@@ -1512,10 +1512,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#separate-parents-for-servers-and-relays" class="md-nav__link">
+  <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Separate parents for servers and relays
+        What you need
       </span>
     </span>
   </a>
@@ -1538,6 +1538,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         An acme-dns server
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and troubleshooting
       </span>
     </span>
   </a>
@@ -2886,10 +2897,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#separate-parents-for-servers-and-relays" class="md-nav__link">
+  <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Separate parents for servers and relays
+        What you need
       </span>
     </span>
   </a>
@@ -2912,6 +2923,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         An acme-dns server
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and troubleshooting
       </span>
     </span>
   </a>
@@ -3032,96 +3054,83 @@
 
 
 <h1 id="certificates">Certificates<a class="headerlink" href="#certificates" title="Permanent link">&para;</a></h1>
-<p>Every certificate a public CA issues goes into the Certificate Transparency
-logs, and the name in it is public from that day. Scanners read the logs for
-new names, look them up and probe the address. With <code>cert_issuer=acme</code>, each
-server and relay takes a certificate in its own name, so it shows up in the
-logs the day it starts. With the servers kept out of devices' links
-(<a href="../devices/#keeping-the-servers-out-of-devices-links"><code>direct=false</code></a>), the
-logs are the main place a server's name still appears.</p>
-<p>A wildcard certificate names only the parent: <code>*.s.example.net</code> for
-<code>x7k2.s.example.net</code>. The machine's own name stays out of the logs, and
-nothing there points to <code>x7k2</code>.</p>
-<p>The machine completes TLS for its own name and its CDN names (<code>cdn_hosts</code>)
-alone. A handshake under any other name, a made-up one under the parent
-included, or under none, is refused before any certificate, so a scan with a
-name taken from the logs finds no machine under the parent.
-<a href="../hysteria2/">Hysteria2</a> is the exception: Xray checks the name against the
-certificate alone, so under the wildcard it answers every name under the
-parent, though still none outside it. With
-<a href="../hysteria2/#its-own-certificate">a certificate of its own</a> it answers the
-domain alone, and no machine under the parent outside its group can pass
-for this one there.</p>
-<p>A wildcard needs a DNS-01 check, which the CA asks of your DNS. dotdash hands
-that check to an <a href="https://github.com/acme-dns/acme-dns">acme-dns</a> server through
-one CNAME, so it works wherever your DNS is hosted. The credential each machine
-holds can answer only that one check.</p>
-<h2 id="separate-parents-for-servers-and-relays">Separate parents for servers and relays<a class="headerlink" href="#separate-parents-for-servers-and-relays" title="Permanent link">&para;</a></h2>
-<p>Give servers and relays different parents, such as <code>*.s.example.net</code> and
-<code>*.r.example.net</code> or two different domains, each with its own acme-dns
-registration. Relays run on machines you trust less, and are replaced when
-burnt. A relay's credential then takes certificates under the relays' parent
-only, never one valid for a server's name, and a relay seen tells nothing
-about where the servers are.</p>
+<p><code>cert_issuer=acme-dns</code> gives each server and relay a wildcard certificate over
+its domain's parent. The machine's own name then stays out of the public
+certificate logs. The default, <code>acme</code>, takes a certificate in the machine's
+name.</p>
+<p>Scanners read the Certificate Transparency logs for new names to probe. Under
+<code>acme</code>, each machine appears there the day it starts. With
+<a href="../devices/#keeping-the-servers-out-of-devices-links"><code>direct=false</code></a>, the
+logs are the main place a server's name still shows. A wildcard names only the
+parent: <code>*.s.example.net</code> for <code>x7k2.s.example.net</code>.</p>
+<p>The machine completes TLS only for its own name and its <code>cdn_hosts</code>. It
+refuses any other name before showing a certificate. <a href="../hysteria2/">Hysteria2</a>
+is the exception, unless it has <a href="../hysteria2/#its-own-certificate">a certificate of its
+own</a>.</p>
+<h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
+<ul>
+<li>An <a href="https://github.com/acme-dns/acme-dns">acme-dns</a> server of your own
+  (<a href="#an-acme-dns-server">below</a>). One CNAME hands it the DNS-01 check,
+  wherever your DNS is hosted.</li>
+<li>Separate parents for servers and relays, such as <code>*.s.example.net</code> and
+  <code>*.r.example.net</code>. Each gets its own registration. A relay's credential then
+  can't take a certificate valid for a server.</li>
+</ul>
 <h2 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Names.</strong> Name each machine one label under its parent, a label nobody
-   would guess, such as <code>x7k2.s.example.net</code> for a server. Point it at the
-   machine as usual, with an <code>A</code> record.</li>
+<li>Name each machine with one label under its parent that nobody would guess,
+   such as <code>x7k2.s.example.net</code>. Point an <code>A</code> record at the machine.</li>
 <li>
-<p><strong>Registration,</strong> once per parent, on the
-   <a href="#an-acme-dns-server">acme-dns server</a>, with its <code>registration</code> parameter
-   on for the while, and off again after, so nobody else registers meanwhile
-   (<a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/#registering-a-parent">acme-dns</a>):</p>
+<p>On the acme-dns server, register the parent, once per parent. Turn
+   <code>registration</code> off again afterwards (<a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/#registering-a-parent">registering a
+   parent</a>).</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">true</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>register<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>s.example.net
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
-<p>With registration off, <code>register</code> says to turn it on and does nothing.
-It prints the CNAME for step 3 and the <code>acme_dns</code> secret for step 4. Keep
-the secret as you keep the servers' keys: every machine under the parent
-shares it.</p>
+<p><code>register</code> prints the CNAME and the <code>acme_dns</code> secret. Every machine under
+the parent shares the secret, so keep it as you keep the servers' keys.</p>
 </li>
 <li>
-<p><strong>The CNAME,</strong> once per parent, at your DNS host, as <code>register</code> printed it:</p>
+<p>At your DNS host, add the CNAME as printed, once per parent:</p>
 <div class="highlight"><pre><span></span><code>_acme-challenge.s.example.net.  CNAME  &lt;uuid&gt;.auth.example.org.
 </code></pre></div>
 </li>
 <li>
-<p><strong>Each machine under that parent:</strong> the secret, then the issuer:</p>
+<p>On each machine under the parent, set the secret, then the issuer:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>acme_dns<span class="w">       </span><span class="c1"># the line register printed, then Ctrl-D</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">cert_issuer</span><span class="o">=</span>acme-dns
 </code></pre></div>
-<p>Caddy takes <code>*.s.example.net</code> over DNS-01 and serves it for the machine's
-name. On a relay it takes the same steps.
-On a new machine, give <code>init</code> <code>--set cert_issuer=acme-dns</code> and set the
-secret before the first <code>apply</code>: a single <code>apply</code> under <code>acme</code> puts the
-machine's name in the logs.</p>
 </li>
-<li>
-<p>A domain with two labels, such as <code>example.net</code>, has no parent to take a
-  wildcard over. Caddy takes a certificate in its own name, over DNS-01.</p>
-</li>
-<li>A name already in the logs stays there. To keep a machine out, move it to a
-  new name under the wildcard.</li>
-<li>Port 80 stays open, for the redirect to HTTPS.</li>
-<li>If the registration is missing or malformed, Caddy doesn't start, and
-  <code>doctor</code> fails the cover-site check. If the CNAME is wrong, Caddy starts but
-  gets no certificate, and its log says why:
-  <code>sudo docker compose -p dotdash logs caddy</code>.</li>
 </ol>
+<p>On a new machine, give <code>init</code> <code>--set cert_issuer=acme-dns</code> and set the secret
+before the first <code>apply</code>. One <code>apply</code> under <code>acme</code> puts the name in the logs.</p>
 <h2 id="an-acme-dns-server">An acme-dns server<a class="headerlink" href="#an-acme-dns-server" title="Permanent link">&para;</a></h2>
-<p>Run your own: whoever runs an acme-dns server can answer your domains'
-checks, and the public one is meant only for testing.
+<p>Run your own. Whoever runs an acme-dns server can answer your domains' checks,
+and the public one is for testing only.
 <a href="https://morzecrew.github.io/dotdash-utils/">dotdash-utils</a> publishes one as a
-morzer bundle, <code>ghcr.io/morzecrew/dotdash-utils/acme-dns</code>, and
-<a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/">its page</a> covers its machine, its DNS records, the install and
-registering a parent.</p>
-<p>Give it a machine of its own: the NS record that delegates its zone makes its
-address public, so not a dotdash server or relay, nor the manager's machine.
-Its zone goes under a domain apart from the servers' and the relays', such as
-<code>auth.example.org</code>: every domain it serves points a public CNAME into that
-zone, and one under the servers' domain would name it from the relays'.</p>
+morzer bundle, <code>ghcr.io/morzecrew/dotdash-utils/acme-dns</code>. <a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/">Its
+page</a> covers
+the machine, the DNS records, the install and registration.</p>
+<ul>
+<li>Give it a machine of its own. Its NS record makes its address public, so not
+  a dotdash server, relay or manager.</li>
+<li>Put its zone under a domain apart from the servers' and the relays', such as
+  <code>auth.example.org</code>.</li>
+</ul>
+<h2 id="limits-and-troubleshooting">Limits and troubleshooting<a class="headerlink" href="#limits-and-troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A two-label domain, such as <code>example.net</code>, has no parent. Caddy takes a
+  certificate in its own name over DNS-01.</li>
+<li>A name already in the logs stays there. Move the machine to a new name under
+  the wildcard.</li>
+<li>Port 80 stays open, for the redirect to HTTPS.</li>
+<li>Caddy doesn't start and <code>doctor</code> fails the cover-site check: the
+  registration is missing or malformed.</li>
+<li>Caddy starts but has no certificate: the CNAME is wrong. Check
+  <code>sudo docker compose -p dotdash logs caddy</code>.</li>
+<li><code>register</code> does nothing: turn <code>registration</code> on first.</li>
+</ul>
 
 
 

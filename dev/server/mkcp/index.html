@@ -1570,6 +1570,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mKCP
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1585,6 +1602,81 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2792,6 +2884,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -2803,6 +2900,69 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2916,38 +3076,64 @@
 
 
 <h1 id="mkcp">mKCP<a class="headerlink" href="#mkcp" title="Permanent link">&para;</a></h1>
-<p>A link over UDP on its own port (<code>kcp_port</code>, 8447), for a network that
-blocks the TCP transports but lets UDP through. mKCP has no TLS underneath:
-its packets are encrypted under the <code>kcp_seed</code> secret and start with a fake
-header (<code>kcp_header</code>), so they look like neither KCP nor TLS. VLESS
-Encryption still protects what they carry. Open the UDP port in the
-provider's firewall, then:</p>
+<p>A link over UDP on its own port, for a network that blocks the TCP transports
+but lets UDP through. Its packets are encrypted under the <code>kcp_seed</code> secret
+and start with a fake header, so they look like neither KCP nor TLS. VLESS
+Encryption protects what they carry.</p>
+<h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <code>kcp_port</code> (<code>8447</code>, UDP) in the provider's firewall. It must not be 53
+   with the DNS tunnel on.</li>
+<li>
+<p>Add the profile:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>mkcp<span class="w">   </span><span class="c1"># with the DNS tunnel: xdns,mkcp</span>
 </code></pre></div>
-<p>Each device gets a <a href="../devices/#links-and-the-xray-config"><code>s1 · kcp</code></a> link and an outbound in the Xray config.</p>
+</li>
+</ol>
+<h2 id="what-devices-get">What devices get<a class="headerlink" href="#what-devices-get" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Clients:</strong> v2rayN and v2rayNG. mihomo has no mKCP: it treats the link as
-  TCP, which never answers, and its health check skips it. sing-box apps
-  can't use it either.</li>
-<li><strong><code>kcp_header</code>:</strong> <code>dtls</code> by default: each packet starts as a DTLS 1.2
-  record, as WebRTC calls and some VPNs send. <code>wireguard</code> starts it as
-  WireGuard data; <code>utp</code> and <code>wechat</code> as those; <code>srtp</code> is Xray's own, which
-  doesn't start as real RTP does; <code>none</code> sends bare encrypted packets. No
-  header is known to pass everywhere: if one is blocked, try another, then
-  let devices refresh their subscription or send them new links.</li>
-<li><strong><code>kcp_open</code>:</strong> <code>none</code> by default. <code>quic</code> sends a QUIC-Initial-shaped
-  packet before the flow, so a network that lets QUIC out sees the start as
-  QUIC. Both ends must match: devices take it from new links (as <code>fm=</code>) or
-  their subscription. The packet is one fixed shape, so measure it on a
-  <a href="../../canary/">canary</a> (<code>quic</code> in its line's <code>kcp=</code>) before relying
-  on it.</li>
-<li><strong>Bandwidth:</strong> mKCP resends lost packets eagerly, so on a lossy line it
-  uses more than TCP would. The Xray config picks it, as any other link,
-  whenever it answers fastest.</li>
+<li>An <a href="../devices/#links-and-the-xray-config"><code>s1 · kcp</code></a> link and an outbound
+  in the Xray config, used whenever it answers fastest.</li>
+<li>v2rayN and v2rayNG use it.</li>
+<li>mihomo and sing-box apps can't. mihomo's health check skips the link.</li>
 </ul>
-<p>Off: set the previous profile (<code>xdns</code>) or
-<code>sudo morzer config unset installation.profile</code>, before any rollback to a
-release without it.</p>
+<h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kcp_header</code></td>
+<td><code>dtls</code></td>
+<td>what each packet starts as: <code>dtls</code> (a DTLS 1.2 record, as WebRTC and VPNs send), <code>wireguard</code>, <code>utp</code>, <code>wechat</code>, <code>srtp</code> (Xray's own, unlike real RTP) or <code>none</code></td>
+</tr>
+<tr>
+<td><code>kcp_open</code></td>
+<td><code>none</code></td>
+<td><code>quic</code> sends a QUIC-Initial-shaped packet before the flow, for a network that lets QUIC out</td>
+</tr>
+</tbody>
+</table>
+<p>Devices take a change of either from new links (<code>kcp_open</code> as <code>fm=</code>) or their
+subscription. Both ends must match.</p>
+<h2 id="limits-and-troubleshooting">Limits and troubleshooting<a class="headerlink" href="#limits-and-troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A header is blocked: try another, then refresh devices' subscriptions or
+  send new links. No header passes everywhere.</li>
+<li><code>kcp_open=quic</code> is one fixed shape. Measure it on a
+  <a href="../../canary/">canary</a> (<code>quic</code> in its line's <code>kcp=</code>) first.</li>
+<li>mKCP resends lost packets eagerly. On a lossy line it uses more bandwidth
+  than TCP.</li>
+</ul>
+<h2 id="turning-it-off">Turning it off<a class="headerlink" href="#turning-it-off" title="Permanent link">&para;</a></h2>
+<p>Set the previous profile (<code>xdns</code>), or run
+<code>sudo morzer config unset installation.profile</code>. Do it before any rollback to
+a release without the profile.</p>
 
 
 

@@ -1701,10 +1701,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-it-does" class="md-nav__link">
+  <a href="#turning-it-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it does
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Channels
       </span>
     </span>
   </a>
@@ -1723,10 +1734,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#speed-and-limits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Speed and limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2886,10 +2919,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-it-does" class="md-nav__link">
+  <a href="#turning-it-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it does
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Channels
       </span>
     </span>
   </a>
@@ -2908,10 +2952,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-devices-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What devices get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#speed-and-limits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Speed and limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3032,29 +3098,38 @@
 
 
 <h1 id="openflux">OpenFlux<a class="headerlink" href="#openflux" title="Permanent link">&para;</a></h1>
-<p>The way in for when nothing else gets through. Some networks let through only
-a handful of services. Where neither a relay nor a CDN answers there,
-<a href="https://github.com/p1neappleXpress/OpenFlux">OpenFlux</a> may still work:
-a device and your server meet on a room or a call on one of
-those services. It is slow, a second app on the device, and runs on other
-companies' services, so it only sits under the other
-<a href="../../ways-in/">ways in</a>. It never replaces them.</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>xdns,openflux<span class="w">    </span><span class="c1"># beside the profiles you run</span>
-sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>openflux_channels
+<p>The way in for networks that let only a handful of services through, where no
+relay or CDN answers. A device and your server meet in a room or a call on one
+of those services, through
+<a href="https://github.com/p1neappleXpress/OpenFlux">OpenFlux</a>. It is slow and needs
+a second app, so keep it under the other <a href="../../ways-in/">ways in</a>.</p>
+<h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p>Add the <code>openflux</code> profile beside the profiles you run:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>xdns,openflux
 </code></pre></div>
-<p>One line per device that gets a channel:</p>
+</li>
+<li>
+<p>List the devices that get a channel (<a href="#channels">below</a>):</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>openflux_channels
+</code></pre></div>
+</li>
+<li>
+<p>Print a device's link for its OpenFlux app. Hand it over as any link (<a href="../../ways-in/#during">ways
+   in</a>).</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>openflux-link<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>phone
+</code></pre></div>
+</li>
+</ol>
+<h2 id="channels">Channels<a class="headerlink" href="#channels" title="Permanent link">&para;</a></h2>
+<p><code>openflux_channels</code> takes one line per device, a <code>vless_clients</code> name or UUID,
+then its kinds:</p>
 <div class="highlight"><pre><span></span><code># &lt;device&gt; &lt;kind&gt;[=&lt;link&gt;] ...
 phone co
 laptop tm                                    # a call made for it (below)
 tablet tm=&lt;a call link of yours&gt;
 </code></pre></div>
-<ul>
-<li><strong>The device</strong> is a <code>vless_clients</code> name, or the UUID of an unnamed line.
-  A device not in <code>vless_clients</code> gets no channel, and the log says so.</li>
-<li><strong>The kinds</strong> are short names for OpenFlux's transport types. The channel's
-  session runs over all of them, and carries on over the others when one
-  fails.</li>
-</ul>
 <table>
 <thead>
 <tr>
@@ -3074,79 +3149,67 @@ tablet tm=&lt;a call link of yours&gt;
 <td>rooms</td>
 <td>nothing: it makes its own, once</td>
 </tr>
-<tr>
-<td>- <strong>Each channel is an exit of its own</strong>, because an OpenFlux exit serves one</td>
-<td></td>
-<td></td>
-</tr>
-<tr>
-<td>client at a time. In the lab one took about 20 MiB idle, and 45 MiB and a</td>
-<td></td>
-<td></td>
-</tr>
-<tr>
-<td>third of a core while busy.</td>
-<td></td>
-<td></td>
-</tr>
 </tbody>
 </table>
-<p>Then give the device its link, in the OpenFlux app (paste it, or scan a QR
-code made from it):</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>openflux-link<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>phone
-</code></pre></div>
-<p>The link holds the channel's key. Hand it over as you would any link
-(<a href="../../ways-in/#during">ways in</a>).</p>
-<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Device traffic takes the way the other links' does</strong>: each exit opens
-  its connections through Xray, under the same rules (BitTorrent, mail on
-  port 25 and private addresses blocked, <code>resolve</code> and <code>ipv6</code> as set), and
-  out through the upstreams. UDP goes the same way where <code>upstream_udp</code> is
-  on, and is dropped where it is off. Only the connections to the carrier,
-  the service the rooms or calls are on, leave the server directly.</li>
-<li><strong>The link stays good</strong> across restarts and releases. Each device's key,
-  rooms and link are kept on the <code>dotdash_openflux</code> volume.</li>
-<li><strong>A leaked link shows itself.</strong> A second app on the same link takes the
-  channel over, and the two keep pushing each other off, so the owner sees
-  outages. Delete the device from <code>vless_clients</code> and add it again with a new
-  UUID: it loses its old key and rooms, and gets new ones and a new link.
-  Leaving a device out of <code>openflux_channels</code> stops its channel but keeps its
-  link for its return.</li>
-<li><strong>Not counted by device.</strong> OpenFlux traffic reaches Xray as the exits'
-  one hop, not as the device, so the <code>device-traffic</code> profile doesn't see it.</li>
-</ul>
+<p>The channel runs over all of a line's kinds and carries on when one fails.
+Each channel is an exit of its own. In the lab, one took about 20 MiB idle,
+and 45 MiB and a third of a core while busy.</p>
 <h2 id="calls-made-for-you">Calls made for you<a class="headerlink" href="#calls-made-for-you" title="Permanent link">&para;</a></h2>
-<p>With <code>call_provider=tm</code> and the <code>call_token</code> secret, a bare <code>tm</code> in a device's
-line gets that device a call of its own, made once through the provider's API
-and kept with the device's key. The waiting room is open, so the exit and the
-app join with the link alone.</p>
+<p>With <code>call_provider=tm</code> and the <code>call_token</code> secret, a bare <code>tm</code> gets the
+device a call of its own. It is made once through the provider's API, with an
+open waiting room.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">call_provider</span><span class="o">=</span>tm
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>call_token<span class="w">    </span><span class="c1"># the token alone</span>
 </code></pre></div>
 <ul>
-<li><strong>Calls are never deleted.</strong> Deleting a call through the API needs the
-  service's business plan, so a deleted device's call stays behind, unused:
-  the device's new key makes the old link useless.</li>
-<li><strong>Use an account of its own</strong> if you can. Every call belongs to it, so a
-  ban takes them all down, and the calls tie that account to the server.</li>
+<li>Calls are never deleted. A deleted device's call stays behind, useless
+  without its key.</li>
+<li>Use an account of its own if you can. A ban takes down every call.</li>
+</ul>
+<h2 id="what-devices-get">What devices get<a class="headerlink" href="#what-devices-get" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The same rules as the other links: through Xray and the upstreams, <code>resolve</code>
+  and <code>ipv6</code> as set, BitTorrent, port 25 and private addresses blocked.</li>
+<li>UDP only where <code>upstream_udp</code> is on. Only the connections to the carrier
+  leave the server directly.</li>
+<li>A link that survives restarts and releases, kept on the <code>dotdash_openflux</code>
+  volume.</li>
+<li>No count by device in the <code>device-traffic</code> profile.</li>
 </ul>
 <h2 id="speed-and-limits">Speed and limits<a class="headerlink" href="#speed-and-limits" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>In the lab</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tm</code></td>
+<td>8 Mbit/s down and 6 up, more on long transfers. About 2.3 Mbit/s each way even idle, about 1 GB an hour</td>
+</tr>
+<tr>
+<td><code>co</code></td>
+<td>1-2 Mbit/s. Stalls after about a minute of sustained load and recovers about 45 s later. Fine for messages and pages, not video. Near silent idle</td>
+</tr>
+</tbody>
+</table>
 <ul>
-<li>In the lab, <code>tm</code> carried 8 Mbit/s down and 6 up with no stall, and
-  more once a long transfer had it add participants. It never goes quiet:
-  each side moves about 2.3 Mbit/s even idle, about 1 GB an hour.</li>
-<li><code>co</code> carried 1-2 Mbit/s. Under sustained load it stalled after
-  about a minute, and the channel came back on its own about 45 s later.
-  That is enough for messages and pages, not for video; idle, it is near
-  silent.</li>
-<li>When rooms or a call can't be made, the log says so; the channel then runs
-  on its other kinds, and tries again at the next start.</li>
-<li>Carriers break when the services change, until OpenFlux catches up, and
-  using them may break those services' terms.</li>
-<li>The exit and the app must speak the same OpenFlux version: a change to how
-  keys are derived has broken handshakes between versions before. dotdash
-  moves its OpenFlux release by hand, and says so in the changelog.</li>
+<li>Carriers break when the services change, until OpenFlux catches up. Using
+  them may break those services' terms.</li>
+<li>The exit and the app must run the same OpenFlux version. The changelog says
+  when dotdash moves its OpenFlux release.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A device gets no channel, and the log says so: add it to <code>vless_clients</code>.</li>
+<li>The log says rooms or a call can't be made: the channel uses its other kinds
+  and retries at the next start.</li>
+<li>The owner sees outages: a second app shares the link. Delete the device from
+  <code>vless_clients</code> and add it again with a new UUID, for a new key and link.</li>
+<li>To stop a device's channel but keep its link, leave it out of
+  <code>openflux_channels</code>.</li>
 </ul>
 
 

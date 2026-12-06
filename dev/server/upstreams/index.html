@@ -1539,6 +1539,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#lines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lines
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#no-upstream-this-servers-own-address" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1627,10 +1638,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-doctor-says" class="md-nav__link">
+  <a href="#checking-the-lines" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What doctor says
+        Checking the lines
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2952,6 +2974,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#lines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lines
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#no-upstream-this-servers-own-address" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3040,10 +3073,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-doctor-says" class="md-nav__link">
+  <a href="#checking-the-lines" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What doctor says
+        Checking the lines
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3164,9 +3208,9 @@
 
 
 <h1 id="upstreams">Upstreams<a class="headerlink" href="#upstreams" title="Permanent link">&para;</a></h1>
-<p>Every connection leaves through the ways out the <code>upstreams</code> secret lists:
-proxies, WireGuard exits and OpenVPN exits, one per line, in order. A
-change of provider, a backup or a second exit is one edit of that secret.</p>
+<p>Every connection leaves through the lines of the <code>upstreams</code> secret: proxies,
+WireGuard exits and OpenVPN exits, one per line, in order.</p>
+<h2 id="lines">Lines<a class="headerlink" href="#lines" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>upstreams
 </code></pre></div>
 <div class="highlight"><pre><span></span><code># [name=&lt;name&gt;] [group=&lt;group&gt;] [warm=&lt;n&gt;] | &lt;url&gt;
@@ -3202,11 +3246,11 @@ socks5://carol:secret@203.0.113.8:1080
 </tr>
 <tr>
 <td><code>wireguard://…</code></td>
-<td>a WireGuard exit, from its wg-quick file (<a href="#wireguard">below</a>)</td>
+<td>a WireGuard exit (<a href="#wireguard">below</a>)</td>
 </tr>
 <tr>
 <td><code>openvpn://…</code></td>
-<td>an OpenVPN exit, from its client config (<a href="#openvpn">below</a>)</td>
+<td>an OpenVPN exit (<a href="#openvpn">below</a>)</td>
 </tr>
 <tr>
 <td><code>direct</code></td>
@@ -3214,59 +3258,62 @@ socks5://carol:secret@203.0.113.8:1080
 </tr>
 </tbody>
 </table>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name=</code></td>
+<td>lowercase letters, digits and dashes. <code>doctor</code>, the gate's log and <a href="#order-and-modes"><code>upstream_pin</code></a> use it</td>
+</tr>
+<tr>
+<td><code>group=ipv6</code></td>
+<td>a line for IPv6 destinations (<a href="#ipv6">below</a>)</td>
+</tr>
+<tr>
+<td><code>warm=&lt;n&gt;</code></td>
+<td>keeps a proxy's connections ready (<a href="#warm-connections">below</a>)</td>
+</tr>
+</tbody>
+</table>
 <ul>
-<li>After the scheme, a proxy is <code>user:pass@host:port</code>, or <code>host:port</code> with no
-  login. The password may contain <code>:</code> and <code>@</code>, and is not percent-encoded. An
-  IPv6 host goes in brackets.</li>
-<li>Tags go before the URL, ending in <code>|</code>; a line with none is its URL alone.
-  Lines written with the tags after the URL, as before, still work.</li>
-<li><code>name=</code> is optional, lowercase letters, digits and dashes. <code>doctor</code> and the
-  gate's log name each line by it, and <a href="#order-and-modes"><code>upstream_pin</code></a>
-  takes it.</li>
-<li><code>warm=&lt;n&gt;</code> keeps a proxy's connections ready ahead of use
-  (<a href="#warm-connections">below</a>).</li>
+<li>Tags go before the URL and end in <code>|</code>. Tags after the URL also work.</li>
+<li>A password may contain <code>:</code> and <code>@</code>, unencoded. An IPv6 host goes in
+  brackets.</li>
 <li>Blank lines and <code>#</code> lines are skipped.</li>
+<li>Proxies with residential exits suit this best.</li>
 </ul>
-<p>Proxies with residential exits suit this best. With every line down, devices
-get nothing, never the server's own address: <a href="../leaks/">what leaks where</a>.</p>
+<p>With every line down, devices get nothing, never the server's own address
+(<a href="../leaks/">what leaks where</a>).</p>
 <h2 id="no-upstream-this-servers-own-address">No upstream: this server's own address<a class="headerlink" href="#no-upstream-this-servers-own-address" title="Permanent link">&para;</a></h2>
-<p>A server that is itself on the network traffic should leave from, such as a
-home line with a residential address, needs no proxy in between: the line
-<code>direct</code> makes its own address a way out.</p>
+<p>A server on the network traffic should leave from, such as a home line, needs
+no proxy. The line <code>direct</code> makes its own address a way out:</p>
 <div class="highlight"><pre><span></span><code>name=home | direct
 </code></pre></div>
 <ul>
-<li><strong>Alone,</strong> every connection leaves from this server's address, and devices
-  see it as their exit.</li>
-<li><strong>Beside proxies,</strong> it is a line like any other, probed with them and
-  ordered by <code>upstream_mode</code> and <code>upstream_pin</code>: first with a proxy as its
-  backup, or last as a fallback. A fallback means that, with every proxy
-  down, traffic leaves from this server's address instead of not at all,
-  which <a href="../leaks/">What leaks where</a> otherwise rules out.</li>
-<li>It takes <code>name=</code> and <code>group=ipv6</code> (the server's own IPv6, under
-  <code>ipv6=separate</code>), not <code>warm=</code>. It carries UDP, so <code>upstream_udp</code> works
-  with it.</li>
-<li><code>resolve=gateway</code> keeps resolving names over <code>dns_resolver</code>, now from this
-  address. <code>resolve=upstream</code> is refused with a <code>direct</code> line: this machine
-  would resolve devices' names, its own containers' among them, which
-  devices would then reach.</li>
-<li>When nothing gets out, <code>doctor</code> fetches <code>probe_url</code> from this machine
-  directly for that line.</li>
+<li>Alone, it gives every device this server's address as its exit.</li>
+<li>Beside proxies, it is probed and ordered like any line. First, it has a
+  proxy as backup. Last, it is a fallback when every proxy is down, which
+  <a href="../leaks/">what leaks where</a> otherwise rules out.</li>
+<li>It takes <code>name=</code> and <code>group=ipv6</code> (the server's own IPv6), not <code>warm=</code>.</li>
+<li>It carries UDP, so <code>upstream_udp</code> works with it.</li>
+<li><code>resolve=gateway</code> still resolves over <code>dns_resolver</code>. <code>resolve=upstream</code> is
+  refused with a <code>direct</code> line.</li>
 </ul>
 <h2 id="order-and-modes">Order and modes<a class="headerlink" href="#order-and-modes" title="Permanent link">&para;</a></h2>
-<p>The gate probes every line through it, fetching <code>upstream_probe_url</code>, every 10
-seconds, on a new connection each time, so every line sees that URL's host name.
-It is plain HTTP, so a line's delay is one round trip through it plus the
-upstream's connect to the site. Over HTTPS, the TLS handshake would add a
-second round trip to every reading; with <code>resolve=gateway</code>,
-clients' destinations still reach them as addresses. A line whose answer
-takes more than 1.5 seconds counts as down, as one that doesn't answer: a line
-throttled that hard would add a second or more to every connection. One
-failed probe is enough, so a line that goes silent takes new connections for
-about 8 seconds on average, 12 at most, before they move to another. When no
-line answers, connections still take the first one rather than none, so a
-wrong verdict, or a single line that is only slow, never stops the traffic;
-a line that is really down fails them itself. <code>upstream_mode</code> decides how the lines that answer share the traffic:</p>
+<p>The gate fetches <code>upstream_probe_url</code> through every line every 10 seconds,
+over plain HTTP. Every line sees that URL's host name.</p>
+<ul>
+<li>A line slower than 1.5 seconds counts as down. One failed probe is enough.</li>
+<li>New connections leave a silent line after about 8 seconds on average, 12 at
+  most. Open connections on it break, and apps reconnect.</li>
+<li>With no line answering, connections still take the first line.</li>
+</ul>
+<p><code>upstream_mode</code> sets how the answering lines share the traffic:</p>
 <table>
 <thead>
 <tr>
@@ -3277,7 +3324,7 @@ a line that is really down fails them itself. <code>upstream_mode</code> decides
 <tbody>
 <tr>
 <td><code>failover</code> (default)</td>
-<td>the first line while it answers, so the exit stays put; when it doesn't, the fastest of the rest, and back to the first once it answers again</td>
+<td>the first line while it answers, then the fastest of the rest, then the first again once it answers</td>
 </tr>
 <tr>
 <td><code>fastest</code></td>
@@ -3289,30 +3336,14 @@ a line that is really down fails them itself. <code>upstream_mode</code> decides
 </tr>
 </tbody>
 </table>
-<ul>
-<li>A failed line moves connections within about a minute. Connections open at
-  that moment break, and apps reconnect.</li>
-<li><strong>The exit changes</strong> with the line. Lines in one country keep geolocated
-  sites behaving the same. Under <code>balance</code>, one site may see several exits in
-  a session, which some sites answer with a captcha or a new login.</li>
-<li><code>sudo morzer config set upstream_pin=isp-b</code> puts that line first whatever its
-  place, the others behind it as the mode has them; <code>none</code> (the default)
-  keeps the file's order.</li>
-<li><strong>Each line's state</strong> is in the server's <code>facts</code> under <code>upstreams</code>, by its
-  tag: <code>upstream-0</code> the first line after any pin, <code>upstream-b1</code> and on the
-  rest in order, <code>ipv6-0</code> and on under <code>ipv6=separate</code>. Each says whether
-  the line answered its last probe and how many milliseconds it took, as of
-  the last minute, so a dead backup shows before the first line fails; the
-  <a href="../../manager/monitoring/#exits">manager</a> shows them on the server's page. Beside
-  them, <code>upstream_mode</code> names the mode, so the manager knows which line
-  carried a reading.</li>
-<li><code>doctor</code> passes while any line carries. <code>exit-check</code> shows the exit in use.
-  If you <a href="../operations/#pin-the-exit-ip">pin the exit IP</a>, match every line's
-  address to stay quiet when another carries, such as
-  <code>'probe_expect=^(203\.0\.113\.7|198\.51\.100\.9)\s*$'</code>.</li>
-</ul>
+<p><code>sudo morzer config set upstream_pin=isp-b</code> puts that line first, the others
+behind it as the mode orders them. <code>none</code>, the default, keeps the file's
+order.</p>
+<p>The exit changes with the line. Lines in one country keep geolocated sites
+consistent. Under <code>balance</code>, a site may see several exits in one session and
+ask for a captcha or a new login.</p>
 <h2 id="ipv6">IPv6<a class="headerlink" href="#ipv6" title="Permanent link">&para;</a></h2>
-<p><code>ipv6</code> decides where IPv6 destinations go:</p>
+<p><code>ipv6</code> sets where IPv6 destinations go:</p>
 <table>
 <thead>
 <tr>
@@ -3323,170 +3354,184 @@ a line that is really down fails them itself. <code>upstream_mode</code> decides
 <tbody>
 <tr>
 <td><code>allow</code> (default)</td>
-<td>through the lines like any other: right when every line has IPv6</td>
+<td>through the lines like any other. Right when every line has IPv6</td>
 </tr>
 <tr>
 <td><code>separate</code></td>
-<td>through the lines marked <code>group=ipv6</code>, with <code>upstream_mode</code> applying to them alone, and never through the others</td>
+<td>through the lines marked <code>group=ipv6</code> alone, with <code>upstream_mode</code> applying to them</td>
 </tr>
 <tr>
 <td><code>block</code></td>
-<td>nowhere: names resolve to IPv4 only, so dual-stack sites still work over IPv4</td>
+<td>nowhere. Names resolve to IPv4 only, so dual-stack sites still work</td>
 </tr>
 </tbody>
 </table>
-<p>A proxy carries IPv6 when its own host has it. A WireGuard exit does when its
-<code>address</code> holds an IPv6 address and its exit routes IPv6, and an OpenVPN
-exit when its server pushes IPv6. For IPv4-only proxies and a provider's
-separate IPv6 one:</p>
+<p>A proxy carries IPv6 when its host has it. A WireGuard exit does when its
+<code>address</code> holds an IPv6 address and the exit routes IPv6. An OpenVPN exit does
+when its server pushes IPv6. For IPv4-only proxies beside a provider's IPv6
+one:</p>
 <div class="highlight"><pre><span></span><code>name=isp-a              | socks5://alice:secret@203.0.113.7:1080
 name=isp-a6 group=ipv6  | socks5://alice:secret@[2001:db8::7]:1080
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">ipv6</span><span class="o">=</span>separate
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>exit-check<span class="w"> </span>--output
 </code></pre></div>
-<p>Destinations with an IPv6 address, dual-stack ones included, leave through
-the IPv6 lines, the rest through the others, and neither falls back to the
-other. A dual-stack WireGuard exit can serve both: <code>group=upstream,ipv6</code>.
-<code>separate</code> needs <code>resolve=gateway</code> (the default); two providers show as
-<code>MISMATCH</code> in <code>exit-check</code>, as expected.</p>
+<ul>
+<li>Destinations with an IPv6 address, dual-stack ones included, use the IPv6
+  lines. Neither group falls back to the other.</li>
+<li>A dual-stack WireGuard exit can serve both, as <code>group=upstream,ipv6</code>.</li>
+<li><code>separate</code> needs <code>resolve=gateway</code>, the default.</li>
+<li>A second name in <code>upstream_pin</code>, comma-separated, pins the IPv6 group.</li>
+</ul>
 <h2 id="wireguard">WireGuard<a class="headerlink" href="#wireguard" title="Permanent link">&para;</a></h2>
-<p>The <code>wireguard-line</code> task turns a wg-quick file, as a router or a provider
-exports it, into its line:</p>
+<p>The <code>wireguard-line</code> task turns a wg-quick file into its line:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>wireguard-line<span class="w"> </span>--output<span class="w"> </span>--input<span class="w"> </span><span class="nv">conf</span><span class="o">=</span>./wg0.conf
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>wireguard://oIpc…%3D@vpn.example:51820?publickey=n9B5…%3D&amp;address=10.34.0.3%2F32&amp;allowedips=0.0.0.0%2F0%2C::%2F0&amp;keepalive=25
 </code></pre></div>
 <ul>
-<li>Add it to <code>upstreams</code>, with a <code>name=</code> if you like. The line holds the
-  private key: treat it as the file.</li>
-<li>One <code>[Peer]</code> per line: a file with several needs splitting first.</li>
-<li>The gate runs Xray's own WireGuard, on its built-in network stack, so it
-  needs no extra privilege. <code>DNS</code>, <code>PostUp</code> and the like are left out: this
-  server resolves names itself and runs no scripts.</li>
-<li>A link an app shares works too: <code>wireguard://&lt;key&gt;@host:port?publickey=…&amp;address=…</code>,
-  with <code>mtu</code>, <code>presharedkey</code>, <code>keepalive</code> and <code>allowedips</code> (all of
-  <code>0.0.0.0/0, ::/0</code> unless given).</li>
+<li>Add it to <code>upstreams</code>. It holds the private key, so treat it as the file.</li>
+<li>Use one <code>[Peer]</code> per line. Split a file with several first.</li>
+<li><code>DNS</code>, <code>PostUp</code> and the like are dropped.</li>
+<li>An app's <code>wireguard://&lt;key&gt;@host:port?publickey=…&amp;address=…</code> link works too,
+  with <code>mtu</code>, <code>presharedkey</code>, <code>keepalive</code> and <code>allowedips</code> (default
+  <code>0.0.0.0/0, ::/0</code>).</li>
 </ul>
 <h2 id="openvpn">OpenVPN<a class="headerlink" href="#openvpn" title="Permanent link">&para;</a></h2>
-<p>Up to 8 OpenVPN exits, one per line. They run in a container of their own,
-which the <code>openvpn</code> profile adds, each tunnel on its own device. A line holds
-the exit's client config, with its keys inline (<code>&lt;ca&gt;</code>, <code>&lt;cert&gt;</code>, <code>&lt;key&gt;</code>,
-<code>&lt;tls-crypt&gt;</code>), and a provider's login goes inline too:</p>
+<p>Up to 8 OpenVPN exits, one per line, in a container the <code>openvpn</code> profile
+adds.</p>
+<ol>
+<li>
+<p>Put the keys inline in the client config (<code>&lt;ca&gt;</code>, <code>&lt;cert&gt;</code>, <code>&lt;key&gt;</code>,
+   <code>&lt;tls-crypt&gt;</code>), and a provider's login too:</p>
 <div class="highlight"><pre><span></span><code>&lt;auth-user-pass&gt;
 user
 password
 &lt;/auth-user-pass&gt;
 </code></pre></div>
-<p>The <code>openvpn-line</code> task turns the config into its line:</p>
+</li>
+<li>
+<p>Turn the config into its line:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>openvpn-line<span class="w"> </span>--output<span class="w"> </span>--input<span class="w"> </span><span class="nv">conf</span><span class="o">=</span>./client.ovpn
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>openvpn://H4sIAAAAAAACA0vOyUzNK-HlSkktUygpzePl…
 </code></pre></div>
-<p>Before an update from a release without the task, make it by hand:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'openvpn://%s\n'</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>gzip<span class="w"> </span>-c<span class="w"> </span>client.ovpn<span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-w0<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">'+/'</span><span class="w"> </span><span class="s1">'-_'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span>-d<span class="w"> </span><span class="s1">'='</span><span class="k">)</span><span class="s2">"</span>
-</code></pre></div>
-<p>Add the line, then turn the profile on. Until then the line leads nowhere and
-the other lines carry the traffic:</p>
+</li>
+<li>
+<p>Add the line, then turn the profile on. Until then the line leads nowhere.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>upstreams<span class="w">                       </span><span class="c1"># add the line, with "name=vpn | " before it if you like</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>openvpn<span class="w">    </span><span class="c1"># with others, all of them: xdns,openvpn</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>exit-check<span class="w"> </span>--output
 </code></pre></div>
-<ul>
-<li>The line holds the keys: treat it as the config.</li>
-<li>Before OpenVPN starts, its container's default route is replaced by routes
-  to the servers in the configs, so nothing leaves around a tunnel, even
-  while it connects. No tunnel takes a default route: each line's traffic
-  leaves through its own tunnel alone, and goes nowhere while that tunnel is
-  down. Every <code>apply</code> and <code>doctor</code> checks that the container has no default
-  route around the tunnels.</li>
-<li>It runs as root with <code>NET_ADMIN</code> and <code>/dev/net/tun</code>, the one container here
-  that does: OpenVPN takes nothing less. It reads its lines from the
-  <code>upstreams</code> secret, which is the gate's, with <code>DAC_READ_SEARCH</code>.</li>
-<li>An edit of <code>upstreams</code> restarts it, and every tunnel with it. If an OpenVPN
-  exits, it starts again within a minute, and nothing leaves through it while
-  it is down; the other tunnels carry on.</li>
-<li>A config can't run scripts, or send OpenVPN's log anywhere but
-  <code>docker logs</code>. The servers' addresses are looked up when the container
-  starts: a provider that moves its server is reached again after
-  <code>sudo morzer restart vpn</code>.</li>
-<li>The server's kernel must be Linux 5.7 or newer, which lets the SOCKS hop
-  beside the tunnels send each line's traffic into its own tunnel without
-  privilege.</li>
-<li>To drop them, turn the profile off, then remove the lines. The other way
-  round, the container restarts with no line to run, and refuses.</li>
-</ul>
+</li>
+<li>
+<p>The line holds the keys. Treat it as the config.</p>
+</li>
+<li>Nothing leaves around a tunnel, even while it connects. A line's traffic
+  goes nowhere while its tunnel is down. Every <code>apply</code> and <code>doctor</code> checks
+  this.</li>
+<li>The container runs as root with <code>NET_ADMIN</code>, <code>/dev/net/tun</code> and
+  <code>DAC_READ_SEARCH</code>, the only one here that does.</li>
+<li>The server needs Linux 5.7 or newer.</li>
+<li>A config can't run scripts. OpenVPN logs to <code>docker logs</code> alone.</li>
+<li>An edit of <code>upstreams</code> restarts every tunnel. A tunnel that exits restarts
+  within a minute, and the others carry on.</li>
+<li>To drop OpenVPN, turn the profile off first, then remove the lines.</li>
+</ol>
 <div class="admonition warning">
 <p class="admonition-title">Exits must be outside the restricted network</p>
-<p>WireGuard and OpenVPN are easy to detect and block. Between this server
-and an exit outside that doesn't matter; an exit inside the restricted
-network would be blocked, and would send the traffic back where it came
-from.</p>
+<p>WireGuard and OpenVPN are easy to detect and block. An exit inside the
+restricted network gets blocked.</p>
 </div>
 <h2 id="warm-connections">Warm connections<a class="headerlink" href="#warm-connections" title="Permanent link">&para;</a></h2>
-<p>Every new connection pays a proxy's handshake before a site's first byte
-leaves: four round trips to a SOCKS5 proxy that takes a login (TCP, greeting,
-login, CONNECT), two to an HTTP proxy. With the proxy 35 ms from the server,
-that adds 140 ms, or 70 ms, to every connection of every page.</p>
-<p>Tagged <code>warm=&lt;n&gt;</code>, a proxy line goes through the <code>warm</code> profile's container,
-which keeps <code>n</code> connections to the proxy open and logged in. A new
-connection's CONNECT leaves with its first bytes on one of them, so the
-handshake costs it nothing. Measured from a server 34 ms from its proxy, the
-first byte of a fetch came after 203 ms without, and after 51 ms with a
-connection ready.</p>
-<div class="highlight"><pre><span></span><code>name=isp-a warm=4 | socks5://alice:secret@203.0.113.7:1080
-</code></pre></div>
+<p>A proxy line tagged <code>warm=&lt;n&gt;</code> goes through the <code>warm</code> profile's container,
+which keeps <code>n</code> connections to the proxy open and logged in. New connections
+skip the proxy's handshake, four round trips for SOCKS5 with a login. In the
+lab, a first byte came after 51 ms instead of 203 ms.</p>
 <p>Turn the profile on, then tag the line. A tagged line leads nowhere until the
-container runs:</p>
+container runs.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>warm<span class="w">    </span><span class="c1"># with others, all of them: xdns,warm</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>upstreams<span class="w">                   </span><span class="c1"># add warm=4 to the line's tags</span>
 </code></pre></div>
+<div class="highlight"><pre><span></span><code>name=isp-a warm=4 | socks5://alice:secret@203.0.113.7:1080
+</code></pre></div>
 <ul>
-<li><code>n</code> is 1 to 16. Each new connection takes one ready connection, and another
-  opens in its place. A burst past <code>n</code> sends its greeting, login and CONNECT
-  in one go, one round trip instead of four. A provider that limits how many
-  connections you hold at once counts the ready ones too.</li>
-<li>A ready connection is replaced after 90 seconds, or as soon as the proxy
-  closes it. If one turns out dead when used, the connection goes again on a
-  new one.</li>
-<li>The proxy must take a connection's first bytes sent right after its CONNECT,
-  before it replies. Most do; through one that doesn't, every connection
-  fails. Remove the tag, and the line's connections go straight from the gate
-  again.</li>
+<li><code>n</code> is 1 to 16. A burst past <code>n</code> still saves three round trips of four.</li>
+<li>A provider's limit on open connections counts the ready ones.</li>
+<li>Ready connections are replaced after 90 seconds, or when the proxy closes
+  them.</li>
 <li>With <a href="#udp"><code>upstream_udp=true</code></a>, a SOCKS5 line's UDP goes through the
-  container too, with UDP associations kept ready once a device first sends
-  UDP.</li>
-<li>The container holds the tagged lines' logins, as the gate does, and an edit
-  of <code>upstreams</code> restarts it. It is on the gate's network alone, never beside
-  Xray, which every <code>apply</code> and <code>doctor</code> checks.</li>
-<li>WireGuard and OpenVPN lines take no <code>warm=</code>: they have no handshake per
-  connection.</li>
-<li>To drop it, remove the tags, then turn the profile off.</li>
+  container too.</li>
+<li>WireGuard and OpenVPN lines take no <code>warm=</code>.</li>
+<li>To drop it, remove the tags first, then turn the profile off.</li>
 </ul>
 <h2 id="udp">UDP<a class="headerlink" href="#udp" title="Permanent link">&para;</a></h2>
 <p><code>upstream_udp=true</code> carries devices' UDP, such as calls and QUIC, through the
-lines. Every line must carry it then: a WireGuard or OpenVPN line, or a SOCKS5
-proxy with UDP ASSOCIATE; an HTTP proxy drops it. Off, UDP is dropped here and
-apps fall back to TCP.</p>
-<p>Every apply, update and <code>doctor</code> refuses <code>upstream_udp=true</code> with an HTTP or
-HTTPS proxy line. Whether a SOCKS5 proxy relays UDP shows only by trying it: a
-<a href="../../canary/">canary</a> reports <code>udp</code> per transport in its <code>facts</code>.</p>
-<h2 id="what-never-goes-out">What never goes out<a class="headerlink" href="#what-never-goes-out" title="Permanent link">&para;</a></h2>
-<p>Providers of upstream lines forbid peer-to-peer traffic and mail, so the
-server drops both before any line sees them:</p>
+lines. Off, the default, UDP is dropped and apps fall back to TCP.</p>
 <ul>
-<li><strong>BitTorrent:</strong> the handshake Xray recognises, and the announces to public
-  trackers, by the trackers' names. An announce is what puts a line's address
-  in a public swarm. A torrent app's encrypted peer connections look like any
-  other traffic and still pass, but with the trackers gone the app finds few
-  peers, unless <code>upstream_udp=true</code> lets its DHT through, which runs over UDP.</li>
-<li><strong>Mail on port 25.</strong> Mail apps send on 465 or 587, which pass.</li>
+<li>Every line must carry UDP: WireGuard, OpenVPN, <code>direct</code>, or SOCKS5 with UDP
+  ASSOCIATE.</li>
+<li>An HTTP or HTTPS proxy line makes every apply, update and <code>doctor</code> refuse
+  it.</li>
+<li>Whether a SOCKS5 proxy relays UDP shows only by trying. A
+  <a href="../../canary/">canary</a> reports <code>udp</code> per transport in its <code>facts</code>.</li>
 </ul>
-<h2 id="what-doctor-says">What doctor says<a class="headerlink" href="#what-doctor-says" title="Permanent link">&para;</a></h2>
-<p>When nothing gets out, <code>doctor</code> asks the first lines directly and names each
-by its <code>name=</code>: one that doesn't answer, one that refused the credentials in
-its line, a WireGuard peer that didn't carry it, an OpenVPN tunnel that is
-down, a <code>warm=</code> line whose container isn't running. A line that answers when asked directly points at the gate instead.</p>
+<h2 id="what-never-goes-out">What never goes out<a class="headerlink" href="#what-never-goes-out" title="Permanent link">&para;</a></h2>
+<ul>
+<li>BitTorrent: the handshake Xray recognises, and announces to public trackers.
+  Encrypted peer connections still pass, and with <code>upstream_udp=true</code> so does
+  the DHT.</li>
+<li>Mail on port 25. Mail apps send on 465 or 587, which pass.</li>
+</ul>
+<h2 id="checking-the-lines">Checking the lines<a class="headerlink" href="#checking-the-lines" title="Permanent link">&para;</a></h2>
+<p><code>exit-check</code> shows the exit in use. <code>doctor</code> passes while any line carries.</p>
+<p>Each line's state is in the server's <code>facts</code> under <code>upstreams</code>, updated each
+minute. A dead backup shows there before the first line fails. The
+<a href="../../manager/monitoring/#exits">manager</a> shows them.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upstream-0</code></td>
+<td>the first line, after any pin</td>
+</tr>
+<tr>
+<td><code>upstream-b1</code> and on</td>
+<td>the rest, in order</td>
+</tr>
+<tr>
+<td><code>ipv6-0</code> and on</td>
+<td>the IPv6 lines, under <code>ipv6=separate</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each says whether the line answered its last probe, and in how many
+milliseconds. That is one round trip through the line plus the upstream's
+connect to the site. Beside them, <code>upstream_mode</code> names the mode.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Nothing gets out: run <code>doctor</code>. It asks the first lines directly and names
+  each failure by the line's <code>name=</code>.</li>
+<li><code>doctor</code> finds every line answering directly: the gate is at fault.</li>
+<li>A <code>direct</code> line fails: <code>doctor</code> fetches <code>probe_url</code> from this machine to
+  check.</li>
+<li><code>exit-check</code> reports <code>MISMATCH</code> under <code>ipv6=separate</code> with two providers:
+  this is expected.</li>
+<li>The exit-IP check fails when a backup carries: match every line's address in
+  <code>probe_expect</code>, such as
+  <code>'probe_expect=^(203\.0\.113\.7|198\.51\.100\.9)\s*$'</code> (<a href="../operations/#pin-the-exit-ip">pin the exit
+  IP</a>).</li>
+<li>Every connection through a <code>warm=</code> line fails: the proxy rejects bytes sent
+  before its CONNECT reply. Remove the tag.</li>
+<li>An OpenVPN provider moved its server: run <code>sudo morzer restart vpn</code>.</li>
+<li>The OpenVPN container refuses to start: it has no line. Turn the profile off
+  before removing the last line.</li>
+</ul>
 
 
 

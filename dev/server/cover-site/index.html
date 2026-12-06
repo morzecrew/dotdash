@@ -1504,6 +1504,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="An app instead of pages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#picking-an-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Picking an app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-app-gets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the app gets
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1511,6 +1539,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         An app installed with morzer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2905,6 +2944,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="An app instead of pages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#picking-an-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Picking an app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-app-gets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the app gets
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2912,6 +2979,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         An app installed with morzer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3032,110 +3110,98 @@
 
 
 <h1 id="cover-site">Cover site<a class="headerlink" href="#cover-site" title="Permanent link">&para;</a></h1>
-<p>Anyone who opens <code>https://example.com</code>, or probes 443, gets the cover site.
-The bundled page differs between servers only in its title, so one server
-seen reveals the others. Give each a site of its own. One parameter, <code>cover</code>,
-says what serves it:</p>
-<ul>
-<li><code>pages</code>, the default: your own files, then the bundled page;</li>
-<li>an app's URL: your own files, then the app.</li>
-</ul>
+<p>Anyone who opens <code>https://example.com</code>, or probes port 443, gets the cover
+site. The bundled page differs between servers only in its title, so one
+server seen reveals the others. Give each server a site of its own.</p>
+<p><code>cover</code> sets what serves the site after your own files. The default, <code>pages</code>,
+serves the bundled page. An app's URL serves that app.</p>
 <h2 id="your-own-files">Your own files<a class="headerlink" href="#your-own-files" title="Permanent link">&para;</a></h2>
-<p>Put static files in <code>/srv/dotdash</code>, readable by uid 65532. Caddy serves them
-as they change, with no restart. For a path with no file, it serves the rest
-of the site: the bundled page, or the app.</p>
+<p>Put static files in <code>/srv/dotdash</code>, readable by uid 65532. Caddy serves
+changes with no restart. A path with no file gets the bundled page, or the
+app.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/srv/dotdash
 sudo<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>./my-site/.<span class="w"> </span>/srv/dotdash/
 sudo<span class="w"> </span>chmod<span class="w"> </span>-R<span class="w"> </span>a+rX<span class="w"> </span>/srv/dotdash
 </code></pre></div>
-<p>To keep the files elsewhere, make <code>/srv/dotdash</code> a symlink to that directory.</p>
+<p>To keep the files elsewhere, make <code>/srv/dotdash</code> a symlink.</p>
 <h2 id="an-app-instead-of-pages">An app instead of pages<a class="headerlink" href="#an-app-instead-of-pages" title="Permanent link">&para;</a></h2>
-<p>Static pages are what a probe or a provider's reviewer expects least from a
-busy server. A live app, with its own routes, API answers and login wall,
-looks like what it is: a site in use. Name the app in <code>cover</code>. Caddy then
-passes it every request except a subscription's, XHTTP's and those for your
-own files.</p>
-<p>How Caddy reaches the app depends on where it runs:</p>
-<ul>
-<li>
-<p><strong>A container on Caddy's network</strong>, <code>dotdash_edge</code>, by its name. This is the
-  one to prefer: the app needs no published port, and it never meets Xray,
-  which is on another network.</p>
+<p>A live app, with routes, an API and a login wall, looks like a site in use.
+Name its URL in <code>cover</code>. Caddy passes it every request except subscriptions,
+XHTTP and your own files. <code>cover=pages</code> goes back to the bundled page.</p>
+<p><strong>A container on Caddy's network</strong> is preferred. Run it on <code>dotdash_edge</code>. It
+then needs no published port and never meets Xray.</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>cover-app<span class="w"> </span>--restart<span class="w"> </span>unless-stopped<span class="w"> </span>--network<span class="w"> </span>dotdash_edge<span class="w"> </span>&lt;image&gt;
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">cover</span><span class="o">=</span>http://cover-app:8080
 </code></pre></div>
-<p>For a container that's already running, attach it instead:
-<code>docker network connect dotdash_edge &lt;container&gt;</code>. In a Compose file of its
-own, list <code>dotdash_edge</code> under its <code>networks</code> as <code>external: true</code>, so the
-attachment survives the app being re-created.</p>
-</li>
-<li>
-<p><strong>Anything published on a port of the host,</strong> such as a container started
-  with <code>-p 8080:8080</code>, as <code>host.docker.internal</code>:</p>
+<ul>
+<li>To attach a running container, use
+  <code>docker network connect dotdash_edge &lt;container&gt;</code>.</li>
+<li>In the app's own Compose file, list <code>dotdash_edge</code> under <code>networks</code> as
+  <code>external: true</code>.</li>
+</ul>
+<p><strong>An app on a host port</strong> is reached as <code>host.docker.internal</code>:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">cover</span><span class="o">=</span>http://host.docker.internal:8080
 </code></pre></div>
-<p>The app must listen where containers can reach the host. That is all
-addresses, as <code>-p 8080:8080</code> publishes, or Docker's bridge address, as
-<code>-p 172.17.0.1:8080:8080</code> publishes. Loopback alone, <code>127.0.0.1</code>, is
-unreachable from a container. Publishing on all addresses also opens the
-port to the internet, so close it in the firewall, or publish on the
-bridge address only.</p>
-</li>
-</ul>
-<p>Either way:</p>
 <ul>
-<li>The app gets requests for this domain as Host, as behind any reverse proxy.</li>
-<li>The app gets each visitor's address as <code>X-Forwarded-For</code>, so its per-address
-  limits hold per visitor. Xray hands it to Caddy in a PROXY header, which
-  Caddy takes from Xray alone; one a visitor sends is replaced. A visitor
-  over HTTP/3, through <a href="../hysteria2/">Hysteria2</a>, shows as Xray's address.
-  Where Docker relays the port itself, as for IPv6 without its NAT or behind
-  a web server of your own on this machine, every visitor shows as Docker's
-  bridge address.</li>
-<li>The app's own headers reach visitors as a stock reverse proxy passes them,
-  its <code>Server</code> and <code>Referrer-Policy</code> included. Caddy adds HSTS,
-  <code>X-Content-Type-Options</code> and <code>Referrer-Policy</code> only where the app sends
-  none, and takes out only its own <code>Server</code> and the <code>Via</code> it adds, so a
-  stock app looks like any other install of it.</li>
-<li><code>doctor</code> checks that the app answers, asking it from inside Caddy, as Caddy
-  does. Any HTTP answer counts, a 401 from a login wall included. With no
-  answer, visitors get a 502, so the cover-site check fails, and
-  <code>config set cover=…</code> is undone when the app it names doesn't answer.</li>
-<li><code>cover=pages</code> goes back to pages.</li>
+<li>Publish it on all addresses (<code>-p 8080:8080</code>) or on Docker's bridge address
+  (<code>-p 172.17.0.1:8080:8080</code>). <code>127.0.0.1</code> alone is unreachable from a
+  container.</li>
+<li>All addresses also opens the port to the internet. Close it in the firewall,
+  or use the bridge address.</li>
 </ul>
-<p>Pick a popular open-source app that many people run on their own domains,
-and run it as its project publishes it: an app that shows strangers a login
-page or a public status page hides among thousands of installs of it, where
-an app of your own, or one changed to look unique, stands alone. Keep it
-current, since it shows its version to scanners and faces every one of them;
-never leave a first-run page or a default password reachable; and turn off
-the calls it makes to the outside. Use more than one such app across your
-machines, so one face learned blocks fewer of them.</p>
+<h3 id="picking-an-app">Picking an app<a class="headerlink" href="#picking-an-app" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Pick a popular open-source app that many people run on their own domains.</li>
+<li>Run it as its project publishes it. A custom or changed app stands out.</li>
+<li>Keep it current, and never leave a first-run page or a default password
+  reachable.</li>
+<li>Turn off its calls to the outside.</li>
+<li>Use different apps on different machines.</li>
+</ul>
+<h3 id="what-the-app-gets">What the app gets<a class="headerlink" href="#what-the-app-gets" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Requests for this domain as <code>Host</code>.</li>
+<li>Each visitor's address as <code>X-Forwarded-For</code>. Caddy replaces one a visitor
+  sends.</li>
+<li>Its own headers, passed as a stock reverse proxy passes them.</li>
+<li>HSTS, <code>X-Content-Type-Options</code> and <code>Referrer-Policy</code>, added only where the
+  app sends none.</li>
+</ul>
 <h2 id="an-app-installed-with-morzer">An app installed with morzer<a class="headerlink" href="#an-app-installed-with-morzer" title="Permanent link">&para;</a></h2>
-<p>An app shipped as a morzer bundle of its own installs beside this server as a
-second installation, updated and rolled back on its own. Its Compose file
-joins <code>dotdash_edge</code> as an external network, so install this server first,
-then the app, then point <code>cover</code> at it once the app reports healthy.</p>
-<p>With two installations on the machine, morzer no longer guesses which one a
-command means: each names it with <code>--product</code>, as in
-<code>sudo morzer --product dotdash config set cover=http://&lt;app&gt;:8080</code>.
-<code>sudo morzer shell dotdash</code> opens a shell where every command means this
-server. The commands on these pages leave <code>--product</code> out, as they do on a
-machine with one installation. On a relay the product is <code>dotdash-relay</code>, and
-the network <code>dotdash-relay_edge</code>.</p>
-<p>On either, the app shares that network with Caddy alone, never with Xray. An
-app on a relay may make calls of its own to a site on a relay this one goes
-through (<code>via</code>). It can send them through the tunnel instead of straight
-there: name that site in <code>tunnel_host</code>, and have the app call
-<code>http://caddy:8090</code>, with no TLS.</p>
+<p>A cover app shipped as a morzer bundle installs as a second installation and
+joins <code>dotdash_edge</code>.</p>
+<ol>
+<li>Install this server.</li>
+<li>Install the app.</li>
+<li>Once the app reports healthy, point <code>cover</code> at it.</li>
+</ol>
+<p>With two installations, add <code>--product</code> to each command, or open a shell for
+one product. The commands on these pages leave <code>--product</code> out.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">cover</span><span class="o">=</span>http://&lt;app&gt;:8080
+sudo<span class="w"> </span>morzer<span class="w"> </span>shell<span class="w"> </span>dotdash
+</code></pre></div>
+<p>On a relay, the product is <code>dotdash-relay</code> and the network
+<code>dotdash-relay_edge</code>. The app shares that network with Caddy alone, never with
+Xray.</p>
+<p>An app on a relay may call a site on a relay this one goes through (<code>via</code>). To
+send those calls through the tunnel, name the site in <code>tunnel_host</code>. The app
+then calls <code>http://caddy:8090</code>, with no TLS, and Caddy sends the calls on as
+HTTPS inside the link.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">tunnel_host</span><span class="o">=</span>peer.example.net
 </code></pre></div>
-<p>Caddy sends the calls on as HTTPS inside the link to that relay, which then
-sees one TLS client from this one, Xray's, instead of two.</p>
-<p>An app that joined <code>dotdash-relay_default</code>, as apps did before
-<code>dotdash-relay_edge</code> existed, still works there, but it reaches Xray's inbounds
-too. <code>doctor</code> names it: move it to <code>dotdash-relay_edge</code> (a cover app bundle
-takes the network as its <code>network</code> parameter).</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Visitors get a 502 and <code>doctor</code> fails the cover-site check: the app doesn't
+  answer. Any HTTP answer counts, a 401 included.</li>
+<li><code>config set cover=…</code> is undone: the app it names doesn't answer.</li>
+<li>Visitors over HTTP/3 (<a href="../hysteria2/">Hysteria2</a>) show as Xray's address.
+  This is expected.</li>
+<li>Every visitor shows as Docker's bridge address: Docker relays the port
+  itself, as for IPv6 without its NAT or behind your own web server.</li>
+<li><code>doctor</code> names an app on <code>dotdash-relay_default</code>: it reaches Xray's inbounds
+  there. Move it to <code>dotdash-relay_edge</code>, the <code>network</code> parameter of a cover
+  app bundle.</li>
+</ul>
 
 
 
