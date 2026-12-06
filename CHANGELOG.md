@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Topology draws a canary's line only where it finds a path blocked, or once you select the canary or a machine it watches, so the graph stays readable with canaries shown. A canary reading a CDN has its line to the CDN.
+
+- Topology's inspector lists the canaries watching a server or relay as rows, each with its newest reading of it, by group on a relay. A CDN gives its share through once, in its tile. An upstream line shows its server's exit and score, and an exit links to its CleanIP report.
+
 - A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.
 
 ### Fixed

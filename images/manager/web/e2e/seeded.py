@@ -12,7 +12,7 @@ of a1, which no canary watches. r1 reports a host no CDN holds. r2 runs
 
 With latency, every machine on 0.29: c1 reads xhttp through r1 in 168 ms, 412
 on a new connection, 50 to r1, reality blocked; a1's line is 96, so r1's leg
-to a1 is 22 (r1's own fetch through it 54).
+to a1 is 22 (r1's own fetch through it 54). a1 exits at 203.0.113.7.
 
 With updating, a1 mid-update: its row written 3 minutes into it counts no
 services, so r1's leg to a is down meanwhile; r2's facts read last as a
@@ -112,7 +112,9 @@ if utility:
         fulldomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394.auth.example.org", server_url="https://auth.example.org",
         verified_at=int(time.time()) - 86400)}})
 if latency:
-    read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
+    read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}},
+                   "exit": {"ipv4": "203.0.113.7", "score": {"risk": 0, "type": "Business", "proxy": False,
+                                                             "vpn": False, "hosting": False}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
                                     "ms": {"a1.example.net": 54}}}}
     read["c1"] |= {"checked_at": int(time.time()), "direct_ms": 41}

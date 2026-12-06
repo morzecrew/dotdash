@@ -254,6 +254,25 @@ describe('CDNs', () => {
         expect(buildGraph(fronted, {cdns: true}, {cdns}).nodes).toEqual(shown.nodes)
     })
 
+    it('draws a canary’s line to each CDN it reads, blocked with why where a host failed, beside the layout', () => {
+        const read = [
+            view('cdn_a', {
+                name: 'edge-a',
+                seen: [
+                    {canary: 'c1', group: 'a', host: 'q0.edge.example.net', through: true},
+                    {canary: 'c1', group: 'a', host: 'q1.edge.example.net', through: false, why: 'stalled'},
+                ],
+            }),
+            view('cdn_b', {seen: [{canary: 'c1', group: 'a', host: 'q2.edge.example.net', through: true}]}),
+        ]
+        const g = buildGraph(fronted, {cdns: true, canaries: true}, {cdns: read})
+        expect(g.edges.filter((e) => e.target.startsWith('cdn:'))).toEqual([
+            {id: 'watch:c1>cdn:cdn_a', source: 'canary:c1', target: 'cdn:cdn_a', state: 'blocked', cause: 'stalled'},
+            {id: 'watch:c1>cdn:cdn_b', source: 'canary:c1', target: 'cdn:cdn_b', state: 'watch'},
+        ])
+        expect(buildGraph(fronted, {cdns: true}, {cdns: read}).edges.some((e) => e.state === 'watch')).toBe(false)
+    })
+
     it('follows a CDN on to its relay’s groups, and a relay back to its CDNs', () => {
         expect(chainOf(shown.edges, 'cdn:cdn_a').nodes.has('server:a1')).toBe(true)
         expect(chainOf(shown.edges, 'relay:r2').nodes.has('cdn:cdn_g')).toBe(true)

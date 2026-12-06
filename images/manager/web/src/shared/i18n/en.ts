@@ -2472,7 +2472,9 @@ export const en = {
             offline: 'Its own network doesn’t reach the internet',
             clear: 'Sees no block',
             notRead: 'No reading yet',
-            upstreamUp: (ms?: number | null) => (ms != null ? `Up, ${ms} ms` : 'Up'),
+            upstreamUp: 'Up',
+            cdnThrough: 'Through',
+            cdnBelow: 'Under its line',
             upstreamDown: 'Down',
         },
         figs: {
@@ -2508,11 +2510,15 @@ export const en = {
             reaches: 'What it reaches',
             inFront: 'In front of',
             hosts: 'Hosts',
+            exit: 'Exit',
         },
         rows: {
             address: 'Address',
             paths: 'Paths',
             exit: 'Exit',
+            risk: 'Risk',
+            network: 'Network',
+            listed: 'Listed',
             running: (running: number, of: number) => `${running} of ${of} services running`,
         },
         role: {
@@ -2533,6 +2539,10 @@ export const en = {
         listed: (flags: string) => `Listed as ${flags}`,
         unlisted: 'Not listed as a proxy, a VPN or hosting',
         flags: {proxy: 'a proxy', vpn: 'a VPN', hosting: 'hosting'},
+        ofHundred: (n: number) => `${n} of 100`,
+        cleanIp: 'CleanIP',
+        exitOfLine: 'Its server’s exit through this line, as proxycheck.io scored it',
+        exitOfPicked: 'Its server’s exit through the line it picks, as proxycheck.io scored it',
         /** Why a canary finds a path blocked, by the cause its reading names. */
         blockedBy: {
             sni: (target: string) => `Blocked by SNI: the canary’s network drops REALITY’s hello for ${target}’s name.`,

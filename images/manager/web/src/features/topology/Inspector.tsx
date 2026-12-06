@@ -1,6 +1,17 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {ArrowRight, Cloud, Eye, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
+import {
+    ArrowRight,
+    Cloud,
+    ExternalLink,
+    Eye,
+    Network,
+    RadioTower,
+    Server,
+    Waypoints,
+    X,
+    type LucideIcon,
+} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
@@ -16,7 +27,6 @@ import {useSlow} from '@/shared/slow'
 import {LINK_TONE} from '@/shared/states'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
-import {MachineTag} from '@/shared/ui/MachineTag'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
@@ -287,30 +297,76 @@ const open = (name: string) => (
     </Link>
 )
 
-const watchedBy = (names: string[]): Section | false =>
-    names.length > 0 && {
-        title: t.sections.watchedBy,
-        body: (
-            <div className='tp-sec__body tp-sec__body--row'>
-                {names.map((n) => (
-                    <MachineTag
-                        key={n}
-                        name={n}
-                        kind='canary'
+type Row = (props: Omit<Parameters<typeof NodeRow>[0], 'drawn' | 'onSelect'> & {rowKey?: string}) => ReactNode
+
+/** The paths a reading failed, and what blocked it: red at a row's end. */
+function Failing({reading: r}: {reading: Schemas['Reading']}) {
+    const bad = [
+        ...Object.entries(r.paths ?? {})
+            .filter(([, ok]) => !ok)
+            .map(([p]) => p),
+        ...(r.blocked_by ? [r.blocked_by] : []),
+    ]
+    return bad.length ? (
+        <StatusText
+            tone='bad'
+            icon
+        >
+            {bad.join(' · ')}
+        </StatusText>
+    ) : null
+}
+
+/**
+ * Its canaries as rows, each with its newest reading of it: one per group it carries on a relay, named by the group;
+ * a server is in one group, so the canary alone.
+ */
+function watchedBy(names: string[], target: string, machines: Machines, row: Row, server: boolean): Section | false {
+    if (!names.length) return false
+    const rows = names.flatMap((n) => {
+        const readings = Object.entries(machines.get(n)?.readings ?? {}).filter(([k]) => k.split('@')[0] === target)
+        if (!readings.length) return [row({id: `canary:${n}`, rowKey: n, icon: Eye, title: n})]
+        return readings.map(([key, r]) =>
+            row({
+                id: `canary:${n}`,
+                rowKey: `${n}/${key}`,
+                icon: Eye,
+                title: server ? n : `${n} · ${key.split('@')[1] ?? ''}`,
+                meta: (
+                    <Latencies
+                        reading={r}
+                        canary={n}
+                        target={key}
                     />
-                ))}
-            </div>
-        ),
-    }
+                ),
+                end: <Failing reading={r} />,
+            }),
+        )
+    })
+    return {title: t.sections.watchedBy, count: names.length, body: <div className='k-rows'>{rows}</div>}
+}
+
+/** The exit's own page on CleanIP, which reads its address's network, type and reputation. */
+const cleanIp = (exit: string) => (
+    <a
+        className='k-link'
+        href={`https://cleanip.io/${exit.split(' ').at(-1)}`}
+        target='_blank'
+        rel='noreferrer'
+    >
+        {t.cleanIp}
+        <ExternalLink className='k-icon k-icon--sm' />
+    </a>
+)
 
 type Ctx = Omit<Props, 'onClose'> & {onBreak: (at: At) => void}
 
 /** What the inspector says of each kind of node, from what the page loads: the topology and the fleet's rows. */
 function describe(ctx: Ctx): View {
     const {node, topology, machines, drawn, onSelect} = ctx
-    const row = (props: Omit<Parameters<typeof NodeRow>[0], 'drawn' | 'onSelect'>) => (
+    const row: Row = ({rowKey, ...props}) => (
         <NodeRow
-            key={props.id}
+            key={rowKey ?? props.id}
             {...props}
             drawn={drawn}
             onSelect={onSelect}
@@ -331,8 +387,14 @@ function describe(ctx: Ctx): View {
         const [ago, unit] = at ? agoParts(at) : [null, undefined]
         const read = lastReading(seen)
         return {
-            // Its state as the CDNs page says it, why in the tip; the kind until the manager's row is read.
-            status: {text: v ? <CdnState cdn={v} /> : en.cdns.kinds[node.cdn.kind]},
+            // Its state as the CDNs page says it, why in the tip, its share left to its tile; the kind until the
+            // manager's row is read.
+            status:
+                v?.state === 'through'
+                    ? {text: t.status.cdnThrough}
+                    : v?.state === 'below'
+                      ? {tone: 'bad', text: t.status.cdnBelow}
+                      : {text: v ? <CdnState cdn={v} /> : en.cdns.kinds[node.cdn.kind]},
             figs: [
                 {
                     label: t.figs.through,
@@ -377,7 +439,8 @@ function describe(ctx: Ctx): View {
                                     id: `host:${host}`,
                                     icon: Cloud,
                                     title: <Code value={host} />,
-                                    meta: v && h && <CdnState cdn={{...h, line: v.line}} />,
+                                    // One host's share is the CDN's, in its tile.
+                                    meta: v && h && hosts.length > 1 && <CdnState cdn={{...h, line: v.line}} />,
                                 })
                             })}
                         </div>
@@ -496,7 +559,7 @@ function describe(ctx: Ctx): View {
                         </div>
                     ),
                 },
-                watchedBy(node.watchedBy),
+                watchedBy(node.watchedBy, r.name, machines, row, false),
             ),
             foot: open(r.name),
         }
@@ -610,6 +673,7 @@ function describe(ctx: Ctx): View {
                                             {s.exit_score && listing(s.exit_score) && (
                                                 <span className='k-t-meta block'>{listing(s.exit_score)}</span>
                                             )}
+                                            {cleanIp(s.exit)}
                                         </dd>
                                     </>
                                 )}
@@ -617,7 +681,7 @@ function describe(ctx: Ctx): View {
                         </div>
                     ),
                 },
-                watchedBy(node.watchedBy),
+                watchedBy(node.watchedBy, s.name, machines, row, true),
             ),
             foot: open(s.name),
         }
@@ -817,13 +881,50 @@ function describe(ctx: Ctx): View {
     }
 
     const u = node.upstream
+    const s = topology.servers.find((x) => x.name === node.server)
+    const score = s?.exit_score
+    const lines = Object.keys(s?.upstreams ?? {}).length
     return {
-        status: u.alive ? {text: t.status.upstreamUp(u.delay_ms)} : {tone: 'bad', text: t.status.upstreamDown},
+        status: u.alive ? {text: t.status.upstreamUp} : {tone: 'bad', text: t.status.upstreamDown},
         figs: [
             {...msFig(t.figs.delay, u.alive ? u.delay_ms : null), tip: en.kit.upstreamDelay},
             {label: t.figs.server, value: node.server},
         ],
-        sections: [],
+        sections: keep(
+            !!s?.exit && {
+                title: t.sections.exit,
+                body: (
+                    <div className='tp-sec__body'>
+                        <dl className='k-kv'>
+                            <dt>{t.rows.address}</dt>
+                            <dd>
+                                <Code value={s.exit} />
+                                {cleanIp(s.exit)}
+                            </dd>
+                            {score?.risk != null && (
+                                <>
+                                    <dt>{t.rows.risk}</dt>
+                                    <dd>{t.ofHundred(score.risk)}</dd>
+                                </>
+                            )}
+                            {score?.type && (
+                                <>
+                                    <dt>{t.rows.network}</dt>
+                                    <dd>{score.type}</dd>
+                                </>
+                            )}
+                            {score && listing(score) && (
+                                <>
+                                    <dt>{t.rows.listed}</dt>
+                                    <dd>{listing(score)}</dd>
+                                </>
+                            )}
+                        </dl>
+                        <span className='k-t-meta'>{lines > 1 ? t.exitOfPicked : t.exitOfLine}</span>
+                    </div>
+                ),
+            },
+        ),
         foot: open(node.server),
     }
 }
