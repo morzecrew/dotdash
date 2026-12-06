@@ -2,16 +2,16 @@
 
 Anyone who opens `https://example.com`, or probes port 443, gets the cover
 site. The bundled page differs between servers only in its title, so one
-server seen reveals the others: give each server a site of its own.
+server seen reveals the others. Give each server a site of its own.
 
-`cover` says what serves the site after your own files: `pages`, the
-default, the bundled page; or an app's URL.
+`cover` sets what serves the site after your own files. The default, `pages`,
+serves the bundled page. An app's URL serves that app.
 
 ## Your own files
 
-Put static files in `/srv/dotdash`, readable by uid 65532. Caddy serves them
-as they change, with no restart. A path with no file gets the bundled page,
-or the app. To keep the files elsewhere, make `/srv/dotdash` a symlink.
+Put static files in `/srv/dotdash`, readable by uid 65532. Caddy serves
+changes with no restart. A path with no file gets the bundled page, or the
+app.
 
 ```sh
 sudo mkdir -p /srv/dotdash
@@ -19,78 +19,82 @@ sudo cp -r ./my-site/. /srv/dotdash/
 sudo chmod -R a+rX /srv/dotdash
 ```
 
+To keep the files elsewhere, make `/srv/dotdash` a symlink.
+
 ## An app instead of pages
 
-A live app, with its own routes, API answers and login wall, looks like a
-site in use. Name the app's URL in `cover`. Caddy passes it every request except subscriptions,
+A live app, with routes, an API and a login wall, looks like a site in use.
+Name its URL in `cover`. Caddy passes it every request except subscriptions,
 XHTTP and your own files. `cover=pages` goes back to the bundled page.
 
-- **A container on Caddy's network**, `dotdash_edge`, by its name. Prefer
-  this: the app needs no published port, and it never meets Xray.
+**A container on Caddy's network** is preferred. Run it on `dotdash_edge`. It
+then needs no published port and never meets Xray.
 
-    ```sh
-    docker run -d --name cover-app --restart unless-stopped --network dotdash_edge <image>
-    sudo morzer config set cover=http://cover-app:8080
-    ```
+```sh
+docker run -d --name cover-app --restart unless-stopped --network dotdash_edge <image>
+sudo morzer config set cover=http://cover-app:8080
+```
 
-    Attach a running container with
-    `docker network connect dotdash_edge <container>`. In a Compose file of
-    its own, list `dotdash_edge` under its `networks` as `external: true`, so
-    the attachment survives a re-create.
+- To attach a running container, use
+  `docker network connect dotdash_edge <container>`.
+- In the app's own Compose file, list `dotdash_edge` under `networks` as
+  `external: true`.
 
-- **Anything published on a port of the host,** as `host.docker.internal`:
+**An app on a host port** is reached as `host.docker.internal`:
 
-    ```sh
-    sudo morzer config set cover=http://host.docker.internal:8080
-    ```
+```sh
+sudo morzer config set cover=http://host.docker.internal:8080
+```
 
-    The app must listen on all addresses (`-p 8080:8080`) or on Docker's
-    bridge address (`-p 172.17.0.1:8080:8080`), not on `127.0.0.1` alone.
-    Publishing on all addresses also opens the port to the internet: close
-    it in the firewall, or publish on the bridge address only.
+- Publish it on all addresses (`-p 8080:8080`) or on Docker's bridge address
+  (`-p 172.17.0.1:8080:8080`). `127.0.0.1` alone is unreachable from a
+  container.
+- All addresses also opens the port to the internet. Close it in the firewall,
+  or use the bridge address.
 
-Pick a popular open-source app that many people run on their own domains,
-and run it as its project publishes it. It then hides among thousands of
-installs. An app of your own, or one changed to look unique, stands alone.
-Keep it current, never leave a first-run page or a default password
-reachable, and turn off the calls it makes to the outside. Use more than one
-such app across your machines, so one face learned blocks fewer of them.
+### Picking an app
 
-What the app gets:
+- Pick a popular open-source app that many people run on their own domains.
+- Run it as its project publishes it. A custom or changed app stands out.
+- Keep it current, and never leave a first-run page or a default password
+  reachable.
+- Turn off its calls to the outside.
+- Use different apps on different machines.
 
-- Requests for this domain as `Host`, as behind any reverse proxy.
-- Each visitor's address as `X-Forwarded-For`, so per-address limits hold.
-  Caddy takes it from Xray's PROXY header alone, and replaces one a visitor
+### What the app gets
+
+- Requests for this domain as `Host`.
+- Each visitor's address as `X-Forwarded-For`. Caddy replaces one a visitor
   sends.
-- Its own headers reach visitors as a stock reverse proxy passes them.
-  Caddy adds HSTS, `X-Content-Type-Options` and `Referrer-Policy` only where
-  the app sends none, and removes only its own `Server` and the `Via` it
-  adds.
+- Its own headers, passed as a stock reverse proxy passes them.
+- HSTS, `X-Content-Type-Options` and `Referrer-Policy`, added only where the
+  app sends none.
 
 ## An app installed with morzer
 
-An app shipped as a morzer bundle installs beside this server as a second
-installation, updated and rolled back on its own, and joins `dotdash_edge`
-as an external network. Install this server, then the app, then point
-`cover` at it once the app reports healthy.
+A cover app shipped as a morzer bundle installs as a second installation and
+joins `dotdash_edge`.
 
-With two installations on the machine, each command names its own with
-`--product`. The commands on these pages leave it out.
+1. Install this server.
+2. Install the app.
+3. Once the app reports healthy, point `cover` at it.
+
+With two installations, add `--product` to each command, or open a shell for
+one product. The commands on these pages leave `--product` out.
 
 ```sh
 sudo morzer --product dotdash config set cover=http://<app>:8080
-sudo morzer shell dotdash    # a shell where every command means this server
+sudo morzer shell dotdash
 ```
 
-On a relay the product is `dotdash-relay` and the network
-`dotdash-relay_edge`. On either, the app shares that network with Caddy
-alone, never with Xray.
+On a relay, the product is `dotdash-relay` and the network
+`dotdash-relay_edge`. The app shares that network with Caddy alone, never with
+Xray.
 
-An app on a relay may call a site on a relay this one goes through (`via`).
-To send those calls through the tunnel, name that site in `tunnel_host` and
-have the app call `http://caddy:8090`, with no TLS. Caddy sends them on as
-HTTPS inside the link to that relay, which then sees one TLS client from
-this one instead of two.
+An app on a relay may call a site on a relay this one goes through (`via`). To
+send those calls through the tunnel, name the site in `tunnel_host`. The app
+then calls `http://caddy:8090`, with no TLS, and Caddy sends the calls on as
+HTTPS inside the link.
 
 ```sh
 sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
@@ -98,13 +102,13 @@ sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
 
 ## Troubleshooting
 
-- `doctor` asks the app from inside Caddy. Any HTTP answer counts, a 401
-  from a login wall included. With no answer, visitors get a 502 and the
-  cover-site check fails, and `config set cover=…` is undone.
-- A visitor over HTTP/3, through [Hysteria2](hysteria2.md), shows as Xray's
-  address. Where Docker relays the port itself, as for IPv6 without its NAT
-  or behind a web server of your own on this machine, every visitor shows as
-  Docker's bridge address.
-- `doctor` names an app on `dotdash-relay_default`: it works there, but
-  reaches Xray's inbounds too. Move it to `dotdash-relay_edge`. A cover app
-  bundle takes the network as its `network` parameter.
+- Visitors get a 502 and `doctor` fails the cover-site check: the app doesn't
+  answer. Any HTTP answer counts, a 401 included.
+- `config set cover=…` is undone: the app it names doesn't answer.
+- Visitors over HTTP/3 ([Hysteria2](hysteria2.md)) show as Xray's address.
+  This is expected.
+- Every visitor shows as Docker's bridge address: Docker relays the port
+  itself, as for IPv6 without its NAT or behind your own web server.
+- `doctor` names an app on `dotdash-relay_default`: it reaches Xray's inbounds
+  there. Move it to `dotdash-relay_edge`, the `network` parameter of a cover
+  app bundle.

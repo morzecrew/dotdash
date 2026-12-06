@@ -5,8 +5,8 @@ when every other link fails.
 
 ## Turning it on
 
-1. Delegate the tunnel's zone to the server. `xdns_domain` is `t` by
-   default, a name under the domain:
+1. Delegate the tunnel's zone to the server. By default, `xdns_domain` is `t`
+   under the domain:
 
     ```text
     ns.example.com.  A   <server IP>
@@ -20,13 +20,10 @@ when every other link fails.
     sudo morzer config set installation.profile=xdns
     ```
 
-If `systemd-resolved` holds port 53, set `xdns_bind` to the public IP.
-
 ## A domain of its own
 
-A resolver that flags tunnel queries blocks the domain above them, which
-would take the site with it. Give the tunnel a cheap, unrelated domain
-(`example.net`) of its own:
+A resolver that flags tunnel queries blocks the domain above them, site
+included. Give the tunnel a cheap, unrelated domain:
 
 ```text
 ; at example.net's DNS provider
@@ -42,15 +39,16 @@ sudo morzer task run client-config --output -- --full phone   # resend: the conf
 
 ## What devices get
 
-The Xray config from `client-config --full` gains an `xdns` outbound, used
-only when no other link answers. A `standby` relay takes that place when
-there is one. Share links don't carry the tunnel, and under `direct=false`
-devices get none: its zone points at a server.
+- An `xdns` outbound in the Xray config (`client-config --full`), used only
+  when no other link answers.
+- A `standby` relay takes that place when there is one.
+- Share links don't carry the tunnel.
+- Under `direct=false`, devices get no tunnel.
 
 ## Troubleshooting
 
-- Replies get lost: lower `xdns_mtu` (`900`) to fit the EDNS0 size resolvers
-  on the path advertise.
-- Resolvers start refusing the queries: raise `xdns_tti` (`50`).
+- Port 53 is taken by `systemd-resolved`: set `xdns_bind` to the public IP.
+- Replies get lost: lower `xdns_mtu` (`900`).
+- Resolvers refuse the queries: raise `xdns_tti` (`50`).
 - Only the network's own resolver answers: put its address in
   `xdns_resolvers`.

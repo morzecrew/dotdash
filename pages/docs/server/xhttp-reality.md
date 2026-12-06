@@ -15,16 +15,14 @@ better than 443.
 
 ## What devices get
 
-Each device gets an [`s1 · xhttp+reality`](devices.md#links-and-the-xray-config)
-link and an outbound in the Xray config. Xray-core clients (v2rayN, v2rayNG)
-and mihomo read it.
-
-Relays can reach the servers over it too. `relay-config` then adds `xr=` to
-each relay's `server/1` line, and a relay holding that line uses it under its
-default [`server_link`](../relay/reference.md#parameters).
+- An [`s1 · xhttp+reality`](devices.md#links-and-the-xray-config) link and an
+  outbound in the Xray config.
+- Xray-core clients (v2rayN, v2rayNG) and mihomo read it.
+- Relays use it too, once their `server/1` line carries the `xr=` that
+  `relay-config` adds ([`server_link`](../relay/reference.md#parameters)).
 
 ## Turning it off
 
-Set the previous profile (`xdns`) or
-`sudo morzer config unset installation.profile`. Do it before any rollback
-to a release without the profile.
+Set the previous profile (`xdns`), or run
+`sudo morzer config unset installation.profile`. Do it before any rollback to
+a release without the profile.
