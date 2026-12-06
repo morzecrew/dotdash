@@ -1,0 +1,29 @@
+/* The brand's violet, the dot and dash's, on graphite: the manager's look. */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #6d4fd8;
+  --md-primary-fg-color--light: #8b6cf0;
+  --md-primary-fg-color--dark: #5a3fc0;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+  --md-typeset-a-color: #6d4fd8;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 258deg;
+}
+
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-primary-fg-color: #b397f3;
+  --md-primary-fg-color--light: #c9b6f7;
+  --md-primary-fg-color--dark: #9d7cf0;
+  --md-primary-bg-color: #0b0a10;
+  --md-primary-bg-color--light: #0b0a10b3;
+  --md-typeset-a-color: #b397f3;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #8b6cf0;
+  --md-accent-fg-color--transparent: #8b6cf01a;
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: #ffffffb3;
+}
