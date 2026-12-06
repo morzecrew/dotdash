@@ -151,7 +151,7 @@ export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () 
                                         key={k}
                                         value={k}
                                     >
-                                        {f.kinds[k]}
+                                        {f.choices[k] ?? f.kinds[k]}
                                     </option>
                                 ))}
                             </select>

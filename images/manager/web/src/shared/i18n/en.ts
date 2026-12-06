@@ -331,10 +331,12 @@ export const en = {
         name: 'Name',
         nameHint: '1 to 32 lowercase letters, digits and dashes.',
         kind: 'Kind',
-        kinds: {server: 'Server', relay: 'Relay', canary: 'Canary', client: 'Client', utility: 'acme-dns'} as Record<
+        kinds: {server: 'Server', relay: 'Relay', canary: 'Canary', client: 'Client', utility: 'Utility'} as Record<
             string,
             string
         >,
+        // In a kind picker: what a kind runs, where it isn't plain. acme-dns is the one utility the manager follows yet.
+        choices: {utility: 'Utility: acme-dns'} as Record<string, string>,
         provider: 'Provider',
         addressSince: 'Address since',
         group: 'Server group',
@@ -1540,7 +1542,7 @@ export const en = {
         needYou: (n: number) => (n === 1 ? '1 needs you' : `${n} need you`),
         updateOn: (version: string, n: number) => `${version} for ${n === 1 ? '1 machine' : `${n} machines`}`,
         updatesOn: (n: number) => `updates for ${n === 1 ? '1 machine' : `${n} machines`}`,
-        tabs: {all: 'All', server: 'Servers', relay: 'Relays', canary: 'Canaries', utility: 'acme-dns'} as Record<
+        tabs: {all: 'All', server: 'Servers', relay: 'Relays', canary: 'Canaries', utility: 'Utilities'} as Record<
             string,
             string
         >,
@@ -1571,7 +1573,7 @@ export const en = {
             throughTips: {
                 target: 'Servers and relays: the canaries’ readings of its paths that got through.',
                 canary: 'Canaries: its own readings, of every target, that got through. A dip on all of them is its own network.',
-                client: 'Clients and acme-dns: —, nothing reads them.',
+                client: 'Clients and utilities: —, nothing reads them.',
             },
         },
         health: {

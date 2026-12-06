@@ -17,7 +17,7 @@ test('acme-dns is a machine of its own: its tab, its page and what the manager f
         await expect(page.getByRole('row', {name: /^a1 /})).toHaveCount(0)
 
         await row.getByRole('link', {name: 'ns'}).click()
-        await expect(page.getByRole('heading', {name: /^ns/})).toContainText('acme-dns')
+        await expect(page.getByRole('heading', {name: /^ns/})).toContainText('Utility · acme-dns')
         const answers = page.getByRole('region', {name: 'acme-dns'})
         await expect(answers.getByText('https://auth.example.org')).toBeVisible()
         await expect(answers.getByText('answers')).toHaveCount(2)

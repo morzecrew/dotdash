@@ -92,7 +92,7 @@ def test_an_acme_dns_that_stops_answering_alerts_fails_its_check_and_shows_why()
     check = next(c for c in checks.machines(net) if c.key == "acme-dns")
     assert (check.state, check.said, check.machines) == ("fail", "ns: its API no answer: ConnectTimeout", ["ns"])
     view = next(m for m in machines(net) if m.name == "ns")
-    assert view.groups == [] and view.acme_dns.api == "https://auth.example.org"
+    assert view.groups == [] and view.product == "acme-dns" and view.acme_dns.api == "https://auth.example.org"
     assert (view.acme_dns.api_state, view.acme_dns.zone_state) == ("no answer: ConnectTimeout", "ok")
 
     # Back, its certificate near its end: the API's alert is fine again, the certificate's warns.

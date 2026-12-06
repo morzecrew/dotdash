@@ -1,9 +1,14 @@
 import {queryOptions} from '@tanstack/react-query'
 
 import {api, unwrap, type Schemas} from '@/shared/api/client'
+import {en} from '@/shared/i18n/en'
 
 export type Machine = Schemas['MachineView']
 export type Reading = Schemas['Reading']
+
+/** A machine's kind as a tag says it: a utility's with the bundle it runs, Utility · acme-dns. */
+export const kindLabel = (m: Pick<Machine, 'kind' | 'product'>) =>
+    [en.forms.kinds[m.kind] ?? m.kind, m.product].filter(Boolean).join(' · ')
 
 /** The observe loop reads every 10 minutes; a minute's polling shows a round soon after it lands. */
 const POLL = 60_000

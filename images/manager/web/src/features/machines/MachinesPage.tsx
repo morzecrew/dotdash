@@ -17,7 +17,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint, Tip} from '@/shared/ui/Tip'
 
-import {machinesQuery, type Machine} from './api'
+import {kindLabel, machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
@@ -92,7 +92,7 @@ const KIND: Column = {
     label: c.kind,
     left: true,
     sort: ({machine: m}) => KIND_ORDER[m.kind] ?? 9,
-    cell: ({machine: m}) => <span className='k-dim'>{en.forms.kinds[m.kind] ?? m.kind}</span>,
+    cell: ({machine: m}) => <span className='k-dim'>{kindLabel(m)}</span>,
 }
 
 const GROUPS: Column = {

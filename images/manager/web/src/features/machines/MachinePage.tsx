@@ -13,7 +13,7 @@ import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 
-import {machineQuery, machinesQuery, ticketQuery, type Machine} from './api'
+import {kindLabel, machineQuery, machinesQuery, ticketQuery, type Machine} from './api'
 import {DocumentTab} from './Document'
 import {agoParts, agoText, CERT_WARN, healthOf, pollsEvery} from './health'
 import {MachineHistory} from './History'
@@ -169,7 +169,7 @@ export function MachinePage({name}: {name: string}) {
                 icon={KIND_ICON[m.kind] ?? Server}
                 title={
                     <>
-                        {m.name} <Tag>{en.forms.kinds[m.kind] ?? m.kind}</Tag>
+                        {m.name} <Tag>{kindLabel(m)}</Tag>
                         {m.burnt && <Tag tone='bad'>{p.burnt}</Tag>}
                         {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
                     </>

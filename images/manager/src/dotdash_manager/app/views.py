@@ -19,7 +19,7 @@ from ..core import status
 from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
-from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server, Utility
+from ..core.roster import IMAGES, Canary, Client, Machine, Network, Relay, Release, Server, Utility
 from ..core.status import epoch
 from . import acme
 from .aggregate import Aggregate
@@ -253,6 +253,8 @@ class MachineView(BaseModel):
     # The last round's warnings naming it: burnt, a path blocked, the hello
     # split, its certificate, devices at several addresses on it.
     warnings: list[str] = []
+    # A utility's: the bundle it runs, by its image's name (acme-dns).
+    product: str | None = None
     # A utility's: acme-dns, as its facts say and the manager found it.
     acme_dns: AcmeDnsView | None = None
 
@@ -388,6 +390,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m),
+            product=IMAGES[m.kind].rsplit("/", 1)[-1] if isinstance(m, Utility) else None,
             acme_dns=acme_dns(f, o.probes.get(m.name)) if isinstance(m, Utility) and kept else None))
     return out
 

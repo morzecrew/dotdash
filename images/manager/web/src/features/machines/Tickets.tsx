@@ -394,7 +394,7 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                                             key={k}
                                             value={k}
                                         >
-                                            {f.kinds[k]}
+                                            {f.choices[k] ?? f.kinds[k]}
                                         </option>
                                     ))}
                                 </select>

@@ -2722,6 +2722,8 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            /** Product */
+            product?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
         };
         /** Mirror */
@@ -3489,6 +3491,8 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            /** Product */
+            product?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
             undo: components["schemas"]["MachineRename"];
         };

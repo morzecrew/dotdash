@@ -87,8 +87,9 @@ certificates keep about 30 days of slack, so fix it then, not when they
 expire.
 
 To follow one installed already, **Take over** on Machines, with the kind
-**acme-dns**. For a new one, **Add machine** with that kind, then **Install**
-with its zone, address and nameserver.
+**Utility: acme-dns**. For a new one, **Add machine** with that kind, then
+**Install** with its zone, address and nameserver. Machines lists it under
+**Utilities**.
 
 Its first document brings `register_token`, which the manager registers
 parents with. A network has one acme-dns.
