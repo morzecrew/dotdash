@@ -1,7 +1,7 @@
 # Over compose.yaml when morzer installs the bundle: the proxy secret
 # (secrets.schema.yaml) comes as DOTDASH_MANAGER_PROXY from the env file morzer
 # writes for the service. Plain Compose on a laptop leaves this file out, and
-# takes a proxy from a file of its own (pages/docs/manager.md, Through a proxy).
+# takes a proxy from a file of its own (pages/docs/get-started/manager.md, Through a proxy).
 #
 # The front, Caddy, while the domain parameter is set (front-caddy-on.yaml),
 # and nothing while it is empty (front-caddy.yaml) or while front is

@@ -63,7 +63,7 @@ compatibility:
 
 requirements:
   # A Mac, Apple silicon with Docker Desktop, runs it as a proxy port alone
-  # (pages/docs/client/mac.md).
+  # (pages/docs/guides/client/mac.md).
   platforms: [linux, darwin]
   architectures: [amd64, arm64]
   tools:
