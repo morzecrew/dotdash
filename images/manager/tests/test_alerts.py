@@ -147,6 +147,16 @@ def test_lines_name_machines_and_verdicts_never_what_facts_carry():
     assert alerts.lines(named, alerts.due(now, {}, NOW))[1] == "relay r1: CDN edge-a off"
 
 
+def test_a_row_written_mid_update_alerts_neither_down_nor_back():
+    net = loads(ROSTER)
+    busy = {**row(running=1), "published_at": "2027-01-15T08:00:00Z",
+            "operation": {"kind": "update", "outcome": "running", "at": "2027-01-15T07:58:00Z"}}
+    assert "a1 row" not in alerts.states(net, Observed(rows={"a1": busy}), {}, {})
+    assert alerts.states(net, Observed(rows={"a1": busy}), {}, {"a1 row": ["down", NOW]})["a1 row"] == "down"
+    busy["operation"]["outcome"] = "failed"
+    assert alerts.states(net, Observed(rows={"a1": busy}), {}, {})["a1 row"] == "down"
+
+
 def test_a_flapping_item_waits_and_one_back_meanwhile_is_never_sent():
     alerted = {"a1 row": ["stale", NOW]}
     assert alerts.due({}, alerted, NOW + 600) == [], "back within HOLD: waits"

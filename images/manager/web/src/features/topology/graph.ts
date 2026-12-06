@@ -3,6 +3,7 @@ import dagre from '@dagrejs/dagre'
 import type {Cdn} from '@/features/cdns/api'
 import {cdnLabel, pct} from '@/features/cdns/model'
 import type {Machine, Reading} from '@/features/machines/api'
+import {busyWord, waitsFor} from '@/features/machines/health'
 import type {Schemas} from '@/shared/api/client'
 import {cdnNamer, pathLabel, type CdnRef} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
@@ -24,7 +25,8 @@ export type GraphNode =
     | {id: string; kind: 'cdn'; of: string; cdn: CdnRef & {id: string}; view?: Cdn; paused: boolean}
 
 /**
- * live, down, refused, starting, absent: a relay's own last word on a group; via: a relay through another; serves:
+ * live, down, refused, starting, absent: a relay's own last word on a group, waits where it is down as the group's
+ * servers are themselves (machines/health waitsFor); via: a relay through another; serves:
  * a group's server, down when that server is; watch: a canary's target, blocked when its reading there fails a path;
  * up and gone: a server's upstream line answering or not; site and door: a CDN to its machine, by its kind.
  */
@@ -211,7 +213,7 @@ export function buildGraph(
                 id: `link:${r.name}>${l.group}`,
                 source: `relay:${r.name}`,
                 target: `group:${l.group}`,
-                state: l.state,
+                state: legState(l, machines),
             })),
         ]),
         ...keptServers.map((s) => ({
@@ -282,7 +284,11 @@ export function fastest(links: GroupLink[]): number | null {
     return ms.length ? Math.min(...ms) : null
 }
 
-const troubled = (l: GroupLink) => l.state === 'down' || l.state === 'refused'
+/** A relay's link to a group as drawn: waits while it is down as the group's servers are themselves (waitsFor). */
+export const legState = (l: GroupLink, machines?: Machines) =>
+    machines && waitsFor(l, machines.values()).length ? 'waits' : l.state
+
+const troubled = (l: GroupLink, machines?: Machines) => ['down', 'refused'].includes(legState(l, machines))
 const ms = (n: number | null | undefined): Figure | null => (n == null ? null : {text: en.topology.ms(n), ms: n})
 
 /**
@@ -297,6 +303,8 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         const r = n.relay
         if (r.burnt) return {text: tt.burnt, tone: 'bad'}
         if (m?.down) return {text: tt.down, tone: 'bad'}
+        const busy = busyWord(m)
+        if (busy) return {text: busy, tone: 'warn'}
         if (!r.facts) return {text: tt.waiting}
         if (r.burnt_for?.length) return {text: tt.burntFor(r.burnt_for.join(', ')), tone: 'warn'}
         const failing = Object.entries(m?.paths ?? {}).filter(([, s]) => s !== 'ok')
@@ -308,7 +316,7 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
                         : tt.pathsBlocked(failing.length),
                 tone: 'warn',
             }
-        const bad = r.links.filter(troubled).length
+        const bad = r.links.filter((l) => troubled(l, machines)).length
         const live = r.links.filter((l) => l.state === 'live').length
         if (bad) return {text: tt.live(live, r.links.length), tone: live ? 'warn' : 'bad'}
         return ms(fastest(r.links))
@@ -317,6 +325,8 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         const s = n.server
         if (s.burnt) return {text: tt.burnt, tone: 'bad'}
         if (m?.down) return {text: tt.down, tone: 'bad'}
+        const busy = busyWord(m)
+        if (busy) return {text: busy, tone: 'warn'}
         if (!s.facts) return {text: tt.waiting}
         const ups = Object.values(s.upstreams ?? {})
         const up = ups.filter((u) => u.alive).length
@@ -328,7 +338,8 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
     }
     if (n.kind === 'group') {
         const links = t.relays.flatMap((r) => r.links.filter((l) => l.group === n.name))
-        if (links.some(troubled) && !links.some((l) => l.state === 'live')) return {text: tt.noRelayLive, tone: 'bad'}
+        if (links.some((l) => troubled(l, machines)) && !links.some((l) => l.state === 'live'))
+            return {text: tt.noRelayLive, tone: 'bad'}
         const devices = t.devices?.[n.name]
         return devices != null ? {text: tt.devices(devices)} : null
     }

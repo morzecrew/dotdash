@@ -21,6 +21,11 @@ were read. Below it:
 - **[Activity](#activity)** and **Updates** show recent events and who runs
   which release.
 
+A machine whose row was written during an update, a document's change or a
+restart, or up to 5 minutes after one, reads **Updating**, **Applying** or
+**Restarting** in amber rather than down. It isn't under **What needs you**,
+and relays' legs to it read **waits for** it. Its next row settles it.
+
 ## Activity
 
 **Activity** lists publishes, auto-applies and renewals, snapshots and
@@ -130,7 +135,8 @@ With a bot token and a chat set under Settings, **Alerts**, each round ends
 with one message listing what changed:
 
 - relays or servers burnt or back, paths off or on, spares standing in;
-- machines' rows stale or services down, and back;
+- machines' rows stale or services down, and back, never for a row written
+  mid-update;
 - documents refused, and once none are;
 - canaries offline or reaching none of their targets, and back;
 - certificates under 14 days, expired or renewed.

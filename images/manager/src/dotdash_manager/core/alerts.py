@@ -31,9 +31,9 @@ def _through(r: dict) -> bool:
 def states(net: Network, o, facts: dict, alerted: dict[str, list]) -> dict[str, str]:
     """Every item bad now, as {"<machine> <aspect>": word}, from live's
     roster, the observed (health, stands, rows, serials) and this round's
-    facts. What this round can't tell (no row read, no facts) stays as last
-    alerted, so a failed read alerts nothing; so do a burnt machine's paths,
-    which its burnt says."""
+    facts. What this round can't tell (no row read, a row written mid-update:
+    status.busy, no facts) stays as last alerted, so a failed read alerts
+    nothing; so do a burnt machine's paths, which its burnt says."""
     out: dict[str, str] = {}
 
     def keep(key: str) -> None:
@@ -58,8 +58,12 @@ def states(net: Network, o, facts: dict, alerted: dict[str, list]) -> dict[str, 
             keep(f"{m.name} row")
             keep(f"{m.name} document")
             continue
-        if status.health(row)[1]:
+        _, down, busy = status.health(row)
+        if down:
             out[f"{m.name} row"] = "stale" if row["stale"] else "down"
+        elif busy:
+            # Mid-update: neither down nor back until its next row says.
+            keep(f"{m.name} row")
         if status.document(serial := o.serials.get(m.name, 0), row["sync"])[0].startswith("REFUSED"):
             out[f"{m.name} document"] = f"refused {serial}"
     for c in net.canary:

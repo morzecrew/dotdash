@@ -2556,6 +2556,8 @@ export interface components {
             health: string;
             /** Down */
             down: boolean;
+            /** Busy */
+            busy?: string | null;
             /** Document */
             document: string;
             /**
@@ -3305,6 +3307,8 @@ export interface components {
             health: string;
             /** Down */
             down: boolean;
+            /** Busy */
+            busy?: string | null;
             /** Document */
             document: string;
             /**

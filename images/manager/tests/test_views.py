@@ -207,6 +207,39 @@ def test_a_document_applied_refused_or_waited_for():
     assert overview.document(5, sync(applied=doc(5), pending=["x"])) == ("applied 5; for the update: x", "ok")
 
 
+def test_a_row_written_mid_update_reads_as_that_until_the_next_row_and_down_past_it():
+    """morzer journals an operation as running from its start, and its row
+    gives the start as at while it runs, its end once it finished."""
+    row = lambda kind="update", outcome="running", at="2026-11-26T09:50:00Z", **kw: {
+        "age": "1m0s ago", "stale": False, "services": None, "running": None, "problem": "cannot count its services",
+        "published_at": "2026-11-26T10:00:00Z", "operation": {"kind": kind, "outcome": outcome, "at": at}, **kw}
+    assert overview.health(row()) == ("not checked, row 1m ago", False, "update"), "10 min into an update"
+    assert overview.health(row("config", "succeeded", "2026-11-26T09:57:00Z", services=5, running=3, problem="")) == (
+        "3/5 up, row 1m ago", False, "config"), "3 min after a document's change"
+    assert overview.health(row(at="2026-11-26T09:20:00Z"))[1:] == (True, None), "running for 40 min: a run that died"
+    assert overview.health(row(outcome="succeeded", at="2026-11-26T09:54:00Z"))[1:] == (True, None), "6 min after"
+    for outcome in ("failed", "compensated", "interrupted", "requires-manual-intervention"):
+        assert overview.health(row(outcome=outcome, at="2026-11-26T09:59:00Z"))[1:] == (True, None), outcome
+    assert overview.health(row("backup", at="2026-11-26T09:59:00Z"))[1:] == (True, None), "a backup recreates nothing"
+    assert overview.health(row(stale=True))[1:] == (True, None), "a stale row is down whatever it was doing"
+    assert overview.health(row(services=5, running=5, problem="")) == ("5/5 up, row 1m ago", False, None), "well: no busy"
+    assert overview.health({**row(), "operation": None})[1:] == (True, None)
+
+
+def test_a_machine_and_its_cdn_mid_update_wait_for_its_next_row():
+    net = network()
+    net.observed.rows["a"].update(services=None, running=None, problem="cannot count its services",
+                                  operation={"kind": "update", "outcome": "running", "at": "2026-11-26T09:55:00Z"})
+    a = next(m for m in views.machines(net) if m.name == "a")
+    assert (a.health, a.down, a.busy) == ("not checked, row 12m ago", False, "update")
+    cdn = next(c for c in views.cdns(net) if c.of == "a")
+    assert (cdn.state, cdn.why, cdn.attention) == ("unchecked", "waits for a's update to settle", False)
+    net.observed.rows["a"]["operation"]["outcome"] = "failed"
+    a = next(m for m in views.machines(net) if m.name == "a")
+    assert (a.down, a.busy) == (True, None)
+    assert next(c for c in views.cdns(net) if c.of == "a").state == "down"
+
+
 def test_the_topology_names_entries_never_a_key_or_a_path():
     t = views.topology(network())
     assert t.groups == ["a", "b"]

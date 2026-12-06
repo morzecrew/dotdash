@@ -94,7 +94,7 @@ describe('healthOf', () => {
             tone: 'bad',
             word: 'Stale · 3 h',
         })
-        expect(healthOf({...base, running: 4}, now)).toMatchObject({tone: 'warn', word: '4 of 5 running'})
+        expect(healthOf({...base, running: 4}, now)).toMatchObject({tone: 'bad', word: '4 of 5 running'})
         expect(healthOf({...base, cert_days: 9}, now)).toMatchObject({tone: 'warn', word: 'Certificate in 9 days'})
     })
 })

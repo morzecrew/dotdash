@@ -283,9 +283,13 @@ def said(r: subprocess.CompletedProcess) -> str:
 # A machine writes its facts as two objects, the ciphertext and then its
 # signature, and state facts reads them in two requests: a pair written
 # between them reads as one signed by no key, or as facts its row doesn't
-# name. Read again, once, a moment later, before saying so.
+# name. Its row too (fleet publish puts the row, then its signature): one
+# read between them is bytes no key produced, where a real change of key
+# reads "signed by a key the roster does not name" and stays said. Read
+# again, once, a moment later, before saying so.
 # ponytail: one retry; gone once morzer reads the pair as one (its issue on this race).
-TORN = ("are not signed by the key the roster lists", "are not the ones its row names")
+TORN = ("are not signed by the key the roster lists", "are not the ones its row names",
+        "no key the roster names produced these bytes")
 TORN_WAIT = 2.0
 
 
@@ -446,7 +450,9 @@ class Morzer:
             time.sleep(TORN_WAIT)
             r = self.run(*argv)
         if r.returncode != 0:
-            return None, f"no facts read: {said(r)}"
+            # morzer names it by its product and installation id: "its row", as the manager names it.
+            own = f"{PRODUCTS[m.kind]} {m.id}"
+            return None, said(r).replace(f"the row of {own}", "its row").replace(own, "it")
         try:
             doc = json.loads(json.loads(r.stdout)["data"]["facts"])
         except (ValueError, KeyError, TypeError):
@@ -505,12 +511,17 @@ class Morzer:
 
     def row(self, m: Machine) -> dict | str | object | None:
         c = self.common(m)
-        r = self.run("fleet", "ls", c[1], *c[2:], "--stale-after", "3h", "--json")
-        try:
-            out = json.loads(r.stdout)
-            rows = out["data"]["rows"]
-        except (ValueError, KeyError, TypeError):
-            return UNREAD
+        for again in (False, True):
+            r = self.run("fleet", "ls", c[1], *c[2:], "--stale-after", "3h", "--json")
+            try:
+                out = json.loads(r.stdout)
+                rows = out["data"]["rows"]
+            except (ValueError, KeyError, TypeError):
+                return UNREAD
+            # Its row read between the row's write and its signature's (TORN): once more.
+            if again or not any(x.get("installation_id") == m.id and TORN[-1] in str(x.get("problem")) for x in rows):
+                break
+            time.sleep(TORN_WAIT)
         for row in rows:
             if row.get("installation_id") != m.id or row.get("signature") != "verified":
                 continue

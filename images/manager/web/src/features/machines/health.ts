@@ -1,5 +1,3 @@
-import type {Tone} from '@morze/ui'
-
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 
@@ -7,7 +5,7 @@ import type {Machine} from './api'
 
 const t = en.machines
 
-export type Verdict = 'ok' | 'warn' | 'bad' | 'idle'
+export type Verdict = 'ok' | 'busy' | 'warn' | 'bad' | 'idle'
 
 /** Certificates closer to their end than this are amber, as the design has it. */
 export const CERT_WARN = 14
@@ -15,7 +13,7 @@ export const CERT_WARN = 14
 /**
  * One word for a machine, for its dot and the page's counts: bad when burnt, down or its document refused; warn
  * when burnt for some pools alone, stale, waiting for a document, near its certificate's end or its facts unread;
- * idle before it joins.
+ * busy when its row was written mid-update (amber, as warn, but nothing for you to do); idle before it joins.
  */
 export function verdict(m: Machine): Verdict {
     if (!m.joined) return 'idle'
@@ -28,7 +26,23 @@ export function verdict(m: Machine): Verdict {
         m.problems?.length
     )
         return 'warn'
-    return 'ok'
+    return m.busy ? 'busy' : 'ok'
+}
+
+/** The operation its row was written during, as its health's word: "Updating", "Restarting"; null when none. */
+export const busyWord = (m?: Machine) => (m?.busy ? (t.health.busy[m.busy] ?? t.health.busyOther) : null)
+
+/** Whether its own row has it out: down, gone quiet, or mid-update. */
+export const isOut = (m?: Machine) => !!m && (!!m.busy || m.down || !!m.stale)
+
+/**
+ * The servers a relay's leg to a group waits for: the group's, while the leg is down and every one of them is itself
+ * out (isOut), as a leg to a server that is down or updating says nothing of the relay. Else none.
+ */
+export function waitsFor(link: {group: string; state: string}, all: Iterable<Machine>): string[] {
+    if (link.state !== 'down') return []
+    const servers = [...all].filter((m) => m.server?.group === link.group)
+    return servers.length && servers.every(isOut) ? servers.map((m) => m.name) : []
 }
 
 /** A last fetch that is well: ok, or current, morzer's word for "the newest document is the one applied already". */
@@ -77,12 +91,13 @@ export function agoParts(at: number, now = Date.now() / 1000): [number, string] 
 /** "4 min ago", "6 h ago": a time in a line, short. */
 export const agoText = (at: number, now?: number) => agoParts(at, now).join(' ')
 
-export type Health = {tone: 'ok' | 'warn' | 'bad' | 'unknown'; word: string; detail?: string}
+/** Its health: a tone, a word, the line under it, and what that line's tooltip says where it has one. */
+export type Health = {tone: 'ok' | 'warn' | 'bad' | 'unknown'; word: string; detail?: string; tip?: string}
 
 /**
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
  * otherwise, red for what stops it (no fresh row, or one from a newer morzer than the manager's, burnt, document
- * refused), amber for what wants a look.
+ * refused, down), amber for what wants a look or passes (its row written mid-update).
  */
 export function healthOf(m: Machine, now?: number): Health {
     const h = t.health
@@ -95,23 +110,18 @@ export function healthOf(m: Machine, now?: number): Health {
         return {tone: 'bad', word: m.seen_at ? h.staleFor(agoParts(m.seen_at, now).join(' ')) : h.stale, detail: m.seen}
     if (m.burnt) return {tone: 'bad', word: h.burnt, detail: h.burntDetail}
     if (m.document_state === 'bad') return {tone: 'bad', word: h.refused, detail: m.document}
+    const busy = busyWord(m)
+    if (busy) {
+        const doing = busy.toLowerCase()
+        return {tone: 'warn', word: busy, detail: h.busyDetail(doing), tip: h.busyTip(doing)}
+    }
     const counted = m.services != null && m.running != null
     if (counted && (m.running ?? 0) < (m.services ?? 0))
-        return {tone: 'warn', word: h.running(m.running ?? 0, m.services ?? 0), detail: h.someDown}
+        return {tone: 'bad', word: h.running(m.running ?? 0, m.services ?? 0), detail: h.someDown}
+    if (m.down) return {tone: 'bad', word: h.down, detail: m.health}
     if (m.relay?.burnt_for?.length) return {tone: 'warn', word: h.burntFor(m.relay.burnt_for.join(', '))}
     if ((m.cert_days ?? CERT_WARN) < CERT_WARN) return {tone: 'warn', word: h.cert(m.cert_days ?? 0)}
     if (m.document_state === 'pending') return {tone: 'warn', word: h.waiting, detail: m.document}
     if (m.problems?.length) return {tone: 'warn', word: h.problem, detail: m.problems.join(' · ')}
-    if (m.down) return {tone: 'warn', word: h.down, detail: m.health}
     return {tone: 'ok', word: h.healthy, detail: counted ? h.allRunning(m.running ?? 0, m.services ?? 0) : undefined}
-}
-
-/** Its fleet row's word on it, short: "5/5 up", "stale", "not joined"; and its tone. */
-export function healthWord(m: Machine): {text: string; tone?: Tone} {
-    const h = t.healthWords
-    if (!m.joined) return {text: h.notJoined}
-    if (!m.seen) return {text: h.noRow, tone: 'danger'}
-    if (m.stale) return {text: h.stale, tone: 'danger'}
-    if (m.services == null || m.running == null) return {text: h.unchecked, tone: m.down ? 'danger' : undefined}
-    return {text: h.up(m.running, m.services), tone: m.down ? 'danger' : undefined}
 }
