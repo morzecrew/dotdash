@@ -3030,7 +3030,7 @@ and exit: <code>a</code> and <code>b</code> below.</p>
 <li><strong>By its subscription,</strong> <code>https://&lt;relay&gt;/&lt;token&gt;</code>. The relay routes it by
   the token's first 12 hex characters. It never holds a whole token.</li>
 <li><strong>With no restart.</strong> Devices added or deleted on a server reach the relay
-  within a minute.</li>
+  within a minute, or the relay's <code>gateway_interval</code>.</li>
 </ul>
 <h2 id="isolation">Isolation<a class="headerlink" href="#isolation" title="Permanent link">&para;</a></h2>
 <p>Three routing rules fail closed:</p>

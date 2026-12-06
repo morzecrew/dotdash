@@ -3177,6 +3177,11 @@
 <td>what the relay fetches through each server every 30 seconds to pick the fastest; any 2xx counts</td>
 </tr>
 <tr>
+<td><code>gateway_interval</code></td>
+<td><code>60</code></td>
+<td>seconds between fetches of every group's device list; a device added or deleted on a server reaches the relay within it</td>
+</tr>
+<tr>
 <td><code>tcp_congestion</code></td>
 <td><code>bbr</code></td>
 <td>toward devices: <code>bbr</code>, or <code>cubic</code> for a kernel without <code>tcp_bbr</code>, where <code>bbr</code> fails the apply and morzer rolls it back</td>
