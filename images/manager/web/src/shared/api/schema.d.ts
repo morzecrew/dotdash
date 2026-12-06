@@ -608,7 +608,7 @@ export interface paths {
         /**
          * Put Network
          * @description The shared settings to the draft; auto_apply, valid_days, observe_every,
-         *     slow_ms and cdn_through (unset keeps either) at once.
+         *     update_minutes, slow_ms and cdn_through (unset keeps either) at once.
          */
         put: operations["put_network"];
         post?: never;
@@ -2704,6 +2704,11 @@ export interface components {
              * @default 60
              */
             observe_every?: number;
+            /**
+             * Update Minutes
+             * @default 30
+             */
+            update_minutes?: number;
             /** Slow Ms */
             slow_ms?: number | null;
             /** Cdn Through */
@@ -2748,6 +2753,11 @@ export interface components {
              * @default 60
              */
             observe_every?: number;
+            /**
+             * Update Minutes
+             * @default 30
+             */
+            update_minutes?: number;
             /**
              * Slow Ms
              * @default 300

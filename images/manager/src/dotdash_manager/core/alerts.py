@@ -28,7 +28,7 @@ def _through(r: dict) -> bool:
     return any(v is True for d in (r.get("paths"), r.get("cdn")) if isinstance(d, dict) for v in d.values())
 
 
-def states(net: Network, o, facts: dict, alerted: dict[str, list]) -> dict[str, str]:
+def states(net: Network, o, facts: dict, alerted: dict[str, list], ceiling: int = status.RUNNING) -> dict[str, str]:
     """Every item bad now, as {"<machine> <aspect>": word}, from live's
     roster, the observed (health, stands, rows, serials) and this round's
     facts. What this round can't tell (no row read, a row written mid-update:
@@ -58,7 +58,7 @@ def states(net: Network, o, facts: dict, alerted: dict[str, list]) -> dict[str, 
             keep(f"{m.name} row")
             keep(f"{m.name} document")
             continue
-        _, down, busy = status.health(row)
+        _, down, busy = status.health(row, ceiling=ceiling)
         if down:
             out[f"{m.name} row"] = "stale" if row["stale"] else "down"
         elif busy:

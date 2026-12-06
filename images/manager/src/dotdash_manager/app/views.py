@@ -328,7 +328,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         f = kept.facts if kept else {}
         newer = o.newer.get(m.name)
         doc, state = status.document(o.serials.get(m.name, 0), row and row["sync"], newer)
-        said, down, busy = status.health(row, newer) if m.joined else ("not joined", False, None)
+        said, down, busy = status.health(row, newer, net.settings.update_minutes * 60) if m.joined else (
+            "not joined", False, None)
         h = o.health.get(m.name, {})
         last = o.published.get(m.name)
         last = last if last and last.id == m.id else None
@@ -625,6 +626,9 @@ class NetworkEdit(Shared):
     valid_days: int = Field(ge=1, le=365)
     # Seconds between the observe loop's reads of every machine.
     observe_every: int = Field(60, ge=30, le=3600)
+    # Minutes a machine's update, sync or restart may run with its row
+    # reading updating rather than down (status.busy).
+    update_minutes: int = Field(30, ge=10, le=60)
     # Above it, in milliseconds, the UI calls a path slow: the UI's alone,
     # never published. Unset keeps it.
     slow_ms: Annotated[int, Field(ge=50, le=5000)] | None = None
@@ -664,7 +668,7 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
                        canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
-                       observe_every=s.observe_every, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
+                       observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
 
@@ -1130,7 +1134,8 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
                 return "paused", None
             burnt = o.health.get(c.of, {}).get("fails", 0) >= BURN_AFTER
             # Its machine down mid-update or restart alone: no verdict on the CDN until its next row.
-            if verdict == "down" and not burnt and not row["stale"] and (kind := status.busy(row)):
+            if verdict == "down" and not burnt and not row["stale"] and (
+                    kind := status.busy(row, s.update_minutes * 60)):
                 return "unchecked", f"waits for {c.of}'s {kind} to settle"
             if burnt or verdict == "down":
                 return "down", f"{c.of} is {'burnt' if verdict != 'down' else 'down'}"

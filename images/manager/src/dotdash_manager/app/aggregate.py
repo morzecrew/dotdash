@@ -119,6 +119,10 @@ class Settings(Model):
     # seconds: machines publish theirs every minute (their tickets'
     # fleet.schedule), so a block shows here a minute or two after it starts.
     observe_every: int = Field(60, ge=30, le=3600)
+    # Minutes a machine's update, sync or restart (status.RECREATE) may run
+    # with the rows it writes meanwhile reading updating, not down: past it,
+    # its row says down. The manager's own, as observe_every.
+    update_minutes: int = Field(30, ge=10, le=60)
     # The recovery kit's age recipient, whose identity the operator keeps
     # offline. Publish waits for one; every snapshot carries a kit made to it.
     recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None

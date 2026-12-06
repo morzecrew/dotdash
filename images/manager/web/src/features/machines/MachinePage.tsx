@@ -76,9 +76,12 @@ export function troubles(m: Machine): Trouble[] {
     return out
 }
 
-/** One sentence: what it does, then the one thing wrong, if any, or when its row was written. */
+/**
+ * One sentence: what it does, then the one thing wrong, if any, or when its row was written: that only while its
+ * Health tile says healthy, as the tile gives the row's age otherwise.
+ */
 function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
-    const seen = m.seen_at ? p.header.seen(agoText(m.seen_at)) : null
+    const seen = m.seen_at && healthOf(m).tone === 'ok' ? p.header.seen(agoText(m.seen_at)) : null
     const head = m.burnt || m.internet === false ? null : sentence(m, all)
     return (
         <StatusLine

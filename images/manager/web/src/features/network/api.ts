@@ -26,6 +26,7 @@ export const asEdit = ({
     auto_apply,
     valid_days,
     observe_every,
+    update_minutes,
 }: NetworkView): NetworkEdit => ({
     subscription,
     ipv6,
@@ -39,6 +40,7 @@ export const asEdit = ({
     auto_apply,
     valid_days,
     observe_every,
+    update_minutes,
 })
 
 /**

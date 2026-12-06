@@ -437,6 +437,20 @@ def test_a_machine_rename_and_its_undo_put_back_its_folder_and_link_name_exactly
         assert (net.draft, net.live) == before
 
 
+def test_how_long_an_update_reads_updating_is_the_managers_own(tmp_path):
+    with started(tmp_path) as c:
+        signed_up(c)
+        n = c.get("/api/network").json()
+        assert n["update_minutes"] == 30
+        edit = {k: n[k] for k in ("subscription", "ipv6", "direct", "subscription_refresh", "cdn_extra", "auto_apply",
+                                  "valid_days", "observe_every")}
+        r = c.put("/api/network", json={**edit, "update_minutes": 45}).json()
+        assert r["update_minutes"] == 45 and r["revision"] == n["revision"], "not the draft's: nothing to publish"
+        assert c.app.state.vault.network.settings.update_minutes == 45
+        for bad in (9, 61):
+            assert c.put("/api/network", json={**edit, "update_minutes": bad}).status_code == 422
+
+
 def test_the_slow_line_is_the_managers_own_and_saves_at_once(tmp_path):
     with started(tmp_path) as c:
         signed_up(c)

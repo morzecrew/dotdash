@@ -836,6 +836,10 @@ export const en = {
         observeEveryHint:
             '30 to 3600 seconds. Each read is a few bucket requests per machine; at 60, a block shows a minute or two after it starts.',
         seconds: 's',
+        updateMinutes: 'Updating for at most',
+        updateMinutesHint:
+            '10 to 60 minutes. While a machine’s update, sync or restart runs, its row reads Updating, not Down; past this, Down.',
+        minutes: 'min',
         update: {
             title: 'Update now',
             line: 'Install a release on a kind, or on chosen machines.',
