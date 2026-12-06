@@ -23,10 +23,11 @@ were read. Below it:
 
 A machine whose row was written during an update, a document's change or a
 restart, or up to 5 minutes after one, reads **Updating**, **Applying** or
-**Restarting** in amber rather than down. It isn't under **What needs you**,
-and relays' legs to it read **waits for** it. Its next row settles it. One
-still running after 30 minutes reads down: set how long under Settings,
-**Advanced**, **Updating for at most** (10 to 60 minutes).
+**Restarting** in blue, as an update on its Release tile, rather than down. It
+isn't under **What needs you**, and relays' legs to it read **waits for** it.
+Its next row settles it. One still running after 30 minutes reads down: set
+how long under Settings, **Advanced**, **Updating for at most** (10 to 60
+minutes).
 
 ## Activity
 

@@ -49,8 +49,8 @@ describe('healthOf', () => {
 describe('a row written mid-update', () => {
     const seen = {...base, seen: '1m0s ago'}
     const busy = {...seen, busy: 'update', health: 'not checked, row 1m', services: null, running: null}
-    it('reads as updating in amber, never down, and needs nothing of you', () => {
-        expect(healthOf(busy)).toMatchObject({tone: 'warn', word: 'Updating', detail: 'row written while updating'})
+    it('reads as updating in blue, as the Release tile draws an update, never down, and needs nothing of you', () => {
+        expect(healthOf(busy)).toMatchObject({tone: 'info', word: 'Updating', detail: 'row written while updating'})
         expect(healthOf(busy).tip).toContain('its next row settles it')
         expect(healthOf({...busy, busy: 'config'}).word).toBe('Applying')
         expect(verdict(busy)).toBe('busy')

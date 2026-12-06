@@ -643,7 +643,9 @@ function Graph({topology, machines}: GraphProps) {
                                         ? 'var(--mz-danger)'
                                         : (n as PillNode).data.fig?.tone === 'warn'
                                           ? 'var(--mz-warning)'
-                                          : 'rgb(var(--tp-ink) / 0.18)'
+                                          : (n as PillNode).data.fig?.tone === 'info'
+                                            ? 'var(--mz-info)'
+                                            : 'rgb(var(--tp-ink) / 0.18)'
                                 }
                                 style={{
                                     width: 168,

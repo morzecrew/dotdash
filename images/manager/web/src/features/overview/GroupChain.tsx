@@ -13,10 +13,10 @@ import {Tip} from '@/shared/ui/Tip'
 
 const t = en.overview
 
-type Tone = 'warn' | 'bad' | undefined
+type Tone = 'warn' | 'bad' | 'info' | undefined
 const toneOf = (m: Machine | undefined): Tone => {
     const v = m && verdict(m)
-    return v === 'busy' ? 'warn' : v === 'warn' || v === 'bad' ? v : undefined
+    return v === 'busy' ? 'info' : v === 'warn' || v === 'bad' ? v : undefined
 }
 /** A machine's first problem, for its node's line when it is the one at fault; mid-update, that. */
 const fault = (m: Machine) => m.problems?.[0] ?? m.warnings?.[0] ?? busyWord(m) ?? m.health

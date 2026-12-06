@@ -417,7 +417,7 @@ function describe(ctx: Ctx): View {
                 : m?.down
                   ? {tone: 'bad', text: t.status.down}
                   : busyWord(m)
-                    ? {tone: 'warn', text: busyWord(m) ?? ''}
+                    ? {tone: 'info', text: busyWord(m) ?? ''}
                     : !r.facts
                       ? {text: t.status.waiting}
                       : r.burnt_for?.length
@@ -517,7 +517,7 @@ function describe(ctx: Ctx): View {
                 : m?.down
                   ? {tone: 'bad', text: t.status.down}
                   : busyWord(m)
-                    ? {tone: 'warn', text: busyWord(m) ?? ''}
+                    ? {tone: 'info', text: busyWord(m) ?? ''}
                     : !s.facts
                       ? {text: t.status.waiting}
                       : ups.length

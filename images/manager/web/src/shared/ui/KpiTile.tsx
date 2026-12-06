@@ -1,6 +1,6 @@
 import {cn} from '@morze/ui'
 import {createLink} from '@tanstack/react-router'
-import {CircleX, TriangleAlert} from 'lucide-react'
+import {CircleX, Info, TriangleAlert} from 'lucide-react'
 import type {ComponentProps, ReactNode} from 'react'
 
 import {Skeleton} from './EmptyState'
@@ -20,15 +20,18 @@ type Parts = {
     meta?: ReactNode
     /** Under the value: a link-button ("Update to 0.26.0"). */
     action?: ReactNode
-    /** warn and bad: an icon before the label, the value and the sub line in the tone; muted: a value not read yet. */
-    tone?: 'warn' | 'bad' | 'muted'
+    /**
+     * warn, bad and info: an icon before the label, the value and the sub line in the tone; muted: a value not read
+     * yet.
+     */
+    tone?: 'warn' | 'bad' | 'info' | 'muted'
     /** The Overview's trend tile, spanning more columns. */
     wide?: boolean
     loading?: boolean
 }
 
 function body({label, value, unit, sub, delta, trend, meta, action, tone, wide, loading}: Parts) {
-    const Mark = tone === 'warn' ? TriangleAlert : tone === 'bad' ? CircleX : null
+    const Mark = tone === 'warn' ? TriangleAlert : tone === 'bad' ? CircleX : tone === 'info' ? Info : null
     const head = (
         <span className='k-kpi__label'>
             {Mark && <Mark className='k-icon k-icon--sm' />}
@@ -54,7 +57,7 @@ function body({label, value, unit, sub, delta, trend, meta, action, tone, wide, 
         <span className={cn('k-delta', (tone === 'warn' || tone === 'bad') && `k-delta--${tone}`)}>{delta}</span>
     )
     const line = (wide ? sub : change || sub) && (
-        <span className={cn('k-kpi__sub', (tone === 'warn' || tone === 'bad') && `k-kpi__sub--${tone}`)}>
+        <span className={cn('k-kpi__sub', tone && tone !== 'muted' && `k-kpi__sub--${tone}`)}>
             {!wide && change}
             {sub}
         </span>

@@ -304,7 +304,7 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         if (r.burnt) return {text: tt.burnt, tone: 'bad'}
         if (m?.down) return {text: tt.down, tone: 'bad'}
         const busy = busyWord(m)
-        if (busy) return {text: busy, tone: 'warn'}
+        if (busy) return {text: busy, tone: 'info'}
         if (!r.facts) return {text: tt.waiting}
         if (r.burnt_for?.length) return {text: tt.burntFor(r.burnt_for.join(', ')), tone: 'warn'}
         const failing = Object.entries(m?.paths ?? {}).filter(([, s]) => s !== 'ok')
@@ -326,7 +326,7 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
         if (s.burnt) return {text: tt.burnt, tone: 'bad'}
         if (m?.down) return {text: tt.down, tone: 'bad'}
         const busy = busyWord(m)
-        if (busy) return {text: busy, tone: 'warn'}
+        if (busy) return {text: busy, tone: 'info'}
         if (!s.facts) return {text: tt.waiting}
         const ups = Object.values(s.upstreams ?? {})
         const up = ups.filter((u) => u.alive).length
