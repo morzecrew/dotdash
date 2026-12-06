@@ -18,6 +18,7 @@ import {KIND_ICON, MachineTag} from '@/shared/ui/MachineTag'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
+import {AcmeParents} from './AcmeParents'
 import type {Machine, Reading} from './api'
 import {agoText, waitsFor} from './health'
 import {byPath} from './history'
@@ -708,39 +709,42 @@ export function UtilityOverview({machine: m}: {machine: Machine}) {
             </StatusText>
         )
     return (
-        <div className='mp-cols mp-cols--even'>
-            <Card
-                title={o.acmeDns}
-                meta={<Tip content={o.answersTip}>{o.acmeMeta(a.probed_at ? agoText(a.probed_at) : null)}</Tip>}
-            >
-                <RowList>
-                    <Row
-                        icon={Globe}
-                        title={o.apiAnswers}
-                        meta={a.api}
-                        end={state(a.api_state)}
-                    />
-                    <Row
-                        icon={Globe}
-                        title={o.zoneAnswers}
-                        meta={a.address}
-                        end={state(a.zone_state)}
-                    />
-                </RowList>
-            </Card>
-            <Card
-                title={o.zone}
-                meta={a.zone}
-            >
-                <div className='k-card__body'>
-                    <KeyValueList
-                        items={[
-                            {label: o.nameserver, value: <Code value={a.nameserver} />},
-                            {label: o.token, value: a.token ? o.tokenHeld : o.tokenWaits},
-                        ]}
-                    />
-                </div>
-            </Card>
+        <div className='mp-stack'>
+            <div className='mp-cols mp-cols--even'>
+                <Card
+                    title={o.acmeDns}
+                    meta={<Tip content={o.answersTip}>{o.acmeMeta(a.probed_at ? agoText(a.probed_at) : null)}</Tip>}
+                >
+                    <RowList>
+                        <Row
+                            icon={Globe}
+                            title={o.apiAnswers}
+                            meta={a.api}
+                            end={state(a.api_state)}
+                        />
+                        <Row
+                            icon={Globe}
+                            title={o.zoneAnswers}
+                            meta={a.address}
+                            end={state(a.zone_state)}
+                        />
+                    </RowList>
+                </Card>
+                <Card
+                    title={o.zone}
+                    meta={a.zone}
+                >
+                    <div className='k-card__body'>
+                        <KeyValueList
+                            items={[
+                                {label: o.nameserver, value: <Code value={a.nameserver} />},
+                                {label: o.token, value: a.token ? o.tokenHeld : o.tokenWaits},
+                            ]}
+                        />
+                    </div>
+                </Card>
+            </div>
+            <AcmeParents />
         </div>
     )
 }

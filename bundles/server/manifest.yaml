@@ -424,11 +424,13 @@ operations:
 # What an authority's desired-state document may set here (morzer 0.16): the
 # devices and the keys every server shares, which the authority makes once,
 # and the lists it derives from the other machines' facts, the split hello
-# from its canaries' included. Not the upstreams or anything else this
-# machine alone knows. None of these reaches a command line or a hook.
+# from its canaries' included, and its parent's acme-dns registration where
+# the authority follows the acme-dns server. Not the upstreams or anything
+# else this machine alone knows. None of these reaches a command line or a
+# hook.
 managed:
   parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
-  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed]
+  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed, acme_dns]
 
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.

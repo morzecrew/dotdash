@@ -21,6 +21,9 @@ str() {
 
 printf '{"entry_host": %s, "site": %s, "public_key": %s, "short_id": %s, "encryption": %s' \
   "$(str "$host")" "$(str "$SITE")" "$(str "$pbk")" "$(str "$sid")" "$(str "$enc")"
+# Where its certificate comes from: under acme-dns, the authority following
+# the acme-dns server sends acme_dns, its parent's registration.
+printf ', "cert_issuer": %s' "$(str "${CERT_ISSUER:-acme}")"
 # Under own_site, where relays before 0.29 reported it with the own-site
 # profile alone, so an authority that reads it there still finds it.
 printf ', "own_site": {"xhttp_path": %s}' "$(str "$path")"

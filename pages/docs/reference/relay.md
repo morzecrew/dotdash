@@ -142,7 +142,7 @@ Caddy also listens in plain HTTP on `http_origin_port`. The door answers only
 | `kcp_seed` | yes | with `mkcp`, the key mKCP packets are encrypted under |
 | `xhttp_path` | yes | the site's secret path to Xray's XHTTP inbound |
 | `cdn_xhttp_path` | yes | the secret path CDNs fetch XHTTP by |
-| `acme_dns` | no | with `cert_issuer=acme-dns`, the [acme-dns](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) registration as JSON |
+| `acme_dns` | no | with `cert_issuer=acme-dns`, the [acme-dns](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) registration as JSON; a manager following acme-dns sets it ([Certificates](../guides/certificates.md#parents-from-the-manager)) |
 | `hysteria2_key` | yes | with `hysteria2`, what devices' passwords here derive from; carried in the line |
 | `hysteria2_seed` | yes | with `hysteria2_cert=own`, what the relay's own certificate derives from |
 

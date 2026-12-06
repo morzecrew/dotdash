@@ -94,6 +94,37 @@ To follow one installed already, **Take over** on Machines, with the kind
 Its first document brings `register_token`, which the manager registers
 parents with. A network has one acme-dns.
 
+### Parents from the manager
+
+With acme-dns followed, the manager also keeps each parent's registration and
+sends it to every server and relay under the parent as `acme_dns`. It works for
+servers and relays of dotdash 0.31 or later, under `cert_issuer=acme-dns`.
+
+acme-dns's page lists each parent with its machines. For a parent with no
+registration:
+
+1. Press **Register**. The manager registers through acme-dns with its token,
+   so `registration` stays off. To keep a registration the machines hold
+   already, use **Paste…** with the line `register` printed, or with a
+   machine's own `acme_dns`.
+2. Add the CNAME the dialog shows at your DNS host.
+
+The manager resolves each parent's CNAME every round. The parent's machines
+get the registration in their next document once its CNAME points at it.
+Until then a machine keeps the `acme_dns` it has. The manager holds no DNS
+host's credential, so the records stay yours to add.
+
+**Take over again** on a machine set up by hand brings its `acme_dns` in as
+its parent's registration, when the manager has none for that parent.
+
+Install shows what a machine's domain resolves to once you leave the field. If
+the manager holds a registration for the domain's parent, it also shows
+whether the parent's CNAME points at it.
+
+A CNAME that pointed at its registration and no longer does fails the
+**Each acme-dns parent's CNAME points at its registration** check, as
+renewals fail with it.
+
 ## Limits and troubleshooting
 
 - A two-label domain, such as `example.net`, has no parent. Caddy takes a

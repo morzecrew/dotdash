@@ -38,8 +38,8 @@ from ..adapters.morzer import KEEP
 from ..core import cdns, health
 from ..core.render import applied_keys, kept_pools, render, subscription_urls
 from ..core.roster import Machine, Network
-from . import rollout
-from .aggregate import Aggregate, Copy, Observed, Published, Rollout
+from . import acme, rollout
+from .aggregate import Aggregate, Copy, Observed, Published, Registration, Rollout
 from .views import carried
 
 # Lines of a document's value, by the word naming each: a device in
@@ -171,7 +171,8 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
     return burnt | held, off, stands, split, hidden, said + more
 
 
-def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) -> tuple[dict, list[str], list[str]]:
+def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING,
+              registrations: dict[str, Registration] | None = None) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
                            health.failing(c.roster, o.health, o.rows, ceiling), hidden, takes_name(c.roster, o.rows),
@@ -183,6 +184,18 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) 
     for s in c.roster.server:
         if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
             d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
+    # Each server's and relay's parent's acme-dns registration, once the
+    # parent's CNAME was seen pointing at it (app.acme), where the manager
+    # follows acme-dns: until then a machine keeps the acme_dns it has.
+    for m in [*c.roster.server, *c.roster.relay] if c.roster.utility else []:
+        if (d := docs.get(m.name)) is None or not (parent := acme.parent_of(facts.get(m.name) or {}, m.kind)):
+            continue
+        if (r := (registrations or {}).get(parent)) and r.verified_at:
+            d.setdefault("secrets", {})["acme_dns"] = acme.secret(r)
+        else:
+            waiting.append(f"{m.name}: gets acme_dns once _acme-challenge.{parent} points at {r.fulldomain}" if r
+                           else f"{m.name}: gets acme_dns once the manager holds a registration for {parent}: "
+                                "acme-dns's page")
     for m in releasing(c.roster):
         if (d := docs.get(m.name)) is None or not (want := release_now(c.roster, o, m)):
             continue
@@ -343,7 +356,7 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     o, draft, moved, plan = net.observed, net.draft, moves(net), planned(net)
     # The machines of its later waves keep their release in what Publish sends.
     o = o.model_copy(update={"rollout": plan}) if plan else o
-    docs, waiting, said = documents(draft, facts(net), o, net.settings.update_minutes * 60)
+    docs, waiting, said = documents(draft, facts(net), o, net.settings.update_minutes * 60, net.settings.registrations)
     send = changed(o, draft.roster, docs)
     trial = cdns.trial(draft.roster, facts(net), o.health)
     machines = []

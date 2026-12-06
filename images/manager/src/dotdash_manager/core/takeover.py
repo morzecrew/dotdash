@@ -46,9 +46,9 @@ MANAGED = {
                 "pools", "subscription", "subscription_refresh", "direct", "reality_second_key", "hello_split"),
                ("vless_clients", "reality_key", "vless_seed", "reality_short_id", "xhttp_path", "kcp_seed",
                 "subscription_key", "relay_seed", "relays", "reality_key_second", "reality_short_id_second",
-                "hysteria2_key", "hysteria2_seed")),
+                "hysteria2_key", "hysteria2_seed", "acme_dns")),
     "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group", "name", "cdn_hosts",
-               "http_origin_from", "http_origin_host", "cdn_only"), ("servers", "via")),
+               "http_origin_from", "http_origin_host", "cdn_only"), ("servers", "via", "acme_dns")),
     "canary": ((), ("targets",)),
     "utility": ((), ("register_token",)),
 }

@@ -1234,6 +1234,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network/hint/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Hint
+         * @description A registration of the hint's own, made through the acme-dns the
+         *     manager follows, in place of one pasted.
+         */
+        post: operations["register_hint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lookup */
+        get: operations["lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Parents */
+        get: operations["get_parents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents/{parent}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Parent
+         * @description A registration for parent, through the acme-dns the manager follows.
+         *     Its machines get it once its CNAME points at the name it answers at,
+         *     which the page shows: one held already stays, as a new one would need
+         *     the CNAME changed.
+         */
+        post: operations["register_parent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents/{parent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Parent
+         * @description parent's registration, pasted: one its machines hold already, whose
+         *     CNAME points at it, so they keep renewing.
+         */
+        put: operations["set_parent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network/hint/test": {
         parameters: {
             query?: never;
@@ -1564,6 +1663,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcmeDnsParents */
+        AcmeDnsParents: {
+            /** Registers */
+            registers: boolean;
+            /** Parents */
+            parents: components["schemas"]["ParentView"][];
+        };
         /**
          * AcmeDnsView
          * @description acme-dns's, from its facts: its zone, the nameserver its NS record
@@ -2550,6 +2656,23 @@ export interface components {
             /** Pending */
             pending?: string | null;
         };
+        /**
+         * Lookup
+         * @description A name as the manager's resolver answers it, for a machine being
+         *     installed: its A and AAAA records, or why none; and, where the manager
+         *     holds a registration for its parent, that parent and how its
+         *     _acme-challenge CNAME stands (app.acme.challenge).
+         */
+        Lookup: {
+            /** Addresses */
+            addresses: string[];
+            /** Why */
+            why?: string | null;
+            /** Parent */
+            parent?: string | null;
+            /** Cname */
+            cname?: string | null;
+        };
         /** MachineChanges */
         MachineChanges: {
             /** Name */
@@ -3002,6 +3125,26 @@ export interface components {
             /** Said */
             said: string;
         };
+        /**
+         * ParentView
+         * @description A parent the wildcard of servers and relays under cert_issuer=acme-dns
+         *     covers: those machines, the name its registration answers at, which its
+         *     _acme-challenge CNAME must point to, how the last round found that
+         *     CNAME, and since when its machines get the registration. Never its
+         *     credential.
+         */
+        ParentView: {
+            /** Parent */
+            parent: string;
+            /** Machines */
+            machines: string[];
+            /** Fulldomain */
+            fulldomain?: string | null;
+            /** Cname */
+            cname?: string | null;
+            /** Verified At */
+            verified_at?: number | null;
+        };
         /** Part */
         Part: {
             /** Ms */
@@ -3200,6 +3343,11 @@ export interface components {
             kit: string;
             /** Name */
             name: string;
+        };
+        /** RegistrationSet */
+        RegistrationSet: {
+            /** Account */
+            account: string;
         };
         /** RelayNode */
         RelayNode: {
@@ -6043,6 +6191,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HintView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+        };
+    };
+    lookup: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lookup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
+                };
+            };
+        };
+    };
+    register_parent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_parent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
                 };
             };
             /** @description Validation Error */

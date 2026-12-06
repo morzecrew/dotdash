@@ -154,7 +154,14 @@ def test_no_read_route_returns_a_secret(tmp_path):
                                                 password="hintpasswordhintpasswordhintpassword1234",
                                                 subdomain="37c51280-79ca-435f-af32-c775eb67e2ab",
                                                 fulldomain="37c51280-79ca-435f-af32-c775eb67e2ab.auth.example.org",
-                                                server_url="https://auth.example.org")),
+                                                server_url="https://auth.example.org"),
+                                      # A parent's acme-dns registration, which its machines get as acme_dns.
+                                      registrations={"s.example.net": Hint(
+                                          username="0b9e0c4e-8f43-4a0e-9a4f-3c1c2f4e9b10",
+                                          password="parentpasswordparentpasswordparent1234",
+                                          subdomain="1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                                          fulldomain="1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d.auth.example.org",
+                                          server_url="https://auth.example.org")}),
                     observed=Observed(facts={n: Kept(**k) for n, k in facts.items()}, health=HEALTH,
                                       published={"a": Published(id="inst_A", serial=1, at=0, expires_at=1, digest="d",
                                                                 document={"secrets": {"vless_seed": "doc-secret"}})},
@@ -166,7 +173,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.renew_device(net, "phone@a")
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
-               "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "held-host", "held-key", "held-id", "T" * 35,
+               "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "parentpasswordparentpasswordparent1234",
+               "held-host", "held-key", "held-id", "T" * 35,
                "secretpath", "o.example.net/e/tok", "e/tok/s", "own-tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
@@ -179,7 +187,8 @@ def test_no_read_route_returns_a_secret(tmp_path):
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
                               "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history",
                               "/api/checks", "/api/deployments", "/api/diagnostics", "/api/history/fleet",
-                              "/api/activity", "/api/cdns", "/api/cdns/unclaimed", "/api/rollout"}, \
+                              "/api/activity", "/api/cdns", "/api/cdns/unclaimed", "/api/rollout",
+                              "/api/acme-dns/parents", "/api/dns"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
                                                      *(f"/api/history?machine={m.name}" for m in live.roster.machines),

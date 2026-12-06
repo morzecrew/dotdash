@@ -466,6 +466,12 @@ export const en = {
         nameserver: 'Nameserver',
         nameserverHint:
             'The name the NS record points to, such as ns.example.org, outside the zone, with an A record for the address.',
+        resolves: (name: string, addresses: string) => `${name} resolves to ${addresses}.`,
+        unresolved: (name: string, why: string) =>
+            `${name} doesn’t resolve yet: ${why}. The script works, but a certificate waits for it.`,
+        cnameOk: (parent: string) => `_acme-challenge.${parent} points at its acme-dns registration.`,
+        cnameNot: (parent: string, found: string) =>
+            `_acme-challenge.${parent}: ${found}, not its acme-dns registration (acme-dns’s page).`,
         makeTicket: 'Make the ticket',
         updateTo: (version: string) => `Update to ${version}`,
         updateTitle: (name: string, version: string) => `Update ${name} to ${version}`,
@@ -1706,6 +1712,39 @@ export const en = {
             answers: 'answers',
             skipped: 'not checked behind the manager’s proxy',
             answersTip: 'The manager asks it each round: its API’s /health over HTTPS, and its zone’s SOA over UDP.',
+            parents: {
+                title: 'Parents',
+                meta: 'the wildcards of servers and relays under acme-dns',
+                none: 'No server or relay takes its certificate from acme-dns yet.',
+                noMachine: 'no machine under it yet',
+                unregistered: 'no registration',
+                toAdd: 'its CNAME to add',
+                pointed: 'its CNAME points at it',
+                delivered: (when: string) => `its machines get it, since ${when}`,
+                lost: (found: string) => `CNAME ${found}`,
+                register: 'Register',
+                paste: 'Paste…',
+                cname: 'CNAME…',
+                add: 'Register a parent…',
+                addDescription:
+                    'A registration of its own, through acme-dns, for a parent whose machines aren’t installed yet. Then add its CNAME, and install them under cert_issuer=acme-dns.',
+                parent: 'Parent',
+                parentHint: 'The domain the wildcard is over: s.example.net for x7k2.s.example.net.',
+                cnameTitle: (parent: string) => `${parent}’s CNAME`,
+                name: 'Name',
+                type: 'Type',
+                target: 'Target',
+                cnameDescription:
+                    'Add this record at the parent’s DNS host. The manager resolves it each round, and its machines get the registration once it points there.',
+                found: (cname: string) => `Last round it was ${cname}.`,
+                pasteTitle: (parent: string) => `${parent}’s registration`,
+                pasteDescription:
+                    'The registration its machines hold, whose CNAME points at it already, so they keep renewing.',
+                account: 'Registration',
+                accountHint:
+                    'The JSON line register printed, or a machine’s own: sudo cat /run/dotdash/secrets/acme_dns on a server, /run/dotdash-relay/secrets/acme_dns on a relay.',
+                saved: (parent: string) => `${parent}’s registration kept`,
+            },
             upstreams: 'Upstreams',
             upstreamsMeta: (n: number, when: string | null) =>
                 `${n === 1 ? '1 line' : `${n} lines`}${when ? ` · as its gate probed them ${when}` : ''}`,

@@ -303,11 +303,13 @@ images:
 # and is undone. The devices are no longer here: the relay fetches each
 # group's list through its own tunnel. Its own keys and nonce stay its own;
 # its facts carry the public halves. Its profiles, door port, domain and
-# certificates stay its operator's. None of these reaches a command line or
+# certificates stay its operator's, but for its parent's acme-dns
+# registration (acme_dns), which an authority following the acme-dns server
+# sends: a change re-creates Caddy. None of these reaches a command line or
 # a hook.
 managed:
   parameters: [ipv6, server_link, via_link, via_fingerprint, tunnel_group, name, cdn_hosts, http_origin_from, http_origin_host, cdn_only]
-  secrets: [servers, via]
+  secrets: [servers, via, acme_dns]
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.
 published:

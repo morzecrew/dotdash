@@ -22,9 +22,13 @@ With rollout, every machine published once and on 0.28.0 under morzer 0.29,
 and the draft moving every kind to 0.29.0, which Publish sends in four waves:
 a machine sent it runs it at its next row, but r1, whose update fails.
 
-With utility, acme-dns too, ns, joined: its facts say its zone, and the
-manager finds its API and zone answering, its certificate 61 days from its
-end, without asking anything.
+With utility, acme-dns too, ns, joined: its facts say its zone and that it
+holds the manager's token, and the manager finds its API and zone answering,
+its certificate 61 days from its end, without asking anything. a1 and r1 take
+their certificates from it: a1's parent, example.net, has its registration,
+whose CNAME points at it; r1's, edge.example.org, none yet, which Register
+makes without asking acme-dns. r3, a relay not installed yet, whose install
+looks its domain up: a name under example.net resolves, any other doesn't.
 
 Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility]
 """
@@ -39,7 +43,7 @@ import uvicorn  # noqa: E402
 from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
 from dotdash_manager.app import acme, apply, draft  # noqa: E402
-from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Settings  # noqa: E402
+from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Registration, Settings  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import loads  # noqa: E402
 from test_alerts import row  # noqa: E402
@@ -73,7 +77,7 @@ ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s)
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 if cdns or utility:
     roster = (SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS if cdns else
-              SUB + '\n[[utility]]\nname = "ns"\nid = "inst_NS"\nkey = "RWn"\n')
+              SUB + '\n[[utility]]\nname = "ns"\nid = "inst_NS"\nkey = "RWn"\n\n[[relay]]\nname = "r3"\n')
     live = Copy(roster=loads(roster))
     seed = Aggregate(live=live, draft=Copy(roster=loads(roster), keys=live.keys, ids=live.ids),
                      settings=Settings(auto_apply=False, recovery=RECIPIENT))
@@ -93,8 +97,19 @@ if cdns:
                                        "cdn_why": {"gw7.gateway.example.org": "stalled"}}
 if utility:
     read["ns"] = {"zone": "auth.example.org", "nameserver": "ns.example.org", "address": "192.0.2.53",
-                  "api_tls": "letsencrypt", "token": False}
+                  "api_tls": "letsencrypt", "token": True}
+    read["a1"] |= {"cert_issuer": "acme-dns"}
+    read["r1"] |= {"site": "r1.edge.example.org", "cert_issuer": "acme-dns"}
     acme.probe = lambda f, now=None: Probe(at=int(time.time()), api="ok", dns="ok", cert_days=61)
+    acme.challenge = lambda parent, full: "ok" if parent == "example.net" else "missing"
+    acme.addresses = lambda name: (["192.0.2.10"], None) if name.endswith(".example.net") else ([], "no such name")
+    acme.register = lambda f, token: Registration(
+        username="7f0c2a91-5b3e-4d8a-9c61-2e4f8b0d1a37", password="e2e" * 14, subdomain="d41c9e07-2b5a-4f3e-8c17-6a9b0e2d5f84",
+        fulldomain="d41c9e07-2b5a-4f3e-8c17-6a9b0e2d5f84.auth.example.org", server_url="https://auth.example.org")
+    seed.settings = seed.settings.model_copy(update={"registrations": {"example.net": Registration(
+        username="2c8e4b17-9a3d-4f60-b5e2-7d1a0c9f3e48", password="e2e" * 14, subdomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394",
+        fulldomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394.auth.example.org", server_url="https://auth.example.org",
+        verified_at=int(time.time()) - 86400)}})
 if latency:
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},

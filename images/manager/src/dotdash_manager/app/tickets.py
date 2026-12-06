@@ -36,7 +36,7 @@ from forze.base.exceptions import CoreException, exc
 
 from .. import Refused
 from ..core import join, takeover
-from . import apply, draft
+from . import acme, apply, draft
 from .aggregate import Aggregate, Reported
 
 TTL = 600
@@ -216,7 +216,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     # without one. A server's and a relay's come once their facts are in.
     if kind in ("canary", "client"):
         docs, waiting, _ = apply.documents(net.draft, apply.facts(net), net.observed,
-                                              net.settings.update_minutes * 60)
+                                              net.settings.update_minutes * 60, net.settings.registrations)
         if (doc := docs.get(name)) is None:
             raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
         if said := unready(net.observed, net.draft.roster, docs, doc):
@@ -281,5 +281,24 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
     said = draft.take_over(net, name, t.kind, got, joined, t.fields.get("group"), t.fields.get("watches"),
                            t.fields.get("credentials"))
     net.observed.reported[name] = Reported(id=joined[0], at=now, document=takeover.reported(t.kind, got))
+    said += adopt(net, name, t.kind, got["secrets"].get("acme_dns", ""))
     return [f"{name}: taken over as {joined[0]}, a {t.kind} kept as it is", *(f"- {s}" for s in said),
             "Apply shows its first document against what it holds once its facts are in: ideally it changes nothing"]
+
+
+def adopt(net: Aggregate, name: str, kind: str, text: str) -> list[str]:
+    """The acme_dns a server or relay taken over again holds, as its
+    parent's registration where the manager has none: the one its CNAME
+    points at, if it renews. Its parent from the facts it last sent."""
+    kept = net.observed.facts.get(name)
+    if not text.strip() or not kept or not (parent := acme.parent_of(kept.facts, kind)):
+        return []
+    if parent in net.settings.registrations:
+        return []
+    try:
+        r = acme.parse(text)
+    except Refused:
+        return [f"its acme_dns is no registration the manager reads: {parent} has none yet"]
+    net.settings = net.settings.model_copy(update={"registrations": {**net.settings.registrations, parent: r}})
+    return [(f"its acme_dns is {parent}'s registration from now on: its machines get it once the manager sees "
+             f"_acme-challenge.{parent} point at {r.fulldomain}")]

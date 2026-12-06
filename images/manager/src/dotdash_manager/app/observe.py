@@ -303,6 +303,9 @@ class Observer:
         facts, problems = await asyncio.to_thread(mz.gather, kept, now)
         utilities = [m.name for m in net.machines() if m.kind == "utility" and m.name in facts]
         probes = await asyncio.to_thread(lambda: {n: acme.probe(facts[n], now) for n in utilities})
+        regs = net.settings.registrations
+        cnames = await asyncio.to_thread(lambda: {p: acme.challenge(p, (r := regs.get(p)) and r.fulldomain) for p in
+                                                  {*acme.parents(net.live.roster, facts), *regs}})
         rows = await asyncio.to_thread(mz.rows)
         self.awaited = {n: serial for n, serial in self.awaited.items() if not took(rows.get(n), serial)}
         try:
@@ -319,7 +322,12 @@ class Observer:
             # (apply.takes_release, takes_relay_cdns) until the next read.
             rows = {**{n: r for n, r in o.rows.items() if n in mz.unread}, **rows}
             since, o.at, o.problems, o.rows, o.newer = o.at, now, problems, rows, mz.newer
-            o.probes = probes
+            o.probes, o.cnames = probes, cnames
+            # A parent's registration its CNAME now points at: its machines get it from here on.
+            if seen := {p: r.model_copy(update={"verified_at": now}) for p, r in net.settings.registrations.items()
+                        if cnames.get(p) == "ok" and not r.verified_at}:
+                net.settings = net.settings.model_copy(
+                    update={"registrations": {**net.settings.registrations, **seen}})
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.
@@ -335,7 +343,7 @@ class Observer:
                 o.rollout, rows, {n: p.serial for n, p in o.published.items()}, now, ceiling),
                 now) if o.rollout else []
             # As Apply renders the preview, from live, with the release a rollout holds back.
-            docs, o.waiting, _ = apply.documents(net.live, facts, o, ceiling)
+            docs, o.waiting, _ = apply.documents(net.live, facts, o, ceiling, net.settings.registrations)
             docs = apply.changed(o, live, docs) if net.settings.auto_apply else {}
             sent += await self.send(mz, live, o, docs, valid, now, "auto-apply",
                                     reason=deployments.reason(o, live, docs, events, since))

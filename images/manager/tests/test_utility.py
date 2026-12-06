@@ -1,6 +1,12 @@
 """acme-dns as a machine the manager follows: the roster's utility, its
-token, its document and install, and the manager's own look at it."""
+token, its document and install, the manager's own look at it, and the
+parents' registrations."""
 
+import json
+from types import SimpleNamespace
+
+import dns.resolver
+import httpx
 import pytest
 
 from dotdash_manager import Refused
@@ -103,3 +109,115 @@ def test_an_acme_dns_that_stops_answering_alerts_fails_its_check_and_shows_why()
     # A round that didn't probe it keeps what was alerted.
     o.probes = {}
     assert alerts.states(roster, o, {}, {"ns acme-dns": ["api", 100]})["ns acme-dns"] == "api"
+
+
+# --- Parents: their registrations, CNAMEs and the machines under them ------------------------------------------------
+
+REG = {"username": "0b9e0c4e-8f43-4a0e-9a4f-3c1c2f4e9b10", "password": "p" * 40,
+       "subdomain": "1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "server_url": "https://auth.example.org"}
+FULL = "1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d.auth.example.org"
+
+
+def test_a_machines_parent_is_its_domain_but_its_first_label_under_acme_dns():
+    assert acme.parent_of({"domain": "x7.s.example.net", "cert_issuer": "acme-dns"}, "server") == "s.example.net"
+    assert acme.parent_of({"site": "r1.s.example.net", "cert_issuer": "acme-dns"}, "relay") == "s.example.net"
+    # A two-label one takes its own name's certificate; acme, or a release before cert_issuer in its facts, none.
+    assert acme.parent_of({"domain": "example.net", "cert_issuer": "acme-dns"}, "server") is None
+    assert acme.parent_of({"domain": "x7.s.example.net", "cert_issuer": "acme"}, "server") is None
+    assert acme.parent_of({"domain": "x7.s.example.net"}, "server") is None
+
+
+def test_a_registration_pasted_is_registers_line_or_a_machines_acme_dns():
+    printed = f"On each server…:\n\n{json.dumps(REG)}\n\nWith every parent registered, close registration again"
+    assert acme.parse(printed).fulldomain == FULL
+    assert acme.parse(json.dumps({**REG, "fulldomain": "other.auth.example.org"})).fulldomain == "other.auth.example.org"
+    assert json.loads(acme.secret(acme.parse(json.dumps(REG)))) == REG
+    with pytest.raises(Refused, match="password is missing or malformed"):
+        acme.parse(json.dumps({**REG, "password": "short"}))
+    with pytest.raises(Refused, match="paste the JSON line"):
+        acme.parse("_acme-challenge.s.example.net. CNAME x.auth.example.org.")
+
+
+def test_the_manager_registers_with_its_token_and_says_why_not(monkeypatch):
+    asked = []
+
+    def post(url, headers, timeout):
+        asked.append((url, headers))
+        if headers["Authorization"] != "Bearer tok":
+            return httpx.Response(403, request=httpx.Request("POST", url))
+        return httpx.Response(201, json={**REG, "fulldomain": FULL, "allowfrom": []}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", post)
+    r = acme.register(FACTS, "tok")
+    assert (r.fulldomain, r.server_url, asked[0][0]) == (FULL, "https://auth.example.org", "https://auth.example.org/register")
+    with pytest.raises(Refused, match="refused the manager's token"):
+        acme.register(FACTS, "wrong")
+
+
+def test_a_cname_is_ok_only_pointing_at_its_registration(monkeypatch):
+    def resolve(name, kind, lifetime):
+        assert (name, kind) == ("_acme-challenge.s.example.net", "CNAME")
+        return [SimpleNamespace(target=f"{FULL.upper()}.")]
+
+    monkeypatch.setattr(dns.resolver, "resolve", resolve)
+    assert acme.challenge("s.example.net", FULL) == "ok"
+    assert acme.challenge("s.example.net", "other.auth.example.org") == f"points at {FULL}"
+    monkeypatch.setattr(dns.resolver, "resolve", lambda *a, **k: (_ for _ in ()).throw(dns.resolver.NXDOMAIN()))
+    assert acme.challenge("s.example.net", FULL) == "missing"
+
+
+def test_machines_under_a_parent_get_its_registration_once_its_cname_pointed_at_it():
+    from test_apply import SUB
+    from test_observe import facts as facts_of
+
+    c = Copy(roster=loads(SUB + '\n[[utility]]\nname = "ns"\n'))
+    net = Aggregate(live=c, draft=c)
+    f = {**facts_of(net), "ns": FACTS}
+    f["a1"] = {**f["a1"], "domain": "x7.s.example.net", "cert_issuer": "acme-dns"}
+    docs, waiting, _ = apply.documents(c, f, Observed())
+    assert "acme_dns" not in docs["a1"]["secrets"]
+    assert "a1: gets acme_dns once the manager holds a registration for s.example.net: acme-dns's page" in waiting
+    r = acme.parse(json.dumps(REG))
+    docs, waiting, _ = apply.documents(c, f, Observed(), registrations={"s.example.net": r})
+    assert f"a1: gets acme_dns once _acme-challenge.s.example.net points at {FULL}" in waiting
+    docs, waiting, _ = apply.documents(c, f, Observed(), registrations={
+        "s.example.net": r.model_copy(update={"verified_at": 100})})
+    assert json.loads(docs["a1"]["secrets"]["acme_dns"]) == REG and not [w for w in waiting if "acme_dns" in w]
+
+    # The check says what is left: a CNAME to add, then one that pointed and no longer does.
+    net.observed = Observed(facts={n: Kept(id="i", at=1, facts=v) for n, v in f.items()},
+                            cnames={"s.example.net": "missing"})
+    net.settings = net.settings.model_copy(update={"registrations": {"s.example.net": r}})
+    check = next(x for x in checks.machines(net) if x.key == "acme-dns-parents")
+    assert (check.state, check.machines) == ("warning", ["a1"])
+    assert check.said == f"to add: _acme-challenge.s.example.net missing, not {FULL}"
+    net.settings = net.settings.model_copy(update={"registrations": {
+        "s.example.net": r.model_copy(update={"verified_at": 100})}})
+    assert next(x for x in checks.machines(net) if x.key == "acme-dns-parents").state == "fail"
+
+
+def test_a_machine_taken_over_again_brings_its_parents_registration_where_the_manager_has_none():
+    from dotdash_manager.app import tickets
+
+    net = Aggregate()
+    net.observed = Observed(facts={"a1": Kept(id="i", at=1, facts={"domain": "x7.s.example.net",
+                                                                     "cert_issuer": "acme-dns"})})
+    said = tickets.adopt(net, "a1", "server", json.dumps(REG))
+    assert net.settings.registrations["s.example.net"].fulldomain == FULL and "s.example.net's registration" in said[0]
+    # One held stays.
+    assert tickets.adopt(net, "a1", "server", json.dumps({**REG, "password": "q" * 40})) == []
+    assert net.settings.registrations["s.example.net"].password == "p" * 40
+
+
+def test_a_name_being_installed_shows_its_addresses_and_its_parents_cname(monkeypatch):
+    def resolve(name, kind, lifetime):
+        if name == "x7.s.example.net" and kind == "A":
+            return [SimpleNamespace(to_text=lambda: "203.0.113.7")]
+        if name == "_acme-challenge.s.example.net":
+            return [SimpleNamespace(target=f"{FULL}.")]
+        raise dns.resolver.NoAnswer() if name == "x7.s.example.net" else dns.resolver.NXDOMAIN()
+
+    monkeypatch.setattr(dns.resolver, "resolve", resolve)
+    assert acme.addresses("x7.s.example.net") == (["203.0.113.7"], None)
+    assert acme.addresses("new.s.example.net") == ([], "no such name")
+    assert acme.parent("x7.s.example.net") == "s.example.net" and acme.parent("example.net") is None
