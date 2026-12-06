@@ -324,7 +324,7 @@ class Observer:
             out, off, stands, split, hidden, more, events = judge(net, o, facts, now)
             # As apply.documents renders the preview: a failing server leads no group here either.
             docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
-                                     health.failing(live, o.health, o.rows), hidden=hidden,
+                                     health.failing(live, o.health, o.rows, net.settings.update_minutes * 60), hidden=hidden,
                                      named=apply.takes_name(live, o.rows),
                                      cdn_named=apply.takes_cdn_names(live, o.rows),
                                      relay_cdns=apply.takes_relay_cdns(live, o.rows),

@@ -215,7 +215,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
     if kind in ("canary", "client"):
-        docs, waiting, _ = apply.documents(net.draft, apply.facts(net), net.observed)
+        docs, waiting, _ = apply.documents(net.draft, apply.facts(net), net.observed,
+                                              net.settings.update_minutes * 60)
         if (doc := docs.get(name)) is None:
             raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
         if said := unready(net.observed, net.draft.roster, docs, doc):

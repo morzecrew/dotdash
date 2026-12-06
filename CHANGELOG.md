@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A server mid-update keeps its place in its group's order, so auto-apply sends its relays no document as it goes and none as it comes back. Past **Updating for at most**, or after a failed update, it goes last as before.
+
 - A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads **Updating**, **Applying** or **Restarting** in blue everywhere, as its Release tile shows the update, not **Down**. It needs nothing of you and alerts nothing until its next row.
 
 - A relay's leg to a server that is itself down or updating reads **waits for** that server, muted, on both their pages and the topology. Otherwise it reads **no answer** or **refused**, never the relay down.

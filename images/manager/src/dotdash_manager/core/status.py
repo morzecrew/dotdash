@@ -2,9 +2,9 @@
 of it, as the machines read model shows it (app.views). Pure, and says no
 secret."""
 
-from datetime import datetime
-
-from .health import BURN_AFTER
+# busy and its ceilings live with health.alive, which reads rows as they do;
+# status.busy and status.RUNNING are how views and alerts read them.
+from .health import BURN_AFTER, RECREATE, RUNNING, SETTLED, busy, epoch  # noqa: F401
 
 # A machine whose fleet row a newer morzer wrote: the manager's refuses the
 # row whole, and won't publish to it or read its facts.
@@ -32,37 +32,6 @@ def document(published: int, sync: dict | None, newer: str | None = None) -> tup
     # current: morzer's word for "the newest document is the one applied already", as well as ok.
     fetch = f", last fetch {sync['fetch']}" if sync["fetch"] not in (None, "ok", "current") else ""
     return f"pending {published}{fetch}", "pending"
-
-
-# The operations that take a machine's services down and bring them back, as
-# morzer's journal types them: config is a document's or a setting's change.
-RECREATE = {"update", "config", "apply", "rollback", "restart", "start", "restore"}
-# A row written while one ran (its outcome running, at its start), or this
-# soon after one succeeded (at its end), counts its services mid-change: its
-# count short or missing is no verdict, and the next row settles it. Past
-# these, or after one that failed, its row says down as before. RUNNING is
-# the default of Settings.update_minutes, which sets it.
-RUNNING = 1800
-SETTLED = 300
-
-
-def epoch(at: str | None) -> int | None:
-    """An RFC 3339 time a row carries ("2026-11-26T09:58:00Z") as Unix time."""
-    try:
-        return int(datetime.fromisoformat(at).timestamp()) if at else None
-    except (TypeError, ValueError):
-        return None
-
-
-def busy(row: dict, ceiling: int = RUNNING) -> str | None:
-    """The operation in RECREATE its row was written during (within ceiling
-    seconds of its start), or just after (SETTLED): its kind, or None."""
-    op = row.get("operation") or {}
-    at, written = epoch(op.get("at")), epoch(row.get("published_at"))
-    within = {"running": ceiling, "succeeded": SETTLED}.get(op.get("outcome") or "")
-    if op.get("kind") in RECREATE and within and at is not None and written is not None and written - at <= within:
-        return op["kind"]
-    return None
 
 
 def health(row: dict | None, newer: str | None = None, ceiling: int = RUNNING) -> tuple[str, bool, str | None]:
