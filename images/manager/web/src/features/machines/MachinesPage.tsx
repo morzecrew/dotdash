@@ -103,6 +103,35 @@ const GROUPS: Column = {
     cell: ({machine: m}) => (m.groups.length ? <span className='k-dim'>{m.groups.join(', ')}</span> : muted),
 }
 
+/** What a server's or relay's site serves: a cover app by name, your own (its URL in a tooltip), or the bundled page. */
+const COVER: Column = {
+    id: 'cover',
+    label: c.cover,
+    left: true,
+    sort: ({machine: m}) => (m.site ? (m.site.serves === 'pages' ? '0' : (m.site.app ?? '~')) : '~~'),
+    cell: ({machine: m}) => {
+        const s = m.site
+        if (!s) return muted
+        if (s.serves === 'app') return s.app
+        if (s.serves === 'own')
+            return (
+                <Tip content={s.cover}>
+                    <span className='k-dim'>{c.ownApp}</span>
+                </Tip>
+            )
+        return (
+            <Tip content={c.bundledPageTip}>
+                <StatusText
+                    tone='warn'
+                    icon
+                >
+                    {c.bundledPage}
+                </StatusText>
+            </Tip>
+        )
+    },
+}
+
 const HEALTH: Column = {
     id: 'health',
     label: c.health,
@@ -299,11 +328,14 @@ function MachinesList({rows}: {rows: Row[]}) {
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
     const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
-    // Utilities carry no paths, so nothing reads them through.
+    // Servers and relays serve a site, so their cover shows; canaries and utilities serve none. Utilities carry no
+    // paths, so nothing reads them through.
+    const sites = kind === 'all' || kind === 'server' || kind === 'relay'
     const columns = [
         NAME,
         ...BY_KIND[kind],
         HEALTH,
+        ...(sites ? [COVER] : []),
         ...(kind === 'utility' ? [] : [through(kind)]),
         release(setUpdating),
         SEEN,

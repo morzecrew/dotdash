@@ -10,6 +10,7 @@ import re
 import time
 from collections.abc import Callable
 from typing import Annotated, Any, Literal, TypedDict, Union
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -158,6 +159,33 @@ class UpdateTicket(BaseModel):
     ref: str
 
 
+# The cover apps dotdash-utils publishes, by the alias each answers its host's
+# site at: http://<app>:<port> on the site's edge network.
+# ponytail: by alias until the apps publish their own url in facts (dotdash-utils' next minor).
+COVER_APPS = ("vaultwarden", "uptime-kuma", "beszel", "registry", "gotify")
+
+
+class SiteView(BaseModel):
+    """What a server's or relay's site serves past its own files, as its facts
+    say (0.31 and later): the bundled page, a dotdash-utils cover app, or an
+    app of the operator's own."""
+    cover: str
+    serves: Literal["pages", "app", "own"]
+    # The cover app, where it is one of dotdash-utils'.
+    app: str | None = None
+
+
+def site(f: dict) -> SiteView | None:
+    cover = f.get("cover")
+    if not isinstance(cover, str) or not cover:
+        return None
+    if cover == "pages":
+        return SiteView(cover=cover, serves="pages")
+    host = urlsplit(cover).hostname
+    return (SiteView(cover=cover, serves="app", app=host) if host in COVER_APPS
+            else SiteView(cover=cover, serves="own"))
+
+
 class AcmeDnsView(BaseModel):
     """acme-dns's, from its facts: its zone, the nameserver its NS record
     names, the address it answers on, its API, whether it holds the
@@ -273,6 +301,8 @@ class MachineView(BaseModel):
     # The last round's warnings naming it: burnt, a path blocked, the hello
     # split, its certificate, devices at several addresses on it.
     warnings: list[str] = []
+    # A server's or relay's: what its site serves.
+    site: SiteView | None = None
     # A utility's: the bundle it runs, by its image's name (acme-dns).
     product: str | None = None
     # A utility's: acme-dns, as its facts say and the manager found it.
@@ -415,6 +445,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m),
+            site=site(f) if isinstance(m, (Server, Relay)) and kept else None,
             product=IMAGES[m.kind].rsplit("/", 1)[-1] if isinstance(m, Utility) else None,
             acme_dns=acme_dns(f, o.probes.get(m.name)) if isinstance(m, Utility) and kept else None))
     return out

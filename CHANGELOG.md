@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Machines has a **Cover** column for servers and relays, and a machine's page a **Cover** card: a dotdash-utils cover app by name, your own app, or the bundled page, in amber. Servers and relays report their `cover` in their facts for it.
+
 - The manager keeps each acme-dns parent's registration, made through acme-dns, pasted or read on Take over, and sends it as `acme_dns` to the servers and relays under it once the parent's CNAME points at it. Servers and relays publish their `cert_issuer` for it.
 
 - The manager follows acme-dns (dotdash-utils 0.4.0 and later) as a machine: take it over or add it on Machines with the kind **Acme DNS**, listed under Utilities. It gets its updates, release and register token from the manager, which asks its API and zone each round, so one that stops answering alerts at once.
