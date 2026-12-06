@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-06
+
 ### Added
 
 - Checks warn about a machine that keeps every attestation (`retention.attestations` unset), which piles them up on the bucket for good. Only a machine whose morzer reports it in its row is judged.

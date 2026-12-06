@@ -1,31 +1,22 @@
-# dotdash-manager 0.28.0
+# dotdash-manager 0.29.0
 
-**Update the manager first, before any machine:** its image carries morzer 0.22.0, and a machine that ran morzer 0.22 publishes fleet rows a manager on morzer 0.21 can't read and won't publish to. A machine already on morzer 0.22 comes back once this one runs. Then update the servers, for CDN names in their devices' links and their own CDNs checked, then the relays, for a rename reaching their links and their SNI names and door's edge addresses set from their CDNs. The bundle needs morzer 0.20.0 or later on its own machine, as 0.27 did.
+**Update the manager first, then the relays, servers and canaries:** a relay of 0.29 needs a domain of its own, and this manager's install ticket asks for one, sets a relay's door names and `cdn_only`, and says of a relay of 0.28 still on a borrowed site that it needs a domain and the update. It reads the new figures servers, relays and canaries of 0.29 report, and works out or assumes the ones older machines don't. The bundle needs morzer 0.20.0 or later on its own machine, as 0.28 did.
 
-**Going back is a restore of the pre-update backup, never `morzer rollback`:** 0.28.0 keeps what 0.27 can't read, such as its CDNs and the slow lines per canary.
+**Going back to 0.28 is `morzer rollback`:** 0.29.0 keeps nothing 0.28 can't read. It updates from 0.28.0 or later: an older manager goes to 0.28 first.
 
-**Before you publish to a server of 0.28,** rename any CDN whose name says too much. The first start makes a CDN of every host a relay reports and of each server's CDN hosts, keeping any name you gave one, and servers of 0.28 put a CDN's name in its devices' link titles, which every device's app shows.
-
-CDNs, as the manager's own:
-
-- **Each in front of a relay or a server,** with a kind, HTTPS or a door, its hosts and an optional name, shown wherever its host was. Pause one, move it, or put it whole in a pool. A host new to its relay stays off devices' links until a canary reads it through.
-- **A CDNs page,** under Network, failing first, with the hosts relays report that no CDN holds. **Add a CDN** ends on its checklist, commands ready to copy. A CDN's page has its hosts, readings and history, and a Setup card that ticks itself. **Topology** draws them under **Show** › **CDNs**.
-- **Servers of 0.28** title the links through a named CDN by its name, and their canaries check the server's own CDNs.
-- **Relays of 0.28** take their SNI names from their HTTPS CDNs' hosts and their door's edge addresses from a door CDN's **Edge addresses**, at Publish. A host such a relay reports that no CDN holds leaves its SNI names at the next Publish: Checks warns of it, and **Make it a CDN** keeps it.
-- **A CDN reads failing below 80 % through,** in Settings › General, not below 100 %.
-
-And:
-
-- **A rename reaches a relay's links** only on a relay of 0.28 or later. An older one, one cut off since 0.26 included, gets its document again under its old name, and Apply says to update it.
-- **Slow lines per canary and target,** in the canary's Settings; Slow path above covers the rest. The Overview's latency tile counts the paths over their own line.
-- **Update to …** names the release in the machine's document where it can take one, so Publish installs it within a sync with no command to run.
-- **A machine on a newer morzer** says so on its page, in Machines and in Publish, and to update the manager, rather than reading as having no row or as refusing its document.
-- **Steadier pages:** a request that never comes back fails after 30 s for a page and 10 minutes for an action, and the UI keeps working when the browser says it is offline.
-- **Pages use the whole width,** one dialog shows at a time, and canaries and server groups are picked from dropdowns. A canary's page has no Paths tab: its Overview's table has every path.
+- **Where the time goes** splits a canary's round trip on a path into the way to the entry, the relay's leg and the upstream line, and its new connection into setup and the site's round trips, and says what stands out. It opens from any latency in a paths matrix and from **Break down** on a canary's Topology panel.
+- **Latency is one round trip:** a canary of 0.29 reports the round trip on a kept connection, about a third of what it read before, so its charts drop from the update. The fresh fetch shows in each latency's tip.
+- **A removed CDN host goes for good:** on relays of 0.29 the manager sets `http_origin_host` from their door CDNs and `cdn_only` from their settings, so a host taken out of a door CDN leaves the relay's line, its servers' links and its canaries' checks at once, rather than staying as an unnamed `cdn n`.
+- **Relays need a domain:** a relay's install ticket asks for it alone, and a relay of 0.28 on a borrowed site is still followed, its warnings saying what it needs.
+- **Machines** has a Through · 24 h column; **Add a server like …** and **Add a relay like …** copy one; **Read facts now** reads every machine's facts at once.
+- **Pages:** the CDNs page has the Machines page's toolbar, and a CDN's page is laid out as a machine's. A server's Paths have a row per canary, device traffic is drawn as bars, a relay's legs are named by their server group, and Overview says **Up to date** when every machine runs the newest release.
+- **Edits:** a relay's Links settings tick the paths devices get, a machine is renamed from its Settings, adding an update to the draft stays where you were, and write-only secrets are a row with Change… or Set….
+- **Checks** warn of a machine that keeps every attestation, once its morzer reports it in its row.
+- **Fixed:** a group's paths through count a server's only while its devices reach it; a machine whose row didn't read in a round keeps the last one, rather than Apply showing its documents drop their release; a chart's Latency choice stays, disabled, under Through; Topology counts a group's devices from the roster.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.28.0
+sudo morzer update --to 0.29.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).

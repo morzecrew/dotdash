@@ -42,10 +42,12 @@ compatibility:
   # the activity timeline, when a machine was renamed), and 0.28.0 fields
   # 0.27 refuses (its CDNs, a relay's cdn_only, the slow lines per canary
   # target, the CDN lines). Going back past any of them is a restore of the
-  # pre-update backup, never morzer rollback. True again once a release
-  # keeps nothing 0.28 can't read, with upgrade_from ">=0.28.0-0".
-  rollback_safe: false
-  upgrade_from: ">=0.0.0-0"
+  # pre-update backup, never morzer rollback. 0.29.0 keeps nothing 0.28
+  # can't read, so going back to 0.28 is a rollback again; from before 0.28
+  # it is not, which upgrade_from keeps out of reach: such a manager goes to
+  # 0.28 first.
+  rollback_safe: true
+  upgrade_from: ">=0.28.0-0"
   # Its data is its sealed files and their backups, in the data volume.
   database: none
 
