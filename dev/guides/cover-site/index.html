@@ -983,6 +983,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="In the manager">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#follow-a-cover-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Follow a cover app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2204,6 +2221,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="In the manager">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#follow-a-cover-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Follow a cover app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2380,8 +2414,34 @@ Machines page has a <strong>Cover</strong> column for them, and a machine's page
 <li><strong>Bundled page</strong>, in amber: the same page as every dotdash site with no
   app.</li>
 </ul>
-<p>The manager reads what the site serves. It doesn't follow an app installed by
-hand.</p>
+<h3 id="follow-a-cover-app">Follow a cover app<a class="headerlink" href="#follow-a-cover-app" title="Permanent link">&para;</a></h3>
+<p>A dotdash-utils cover app you installed by hand can follow the manager, as its
+host does:</p>
+<ol>
+<li>Open the server's or relay's page. Its <strong>Cover</strong> card names the app as
+   <strong>not followed</strong>.</li>
+<li>Select <strong>Take over</strong> and the app's name, and run the command it gives on the
+   machine.</li>
+<li>Publish. The app's first document names its release alone: nothing else
+   changes on it.</li>
+</ol>
+<p>The app then sits on its host's <strong>Cover</strong> card with its health and release.
+Select it to open its page, with its document, its release and its actions.
+It stays out of the Machines list.</p>
+<ul>
+<li><strong>Updates:</strong> the app takes dotdash-utils' releases on its own channel, at
+  06:30 UTC, after the canaries. <strong>Cover apps</strong> under Settings, <strong>Updates</strong>,
+  sets nightly or stay for all of them, and <strong>Edit</strong> on its page sets its own.
+  A release that needs you waits, staged, for <strong>Update to</strong> on its page.</li>
+<li><strong>Its folder and credential:</strong> it uses its host's, under the host's folder
+  on the bucket.</li>
+<li><strong>Alerts:</strong> a down app alerts as <code>cover app vaultwarden on r1: services
+  down: its site answers visitors with 502</code>.</li>
+<li><strong>Released or removed with its host:</strong> releasing the host releases its
+  apps in the same command. Removing the host removes them from the draft.</li>
+</ul>
+<p>The manager doesn't install a cover app yet: install it by hand first, as
+above.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Visitors get a 502 and <code>doctor</code> fails the cover-site check: the app doesn't
