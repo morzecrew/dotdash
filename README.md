@@ -1,5 +1,7 @@
 <p align="center">
-  <em>Ways out of a restricted network, through servers of your own</em>
+  <a href="https://morzecrew.github.io/dotdash/">
+    <img src=".github/assets/dotdash-banner.png" alt="dotdash: ways out of a restricted network, through servers of your own">
+  </a>
 </p>
 
 <div align="center">
