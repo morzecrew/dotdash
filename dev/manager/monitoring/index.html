@@ -3290,13 +3290,15 @@ machine. A rename carries a canary's lines along.</p>
 <p>Select a latency in a paths table, or <strong>Break down</strong> on a canary's row on
 Topology, to see where one canary's round trip on one path goes: the way to
 the entry, the relay's leg to the server that carried it and that server's
-upstream line, each with its last 24 hours. The relay's leg and the line are
-the figures those machines report; the way to the entry is what the round
-trip leaves, marked "about", unless the canary times it itself. The new
-connection splits into the tunnel's setup and the site's two round trips,
-beside the canary's own direct fetch. Under it, a line or two on what stands
-out. A figure that is missing, or from a release before 0.29, is never
-guessed: the bar stays whole and says why. A relay that doesn't report which
+upstream line, each with its last 24 hours. The line is the figure its server
+reports and the way to the entry the canary's own connect to it; the relay's
+leg is what those leave of the round trip, marked "about". The relay's own
+figure on its line in Topology is a fetch on a new connection, several round
+trips, so it plays no part. The new connection splits into the tunnel's setup
+and the site's two round trips, beside the canary's own direct fetch. Under
+it, a line or two on what stands out. A figure that is missing, or from a
+release before 0.29, is never guessed, nor are parts read minutes apart that
+add up to more than the round trip: the bar stays whole and says why. A relay that doesn't report which
 server it picks is taken to use its fastest live leg, and a server's line by
 failover, its default; the tips say "assumed" where they do.</p>
 <h2 id="exits">Exits<a class="headerlink" href="#exits" title="Permanent link">&para;</a></h2>
