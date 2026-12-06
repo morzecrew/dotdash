@@ -2482,7 +2482,8 @@ the exit is listed as a proxy, a VPN or hosting.</p>
 <a href="../../guides/upstreams/#order-and-modes">upstreams lines</a> as up or down. A dead
 backup line shows before the first one fails.</p>
 <h2 id="certificates">Certificates<a class="headerlink" href="#certificates" title="Permanent link">&para;</a></h2>
-<p>The manager warns when a site's certificate has under 14 days left. That
+<p>The manager warns when a site's certificate, or acme-dns's own, has under 14
+days left. That
 means renewal is failing. Once it expires, XHTTP on the site, Hysteria2 and
 CDN links stop, and canaries take those paths off. REALITY keeps working.</p>
 <h2 id="telegram-alerts">Telegram alerts<a class="headerlink" href="#telegram-alerts" title="Permanent link">&para;</a></h2>
@@ -2494,6 +2495,7 @@ with one message listing what changed:</p>
   mid-update;</li>
 <li>documents refused, and once none are;</li>
 <li>canaries offline or reaching none of their targets, and back;</li>
+<li>acme-dns's API or zone not answering the manager, and back;</li>
 <li>certificates under 14 days, expired or renewed.</li>
 </ul>
 <p>Each change is sent once. An item waits 30 minutes before its next alert.

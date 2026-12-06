@@ -971,6 +971,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="An acme-dns server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#following-it-from-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Following it from the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2126,6 +2143,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="An acme-dns server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#following-it-from-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Following it from the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2277,6 +2311,24 @@ the machine, the DNS records, the install and registration.</p>
 <li>Put its zone under a domain apart from the servers' and the relays', such as
   <code>auth.example.org</code>.</li>
 </ul>
+<h3 id="following-it-from-the-manager">Following it from the manager<a class="headerlink" href="#following-it-from-the-manager" title="Permanent link">&para;</a></h3>
+<p>The manager can follow acme-dns from dotdash-utils 0.4.0 on, as it follows a
+server. It then shows it on Machines, offers its updates, and asks it every
+round, the way Let's Encrypt and your machines' Caddy do:</p>
+<ul>
+<li>its API's <code>/health</code> over HTTPS, and the days its certificate has left;</li>
+<li>its zone's SOA over UDP at its address. Behind the manager's proxy this is
+  skipped, as UDP doesn't go through one.</li>
+</ul>
+<p>A failure fails the <strong>acme-dns answers</strong> check and sends an alert. The
+certificates keep about 30 days of slack, so fix it then, not when they
+expire.</p>
+<p>To follow one installed already, <strong>Take over</strong> on Machines, with the kind
+<strong>Utility: acme-dns</strong>. For a new one, <strong>Add machine</strong> with that kind, then
+<strong>Install</strong> with its zone, address and nameserver. Machines lists it under
+<strong>Utilities</strong>.</p>
+<p>Its first document brings <code>register_token</code>, which the manager registers
+parents with. A network has one acme-dns.</p>
 <h2 id="limits-and-troubleshooting">Limits and troubleshooting<a class="headerlink" href="#limits-and-troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A two-label domain, such as <code>example.net</code>, has no parent. Caddy takes a
