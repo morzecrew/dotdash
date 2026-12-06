@@ -985,6 +985,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#parents-from-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Parents from the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2157,6 +2168,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#parents-from-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Parents from the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2329,6 +2351,31 @@ expire.</p>
 <strong>Utilities</strong>.</p>
 <p>Its first document brings <code>register_token</code>, which the manager registers
 parents with. A network has one acme-dns.</p>
+<h3 id="parents-from-the-manager">Parents from the manager<a class="headerlink" href="#parents-from-the-manager" title="Permanent link">&para;</a></h3>
+<p>With acme-dns followed, the manager also keeps each parent's registration and
+sends it to every server and relay under the parent as <code>acme_dns</code>. It works for
+servers and relays of dotdash 0.31 or later, under <code>cert_issuer=acme-dns</code>.</p>
+<p>acme-dns's page lists each parent with its machines. For a parent with no
+registration:</p>
+<ol>
+<li>Press <strong>Register</strong>. The manager registers through acme-dns with its token,
+   so <code>registration</code> stays off. To keep a registration the machines hold
+   already, use <strong>Paste…</strong> with the line <code>register</code> printed, or with a
+   machine's own <code>acme_dns</code>.</li>
+<li>Add the CNAME the dialog shows at your DNS host.</li>
+</ol>
+<p>The manager resolves each parent's CNAME every round. The parent's machines
+get the registration in their next document once its CNAME points at it.
+Until then a machine keeps the <code>acme_dns</code> it has. The manager holds no DNS
+host's credential, so the records stay yours to add.</p>
+<p><strong>Take over again</strong> on a machine set up by hand brings its <code>acme_dns</code> in as
+its parent's registration, when the manager has none for that parent.</p>
+<p>Install shows what a machine's domain resolves to once you leave the field. If
+the manager holds a registration for the domain's parent, it also shows
+whether the parent's CNAME points at it.</p>
+<p>A CNAME that pointed at its registration and no longer does fails the
+<strong>Each acme-dns parent's CNAME points at its registration</strong> check, as
+renewals fail with it.</p>
 <h2 id="limits-and-troubleshooting">Limits and troubleshooting<a class="headerlink" href="#limits-and-troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A two-label domain, such as <code>example.net</code>, has no parent. Caddy takes a
