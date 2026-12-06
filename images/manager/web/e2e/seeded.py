@@ -150,6 +150,9 @@ if cdns:
     app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
 if latency:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
+if utility:
+    # acme-dns on dotdash-utils' release, the rest on dotdash's.
+    app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.4.0" if n == "ns" else "0.30.0"} for n in read}
 if updating:
     rows = {n: {**row(), "version": "0.29.0", "published_at": ago(60)} for n in read}
     rows["a1"] |= {"services": None, "running": None, "problem": "cannot count its services",
@@ -176,8 +179,9 @@ if rollout:
         return rows
 
     fake.rows = rollout_rows
-# Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
-app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.29.0" if rollout else "0.27.0",
+# Each channel's newest, as the registry would answer: nothing leaves for ghcr.io. acme-dns's are dotdash-utils'.
+app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.4.0" if "acme-dns" in repo else
+                                                         "0.29.0" if rollout else "0.27.0",
                                                          released_at=1796292000, rollback_safe=True, unattended=True)
 print(f"Set up with this one-time code: {vault.code}", file=sys.stderr, flush=True)
 uvicorn.run(app, host=HOST, port=port)
