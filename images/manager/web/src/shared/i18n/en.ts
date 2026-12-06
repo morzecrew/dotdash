@@ -1735,7 +1735,7 @@ export const en = {
                 type: 'Type',
                 target: 'Target',
                 cnameDescription:
-                    'Add this record at the parent’s DNS host. The manager resolves it each round, and its machines get the registration once it points there.',
+                    'Add this record at the parent’s DNS host. Where its form adds your domain to the name itself, give the name without it. The manager resolves it each round, and its machines get the registration once it points there.',
                 found: (cname: string) => `Last round it was ${cname}.`,
                 pasteTitle: (parent: string) => `${parent}’s registration`,
                 pasteDescription:
