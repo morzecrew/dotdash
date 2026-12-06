@@ -31,6 +31,7 @@ RELEASED = "dotdash-released"
 UPDATED = "dotdash-updated"
 # A cover app installed, once its host's site serves it (script's cover).
 SERVES = "dotdash-serves"
+UNINSTALLED = "dotdash-uninstalled"
 # When each kind's update timer installs what its channel staged (morzer's
 # update.schedule, an OnCalendar expression, each machine a fixed offset of up
 # to 30 minutes past it): servers first, then the relays that reach them, then
@@ -328,6 +329,25 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         *_tail(name, mz),
     ]
     return "\n".join(lines) + "\n"
+
+
+def uninstall(name: str, product: str, host: str, url: str, installation: str) -> str:
+    """The uninstall script: a cover app off its host with all it holds there
+    (--purge: its volumes, keys and local backups, all its own; those on the
+    bucket stay). Where its host's site serves it, the site goes back to the
+    bundled page first, as dotdash would refuse nothing less once the app is
+    gone. host, the host's product."""
+    mz, site = f"morzer --product {product}", f"morzer --product {host}"
+    return "\n".join([
+        HEAD[0],
+        f"# dotdash-manager uninstall {name}: {product}, off this machine with what it holds here. As root.",
+        *HEAD[1:],
+        f'if [ "$({site} config get cover 2>/dev/null || true)" = {shlex.quote(url)} ]; then',
+        f"  {site} config set cover=pages",
+        "fi",
+        f"{mz} installation remove --force --confirm {shlex.quote(installation)} --purge",
+        f"printf '{UNINSTALLED} %s\\n' {shlex.quote(name)} >&3",
+    ]) + "\n"
 
 
 def update(name: str, kind: str, version: str) -> str:

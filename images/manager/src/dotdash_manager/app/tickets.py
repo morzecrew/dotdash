@@ -218,6 +218,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         return join.release(name, bundle, apps)
     if action == "update":
         return join.update(name, bundle, fields["version"])
+    if action == "uninstall":
+        return join.uninstall(name, bundle, PRODUCTS[host.kind], cover.URLS[bundle], m.id)
     if kind == "app":
         return _app_install(net, name, host, bundle, a, recovery, creds, mirror, hint, tunnel, resolver)
     doc = None
@@ -302,6 +304,13 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
             draft.release(net, a.name)
         return [f"{name}: released. It keeps what it applied, and from the next Publish on the manager reads and "
                 "publishes nothing for it", *(f"- {a.product} on it too" for a in apps)]
+    if t.action == "uninstall":
+        if f"{join.UNINSTALLED} {name}" not in output.splitlines():
+            raise Refused(f"{name}'s uninstall stopped before its last line: morzer said why above. Fix that, and run "
+                          "it again with a new ticket")
+        draft.remove_machine(net, name)
+        return [(f"{t.fields['product']} on {t.fields['host']}: uninstalled. From the next Publish on the manager "
+                 "reads and publishes nothing for it")]
     joined = join.joined(output, name)
     if t.action == "install" and t.kind == "app":
         host, product = t.fields["host"], t.fields["product"]

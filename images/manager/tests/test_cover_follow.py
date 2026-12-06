@@ -10,7 +10,7 @@ from test_api import started
 from test_tickets import curl, ready, urls
 
 from dotdash_manager import Refused
-from dotdash_manager.app import apply, draft
+from dotdash_manager.app import apply, checks, draft
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed
 from dotdash_manager.core import alerts, cover, join, takeover
 from dotdash_manager.core.render import render
@@ -163,3 +163,45 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
         assert (m := net.draft.roster.find("a1-vaultwarden")).joined and m.folder == "a1"
         r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "vaultwarden"})
         assert r.status_code == 409 and "runs vaultwarden already" in r.json()["detail"]
+
+
+def test_uninstalled_it_leaves_its_host_and_the_draft_its_site_back_on_the_bundled_page(tmp_path):
+    script = join.uninstall("a1-gotify", "gotify", "dotdash", "http://gotify:8080", "inst_G")
+    assert ('if [ "$(morzer --product dotdash config get cover 2>/dev/null || true)" = http://gotify:8080 ]; then\n'
+            "  morzer --product dotdash config set cover=pages\nfi\n") in script, "the bundled page first, if it served it"
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"}})
+        net = c.app.state.vault.network
+        draft.join(net, "a1", "server", ("inst_A", "RWa"), None)
+        draft.take_over(net, "a1-gotify", "app", {}, ("inst_G", "RWg"), None, None, None, ("a1", "gotify"))
+        r = c.post("/api/machines/a1/tickets", json={"action": "uninstall"})
+        assert r.headers["x-error-code"] == "manager.invalid", "only a cover app is uninstalled from here"
+        ticket = c.post("/api/machines/a1-gotify/tickets", json={"action": "uninstall"}).json()
+        assert "| ssh root@a1 sh |" in ticket["command"]
+        assert ticket["warnings"] == ["It takes gotify off a1 with its data there: its backups on the bucket stay"]
+        script_url, result_url = urls(ticket)
+        assert "morzer --product gotify installation remove --force --confirm inst_G --purge" in bare.get(script_url).text
+        assert bare.post(result_url, content="").status_code >= 400, "stopped before its last line"
+        ticket = c.post("/api/machines/a1-gotify/tickets", json={"action": "uninstall"}).json()
+        bare.get(urls(ticket)[0])
+        r = bare.post(urls(ticket)[1], content="dotdash-uninstalled a1-gotify\n")
+        assert r.text.startswith("gotify on a1: uninstalled.")
+        assert net.draft.roster.find("a1-gotify") is None
+
+
+def test_checks_say_a_site_on_the_bundled_page_and_one_app_on_most_sites():
+    net = Aggregate()
+    net.live = Copy(roster=loads('[[group]]\nname = "a"\n\n[[server]]\nname = "a1"\nid = "inst_A"\nkey = "RWa"\n' + "".join(
+        f'\n[[relay]]\nname = "{r}"\nid = "inst_{r}"\nkey = "RW{r}"\n' for r in ("r1", "r2"))))
+    cover_of = {"a1": "pages", "r1": "http://vaultwarden:8080", "r2": "http://vaultwarden:8080"}
+    net.observed = Observed(facts={n: Kept(id=f"inst_{n}", at=1, facts={"cover": v}) for n, v in cover_of.items()})
+    apps, variety = checks.covers(net)
+    assert (apps.state, apps.machines) == ("warning", ["a1"])
+    assert (variety.state, variety.said, variety.machines) == ("warning", "vaultwarden serves 2 of 3 sites", ["r1", "r2"])
+    net.observed.facts["r2"].facts["cover"] = "http://beszel:8090"
+    assert [c.state for c in checks.covers(net)] == ["warning", "pass"]
+    net.observed.facts = {}
+    assert checks.covers(net) == [], "no site says what it serves: before 0.31"

@@ -1,6 +1,18 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {AppWindow, Check, ChevronRight, Cloud, Download, ExternalLink, Globe, Info, Plus} from 'lucide-react'
+import {
+    AppWindow,
+    ArrowLeftRight,
+    Check,
+    ChevronRight,
+    Cloud,
+    Download,
+    ExternalLink,
+    Globe,
+    Info,
+    Plus,
+    Trash2,
+} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -13,6 +25,7 @@ import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {Card, CardHeader, Row, RowList, RowLink} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
+import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {LatencyCell} from '@/shared/ui/LatencyCell'
@@ -461,17 +474,36 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const apps = appsOf(all, m.name)
     const {make, issued, close} = useTickets()
     const [adding, setAdding] = useState(false)
+    const [dropping, setDropping] = useState<Machine | null>(null)
     if (!s && apps.length === 0) return null
     const serving = s?.serves === 'app' ? apps.find((a) => a.product === s.app) : undefined
     // The product's alias, which the service named only where it is one of dotdash-utils' (views.site).
     const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
     // Only in place of the bundled page: an app of the operator's own is never replaced from here.
     const addable = m.joined && s?.serves === 'pages' && apps.length === 0
+    // A swap's old app, once the site serves the new one; else the one it serves, alone.
+    const left = apps.find((a) => a !== serving && a.joined)
+    const swappable = m.joined && serving?.joined && apps.length === 1 ? serving : undefined
     const ticket = (action: 'takeover' | 'install', product: Product) =>
         make.mutate(
             {name: m.name, body: {action, product}, label: en.machine.appOn(product, m.name)},
             {onError: notifyError, onSuccess: () => setAdding(false)},
         )
+    const uninstall = (app: Machine) =>
+        make.mutate(
+            {name: app.name, body: {action: 'uninstall'}, label: en.machine.appOn(kindLabel(app), m.name)},
+            {onError: notifyError, onSuccess: () => setDropping(null)},
+        )
+    const uninstallButton = (app: Machine, ghost?: boolean) => (
+        <Button
+            size='sm'
+            variant={ghost ? 'ghost' : undefined}
+            onClick={() => setDropping(app)}
+        >
+            <Trash2 className='k-icon' />
+            {c.uninstall(kindLabel(app))}…
+        </Button>
+    )
     return (
         <Card
             title={c.title}
@@ -486,15 +518,28 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
                         <Download className='k-icon' />
                         {c.takeOver(free)}…
                     </Button>
+                ) : left ? (
+                    uninstallButton(left)
+                ) : addable ? (
+                    <Button
+                        size='sm'
+                        onClick={() => setAdding(true)}
+                    >
+                        <Plus className='k-icon' />
+                        {c.add}…
+                    </Button>
                 ) : (
-                    addable && (
-                        <Button
-                            size='sm'
-                            onClick={() => setAdding(true)}
-                        >
-                            <Plus className='k-icon' />
-                            {c.add}…
-                        </Button>
+                    swappable && (
+                        <>
+                            {uninstallButton(swappable, true)}
+                            <Button
+                                size='sm'
+                                onClick={() => setAdding(true)}
+                            >
+                                <ArrowLeftRight className='k-icon' />
+                                {c.swap(kindLabel(swappable))}…
+                            </Button>
+                        </>
                     )
                 )
             }
@@ -541,6 +586,7 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
             {adding && (
                 <AddCover
                     host={m.name}
+                    swap={swappable && kindLabel(swappable)}
                     all={all}
                     open
                     onOpenChange={setAdding}
@@ -548,6 +594,16 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
                     pending={make.isPending}
                 />
             )}
+            <ConfirmDialog
+                open={!!dropping}
+                onOpenChange={(o) => !o && setDropping(null)}
+                title={dropping ? c.uninstallTitle(kindLabel(dropping), m.name) : ''}
+                description={dropping ? c.uninstallLine(kindLabel(dropping), m.name, dropping === serving) : ''}
+                confirm={en.machine.makeTicket}
+                icon={Trash2}
+                danger
+                onConfirm={() => dropping && uninstall(dropping)}
+            />
             <TicketDialog
                 issued={issued}
                 onClose={close}

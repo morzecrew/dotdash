@@ -129,8 +129,10 @@ class TicketRequest(BaseModel):
     one its update timer doesn't install by itself. product, with
     takeover or install: the cover app of that product on the joined server
     or relay named, which joins as a machine of its own (roster.App);
-    installed, its host's site serves it (core.cover)."""
-    action: Literal["takeover", "install", "release", "update"]
+    installed, its host's site serves it (core.cover). uninstall: a joined
+    cover app, off its host with its data, its host's site back on the
+    bundled page where it served it."""
+    action: Literal["takeover", "install", "release", "update", "uninstall"]
     product: Literal[COVER_APPS] | None = None
     kind: Literal["server", "relay", "canary", "utility"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
@@ -204,8 +206,10 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
             raise exc.validation("A client machine is not taken over yet: it stays run by hand", code="manager.invalid")
     elif m is None:
         raise exc.not_found(f"No machine {name} in the draft: add it first", code="manager.no_machine")
-    elif body.action in ("release", "update") and not m.joined:
+    elif body.action in ("release", "update", "uninstall") and not m.joined:
         raise exc.conflict(f"{name} is not joined: there is nothing to {body.action}", code="manager.not_joined")
+    elif body.action == "uninstall" and not isinstance(m, App):
+        raise exc.validation(f"{name} is a {m.kind}: only a cover app is uninstalled from here", code="manager.invalid")
     elif body.action == "update" and not body.version:
         raise exc.validation(f"Give the release to update {name} to", code="manager.invalid")
     else:
@@ -221,7 +225,9 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
         script = tickets.script(net, name, kind, body.action, fields)
     except Refused as e:
         raise exc.conflict(str(e), code="manager.cannot_join") from None
-    warnings = [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
+    warnings = [f"It takes {m.product} off {host.name} with its data there: its backups on the bucket stay"] \
+        if body.action == "uninstall" else \
+        [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
         f"{host.name if host else name} has no credential of its own: the manager's goes into its script, and reaches "
         "every machine's "
         "objects in the bucket"]

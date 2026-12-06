@@ -15,7 +15,7 @@ writes nothing.
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Literal
 
 from pydantic import BaseModel
@@ -26,7 +26,7 @@ from ..core.roster import App, Machine
 from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
 from .apply import takes_relay_cdns, takes_relay_fronts
-from .views import epoch
+from .views import epoch, site
 
 State = Literal["pass", "warning", "fail", "unknown", "na"]
 Area = Literal["documents", "recovery", "machines", "manager"]
@@ -338,6 +338,34 @@ def machines(net: Aggregate) -> list[Check]:
                          title="Each CDN is set up and checked", said="; ".join(said) or "Every CDN is",
                          machines=sorted({live.cdns[k].of if k in live.cdns else k for k in warned}),
                          fix="CDNs: its page's checklist" if said else None, at=o.at or None))
+    return out + covers(net)
+
+
+def covers(net: Aggregate) -> list[Check]:
+    """What each site serves past its own files, as its facts say (0.31 and
+    later): the bundled page, which every site without an app shares, says
+    the sites belong together; and one app on most of three or more says it
+    too, more slowly."""
+    o = net.observed
+    sites = {m.name: s for m in net.live.roster.machines if m.kind in ("server", "relay") and m.joined
+             and (k := o.facts.get(m.name)) and (s := site(k.facts))}
+    if not sites:
+        return []
+    bare = sorted(n for n, s in sites.items() if s.serves == "pages")
+    out = [Check(key="cover-apps", area="machines", state="warning" if bare else "pass",
+                 title="Every site serves a cover app",
+                 said=f"Serve the bundled page, the same on every site without an app: {_named(bare)}" if bare
+                 else "None serves the bundled page", machines=bare,
+                 fix="Add a cover app from each one's Cover card" if bare else None, at=o.at or None)]
+    if len(sites) >= 3:
+        top, n = (Counter(s.app for s in sites.values() if s.serves == "app").most_common(1) or [(None, 0)])[0]
+        lean = n * 2 > len(sites)
+        out.append(Check(key="cover-variety", area="machines", state="warning" if lean else "pass",
+                         title="Sites vary in what they serve",
+                         said=f"{top} serves {n} of {len(sites)} sites" if lean else "No one app serves most sites",
+                         machines=sorted(x for x, s in sites.items() if s.app == top) if lean else [],
+                         fix="Swap it for another on some of them, from each one's Cover card" if lean else None,
+                         at=o.at or None))
     return out
 
 

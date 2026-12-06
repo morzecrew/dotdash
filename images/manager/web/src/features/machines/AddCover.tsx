@@ -14,10 +14,12 @@ const PRODUCTS: Product[] = ['vaultwarden', 'uptime-kuma', 'beszel', 'gotify', '
 
 /**
  * Which cover app host's site serves, picked in a modal: each with what visitors see and how many sites serve it
- * already, the one fewest serve picked first (faces vary). Install makes the host's ticket (onInstall).
+ * already, the one fewest serve picked first (faces vary). Install makes the host's ticket (onInstall). swap, the app it
+ * serves now: listed out, the new one installed beside it.
  */
 export function AddCover({
     host,
+    swap,
     all,
     open,
     onOpenChange,
@@ -25,6 +27,7 @@ export function AddCover({
     pending,
 }: {
     host: string
+    swap?: string
     all: Machine[]
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -33,14 +36,15 @@ export function AddCover({
 }) {
     const id = useId()
     const served = (p: Product) => all.filter((m) => m.site?.serves === 'app' && m.site.app === p).length
-    const fewest = PRODUCTS.reduce((a, b) => (served(b) < served(a) ? b : a))
+    const listed = PRODUCTS.filter((p) => p !== swap)
+    const fewest = listed.reduce((a, b) => (served(b) < served(a) ? b : a))
     const [pick, setPick] = useState<Product>(fewest)
     return (
         <DialogFrame
             open={open}
             onOpenChange={onOpenChange}
-            title={c.addTitle(host)}
-            description={c.addLine(host)}
+            title={swap ? c.swapTitle(swap, host) : c.addTitle(host)}
+            description={swap ? c.swapLine(swap, host) : c.addLine(host)}
             footer={
                 <>
                     <Button
@@ -62,9 +66,9 @@ export function AddCover({
         >
             <div
                 role='radiogroup'
-                aria-label={c.addTitle(host)}
+                aria-label={swap ? c.swapTitle(swap, host) : c.addTitle(host)}
             >
-                {PRODUCTS.map((p) => (
+                {listed.map((p) => (
                     <label
                         key={p}
                         className='sp-choice'
