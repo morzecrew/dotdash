@@ -987,6 +987,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#install-a-cover-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install a cover app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#follow-a-cover-app" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2225,6 +2236,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#install-a-cover-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install a cover app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#follow-a-cover-app" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2414,6 +2436,24 @@ Machines page has a <strong>Cover</strong> column for them, and a machine's page
 <li><strong>Bundled page</strong>, in amber: the same page as every dotdash site with no
   app.</li>
 </ul>
+<h3 id="install-a-cover-app">Install a cover app<a class="headerlink" href="#install-a-cover-app" title="Permanent link">&para;</a></h3>
+<p>A server or relay whose site serves the bundled page offers <strong>Add a cover
+app</strong> on its <strong>Cover</strong> card:</p>
+<ol>
+<li>Pick the app. Each one lists what visitors see and how many of your sites
+   serve it already. The one fewest sites serve is picked first, so the
+   sites vary.</li>
+<li>Select <strong>Install</strong>, and run the command it gives on the machine. It
+   installs the app with names and passwords of its own: a status page's
+   title, an account's email, a registry's image. Nobody needs the
+   passwords, and the manager keeps none of them.</li>
+<li>Once the app runs, the same command points the site's <code>cover</code> at it. If
+   the app doesn't answer, dotdash refuses the change, and the site keeps
+   serving the bundled page.</li>
+<li>Publish. The app's first document names its release alone.</li>
+</ol>
+<p>The host has to be joined, and its facts have to name the domain its site
+serves. The card offers nothing in place of an app of your own.</p>
 <h3 id="follow-a-cover-app">Follow a cover app<a class="headerlink" href="#follow-a-cover-app" title="Permanent link">&para;</a></h3>
 <p>A dotdash-utils cover app you installed by hand can follow the manager, as its
 host does:</p>
@@ -2440,8 +2480,6 @@ It stays out of the Machines list.</p>
 <li><strong>Released or removed with its host:</strong> releasing the host releases its
   apps in the same command. Removing the host removes them from the draft.</li>
 </ul>
-<p>The manager doesn't install a cover app yet: install it by hand first, as
-above.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Visitors get a 502 and <code>doctor</code> fails the cover-site check: the app doesn't
