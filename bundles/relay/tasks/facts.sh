@@ -49,16 +49,17 @@ printf ', "line": %s' "$(printf '%s' "$line" | /jq/jq -Rc 'split(" ")')"
 # Each server group, by name: its state (starting, live, down or refused),
 # whether each of its servers (or with via, each relay on the way) served
 # its device list in the last round, and in how many milliseconds through
-# the tunnel to it (ms, each leg that answered), how many devices it lets
-# in, the digest of that list as served and its age in seconds. Empty while
-# Xray has written no status.
+# the tunnel to it (ms, each leg that answered), which of them its devices
+# go through now (picked, the leg's host, left out while Xray names none),
+# how many devices it lets in, the digest of that list as served and its age
+# in seconds. Empty while Xray has written no status.
 groups='{}'
 if [ -r /run/gateway/status.json ]; then
   groups=$(/jq/jq -c --argjson now "$(date +%s)" '
     def epoch: sub("\\.[0-9]+"; "") | fromdateiso8601;
     [.groups[]? | {key: .name, value: ({state, servers: ([.legs[]? | {key: .host, value: (.state == "ok")}] | from_entries),
       ms: ([.legs[]? | select(.ms | type == "number") | {key: .host, value: (.ms | floor)}] | from_entries),
-      devices, digest, list_age: (try ($now - (.listed | epoch) | floor) catch null)} | with_entries(select(.value != null)))}]
+      picked, devices, digest, list_age: (try ($now - (.listed | epoch) | floor) catch null)} | with_entries(select(.value != null)))}]
     | from_entries' /run/gateway/status.json) || { echo "facts: the gateway's status did not read: no groups this time" >&2; groups='{}'; }
 fi
 printf ', "groups": %s' "$groups"

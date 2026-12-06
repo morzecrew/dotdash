@@ -172,6 +172,14 @@ fetch of the first `control_url` site that answered, without dotdash, on a new
 connection: this network's leg alone, to 10 ms. Set it beside `first_ms`, not
 `latency_ms`.
 
+`hop_ms` is the distance from this network to the target's entry machine: the
+fastest of three plain TCP connects to the target's own address and port, made
+directly, with no proxy, once a round. One figure stands for all its
+transports. It is to the millisecond, and left out of a round in which no
+connect got through. Each connect is the handshake alone, closed with nothing
+sent: the machine's Xray logs it only at `log_level` `info` or `debug`, as it
+does any stranger's.
+
 When REALITY fails, `facts` says what stops it, from the canary's own network,
 as `blocked_by`:
 
