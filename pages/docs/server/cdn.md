@@ -135,7 +135,7 @@ cheap to replace, rather than this server and its upstream.
    (`sudo morzer secret edit relays`). Devices get a
    `r1 · cdn` link and an outbound, shaped as
    above, and [pools](devices.md#pools) take the relay's CDN names as members.
-   With the [manager](../manager.md#cdns), its next round does this; add the
+   With the [manager](../manager/cdns.md), its next round does this; add the
    CDN there too, so it names it, pauses it and puts it in pools, and a host
    the relay doesn't list yet goes out from the manager alone.
 
@@ -161,7 +161,7 @@ and expect a CDN account to be closed one day. A relay's line from before
 out while it has any other. `off=cdn:<name>` in the relay's line in
 [`relay_flags`](parameters.md) takes that one CDN's links out of devices'
 and keeps the relay's others: for a CDN that gets
-nothing through, as its canaries [find](../canary/index.md#a-relays-cdns).
+nothing through, as its canaries [find](../canary/checks.md#a-relays-cdns).
 
 #### The CDN's origin only
 
@@ -177,9 +177,9 @@ sudo morzer task run relay-entry --output -- <address>   # now ends in cdn-only
 ```
 
 Replace the relay's line here again. The relay then gives devices no link or
-subscription URL of its own. The [manager](../manager.md#burnt-relays) then
+subscription URL of its own. The [manager](../manager/blocking.md#burnt-relays) then
 judges it by its CDNs alone, which its canaries
-[check](../canary/index.md#a-relays-cdns), not by its own address. `relay-entry`
+[check](../canary/checks.md#a-relays-cdns), not by its own address. `relay-entry`
 refuses `cdn_only` without `cdn_hosts`, because devices would get nothing
 through the relay.
 
@@ -275,7 +275,7 @@ What to keep in mind:
 - `http_origin_from` takes `any`, `none` or IP addresses and CIDR ranges,
   comma-separated. On any other word Caddy refuses to start, saying so in its
   log, and `config apply` undoes the change.
-- A relay of 0.28 or later that the [manager](../manager.md#cdns) runs takes
+- A relay of 0.28 or later that the [manager](../manager/cdns.md) runs takes
   `http_origin_from` from its door CDNs' **Edge addresses** there, where one
   has them, and step 1 sets the profile alone. `config set
   http_origin_from=` on the relay then needs `--force`, until the next
@@ -304,14 +304,14 @@ Xray config keep their tags, so a client's `cdn=skip` still finds them. A
 name is 1 to 32 letters, digits, spaces, dots, underscores and dashes; a
 line that isn't one is left out, and the warning says so. Every device's
 app shows the name, so pick one that says nothing about the CDN's provider
-or the account. The [manager](../manager.md) sets `cdn_names` from its CDNs'
+or the account. The [manager](../manager/index.md) sets `cdn_names` from its CDNs'
 names.
 
 ### Checked by canaries
 
-A [canary](../canary/index.md#a-servers-cdns) checks each CDN in front of
+A [canary](../canary/checks.md#a-servers-cdns) checks each CDN in front of
 this server as it checks a relay's: through the CDN, as devices' CDN links
-go, every `cdn_interval`. The [manager](../manager.md) adds this server's
+go, every `cdn_interval`. The [manager](../manager/index.md) adds this server's
 CDNs to its line in the canary's `targets`, with the CDN path this server's
 facts carry. A CDN with a `cdn_extra` isn't checked: the canary doesn't
 carry those settings.

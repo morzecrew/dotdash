@@ -1,5 +1,7 @@
 # Relay reference
 
+The relay's parameters, site, profiles, secrets and tasks.
+
 ## Parameters
 
 Set one with `sudo morzer config set <name>=<value>`.
@@ -11,10 +13,10 @@ Set one with `sudo morzer config set <name>=<value>`.
 | `tunnel_group` | empty | the server groups, by their names in `servers` and comma-separated, such as `b,a`, whose servers `tunnel_host` is reached through: whichever answers the relay's probe fastest, or the first named's first server when none does; empty for the first line's |
 | `cert_issuer` | `acme` | where the site's certificate comes from: `acme` (Let's Encrypt, over port 80), `acme-dns` (a [wildcard](../server/certificates.md) over a DNS-01 check handed to acme-dns, the `acme_dns` secret) or `internal` (Caddy's own CA, for a machine the internet can't reach) |
 | `entry_host` | `none` | the address devices reach the relay at, such as its IP, for `relay-entry` with no address and for `facts`; `none` is the relay's domain |
-| `cdn_hosts` | `none` | the names devices use for [local CDNs](../server/cdn.md#in-front-of-a-relay) in front of the relay, comma-separated; `relay-entry` adds them to the relay's line. Caddy refuses to start on a word that is no host name, so `config apply` undoes it. A [manager](../manager.md#cdns) running a relay of 0.28 or later sets it to the relay's HTTPS CDNs' hosts: `config set` then needs `--force` |
+| `cdn_hosts` | `none` | the names devices use for [local CDNs](../server/cdn.md#in-front-of-a-relay) in front of the relay, comma-separated; `relay-entry` adds them to the relay's line. Caddy refuses to start on a word that is no host name, so `config apply` undoes it. A [manager](../manager/cdns.md) running a relay of 0.28 or later sets it to the relay's HTTPS CDNs' hosts: `config set` then needs `--force` |
 | `http_origin_port` | `8880` | with the `http-origin` profile, the host TCP port of its door, published at `listen`: where a [CDN that fetches in plain HTTP](../server/cdn.md#a-cdn-that-fetches-in-plain-http) fetches the relay |
-| `http_origin_from` | `none` | with `http-origin`, the addresses the door answers, comma-separated IPs or CIDR ranges: the CDN's gateways; `any` answers every address, `none` no one. Caddy refuses to start on any other word, so `config apply` undoes it. A [manager](../manager.md#cdns) running a relay of 0.28 or later sets it from its door CDNs' edge addresses, where one has them: `config set` then needs `--force`. The door sees the address that connects to it: over IPv6, which Docker forwards from an address of its own, or behind a proxy of yours in front of the port, only `any` works |
-| `http_origin_host` | `none` | with `http-origin`, the names devices reach that CDN at, comma-separated, each `<name>/<path>` where the CDN gives a path of its own; `relay-entry` adds it to the relay's line as `origin=`, and prints the `xhttpSettings` to give the CDN. A [manager](../manager.md#cdns) running a relay of 0.29 or later sets it from its door CDNs' hosts |
+| `http_origin_from` | `none` | with `http-origin`, the addresses the door answers, comma-separated IPs or CIDR ranges: the CDN's gateways; `any` answers every address, `none` no one. Caddy refuses to start on any other word, so `config apply` undoes it. A [manager](../manager/cdns.md) running a relay of 0.28 or later sets it from its door CDNs' edge addresses, where one has them: `config set` then needs `--force`. The door sees the address that connects to it: over IPv6, which Docker forwards from an address of its own, or behind a proxy of yours in front of the port, only `any` works |
+| `http_origin_host` | `none` | with `http-origin`, the names devices reach that CDN at, comma-separated, each `<name>/<path>` where the CDN gives a path of its own; `relay-entry` adds it to the relay's line as `origin=`, and prints the `xhttpSettings` to give the CDN. A [manager](../manager/cdns.md) running a relay of 0.29 or later sets it from its door CDNs' hosts |
 | `cdn_only` | `false` | `true`: devices get the relay's CDN links alone, none to its own address, so it stays the [CDNs' origin](../server/cdn.md#the-cdns-origin-only); `relay-entry` ends the line with `cdn-only`, and refuses it without `cdn_hosts`. A manager running a relay of 0.29 or later sets it as the relay's settings there say |
 | `name` | none, given at `init` | the relay's name, 1 to 24 letters, digits, dots, dashes or underscores, unique among each group's relays: it heads the relay's line, each server derives the relay's id from it and the `nonce`, and devices' links through the relay carry it, `r1 · reality`. Every device's app shows it, so pick one that says nothing about where the relay is hosted |
 | `metrics_textfile` | `/var/lib/prometheus/node-exporter` | with the `metrics` profile, the node exporter's textfile directory, writable by 65532 ([Metrics](operations.md#metrics)) |
@@ -40,7 +42,7 @@ Set one with `sudo morzer config set <name>=<value>`.
 
 The servers know the relay by its line in `relays`. After changing any of
 these, print it again with `relay-entry` and replace it on every server
-(under the [manager](../manager.md), its next round does that from the
+(under the [manager](../manager/index.md), its next round does that from the
 relay's facts): `entry_host` (or the address after `--`), the relay's
 domain, the `mkcp`, `hysteria2` and `http-origin` profiles, `kcp_port`, `kcp_header`, `kcp_open`,
 `hysteria2_port`, `hysteria2_cert`, `cdn_hosts`, `http_origin_host`, `cdn_only`, `name`, and a
@@ -142,7 +144,7 @@ it on.
 counts the bytes each device moves through it, by
 `<pseudonym>@<group>` ([Pseudonyms](gateway.md#pseudonyms)), and
 its facts carry the counts to the authority hourly, for the
-[manager](../manager.md#leaked-links). The server counts the relay as one
+[manager](../manager/devices.md#leaked-links). The server counts the relay as one
 client, so a relay's devices are counted here.
 The facts task, and with it `relay-entry`, then runs in Xray's namespace, and
 starts Xray if it is down.
@@ -150,7 +152,7 @@ starts Xray if it is down.
 `installation.profile=device-addresses` (with any of the others): the relay
 counts how many addresses each device is connected from at that moment, by
 `<pseudonym>@<group>`, and its facts carry the counts to the authority hourly,
-for the [manager](../manager.md#leaked-links). They never carry an address
+for the [manager](../manager/devices.md#leaked-links). They never carry an address
 ([Devices at several addresses](operations.md#devices-at-several-addresses)).
 The facts task, and with it `relay-entry`, then runs in Xray's namespace, and
 starts Xray if it is down.

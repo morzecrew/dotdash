@@ -9,25 +9,45 @@ repo_url = "https://github.com/morzecrew/dotdash"
 repo_name = "dotdash"
 
 nav = [
-    { "Home" = "index.md" },
-    { "More than one way in" = "ways-in.md" },
+    { "Home" = [
+        "index.md",
+        "ways-in.md",
+    ] },
+    { "Manager" = [
+        "manager/index.md",
+        "manager/install.md",
+        "manager/first-run.md",
+        { "Guides" = [
+            "manager/devices.md",
+            "manager/publish.md",
+            "manager/cdns.md",
+            "manager/blocking.md",
+            "manager/monitoring.md",
+        ] },
+        { "Operations" = [
+            "manager/access.md",
+            "manager/machines.md",
+        ] },
+    ] },
     { "Server" = [
         "server/index.md",
         "server/install.md",
-        "server/devices.md",
-        "server/device-dns.md",
+        { "Guides" = [
+            "server/devices.md",
+            "server/device-dns.md",
+            "server/several-servers.md",
+            "server/shared-machine.md",
+        ] },
         { "Options" = [
             "server/cover-site.md",
             "server/certificates.md",
-            "server/dns-tunnel.md",
+            "server/upstreams.md",
+            "server/cdn.md",
             "server/xhttp-reality.md",
             "server/mkcp.md",
             "server/hysteria2.md",
+            "server/dns-tunnel.md",
             "server/openflux.md",
-            "server/upstreams.md",
-            "server/cdn.md",
-            "server/several-servers.md",
-            "server/shared-machine.md",
         ] },
         { "Operations" = [
             "server/operations.md",
@@ -48,17 +68,22 @@ nav = [
     ] },
     { "Client" = [
         "client/index.md",
-        "client/mac.md",
-        "client/network.md",
-        "client/rules.md",
-        "client/tun.md",
-        "client/openflux.md",
+        "client/install.md",
+        { "Guides" = [
+            "client/mac.md",
+            "client/network.md",
+            "client/rules.md",
+            "client/tun.md",
+            "client/openflux.md",
+        ] },
         "client/reference.md",
     ] },
     { "Canary" = [
         "canary/index.md",
+        "canary/install.md",
+        "canary/checks.md",
+        "canary/reference.md",
     ] },
-    { "Manager" = "manager.md" },
     { "Releases" = [
         "reference/releases.md",
         "reference/changelog.md",

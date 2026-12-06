@@ -107,7 +107,7 @@ sudo morzer config set hysteria2_cert=own
   servers) is a new pin on every server, and devices need their subscription
   again.
 - **Canaries** pin it too: `canary-config` prints it at the end of each
-  line's `hy2=`, and the [manager](../manager.md) sends it from the facts.
+  line's `hy2=`, and the [manager](../manager/index.md) sends it from the facts.
 
 A relay takes the same parameter, from a seed of its own; its pin goes in
 its `relay/1` line ([relay reference](../relay/reference.md#profiles)).

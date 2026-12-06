@@ -1,5 +1,7 @@
 # Client reference
 
+The client's parameters, secrets, tasks and health check.
+
 ## Parameters
 
 Set one with `sudo morzer config set <name>=<value>`; edit a rules parameter

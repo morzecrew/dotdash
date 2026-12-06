@@ -78,7 +78,7 @@ in the list by a pseudonym: the first 12 hex characters of
 which relays never get, the pseudonym can't be turned back into the name.
 So the relay's facts, its `servers` task and its log show
 `3f9a1c2b4d5e@b`, not `alice-phone@b`. The
-[manager](../manager.md#leaked-links) maps them back. By hand,
+[manager](../manager/devices.md#leaked-links) maps them back. By hand,
 on any server of the group:
 
 ```sh

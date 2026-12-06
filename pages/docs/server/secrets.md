@@ -42,7 +42,7 @@ sudo morzer config get relays | sudo morzer secret set relays && sudo morzer con
 
 Xray restarts on each step, and relays and devices keep their ids and links:
 the lines are the same. The secret takes `relay/1` lines alone, as Xray
-refuses a line of 0.18 there. Under the [manager](../manager.md), its documents
+refuses a line of 0.18 there. Under the [manager](../manager/index.md), its documents
 move them.
 
 ## Rotating the REALITY key

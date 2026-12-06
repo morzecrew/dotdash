@@ -1,4 +1,4 @@
-# Set up a relay
+# Install
 
 A relay carries devices of one or more server groups. A server group is one
 server, or [several sharing keys](../server/several-servers.md), with a
