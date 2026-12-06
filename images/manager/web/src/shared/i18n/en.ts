@@ -2111,6 +2111,7 @@ export const en = {
             line: (line: number) => `its line ${line} %`,
             hosts: 'Hosts',
             hostsMeta: 'the names devices dial',
+            host: 'Host',
             gatewayPath: 'gateway path',
             gatewayPathTip: 'A path of its own, often a token: written in its Settings, never shown.',
             extra: 'XHTTP extra',
@@ -2121,8 +2122,6 @@ export const en = {
             noOne: 'no one',
             edgesNext: (to: string, of: string) =>
                 `Publish sets ${to} on ${of}, and its Caddy restarts for a moment then.`,
-            asRead: 'As canaries read it',
-            asReadMeta: 'each canary’s newest reading',
             noReading: 'No canary has read it yet.',
             through: 'through',
             hostsBy: (canary: string) =>

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Where the time goes** drops the strip of machines over its bars: the title says the path, the bars and cards give its figures, and the upstream line's card names the line. A segment too narrow for its label shows its figure alone, or nothing.
 
-- A CDN's page no longer repeats its share through beside its name, since its first tile has it, and lists its hosts above the canaries' readings.
+- A CDN's page no longer repeats its share through beside its name, since its first tile has it. Its Overview reads as a machine's: one table of its hosts, each with its share through and every canary's newest reading of it.
 
 - A machine's CDNs card reads the same on a relay, server or canary page: each row opens the CDN's page, its kind under its name, and its state at the end with what that is of beneath it (over 24 h, from 2 of 2).
 
