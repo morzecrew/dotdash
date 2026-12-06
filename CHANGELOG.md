@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager sends a named release for more than one machine in waves: one server of each group at a time, then half the relays, then canaries and clients. A failed update, a refused document or a slow wave pauses it, and the Overview and Apply offer **Go on now** and **Stop**.
+
 - The manager's Settings, Advanced, take **Updating for at most**: how long a machine's update, sync or restart reads Updating, not Down, 30 minutes by default, 10 to 60.
 
 - Relays take `gateway_interval`, the seconds between fetches of every server group's device list, 60 by default. A device added or deleted on a server reaches the relay within it.

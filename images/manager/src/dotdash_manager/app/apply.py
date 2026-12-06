@@ -15,6 +15,11 @@ are judged as the last observe round judged them, for the roster rendered:
 judging again on a copy of the record changes nothing it read, as a reading
 counts once.
 
+Where the draft moves more than one machine to a named release, Publish
+starts a rollout (planned, app.rollout): the preview, as every render, gives
+the machines of its later waves the release they had (release_now), and says
+the waves.
+
 The diff never carries a secret. A document's secrets section is what each
 bundle's secrets.schema.yaml declares, so every value there shows as a
 fingerprint, but for the lines named in KEYED, which show by device, relay or
@@ -33,7 +38,8 @@ from ..adapters.morzer import KEEP
 from ..core import cdns, health
 from ..core.render import applied_keys, kept_pools, render, subscription_urls
 from ..core.roster import Machine, Network
-from .aggregate import Aggregate, Copy, Observed, Published
+from . import rollout
+from .aggregate import Aggregate, Copy, Observed, Published, Rollout
 from .views import carried
 
 # Lines of a document's value, by the word naming each: a device in
@@ -126,6 +132,8 @@ class Preview(BaseModel):
     verdicts: list[str]
     # Why Publish would be refused now, whatever the preview.
     blocked: list[str]
+    # The waves the release changes go out in (planned): empty, at once.
+    waves: list[list[str]] = []
 
 
 class Sent(BaseModel):
@@ -175,9 +183,8 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) 
     for s in c.roster.server:
         if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
             d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
-    for kind, m in [*(("server", m) for m in c.roster.server), *(("relay", m) for m in c.roster.relay),
-                    *(("canary", m) for m in c.roster.canary)]:
-        if (d := docs.get(m.name)) is None or not (want := release_of(c.roster, m, kind)):
+    for m in releasing(c.roster):
+        if (d := docs.get(m.name)) is None or not (want := release_now(c.roster, o, m)):
             continue
         # A morzer before 0.21 refuses a document carrying release whole.
         if takes_release(o.rows.get(m.name)):
@@ -188,12 +195,57 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) 
     return docs, waiting, said
 
 
-def release_of(roster: Network, m: Machine, kind: str) -> dict | None:
-    """What m's document says of its release (morzer's `release`): hold, for
-    every machine while the network holds updates; else m's own, a hold or a
-    version; else its kind's; None, its own update timer decides."""
-    want = "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release")
+def releasing(roster: Network) -> list[Machine]:
+    """The machines a document names a release for: servers, relays and canaries."""
+    return [*roster.server, *roster.relay, *roster.canary]
+
+
+def word(roster: Network, m: Machine, kind: str) -> str | None:
+    """m's release as the roster says it: hold, for every machine while the
+    network holds updates; else m's own, hold or a version; else its kind's;
+    None, its own update timer decides."""
+    return "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release")
+
+
+def as_release(want: str | None) -> dict | None:
+    """A release word as a document says it (morzer's `release`)."""
     return None if want is None else {"hold": True} if want == "hold" else {"version": want}
+
+
+def release_of(roster: Network, m: Machine, kind: str) -> dict | None:
+    """What m's document says of its release, as the roster has it (word)."""
+    return as_release(word(roster, m, kind))
+
+
+def release_now(roster: Network, o: Observed, m: Machine) -> dict | None:
+    """What m's document says of its release now: as the roster has it, or
+    the one it had while a rollout holds it back (rollout.held). Every
+    document rendered names its release by this, so none goes out early."""
+    return as_release(o.rollout.was[m.name]) if m.name in rollout.held(o.rollout) else release_of(roster, m, m.kind)
+
+
+def planned(net: Aggregate, now: int = 0) -> Rollout | None:
+    """The rollout Publish starts at now: where the draft moves more than
+    one machine to a named release, each one sent a document before whose
+    morzer takes a release from it (takes_release), in waves
+    (rollout.waves). None while one runs, and for one machine, a hold or the
+    update timer, which go out at once."""
+    o, live, draft = net.observed, net.live.roster, net.draft.roster
+    if o.rollout:
+        return None
+    moving = {}
+    for m in releasing(draft):
+        old = live.find(m.name)
+        if old is None or last(o, old) is None or not takes_release(o.rows.get(m.name)):
+            continue
+        was, to = word(live, old, old.kind), word(draft, m, m.kind)
+        if to not in (None, "hold", was):
+            moving[m.name] = (m, was, to)
+    if len(moving) < 2:
+        return None
+    order = [(m.name, m.kind, draft.group_of(m) if m.kind == "server" else None) for m, _, _ in moving.values()]
+    return Rollout(at=now, revision=net.revision, waves=rollout.waves(order), wave=0, since=now,
+                   was={n: w for n, (_, w, _) in moving.items()}, to={n: t for n, (_, _, t) in moving.items()})
 
 
 def takes_release(row: dict | None) -> bool:
@@ -284,7 +336,9 @@ def moves(net: Aggregate) -> dict[str, tuple[str, str]]:
 def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     """The draft's documents against the last published, and those Publish
     would send."""
-    o, draft, moved = net.observed, net.draft, moves(net)
+    o, draft, moved, plan = net.observed, net.draft, moves(net), planned(net)
+    # The machines of its later waves keep their release in what Publish sends.
+    o = o.model_copy(update={"rollout": plan}) if plan else o
     docs, waiting, said = documents(draft, facts(net), o, net.settings.update_minutes * 60)
     send = changed(o, draft.roster, docs)
     trial = cdns.trial(draft.roster, facts(net), o.health)
@@ -305,9 +359,19 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
               (["no recovery kit yet: make one first"] if net.settings.recovery is None else []) + \
               [f"{m.name} was taken over and waits for its facts: the documents rendered without them would leave it "
                "out" for m in machines if m.state == "waiting" and m.against == "reported"]
+    if (r := net.observed.rollout) and (names := released(net)):
+        blocked.append(f"a release goes out in waves (wave {r.wave + 1} of {len(r.waves)}): to change "
+                       f"{', '.join(names)}'s release, let it finish, or Stop it, first")
     return Preview(revision=net.revision, digest=digest({n: digest(d) for n, d in send.items()}),
                    edited=draft != net.live, machines=machines, waiting=waiting, verdicts=said,
-                   blocked=blocked), send
+                   blocked=blocked, waves=plan.waves if plan else []), send
+
+
+def released(net: Aggregate) -> list[str]:
+    """The machines whose release the draft changes from live's."""
+    live = net.live.roster
+    return [m.name for m in releasing(net.draft.roster)
+            if (old := live.find(m.name)) and word(net.draft.roster, m, m.kind) != word(live, old, old.kind)]
 
 
 def on_trial(c: Change, trial: dict[str, set[str]], auto: bool) -> Change:

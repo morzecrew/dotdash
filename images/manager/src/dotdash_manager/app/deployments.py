@@ -1,5 +1,5 @@
 """The deployment log: each time documents went out, the operator's Publish,
-auto-apply or a renewal, and what became of each machine's: published as
+auto-apply, a rollout's wave or a renewal, and what became of each machine's: published as
 which serial or failed, then applied, refused or superseded by a later one,
 as its fleet row says at the rounds after.
 
@@ -64,9 +64,9 @@ def shipped(m: Machine, serial: int | None, why: str | None, lines: list[str] | 
                    why=None if serial else why or "no serial", changes=lines or [])
 
 
-def record(o: Observed, cause: Literal["publish", "auto-apply", "renewal"], at: int, machines: list[Shipped],
-           revision: int | None = None, reason: str | None = None) -> None:
-    """A deployment of machines, the newest KEEP kept, with an auto-apply's reason."""
+def record(o: Observed, cause: Literal["publish", "auto-apply", "rollout", "renewal"], at: int,
+           machines: list[Shipped], revision: int | None = None, reason: str | None = None) -> None:
+    """A deployment of machines, the newest KEEP kept, with an auto-apply's or a rollout's reason."""
     if machines:
         o.deployments = [*o.deployments, Deployment(at=at, cause=cause, revision=revision, machines=machines,
                                                     reason=reason)][-KEEP:]

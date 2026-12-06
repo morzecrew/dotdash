@@ -48,7 +48,7 @@ also:
 ### Deployments
 
 **Deployments**, under Apply, lists each time documents went out: a Publish,
-an auto-apply or a renewal. Each entry shows every machine's part as
+an auto-apply, a rollout wave or a renewal. Each entry shows every machine's part as
 **applied**, **refused**, **superseded** or **waiting**. The newest 100 are
 kept.
 
@@ -100,6 +100,38 @@ updates many machines at once:
    release until set back to **Nightly**.
 
 A release that needs you first offers each machine's update ticket instead.
+
+#### Waves
+
+A named release for more than one machine goes out in waves. Apply lists them
+before you Publish.
+
+| Wave | Machines |
+| --- | --- |
+| Servers | One of each group per wave, the groups side by side |
+| Relays | Half of them per wave, after every server |
+| Canaries and clients | One last wave |
+
+Until its wave, a machine keeps the release it had. A wave is done once each
+of its machines runs the release, with every service up. The next wave goes a
+minute later.
+
+The rollout pauses and sends nothing more when a machine of the wave:
+
+- fails its update or apply,
+- refuses its document, or
+- isn't done within **Updating for at most** (Settings, **Advanced**).
+
+The Overview and Apply show the wave, its machines and when it went, or why
+it paused. Two actions, each asking you to confirm it is you:
+
+- **Go on now** sends the next wave at once, paused or not.
+- **Stop** ends it. The machines it hasn't reached keep the release they had,
+  written to live and the draft as their own. One that followed **Nightly**
+  holds where it is.
+
+Holding, or going back to **Nightly**, goes out at once. While a rollout runs,
+Publish refuses another change of release.
 
 ### Holding a release, or naming one
 

@@ -26,3 +26,18 @@ export const deploymentsQuery = queryOptions({
     queryFn: () => unwrap(api.GET('/api/deployments')),
     refetchInterval: 60_000,
 })
+
+export type Rollout = Schemas['Rollout']
+
+/** The release going out in waves, or null: its waves, the one sent last and when, each machine's to, why it paused. */
+export const rolloutQuery = queryOptions({
+    queryKey: ['rollout'],
+    queryFn: () => unwrap(api.GET('/api/rollout')),
+    refetchInterval: (query) => (query.state.data ? 10_000 : 60_000),
+})
+
+/** Go on now: the wave after `wave` at once; 409 manager.stale when it moved on since. */
+export const goOn = (wave: number) => unwrap(api.POST('/api/rollout/next', {body: {wave}}))
+
+/** Stop: the machines it hadn't reached keep the release they had. */
+export const stopRollout = () => unwrap(api.POST('/api/rollout/stop'))

@@ -4,7 +4,8 @@ with its time, kind, outcome, a short text and the machines it names.
 Deployments are read from the deployment log (app.deployments), so their
 outcome follows what each machine did since. The rest is kept here, in
 Observed.activity, under the network's lock: each snapshot and Verify
-(app.backups), each machine rename (the observe loop's), and each check
+(app.backups), each machine rename (the observe loop's), a rollout's start,
+pause, stop and end (app.rollout), and each check
 going between pass, warning and fail (app.checks), as the observe loop
 computes them after its round. The newest KEEP lines of the last DAYS days.
 """
@@ -16,7 +17,8 @@ from .checks import Check
 KEEP = 500
 DAYS = 30
 DAY = 86400
-CAUSES = {"publish": "Published revision {}", "auto-apply": "Auto-apply", "renewal": "Documents renewed"}
+CAUSES = {"publish": "Published revision {revision}", "auto-apply": "Auto-apply", "rollout": "Rollout {reason}",
+          "renewal": "Documents renewed"}
 OUTCOMES = {"pass": "ok", "warning": "warning", "fail": "failed"}
 
 
@@ -30,7 +32,7 @@ def deployment(d: Deployment) -> Activity:
     states = [s.state for s in d.machines]
     bad = [s.name for s in d.machines if s.state in ("failed", "refused")]
     took = sum(s in ("applied", "superseded") for s in states)
-    said = f"{CAUSES[d.cause].format(d.revision)}: {took} of {len(states)} applied"
+    said = f"{CAUSES[d.cause].format(revision=d.revision, reason=d.reason)}: {took} of {len(states)} applied"
     return Activity(at=d.at, kind="deployment", what=d.cause, said=said + (f"; not {', '.join(bad)}" if bad else ""),
                     outcome="failed" if bad else "pending" if "sent" in states else "ok",
                     machines=[s.name for s in d.machines])
@@ -41,8 +43,10 @@ def timeline(o: Observed, machines: list[Machine], now: int) -> list[Activity]:
     machine renamed since a line is named by the name it has now."""
     names = {m.name for m in machines}
     now_named = lambda n: n if n in names else o.former.get(n, n)
+    # A stopped rollout's documents are its stopped line's (app.rollout): one line for one event.
+    sent = [deployment(d) for d in o.deployments if (d.cause, d.reason) != ("rollout", "stopped")]
     # Each kept oldest first: reversed, lines of one second stay newest first.
-    lines = sorted([*o.activity, *map(deployment, o.deployments)][::-1], key=lambda a: a.at, reverse=True)  # noqa: C415
+    lines = sorted([*o.activity, *sent][::-1], key=lambda a: a.at, reverse=True)  # noqa: C415
     return [a.model_copy(update={"machines": list(dict.fromkeys(map(now_named, a.machines)))})
             for a in lines if a.at > now - DAYS * DAY][:KEEP]
 

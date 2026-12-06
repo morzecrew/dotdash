@@ -1143,7 +1143,7 @@ export const en = {
         title: 'Deployments',
         newest: 'newest first',
         older: (n: number) => (n === 1 ? 'Show 1 older' : `Show ${n} older`),
-        causes: {publish: 'Publish', 'auto-apply': 'Auto-apply', renewal: 'Renewal'},
+        causes: {publish: 'Publish', 'auto-apply': 'Auto-apply', rollout: 'Rollout', renewal: 'Renewal'},
         revision: (n: number) => `revision ${n}`,
         serial: (n: number) => `document ${n}`,
         states: {
@@ -1153,6 +1153,8 @@ export const en = {
             refused: 'refused',
             failed: 'not sent',
         },
+        keptAtStop: 'the release kept at Stop',
+        theWave: 'the wave',
         rollingOut: (what: string) => `Rolling out ${what}`,
         rolledOut: (what: string) => `Rolled out ${what}`,
         sent: (when: string) => `sent ${when}`,
@@ -1176,6 +1178,32 @@ export const en = {
         renewalLine: 'documents signed again before they expire',
         autoApplyLine: 'a machine’s facts changed others’ documents',
         today: (time: string) => `today ${time}`,
+    },
+    waves: {
+        updating: (to: string) => `Updating to ${to}`,
+        paused: (to: string) => `Update to ${to} paused`,
+        tones: {updating: 'Updating', paused: 'Paused'},
+        wave: (i: number, n: number) => `wave ${i} of ${n}`,
+        sent: (when: string) => `sent ${when}`,
+        then: (rest: string) => `Then ${rest}`,
+        goOn: 'Go on now',
+        goOnTitle: (i: number, n: number) => `Send wave ${i} of ${n} now?`,
+        goOnDescription: (names: string[]) =>
+            `${names.join(', ')} ${names.length === 1 ? 'gets' : 'get'} the release at once, whatever the wave before reads now.`,
+        wentOn: (i: number, n: number) => `Wave ${i} of ${n} sent`,
+        stop: 'Stop',
+        stopTitle: 'Stop the rollout?',
+        stopDescription:
+            'The machines it hasn’t reached keep the release they had, written to live and the draft as their own.',
+        stopNothing: 'Every wave was sent: it ends, and nothing changes.',
+        staysOn: (version: string) => `stays on ${version}`,
+        holds: 'holds where it is',
+        holdsTimer: 'holds, off its update timer',
+        stopped: 'Rollout stopped',
+        // The Apply preview's line, with its tooltip.
+        inWaves: (n: number) => `release in ${n} waves`,
+        inWavesTip:
+            'One server of each group at a time, then half the relays, then canaries. Each wave goes once the one before runs the release; the rest keep theirs until then.',
     },
     apply: {
         title: 'Apply',

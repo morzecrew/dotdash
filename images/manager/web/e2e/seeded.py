@@ -18,7 +18,11 @@ With updating, a1 mid-update: its row written 3 minutes into it counts no
 services, so r1's leg to a is down meanwhile; and r2's facts read last as a
 row that doesn't verify, its facts kept standing in.
 
-Usage: seeded.py <data> <port> <web> [cdns|latency|updating]
+With rollout, every machine published once and on 0.28.0 under morzer 0.29,
+and the draft moving every kind to 0.29.0, which Publish sends in four waves:
+a machine sent it runs it at its next row, but r1, whose update fails.
+
+Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout]
 """
 
 import sys
@@ -30,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 import uvicorn  # noqa: E402
 from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
-from dotdash_manager.app.aggregate import Aggregate, Copy, Settings  # noqa: E402
+from dotdash_manager.app import apply, draft  # noqa: E402
+from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import loads  # noqa: E402
 from test_alerts import row  # noqa: E402
@@ -58,6 +63,8 @@ data, port, web = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
 cdns = sys.argv[4:] == ["cdns"]
 latency = sys.argv[4:] == ["latency"]
 updating = sys.argv[4:] == ["updating"]
+rollout = sys.argv[4:] == ["rollout"]
+ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))  # noqa: E731
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 if cdns:
     roster = SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS
@@ -88,6 +95,21 @@ if latency:
 
 if updating:
     read["r1"] |= {"groups": {"a": {"state": "down", "servers": {"a1.example.net": False}, "devices": 2}}}
+if rollout:
+    def on(version: str, serial: int) -> dict:
+        """A row on version, morzer 0.29, that applied serial and backed up an hour ago."""
+        r = row()
+        return {**r, "version": version, "morzer": "0.29.0", "published_at": ago(60),
+                "sync": {**r["sync"], "applied": {"serial": serial, "at": ago(60)}},
+                "backup": {"targets": 1, "last_at": ago(3600), "pushed_at": ago(3600), "problem": None}}
+
+    now = int(time.time())
+    seed.observed.rows = {n: on("0.28.0", 0) for n in read}
+    seed.observed.published = {n: Published(id=seed.live.roster.find(n).id, serial=i + 1, at=now - 3600,
+                                            expires_at=now + 29 * 86400, digest=apply.digest(d), document=d)
+                               for i, (n, d) in enumerate(apply.documents(seed.live, read, seed.observed)[0].items())}
+    seed.observed.serials = serials = {n: p.serial for n, p in seed.observed.published.items()}
+    draft.set_shared(seed, {"server_release": "0.29.0", "relay_release": "0.29.0", "canary_release": "0.29.0"})
 
 app = create_app(data, port, web)
 vault, setup = app.state.vault, app.state.vault.setup
@@ -104,7 +126,6 @@ if cdns:
 if latency:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
 if updating:
-    ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))  # noqa: E731
     rows = {n: {**row(), "version": "0.29.0", "published_at": ago(60)} for n in read}
     rows["a1"] |= {"services": None, "running": None, "problem": "cannot count its services",
                    "operation": {"kind": "update", "outcome": "running", "at": ago(240)}}
@@ -114,8 +135,24 @@ if updating:
         "its row does not verify against the roster's key: no key the roster names produced these bytes (a document "
         "is encrypted only to a machine whose row the roster's key signed); its facts of 0 h ago stand in, for 24 h "
         "at most")})
+if rollout:
+    fake = app.state.observer.morzer
+
+    def rollout_rows() -> dict:
+        """Each machine's row: its newest document applied, and on 0.29.0 once one named it; but r1's update
+        fails, and it keeps the document before."""
+        applied, got = dict(serials), set()
+        for i, (n, d, _) in enumerate(fake.sent):
+            got |= {n} if d.get("release") == {"version": "0.29.0"} else set()
+            applied[n] = applied[n] if n == "r1" and n in got else 101 + i
+        rows = {n: on("0.29.0" if n in got and n != "r1" else "0.28.0", applied[n]) for n in read}
+        if "r1" in got:
+            rows["r1"]["operation"] = {"kind": "update", "outcome": "failed", "at": ago(0)}
+        return rows
+
+    fake.rows = rollout_rows
 # Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
-app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
-                                                         unattended=True)
+app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.29.0" if rollout else "0.27.0",
+                                                         released_at=1796292000, rollback_safe=True, unattended=True)
 print(f"Set up with this one-time code: {vault.code}", file=sys.stderr, flush=True)
 uvicorn.run(app, host=HOST, port=port)

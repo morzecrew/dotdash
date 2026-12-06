@@ -43,6 +43,7 @@ import {KIND_ICON} from '@/shared/ui/MachineTag'
 import {applyQuery, discardDraft, observeNow, publish, type MachineChanges, type Preview} from './api'
 import {Deployments, Rollout} from './Deployments'
 import {preflight, type Preflight} from './preflight'
+import {inLine, useRollout, WavesRow} from './Waves'
 
 const t = en.apply
 
@@ -84,6 +85,7 @@ function Counts({rows}: {rows: Change[]}) {
 export function ApplyPage() {
     const preview = useSuspenseQuery(applyQuery).data
     const network = useSuspenseQuery(networkQuery).data
+    const waves = useRollout()
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
     const reasonId = useId()
@@ -107,6 +109,7 @@ export function ApplyPage() {
             else toast({title: t.liveNow, description: t.noMachinesSent, tone: 'warning'})
             await Promise.all([
                 draftChanged(queryClient),
+                queryClient.invalidateQueries({queryKey: ['rollout']}),
                 queryClient.invalidateQueries({queryKey: ['deployments']}),
                 queryClient.invalidateQueries({queryKey: ['machines']}),
                 queryClient.invalidateQueries({queryKey: ['topology']}),
@@ -220,6 +223,13 @@ export function ApplyPage() {
                         </span>
                     </div>
                 )}
+                {waves && (
+                    <section className='k-card'>
+                        <ul className='k-rows'>
+                            <WavesRow rollout={waves} />
+                        </ul>
+                    </section>
+                )}
                 <Rollout />
                 {something &&
                     (open > 0 ? (
@@ -239,6 +249,7 @@ export function ApplyPage() {
                 {something && (
                     <Changes
                         machines={preview.machines}
+                        waves={preview.waves ?? []}
                         blocked={open > 0}
                     />
                 )}
@@ -438,8 +449,11 @@ function BeforePublish({
     )
 }
 
-/** Each machine whose document changes, folded to its counts; the first one open, and every one with Expand all. */
-function Changes({machines, blocked}: {machines: MachineChanges[]; blocked: boolean}) {
+/**
+ * Each machine whose document changes, folded to its counts; the first one open, and every one with Expand all. The
+ * waves a release goes out in, beside the title.
+ */
+function Changes({machines, waves, blocked}: {machines: MachineChanges[]; waves: string[][]; blocked: boolean}) {
     const [unchanged, setUnchanged] = useState(false)
     // A server's group, beside its kind: the fleet's rows have it, the preview not.
     const fleet = useQuery(machinesQuery).data ?? []
@@ -468,6 +482,13 @@ function Changes({machines, blocked}: {machines: MachineChanges[]; blocked: bool
         <section>
             <SectionHeader
                 title={blocked ? t.wouldGo : t.changes}
+                meta={
+                    waves.length > 0 && (
+                        <>
+                            <Tip content={en.waves.inWavesTip}>{en.waves.inWaves(waves.length)}</Tip>: {inLine(waves)}
+                        </>
+                    )
+                }
                 actions={
                     withChanges.length > 1 && (
                         <Button

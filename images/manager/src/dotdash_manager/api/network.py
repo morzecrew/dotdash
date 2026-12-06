@@ -1,13 +1,14 @@
 """The network's routes: the bucket and the authority, the machines and their
 health and history, the topology, the draft's settings, groups, devices and pools, a
-device's links, Apply and Publish, a round of observing on demand, the
-snapshots, the mirror, Telegram alerts and the recovery kit.
+device's links, Apply and Publish, a rollout's waves, a round of observing on
+demand, the snapshots, the mirror, Telegram alerts and the recovery kit.
 
 The Gate (api.app) answers 503 for them until the manager is unlocked, and each
-needs a session (api.auth). Showing a device's links, publishing, making a recovery
-kit and changing the bucket, the mirror, the alerts or the authority also need
-a sign-in in the last 10 minutes (require_recent_auth). Edits go to the draft, which
-nothing renders out until Publish.
+needs a session (api.auth). Showing a device's links, publishing, moving a
+rollout on or stopping it, making a recovery kit and changing the bucket, the
+mirror, the alerts or the authority also need a sign-in in the last 10 minutes
+(require_recent_auth). Edits go to the draft, which nothing renders out until
+Publish.
 """
 
 import asyncio
@@ -27,7 +28,7 @@ from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import activity, apply, checks, diagnostics, draft, hint, views
-from ..app.aggregate import CHAT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal
+from ..app.aggregate import CHAT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Rollout
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
@@ -534,6 +535,34 @@ async def publish(body: Publish, request: Request) -> PublishResult:
     """Sends exactly the preview named, and makes the draft live: refused
     (409 manager.stale) when the draft or the facts moved since."""
     return PublishResult(sent=await request.app.state.observer.publish(body.revision, body.digest))
+
+
+@router.get("/rollout")
+def get_rollout(request: Request) -> Rollout | None:
+    """The release going out in waves, if one is (app.rollout): its waves,
+    the one sent last and when, each machine's release from and to, and why
+    it paused."""
+    return network_of(request).observed.rollout
+
+
+class Wave(BaseModel):
+    # The wave the rollout stands at, as GET /api/rollout gave it.
+    wave: Annotated[int, Field(ge=0)]
+
+
+@router.post("/rollout/next", status_code=204, dependencies=recent)
+async def rollout_next(body: Wave, request: Request) -> None:
+    """Go on now: the next wave's documents at once, whatever the wave it
+    stands at reads; after the last, the rollout ends. Refused (409
+    manager.stale) when it moved on since."""
+    await request.app.state.observer.go_on(body.wave)
+
+
+@router.post("/rollout/stop", status_code=204, dependencies=recent)
+async def rollout_stop(request: Request) -> None:
+    """Stop: the machines it hadn't reached keep the release they had, in
+    live and the draft as in their documents, and the rollout ends."""
+    await request.app.state.observer.stop()
 
 
 @router.post("/observe", status_code=204)

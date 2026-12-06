@@ -157,6 +157,19 @@ def test_a_row_written_mid_update_alerts_neither_down_nor_back():
     assert alerts.states(net, Observed(rows={"a1": busy}), {}, {})["a1 row"] == "down"
 
 
+def test_a_rollout_paused_alerts_by_the_first_machine_of_its_wave():
+    from dotdash_manager.app.aggregate import Rollout
+
+    net = loads(ROSTER)
+    r = Rollout(at=NOW, revision=1, waves=[["a1"], ["gone", "r1"]], wave=1, since=NOW, was={}, to={})
+    assert "r1 rollout" not in alerts.states(net, Observed(rollout=r), {}, {}), "running: nothing to say"
+    now = alerts.states(net, Observed(rollout=r.model_copy(update={"paused": "r1's update ended failed"})), {}, {})
+    assert now["r1 rollout"] == "paused"
+    assert alerts.lines(net, [("r1 rollout", None, "paused"), ("r1 rollout", "paused", None)]) == [
+        "relay r1: the release rollout paused at its wave: see the manager",
+        "relay r1: the release rollout is paused no more"]
+
+
 def test_a_flapping_item_waits_and_one_back_meanwhile_is_never_sent():
     alerted = {"a1 row": ["stale", NOW]}
     assert alerts.due({}, alerted, NOW + 600) == [], "back within HOLD: waits"
