@@ -251,7 +251,8 @@ export function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
 }
 
 export function MachinesPage() {
-    const machines = useSuspenseQuery(machinesQuery).data
+    // A cover app is its host's: its Cover column and card show it (appsOf).
+    const machines = useSuspenseQuery(machinesQuery).data.filter((m) => m.kind !== 'app')
     const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
     const rows = machines.map((m) => ({machine: m, offer: updateOffer(m, channels?.[m.kind])}))

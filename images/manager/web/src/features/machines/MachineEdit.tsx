@@ -31,7 +31,16 @@ import {FormField} from '@/shared/ui/FormField'
 import {SecretField} from '@/shared/ui/SecretField'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
-import {addMachine, editMachine, machinesQuery, removeMachine, renameMachine, type Machine, type Settings} from './api'
+import {
+    addMachine,
+    editMachine,
+    machinesQuery,
+    removeMachine,
+    renameMachine,
+    shownName,
+    type Machine,
+    type Settings,
+} from './api'
 import {
     blank,
     changedParts,
@@ -199,7 +208,12 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
     const name = useRename(machine)
     const relay = machine.kind === 'relay'
     const client = machine.kind === 'client'
-    const parts: Part[] = client ? [] : ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
+    // A cover app has its release alone: its name is never shown, its credential is its host's.
+    const parts: Part[] = client
+        ? []
+        : machine.kind === 'app'
+          ? ['release']
+          : ['general', ...(relay ? (['links'] as const) : []), 'release', 'credential']
     const changed = changedParts(machine.settings, edited, credentials)
     const lines = useSlowLines(machine, edited)
     const edits = changed.size > 0 || lines.changed
@@ -275,7 +289,7 @@ export function SettingsDialog({machine, onOpenChange}: {machine: Machine; onOpe
             open
             onOpenChange={onOpenChange}
             size={relay ? 'lg' : 'md'}
-            title={m.editTitle(machine.name)}
+            title={m.editTitle(shownName(machine))}
             note={client ? m.nameNote : m.settingsNote}
             tabs={
                 relay

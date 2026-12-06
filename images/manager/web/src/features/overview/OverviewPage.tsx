@@ -29,7 +29,7 @@ import {checksQuery} from '@/features/checks/api'
 import {devicesQuery, groupsQuery} from '@/features/devices/api'
 import {published} from '@/features/firstrun/api'
 import {SetupChecklist} from '@/features/firstrun/GettingStarted'
-import {machinesQuery, type Machine} from '@/features/machines/api'
+import {machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {CERT_WARN} from '@/features/machines/health'
 import {networkQuery} from '@/features/network/api'
 import {UpdateDialog} from '@/features/network/UpdateDialog'
@@ -140,7 +140,7 @@ function Dashboard({machines}: {machines: Machine[]}) {
                                 key={item.key}
                                 tone={item.tone}
                                 toneLabel={en.checks.tones[item.tone === 'bad' ? 'fail' : 'warning'] ?? ''}
-                                title={item.machine ? `${item.machine}: ${item.detail ?? ''}` : item.title}
+                                title={item.machine ? `${item.title}: ${item.detail ?? ''}` : item.title}
                                 evidence={item.machine ? undefined : item.detail}
                                 links={
                                     item.machines?.length
@@ -160,7 +160,7 @@ function Dashboard({machines}: {machines: Machine[]}) {
                                             params={{name: item.machine}}
                                             className={buttonClass({variant: 'ghost', size: 'sm'})}
                                         >
-                                            {t.open(item.machine)}
+                                            {t.open(item.title)}
                                             <ArrowRight className='k-icon k-icon--sm' />
                                         </Link>
                                     ) : (
@@ -192,7 +192,8 @@ function Dashboard({machines}: {machines: Machine[]}) {
 }
 
 function MachineLink({name, machines}: {name: string; machines: Machine[]}) {
-    const Icon = KIND_ICON[machines.find((m) => m.name === name)?.kind ?? ''] ?? KIND_ICON.server
+    const m = machines.find((x) => x.name === name)
+    const Icon = KIND_ICON[m?.kind ?? ''] ?? KIND_ICON.server
     return (
         <Link
             to='/machines/$name'
@@ -200,7 +201,7 @@ function MachineLink({name, machines}: {name: string; machines: Machine[]}) {
             className='k-mlink'
         >
             {Icon && <Icon className='k-icon' />}
-            {name}
+            {m ? shownName(m) : name}
         </Link>
     )
 }

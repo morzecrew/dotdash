@@ -63,6 +63,7 @@ import {
     kindLabel,
     machineQuery,
     makeTicket,
+    shownName,
     ticketCommand,
     ticketQuery,
     type Machine,
@@ -78,20 +79,46 @@ const t = en.ticket
 const m = en.machine
 const f = en.forms
 
-type Issued = {name: string; action: TicketRequest['action']; ticket: Ticket; version?: string; from?: string | null}
+type Issued = {
+    name: string
+    // How the dialog names it, and how its command reaches it: a cover app's runs on its host.
+    label: string
+    via: string
+    action: TicketRequest['action']
+    ticket: Ticket
+    version?: string
+    from?: string | null
+}
 
 /** Makes a ticket behind the step-up, and holds the one made for its dialog. */
 export function useTickets() {
     const stepUp = useStepUp()
     const [issued, setIssued] = useState<Issued | null>(null)
     const make = useMutation({
-        mutationFn: async ({name, body, from}: {name: string; body: TicketRequest; from?: string | null}) => ({
+        mutationFn: async ({
             name,
-            action: body.action,
-            version: body.version ?? undefined,
+            body,
             from,
-            ticket: await stepUp(() => makeTicket(name, body)),
-        }),
+            label,
+        }: {
+            name: string
+            body: TicketRequest
+            from?: string | null
+            label?: string
+        }) => {
+            const ticket = await stepUp(() => makeTicket(name, body))
+            // The machine it is for: a cover app's, made on its host, is the app's own.
+            const via = /\| (ssh \S+ sh) \|/.exec(ticket.command)?.[1] ?? `ssh root@${name} sh`
+            return {
+                name: ticket.machine,
+                label: label ?? ticket.machine,
+                via,
+                action: body.action,
+                version: body.version ?? undefined,
+                from,
+                ticket,
+            }
+        },
         onSuccess: setIssued,
     })
     return {make, issued, close: () => setIssued(null)}
@@ -99,7 +126,9 @@ export function useTickets() {
 
 /** Whether a ticket's machine has done what its action asks: joined with its facts in, or released. */
 export const settled = (action: TicketRequest['action'], machine: Machine | undefined) =>
-    action === 'release' ? machine !== undefined && !machine.joined : !!machine?.joined && machine.facts_at != null
+    action === 'release'
+        ? machine !== undefined && !machine.joined
+        : !!machine?.joined && (machine.kind === 'app' || machine.facts_at != null)
 
 /** The states after which a ticket's dialog stops polling it. */
 const ENDED = new Set(['done', 'failed', 'expired', 'cancelled'])
@@ -127,7 +156,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     const id = useId()
     const now = useNow()
     const queryClient = useQueryClient()
-    const [via, setVia] = useState(`ssh root@${issued.name} sh`)
+    const [via, setVia] = useState(issued.via)
     const ticket = useQuery({
         ...ticketQuery(issued.ticket.ref),
         refetchInterval: (q) => (ENDED.has(q.state.data?.state ?? '') ? false : 2000),
@@ -152,10 +181,10 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         told.current = true
         void queryClient.invalidateQueries({queryKey: ['machines']})
         if (done)
-            toast({title: t.updatedTo(issued.name, issued.version ?? ''), description: t.updatedNext, tone: 'success'})
+            toast({title: t.updatedTo(issued.label, issued.version ?? ''), description: t.updatedNext, tone: 'success'})
         else
             toast({
-                title: t.updateFailed(issued.name, issued.from ?? null),
+                title: t.updateFailed(issued.label, issued.from ?? null),
                 description: ticket?.said ?? undefined,
                 tone: 'danger',
             })
@@ -165,7 +194,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         onSuccess: onClose,
         onError: notifyError,
     })
-    const command = ticketCommand(issued.ticket.url, via || `ssh root@${issued.name} sh`)
+    const command = ticketCommand(issued.ticket.url, via || issued.via)
     const left = Math.max(0, Math.round(issued.ticket.expires_at - now / 1000))
     const fetched = state !== 'open' && state !== 'expired' && state !== 'cancelled'
     const final =
@@ -189,7 +218,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                         : 'waiting',
             text: (
                 <>
-                    <strong>{t.steps.running(issued.name)}</strong>
+                    <strong>{t.steps.running(issued.label)}</strong>
                     {update && state === 'running' && ` · ${t.steps.installing}`}
                 </>
             ),
@@ -214,10 +243,10 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
             size='lg'
             title={
                 update
-                    ? m.updateTitle(issued.name, issued.version ?? '')
-                    : t.title(t.actions[issued.action] ?? issued.action, issued.name)
+                    ? m.updateTitle(issued.label, issued.version ?? '')
+                    : t.title(t.actions[issued.action] ?? issued.action, issued.label)
             }
-            description={t.description(issued.name)}
+            description={t.description(issued.label)}
             note={state === 'open' || state === 'running' ? t.closeNote(update) : undefined}
             footer={
                 <>
@@ -524,10 +553,16 @@ export function MachineActions({
     const {make, issued, close} = useTickets()
     const remove = useRemove(machine.name)
     const ticket = (body: TicketRequest) =>
-        make.mutate({name: machine.name, body}, {onSuccess: () => setOpen(null), onError: notifyError})
+        make.mutate(
+            {name: machine.name, body, label: shownName(machine)},
+            {onSuccess: () => setOpen(null), onError: notifyError},
+        )
     const shut = (o: boolean) => !o && setOpen(null)
     const client = machine.kind === 'client'
     const joined = machine.joined && !client
+    // A cover app comes in by Take over from its host's page, never installed from its own.
+    const installs = !machine.joined && !client && machine.kind !== 'app'
+    const label = shownName(machine)
     const queryClient = useQueryClient()
     // ponytail: one round reads every machine's facts, as Apply's does; a per-machine read if a large fleet's round is slow.
     const read = useMutation({
@@ -550,7 +585,7 @@ export function MachineActions({
     }, [open, settings, onSettings])
     return (
         <>
-            {!machine.joined && !client && (
+            {installs && (
                 <Button
                     variant='primary'
                     onClick={() => setOpen('install')}
@@ -559,7 +594,7 @@ export function MachineActions({
                     {m.install}…
                 </Button>
             )}
-            {joined && (
+            {joined && machine.kind !== 'app' && (
                 <Button
                     variant='ghost'
                     loading={read.isPending}
@@ -581,7 +616,7 @@ export function MachineActions({
                     </Button>
                 </DropdownMenuTrigger>
                 <MenuContent
-                    aria-label={m.actionsFor(machine.name)}
+                    aria-label={m.actionsFor(label)}
                     className='w-75'
                 >
                     <MenuItem
@@ -629,7 +664,7 @@ export function MachineActions({
                             </MenuItem>
                         </>
                     )}
-                    {!machine.joined && !client && (
+                    {installs && (
                         <MenuItem
                             icon={Terminal}
                             onSelect={() => setOpen('install')}
@@ -670,7 +705,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'takeover'}
                 onOpenChange={shut}
-                title={m.takeOverAgainTitle(machine.name)}
+                title={m.takeOverAgainTitle(label)}
                 description={`${m.takeOverAgainDescription} ${m.ticketNote}`}
                 confirm={m.makeTicket}
                 icon={Terminal}
@@ -679,7 +714,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'release'}
                 onOpenChange={shut}
-                title={m.releaseTitle(machine.name)}
+                title={m.releaseTitle(label)}
                 description={m.releaseDescription}
                 confirm={m.releaseAction}
                 danger
@@ -688,7 +723,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'remove'}
                 onOpenChange={shut}
-                title={m.removeTitle(machine.name)}
+                title={m.removeTitle(label)}
                 description={m.removeDescription}
                 confirm={m.remove}
                 icon={Trash2}

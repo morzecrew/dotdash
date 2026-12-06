@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from ..core import cdns
 from ..core.health import CERT_DAYS
+from ..core.roster import App, Machine
 from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
 from .apply import takes_relay_cdns, takes_relay_fronts
@@ -228,12 +229,21 @@ def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirr
     return out
 
 
+def credential(net: Aggregate, m: Machine) -> str | None:
+    """m's own credential document, a cover app's its host's."""
+    if isinstance(m, App):
+        host = net.draft.roster.find(m.host) or net.live.roster.find(m.host)
+        return host and host.credentials
+    return m.credentials
+
+
 def machines(net: Aggregate) -> list[Check]:
     o, out = net.observed, []
     joined = [m for m in net.machines() if m.joined]
     if not joined:
         return out
-    shared = sorted(m.name for m in joined if m.credentials is None)
+    # A cover app's credential is its host's (roster.App).
+    shared = sorted(m.name for m in joined if credential(net, m) is None)
     if net.authority and net.authority.credentials:
         out.append(Check(
             key="credentials", area="machines", state="warning" if shared else "pass",

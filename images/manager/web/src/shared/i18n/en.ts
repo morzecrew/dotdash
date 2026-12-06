@@ -331,10 +331,14 @@ export const en = {
         name: 'Name',
         nameHint: '1 to 32 lowercase letters, digits and dashes.',
         kind: 'Kind',
-        kinds: {server: 'Server', relay: 'Relay', canary: 'Canary', client: 'Client', utility: 'Utility'} as Record<
-            string,
-            string
-        >,
+        kinds: {
+            server: 'Server',
+            relay: 'Relay',
+            canary: 'Canary',
+            client: 'Client',
+            utility: 'Utility',
+            app: 'Cover app',
+        } as Record<string, string>,
         // A utility's kind, by the bundle it runs: Machines lists every one under Utilities.
         products: {'acme-dns': 'Acme DNS'} as Record<string, string>,
         // In a kind picker: what a kind runs, where it isn't plain. acme-dns is the one utility the manager follows yet.
@@ -486,6 +490,8 @@ export const en = {
         syncNowDesc: 'fetch and apply its newest document',
         takeOverAgainDesc: 'read it as it is and join it again',
         takeOverAgainTitle: (name: string) => `Take over ${name} again?`,
+        // A cover app, as the UI names it: its product on its host.
+        appOn: (app: string, host: string) => `${app} on ${host}`,
         releaseItem: 'Release from the manager',
         removeItem: 'Remove',
         removeDesc: 'from the draft, gone at Publish',
@@ -819,6 +825,7 @@ export const en = {
             server: 'Servers',
             relay: 'Relays',
             canary: 'Canaries',
+            app: 'Cover apps',
         },
         ifNothing: 'If you do nothing',
         ifNothingMeta: 'machines install new releases by themselves, when a release can be rolled back',
@@ -1734,6 +1741,8 @@ export const en = {
                 own: 'Your own app',
                 notFollowed: 'not followed',
                 notFollowedTip: 'Installed by hand: the manager reads what the site serves, not the app itself.',
+                takeOver: (app: string) => `Take over ${app}`,
+                notServed: 'followed, not what the site serves',
             },
             acmeDns: 'acme-dns',
             acmeWaiting: 'Its facts are not read yet: acme-dns publishes them from dotdash-utils 0.4.0 on.',
@@ -2146,6 +2155,7 @@ export const en = {
             folder: 'Folder',
             folderKept: (folder: string) =>
                 `kept from its first name, ${folder}: a rename changes nothing on the machine`,
+            folderHost: (host: string) => `${host}’s, beside it, with ${host}’s credential`,
         },
         fields: {
             document: 'Document',

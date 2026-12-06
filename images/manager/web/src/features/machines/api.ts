@@ -10,6 +10,16 @@ export type Reading = Schemas['Reading']
 export const kindLabel = (m: Pick<Machine, 'kind' | 'product'>) =>
     m.product ? (en.forms.products[m.product] ?? m.product) : (en.forms.kinds[m.kind] ?? m.kind)
 
+/** A machine as the UI names it: a cover app, which nothing lists, as its product on its host. */
+export const shownName = (m: Pick<Machine, 'kind' | 'name' | 'product' | 'host'>) =>
+    m.kind === 'app' ? en.machine.appOn(kindLabel(m), m.host ?? '') : m.name
+
+/** The cover apps the manager follows on a server or relay, shown inside it alone. */
+export const appsOf = (all: Machine[], host: string) => all.filter((m) => m.kind === 'app' && m.host === host)
+
+/** A machine's channel, as the network's channels key it: its kind's, a cover app's product's. */
+export const channelOf = (m: Pick<Machine, 'kind' | 'product'>) => (m.kind === 'app' ? (m.product ?? m.kind) : m.kind)
+
 /** The observe loop reads every 10 minutes; a minute's polling shows a round soon after it lands. */
 const POLL = 60_000
 

@@ -30,6 +30,7 @@ from dotdash_manager.app.releases import (
     latest_patches,
     list_tags,
 )
+from dotdash_manager.core.roster import COVER_APPS
 
 MANIFEST = b"""api_version: selfhost/v1alpha1
 kind: application-release
@@ -154,7 +155,8 @@ def test_each_kind_is_read_hourly_and_keeps_its_last_good_answer():
     assert r.channels["server"].state == "unknown" and r.channels["server"].why == "not read yet"
     answers["dotdash/relay"] = Failed("ghcr.io did not answer: ConnectError")
     asyncio.run(r.refresh())
-    assert sorted(asked) == ["dotdash-utils/acme-dns", "dotdash/canary", "dotdash/client", "dotdash/relay", "dotdash/server"]
+    assert sorted(asked) == sorted(["dotdash-utils/acme-dns", "dotdash/canary", "dotdash/client", "dotdash/relay",
+                                    "dotdash/server", *(f"dotdash-utils/{a}" for a in COVER_APPS)])
     s, rl = r.channels["server"], r.channels["relay"]
     assert (s.state, s.newest.version, s.read_at, s.why) == ("ok", "0.27.0", 1_800_000_000, None)
     assert s.channel == "oci://ghcr.io/morzecrew/dotdash/server:stable"

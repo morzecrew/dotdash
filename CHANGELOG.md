@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager follows a dotdash-utils cover app installed by hand: **Take over** on its host's **Cover** card. The app shows there with its health and release, opens a page of its own, and updates after the canaries under **Cover apps** in Settings, **Updates**. It alerts when down, and goes with its host.
+
 - Machines has a **Cover** column for servers and relays, and a machine's page a **Cover** card: a dotdash-utils cover app by name, your own app, or the bundled page, in amber. Servers and relays report their `cover` in their facts for it.
 
 - With a CleanIP API key under Settings, **Advanced**, the manager looks up each server's exit on CleanIP and shows its score and grade, its use and origin, and whether it's a proxy, a VPN or Tor, on the server's page and in Topology. It asks every 6 hours and at most 20 new addresses a day.

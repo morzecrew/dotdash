@@ -1,7 +1,7 @@
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Group} from '@/features/devices/api'
-import type {Machine} from '@/features/machines/api'
+import {shownName, type Machine} from '@/features/machines/api'
 import {healthOf, verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
 
@@ -20,7 +20,9 @@ export const devicePaths = (machines: Machine[], skip: Set<string>) =>
     machines.filter((m) => !skip.has(m.name)).flatMap((m) => Object.values(m.paths ?? {}))
 
 /** The fleet in numbers: what the Overview's tiles count; skip, the servers devices don't reach themselves. */
-export function fleet(machines: Machine[], checks: Check[], skip = new Set<string>()) {
+export function fleet(all: Machine[], checks: Check[], skip = new Set<string>()) {
+    // A cover app is its host's, never counted as a machine: a down one shows among what needs you (attention).
+    const machines = all.filter((m) => m.kind !== 'app')
     const joined = machines.filter((m) => m.joined)
     const relays = machines.filter((m) => m.kind === 'relay')
     const paths = devicePaths(machines, skip)
@@ -81,7 +83,7 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
             {
                 key: `m:${m.name}`,
                 tone: v,
-                title: m.name,
+                title: shownName(m),
                 detail: lines[0] ?? [health.word, health.detail].filter(Boolean).join(': '),
                 machine: m.name,
                 machines: [m.name],

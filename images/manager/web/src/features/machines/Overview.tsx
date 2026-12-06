@@ -1,8 +1,9 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {AppWindow, Check, ChevronRight, Cloud, ExternalLink, Globe, Info} from 'lucide-react'
+import {AppWindow, Check, ChevronRight, Cloud, Download, ExternalLink, Globe, Info} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
+import {notifyError} from '@/features/auth/StepUp'
 import {checkFlags, checkLine, reportUrl} from '@/features/cleanip/api'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
@@ -20,12 +21,13 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import {AcmeParents} from './AcmeParents'
-import type {Machine, Reading} from './api'
-import {agoText, waitsFor} from './health'
+import {appsOf, kindLabel, type Machine, type Reading, type TicketRequest} from './api'
+import {agoText, healthOf, waitsFor} from './health'
 import {byPath} from './history'
 import {LatencyDialog} from './Latency'
 import type {At} from './latency'
 import {and} from './MachinePage'
+import {TicketDialog, useTickets} from './Tickets'
 
 const t = en.machines
 const o = t.overview
@@ -378,7 +380,10 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     host={s.domain}
                     tags={(s.serves ?? []).map((label) => ({label}))}
                 />
-                <CoverCard machine={m} />
+                <CoverCard
+                    machine={m}
+                    all={all}
+                />
                 <CdnsCard refs={s.cdns ?? []} />
                 {(s.exit || score) && (
                     <Card
@@ -444,39 +449,118 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
 
 /**
  * What a server's or relay's site serves past its own files, as its facts say: a cover app of dotdash-utils', the
- * operator's own, or the bundled page, which every dotdash site without a cover app shares.
+ * operator's own, or the bundled page, which every dotdash site without a cover app shares; and the cover apps the
+ * manager follows on it, each opening its own page. One installed by hand is offered to take over.
  */
-function CoverCard({machine: m}: {machine: Machine}) {
+type Product = NonNullable<TicketRequest['product']>
+
+function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const c = o.cover
     const s = m.site
-    if (!s) return null
+    const apps = appsOf(all, m.name)
+    const {make, issued, close} = useTickets()
+    if (!s && apps.length === 0) return null
+    const serving = s?.serves === 'app' ? apps.find((a) => a.product === s.app) : undefined
+    // The product's alias, which the service named only where it is one of dotdash-utils' (views.site).
+    const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
+    const takeOver = (product: Product) =>
+        make.mutate(
+            {name: m.name, body: {action: 'takeover', product}, label: en.machine.appOn(product, m.name)},
+            {onError: notifyError},
+        )
     return (
         <Card
             title={c.title}
             meta={c.meta}
+            actions={
+                free && (
+                    <Button
+                        size='sm'
+                        loading={make.isPending}
+                        onClick={() => takeOver(free)}
+                    >
+                        <Download className='k-icon' />
+                        {c.takeOver(free)}…
+                    </Button>
+                )
+            }
         >
             <RowList>
-                <Row
-                    icon={AppWindow}
-                    title={s.serves === 'app' ? s.app : s.serves === 'own' ? c.own : c.pages}
-                    meta={s.serves === 'pages' ? c.pagesLine : <span className='k-mono'>{s.cover}</span>}
-                    end={
-                        s.serves === 'pages' ? (
-                            <StatusText
-                                tone='warn'
-                                icon
-                            >
-                                {c.noApp}
-                            </StatusText>
-                        ) : s.serves === 'app' ? (
-                            <Tip content={c.notFollowedTip}>
-                                <span className='k-muted'>{c.notFollowed}</span>
-                            </Tip>
-                        ) : undefined
-                    }
-                />
+                {serving && s ? (
+                    <AppRow
+                        app={serving}
+                        meta={<span className='k-mono'>{s.cover}</span>}
+                    />
+                ) : (
+                    s && (
+                        <Row
+                            icon={AppWindow}
+                            title={s.serves === 'app' ? s.app : s.serves === 'own' ? c.own : c.pages}
+                            meta={s.serves === 'pages' ? c.pagesLine : <span className='k-mono'>{s.cover}</span>}
+                            end={
+                                s.serves === 'pages' ? (
+                                    <StatusText
+                                        tone='warn'
+                                        icon
+                                    >
+                                        {c.noApp}
+                                    </StatusText>
+                                ) : s.serves === 'app' ? (
+                                    <Tip content={c.notFollowedTip}>
+                                        <span className='k-muted'>{c.notFollowed}</span>
+                                    </Tip>
+                                ) : undefined
+                            }
+                        />
+                    )
+                )}
+                {apps
+                    .filter((a) => a !== serving)
+                    .map((a) => (
+                        <AppRow
+                            key={a.name}
+                            app={a}
+                            meta={c.notServed}
+                        />
+                    ))}
             </RowList>
+            <TicketDialog
+                issued={issued}
+                onClose={close}
+            />
         </Card>
+    )
+}
+
+/** A cover app the manager follows, by its product: its release, then meta; its health at the end, plain when up. */
+function AppRow({app, meta}: {app: Machine; meta: ReactNode}) {
+    const h = healthOf(app)
+    return (
+        <RowLink
+            to='/machines/$name'
+            params={{name: app.name}}
+            icon={AppWindow}
+            title={kindLabel(app)}
+            meta={
+                <>
+                    {app.release && <>{app.release} · </>}
+                    {meta}
+                </>
+            }
+            end={
+                h.tone === 'ok' ? (
+                    h.word
+                ) : (
+                    <StatusText
+                        tone={h.tone}
+                        icon={h.tone !== 'unknown'}
+                        dot={h.tone === 'unknown'}
+                    >
+                        {h.word}
+                    </StatusText>
+                )
+            }
+        />
     )
 }
 
@@ -585,7 +669,10 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                         ]}
                     />
                 </Address>
-                <CoverCard machine={m} />
+                <CoverCard
+                    machine={m}
+                    all={all}
+                />
                 <CdnsCard refs={r.cdns ?? []} />
                 {role.some(Boolean) && (
                     <Card title={o.role}>
