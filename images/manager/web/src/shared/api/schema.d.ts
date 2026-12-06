@@ -2385,6 +2385,8 @@ export interface components {
              * @default false
              */
             https?: boolean;
+            /** Fetch */
+            fetch?: number | null;
             hop?: components["schemas"]["Part"] | null;
             leg?: components["schemas"]["Part"] | null;
             upstream?: components["schemas"]["Part"] | null;
@@ -2392,7 +2394,7 @@ export interface components {
              * Why
              * @default []
              */
-            why?: ("no_server" | "server_old" | "no_line" | "line_down" | "canary_old")[];
+            why?: ("no_server" | "server_old" | "no_line" | "line_down" | "canary_old" | "apart")[];
             /**
              * Stands
              * @default []
@@ -2903,11 +2905,6 @@ export interface components {
              * @enum {string}
              */
             how?: "measured" | "derived";
-            /**
-             * Below
-             * @default false
-             */
-            below?: boolean;
         };
         /**
          * PasskeyInfo

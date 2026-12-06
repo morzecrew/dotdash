@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.
 
+### Fixed
+
+- **Where the time goes** added a relay's own figure for its leg, a fetch on a new connection worth several round trips, so its parts could add up to far more than the round trip. The leg is now what the way to the entry and the upstream line leave, and parts that still add up to more leave the round trip whole.
+
 ## [0.29.1] - 2026-12-06
 
 ### Changed

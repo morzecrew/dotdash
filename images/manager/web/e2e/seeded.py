@@ -11,7 +11,8 @@ of a1, which no canary watches. r1 reports a host no CDN holds. r2 runs
 0.28, whose SNI names and door's edge addresses the manager sets.
 
 With latency, every machine on 0.29: c1 reads xhttp through r1 in 168 ms, 412
-on a new connection, reality blocked; r1's leg to a1 is 22 ms, a1's line 96.
+on a new connection, 50 to r1, reality blocked; a1's line is 96, so r1's leg
+to a1 is 22 (r1's own fetch through it 54).
 
 Usage: seeded.py <data> <port> <web> [cdns|latency]
 """
@@ -75,10 +76,10 @@ if cdns:
 if latency:
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
-                                    "ms": {"a1.example.net": 22}}}}
+                                    "ms": {"a1.example.net": 54}}}}
     read["c1"] |= {"checked_at": int(time.time()), "direct_ms": 41}
     read["c1"]["targets"]["r1@a"] |= {"paths": {"xhttp": True, "reality": False}, "latency_ms": {"xhttp": 168},
-                                      "first_ms": {"xhttp": 412}}
+                                      "first_ms": {"xhttp": 412}, "hop_ms": 50}
 
 app = create_app(data, port, web)
 vault, setup = app.state.vault, app.state.vault.setup
