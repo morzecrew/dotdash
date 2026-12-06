@@ -112,9 +112,10 @@ before you Publish.
 | Relays | Half of them per wave, after every server |
 | Canaries and clients | One last wave |
 
-Until its wave, a machine keeps the release it had. A wave is done once each
-of its machines runs the release, with every service up. The next wave goes a
-minute later.
+Until its wave, a machine keeps the release it had. One its update timer
+decided holds meanwhile, so a rollout paused overnight doesn't become every
+relay updating at 04:00. A wave is done once each of its machines runs the
+release, with every service up. The next wave goes a minute later.
 
 The rollout pauses and sends nothing more when a machine of the wave:
 

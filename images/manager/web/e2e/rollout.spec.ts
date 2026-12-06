@@ -13,13 +13,14 @@ test('a release to many machines goes out in waves, pauses at a failure, goes on
         await setUp(page, service)
         const nav = page.getByRole('navigation', {name: 'Sections'})
 
-        // Apply says the waves before Publish, and sends the release to the first alone.
+        // Apply says the waves before Publish, and sends the release to the first alone, a hold to the rest, which
+        // their update timers decided.
         await nav.getByRole('link', {name: /^Apply/}).click()
         await expect(page.getByText('release in 4 waves')).toBeVisible()
         await expect(page.getByText('a1 · r1 · r2 · c1')).toBeVisible()
         await page.getByRole('button', {name: 'Publish'}).click()
         const publish = page.getByRole('alertdialog')
-        await expect(publish.getByRole('heading', {name: 'Publish to 1 machine?'})).toBeVisible()
+        await expect(publish.getByRole('heading', {name: 'Publish to 4 machines?'})).toBeVisible()
         await publish.getByRole('button', {name: 'Publish'}).click()
         const waves = page.locator('.k-issue', {hasText: 'to 0.29.0'})
         await expect(waves.getByText(/^wave 1 of 4 · sent/)).toBeVisible()

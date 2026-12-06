@@ -9,7 +9,8 @@ The waves are planned once, at Publish (waves): one server of each group at a
 time, the groups side by side; then the relays, half of them at a time; then
 the canaries and clients together. A machine of a wave still to come (held)
 gets every document with the release it had (apply.release_now), wherever one
-is rendered, until its wave starts.
+is rendered, until its wave starts: hold where its update timer decided, so a
+rollout paused overnight doesn't turn into every relay updating at 04:00.
 
 The observe round moves it on (advance): a wave is done once each of its
 machines' rows says it runs its new release, fresh, every service up and
@@ -44,9 +45,6 @@ def waves(machines: list[tuple[str, str, str | None]]) -> list[list[str]]:
     return out + ([rest] if rest else [])
 
 
-# ponytail: a held machine on its update timer (was None) keeps no release
-# section, so its timer may still install the newest release at night while a
-# rollout waits paused; hold it for the rollout's length if that ever bites.
 def held(r: Rollout | None) -> set[str]:
     """The machines of the waves still to come, whose documents keep the release they had."""
     return {n for w in r.waves[r.wave + 1:] for n in w} if r else set()

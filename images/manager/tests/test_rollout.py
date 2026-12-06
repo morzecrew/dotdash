@@ -2,7 +2,7 @@ import asyncio
 from datetime import UTC, datetime
 
 import pytest
-from dotdash_manager.app import apply, draft
+from dotdash_manager.app import apply, checks, draft
 from dotdash_manager.app.aggregate import Published, Rollout
 from dotdash_manager.app.observe import Observer
 from dotdash_manager.app.rollout import advance, held, kept, next_wave, waves, within
@@ -94,7 +94,8 @@ def test_go_on_now_stop_and_machines_gone():
 
 def test_publish_starts_waves_holds_the_rest_everywhere_and_the_rounds_go_on(tmp_path):
     """Publish moving every kind to 0.29.0 sends it to a1 alone; the rest keep
-    their release in every document rendered, until their wave; each wave
+    their release in every document rendered, hold for those their update
+    timer decided, until their wave; each wave
     goes once the one before runs it, a round after; a failure pauses it; Go
     on now sends the next; Stop leaves the rest on what they had, in the
     roster as in their documents."""
@@ -110,21 +111,23 @@ def test_publish_starts_waves_holds_the_rest_everywhere_and_the_rounds_go_on(tmp
         assert [n for n, _, _ in mz.sent] == ["a1", "r1", "r2", "c1"], "auto-apply: each one's first"
         draft.set_shared(net, {"server_release": "0.29.0", "relay_release": "0.29.0", "canary_release": "0.29.0"})
         p, send = apply.preview(net)
-        assert p.waves == [["a1"], ["r1"], ["r2"], ["c1"]] and list(send) == ["a1"]
+        assert p.waves == [["a1"], ["r1"], ["r2"], ["c1"]] and list(send) == ["a1", "r1", "r2", "c1"]
         assert [(c.name, c.summary) for c in p.machines[0].changes] == [("release", "0.29.0")]
         await ob.publish(p.revision, p.digest)
-        assert mz.sent[-1][0] == "a1" and mz.sent[-1][1]["release"] == {"version": "0.29.0"} and len(mz.sent) == 5
+        assert [(n, d["release"]) for n, d, *_ in mz.sent[4:]] == [
+            ("a1", {"version": "0.29.0"}), *((n, {"hold": True}) for n in ("r1", "r2", "c1"))], "the rest off their timers"
         r = net.observed.rollout
         assert (r.wave, r.since, r.was, r.revision) == (0, NOW, dict.fromkeys(("a1", "r1", "r2", "c1")), p.revision)
         assert net.observed.activity[-1].said == "Rollout of 0.29.0: in 4 waves, a1 · r1 · r2 · c1"
         # Held everywhere: a canary's first document, the preview, auto-apply's render.
         docs = apply.documents(net.draft, apply.facts(net), net.observed)[0]
-        assert docs["a1"]["release"] == {"version": "0.29.0"} and not [n for n in ("r1", "r2", "c1") if "release" in docs[n]]
+        assert docs["a1"]["release"] == {"version": "0.29.0"}
+        assert [docs[n]["release"] for n in ("r1", "r2", "c1")] == [{"hold": True}] * 3
         assert apply.preview(net)[1] == {}
         mz.rows_["a1"] = row(morzer="0.29.0")
         t[0] += 60
         await ob.observe()
-        assert len(mz.sent) == 5 and net.observed.rollout.settled, "done once, auto-apply sends nothing early"
+        assert len(mz.sent) == 8 and net.observed.rollout.settled, "done once, auto-apply sends nothing early"
         t[0] += 60
         await ob.observe()
         r1, r1_doc = net.observed.rollout, mz.sent[-1][1]
@@ -136,8 +139,10 @@ def test_publish_starts_waves_holds_the_rest_everywhere_and_the_rounds_go_on(tmp
         mz.rows_["r1"] = row("0.28.0", morzer="0.29.0", operation={"kind": "update", "outcome": "failed", "at": at(t[0] + 30)})
         t[0] += 60
         await ob.observe()
-        assert net.observed.rollout.paused == "r1's update ended failed" and len(mz.sent) == 6
+        assert net.observed.rollout.paused == "r1's update ended failed" and len(mz.sent) == 9
         assert net.observed.activity[-1].said == "Rollout of 0.29.0 paused: r1's update ended failed"
+        assert [(c.state, c.said, c.machines) for c in checks.documents(net, t[0]) if c.key == "rollout"] == [
+            ("fail", "Paused at wave 2 of 4: r1's update ended failed", ["r1"])], "it needs you"
         with pytest.raises(CoreException) as e:
             await ob.go_on(0)
         assert e.value.code == "manager.stale", "it stands at wave 1 since"
@@ -149,7 +154,7 @@ def test_publish_starts_waves_holds_the_rest_everywhere_and_the_rounds_go_on(tmp
         await ob.stop()
         assert net.observed.rollout is None and net.revision == revision + 1
         assert net.live.roster.find("c1").release == net.draft.roster.find("c1").release == "hold"
-        assert mz.sent[-1][0] == "c1" and mz.sent[-1][1]["release"] == {"hold": True}
+        assert len(mz.sent) == 10 and mz.sent[7][1]["release"] == {"hold": True}, "c1 held since Publish: nothing to send"
         assert net.observed.activity[-1].said == "Rollout of 0.29.0 stopped: c1 keeps its release"
         assert apply.preview(net)[1] == {} and net.draft == net.live
         with pytest.raises(CoreException) as e:

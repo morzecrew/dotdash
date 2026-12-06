@@ -219,9 +219,13 @@ def release_of(roster: Network, m: Machine, kind: str) -> dict | None:
 
 def release_now(roster: Network, o: Observed, m: Machine) -> dict | None:
     """What m's document says of its release now: as the roster has it, or
-    the one it had while a rollout holds it back (rollout.held). Every
-    document rendered names its release by this, so none goes out early."""
-    return as_release(o.rollout.was[m.name]) if m.name in rollout.held(o.rollout) else release_of(roster, m, m.kind)
+    the one it had while a rollout holds it back (rollout.held), hold where
+    its update timer decided, which would otherwise install the newest release
+    at night with the rest of its kind. Every document rendered names its
+    release by this, so none goes out early."""
+    if m.name in rollout.held(o.rollout):
+        return as_release(o.rollout.was[m.name] or "hold")
+    return release_of(roster, m, m.kind)
 
 
 def planned(net: Aggregate, now: int = 0) -> Rollout | None:

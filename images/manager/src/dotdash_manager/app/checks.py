@@ -138,6 +138,12 @@ def documents(net: Aggregate, now: int) -> list[Check]:
                      else "No machine refuses its newest document", machines=refused,
                      fix="Its page says the step and why; `sudo morzer sync status` there says more" if refused else None,
                      at=o.at or None))
+    # Only while paused: a running one says itself on Apply and the Overview, and in Activity.
+    if (r := o.rollout) and r.paused:
+        out.append(Check(key="rollout", area="documents", state="fail", title="An update in waves goes on",
+                         said=f"Paused at wave {r.wave + 1} of {len(r.waves)}: {r.paused}", machines=r.waves[r.wave],
+                         fix="Apply: Go on now sends the next wave; Stop keeps the rest on the release they had",
+                         at=o.at or None))
     sent = {m.name: o.published[m.name] for m in joined if m.name in o.published and o.published[m.name].id == m.id}
     if sent:
         soon = sorted(n for n, p in sent.items() if p.expires_at - now < EXPIRY)
