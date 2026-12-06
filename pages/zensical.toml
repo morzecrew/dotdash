@@ -9,82 +9,62 @@ repo_url = "https://github.com/morzecrew/dotdash"
 repo_name = "dotdash"
 
 nav = [
-    { "Home" = [
-        "index.md",
-        "ways-in.md",
+    { "Home" = "index.md" },
+    { "Get started" = [
+        "get-started/index.md",
+        "get-started/manager.md",
+        "get-started/first-run.md",
+        "get-started/server.md",
+        "get-started/devices.md",
+        "get-started/relay.md",
+        "get-started/canary.md",
+        "get-started/client.md",
     ] },
-    { "Manager" = [
-        "manager/index.md",
-        "manager/install.md",
-        "manager/first-run.md",
-        { "Guides" = [
-            "manager/devices.md",
-            "manager/publish.md",
-            "manager/cdns.md",
-            "manager/blocking.md",
-            "manager/monitoring.md",
+    { "Guides" = [
+        "guides/devices.md",
+        "guides/device-dns.md",
+        "guides/upstreams.md",
+        "guides/cdn.md",
+        "guides/manager-cdns.md",
+        "guides/cover-site.md",
+        "guides/certificates.md",
+        "guides/several-servers.md",
+        "guides/shared-machine.md",
+        "guides/relay-groups.md",
+        "guides/blocked.md",
+        # Groups last: a page after a group reads as part of it.
+        { "Transports" = [
+            "guides/transports/xhttp-reality.md",
+            "guides/transports/hysteria2.md",
+            "guides/transports/mkcp.md",
+            "guides/transports/dns-tunnel.md",
+            "guides/transports/openflux.md",
         ] },
-        { "Operations" = [
-            "manager/access.md",
-            "manager/machines.md",
-        ] },
-    ] },
-    { "Server" = [
-        "server/index.md",
-        "server/install.md",
-        { "Guides" = [
-            "server/devices.md",
-            "server/device-dns.md",
-            "server/several-servers.md",
-            "server/shared-machine.md",
-        ] },
-        { "Options" = [
-            "server/cover-site.md",
-            "server/certificates.md",
-            "server/upstreams.md",
-            "server/cdn.md",
-            "server/xhttp-reality.md",
-            "server/mkcp.md",
-            "server/hysteria2.md",
-            "server/dns-tunnel.md",
-            "server/openflux.md",
-        ] },
-        { "Operations" = [
-            "server/operations.md",
-            "server/leaks.md",
-            "server/move-server.md",
-        ] },
-        { "Reference" = [
-            "server/parameters.md",
-            "server/secrets.md",
+        { "Client" = [
+            "guides/client/mac.md",
+            "guides/client/network.md",
+            "guides/client/tun.md",
+            "guides/client/rules.md",
+            "guides/client/openflux.md",
         ] },
     ] },
-    { "Relay" = [
-        "relay/index.md",
-        "relay/install.md",
-        "relay/gateway.md",
-        "relay/operations.md",
-        "relay/reference.md",
+    { "Operate" = [
+        "operate/publish.md",
+        "operate/monitoring.md",
+        "operate/canary-checks.md",
+        "operate/server.md",
+        "operate/relay.md",
+        "operate/access.md",
+        "operate/machines.md",
+        "operate/move-server.md",
+        "operate/leaks.md",
     ] },
-    { "Client" = [
-        "client/index.md",
-        "client/install.md",
-        { "Guides" = [
-            "client/mac.md",
-            "client/network.md",
-            "client/rules.md",
-            "client/tun.md",
-            "client/openflux.md",
-        ] },
-        "client/reference.md",
-    ] },
-    { "Canary" = [
-        "canary/index.md",
-        "canary/install.md",
-        "canary/checks.md",
-        "canary/reference.md",
-    ] },
-    { "Releases" = [
+    { "Reference" = [
+        "reference/server-parameters.md",
+        "reference/server-secrets.md",
+        "reference/relay.md",
+        "reference/client.md",
+        "reference/canary.md",
         "reference/releases.md",
         "reference/changelog.md",
     ] },
@@ -103,7 +83,6 @@ features = [
     "navigation.instant.progress",
     "navigation.tabs",
     "navigation.sections",
-    "navigation.indexes",
     "navigation.path",
     "navigation.top",
     "toc.follow",
@@ -132,6 +111,57 @@ accent = "custom"
 [project.markdown_extensions.pymdownx.snippets]
 base_path = ["docs", ".."]
 check_paths = true
+
+# Old URLs, released and bookmarked, land on their pages' new homes.
+[project.plugins.redirects.redirect_maps]
+"ways-in.md" = "get-started/index.md"
+"manager/install.md" = "get-started/manager.md"
+"manager/index.md" = "get-started/manager.md"
+"manager/first-run.md" = "get-started/first-run.md"
+"server/install.md" = "get-started/server.md"
+"server/index.md" = "get-started/server.md"
+"manager/devices.md" = "get-started/devices.md"
+"relay/install.md" = "get-started/relay.md"
+"relay/index.md" = "get-started/relay.md"
+"canary/install.md" = "get-started/canary.md"
+"canary/index.md" = "get-started/canary.md"
+"client/index.md" = "get-started/client.md"
+"client/install.md" = "get-started/client.md"
+"server/devices.md" = "guides/devices.md"
+"server/device-dns.md" = "guides/device-dns.md"
+"server/xhttp-reality.md" = "guides/transports/xhttp-reality.md"
+"server/hysteria2.md" = "guides/transports/hysteria2.md"
+"server/mkcp.md" = "guides/transports/mkcp.md"
+"server/dns-tunnel.md" = "guides/transports/dns-tunnel.md"
+"server/openflux.md" = "guides/transports/openflux.md"
+"server/upstreams.md" = "guides/upstreams.md"
+"server/cdn.md" = "guides/cdn.md"
+"manager/cdns.md" = "guides/manager-cdns.md"
+"server/cover-site.md" = "guides/cover-site.md"
+"server/certificates.md" = "guides/certificates.md"
+"server/several-servers.md" = "guides/several-servers.md"
+"server/shared-machine.md" = "guides/shared-machine.md"
+"relay/gateway.md" = "guides/relay-groups.md"
+"client/mac.md" = "guides/client/mac.md"
+"client/network.md" = "guides/client/network.md"
+"client/tun.md" = "guides/client/tun.md"
+"client/rules.md" = "guides/client/rules.md"
+"client/openflux.md" = "guides/client/openflux.md"
+"manager/blocking.md" = "guides/blocked.md"
+"manager/publish.md" = "operate/publish.md"
+"manager/monitoring.md" = "operate/monitoring.md"
+"canary/checks.md" = "operate/canary-checks.md"
+"server/operations.md" = "operate/server.md"
+"relay/operations.md" = "operate/relay.md"
+"manager/access.md" = "operate/access.md"
+"manager/machines.md" = "operate/machines.md"
+"server/move-server.md" = "operate/move-server.md"
+"server/leaks.md" = "operate/leaks.md"
+"server/parameters.md" = "reference/server-parameters.md"
+"server/secrets.md" = "reference/server-secrets.md"
+"relay/reference.md" = "reference/relay.md"
+"client/reference.md" = "reference/client.md"
+"canary/reference.md" = "reference/canary.md"
 
 [project.markdown_extensions.admonition]
 [project.markdown_extensions.pymdownx.details]

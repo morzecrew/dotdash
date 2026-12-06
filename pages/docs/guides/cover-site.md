@@ -1,0 +1,114 @@
+# Cover site
+
+Anyone who opens `https://example.com`, or probes port 443, gets the cover
+site. The bundled page differs between servers only in its title, so one
+server seen reveals the others. Give each server a site of its own.
+
+`cover` sets what serves the site after your own files. The default, `pages`,
+serves the bundled page. An app's URL serves that app.
+
+## Your own files
+
+Put static files in `/srv/dotdash`, readable by uid 65532. Caddy serves
+changes with no restart. A path with no file gets the bundled page, or the
+app.
+
+```sh
+sudo mkdir -p /srv/dotdash
+sudo cp -r ./my-site/. /srv/dotdash/
+sudo chmod -R a+rX /srv/dotdash
+```
+
+To keep the files elsewhere, make `/srv/dotdash` a symlink.
+
+## An app instead of pages
+
+A live app, with routes, an API and a login wall, looks like a site in use.
+Name its URL in `cover`. Caddy passes it every request except subscriptions,
+XHTTP and your own files. `cover=pages` goes back to the bundled page.
+
+**A container on Caddy's network** is preferred. Run it on `dotdash_edge`. It
+then needs no published port and never meets Xray.
+
+```sh
+docker run -d --name cover-app --restart unless-stopped --network dotdash_edge <image>
+sudo morzer config set cover=http://cover-app:8080
+```
+
+- To attach a running container, use
+  `docker network connect dotdash_edge <container>`.
+- In the app's own Compose file, list `dotdash_edge` under `networks` as
+  `external: true`.
+
+**An app on a host port** is reached as `host.docker.internal`:
+
+```sh
+sudo morzer config set cover=http://host.docker.internal:8080
+```
+
+- Publish it on all addresses (`-p 8080:8080`) or on Docker's bridge address
+  (`-p 172.17.0.1:8080:8080`). `127.0.0.1` alone is unreachable from a
+  container.
+- All addresses also opens the port to the internet. Close it in the firewall,
+  or use the bridge address.
+
+### Picking an app
+
+- Pick a popular open-source app that many people run on their own domains.
+- Run it as its project publishes it. A custom or changed app stands out.
+- Keep it current, and never leave a first-run page or a default password
+  reachable.
+- Turn off its calls to the outside.
+- Use different apps on different machines.
+
+### What the app gets
+
+- Requests for this domain as `Host`.
+- Each visitor's address as `X-Forwarded-For`. Caddy replaces one a visitor
+  sends.
+- Its own headers, passed as a stock reverse proxy passes them.
+- HSTS, `X-Content-Type-Options` and `Referrer-Policy`, added only where the
+  app sends none.
+
+## An app installed with morzer
+
+A cover app shipped as a morzer bundle installs as a second installation and
+joins `dotdash_edge`.
+
+1. Install this server.
+2. Install the app.
+3. Once the app reports healthy, point `cover` at it.
+
+With two installations, add `--product` to each command, or open a shell for
+one product. The commands on these pages leave `--product` out.
+
+```sh
+sudo morzer --product dotdash config set cover=http://<app>:8080
+sudo morzer shell dotdash
+```
+
+On a relay, the product is `dotdash-relay` and the network
+`dotdash-relay_edge`. The app shares that network with Caddy alone, never with
+Xray.
+
+An app on a relay may call a site on a relay this one goes through (`via`). To
+send those calls through the tunnel, name the site in `tunnel_host`. The app
+then calls `http://caddy:8090`, with no TLS, and Caddy sends the calls on as
+HTTPS inside the link.
+
+```sh
+sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
+```
+
+## Troubleshooting
+
+- Visitors get a 502 and `doctor` fails the cover-site check: the app doesn't
+  answer. Any HTTP answer counts, a 401 included.
+- `config set cover=…` is undone: the app it names doesn't answer.
+- Visitors over HTTP/3 ([Hysteria2](transports/hysteria2.md)) show as Xray's address.
+  This is expected.
+- Every visitor shows as Docker's bridge address: Docker relays the port
+  itself, as for IPv6 without its NAT or behind your own web server.
+- `doctor` names an app on `dotdash-relay_default`: it reaches Xray's inbounds
+  there. Move it to `dotdash-relay_edge`, the `network` parameter of a cover
+  app bundle.
