@@ -1,6 +1,6 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {AppWindow, Check, ChevronRight, Cloud, Download, ExternalLink, Globe, Info} from 'lucide-react'
+import {AppWindow, Check, ChevronRight, Cloud, Download, ExternalLink, Globe, Info, Plus} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -21,6 +21,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import {AcmeParents} from './AcmeParents'
+import {AddCover} from './AddCover'
 import {appsOf, kindLabel, type Machine, type Reading, type TicketRequest} from './api'
 import {agoText, healthOf, waitsFor} from './health'
 import {byPath} from './history'
@@ -459,29 +460,42 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const s = m.site
     const apps = appsOf(all, m.name)
     const {make, issued, close} = useTickets()
+    const [adding, setAdding] = useState(false)
     if (!s && apps.length === 0) return null
     const serving = s?.serves === 'app' ? apps.find((a) => a.product === s.app) : undefined
     // The product's alias, which the service named only where it is one of dotdash-utils' (views.site).
     const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
-    const takeOver = (product: Product) =>
+    // Only in place of the bundled page: an app of the operator's own is never replaced from here.
+    const addable = m.joined && s?.serves === 'pages' && apps.length === 0
+    const ticket = (action: 'takeover' | 'install', product: Product) =>
         make.mutate(
-            {name: m.name, body: {action: 'takeover', product}, label: en.machine.appOn(product, m.name)},
-            {onError: notifyError},
+            {name: m.name, body: {action, product}, label: en.machine.appOn(product, m.name)},
+            {onError: notifyError, onSuccess: () => setAdding(false)},
         )
     return (
         <Card
             title={c.title}
             meta={c.meta}
             actions={
-                free && (
+                free ? (
                     <Button
                         size='sm'
                         loading={make.isPending}
-                        onClick={() => takeOver(free)}
+                        onClick={() => ticket('takeover', free)}
                     >
                         <Download className='k-icon' />
                         {c.takeOver(free)}…
                     </Button>
+                ) : (
+                    addable && (
+                        <Button
+                            size='sm'
+                            onClick={() => setAdding(true)}
+                        >
+                            <Plus className='k-icon' />
+                            {c.add}…
+                        </Button>
+                    )
                 )
             }
         >
@@ -524,6 +538,16 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
                         />
                     ))}
             </RowList>
+            {adding && (
+                <AddCover
+                    host={m.name}
+                    all={all}
+                    open
+                    onOpenChange={setAdding}
+                    onInstall={(product) => ticket('install', product)}
+                    pending={make.isPending}
+                />
+            )}
             <TicketDialog
                 issued={issued}
                 onClose={close}

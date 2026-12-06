@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager installs a cover app on a server or relay that serves the bundled page: **Add a cover app** on its **Cover** card picks one, the app fewest sites serve first. Its command installs the app with names and passwords of its own, then points the site at it once it runs.
+
 - The manager follows a dotdash-utils cover app installed by hand: **Take over** on its host's **Cover** card. The app shows there with its health and release, opens a page of its own, and updates after the canaries under **Cover apps** in Settings, **Updates**. It alerts when down, and goes with its host.
 
 - Machines has a **Cover** column for servers and relays, and a machine's page a **Cover** card: a dotdash-utils cover app by name, your own app, or the bundled page, in amber. Servers and relays report their `cover` in their facts for it.
