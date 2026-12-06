@@ -1,77 +1,49 @@
 # The whole machine
 
 The `tun` profile sends every connection on the machine through dotdash,
-with no proxy settings: its Docker containers' and IPv6 included. The proxy
-port and the [rules](rules.md) stay as they are. It is Linux-only: a
-[Mac](mac.md) refuses it, as TUN there would route Docker Desktop's VM.
+containers and IPv6 included, with no proxy settings. The proxy port and the
+[rules](rules.md) stay. It is Linux only.
 
 ```sh
 sudo morzer config set installation.profile=tun
 sudo morzer config unset installation.profile     # back to the proxy port alone
 ```
 
-- DNS answers with fake addresses, and the names go to dotdash, which
-  resolves them. Questions to any resolver not on this machine, such as the
-  router DHCP named, get those answers too, whoever asks: any user,
-  systemd-resolved, a container. While Xray is down they go nowhere.
-  `dns_server` (`1.1.1.1`), asked directly, answers only for
-  dotdash's server names, the direct rules, and `.lan`, `.local` and
-  `.home.arpa` names. Set it to your router's address for the LAN's own
-  names, or where public resolvers don't answer:
+## How it works
+
+- Xray answers all DNS with fake addresses and resolves names through
+  dotdash.
+- `dns_server` (`1.1.1.1`) answers directly for dotdash's servers, the direct
+  rules, and `.lan`, `.local` and `.home.arpa` names. Set it to your router
+  for LAN names, or where public resolvers fail:
 
     ```sh
     sudo morzer config set dns_server=192.168.1.1
     ```
 
-- With dotdash out of reach, nothing gets out around it. Nor while Xray
-  itself is down, after a crash or on the restart for a new subscription,
-  nor while dotdash-client is updated or stopped: a
-  [kill switch](#the-kill-switch) keeps routing rules that let only Xray's
-  own connections and the LAN out then. `sudo morzer doctor` checks they are
-  in place, IPv6's too.
-- Networks the machine is directly on, such as its LAN, stay reachable
-  directly. A service the router forwards to this machine answers the
-  internet with [`inbound_ports`](#a-service-the-router-forwards).
-- The subscription and the dotdash server must be reachable over the
-  machine's main interface, as they normally are. With no link that
-  answers, as on a first start, the subscription's fetch alone goes
-  directly, from Xray.
-
-Xray then runs as root with `NET_ADMIN`, `DAC_OVERRIDE` and
-`NET_BIND_SERVICE`, on the host's network, with `/dev/net/tun`: a TUN
-interface takes nothing less. Its root filesystem stays read-only.
+- A [kill switch](#the-kill-switch) lets only Xray and the LAN out, even
+  while Xray is down, updated or stopped.
+- The server and subscription must be reachable over the main interface.
+- Xray runs as root with `NET_ADMIN`, `DAC_OVERRIDE` and `NET_BIND_SERVICE`,
+  on the host's network, with `/dev/net/tun` and a read-only root.
 
 ## The kill switch
 
-The kill switch runs beside Xray as root with `NET_ADMIN` alone, on the
-host's network. It keeps routing rules, and an nftables table that sends DNS
-into TUN. They stay when it stops, so an update, a restart or
-`sudo morzer stop` never opens the machine: stopped, it reaches nothing but
-its LAN until dotdash-client starts again. Leaving the profile takes them
-out: the base files run the same service, which removes them and then idles.
+The kill switch keeps routing rules, and an nftables table that sends DNS
+into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
 
-They live in the kernel alone, so a reboot takes them out too. If the machine
-reaches nothing but its LAN, or resolves no name, with dotdash-client gone,
-removed or with Docker down, take them out by hand (`nft` is in the
-nftables package):
+- Its rules stay when it stops, so a stopped client leaves only the LAN.
+- Leaving the profile, or a reboot, takes them out ([From boot](#from-boot)).
+- `doctor` checks they are in place.
 
-```sh
-for p in 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
-sudo nft delete table inet dotdash
-# and with inbound_ports set
-for p in 8994 8995; do sudo ip rule del pref $p; done
-sudo ip route flush table 9005
-sudo nft delete table ip dotdash_inbound
-```
-
-Remove dotdash-client only after leaving the profile, or run that after.
+!!! warning
+    Leave the profile before removing dotdash-client. Otherwise the machine
+    reaches nothing but its LAN.
 
 ### From boot
 
-At boot the rules come back with dotdash-client, once Docker starts it, and
-until then the machine gets out directly. A unit that puts them in before the
-network comes up closes that gap. It takes `nft`, and the kill switch's DNS
-table word for word, so the kill switch keeps it:
+After a boot the machine gets out directly until Docker starts the client.
+This unit closes that gap. It needs `nft`. Keep the table word for word:
 
 ```text title="/etc/dotdash-killswitch.nft"
 table inet dotdash {
@@ -114,12 +86,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable dotdash-killswitch.service
 ```
 
-Xray's own connections get out seconds after Docker starts dotdash-client,
-once the kill switch adds the rule that lets them (pref 9000), and so do
-[`inbound_ports`](#a-service-the-router-forwards)' replies: the unit adds
-none of their rules. Off the
-profile, the base files' service takes the unit's rules out at each boot;
-disable the unit before removing dotdash-client:
+Xray, and `inbound_ports` replies, get out seconds after Docker starts the
+client. Disable the unit before removing dotdash-client:
 
 ```sh
 sudo systemctl disable dotdash-killswitch.service
@@ -127,57 +95,28 @@ sudo systemctl disable dotdash-killswitch.service
 
 ## A service the router forwards
 
-A service on this machine that the router forwards from the internet, such
-as SSH, gets no answer under `tun` to a peer off the machine's networks: the
-kill switch sends the replies into TUN, where they go nowhere. The LAN's own
-connections are answered as before. `inbound_ports` lists the local TCP
-ports whose connections are answered the way they came:
+Under `tun`, a forwarded service such as SSH can't answer peers outside the
+LAN. List its local TCP ports in `inbound_ports` to answer them around TUN:
 
 ```sh
 sudo morzer config set inbound_ports="22 443"
 sudo morzer config unset inbound_ports     # none again
 ```
 
-Ports go by spaces or commas, from 1 to 65535; anything else fails the
-change. They are the ports the service listens on here, not the router's: a
-router that forwards its port 2222 to this machine's 22 takes `22`.
-
-- **Replies alone.** A connection that comes in on the interface of the
-  machine's default route, to a listed port of the machine itself, is marked
-  as it opens, and its replies leave by that interface, around TUN. Nothing
-  else does: not a connection this machine opens, from that port or any
-  other, whatever the user or program, nor one in through TUN, a container's
-  bridge or loopback. It opens no port, adds no firewall rule that accepts
-  anything, and leaves the router's forwarding to you.
-- **Taking a port off the list**, or unsetting it, stops its open
-  connections' replies too.
-- **One uplink, IPv4, TCP.** One default route, on the interface the router
-  is on, and a router that forwards to the machine's own address, as a home
-  router's port forwarding does. Not covered: UDP, IPv6, several default
-  routes, and ports Docker publishes for a container, whose connections go
-  to the container's address rather than the machine's.
-- **With no default route**, the replies are unreachable, never sent
-  another way.
+- Separate ports by spaces or commas, 1 to 65535.
+- List the port the service listens on, not the router's: 2222 forwarded to
+  22 takes `22`.
+- Only replies to connections in on the default route's interface go around
+  TUN. It opens no port.
+- Removing a port stops its open connections' replies too.
+- It covers one default route, IPv4 and TCP. Not UDP, IPv6 or container
+  ports. With no default route, replies are dropped.
 
 ### rp_filter
 
-A strict `rp_filter` on that interface (`1`, the greater of
-`net.ipv4.conf.all.rp_filter` and the interface's) drops a connection from
-off the machine's networks before it is marked, as the way back it finds is
-TUN. `doctor` fails then, and names the fix: `src_valid_mark=1` has the check
-look with the connection's mark, and keeps it strict; `rp_filter=2` makes it
-loose. `eth0` below stands for the interface of the default route
-(`ip route show default`).
-
-While Xray is down, after a crash or on its restart for a new subscription,
-a reply finds no route before it can be marked, and a loose `rp_filter`
-drops the connection too. Two settings keep the replies going then, open
-connections' and new ones': `tcp_fwmark_accept`, so the service's socket
-takes the mark from the connection's first packet, and `src_valid_mark`
-where `rp_filter` is on. Without them, the replies stop with everything else
-until Xray is back. `tcp_fwmark_accept` hands any connection its first
-packet's mark; nothing but this marks packets coming in, unless your own
-firewall does.
+`eth0` below stands for the default route's interface
+(`ip route show default`). Set these so replies keep going while Xray
+restarts:
 
 ```sh
 printf '%s\n' net.ipv4.tcp_fwmark_accept=1 net.ipv4.conf.eth0.src_valid_mark=1 \
@@ -185,14 +124,14 @@ printf '%s\n' net.ipv4.tcp_fwmark_accept=1 net.ipv4.conf.eth0.src_valid_mark=1 \
 sudo sysctl --system
 ```
 
+`tcp_fwmark_accept` hands any connection its first packet's mark. Nothing
+else marks incoming packets, unless your own firewall does.
+
 ### Checking it
 
-Connect from off the machine's networks, such as a phone off Wi-Fi, to the
-router's address and forwarded port: `nc 203.0.113.7 2222` shows the SSH
-server's banner. From the LAN, a connection to the router's own address may
-be answered by the router itself (hairpin NAT), and proves nothing.
-`sudo morzer doctor` checks the rules and the `rp_filter`, and names the
-settings Xray's restarts need. On the machine:
+From outside the LAN, such as a phone off Wi-Fi, run
+`nc 203.0.113.7 2222` against the router. It shows the SSH banner. A test
+from the LAN proves nothing. On the machine:
 
 ```sh
 ip rule show pref 8994          # fwmark 0x10000000/0x10000000 lookup 9005
@@ -202,71 +141,78 @@ sudo docker exec $(sudo docker ps -qf name=killswitch) nft list table ip dotdash
 
 ## A gateway for the LAN
 
-Under `tun`, the machine can be its LAN's gateway: devices whose gateway is
-its address go through dotdash too, with nothing to set up on them.
+Under `tun`, the machine can be the LAN's gateway. It sits beside the main
+router, with one interface, and carries IPv4 only. The main router keeps the
+internet link and DHCP. To replace the router, use a system such as OpenWrt
+instead.
 
-It is a gateway beside the main router, on the same LAN: one network
-interface, and the main router keeps the internet link and hands out
-addresses. It doesn't replace the router. Making this machine the LAN's only
-router, with two interfaces, its own DHCP server and NAT, is host setup that
-dotdash leaves to you; a router system such as OpenWrt suits that better.
+`192.168.1.10` below stands for this machine's LAN address (`hostname -I`).
 
-It carries IPv4 only. IPv6 from the LAN can't go through it, so step 4 turns
-IPv6 off around it, before any device is pointed at it.
-
-!!! note
-    `192.168.1.10` below stands for this machine's LAN address
-    (`hostname -I` shows it): use yours.
-
-1. **Turn it on**, so `doctor` checks the host for it:
+1. **Turn it on**, so `doctor` checks the host:
 
     ```sh
     sudo morzer config set gateway=true
     ```
 
-2. **Let the host forward.** It must forward IPv4:
+2. **Let the host forward** IPv4:
 
     ```sh
     echo net.ipv4.ip_forward=1 | sudo tee /etc/sysctl.d/90-dotdash-gateway.conf
     sudo sysctl --system
     ```
 
-    Docker sets the host's `FORWARD` policy to `DROP` on many machines, which
-    drops the LAN's traffic before TUN sees it (dropped, never sent around
-    dotdash). Two rules in Docker's `DOCKER-USER` chain let it through:
+    Docker's `FORWARD` policy often drops LAN traffic. Accept it in
+    `DOCKER-USER`:
 
     ```sh
     sudo iptables -I DOCKER-USER -o Meta -j ACCEPT
     sudo iptables -I DOCKER-USER -i Meta -j ACCEPT
     ```
 
-    They don't outlive a reboot by themselves: add them to whatever restores
-    the host's firewall, or to a systemd unit that runs after
-    `docker.service`. `doctor` names whichever is missing.
+    These rules don't survive a reboot. Add them to your firewall restore, or
+    to a unit after `docker.service`.
 
-3. **Answer the LAN's DNS**, if devices are to ask this machine:
+3. **Answer the LAN's DNS**, if devices should ask this machine. Don't use
+   `0.0.0.0:53`, which clashes with systemd-resolved:
 
     ```sh
     sudo morzer config set dns_listen=192.168.1.10:53
     ```
 
-    Not `0.0.0.0:53`, which clashes with systemd-resolved's stub.
-
-4. **Turn IPv6 off around it.** A main router that advertises IPv6 gives
-   every device a second way out, straight past this machine. Turn off IPv6,
-   or its router advertisements, on the main router; failing that, on each
-   device. Then check on this machine:
+4. **Turn IPv6 off** before pointing devices at it: on the main router, or
+   its router advertisements. Failing that, on each device. Then check:
 
     ```sh
     ip -6 route show default     # prints nothing once the main router stops advertising
     ```
 
-    A line with `proto ra` there means the LAN still has IPv6 from the main
-    router.
+5. **Point devices at it:** hand out `192.168.1.10` as gateway and DNS from
+   the main router's DHCP, or set it on each device.
 
-5. **Point devices at it:** hand out `192.168.1.10` as the gateway (and DNS
-   server) from the main router's DHCP, or set it on each device.
+6. **Check from a device:** an IP checker shows the dotdash exit. An IPv6
+   test (`curl -6 https://api6.ipify.org`) fails.
 
-6. **Check from a device:** an IP checker shows the dotdash exit, and an IPv6
-   test (`curl -6 https://api6.ipify.org`) fails rather than showing the
-   device's own address.
+## Troubleshooting
+
+- **No internet, or no names, with dotdash-client gone or Docker down:** the
+  kill switch's rules remain. Remove them (`nft` is in the nftables package):
+
+    ```sh
+    for p in 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
+    sudo nft delete table inet dotdash
+    # and with inbound_ports set
+    for p in 8994 8995; do sudo ip rule del pref $p; done
+    sudo ip route flush table 9005
+    sudo nft delete table ip dotdash_inbound
+    ```
+
+- **`doctor` fails on `rp_filter`:** a strict `rp_filter` on the interface
+  (`1`, the greater of `net.ipv4.conf.all.rp_filter` and the interface's)
+  drops forwarded connections. Set `src_valid_mark=1` to keep it strict, or
+  `rp_filter=2`.
+- **Forwarded replies stop while Xray restarts:** set the
+  [rp_filter](#rp_filter) sysctls.
+- **`doctor` names a missing gateway rule:** add the `DOCKER-USER` rules or
+  `ip_forward` from step 2.
+- **`ip -6 route show default` shows `proto ra`:** the LAN still gets IPv6
+  from the main router.

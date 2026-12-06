@@ -2,18 +2,15 @@
 
 A relay carries devices of one or more server groups. A server group is one
 server, or [several sharing keys](../server/several-servers.md), with a
-`name`. Two lines pass between them: the relay's line goes into each
-server's `relays`, and each server's line for the relay goes into the
-relay's `servers`. Nobody copies devices or ids by hand. The relay fetches
-each group's devices from its servers every minute. A relay still at 0.18
-moves while its servers run 0.20: [Moving from 0.18](gateway.md#moving-from-018).
+`name`. The relay's line goes into each server's `relays`. Each server's line
+for the relay goes into the relay's `servers`.
 
 ![Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links](../assets/diagrams/relay-setup.light.svg#only-light)
 ![Setup: install the relay with a name, relay-entry prints its line, the line into each server's relays, relay-config on each server prints a line for the relay, those lines into the relay's servers, devices get the relay's links](../assets/diagrams/relay-setup.dark.svg#only-dark)
 
-Each server needs a `name` first, the same on every server of a group: 1 to
-16 lowercase letters and digits, starting with a letter, such as `a`. Every
-device's app may show it, so pick one that says nothing about the server:
+First give every server of a group the same `name`: 1 to 16 lowercase letters
+and digits, starting with a letter. Apps may show it, so pick one that says
+nothing about the server:
 
 ```sh
 sudo morzer config set name=a   # on each server of the group
@@ -21,40 +18,30 @@ sudo morzer config set name=a   # on each server of the group
 
 ## 1. Point a domain at it
 
-Devices send the relay's domain, and anyone probing the relay without its
-keys meets the site the relay serves under it, with a certificate from Let's
-Encrypt. To the network the name and the address agree, as they do for any
-real site. It needs:
-
-- a domain, `relay.example.net`, with an `A` record for the relay's address.
-  Keep relays under a parent of their own, apart from the servers' (a
-  different domain, or `*.r.example.net` beside the servers' `*.s.example.net`):
-  a relay's name then tells nothing about the servers, and with a
-  [wildcard certificate](../server/certificates.md) its own name stays out of
-  the certificate logs. The site completes TLS for that name and its CDN
-  names alone, so a scan with a made-up name under the parent finds nothing;
-- port 80 open as well as 443, for the certificate, or another
+- Point `relay.example.net` at the relay with an `A` record.
+- Keep relays under their own parent, such as `*.r.example.net`, apart from
+  the servers.
+- A [wildcard certificate](../server/certificates.md) keeps the name out of
+  certificate logs.
+- Open ports 80 and 443, or pick another
   [`cert_issuer`](reference.md#parameters).
 
-Your own pages go in `/srv/dotdash-relay`; without them it serves a plain
-bundled page titled with the domain. Better still, put an app behind it
-(`cover`), as on a [server](../server/cover-site.md#an-app-instead-of-pages),
-on the network `dotdash-relay_edge`.
+The site serves your pages from `/srv/dotdash-relay`. Better, put an
+[app](../server/cover-site.md#an-app-instead-of-pages) behind it with
+`cover`, on the network `dotdash-relay_edge`.
 
 ## 2. On the relay: install
 
 Install Docker, sops, age and morzer
-([`bootstrap.sh`](../index.md#what-every-machine-needs)), and make a
-recovery key as for the server:
+([`bootstrap.sh`](../index.md#what-every-machine-needs)), and make a recovery
+key:
 
 ```sh
 morzer secret recipients generate-recovery-key ~/relay-recovery.key   # keep it off the machine
 ```
 
-Then install it with its domain, which it requires, and a `name`: 1 to 24
-letters, digits, dots, dashes or underscores, unique among each group's
-relays. Devices' links through it carry the name, `r1 · reality`, so it too
-should say nothing about where the relay is hosted:
+Install the relay with its domain and a [`name`](reference.md#parameters).
+Pick a name that says nothing about where the relay is hosted:
 
 ```sh
 sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/relay:stable \
@@ -63,61 +50,43 @@ sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/relay:stable \
 sudo morzer apply
 ```
 
-The relay generates its own keys at `init`, and a nonce, from which each
-server derives the relay's id there. It is healthy and idle now: it serves
-its site and lets nobody in.
+The relay is now healthy and idle. It serves its site and lets nobody in.
 
 ## 3. On the relay: its line
-
-`relay-entry` gives the relay's domain as the address devices reach it at:
-links then name it, and [moving the relay](operations.md#move-a-relay) needs
-only a DNS change. To have links dial its public IP instead, give the IP
-after `--`, or set `entry_host`:
 
 ```sh
 sudo morzer task run relay-entry --output   # or: --output -- 198.51.100.7
 ```
 
-It prints one line, the same for every server, and further down the line a
-[canary](../canary/index.md) checks this relay by. The first:
+It prints the relay's line, then a line for a [canary](../canary/index.md):
 
 ```text
 relay/1 r1 <nonce> relay.example.net relay.example.net <public key> <short id> <encryption> xhttp=<path>
 ```
 
-The fields after the encryption are the relay's transports: `xhttp=`, through
-its site, `kcp=` under `mkcp`, `hy2=` under `hysteria2`, and its CDNs'
-`cdn=`, `cdnpath=` and `origin=`. The line holds what devices' links through
-the relay carry, so it is as private as a device's link.
+Links name the domain, so [moving the relay](operations.md#move-a-relay)
+takes a DNS change. For links to its IP, give it after `--`, or set
+`entry_host`. Keep the line as private as a device's link.
 
 ## 4. On each server: the relay's line in `relays`
 
-On every server of each group the relay is to serve:
+On every server of each group the relay serves, paste the line, one per
+relay:
 
 ```sh
 sudo EDITOR=nano morzer secret edit relays
 ```
 
-Paste the line. While a server's `relays` parameter, from before 0.21, still
-holds a line, the server reads it in place of the secret:
-[move it into the secret](../server/secrets.md#moving-relays-into-the-secret)
-first. The server's Xray restarts, letting the relay in by an id it
-derives from its own `relay_seed` and the relay's name and nonce, and the
-server starts serving the relay its devices. One line per relay; a second
-line with a name already there is refused.
+The server's Xray restarts and lets the relay in.
 
-Whether devices use the relay's links last, or not through some of its
-transports, is the server's `relay_flags`, one line per relay, which
-changes no relay line and restarts nothing:
+For a last-resort relay, add `standby` to the server's
+[`relay_flags`](../server/parameters.md). Devices keep its links last and
+unchecked, and use them only once every other link has failed:
 
 ```text
 r1 standby
 r2 off=reality split
 ```
-
-`standby` keeps a relay idle while the others get through: devices hold its
-links, last, but their Xray configs, dotdash-client's included, don't check
-them, and send traffic through it only once every other link has failed.
 
 ## 5. On each server: its line for the relay
 
@@ -131,25 +100,21 @@ It prints one line, the same on every server of the group:
 server/1 a a.example.com 443 <public key> <short id> <encryption> <r1's id on a>
 ```
 
-The relay's id there is its way into the group's servers, so the line is a
-credential. `relay-config` refuses a relay whose line is not in `relays`, or
-while `name` is unset. With [several servers](../server/several-servers.md),
-the line names each: `server/1 a a1.example.com,a2.example.com …`. A relay
-whose provider's resolver should not see the servers' names can be given an
-IP for each, in their order: add `address=203.0.113.4,203.0.113.5` to the
-line.
+- The line is a credential. It holds the relay's id on the group.
+- With [several servers](../server/several-servers.md), it names each:
+  `server/1 a a1.example.com,a2.example.com …`.
+- To hide the servers' names from the relay's resolver, add their IPs in
+  order: `address=203.0.113.4,203.0.113.5`.
 
 ## 6. On the relay: `servers`
+
+Add one line per group, as its `relay-config` printed it:
 
 ```sh
 sudo EDITOR=nano morzer secret edit servers
 ```
 
-One line per group, each as its `relay-config` printed it. Xray restarts with
-every group, and within a minute it has fetched each group's devices through
-that group's own servers. A line Xray can't read keeps it from starting:
-`doctor` says so at once, and `sudo docker compose -p dotdash-relay logs
-xray` names the line. Fix it and save again.
+Xray restarts. Within a minute it has each group's devices.
 
 ## 7. Check
 
@@ -163,46 +128,47 @@ b                live     b.example.com ok 63 ms; picked b.example.com; 3 device
 gateway: last round 18 s ago
 ```
 
-`picked` is the server Xray sends that group's devices through now, the
-fastest that answers.
-
-A group that is `refused` has servers that answer but have no list for this
-relay: its line is not in their `relays`, or its `servers` line is out of
-date. `down` is no server answering. `entry-check` then tries each of the
-relay's entries for each live group, as a device would
-([Check each entry](operations.md#check-each-entry)).
+Each group should be `live`. `picked` is the server in use, the fastest that
+answers ([Health per group](gateway.md#health-per-group)). Then
+[check each entry](operations.md#check-each-entry).
 
 ## 8. Devices
 
-`client-config` on each device's own server now prints a `r1 · reality`
-link for the device, and the Xray config falls back to the relays when the
-server itself is out of reach. A `r1 · xhttp` link joins it: XHTTP over TLS behind the relay's site, for networks that block REALITY
-over raw TCP, the transport blocked most often since early 2026.
-Subscriptions pick the links up by themselves; otherwise resend them. Do it
-now, while devices can still reach the server.
+`client-config` now gives each device a `r1 · reality` link and a
+`r1 · xhttp` link. Devices fall back to them when the server is out of reach.
+Subscriptions pick them up. Otherwise resend the links.
 
-With subscriptions on, each device also gets its subscription through the
-relay, under its server's
-(`client-config -- phone`):
+!!! warning
+    Send devices their relay links now, while they can still reach the
+    server.
+
+With subscriptions on, `client-config -- phone` also prints a subscription
+URL through the relay:
 
 ```text
 https://a.example.com/<token>
 through the relay relay.example.net: https://relay.example.net/<token>
 ```
 
-Give a device inside the restricted network the second one, which
-`client-config -- --relay r1 phone` prints alone. The relay
-fetches it from the device's own servers through its tunnel, so the app
-keeps refreshing its links while only some addresses get through, and
-nothing between the relay and the server can read them. The relay never
-holds the token: it routes by its first 12 hex characters.
+Give devices inside the restricted network the second URL.
+`client-config -- --relay r1 phone` prints it alone.
 
-To check, connect a phone on the target network with its relay link alone.
+To check, connect a phone on the target network with only its relay link.
 
-A device is added to or deleted from its server's `vless_clients`, and
-nothing else: the relay follows within a minute. Another server group: its
-`name`, the relay's line in its `relays`, and its `relay-config` line in the
-relay's `servers`. One relay serving several groups is a
-[gateway](gateway.md).
+Later, manage devices on their server alone. To add a group, name its
+servers and repeat steps 4 to 6.
+
+## Troubleshooting
+
+- **A server refuses a second line with the same name:** each relay name
+  appears once in `relays`.
+- **`relay-config` refuses the relay:** its line is not in `relays`, or the
+  server's `name` is unset.
+- **`doctor` fails after editing `servers`:** Xray can't read a line.
+  `sudo docker compose -p dotdash-relay logs xray` names it. Fix it and save
+  again.
+- **A group shows `refused`:** the relay's line is not in that group's
+  `relays`, or its `servers` line is out of date.
+- **A group shows `down`:** none of its servers answers.
 
 Next: [keeping it running](operations.md).
