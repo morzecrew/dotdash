@@ -1,8 +1,7 @@
 # Install
 
-This page takes a fresh host to a running server. You need a domain, a Linux
-host outside the restricted network, and an upstream proxy. `example.com`
-stands for your domain throughout.
+You need a domain, a Linux host outside the restricted network, and an
+upstream proxy. `example.com` stands for your domain.
 
 1. Point the domain at the server:
 
@@ -10,27 +9,22 @@ stands for your domain throughout.
     example.com.  A  <server IP>
     ```
 
-    Every certificate the server takes names its domain in public logs. A
-    name one label under a parent kept for servers, such as
-    `x7k2.s.example.com`, can later take a wildcard that keeps it out of
-    them and keeps servers apart from relays ([Certificates](certificates.md)).
+    Certificates put the domain in public logs. To keep it out later, use a
+    name under a parent kept for servers, such as `x7k2.s.example.com`
+    ([Certificates](certificates.md)).
 
-2. Open 80/tcp and 443/tcp in the cloud provider's firewall (a VPC firewall
-   rule on some clouds). Docker's published ports bypass ufw and firewalld,
-   so the provider's firewall is the one that counts. Allow SSH with keys
-   only.
+2. Open 80/tcp and 443/tcp in the cloud provider's firewall. Docker's
+   published ports bypass ufw and firewalld. Allow SSH with keys only.
 
-3. Install Docker, sops, age and morzer. On Debian or Ubuntu,
-   [`bootstrap.sh`](../index.md#what-every-machine-needs) does it.
+3. Install Docker, sops, age and morzer. On Debian or Ubuntu, run
+   [`bootstrap.sh`](../index.md#what-every-machine-needs).
 
 4. Make the recovery key, which decrypts the backups, and keep it off the
-   machine:
+   machine. It prints the public half, `age1…`.
 
     ```sh
     morzer secret recipients generate-recovery-key ~/dotdash-recovery.key
     ```
-
-    It prints the public half, `age1…`, for the next step.
 
 5. Deploy:
 
@@ -41,23 +35,23 @@ stands for your domain throughout.
     sudo morzer apply
     ```
 
-    - `upstreams` lists the ways out, one per line, in order. The first that
-      answers carries the traffic. A line is `socks5://`, `socks5+tls://`,
-      `http://` or `https://` with `user:pass@host:port`, or a WireGuard or
-      OpenVPN exit's `wireguard://` or `openvpn://` line
-      ([Upstreams](upstreams.md)). Changing it later takes one
-      `secret edit upstreams` and one restart.
-    - `init` prints the release's signing key and trusts it. To check this
-      first release against the [release key](../index.md#releases) too, add
-      `--signing-key RWSodSvG4wmCA2FCL20MQ43y0Tw+/bcMnej3bzmFYr/yXmSKUx3YdF/B`.
+    `upstreams` takes one `socks5://`, `socks5+tls://`, `http://`,
+    `https://`, `wireguard://` or `openvpn://` line per way out. The first
+    that answers carries the traffic. To change them later, edit the secret
+    ([Upstreams](upstreams.md)).
 
-6. Check. `apply` succeeds only once Xray reaches the internet through the
-   upstream and 443 serves the site with a trusted certificate. Later, at any
-   time:
+    `init` trusts the signing key the release carries. To check this first
+    release against the [release key](../index.md#releases), add
+    `--signing-key RWSodSvG4wmCA2FCL20MQ43y0Tw+/bcMnej3bzmFYr/yXmSKUx3YdF/B`.
+
+6. Check it:
 
     ```sh
     sudo morzer doctor                        # health, and the failing layer if any
     sudo morzer task run exit-check --output  # the exit sites see
     ```
+
+    `apply` succeeds only once Xray reaches the internet through the
+    upstream and 443 serves the site with a trusted certificate.
 
 Next: [connect devices](devices.md).

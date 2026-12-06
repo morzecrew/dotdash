@@ -3,12 +3,10 @@
 Restore the server on a new machine from its backup. Devices keep their
 links.
 
-Prepare beforehand: keep the recovery key off the machine, add a
-[backup target](operations.md), and set the `A` record's TTL to 300 s or
-less.
+Beforehand, keep the recovery key off the machine, add a
+[backup target](operations.md), and set the `A` record's TTL to 300 s or less.
 
-1. On the new server, after `bootstrap.sh`, import the installation and
-   update it to the release:
+1. After `bootstrap.sh` on the new server, import and update:
 
     ```sh
     sudo morzer --product dotdash installation import --from-backup \
@@ -17,8 +15,8 @@ less.
     sudo morzer update oci://ghcr.io/morzecrew/dotdash/server:stable
     ```
 
-2. Optional: restore the backup to keep Caddy's certificate. `import`
-   prints both ids:
+2. Optional: restore the backup to keep Caddy's certificate. `import` prints
+   both ids.
 
     ```sh
     sudo morzer backup fetch <backup id>

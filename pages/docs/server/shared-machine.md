@@ -1,10 +1,8 @@
 # Beside your own web server
 
-A machine whose own Caddy already holds 80 and 443 for other sites can run a
-dotdash server or relay too. The web server keeps both ports, reads the
-server name in each TLS ClientHello, and passes dotdash's names through
-untouched, as REALITY needs. Every other connection goes to its sites as
-before.
+A machine whose own Caddy holds 80 and 443 can also run a dotdash server or
+relay. The web server passes dotdash's names through untouched, by SNI, and
+serves its other sites as before.
 
 ## dotdash
 
@@ -14,17 +12,15 @@ Publish dotdash on loopback, on spare ports:
 sudo morzer config set listen=127.0.0.1 https_port=9443 http_port=9080 entry_port=443
 ```
 
-`entry_port=443` keeps the links of devices, relays and the canary on 443,
-where they reach the web server. On a relay, set only `listen`,
-`https_port` and `http_port`: devices always dial a relay on 443.
+`entry_port=443` keeps device, relay and canary links on 443. A relay needs
+only `listen`, `https_port` and `http_port`.
 
 ## The web server
 
-Caddy needs the [layer4](https://github.com/mholt/caddy-l4) module, which
-upstream's builds leave out. The `caddy-l4` image of
-[platform-images](https://github.com/morzecrew/platform-images) has it: run
-that image on the host network in place of the package, or copy its binary
-out, as its README shows.
+Caddy needs the [layer4](https://github.com/mholt/caddy-l4) module. The
+`caddy-l4` image of [platform-images](https://github.com/morzecrew/platform-images)
+has it. Run that image on the host network in place of the package, or copy
+its binary out, as its README shows.
 
 ```caddyfile
 {
@@ -47,27 +43,20 @@ http://s.example.net {
 }
 ```
 
-A server and a relay on one machine each get their own `@matcher` and
+Give a server and a relay on one machine each their own `@matcher` and
 `route`, to their own `https_port`.
 
 ## What changes
 
-- The web server's restarts drop dotdash's connections too.
-- dotdash sees every connection come from the web server, never from the
-  device's address. It keeps none either way.
-- A CDN in front of the server must send its domain as the server name.
-  Under a name of the CDN's own, the connection goes to the web server's
-  sites.
-- A relay's `site` must not be one of the web server's names: the relay
-  sends probes to its site, and the web server would hand them back to the
-  relay.
-- The mKCP, DNS tunnel and XHTTP with REALITY ports are the machine's own
-  and don't pass through the web server.
-- `listen` takes one address. Empty, the default, is every address, IPv4
-  and IPv6; `0.0.0.0` is every IPv4 address and no IPv6 one.
+- Restarting the web server drops dotdash's connections.
+- dotdash sees every connection come from the web server. It keeps no
+  addresses either way.
+- A relay's `site` must not be one of the web server's names.
+- The mKCP, DNS tunnel and XHTTP with REALITY ports bypass the web server.
 
 ## Troubleshooting
 
-Before an apply starts dotdash, morzer checks every port it is about to
-publish, on that port's address and protocol, a profile's UDP ports
-included. With one taken, it refuses to start and names what holds it.
+- **An apply refuses to start and names a port.** Something else holds that
+  port. Free it or pick another.
+- **CDN traffic reaches your other sites.** Have the CDN send the server's
+  domain as SNI.

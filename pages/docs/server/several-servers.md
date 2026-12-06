@@ -1,13 +1,12 @@
 # Several servers
 
-Servers that share keys, each under its own domain, form one group. Every
-device's links cover every server, and the Xray config fails over between
-them.
+Servers that share keys form one group. Each device's links cover every
+server, and the Xray config fails over between them.
 
 ## Set up
 
-1. On the first server, copy the shared secrets and `relay_flags` to each
-   new one, here `b.example.com`, and set `servers` and `name`:
+1. Copy the shared secrets and `relay_flags` to each new server, and set the
+   same `servers` and `name` everywhere.
 
     ```sh
     # on the first server; sudo on b.example.com must not prompt
@@ -22,31 +21,26 @@ them.
 
 2. Give every server the same profiles and transport parameters (below).
 
-Add and revoke devices on each server.
+Add and revoke devices on every server.
 
 ## What must match
 
-Each server prints every server's links with its own settings and keys, so
-a mismatch gives devices dead links.
+Each server builds every server's links from its own settings, so a
+mismatch gives devices dead links.
 
 | What | Why |
 | --- | --- |
-| profiles and transport parameters: `https_port` (or `entry_port`), and the `xhttp-reality`, `mkcp` and `hysteria2` profiles with `xhttp_reality_port`, `kcp_port`, `kcp_header`, `kcp_open` and `hysteria2_port` | links name every server's ports and transports |
-| `kcp_seed` | mKCP links carry it |
-| `hysteria2_key`, `hysteria2_seed` | Hysteria2 links carry the device's password under the key and, under `hysteria2_cert=own`, pins derived from the seed |
-| `subscription_key` | a device's URL is the same token on every server, and a relay fetches it from any of them: another key gives a 404 |
-| `reality_key_second`, `reality_short_id_second` | while [rotating the REALITY key](operations.md#rotating-the-reality-key) |
-| `relay_seed`, `name`, `relays`, `relay_flags` | the servers are one group to each relay (below) |
+| Profiles, `https_port` or `entry_port`, `xhttp_reality_port`, `kcp_port`, `kcp_header`, `kcp_open` and `hysteria2_port` | Links carry them. |
+| `kcp_seed`, `hysteria2_key`, and `hysteria2_seed` under `hysteria2_cert=own` | mKCP and Hysteria2 links carry them. |
+| `subscription_key` | A relay fetches a device's subscription from any server. |
+| `reality_key_second`, `reality_short_id_second` | Needed while [rotating the REALITY key](operations.md#rotating-the-reality-key). |
+| `relay_seed`, `name`, `relays`, `relay_flags` | Relays treat the servers as one group. |
 
 ## Relays
 
-Every server of the group lets a [relay](../relay/index.md) in by the same
-id, derived from `relay_seed`, and prints it the same `server/1` line. That
-line names the group and lists every server:
-`server/1 s1 example.com,b.example.com …`. The relay holds that one line,
-uses whichever server answers fastest, and fetches the group's devices from
-any of them.
+Every server of the group prints a relay the same `server/1` line, which
+lists every server, such as `server/1 s1 example.com,b.example.com …`. The
+relay uses whichever server answers fastest.
 
-When you add a server later, print the line again with
-`relay-config -- <relay>` and replace the group's line in each relay's
-`servers`.
+After adding a server, print the line again with `relay-config -- <relay>`.
+Replace the group's line in each relay's `servers` with it.
