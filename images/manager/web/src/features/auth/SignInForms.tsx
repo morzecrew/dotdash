@@ -1,9 +1,9 @@
-import {Button, Field, FieldHint, Input, Label} from '@morze/ui'
 import {useMutation} from '@tanstack/react-query'
-import {Fingerprint} from 'lucide-react'
+import {KeyRound} from 'lucide-react'
 import {useId, useRef, useState} from 'react'
 
 import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
 import {CodeCells} from '@/shared/ui/CodeCells'
 import {FormError} from '@/shared/ui/FormError'
 import {PassphraseField} from '@/shared/ui/PassphraseField'
@@ -15,16 +15,17 @@ type Props = {onDone: () => void}
 export function PasskeySignIn({onDone}: Props) {
     const signIn = useMutation({mutationFn: signInWithPasskey, onSuccess: onDone})
     return (
-        <div className='flex flex-col gap-4'>
+        <div className='k-field'>
             <Button
-                size='lg'
+                variant='secondary'
+                className='w-full'
                 loading={signIn.isPending}
                 onClick={() => signIn.mutate()}
             >
-                <Fingerprint />
+                <KeyRound className='k-icon' />
                 {en.signIn.withPasskey}
             </Button>
-            <p className='text-center text-sm text-(--mz-text-dim)'>{en.signIn.passkeyHint}</p>
+            <span className='k-hint'>{en.signIn.passkeyHint}</span>
             <FormError error={signIn.error} />
         </div>
     )
@@ -72,8 +73,13 @@ export function CodeForm({
                 onChange={setPassphrase}
                 autoFocus
             />
-            <Field>
-                <Label htmlFor={id}>{label}</Label>
+            <div className='k-field'>
+                <label
+                    className='k-label'
+                    htmlFor={id}
+                >
+                    {label}
+                </label>
                 {numeric ? (
                     <>
                         <CodeCells
@@ -87,10 +93,10 @@ export function CodeForm({
                                 if (c.length === 6 && passphrase && !signIn.isPending) signIn.mutate(c)
                             }}
                         />
-                        <FieldHint>{en.signIn.codeHint}</FieldHint>
+                        <span className='k-hint'>{en.signIn.codeHint}</span>
                     </>
                 ) : (
-                    <Input
+                    <input
                         id={id}
                         ref={codeInput}
                         name='code'
@@ -99,13 +105,15 @@ export function CodeForm({
                         required
                         autoComplete='off'
                         maxLength={64}
-                        className='font-mono'
+                        className='k-input font-mono'
                     />
                 )}
-            </Field>
+            </div>
             <FormError error={signIn.error} />
             <Button
                 type='submit'
+                variant='secondary'
+                className='w-full'
                 loading={signIn.isPending}
             >
                 {submit}

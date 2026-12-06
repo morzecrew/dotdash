@@ -242,7 +242,9 @@ function when(at: number) {
 export function Deployments() {
     const id = useId()
     const deployments = useQuery(deploymentsQuery).data ?? []
+    const [all, setAll] = useState(false)
     if (!deployments.length) return null
+    const older = deployments.length - 10
     return (
         <section aria-labelledby={id}>
             <SectionHeader
@@ -252,13 +254,24 @@ export function Deployments() {
             />
             <div className='k-card'>
                 <ol className='k-timeline k-deploys'>
-                    {deployments.slice(0, 10).map((d) => (
+                    {(all ? deployments : deployments.slice(0, 10)).map((d) => (
                         <DeploymentItem
                             key={`${d.at}-${d.cause}`}
                             deployment={d}
                         />
                     ))}
                 </ol>
+                {older > 0 && !all && (
+                    <div className='k-card__foot'>
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() => setAll(true)}
+                        >
+                            {t.older(older)}
+                        </Button>
+                    </div>
+                )}
             </div>
         </section>
     )

@@ -1,9 +1,9 @@
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@morze/ui'
 import {useQueryClient} from '@tanstack/react-query'
 import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
 
 import {en} from '@/shared/i18n/en'
 import {AuthCard} from '@/shared/ui/AuthCard'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 
 import {PasskeySignIn, RecoveryCodeSignIn, TotpSignIn} from './SignInForms'
 
@@ -30,36 +30,24 @@ export function SignInPage() {
                 </Link>
             }
         >
-            <Tabs
+            <SegmentedControl
+                aria-label={en.signIn.title}
+                className='k-seg--full'
                 value={way}
-                onValueChange={(value) =>
-                    void navigate({to: '/sign-in', search: {with: value as typeof way}, replace: true})
-                }
-            >
-                <TabsList className='w-full'>
-                    <TabsTrigger value='passkey'>{en.signIn.passkey}</TabsTrigger>
-                    <TabsTrigger value='totp'>{en.signIn.totp}</TabsTrigger>
-                    <TabsTrigger value='code'>{en.signIn.recoveryCode}</TabsTrigger>
-                </TabsList>
-                <TabsContent
-                    value='passkey'
-                    className='pt-4'
-                >
-                    <PasskeySignIn onDone={done} />
-                </TabsContent>
-                <TabsContent
-                    value='totp'
-                    className='pt-4'
-                >
-                    <TotpSignIn onDone={done} />
-                </TabsContent>
-                <TabsContent
-                    value='code'
-                    className='pt-4'
-                >
-                    <RecoveryCodeSignIn onDone={done} />
-                </TabsContent>
-            </Tabs>
+                onChange={(value) => void navigate({to: '/sign-in', search: {with: value}, replace: true})}
+                options={[
+                    {value: 'passkey', label: en.signIn.passkey},
+                    {value: 'totp', label: en.signIn.totp},
+                    {value: 'code', label: en.signIn.recoveryCode},
+                ]}
+            />
+            {way === 'passkey' ? (
+                <PasskeySignIn onDone={done} />
+            ) : way === 'totp' ? (
+                <TotpSignIn onDone={done} />
+            ) : (
+                <RecoveryCodeSignIn onDone={done} />
+            )}
         </AuthCard>
     )
 }

@@ -207,10 +207,10 @@ class Backups:
             restored = Aggregate.load(await unseal(self.vault.keyring, base64.b64decode(snap.network, validate=True)))
         except (CoreException, ValidationError, binascii.Error, ValueError) as e:
             return Outcome(at=now, ok=False, said=f"{name} in {where} does not open: {type(e).__name__}")
-        live = ("its live network is the one publishing now" if restored.live == self.vault.network.live
-                else "its live network is from before the last publish, which the next snapshot holds")
-        kit = "with a recovery kit" if snap.kit else "with no recovery kit: none was set up when it was taken"
-        return Outcome(at=now, ok=True, said=f"{name} in {where} opens with your passphrase; {live}; {kit}")
+        # Short, for a Checks row: what holds is said by the check's title, only what falls short here.
+        short = [*([] if restored.live == self.vault.network.live else ["its network is from before the last publish"]),
+                 *([] if snap.kit else ["it has no recovery kit"])]
+        return Outcome(at=now, ok=True, said="; ".join([f"{name} in {where} opens with your passphrase", *short]))
 
     async def put(self, now: int, name: str, data: bytes, target: str, credentials: str | None, where: str) -> Outcome:
         try:

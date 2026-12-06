@@ -1,10 +1,11 @@
-import {Button, Field, Input, Label, toast} from '@morze/ui'
+import {toast} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {Copy, Fingerprint, Smartphone} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import type {Schemas} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
+import {Button} from '@/shared/ui/Button'
 import {CodeCells} from '@/shared/ui/CodeCells'
 import {FormError} from '@/shared/ui/FormError'
 import {Qr} from '@/shared/ui/Qr'
@@ -40,21 +41,27 @@ export function PasskeyEnrol({onDone}: Props) {
             }}
         >
             <div className='flex flex-wrap items-end gap-3'>
-                <Field className='min-w-48 flex-1'>
-                    <Label htmlFor={id}>{en.passkeys.label}</Label>
-                    <Input
+                <div className='k-field min-w-48 flex-1'>
+                    <label
+                        className='k-label'
+                        htmlFor={id}
+                    >
+                        {en.passkeys.label}
+                    </label>
+                    <input
                         id={id}
+                        className='k-input'
                         value={label}
                         onChange={(e) => setLabel(e.target.value)}
                         placeholder={en.passkeys.labelPlaceholder}
                         maxLength={64}
                     />
-                </Field>
+                </div>
                 <Button
                     type='submit'
                     loading={add.isPending}
                 >
-                    <Fingerprint />
+                    <Fingerprint className='k-icon' />
                     {en.passkeys.create}
                 </Button>
             </div>
@@ -89,7 +96,7 @@ export function TotpEnrol({onDone, start = en.totp.enrol}: Props & {start?: stri
                 loading={begin.isPending}
                 onClick={() => begin.mutate()}
             >
-                <Smartphone />
+                <Smartphone className='k-icon' />
                 {start}
             </Button>
         )
@@ -112,24 +119,29 @@ export function TotpEnrol({onDone, start = en.totp.enrol}: Props & {start?: stri
                         {enrolment.secret.match(/.{1,4}/g)?.join(' ')}
                     </code>
                     <Button
-                        type='button'
                         variant='ghost'
-                        size='icon-sm'
+                        size='sm'
+                        icon
                         aria-label={en.recoveryCodes.copy}
                         onClick={() => void navigator.clipboard.writeText(enrolment.secret)}
                     >
-                        <Copy />
+                        <Copy className='k-icon k-icon--sm' />
                     </Button>
                 </div>
-                <Field>
-                    <Label htmlFor={id}>{en.totp.confirmCode}</Label>
+                <div className='k-field'>
+                    <label
+                        className='k-label'
+                        htmlFor={id}
+                    >
+                        {en.totp.confirmCode}
+                    </label>
                     <CodeCells
                         id={id}
                         value={code}
                         onChange={setCode}
                         autoFocus
                     />
-                </Field>
+                </div>
                 <FormError error={confirm.error} />
                 <Button
                     type='submit'

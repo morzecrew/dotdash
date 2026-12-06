@@ -53,7 +53,7 @@ import {toast} from '@/shared/ui/Toast'
 import {cdnHistoryQuery, cdnsQuery, deleteCdn, pauseCdn, type Cdn} from './api'
 import {CdnSettingsDialog, ChecklistDialog, MoveDialog} from './CdnDialogs'
 import {CdnState} from './CdnsPage'
-import {cdnLabel, pct, setupSteps, stateOf} from './model'
+import {cdnLabel, pct, setupSteps} from './model'
 
 const t = en.cdns
 const p = t.page
@@ -89,7 +89,6 @@ function CdnView({cdn}: {cdn: Cdn}) {
     const [tab, setTab] = useState<Tab>('overview')
     const machines = useQuery(machinesQuery).data ?? []
     const only = !!machines.find((m) => m.name === cdn.of)?.relay?.cdn_only
-    const s = stateOf(cdn)
     const sep = <span className='k-sep'>·</span>
     const close = () => setOpen(null)
     // Who reads it: the canaries watching its machine, and any that read it before.
@@ -125,9 +124,13 @@ function CdnView({cdn}: {cdn: Cdn}) {
                                         <Tip content={t.cdnOnlyTip}>{t.cdnOnly}</Tip>
                                     </>
                                 )}
-                                {sep}
-                                <CdnState cdn={cdn} />
-                                {cdn.through != null && s.tone !== 'muted' && <> {p.over}</>}
+                                {/* Its share through is the first tile's; a state with no share, here. */}
+                                {cdn.through == null && (
+                                    <>
+                                        {sep}
+                                        <CdnState cdn={cdn} />
+                                    </>
+                                )}
                             </>
                         }
                         wrong={(cdn.warnings ?? []).map((line) => ({tone: 'warn', line}))}
@@ -161,10 +164,8 @@ function CdnView({cdn}: {cdn: Cdn}) {
                                 onChecklist={() => setOpen('checklist')}
                             />
                         )}
-                        <div className='mp-cols mp-cols--even'>
-                            <Hosts cdn={cdn} />
-                            <AsRead cdn={cdn} />
-                        </div>
+                        <Hosts cdn={cdn} />
+                        <AsRead cdn={cdn} />
                     </div>
                 )}
                 {tab === 'history' && (

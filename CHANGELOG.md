@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The manager's sign-in, unlock, recovery and setup screens, and enrolling a passkey or TOTP, take the graphite look of the rest: neutral buttons and the kit's own fields and switches, as the step-up prompt has.
+
+- **Where the time goes** drops the strip of machines over its bars: the title says the path, the bars and cards give its figures, and the upstream line's card names the line. A segment too narrow for its label shows its figure alone, or nothing.
+
+- A CDN's page no longer repeats its share through beside its name, since its first tile has it, and lists its hosts above the canaries' readings.
+
+- A machine's CDNs card reads the same on a relay, server or canary page: each row opens the CDN's page, its kind under its name, and its state at the end with what that is of beneath it (over 24 h, from 2 of 2).
+
+- Checks' Passing list sets each area's title on a band of its own, apart from the checks under it. A verified snapshot says only that it opens with your passphrase, and what falls short: a network from before the last publish, or no recovery kit.
+
+### Fixed
+
+- Apply's Deployments sent older ones to an Activity list that does not exist: **Show older** lists the rest of the 100 kept.
+
 ## [0.29.0] - 2026-12-06
 
 ### Added

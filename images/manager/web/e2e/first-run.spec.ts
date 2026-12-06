@@ -85,11 +85,11 @@ test('first run: the bucket, the authority, the kit and a takeover ticket; then 
 
         await restored.start()
         await page.goto(restored.url)
-        await page.getByRole('radio', {name: 'Restore'}).click()
+        await page.getByRole('group', {name: 'Set up the manager'}).getByRole('button', {name: 'Restore'}).click()
         await page.getByLabel('Setup code').fill(restored.code ?? '')
         await page.getByLabel('File').setInputFiles(snapshot)
         await page.getByLabel('Its passphrase, as it was when the snapshot was taken', {exact: true}).fill(PASSPHRASE)
-        await page.getByRole('button', {name: 'Restore', exact: true}).click()
+        await page.locator('form').getByRole('button', {name: 'Restore', exact: true}).click()
         await expect(page).toHaveURL(/\/overview$/)
         await expect(page.getByTestId('authority-public')).toHaveText(publicKey ?? '')
         expect(refused).toEqual([])

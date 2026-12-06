@@ -1,26 +1,17 @@
-import {
-    Alert,
-    AlertDescription,
-    Badge,
-    Button,
-    Field,
-    Input,
-    Label,
-    Separator,
-    StepIndicator,
-    ToggleGroup,
-    ToggleGroupItem,
-} from '@morze/ui'
+import {StepIndicator} from '@morze/ui'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 import {useNavigate, useRouter} from '@tanstack/react-router'
-import {Fingerprint, Smartphone} from 'lucide-react'
+import {Fingerprint, Smartphone, TriangleAlert} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {PasskeyEnrol, TotpEnrol} from '@/features/auth/Enrol'
 import {en} from '@/shared/i18n/en'
 import {AuthCard} from '@/shared/ui/AuthCard'
+import {Button} from '@/shared/ui/Button'
 import {FormError} from '@/shared/ui/FormError'
 import {PassphraseField} from '@/shared/ui/PassphraseField'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
+import {Tag} from '@/shared/ui/StatusText'
 
 import {setup, statusQuery} from './api'
 import {RestoreForm} from './RestoreForm'
@@ -52,27 +43,16 @@ function VaultOrRestore() {
     const [restoring, setRestoring] = useState(false)
     return (
         <>
-            <ToggleGroup
-                type='single'
-                appearance='segmented'
-                className='w-full'
+            <SegmentedControl
                 aria-label={t.title}
+                className='k-seg--full'
                 value={restoring ? 'restore' : 'fresh'}
-                onValueChange={(v) => v && setRestoring(v === 'restore')}
-            >
-                <ToggleGroupItem
-                    className='flex-1'
-                    value='fresh'
-                >
-                    {t.fresh}
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                    className='flex-1'
-                    value='restore'
-                >
-                    {t.restore}
-                </ToggleGroupItem>
-            </ToggleGroup>
+                onChange={(v) => setRestoring(v === 'restore')}
+                options={[
+                    {value: 'fresh', label: t.fresh},
+                    {value: 'restore', label: t.restore},
+                ]}
+            />
             {restoring ? <RestoreForm /> : <Vault />}
         </>
     )
@@ -102,22 +82,27 @@ function Vault() {
                 if (!mismatch) seal.mutate()
             }}
         >
-            <Field>
-                <Label htmlFor={id}>{t.code}</Label>
-                <Input
+            <div className='k-field'>
+                <label
+                    className='k-label'
+                    htmlFor={id}
+                >
+                    {t.code}
+                </label>
+                <input
                     id={id}
                     name='code'
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    className='font-mono'
+                    className='k-input font-mono'
                     autoComplete='off'
                     maxLength={64}
                     required
                     autoFocus
                 />
-                <p className='text-xs text-(--mz-text-dim)'>{t.codeHint}</p>
-            </Field>
-            <Separator />
+                <span className='k-hint'>{t.codeHint}</span>
+            </div>
+            <hr className='lk-rule' />
             <PassphraseField
                 value={passphrase}
                 onChange={setPassphrase}
@@ -130,13 +115,14 @@ function Vault() {
                 onChange={setAgain}
             />
             {mismatch && <p className='text-sm text-(--mz-danger-text)'>{en.passphrase.mismatch}</p>}
-            <Alert tone='warning'>
-                <AlertDescription>{t.warning}</AlertDescription>
-            </Alert>
+            <p className='k-callout'>
+                <TriangleAlert className='k-icon' />
+                <span>{t.warning}</span>
+            </p>
             <FormError error={seal.error} />
             <Button
                 type='submit'
-                size='lg'
+                className='w-full'
                 loading={seal.isPending}
                 disabled={mismatch || passphrase.length < 12}
             >
@@ -153,21 +139,16 @@ function FirstFactor() {
         <div className='flex flex-col gap-5'>
             <section className='flex flex-col gap-3'>
                 <h3 className='flex items-center gap-2 font-medium'>
-                    <Fingerprint className='size-4' />
+                    <Fingerprint className='k-icon' />
                     {en.passkeys.title}
-                    <Badge
-                        variant='soft'
-                        tone='primary'
-                    >
-                        {t.passkeyRecommended}
-                    </Badge>
+                    <Tag>{t.passkeyRecommended}</Tag>
                 </h3>
                 <PasskeyEnrol onDone={done} />
             </section>
-            <Separator />
+            <hr className='lk-rule' />
             <section className='flex flex-col gap-3'>
                 <h3 className='flex items-center gap-2 font-medium'>
-                    <Smartphone className='size-4' />
+                    <Smartphone className='k-icon' />
                     {en.totp.title}
                 </h3>
                 <TotpEnrol onDone={done} />

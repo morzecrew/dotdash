@@ -105,9 +105,11 @@ type RowParts = {
     meta?: ReactNode
     /** At the row's end: a figure, a status, a tag. */
     end?: ReactNode
+    /** The line under the end, level with the meta: what the end's figure is of ("over 24 h"). */
+    endMeta?: ReactNode
 }
 
-function parts({icon: Icon, title, meta, end}: RowParts, chevron: boolean) {
+function parts({icon: Icon, title, meta, end, endMeta}: RowParts, chevron: boolean) {
     return (
         <>
             {Icon && (
@@ -121,7 +123,14 @@ function parts({icon: Icon, title, meta, end}: RowParts, chevron: boolean) {
             </span>
             {(end || chevron) && (
                 <span className='k-row__end'>
-                    {end}
+                    {endMeta ? (
+                        <span className='k-row__aside'>
+                            {end}
+                            <span className='k-row__meta'>{endMeta}</span>
+                        </span>
+                    ) : (
+                        end
+                    )}
                     {chevron && <ChevronRight className='k-icon k-icon--sm' />}
                 </span>
             )}
@@ -134,13 +143,21 @@ export function Row({className, ...props}: RowParts & {className?: string}) {
     return <div className={cn('k-row', className)}>{parts(props, false)}</div>
 }
 
-function RowAnchor({icon, title, meta, end, className, ...props}: RowParts & Omit<ComponentProps<'a'>, 'title'>) {
+function RowAnchor({
+    icon,
+    title,
+    meta,
+    end,
+    endMeta,
+    className,
+    ...props
+}: RowParts & Omit<ComponentProps<'a'>, 'title'>) {
     return (
         <a
             className={cn('k-row k-row--link', className)}
             {...props}
         >
-            {parts({icon, title, meta, end}, true)}
+            {parts({icon, title, meta, end, endMeta}, true)}
         </a>
     )
 }
