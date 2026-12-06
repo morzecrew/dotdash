@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The manager's Settings, Advanced, take **Updating for at most**: how long a machine's update, sync or restart reads Updating, not Down, 30 minutes by default, 10 to 60.
+
 - Relays take `gateway_interval`, the seconds between fetches of every server group's device list, 60 by default. A device added or deleted on a server reaches the relay within it.
 
 ### Changed
+
+- A machine page's header gives when its row was written only while its Health tile says healthy: otherwise the tile gives the row's age.
 
 - The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.
 

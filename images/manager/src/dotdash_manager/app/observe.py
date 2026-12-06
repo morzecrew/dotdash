@@ -130,7 +130,7 @@ def alerting(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple | None
         o.alerts = {}
         return None
     alerts.mark(o.alerts, [], {m.name for m in live.machines}, now)
-    if not (changes := alerts.due(alerts.states(live, o, facts, o.alerts), o.alerts, now)):
+    if not (changes := alerts.due(alerts.states(live, o, facts, o.alerts, s.update_minutes * 60), o.alerts, now)):
         return None
     return s.telegram_token, s.telegram_chat, "\n".join([when(now), *alerts.lines(live, changes)]), changes
 

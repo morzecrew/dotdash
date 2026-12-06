@@ -217,6 +217,7 @@ def test_a_row_written_mid_update_reads_as_that_until_the_next_row_and_down_past
     assert overview.health(row("config", "succeeded", "2026-11-26T09:57:00Z", services=5, running=3, problem="")) == (
         "3/5 up, row 1m ago", False, "config"), "3 min after a document's change"
     assert overview.health(row(at="2026-11-26T09:20:00Z"))[1:] == (True, None), "running for 40 min: a run that died"
+    assert overview.health(row(at="2026-11-26T09:20:00Z"), ceiling=3600)[1:] == (False, "update"), "under an hour set"
     assert overview.health(row(outcome="succeeded", at="2026-11-26T09:54:00Z"))[1:] == (True, None), "6 min after"
     for outcome in ("failed", "compensated", "interrupted", "requires-manual-intervention"):
         assert overview.health(row(outcome=outcome, at="2026-11-26T09:59:00Z"))[1:] == (True, None), outcome
@@ -232,6 +233,12 @@ def test_a_machine_and_its_cdn_mid_update_wait_for_its_next_row():
                                   operation={"kind": "update", "outcome": "running", "at": "2026-11-26T09:55:00Z"})
     a = next(m for m in views.machines(net) if m.name == "a")
     assert (a.health, a.down, a.busy) == ("not checked, row 12m ago", False, "update")
+    net.observed.rows["a"]["operation"]["at"] = "2026-11-26T09:43:00Z"
+    assert not next(m for m in views.machines(net) if m.name == "a").down, "15 min in, under the default 30"
+    net.settings.update_minutes = 10
+    assert next(m for m in views.machines(net) if m.name == "a").down, "past the 10 min set"
+    assert next(c for c in views.cdns(net) if c.of == "a").state == "down"
+    net.settings.update_minutes, net.observed.rows["a"]["operation"]["at"] = 30, "2026-11-26T09:55:00Z"
     cdn = next(c for c in views.cdns(net) if c.of == "a")
     assert (cdn.state, cdn.why, cdn.attention) == ("unchecked", "waits for a's update to settle", False)
     net.observed.rows["a"]["operation"]["outcome"] = "failed"

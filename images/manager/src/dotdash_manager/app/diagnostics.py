@@ -96,7 +96,7 @@ def report(net: Aggregate, machines: list[MachineView], checks: list[Check], ver
             "waiting": len(o.waiting)},
         "manager_settings": {
             "authority": net.signer is not None, "recovery_kit": s.recovery is not None, "mirror": s.mirror is not None,
-            "auto_apply": s.auto_apply, "observe_every": s.observe_every, "valid_days": s.valid_days,
+            "auto_apply": s.auto_apply, "observe_every": s.observe_every, "update_minutes": s.update_minutes, "valid_days": s.valid_days,
             "alerts": bool(s.telegram_token and s.telegram_chat), "hint": s.hint is not None,
             "hint_resolver": s.hint_resolver is not None, "served_at_a_name": origin is not None,
             "verified": {w: {"ok": v.ok, "age": now - v.at} for w, v in net.verified.items()}},

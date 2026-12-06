@@ -43,10 +43,11 @@ const form = (n: NetworkView): Form => ({
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
     observe_every: n.observe_every,
+    update_minutes: n.update_minutes,
 })
 
 /** The manager's own settings: they take effect when saved. The rest go to the draft and out with Publish. */
-const AT_ONCE = new Set<Key>(['auto_apply', 'valid_days', 'observe_every'])
+const AT_ONCE = new Set<Key>(['auto_apply', 'valid_days', 'observe_every', 'update_minutes'])
 
 /** cdn_extra as typed: null when empty, the object when it is one of objects, undefined when it is not. */
 export function parseCdnExtra(text: string): NetworkEdit['cdn_extra'] | undefined {
@@ -685,6 +686,28 @@ export function AdvancedSettings() {
                                     onChange={(e) => set({observe_every: Number(e.target.value)})}
                                 />
                                 <span className='k-unit'>{t.seconds}</span>
+                            </span>
+                        </FormField>
+                        <FormField
+                            row
+                            label={t.updateMinutes}
+                            info={t.updateMinutesHint}
+                            htmlFor={`${id}-updating`}
+                            changed={n.edited('update_minutes')}
+                            line={was('update_minutes', `${base.update_minutes} ${t.minutes}`)}
+                        >
+                            <span className='st-num'>
+                                <input
+                                    id={`${id}-updating`}
+                                    className='k-input'
+                                    type='number'
+                                    min={10}
+                                    max={60}
+                                    required
+                                    value={f.update_minutes}
+                                    onChange={(e) => set({update_minutes: Number(e.target.value)})}
+                                />
+                                <span className='k-unit'>{t.minutes}</span>
                             </span>
                         </FormField>
                     </div>

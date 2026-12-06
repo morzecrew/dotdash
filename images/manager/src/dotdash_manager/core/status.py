@@ -40,8 +40,8 @@ RECREATE = {"update", "config", "apply", "rollback", "restart", "start", "restor
 # A row written while one ran (its outcome running, at its start), or this
 # soon after one succeeded (at its end), counts its services mid-change: its
 # count short or missing is no verdict, and the next row settles it. Past
-# these, or after one that failed, its row says down as before.
-# ponytail: fixed ceilings from the row's own times; per release if updates outgrow RUNNING.
+# these, or after one that failed, its row says down as before. RUNNING is
+# the default of Settings.update_minutes, which sets it.
 RUNNING = 1800
 SETTLED = 300
 
@@ -54,18 +54,18 @@ def epoch(at: str | None) -> int | None:
         return None
 
 
-def busy(row: dict) -> str | None:
-    """The operation in RECREATE its row was written during, or just after
-    (RUNNING, SETTLED): its kind, or None."""
+def busy(row: dict, ceiling: int = RUNNING) -> str | None:
+    """The operation in RECREATE its row was written during (within ceiling
+    seconds of its start), or just after (SETTLED): its kind, or None."""
     op = row.get("operation") or {}
     at, written = epoch(op.get("at")), epoch(row.get("published_at"))
-    within = {"running": RUNNING, "succeeded": SETTLED}.get(op.get("outcome") or "")
+    within = {"running": ceiling, "succeeded": SETTLED}.get(op.get("outcome") or "")
     if op.get("kind") in RECREATE and within and at is not None and written is not None and written - at <= within:
         return op["kind"]
     return None
 
 
-def health(row: dict | None, newer: str | None = None) -> tuple[str, bool, str | None]:
+def health(row: dict | None, newer: str | None = None, ceiling: int = RUNNING) -> tuple[str, bool, str | None]:
     """Its own fleet row's word on it, whether that is bad (stale, or services
     down; or that a newer morzer wrote it: newer, as document), and the
     operation it was written during (busy) where that alone made it bad,
@@ -80,7 +80,7 @@ def health(row: dict | None, newer: str | None = None) -> tuple[str, bool, str |
     counted = services is not None and running is not None
     said = f"{running}/{services} up, row {age}" if counted else f"not checked, row {age}"
     down = bool(row["problem"]) or (counted and running < services)
-    kind = busy(row) if down else None
+    kind = busy(row, ceiling) if down else None
     return said, down and not kind, kind
 
 
