@@ -1,30 +1,18 @@
 # A relay inside the restricted network, carrying each device on to its own
-# dotdash server group. Rendered by render.sh.
+# server group. Rendered by render.sh.
 direction: down
 
-inside: Inside the restricted network {
-  style.stroke-dash: 4
-
-  phone: Phone of group a\nwith a relay link
-  probe: A probe
-  relay: dotdash-relay {
-    label: "dotdash-relay\nan address that gets through,\nits own keys"
-  }
-  site: "Its site\n(own, or one next to it)"
-
-  phone -> relay: "443, under\nthe site's name"
-  probe -> relay {style.stroke-dash: 4}
-  relay -> site: "a probe gets\nits handshake" {style.stroke-dash: 4}
+inside: Restricted network {
+  class: zone
+  a: Group a device
+  b: Group b device
+  relay: "dotdash-relay\n443" {class: accent}
+  a -> relay
+  b -> relay
 }
 
-outside: Outside it {
-  a: "Group a\ndotdash a1.example.com, a2…"
-  b: "Group b\ndotdash b.example.com"
-}
+ga: Server group a
+gb: Server group b
 
-upstream: "Each group's upstream proxy,\nthen the internet"
-
-inside.relay -> outside.a: "a's devices, as the relay's\nclient there, fastest server"
-inside.relay -> outside.b: "b's devices" {style.stroke-dash: 4}
-outside.a -> upstream
-outside.b -> upstream
+inside.relay -> ga
+inside.relay -> gb
