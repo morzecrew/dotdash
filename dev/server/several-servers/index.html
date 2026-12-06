@@ -1298,6 +1298,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several servers
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1313,6 +1330,59 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Set up
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-must-match" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What must match
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2792,6 +2862,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -2803,6 +2878,47 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Set up
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-must-match" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What must match
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2906,9 +3022,13 @@
 
 
 <h1 id="several-servers">Several servers<a class="headerlink" href="#several-servers" title="Permanent link">&para;</a></h1>
-<p>Same keys on every server, each under its own domain, and the same profiles
-and transport parameters. Links then cover every server, and the Xray config
-fails over between them. Add and revoke devices on each.</p>
+<p>Servers that share keys form one group. Each device's links cover every
+server, and the Xray config fails over between them.</p>
+<h2 id="set-up">Set up<a class="headerlink" href="#set-up" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p>Copy the shared secrets and <code>relay_flags</code> to each new server, and set the
+   same <code>servers</code> and <code>name</code> everywhere.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># on the first server; sudo on b.example.com must not prompt</span>
 <span class="k">for</span><span class="w"> </span>s<span class="w"> </span><span class="k">in</span><span class="w"> </span>vless_clients<span class="w"> </span>vless_seed<span class="w"> </span>reality_key<span class="w"> </span>reality_short_id<span class="w"> </span>xhttp_path<span class="w"> </span>kcp_seed<span class="w"> </span>subscription_key<span class="w"> </span>relay_seed<span class="w"> </span>relays<span class="w"> </span>hysteria2_key<span class="w"> </span>hysteria2_seed<span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span>sudo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-s<span class="w"> </span>/run/dotdash/secrets/<span class="nv">$s</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">continue</span><span class="w">   </span><span class="c1"># relays, while it holds no line</span>
@@ -2918,34 +3038,51 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 <span class="c1"># on every server: the same servers, and the same name</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">servers</span><span class="o">=</span>example.com,b.example.com<span class="w"> </span><span class="nv">name</span><span class="o">=</span>s1
 </code></pre></div>
-<ul>
-<li><strong>The same profiles and transport parameters.</strong> Each server prints every
-  server's links and outbounds with its own settings: <code>https_port</code> (or
-  <code>entry_port</code>), and the <code>xhttp-reality</code>, <code>mkcp</code> and <code>hysteria2</code> profiles
-  with <code>xhttp_reality_port</code>, <code>kcp_port</code>, <code>kcp_header</code>, <code>kcp_open</code> and
-  <code>hysteria2_port</code>. Where one server runs mKCP and another doesn't, or on
-  another port, the first one's devices get dead links to the other.</li>
-<li><strong><code>kcp_seed</code>:</strong> every server's mKCP links carry this server's seed, so
-  with another seed there they are dead.</li>
-<li><strong><code>hysteria2_key</code> and <code>hysteria2_seed</code>:</strong> every server's Hysteria2 links
-  carry the device's password under this server's key, and under
-  <code>hysteria2_cert=own</code> each server's pin derived from this server's seed, so
-  with others there they are dead.</li>
-<li><strong><code>subscription_key</code>:</strong> a device's URL is the same token on every server.
-  A relay fetches it from whichever server it reaches, so with another
-  key there the URL gets a 404.</li>
-<li>While <a href="../secrets/#rotating-the-reality-key">rotating the REALITY key</a>,
-  copy <code>reality_key_second</code> and <code>reality_short_id_second</code> too.</li>
-<li><strong><code>relay_seed</code>, <code>name</code>, <code>relays</code> and <code>relay_flags</code>:</strong> the servers are one
-  group to each <a href="../../relay/">relay</a>. A relay's id is derived from
-  <code>relay_seed</code>, so every server lets it in by the same id, and each prints it
-  the same <code>server/1</code> line, which names the group by <code>name</code> and lists every
-  server: <code>server/1 s1 example.com,b.example.com …</code>. The relay holds that one
-  line for the group, uses whichever server answers fastest, and fetches the
-  group's devices from any of them. A server added later goes into that line:
-  print it again with <code>relay-config -- &lt;relay&gt;</code> and replace the group's line
-  in each relay's <code>servers</code>.</li>
-</ul>
+</li>
+<li>
+<p>Give every server the same profiles and transport parameters (below).</p>
+</li>
+</ol>
+<p>Add and revoke devices on every server.</p>
+<h2 id="what-must-match">What must match<a class="headerlink" href="#what-must-match" title="Permanent link">&para;</a></h2>
+<p>Each server builds every server's links from its own settings, so a
+mismatch gives devices dead links.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Profiles, <code>https_port</code> or <code>entry_port</code>, <code>xhttp_reality_port</code>, <code>kcp_port</code>, <code>kcp_header</code>, <code>kcp_open</code> and <code>hysteria2_port</code></td>
+<td>Links carry them.</td>
+</tr>
+<tr>
+<td><code>kcp_seed</code>, <code>hysteria2_key</code>, and <code>hysteria2_seed</code> under <code>hysteria2_cert=own</code></td>
+<td>mKCP and Hysteria2 links carry them.</td>
+</tr>
+<tr>
+<td><code>subscription_key</code></td>
+<td>A relay fetches a device's subscription from any server.</td>
+</tr>
+<tr>
+<td><code>reality_key_second</code>, <code>reality_short_id_second</code></td>
+<td>Needed while <a href="../operations/#rotating-the-reality-key">rotating the REALITY key</a>.</td>
+</tr>
+<tr>
+<td><code>relay_seed</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code></td>
+<td>Relays treat the servers as one group.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="relays">Relays<a class="headerlink" href="#relays" title="Permanent link">&para;</a></h2>
+<p>Every server of the group prints a relay the same <code>server/1</code> line, which
+lists every server, such as <code>server/1 s1 example.com,b.example.com …</code>. The
+relay uses whichever server answers fastest.</p>
+<p>After adding a server, print the line again with <code>relay-config -- &lt;relay&gt;</code>.
+Replace the group's line in each relay's <code>servers</code> with it.</p>
 
 
 

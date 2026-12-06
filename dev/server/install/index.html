@@ -2827,62 +2827,53 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>You need a domain, a Linux host outside the restricted network, and an upstream proxy. <code>example.com</code>
-stands for your domain throughout.</p>
+<p>You need a domain, a Linux host outside the restricted network, and an
+upstream proxy. <code>example.com</code> stands for your domain.</p>
 <ol>
 <li>
-<p><strong>DNS:</strong> point the domain at the server:</p>
+<p>Point the domain at the server:</p>
 <div class="highlight"><pre><span></span><code>example.com.  A  &lt;server IP&gt;
 </code></pre></div>
-<p>Every certificate the server takes names its domain in public logs. A name
-one label under a parent kept for servers, such as <code>x7k2.s.example.com</code>,
-can later take a wildcard that keeps it out of them, and keeps the servers
-apart from relays: see <a href="../certificates/">Certificates</a>.</p>
+<p>Certificates put the domain in public logs. To keep it out later, use a
+name under a parent kept for servers, such as <code>x7k2.s.example.com</code>
+(<a href="../certificates/">Certificates</a>).</p>
 </li>
 <li>
-<p><strong>Firewall:</strong> open 80/tcp and 443/tcp in the cloud provider's firewall
-   (a VPC firewall rule, on some clouds). Docker's published ports bypass
-   ufw and firewalld, so the provider's firewall is the one that counts.
-   Allow SSH with keys only.</p>
+<p>Open 80/tcp and 443/tcp in the cloud provider's firewall. Docker's
+   published ports bypass ufw and firewalld. Allow SSH with keys only.</p>
 </li>
 <li>
-<p><strong>Host:</strong> install Docker, sops, age and morzer, with
-   <a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a> on Debian or
-   Ubuntu.</p>
+<p>Install Docker, sops, age and morzer. On Debian or Ubuntu, run
+   <a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>.</p>
 </li>
 <li>
-<p><strong>Recovery key:</strong> it decrypts the backups. Make it, and keep it off the
-   machine:</p>
+<p>Make the recovery key, which decrypts the backups, and keep it off the
+   machine. It prints the public half, <code>age1…</code>.</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/dotdash-recovery.key
 </code></pre></div>
-<p>It prints the public half, <code>age1…</code>, which the next step takes.</p>
 </li>
 <li>
-<p><strong>Deploy:</strong></p>
+<p>Deploy:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/server:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--domain<span class="w"> </span>example.com<span class="w"> </span>--recovery-recipient<span class="w"> </span>age1…
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>upstreams<span class="w">    </span><span class="c1"># socks5://user:pass@host:port, one per line</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
-<ul>
-<li><code>upstreams</code> lists the ways out, one per line, in order:
-  <code>socks5://</code>, <code>socks5+tls://</code>, <code>http://</code> or <code>https://</code> and
-  <code>user:pass@host:port</code>, or a WireGuard or OpenVPN exit's <code>wireguard://</code>
-  or <code>openvpn://</code> line. The first that answers carries the traffic. See
-  <a href="../upstreams/">Upstreams</a> for backups, IPv6, WireGuard and OpenVPN.</li>
-<li>Changing proxy later is one <code>secret edit upstreams</code> and one restart.</li>
-<li><code>init</code> prints the release's signing key and trusts it. To check even
-  this first release against the <a href="../../#releases">release key</a>, add
-  <code>--signing-key RWSodSvG4wmCA2FCL20MQ43y0Tw+/bcMnej3bzmFYr/yXmSKUx3YdF/B</code>.</li>
-</ul>
+<p><code>upstreams</code> takes one <code>socks5://</code>, <code>socks5+tls://</code>, <code>http://</code>,
+<code>https://</code>, <code>wireguard://</code> or <code>openvpn://</code> line per way out. The first
+that answers carries the traffic. To change them later, edit the secret
+(<a href="../upstreams/">Upstreams</a>).</p>
+<p><code>init</code> trusts the signing key the release carries. To check this first
+release against the <a href="../../#releases">release key</a>, add
+<code>--signing-key RWSodSvG4wmCA2FCL20MQ43y0Tw+/bcMnej3bzmFYr/yXmSKUx3YdF/B</code>.</p>
 </li>
 <li>
-<p><strong>Check:</strong> <code>apply</code> succeeds only once Xray reaches the internet through
-   the upstream and 443 serves the site with a trusted certificate. Later,
-   at any time:</p>
+<p>Check it:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>doctor<span class="w">                        </span><span class="c1"># health, and the failing layer if any</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>exit-check<span class="w"> </span>--output<span class="w">  </span><span class="c1"># the exit sites see</span>
 </code></pre></div>
+<p><code>apply</code> succeeds only once Xray reaches the internet through the
+upstream and 443 serves the site with a trusted certificate.</p>
 </li>
 </ol>
 <p>Next: <a href="../devices/">connect devices</a>.</p>

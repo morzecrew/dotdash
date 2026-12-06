@@ -1294,6 +1294,18 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#add-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add a device
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#desktops" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1301,6 +1313,11 @@
       </span>
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1356,6 +1373,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#happs-routing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Happ's routing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-apps-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What apps show
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refreshing-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1398,6 +1437,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Revoking a device
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2964,6 +3014,18 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#add-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Add a device
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#desktops" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2971,6 +3033,11 @@
       </span>
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3026,6 +3093,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#happs-routing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Happ's routing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-apps-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What apps show
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refreshing-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3068,6 +3157,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Revoking a device
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3178,128 +3278,143 @@
 
 
 <h1 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h1>
-<p>Each device has its own id, a <code>&lt;uuid&gt; [name [desktop|mobile]]</code> line in the
-<code>vless_clients</code> secret. <code>init</code> creates the first; add one per device:</p>
-<div class="highlight"><pre><span></span><code>uuidgen<span class="w">                                          </span><span class="c1"># a new id</span>
+<p>Each device is a line in the <code>vless_clients</code> secret. This page covers adding,
+connecting, limiting and revoking devices.</p>
+<h2 id="add-a-device">Add a device<a class="headerlink" href="#add-a-device" title="Permanent link">&para;</a></h2>
+<p>A line is <code>&lt;uuid&gt; [name [desktop|mobile]]</code>. <code>init</code> creates the first one.</p>
+<div class="highlight"><pre><span></span><code>uuidgen<span class="w">                                            </span><span class="c1"># a new id</span>
 sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>vless_clients<span class="w">  </span><span class="c1"># add "&lt;uuid&gt; phone"; Xray restarts on save</span>
 </code></pre></div>
 <h3 id="desktops">Desktops<a class="headerlink" href="#desktops" title="Permanent link">&para;</a></h3>
-<p>A device whose line ends in <code>desktop</code> gets no CDN link: neither through the
-CDNs in front of the server (<code>cdn_hosts</code>) nor through a relay's (its <code>cdn=</code>
-and <code>origin=</code>), and nothing through a relay that offers CDN links alone.
-CDNs are for restricted mobile networks, and some are paid by the gigabyte,
-where a desktop moves the most. Its other links stay. <code>mobile</code>, or no word,
-gets every link.</p>
+<p>End a line in <code>desktop</code> to give that device no CDN links. Some CDNs charge by
+the gigabyte. It also gets nothing through a relay that offers only CDN
+links. <code>mobile</code>, or no word, gets every link. A kind needs a name before it.</p>
 <div class="highlight"><pre><span></span><code>0593b52c-b345-41cb-96b8-134724f6ca65 phone
 1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b laptop desktop
 </code></pre></div>
-<p>A changed kind reaches the device with its next subscription fetch. It
-picks links, it doesn't lock any: a CDN link the device already holds, handed
-over by hand, still works. A kind needs a name before it.</p>
+<p>The device gets the change with its next subscription fetch. CDN links it
+already holds keep working.</p>
 <h2 id="links-and-the-xray-config">Links and the Xray config<a class="headerlink" href="#links-and-the-xray-config" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w">             </span><span class="c1"># every device</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>phone<span class="w">    </span><span class="c1"># one</span>
 </code></pre></div>
-<p>Per device it prints:</p>
-<ul>
-<li>an XHTTP link and a REALITY link, <code>s1 · xhttp</code> and <code>s1 · reality</code>,
-  for each server; <code>s1 · xhttp+reality</code> with
-  <a href="../xhttp-reality/">XHTTP with REALITY</a> on; <code>s1 · kcp</code> with
-  <a href="../mkcp/">mKCP</a> on; <code>s1 · hy2</code> with <a href="../hysteria2/">Hysteria2</a> on; and
-  <code>r1 · reality</code> for each <a href="../../relay/">relay</a>, with
-  <code>r1 · xhttp</code> before it through each relay's site,
-  <code>r1 · cdn</code> after that through each
-  <a href="../cdn/#in-front-of-a-relay">CDN in front of it</a>, <code>r1 · hy2</code>
-  after it through a relay with Hysteria2, and <code>r1 · kcp</code>
-  through a relay with mKCP; <code>s1 · cdn</code> through each CDN in front of the
-  server. XHTTP comes first everywhere: an app tends to
-  try the first link, and REALITY over raw TCP is the transport blocked most
-  often. A link is named <code>&lt;route&gt; · &lt;transport&gt;</code>, without the device's name:
-  its subscription is its own, and the app shows the protocol beside it.
-  The route is the server group's <a href="../parameters/"><code>name</code></a> (<code>s1</code>), or <code>server</code>
-  while it has none, and a relay's name (<code>r1</code>), which every <code>relay/1</code> line
-  carries. Where there are several, each is numbered, <code>s1 2 · xhttp</code>,
-  <code>r1 · cdn 2</code>: a server by its place in <code>servers</code>, a CDN by its place in
-  <code>cdn_hosts</code> (or in its relay's <code>cdn=</code>), the same on every device, so an
-  app shows no host name. A CDN host <a href="../cdn/#names-in-devices-links"><code>cdn_names</code></a>
-  names goes by that name instead, <code>r1 · edge a</code>;</li>
-<li>an Xray config for v2rayN or v2rayNG (as a custom config) that uses
-  whichever link answers fastest, drops a dead one within about 30 s, and
-  falls back to the <a href="../dns-tunnel/">DNS tunnel</a> when it is on, or to a
-  <code>standby</code> relay's links, unchecked until then, when there is one.</li>
-</ul>
+<p>It prints each device's links and an Xray config.</p>
 <div class="admonition warning">
 <p class="admonition-title">The output is a password</p>
 <p>Anyone holding a device's links can use the server as that device.</p>
 </div>
-<p><code>--relay &lt;name&gt;</code> prints only what goes through that relay: its subscription
-URL, and with <code>--full</code> its links, for a device to take by hand. The device's
-subscription still carries every relay it gets:</p>
+<p>Links are named <code>&lt;route&gt; · &lt;transport&gt;</code>. The route is the group's
+<a href="../parameters/"><code>name</code></a>, <code>server</code> while it has none, or a relay's name. Apps
+show it, so pick an opaque name. XHTTP links come first.</p>
+<table>
+<thead>
+<tr>
+<th>Link</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s1 · xhttp</code>, <code>s1 · reality</code></td>
+<td>Each server.</td>
+</tr>
+<tr>
+<td><code>s1 · xhttp+reality</code>, <code>s1 · kcp</code>, <code>s1 · hy2</code></td>
+<td>Each server with <a href="../xhttp-reality/">XHTTP with REALITY</a>, <a href="../mkcp/">mKCP</a> or <a href="../hysteria2/">Hysteria2</a> on.</td>
+</tr>
+<tr>
+<td><code>r1 · xhttp</code>, <code>r1 · reality</code></td>
+<td>Each <a href="../../relay/">relay</a>.</td>
+</tr>
+<tr>
+<td><code>r1 · cdn</code></td>
+<td>Each <a href="../cdn/#in-front-of-a-relay">CDN in front of a relay</a>.</td>
+</tr>
+<tr>
+<td><code>r1 · hy2</code>, <code>r1 · kcp</code></td>
+<td>Each relay with Hysteria2 or mKCP.</td>
+</tr>
+<tr>
+<td><code>s1 · cdn</code></td>
+<td>Each CDN in front of the server.</td>
+</tr>
+</tbody>
+</table>
+<p>Several of a kind get numbers, such as <code>s1 2 · xhttp</code> or <code>r1 · cdn 2</code>. A
+server's number is its place in <code>servers</code>. A CDN's is its place in
+<code>cdn_hosts</code> or the relay's <code>cdn=</code>. <a href="../cdn/#names-in-devices-links"><code>cdn_names</code></a>
+replaces a CDN's number with a name.</p>
+<p>Import the Xray config into v2rayN or v2rayNG as a custom config. It uses the
+fastest link and drops a dead one within about 30 s. Its unchecked last
+resort is the <a href="../dns-tunnel/">DNS tunnel</a> or a <code>standby</code> relay.</p>
+<p>To print one relay's subscription URL, or with <code>--full</code> its links:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--relay<span class="w"> </span>r1<span class="w"> </span>phone
 </code></pre></div>
-<p>A relay every path of which is off in <code>relay_flags</code>, a burnt one or a spare
-the <a href="../../manager/blocking/#burnt-relays">manager</a> holds back, gives no link and no
-subscription URL.</p>
-<p>As QR codes in the terminal, with <code>qrencode</code>:</p>
+<p>A relay with every path off in <code>relay_flags</code> gives no links and no URL, as
+the <a href="../../manager/blocking/#burnt-relays">manager</a> sets for burnt relays.</p>
+<p>To show the links as QR codes, with <code>qrencode</code>:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>phone<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'^vless://'</span><span class="w"> </span><span class="p">|</span>
 <span class="w">  </span><span class="k">while</span><span class="w"> </span><span class="nb">read</span><span class="w"> </span>-r<span class="w"> </span>link<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>qrencode<span class="w"> </span>-t<span class="w"> </span>ansiutf8<span class="w"> </span><span class="s2">"</span><span class="nv">$link</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 </code></pre></div>
-<p>How each app handles DNS: <a href="../device-dns/">DNS on devices</a>.</p>
+<p>See <a href="../device-dns/">DNS on devices</a> for each app's DNS.</p>
 <h3 id="a-device-in-two-server-groups">A device in two server groups<a class="headerlink" href="#a-device-in-two-server-groups" title="Permanent link">&para;</a></h3>
-<p>A device is in one group. A phone that uses two, say <code>a</code> and <code>b</code>, is a
-device in each: a line in each group's <code>vless_clients</code>, with an id of its own
-in each, since a relay serving both drops an id two groups list. Each
-group's <code>client-config</code> prints the device's links to that group alone, and
-with subscriptions on, a URL of that group's, so the app holds two
-subscriptions. Happ and Hiddify show each one's name, its exit. The links
-through a relay that serves both carry its name in each, <code>r1 · reality</code>,
-and take the device to the group of the subscription they came in.</p>
+<p>Give it a line in each group's <code>vless_clients</code>, with a different id in each.
+A relay that serves both groups drops an id they share. The app then holds
+one subscription per group. Links through a shared relay lead to the group
+whose subscription they came from.</p>
 <h3 id="apps-that-look-for-a-vpn">Apps that look for a VPN<a class="headerlink" href="#apps-that-look-for-a-vpn" title="Permanent link">&para;</a></h3>
-<p>Some apps on a phone look for a VPN, and refuse to run or report it. One way
-they look is to try the local proxy ports an app like v2rayNG opens: with no
-password there, they get through, and see the exit's address.</p>
+<p>Some phone apps refuse to run when they find a VPN. One check reads the
+exit's address through an open local proxy port.</p>
 <ul>
-<li><strong>v2rayNG with links or a subscription:</strong> in its settings, set a "Local
-  proxy username" and "password" (any you like); v2rayNG then puts them on its
-  own local proxy. Keep such apps off the proxy with its per-app settings.</li>
+<li><strong>v2rayNG with links or a subscription:</strong> set a "Local proxy username" and
+  "password" in its settings.</li>
 <li>
-<p><strong>v2rayNG with the Xray config:</strong> print the config with <code>--local-auth</code>:</p>
+<p><strong>v2rayNG with the Xray config:</strong> print it with <code>--local-auth</code>. Enter the
+  user <code>dotdash</code> and the printed password in v2rayNG.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--local-auth<span class="w"> </span>phone
 </code></pre></div>
-<p>Its local SOCKS takes the user <code>dotdash</code> and a password printed with it,
-the same on every run. Enter both in v2rayNG's settings, or the device
-gets nowhere. It has no HTTP proxy on 10809, which only v2rayN's system
-proxy uses: give v2rayN the plain config.
-- An app kept off the proxy can still tell that a VPN is on from the phone's
-  network interfaces. Only putting it in a separate work profile or user
-  hides that.</p>
 </li>
+<li>
+<p>Give v2rayN the plain config, since <code>--local-auth</code> drops its HTTP proxy.</p>
+</li>
+<li>Exclude such apps in v2rayNG's per-app settings. Only a work profile or a
+  separate user hides the VPN interface itself.</li>
 </ul>
 <h2 id="subscriptions">Subscriptions<a class="headerlink" href="#subscriptions" title="Permanent link">&para;</a></h2>
-<p>With subscriptions on, each device gets one URL instead, and fetches its
-links from it:</p>
+<p>With subscriptions on, each device fetches its links from one URL.
+Revocations, key rotations and new relays then reach devices with nothing
+to resend.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">subscription</span><span class="o">=</span><span class="nb">true</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>phone<span class="w">           </span><span class="c1"># its URL only</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--full<span class="w"> </span>phone<span class="w">    </span><span class="c1"># plus links and the Xray config</span>
 </code></pre></div>
-<ul>
-<li>
 <p>Add the URL as a subscription in the app (v2rayN, v2rayNG, Hiddify, Happ,
-  Streisand) and refresh every few hours: revocations, key rotations and new
-  relays then reach devices with nothing to resend. The URL asks for a fetch
-  every <code>subscription_refresh</code> hours, 1 to 24, 6 by default
-  (<code>Profile-Update-Interval</code>), which the apps that read it (Happ, Hiddify)
-  follow on their own; in the others, turn on automatic updates. A shorter
-  one gets a change to devices sooner, for a fetch more often from each; the
-  <a href="../../manager/">manager</a> sets it on every server from Settings, General:</p>
-<p><div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">subscription_refresh</span><span class="o">=</span><span class="m">2</span>
+Streisand). Devices fetch it every <code>subscription_refresh</code> hours, 6 by
+default. Happ and Hiddify follow that. Elsewhere, turn on automatic
+updates. The <a href="../../manager/">manager</a> sets the interval on
+every server.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">subscription_refresh</span><span class="o">=</span><span class="m">2</span>
 </code></pre></div>
-- <strong>Happ's routing:</strong> <code>happ_routing</code> takes a routing profile in Happ's own
-  JSON, and every subscription then carries it. Happ adds it, turns it on, and
-  takes it again with each refresh, so the sites and addresses it lists as
-  direct go around the tunnel on every Happ device: quicker, and they never
-  see the server's exit. Other apps ignore it. For example, with a geosite
-  list of your country's sites (any <code>geosite.dat</code> with one, by URL):</p>
+<ul>
+<li>A URL is as secret as the links. <code>sudo morzer secret rotate
+  subscription_key</code> moves every URL.</li>
+<li>Never hand out a subscription through a <a href="../cdn/">CDN</a>. The CDN would read
+  every link.</li>
+<li>Each server and <a href="../../relay/install/#8-devices">relay</a> of the group serves
+  the same subscription. <code>client-config</code> prints every URL.</li>
+<li>Give a device inside the restricted network a relay's URL, and have it
+  <a href="#refreshing-through-the-tunnel">refresh through the tunnel</a>.</li>
+<li>A <a href="../../client/">client machine</a> takes every URL and tries each in
+  turn.</li>
+<li>With <code>Accept: application/json</code>, the URL serves the device's Xray config
+  for the <a href="../../client/">client bundle</a>.</li>
+<li>The official sing-box apps, Karing and NekoBox can't connect. They lack
+  VLESS Encryption and REALITY's key share.</li>
+</ul>
+<h3 id="happs-routing">Happ's routing<a class="headerlink" href="#happs-routing" title="Permanent link">&para;</a></h3>
+<p><code>happ_routing</code> sends Happ a routing profile with every subscription. Happ
+turns it on, and the sites it lists as direct bypass the tunnel. Other apps
+ignore it.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">happ_routing</span><span class="o">=</span>-<span class="w"> </span><span class="s">&lt;&lt;'END'</span>
 <span class="s">{"Name": "dotdash", "GlobalProxy": "true",</span>
 <span class="s"> "Geositeurl": "https://example.net/geosite.dat", "Geoipurl": "https://example.net/geoip.dat",</span>
@@ -3307,56 +3422,18 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <span class="s"> "DomainStrategy": "IPIfNonMatch"}</span>
 <span class="s">END</span>
 </code></pre></div>
-<p>Happ fetches the geo files itself, at most weekly. <code>none</code> stops sending
-it; a device keeps the profile it has until it is removed in the app.
-- An app on Apple's network stack (its User-Agent names CFNetwork, Darwin, iOS
-  or macOS, as Shadowrocket's, Streisand's and Happ's on iOS do) gets the links
-  with Safari's TLS hello (<code>fp=safari</code>), as its own platform sends; every other
-  app, Chrome's. A Chrome hello from an iPhone fits neither its network stack
-  nor its browser.
-- The apps that show a subscription's name show the server's exit, as the
-  sites the device visits see it, its country's flag and IPv4 address, in
-  place of the server's domain. Happ gets it as plain UTF-8; every other app
-  base64-encoded after <code>base64:</code>, as those apps read it, since the ones on
-  Apple's network stack read a plain name as Latin-1 and show the flag as
-  <code>ð±ð»</code>. The server asks for it
-  through the upstreams every ten minutes (<code>exit_ipv4_url</code>, <code>exit_info_url</code>),
-  so after a line fails over, the next refresh shows the new exit. With
-  <code>upstream_mode=balance</code> the exit changes between connections, and the name
-  shows one of them.
-- Hiddify reads XHTTP links with its own core, which takes <code>mode=auto</code> as
-  <code>packet-up</code> and ignores a <code>mode</code> in the link: long uploads through them can
-  hang there. In Hiddify, use the REALITY or Hysteria2 link: not a Hysteria2
-  link pinned to <a href="../hysteria2/#its-own-certificate">its own certificate</a>,
-  which Hiddify can't check.
-- The same URL, asked with <code>Accept: application/json</code>, serves the device's
-  Xray config: the <a href="../../client/">client bundle</a> runs Xray on it on a
-  Linux machine for you. On its REALITY links, the device's UDP flows share
-  a few connections (XUDP Mux) rather than opening one each. On every TCP
-  link, a connection whose sent data goes unacknowledged for 15 seconds is
-  given up and redialled: a connection the network has frozen, which XHTTP
-  would otherwise keep sending requests down for a minute.
-- A URL is as secret as the links. <code>sudo morzer secret rotate subscription_key</code>
-  moves every URL; any other path gets the site's 404.
-- A <a href="../../relay/install/#8-devices">relay</a> serves the
-  same subscription inside the restricted network: <code>client-config</code> adds a
-  <code>through the relay …</code> URL under the servers'. Each server of the group
-  serves it too, and <code>client-config</code> prints each one's. An app takes one URL,
-  so give a device inside the restricted network a relay's, and have it
-  <a href="#refreshing-through-the-tunnel">refresh through the tunnel</a>; a
-  <a href="../../client/">client machine</a> takes them all, and tries each in turn.
-- Never give a device its subscription through a <a href="../cdn/">CDN</a>: the CDN
-  would read every link.</p>
-</li>
-</ul>
-<p>The official sing-box apps, Karing and NekoBox can't connect to dotdash: they
-lack VLESS Encryption and the key share Xray's REALITY requires.</p>
+<p>Point it at any <code>geosite.dat</code> with a list of your country's sites. Happ
+fetches the geo files at most weekly. <code>none</code> stops sending the profile.
+Devices keep theirs until it is removed in the app.</p>
+<h3 id="what-apps-show">What apps show<a class="headerlink" href="#what-apps-show" title="Permanent link">&para;</a></h3>
+<p>Apps that show a subscription's name show the exit's flag and IPv4 address.
+The server looks the exit up through the upstreams every ten minutes
+(<code>exit_ipv4_url</code>, <code>exit_info_url</code>). Under <code>upstream_mode=balance</code> the name
+shows one of the exits.</p>
 <h3 id="refreshing-through-the-tunnel">Refreshing through the tunnel<a class="headerlink" href="#refreshing-through-the-tunnel" title="Permanent link">&para;</a></h3>
-<p>A direct refresh shows the subscription's host to the network, and through a
-relay hands the token to anyone passing for the relay with its certificate
-(or, on a device that trusts a root certificate the network holds, to the
-network). Through the tunnel it shows nothing new, unless the link is
-Hysteria2, which that certificate opens too.</p>
+<p>A direct refresh shows the subscription's host to the network. Through a
+relay, it can hand the token to whoever passes for the relay's certificate.
+A refresh through the tunnel shows neither, except on a Hysteria2 link.</p>
 <table>
 <thead>
 <tr>
@@ -3368,115 +3445,108 @@ Hysteria2, which that certificate opens too.</p>
 <tbody>
 <tr>
 <td>dotdash-client</td>
-<td>none needed: <a href="../../client/#the-subscription">through dotdash</a>, directly when that fails</td>
+<td>None needed, it refreshes <a href="../../client/#the-subscription">through dotdash</a> first.</td>
 <td>this repository</td>
 </tr>
 <tr>
 <td>v2rayN</td>
-<td><strong>Subscription Group</strong> → <strong>Update subscriptions with proxy</strong>; its automatic updates take the proxy too</td>
+<td><strong>Subscription Group</strong> → <strong>Update subscriptions with proxy</strong>, which automatic updates follow too.</td>
 <td><a href="https://github.com/2dust/v2rayN/blob/7.25.6/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs">7.25.6</a></td>
 </tr>
 <tr>
 <td>v2rayNG</td>
-<td>none needed: through its local proxy while connected, directly otherwise; keep <strong>Settings</strong> → <strong>Core Settings</strong> → <strong>Enable local proxy</strong> on, as it is by default</td>
+<td>None needed while <strong>Settings</strong> → <strong>Core Settings</strong> → <strong>Enable local proxy</strong> stays on, the default.</td>
 <td><a href="https://github.com/2dust/v2rayNG/blob/2.3.15/V2rayNG/app/src/main/java/com/v2ray/ang/handler/AngConfigManager.kt">2.3.15</a></td>
 </tr>
 <tr>
 <td>Hiddify</td>
-<td>none: through the tunnel in the <strong>VPN</strong> service mode, directly in the proxy ones</td>
-<td><a href="https://github.com/hiddify/hiddify-core/blob/v5.9.15/v2/hcore/fetch_url.go">5.9.15</a>, read from source, not tested</td>
+<td>None needed in the <strong>VPN</strong> service mode (read from source, not tested).</td>
+<td><a href="https://github.com/hiddify/hiddify-core/blob/v5.9.15/v2/hcore/fetch_url.go">5.9.15</a></td>
 </tr>
 <tr>
 <td>Happ</td>
-<td>not confirmed: its developer docs imply refreshes go through the VPN while it is on, and name no setting</td>
+<td>Not confirmed, though its developer docs imply refreshes use the VPN.</td>
 <td><a href="https://www.happ.su/main/dev-docs/app-management">docs</a></td>
 </tr>
 <tr>
 <td>Streisand, Shadowrocket, v2RayTun, V2Box, FoXray</td>
-<td>not confirmed</td>
+<td>Not confirmed.</td>
 <td>–</td>
 </tr>
 <tr>
 <td>Karing</td>
-<td><strong>Download Channel</strong> on a profile's edit page, but it can't connect to dotdash</td>
+<td><strong>Download Channel</strong> on a profile's edit page, though Karing can't connect to dotdash.</td>
 <td><a href="https://github.com/KaringX/karing/blob/v1.2.26.2934/lib/screens/my_profiles_edit_screen.dart">1.2.26</a></td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>dotdash-client, v2rayN and v2rayNG fall back to a direct fetch when the
-  one through the tunnel fails, as while the tunnel is down.</li>
-<li>Through the tunnel, a refresh still follows the app's rules: one that sends
-  the host directly, such as a rule for your country's addresses, which a
-  relay is among, takes it around the tunnel. dotdash-client sends its
-  refresh to dotdash whatever its rules say.</li>
-<li><strong>The first fetch</strong> can't go through a tunnel that isn't up yet: it goes
-  directly, or through a relay's URL. To keep even that one inside, hand the
-  device its links first (<code>--full</code>, as <a href="#links-and-the-xray-config">QR codes</a>),
-  connect, then add the subscription, refresh it through the tunnel, and
-  delete the links added by hand.</li>
+<li>dotdash-client, v2rayN and v2rayNG fetch directly when the tunnel is down.</li>
+<li>App rules still apply. A rule that sends your country's addresses direct
+  also sends a relay's refresh direct. dotdash-client ignores its rules here.</li>
+<li>The first fetch can't use the tunnel. To keep it inside, hand the device
+  its links first (<code>--full</code>), then add the subscription and delete them.</li>
 </ul>
 <h2 id="pools">Pools<a class="headerlink" href="#pools" title="Permanent link">&para;</a></h2>
-<p>Every device gets every <a href="../../relay/">relay</a> and <a href="../cdn/">CDN</a> host, so
-one leaked device gives away all of them. Pools split them: a device in a
-pool gets its pool's relays and CDN hosts, and those in no pool. One line per
-pool in the <code>pools</code> parameter: the pool's name, then its devices (their names
-as written in <code>vless_clients</code>), relay hosts (as in <code>relays</code>) and CDN hosts,
-a relay's own (its <code>cdn=</code> names) included:</p>
+<p>One leaked device gives away every relay and CDN host it got. A device in a
+pool gets only its pools' relays and CDN hosts, plus those in no pool.</p>
+<p>The <code>pools</code> parameter takes one line per pool. Each line is the pool's name,
+then device names from <code>vless_clients</code>, relay hosts from <code>relays</code>, and CDN
+hosts, including a relay's <code>cdn=</code> names.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>edit<span class="w"> </span>pools
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>family  mom dad relay1.example.net cdn1.example.net
 friends anna boris relay2.example.net
 </code></pre></div>
 <ul>
-<li>A device in no pool, or without a name, gets every relay and CDN host, as
-  before. A relay or CDN host in no pool goes to every device.</li>
+<li>A device in no pool, or without a name, gets every relay and CDN host.</li>
+<li>A relay or CDN host in no pool goes to every device.</li>
 <li>A relay's CDN hosts go only to devices that get the relay.</li>
-<li>A device, relay or CDN host may be in several pools.</li>
-<li><code>client-config</code> and the subscriptions follow the change. A device that
-  fetched its links before keeps them until it refreshes, and a device's
-  links work through any relay, so pools hide entry points rather than lock
-  devices out of them.</li>
-<li><code>client-config</code> names a member that matches no device, relay or CDN host:
-  a typo would otherwise leave a device in no pool, and so give it everything.</li>
+<li>A member may be in several pools.</li>
+<li>Pools hide entry points but don't lock devices out. Links work through any
+  relay.</li>
+<li>Replacing a pool's relay means new links only for that pool's devices.</li>
 </ul>
-<p>Replacing a pool's relay then means new links only for that pool's devices.</p>
 <h2 id="keeping-the-servers-out-of-devices-links">Keeping the servers out of devices' links<a class="headerlink" href="#keeping-the-servers-out-of-devices-links" title="Permanent link">&para;</a></h2>
-<p>Pools hide relays and CDN hosts, but every device still gets the servers'
-own links, so one leaked device gives away every server. With <code>direct=false</code>
-nothing the servers hand devices holds a server's address:</p>
+<p>Set <code>direct=false</code> on every server to keep server addresses from devices.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">direct</span><span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
 <ul>
 <li>Links and the Xray config go through relays and CDN hosts only.</li>
-<li>The subscription URL is printed only through relays, never on the
-  server's domain; a relay before 0.29 on a borrowed site serves none.</li>
-<li>The DNS tunnel goes: its zone is delegated to a server, so a lookup of it
-  names the address.</li>
-<li>Subscriptions are still named after the exit, which any site that shows a
-  visitor's IP shows the device anyway. A
-  <a href="../upstreams/#no-upstream-this-servers-own-address"><code>direct</code> line</a> in
-  <code>upstreams</code> makes the exit the server's own address: only an exit
-  elsewhere keeps it from devices.</li>
-<li>A device that gets no relay and no CDN host gets no links, and one with no
-  relay that serves subscriptions no subscription URL. <code>client-config</code> names each.</li>
+<li>Subscription URLs go through relays only.</li>
+<li>The DNS tunnel is dropped, since its zone points at a server.</li>
+<li>A <a href="../upstreams/#no-upstream-this-servers-own-address"><code>direct</code> line</a> in
+  <code>upstreams</code> still shows the server's address as the exit.</li>
+<li>A device that already knows a server's address still reaches it. To shut
+  it out, rotate the shared keys as for <a href="#revoking-a-device">revoking</a>.</li>
 </ul>
-<p>Set it on every server alike: they print the same links. Relays then take
-the risk, and a burnt one is replaced the way a pool's is, while the servers
-keep their addresses. As with pools, a device that knew a server's address
-still reaches it: <code>direct=false</code> hides the servers, it does not lock devices
-out. To hide them from such a device too, rotate the shared keys as for
-<a href="#revoking-a-device">revoking</a> one.</p>
 <h2 id="revoking-a-device">Revoking a device<a class="headerlink" href="#revoking-a-device" title="Permanent link">&para;</a></h2>
-<p>Delete its line from <code>vless_clients</code>. A revoked device still knows the
-shared keys; to hide the server from it too, rotate them and resend links
-(subscriptions pick them up):</p>
+<ol>
+<li>Delete its line from <code>vless_clients</code> on every server of the
+   <a href="../several-servers/">group</a>. <a href="../../relay/">Relays</a> follow within a
+   minute. A relay the device is connected through restarts its Xray to cut
+   it off.</li>
+<li>
+<p>Optional: rotate the shared keys, which the device still knows. Then
+   resend links, or let subscriptions pick them up.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>rotate<span class="w"> </span>reality_key
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>rotate<span class="w"> </span>vless_seed
 </code></pre></div>
-<p>With <a href="../several-servers/">several servers</a>, delete it on each.
-<a href="../../relay/">Relays</a> follow within a minute; one it is still connected
-through restarts its Xray to cut it off.</p>
+</li>
+</ol>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Hiddify hangs on long uploads over XHTTP.</strong> Use its REALITY or Hysteria2
+  link.</li>
+<li><strong>Hiddify can't use a Hysteria2 link under <code>hysteria2_cert=own</code>.</strong> Use
+  another link.</li>
+<li><strong>A device gets the cover site instead of connecting.</strong> Its clock may be
+  off by more than <code>reality_max_time_diff</code>, two minutes by default. Sync it.</li>
+<li><strong><code>client-config</code> names a pool member that matches nothing.</strong> Fix the
+  typo. Until then the device is in no pool and gets every entry point.</li>
+<li><strong>A device gets no links or URL under <code>direct=false</code>.</strong> Give it a relay
+  that serves subscriptions, or a CDN host.</li>
+</ul>
 
 
 

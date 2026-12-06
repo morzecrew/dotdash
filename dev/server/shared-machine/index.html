@@ -1375,6 +1375,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#dotdash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dotdash
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-web-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1390,6 +1401,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         What changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2875,6 +2897,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#dotdash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dotdash
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-web-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2890,6 +2923,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         What changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3000,23 +3044,20 @@
 
 
 <h1 id="beside-your-own-web-server">Beside your own web server<a class="headerlink" href="#beside-your-own-web-server" title="Permanent link">&para;</a></h1>
-<p>A machine whose own Caddy already holds 80 and 443 for other sites can run a
-dotdash server or relay too. The web server keeps both ports. It reads the
-server name in each TLS ClientHello and passes the connections for dotdash's
-names through to it untouched, as REALITY needs. Every other connection goes
-on to its sites as before.</p>
-<p>dotdash then publishes on loopback, on spare ports:</p>
+<p>A machine whose own Caddy holds 80 and 443 can also run a dotdash server or
+relay. The web server passes dotdash's names through untouched, by SNI, and
+serves its other sites as before.</p>
+<h2 id="dotdash">dotdash<a class="headerlink" href="#dotdash" title="Permanent link">&para;</a></h2>
+<p>Publish dotdash on loopback, on spare ports:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">listen</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">https_port</span><span class="o">=</span><span class="m">9443</span><span class="w"> </span><span class="nv">http_port</span><span class="o">=</span><span class="m">9080</span><span class="w"> </span><span class="nv">entry_port</span><span class="o">=</span><span class="m">443</span>
 </code></pre></div>
-<p><code>entry_port=443</code> keeps devices', relays' and the canary's links on 443, the
-port they reach the web server on. A relay needs no <code>entry_port</code>: devices
-always dial a relay on 443. Set <code>listen</code>, <code>https_port</code> and <code>http_port</code>.</p>
+<p><code>entry_port=443</code> keeps device, relay and canary links on 443. A relay needs
+only <code>listen</code>, <code>https_port</code> and <code>http_port</code>.</p>
 <h2 id="the-web-server">The web server<a class="headerlink" href="#the-web-server" title="Permanent link">&para;</a></h2>
-<p>Caddy needs the <a href="https://github.com/mholt/caddy-l4">layer4</a> module, which
-upstream's builds leave out. The <code>caddy-l4</code> image of
-<a href="https://github.com/morzecrew/platform-images">platform-images</a> has it: run
-that image on the host network in place of the package, or copy its binary
-out, as its README shows.</p>
+<p>Caddy needs the <a href="https://github.com/mholt/caddy-l4">layer4</a> module. The
+<code>caddy-l4</code> image of <a href="https://github.com/morzecrew/platform-images">platform-images</a>
+has it. Run that image on the host network in place of the package, or copy
+its binary out, as its README shows.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">    </span>servers<span class="w"> </span>:443<span class="w"> </span><span class="p">{</span>
 <span class="w">        </span>listener_wrappers<span class="w"> </span><span class="p">{</span>
@@ -3036,28 +3077,22 @@ http://s.example.net<span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">reverse_proxy</span><span class="w"> </span>127.0.0.1:9080
 <span class="p">}</span>
 </code></pre></div>
-<p>A server and a relay on one machine each get their own <code>@matcher</code> and
-<code>route</code>, to their own <code>https_port</code>. Under <code>cert_issuer=acme-dns</code> dotdash takes
-its certificate over DNS and needs nothing from the web server's port 80.</p>
+<p>Give a server and a relay on one machine each their own <code>@matcher</code> and
+<code>route</code>, to their own <code>https_port</code>.</p>
 <h2 id="what-changes">What changes<a class="headerlink" href="#what-changes" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The web server's restarts drop dotdash's connections too.</li>
-<li>dotdash sees every connection come from the web server, never the device's
-  address. It keeps none either way.</li>
-<li>A CDN in front of the server must send its domain as the server name.
-  Under a name of the CDN's own, the connection goes to the web server's
-  sites instead.</li>
-<li>A relay's <code>site</code> must not be one of the web server's own names: the
-  relay sends probes to its site, and the web server would hand them straight
-  back to the relay.</li>
-<li>The mKCP, DNS tunnel and XHTTP with REALITY ports are the machine's own
-  and don't pass through the web server.</li>
-<li><code>listen</code> is one address, or empty, the default, for every address, IPv4
-  and IPv6. <code>0.0.0.0</code> publishes on every IPv4 address and no IPv6 one.</li>
-<li>Before an apply starts dotdash, morzer checks every port it is about to
-  publish on that port's own address and protocol, a profile's ports too
-  (UDP for the DNS tunnel, mKCP and Hysteria2), and refuses to start with
-  one taken, naming what holds it.</li>
+<li>Restarting the web server drops dotdash's connections.</li>
+<li>dotdash sees every connection come from the web server. It keeps no
+  addresses either way.</li>
+<li>A relay's <code>site</code> must not be one of the web server's names.</li>
+<li>The mKCP, DNS tunnel and XHTTP with REALITY ports bypass the web server.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>An apply refuses to start and names a port.</strong> Something else holds that
+  port. Free it or pick another.</li>
+<li><strong>CDN traffic reaches your other sites.</strong> Have the CDN send the server's
+  domain as SNI.</li>
 </ul>
 
 

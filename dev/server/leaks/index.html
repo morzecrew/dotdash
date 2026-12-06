@@ -1826,6 +1826,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-way-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The way out
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#webrtc" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1841,6 +1852,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The browser's location
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2875,6 +2897,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-way-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The way out
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#webrtc" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2890,6 +2923,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The browser's location
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2998,114 +3042,98 @@
 
 
 <h1 id="what-leaks-where">What leaks where<a class="headerlink" href="#what-leaks-where" title="Permanent link">&para;</a></h1>
-<p>What still gives a device or the server away: the traffic's way out, WebRTC,
-and the browser's location.</p>
+<p>What can still give a device or the server away: the way out, WebRTC, and
+the browser's location.</p>
+<h2 id="the-way-out">The way out<a class="headerlink" href="#the-way-out" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Traffic leaves only through the upstream. With the upstream down, clients
-  get nothing, never this server's address, unless <code>upstreams</code> holds a
-  <a href="../upstreams/#no-upstream-this-servers-own-address"><code>direct</code> line</a>, which
-  makes this server's address an exit on purpose. Xray has no route out; a gate
-  container holds the upstream's credentials. Every apply, update and <code>doctor</code>
-  checks this against what runs.</li>
-<li>The upstream sees destination addresses, ports and volume, not hostnames:
-  this server resolves them over DoH (<code>dns_resolver</code>), through the upstream.
-  SNI stays visible unless the client uses <a href="../cdn/#ech">ECH</a>.
-  <code>resolve=upstream</code> hands the upstream the hostnames.</li>
-<li>On the device, only the app keeps traffic inside a dropped tunnel (TUN with
-  a kill switch, or Android's "block connections without VPN"). A browser IP
-  checker showing an IPv6 address that <code>exit-check</code> calls unavailable sees the
-  device's own: route IPv6 into the tunnel or turn it off in the app.</li>
-<li>To keep IPv6 out altogether, set <code>ipv6=block</code> where it applies: on a
-  <a href="../../client/reference/">client</a> it is refused on the machine, on a
-  <a href="../../relay/reference/">relay</a> it ends there, and here no IPv6 destination
-  leaves (<a href="../parameters/">parameters</a>).</li>
+<li>Traffic leaves only through the upstreams. With them down, devices get
+  nothing.</li>
+<li>A <a href="../upstreams/#no-upstream-this-servers-own-address"><code>direct</code> line</a> in
+  <code>upstreams</code> makes the server's address an exit on purpose.</li>
+<li>Every apply, update and <code>doctor</code> checks that nothing else leaves.</li>
+<li>The upstream sees destination addresses, ports and volume. The server
+  resolves hostnames over DoH (<code>dns_resolver</code>) unless <code>resolve=upstream</code>.</li>
+<li>SNI stays visible unless the client uses <a href="../cdn/#ech">ECH</a>.</li>
+<li>Only the app keeps traffic in when the tunnel drops. Use a TUN with a kill
+  switch, or Android's "block connections without VPN".</li>
+<li>To keep IPv6 out entirely, set <code>ipv6=block</code> on the server, the
+  <a href="../../client/reference/">client</a> and the <a href="../../relay/reference/">relay</a>.</li>
 </ul>
 <h2 id="webrtc">WebRTC<a class="headerlink" href="#webrtc" title="Permanent link">&para;</a></h2>
-<p>A browser's WebRTC asks a STUN server, over UDP, which address it sees, and a
-page can read the answer (the server-reflexive candidate). What it gets
-depends on how the device reaches dotdash (dotdash-lab #52 measured each):</p>
+<p>A page can read the address a browser's WebRTC learns from a STUN server,
+which depends on how the device connects.</p>
 <table>
 <thead>
 <tr>
 <th>The device</th>
-<th>The server carries UDP (<code>upstream_udp</code>)</th>
+<th><code>upstream_udp</code></th>
 <th>WebRTC's address</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>A browser set to a proxy port (dotdash-client's, or an app's)</td>
+<td>A browser on a proxy port</td>
 <td>either</td>
-<td>the device's own: STUN leaves around the proxy</td>
+<td>The device's own.</td>
 </tr>
 <tr>
-<td>The same, with the <code>WebRtcIPHandling</code> policy below</td>
+<td>The same, with the policy below</td>
 <td>either</td>
-<td>none, and no candidate at all</td>
+<td>None.</td>
 </tr>
 <tr>
-<td>Behind a TUN (dotdash-client's <code>tun</code>, an app in VPN mode)</td>
-<td>yes</td>
-<td>the exit's, as the rest of its traffic</td>
+<td>Behind a TUN, such as an app in VPN mode</td>
+<td><code>true</code></td>
+<td>The exit's.</td>
 </tr>
 <tr>
 <td>Behind a TUN</td>
-<td>no (the default)</td>
-<td>none: only a local candidate</td>
+<td><code>false</code>, the default</td>
+<td>None, only a local candidate.</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li>
-<p><strong>On a proxy port</strong>, set Chromium's <code>WebRtcIPHandling</code> policy to
-  <code>disable_non_proxied_udp</code>, or better, use the TUN. The policy stops the
-  leak but leaves a browser with no WebRTC address at all, which a page can
-  notice. Chromium's old <code>--force-webrtc-ip-handling-policy</code> switch is gone:
-  the policy goes in a managed policy file (on Linux,
-  <code>/etc/chromium/policies/managed/</code> or <code>/etc/opt/chrome/policies/managed/</code>):</p>
+<p>On a proxy port, use a TUN, or set Chromium's <code>WebRtcIPHandling</code> policy in
+  a managed policy file. A page can tell that WebRTC has no address.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"WebRtcIPHandling"</span><span class="p">:</span><span class="w"> </span><span class="s2">"disable_non_proxied_udp"</span><span class="p">}</span>
 </code></pre></div>
 </li>
 <li>
-<p><strong>Behind a TUN</strong>, nothing leaks. With <code>upstream_udp=true</code> (every upstream
-  line then has to carry UDP), WebRTC's address is the exit's. Without it,
-  WebRTC has no public address, a smaller tell than a leaked one.</p>
+<p>On Linux, the policy file goes in <code>/etc/chromium/policies/managed/</code> or
+  <code>/etc/opt/chrome/policies/managed/</code>.</p>
 </li>
 <li>A <a href="../../canary/">canary</a> reports per transport whether the server
   carries UDP (<code>udp</code> in its <code>facts</code>).</li>
-<li><strong>DNS</strong> stays inside in both modes: browsers send names to a SOCKS proxy,
-  and client-config's Xray config and dotdash-client's TUN answer port 53
-  themselves.</li>
+<li>DNS stays inside in every mode.</li>
 </ul>
 <h2 id="the-browsers-location">The browser's location<a class="headerlink" href="#the-browsers-location" title="Permanent link">&para;</a></h2>
-<p>dotdash keeps the network consistent: sites see the exit IP, and geolocation
-by IP follows it. The browser can still tell another story. JavaScript's
-timezone (<code>Date</code>, <code>Intl</code>) and the Geolocation API read the device's own
-settings, not the exit. To match them to the exit without changing the
-device's settings, use a browser extension that sets both:</p>
+<p>Sites see the exit IP. JavaScript's timezone and the Geolocation API still
+read the device's settings. A browser extension can match both to the exit.</p>
 <ul>
-<li><strong>Cloaq</strong>, for desktop Chromium. It sets them through Chrome's debugger API
-  (<code>Emulation.setTimezoneOverride</code> and <code>setGeolocationOverride</code>), in the
-  engine, so a page finds no JavaScript wrapper to detect:
+<li><strong>Cloaq</strong> for desktop Chromium, which a page can't detect, from the
   <a href="https://chromewebstore.google.com/detail/cloaq-location-guard-loca/fcalilbnpkfikdppppppchmkdipibalb">Chrome Web Store</a>.</li>
-<li><strong>GeoSpoof</strong>, to match the exit's region in one click (VPN Sync), or on
-  mobile:<ul>
-<li><a href="https://chromewebstore.google.com/detail/geospoof-spoof-geolocatio/dgdbdodafgaeifgajaajohkjjgobcgje">Chrome Web Store</a>,
-  for desktop Chromium;</li>
-<li><a href="https://addons.mozilla.org/firefox/addon/geo-spoof/">Firefox Add-ons</a>,
-  for desktop Firefox and Firefox for Android 140 and later;</li>
-<li><a href="https://apps.apple.com/app/geospoof-location-changer/id6765719745">App Store</a>,
-  for Safari on iOS, iPadOS and macOS.</li>
+<li><strong>GeoSpoof</strong> matches the exit's region in one click:<ul>
+<li><a href="https://chromewebstore.google.com/detail/geospoof-spoof-geolocatio/dgdbdodafgaeifgajaajohkjjgobcgje">Chrome Web Store</a>
+  for desktop Chromium</li>
+<li><a href="https://addons.mozilla.org/firefox/addon/geo-spoof/">Firefox Add-ons</a>
+  for desktop Firefox and Firefox for Android 140 and later</li>
+<li><a href="https://apps.apple.com/app/geospoof-location-changer/id6765719745">App Store</a>
+  for Safari on iOS, iPadOS and macOS</li>
 </ul>
 </li>
 </ul>
-<p>Neither needs the proxy's credentials: they read the exit IP, or take a
-region. Both are optional. Neither stops WebRTC from showing the device's
-own addresses, which is a browser setting of its own.</p>
-<p>Chrome on Android takes no extensions, so use Firefox for Android there.
-GeoSpoof's <a href="https://play.google.com/store/apps/details?id=com.bugsmirror.android.gpsspoofer">Google Play app</a>
-is a different thing: it fakes the device's GPS for every app, as its
-"Mock location app" in Developer options, rather than working in the browser.</p>
+<p>Chrome on Android takes no extensions, so use Firefox there. GeoSpoof's
+<a href="https://play.google.com/store/apps/details?id=com.bugsmirror.android.gpsspoofer">Google Play app</a>
+is a different thing that fakes the GPS for every app.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>An IP checker shows IPv6 that <code>exit-check</code> calls unavailable.</strong> It is
+  the device's own. Route IPv6 into the tunnel, or turn it off.</li>
+<li><strong>Chromium's <code>--force-webrtc-ip-handling-policy</code> switch does nothing.</strong> It
+  is gone. Use the policy file.</li>
+</ul>
 
 
 

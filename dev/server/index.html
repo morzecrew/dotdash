@@ -2841,40 +2841,34 @@
 
 
 <h1 id="server">Server<a class="headerlink" href="#server" title="Permanent link">&para;</a></h1>
-<p>The <code>dotdash</code> bundle (<code>ghcr.io/morzecrew/dotdash/server</code>) runs on one Docker host
-outside the restricted network. Devices connect to it on 443, and it sends
-their traffic on through your upstream proxy, the only way out it has.</p>
+<p>The <code>dotdash</code> bundle (<code>ghcr.io/morzecrew/dotdash/server</code>) runs on one Docker
+host outside the restricted network. Devices connect to it on 443, and it
+sends their traffic out through your upstreams.</p>
 <p><img alt="Inside the server: gate holds the public ports and the upstream's credentials, Xray answers clients, Caddy serves the cover site" src="../assets/diagrams/server.light.svg#only-light" />
 <img alt="Inside the server: gate holds the public ports and the upstream's credentials, Xray answers clients, Caddy serves the cover site" src="../assets/diagrams/server.dark.svg#only-dark" /></p>
 <ul>
-<li><strong>gate</strong> is the only container with a route out. It forwards the public
-  ports in to Xray and carries Xray's traffic out to the upstream proxy, whose
-  credentials only it holds.</li>
-<li><strong>Xray</strong> answers on 443 with REALITY. A dotdash device goes on through the
-  upstream; anything else, a scanner's probe or a browser, is handed to Caddy,
-  so 443 looks like an ordinary HTTPS site.</li>
-<li><strong>Caddy</strong> serves that site with a trusted certificate, each device's
-  subscription URL, and XHTTP on a secret path, which is what lets XHTTP
-  pass through a CDN.</li>
+<li><strong>gate</strong> is the only container with a route out. It holds the upstreams'
+  credentials.</li>
+<li><strong>Xray</strong> answers on 443 with REALITY and hands anything else to Caddy.</li>
+<li><strong>Caddy</strong> serves the cover site, the subscription URLs, and XHTTP on a
+  secret path.</li>
 </ul>
-<p>The upstreams are the proxies and VPN exits you choose, typically ones with
-residential exits. With all of them down, devices get nothing, never the server's own
-address: <a href="leaks/">what leaks where</a>.</p>
+<p>With every upstream down, devices get nothing, never the server's own
+address (<a href="leaks/">What leaks where</a>).</p>
 <h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="install/">Install</a> the server.</li>
-<li><a href="devices/">Connect devices</a>: links, an Xray config, or subscriptions.</li>
-<li>Optional:</li>
-<li><a href="cover-site/">your own cover site</a>;</li>
-<li>a <a href="dns-tunnel/">DNS tunnel</a> for networks that pass little but DNS;</li>
-<li><a href="xhttp-reality/">XHTTP with REALITY</a> on another port;</li>
-<li>more <a href="upstreams/">upstreams</a>: backups, balancing, IPv6 of its own,
-     WireGuard and OpenVPN exits;</li>
-<li>a <a href="cdn/">CDN</a> in front of XHTTP: a local one for restricted networks, or
-     one against address blocking;</li>
-<li><a href="several-servers/">several servers</a> sharing one set of keys.</li>
-<li><a href="operations/">Operations</a>: updates, alerts, backups, and
-   <a href="move-server/">moving to a new server</a>.</li>
+<li><a href="devices/">Connect devices</a>.</li>
+<li>Add what you need:</li>
+<li>your own <a href="cover-site/">cover site</a></li>
+<li>a <a href="dns-tunnel/">DNS tunnel</a> for networks that pass little but DNS</li>
+<li><a href="xhttp-reality/">XHTTP with REALITY</a>, <a href="mkcp/">mKCP</a> or
+     <a href="hysteria2/">Hysteria2</a></li>
+<li>more <a href="upstreams/">upstreams</a></li>
+<li>a <a href="cdn/">CDN</a> in front of XHTTP</li>
+<li><a href="several-servers/">several servers</a> sharing one set of keys</li>
+<li>Keep it running with <a href="operations/">Operations</a> and
+   <a href="move-server/">Moving to a new server</a>.</li>
 </ol>
 
 

@@ -1271,6 +1271,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DNS on devices
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1286,6 +1303,48 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2792,6 +2851,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -2803,6 +2867,36 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2906,26 +3000,25 @@
 
 
 <h1 id="dns-on-devices">DNS on devices<a class="headerlink" href="#dns-on-devices" title="Permanent link">&para;</a></h1>
-<p>The Xray config from <code>client-config</code> answers port-53 DNS with fake DNS: each
-name gets a stand-in IPv4 address from 198.18.0.0/15 at once, and a connection
-to it goes through the tunnel with the name, which the server looks up, as
-dotdash-client's TUN does. Nothing is asked of the local network, and a first
-visit to a name costs no round trip through the tunnel for its lookup (53 ms
-less in the lab at a 50 ms round trip; more behind a relay). Links leave DNS to
-the app.</p>
-<p>Xray gives each answer a one-second lifetime, but some apps keep an address
-longer: after Xray restarts, which forgets which name each stand-in address
-stood for, a connection to an old one fails until the app asks for the name
-again.</p>
+<p>The Xray config from <code>client-config</code> answers DNS itself, with stand-in
+addresses from 198.18.0.0/15. The server looks each name up through the
+tunnel, so the local network sees no lookups. Links leave DNS to the app.</p>
+<h2 id="apps">Apps<a class="headerlink" href="#apps" title="Permanent link">&para;</a></h2>
 <p>As of November 2026:</p>
 <ul>
 <li><strong>v2rayNG:</strong> import as a custom config, and keep the SOCKS port at 10808.</li>
-<li><strong>v2rayN:</strong> TUN with a custom config needs the profile's "Socks port" at</li>
-<li>DNS then follows v2rayN's settings, so keep them on the proxy.</li>
-<li><strong>Hiddify</strong> drops a config's DNS and routing: use the links. Its own DNS
+<li><strong>v2rayN:</strong> for TUN with a custom config, set the profile's "Socks port" to</li>
+<li>Keep v2rayN's DNS settings on the proxy.</li>
+<li><strong>Hiddify</strong> drops a config's DNS and routing, so use the links. Its own DNS
   goes through the proxy by default.</li>
-<li><strong>iOS:</strong> Happ runs the config; set "Tunnel DNS" and "Include all networks".
-  Check Streisand and V2Box on a DNS leak test site.</li>
+<li><strong>Happ</strong> on iOS runs the config. Turn on "Tunnel DNS" and "Include all
+  networks".</li>
+<li><strong>Streisand and V2Box</strong> on iOS: check them on a DNS leak test site.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>After Xray restarts, some sites fail.</strong> The app still holds an old
+  stand-in address. They work again once the app looks the name up again.</li>
 </ul>
 
 
