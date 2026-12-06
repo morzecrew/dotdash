@@ -30,10 +30,10 @@ def _through(r: dict) -> bool:
 
 def states(net: Network, o, facts: dict, alerted: dict[str, list], ceiling: int = status.RUNNING) -> dict[str, str]:
     """Every item bad now, as {"<machine> <aspect>": word}, from live's
-    roster, the observed (health, stands, rows, serials) and this round's
-    facts. What this round can't tell (no row read, a row written mid-update:
-    status.busy, no facts) stays as last alerted, so a failed read alerts
-    nothing; so do a burnt machine's paths, which its burnt says."""
+    roster, the observed (health, stands, rows, serials, a rollout) and this
+    round's facts. What this round can't tell (no row read, a row written
+    mid-update: status.busy, no facts) stays as last alerted, so a failed
+    read alerts nothing; so do a burnt machine's paths, which its burnt says."""
     out: dict[str, str] = {}
 
     def keep(key: str) -> None:
@@ -73,6 +73,9 @@ def states(net: Network, o, facts: dict, alerted: dict[str, list], ceiling: int 
             out[f"{c.name} canary"] = "offline"
         elif (rs := [r for _, _, r in readings(net, {c.name: f})]) and not any(map(_through, rs)):
             out[f"{c.name} canary"] = "none"
+    # A rollout paused (app.rollout), by the first machine of its wave in the roster.
+    if (r := o.rollout) and r.paused and (at := [n for n in r.waves[r.wave] if net.find(n)]):
+        out[f"{at[0]} rollout"] = "paused"
     return out
 
 
@@ -113,7 +116,9 @@ def said(aspect: str, was: str | None, now: str | None, cdns: dict[str, str] | N
             ("canary", "offline"): "its own network lost the internet",
             ("canary", "none"): "gets through to none of its targets", ("canary", None): "gets through again",
             ("cert", "expiring"): f"its certificate runs out in under {CERT_DAYS} days",
-            ("cert", "expired"): "its certificate ran out", ("cert", None): "its certificate was renewed"}[what, now]
+            ("cert", "expired"): "its certificate ran out", ("cert", None): "its certificate was renewed",
+            ("rollout", "paused"): "the release rollout paused at its wave: see the manager",
+            ("rollout", None): "the release rollout is paused no more"}[what, now]
 
 
 def lines(net: Network, changes: list[tuple]) -> list[str]:

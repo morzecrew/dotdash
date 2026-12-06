@@ -8,6 +8,7 @@ import {
     CircleDashed,
     CircleX,
     Clock,
+    Layers,
     LoaderCircle,
     RefreshCw,
     Send,
@@ -30,6 +31,7 @@ import {useNow} from '@/shared/useNow'
 
 import {deploymentsQuery, type Deployment} from './api'
 import {LINGER, rollout, type Row, type Step} from './rollout'
+import {useRollout} from './Waves'
 
 const t = en.deployments
 type State = Deployment['machines'][number]['state']
@@ -37,7 +39,11 @@ type State = Deployment['machines'][number]['state']
 const now = () => Date.now() / 1000
 /** A deployment the log may still settle: a machine yet to take its document, or it went out within LINGER. */
 const busy = (d?: Deployment) => !!d && (d.machines.some((m) => m.state === 'sent') || now() - d.at < LINGER)
-const what = (d: Deployment) => (d.revision != null ? t.revision(d.revision) : t.causes[d.cause].toLowerCase())
+/** A rollout's documents by why they went: its wave, or what Stop sent. */
+const ofRollout = (d: Deployment) => (d.reason === 'stopped' ? t.keptAtStop : (d.reason ?? ''))
+
+const what = (d: Deployment) =>
+    d.cause === 'rollout' ? ofRollout(d) : d.revision != null ? t.revision(d.revision) : t.causes[d.cause].toLowerCase()
 
 const STEP_ICON: Record<Step, LucideIcon> = {
     refused: CircleX,
@@ -62,6 +68,9 @@ export function Rollout() {
         refetchInterval: (query) => (busy(query.state.data?.[0]) ? 10_000 : 60_000),
     }).data?.[0]
     const machines = useQuery({...machinesQuery, refetchInterval: busy(latest) ? 10_000 : 60_000}).data ?? []
+    // A wave of a rollout still going: its row above says which wave and when.
+    const waves = useRollout()
+    const ofWave = latest?.cause === 'rollout' && waves != null
     // Re-renders each second while it rolls out, so "sent 12 seconds ago" and each row's time count on.
     useNow(busy(latest))
     if (!latest) return null
@@ -87,11 +96,11 @@ export function Rollout() {
                     id={id}
                     className='k-section-title'
                 >
-                    {waiting ? t.rollingOut(what(latest)) : t.rolledOut(what(latest))}
+                    {(waiting ? t.rollingOut : t.rolledOut)(ofWave ? t.theWave : what(latest))}
                 </h2>
                 <span className='k-section__meta'>
                     {waiting ? (
-                        t.sent(ago(latest.at))
+                        !ofWave && t.sent(ago(latest.at))
                     ) : (
                         <>
                             {r.refused ? t.appliedCount(applied) : t.applied(r.done, r.of)}
@@ -225,7 +234,12 @@ function MachineLink({name, className}: {name: string; className?: string}) {
     )
 }
 
-const CAUSE_ICON: Record<Deployment['cause'], LucideIcon> = {publish: Send, renewal: RefreshCw, 'auto-apply': Upload}
+const CAUSE_ICON: Record<Deployment['cause'], LucideIcon> = {
+    publish: Send,
+    renewal: RefreshCw,
+    'auto-apply': Upload,
+    rollout: Layers,
+}
 const STATES: State[] = ['applied', 'sent', 'superseded', 'refused', 'failed']
 const BAD = new Set<State>(['refused', 'failed'])
 
@@ -286,9 +300,11 @@ function DeploymentItem({deployment: d}: {deployment: Deployment}) {
             ? t.renewalLine
             : d.cause === 'auto-apply'
               ? (d.reason ?? t.autoApplyLine)
-              : d.revision != null
-                ? t.revision(d.revision)
-                : null
+              : d.cause === 'rollout'
+                ? ofRollout(d)
+                : d.revision != null
+                  ? t.revision(d.revision)
+                  : null
     return (
         <li className={cn('k-tl', STATES.some((s) => BAD.has(s) && count(s)) && 'k-tl--bad')}>
             <span className='k-tl__icon'>

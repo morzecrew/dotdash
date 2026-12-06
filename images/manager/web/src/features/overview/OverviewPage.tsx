@@ -10,6 +10,7 @@ import {
     CircleX,
     Clock,
     Info,
+    Layers,
     Pencil,
     RefreshCw,
     RotateCcw,
@@ -21,6 +22,7 @@ import {
 import {useState} from 'react'
 
 import {deploymentsQuery} from '@/features/apply/api'
+import {useRollout, WavesRow} from '@/features/apply/Waves'
 import {backupsQuery} from '@/features/backups/api'
 import {age} from '@/features/backups/BackupsSettings'
 import {checksQuery} from '@/features/checks/api'
@@ -461,6 +463,7 @@ function Groups({machines}: {machines: Machine[]}) {
 const ICONS: Record<string, LucideIcon> = {
     publish: Upload,
     'auto-apply': RefreshCw,
+    rollout: Layers,
     renewal: RotateCcw,
     snapshot: Archive,
     verify: ShieldCheck,
@@ -576,6 +579,7 @@ function ActivityCard({activity}: {activity: Activity[]}) {
 
 function UpdatesCard({machines}: {machines: Machine[]}) {
     const network = useSuspenseQuery(networkQuery).data
+    const waves = useRollout()
     const [updating, setUpdating] = useState(false)
     const out = outRelease(network, machines)
     const groups = byRelease(machines)
@@ -607,27 +611,38 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
                 </>
             }
         >
+            {/* A release going out in waves, in place of what is available: the same release. */}
+            {waves && (
+                <ul className='k-rows'>
+                    <WavesRow
+                        rollout={waves}
+                        level={3}
+                    />
+                </ul>
+            )}
             <RowList>
-                <div className='k-row'>
-                    <span className={cn('k-row__lead k-update__icon', current && 'k-update__icon--done')}>
-                        {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
-                    </span>
-                    <div className='k-row__main'>
-                        <span className='k-row__title'>
-                            {!out ? t.noneRead : current ? t.upToDate : t.available(out.version)}
+                {!waves && (
+                    <div className='k-row'>
+                        <span className={cn('k-row__lead k-update__icon', current && 'k-update__icon--done')}>
+                            {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
                         </span>
-                        <span className='k-row__meta'>{facts.filter(Boolean).join(' · ') || t.noneRunning}</span>
+                        <div className='k-row__main'>
+                            <span className='k-row__title'>
+                                {!out ? t.noneRead : current ? t.upToDate : t.available(out.version)}
+                            </span>
+                            <span className='k-row__meta'>{facts.filter(Boolean).join(' · ') || t.noneRunning}</span>
+                        </div>
+                        {!current && (
+                            <button
+                                type='button'
+                                className={buttonClass({size: 'sm'})}
+                                onClick={() => setUpdating(true)}
+                            >
+                                {t.update}
+                            </button>
+                        )}
                     </div>
-                    {!current && (
-                        <button
-                            type='button'
-                            className={buttonClass({size: 'sm'})}
-                            onClick={() => setUpdating(true)}
-                        >
-                            {t.update}
-                        </button>
-                    )}
-                </div>
+                )}
                 {groups.length > (current ? 1 : 0) && (
                     <div className='k-row flex-col items-stretch gap-2 py-3.5'>
                         <VersionBar

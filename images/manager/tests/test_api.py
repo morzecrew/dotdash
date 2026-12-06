@@ -179,7 +179,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
                               "/api/pools", "/api/pools/hosts", "/api/apply", "/api/backups",
                               "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history",
                               "/api/checks", "/api/deployments", "/api/diagnostics", "/api/history/fleet",
-                              "/api/activity", "/api/cdns", "/api/cdns/unclaimed"}, \
+                              "/api/activity", "/api/cdns", "/api/cdns/unclaimed", "/api/rollout"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
                                                      *(f"/api/history?machine={m.name}" for m in live.roster.machines),
@@ -289,7 +289,7 @@ def test_several_devices_are_moved_pooled_or_revoked_in_one_edit(tmp_path):
         assert c.get("/api/devices").json() == [] and c.get("/api/pools").json() == {"p": [], "q": ["203.0.113.5"]}
 
 
-def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path, monkeypatch):
+def test_links_publish_a_rollout_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path, monkeypatch):
     from test_auth import STEP_UP, T, aging, enrol_totp
 
     ago = aging(monkeypatch)
@@ -299,6 +299,7 @@ def test_links_publish_and_the_recovery_kit_ask_for_a_recent_sign_in(tmp_path, m
         enrol_totp(c, T)
         ago[0] = STEP_UP + 1
         for method, path, body in (("GET", "/api/devices/x/links", None), ("POST", "/api/apply", {"revision": 0, "digest": "0" * 64}),
+                                   ("POST", "/api/rollout/next", {"wave": 0}), ("POST", "/api/rollout/stop", None),
                                    ("POST", "/api/recovery-kit", {"generate": True}),
                                    ("PUT", "/api/alerts", {"chat": "-100123", "token": ""})):
             r = c.request(method, path, json=body)

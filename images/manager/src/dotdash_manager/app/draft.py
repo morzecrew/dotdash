@@ -374,6 +374,30 @@ def release(net: Aggregate, name: str) -> bool:
     return change(net, edit)
 
 
+def keep(net: Aggregate, releases: dict[str, str]) -> bool:
+    """Each machine's own release as releases gives it, in live and in the
+    draft where the draft's is live's, at once: a rollout stopped
+    (observe.stop) leaves the machines it hadn't reached on the release
+    they had, and the roster says so, as their documents do. A revision of
+    the manager's, in the activity log."""
+    if not releases:
+        return False
+    was = {n: getattr(net.live.roster.find(n), "release", None) for n in releases}
+    edited = {n for n in releases if getattr(net.draft.roster.find(n), "release", None) != was[n]}
+
+    def kept(c: Copy, names: set[str]) -> Copy:
+        r = c.roster.model_dump()
+        for k in ("server", "relay", "canary"):
+            for m in r[k]:
+                m["release"] = releases[m["name"]] if m["name"] in names else m["release"]
+        return Copy(roster=Network.model_validate(r), keys=c.keys, ids=c.ids, passwords=c.passwords,
+                    rotation=c.rotation)
+
+    net.live, net.draft = kept(net.live, set(releases)), kept(net.draft, set(releases) - edited)
+    net.revision += 1
+    return True
+
+
 def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str, str], group: str | None,
               watches: str | list[str] | None, credentials: str | None) -> list[str]:
     """A machine set up by hand into the draft, as its takeover read it
@@ -480,8 +504,9 @@ def _moved(o: Observed, old: str, new: str, at: int | None = None) -> None:
     """What the observe loop keeps by machine, under new: its facts, row and
     last document, a target's health, the verdicts naming it, its alerts and
     its counters, so it is judged on as it was; and old among its former
-    names, where its history so far is kept, left at at. The events and
-    deployments are a record, and keep the name they were made under."""
+    names, where its history so far is kept, left at at; and its place in a
+    rollout. The events and deployments are a record, and keep the name they
+    were made under."""
     n = lambda k: new if k == old else k
     o.former = {k: n(v) for k, v in o.former.items() if k != new} | {old: new}
     o.former_at = {k: v for k, v in o.former_at.items() if k not in (old, new)} | ({} if at is None else {old: at})
@@ -491,6 +516,10 @@ def _moved(o: Observed, old: str, new: str, at: int | None = None) -> None:
     o.out, o.split = [n(x) for x in o.out], [n(x) for x in o.split]
     o.alerts = {(f"{new} {k.partition(' ')[2]}" if k.partition(" ")[0] == old else k): [n(v[0]), *v[1:]] if v else v
                 for k, v in o.alerts.items()}
+    if r := o.rollout:
+        o.rollout = r.model_copy(update={"waves": [list(map(n, w)) for w in r.waves],
+                                         "was": {n(k): v for k, v in r.was.items()},
+                                         "to": {n(k): v for k, v in r.to.items()}})
     for block, part in ((o.traffic, "counters"), (o.addresses, "read")):
         if isinstance(block.get(part), dict):
             block[part] = {n(k): v for k, v in block[part].items()}

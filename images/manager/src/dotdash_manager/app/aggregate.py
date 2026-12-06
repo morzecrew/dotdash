@@ -195,28 +195,45 @@ class Shipped(Model):
 
 class Deployment(Model):
     """Documents that went out together: when, why (the operator's Publish of
-    a revision, auto-apply, or renewal of the last ones as they were), and
-    each machine's part."""
+    a revision, auto-apply, a rollout's next wave, or renewal of the last ones
+    as they were), and each machine's part."""
     at: int
-    cause: Literal["publish", "auto-apply", "renewal"]
+    cause: Literal["publish", "auto-apply", "rollout", "renewal"]
     revision: int | None = None
     machines: list[Shipped]
-    # An auto-apply's: what set it off, as its round tells (deployments.reason).
-    # None for the others, and for one before 0.27.
+    # An auto-apply's: what set it off, as its round tells (deployments.reason);
+    # a rollout's, its wave. None for the others, and for one before 0.27.
     reason: str | None = None
 
 
 class Activity(Model):
     """One line of the activity log (app.activity): when, what happened, the
     word for which (a deployment's cause, a snapshot's reason, a check's key,
-    a renamed machine's old name), how it went, a short text and the machines
-    it names."""
+    a renamed machine's old name, a rollout's turn), how it went, a short text
+    and the machines it names."""
     at: int
-    kind: Literal["deployment", "snapshot", "verify", "rename", "check"]
+    kind: Literal["deployment", "snapshot", "verify", "rename", "check", "rollout"]
     what: str | None = None
     outcome: Literal["ok", "warning", "failed", "pending"]
     said: str
     machines: list[str] = []
+
+
+class Rollout(Model):
+    """A release going out in waves (app.rollout), as the Publish of revision
+    planned it at at: each wave's machines, the one sent last (wave) and when
+    (since); each machine's release before, as its document said it (hold, a
+    version, or None, its update timer), and the version it goes to; whether
+    the wave read done at the round before (settled); and why it paused."""
+    at: int
+    revision: int
+    waves: list[list[str]]
+    wave: int
+    since: int
+    was: dict[str, str | None]
+    to: dict[str, str]
+    settled: bool = False
+    paused: str | None = None
 
 
 class Kept(Model):
@@ -295,6 +312,9 @@ class Observed(Model):
     # Each check's last state of pass, warning and fail, which a transition is
     # told against.
     checks: dict[str, Literal["pass", "warning", "fail"]] = {}
+    # The release going out in waves, which every document rendered holds
+    # back from the machines of the waves still to come; None, none.
+    rollout: Rollout | None = None
 
 
 class Aggregate(BaseModel):

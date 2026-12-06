@@ -266,9 +266,9 @@ def test_auto_apply_publishes_what_the_canaries_change_and_never_the_draft(tmp_p
 
 
 def test_auto_apply_renders_as_the_preview_does_a_failing_server_last(tmp_path, monkeypatch):
-    from dotdash_manager.app import observe as observe_mod
-    seen, real = [], observe_mod.render
-    monkeypatch.setattr(observe_mod, "render", lambda *a, **k: (seen.append(a[7]), real(*a, **k))[1])
+    from dotdash_manager.app import apply as apply_mod
+    seen, real = [], apply_mod.render
+    monkeypatch.setattr(apply_mod, "render", lambda *a, **k: (seen.append(a[7]), real(*a, **k))[1])
 
     async def main():
         net = network(auto_apply=True)

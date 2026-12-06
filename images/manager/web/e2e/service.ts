@@ -36,10 +36,11 @@ export class Service {
     private exit: Promise<void> | null = null
 
     /** seed: a variant of e2e/seeded.py's network, "cdns" for one with CDNs in front of its machines, "latency" for
-     * one whose canary reads a round trip it can split, "updating" for one whose server is mid-update. */
+     * one whose canary reads a round trip it can split, "updating" for one whose server is mid-update, "rollout" for
+     * one whose draft moves every machine to a new release. */
     constructor(
         private readonly seeded = false,
-        private readonly seed?: 'cdns' | 'latency' | 'updating',
+        private readonly seed?: 'cdns' | 'latency' | 'updating' | 'rollout',
     ) {}
 
     get url() {

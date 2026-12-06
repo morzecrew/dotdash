@@ -18,6 +18,12 @@ hello split, a spare standing in, and the facts they follow (a server that
 applied its keys, a relay's new line), as a timer's sync did. Off
 (Settings.auto_apply), only Publish changes a document.
 
+A rollout (app.rollout), the waves a Publish sends a release in, moves on at
+each round before auto-apply renders: a wave done at two rounds running, the
+next wave's machines get their last document with the release they go to,
+sent as auto-apply sends, as a deployment of its own. Go on now and Stop do
+the same at once, between rounds.
+
 Renewals sign again the last document published for each live machine, as it
 was, once it is RENEW_AFTER old: with auto-apply off too, so none expires
 while documents wait for Publish. While the manager is locked or the laptop is
@@ -58,10 +64,9 @@ from .. import Refused
 from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
-from ..core.render import render
 from ..core.roster import Network, Relay, Server
-from . import activity, apply, checks, deployments, draft, hint
-from .aggregate import Aggregate, Kept, Observed, Published
+from . import activity, apply, checks, deployments, draft, hint, rollout
+from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
 from .backups import Backups, Outcome
 from .releases import Releases
@@ -95,17 +100,16 @@ def took(row: dict | None, serial: int) -> bool:
     return any((sync.get(k) or {}).get("serial", 0) >= serial for k in ("applied", "refused"))
 
 
-def judge(net: Aggregate, o: Observed, facts: dict,
-          now: int) -> tuple[set[str], dict, dict, set[str], dict, list[str], list[list]]:
+def judge(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple[list[str], list[list]]:
     """The canaries' new readings into o: health, events, stands, the relays
     devices don't get (out) and those some pools' don't (hidden), traffic and
-    addresses, judged against live. Returns the relays to leave out, the
-    paths off, the spares standing in, who gets the hello split, the relays
-    hidden from some pools, the warnings and the round's events."""
+    addresses, judged against live. Returns the warnings and the round's
+    events; render judges the rest again (apply.documents), as a reading
+    counts once."""
     live = net.live.roster
     before = copy.deepcopy(o.health)
     health.judge(live, facts, o.health, o.rows, now)
-    out, off, stands, split, hidden, said = apply.verdicts(live, facts, o)
+    out, _, stands, _, hidden, said = apply.verdicts(live, facts, o)
     fresh = health.events(before, o.health, o.stands, stands, now, {t.name for t in [*live.server, *live.relay]})
     o.events += fresh
     del o.events[:-health.EVENTS]
@@ -118,7 +122,7 @@ def judge(net: Aggregate, o: Observed, facts: dict,
     addresses.record(o.addresses, facts, now, names)
     said += addresses.seen(o.addresses, since=now - 86400)
     said += health.certs(live, facts)
-    return out, off, stands, split, hidden, said, fresh
+    return said, fresh
 
 
 def alerting(net: Aggregate, o: Observed, facts: dict, now: int) -> tuple | None:
@@ -321,17 +325,17 @@ class Observer:
             o.published = {n: p for n, p in o.published.items() if n in names}
             o.reported = {n: r for n, r in o.reported.items() if n in names}
             live, valid = net.live.roster, net.settings.valid_days * DAY
-            out, off, stands, split, hidden, more, events = judge(net, o, facts, now)
-            # As apply.documents renders the preview: a failing server leads no group here either.
-            docs, o.waiting = render(live, net.live.state(o.split), facts, out, off, stands, split,
-                                     health.failing(live, o.health, o.rows, net.settings.update_minutes * 60), hidden=hidden,
-                                     named=apply.takes_name(live, o.rows),
-                                     cdn_named=apply.takes_cdn_names(live, o.rows),
-                                     relay_cdns=apply.takes_relay_cdns(live, o.rows),
-                                     relay_fronts=apply.takes_relay_fronts(live, o.rows))
+            more, events = judge(net, o, facts, now)
+            ceiling = net.settings.update_minutes * 60
+            # A rollout's next wave first, so what auto-apply renders holds back only the waves after it.
+            sent = await self.roll(mz, net, o, rollout.advance(
+                o.rollout, rows, {n: p.serial for n, p in o.published.items()}, now, ceiling),
+                now) if o.rollout else []
+            # As Apply renders the preview, from live, with the release a rollout holds back.
+            docs, o.waiting, _ = apply.documents(net.live, facts, o, ceiling)
             docs = apply.changed(o, live, docs) if net.settings.auto_apply else {}
-            sent = await self.send(mz, live, o, docs, valid, now, "auto-apply",
-                                   reason=deployments.reason(o, live, docs, events, since))
+            sent += await self.send(mz, live, o, docs, valid, now, "auto-apply",
+                                    reason=deployments.reason(o, live, docs, events, since))
             said += [f"{s.name}: publishing its document failed: {s.error}" for s in sent if s.error]
             o.verdicts = said + more + await self.renew(mz, live, o, valid, now)
             due = alerting(net, o, facts, now)
@@ -378,12 +382,12 @@ class Observer:
         return self.hinted
 
     async def send(self, mz: Morzer, roster: Network, o: Observed, docs: dict[str, dict], valid: int,
-                   now: int, cause: Literal["publish", "auto-apply"], revision: int | None = None,
+                   now: int, cause: Literal["publish", "auto-apply", "rollout"], revision: int | None = None,
                    reason: str | None = None, moved: dict[str, tuple[str, str]] | None = None) -> list[Sent]:
         """Publishes each document, valid for valid seconds, keeps each that
         went out as its machine's last, and logs the deployment, with an
-        auto-apply's reason; moved, the devices a Publish moves (apply.moves).
-        Under the lock."""
+        auto-apply's or a rollout's reason; moved, the devices a Publish moves
+        (apply.moves). Under the lock."""
         sent, log_ = [], []
         for m in roster.machines:
             if (doc := docs.get(m.name)) is None:
@@ -400,6 +404,79 @@ class Observer:
         o.split = sorted(n for n, p in o.published.items() if "hello_split" in p.document.get("parameters", {}))
         deployments.record(o, cause, now, log_, revision, reason)
         return sent
+
+    async def roll(self, mz: Morzer, net: Aggregate, o: Observed, r: Rollout | None, now: int,
+                   by: str = "") -> list[Sent]:
+        """o's rollout moved on to r: its new wave sent their documents, its
+        pause or end kept in the activity log. by: what moved it on, said
+        with the wave. Under the lock."""
+        was, o.rollout = o.rollout, r
+        if r is None:
+            activity.add(o, rollout.line(now, was, "done", f"all {len(was.waves)} waves sent", sorted(was.to)))
+            return []
+        if r.paused and not was.paused:
+            activity.add(o, rollout.line(now, r, "paused", r.paused, r.waves[r.wave], "warning"))
+        if r.wave == was.wave:
+            return []
+        return await self.release(mz, net, o, r.waves[r.wave], now, r.revision,
+                                  f"wave {r.wave + 1} of {len(r.waves)}{by}")
+
+    async def release(self, mz: Morzer, net: Aggregate, o: Observed, names: list[str], now: int,
+                      revision: int, reason: str) -> list[Sent]:
+        """Sends each of names its last document with the release live and
+        o's rollout give it now (apply.release_now), where that changed: a
+        wave starting, or the machines a stopped rollout hadn't reached. The
+        rest of each stays as it went out, as auto-apply may be off. Under
+        the lock."""
+        live, docs = net.live.roster, {}
+        for n in names:
+            m = live.find(n)
+            if m is None or (last := apply.last(o, m)) is None or not apply.takes_release(o.rows.get(n)):
+                continue
+            if (want := apply.release_now(live, o, m)) != last.document.get("release"):
+                docs[n] = {k: v for k, v in last.document.items() if k != "release"} | ({"release": want} if want else {})
+        return await self.send(mz, live, o, docs, net.settings.valid_days * DAY, now, "rollout", revision,
+                               reason=reason)
+
+    async def go_on(self, wave: int) -> None:
+        """Go on now: the rollout's next wave sent at once, whatever the one
+        it stands at (wave, as the operator saw it) reads; after the last, it
+        ends. Refused when none runs or it moved on since."""
+        async with self.vault.changes:
+            net = self.vault.network
+            if (r := net.observed.rollout) is None or r.wave != wave:
+                raise exc.conflict("The rollout moved on or ended since: look again", code="manager.stale")
+            o, now = net.observed.model_copy(deep=True), int(self.clock())
+            sent = await self.roll(self.morzer(net.signer, net.machines()), net, o, rollout.next_wave(r, now), now,
+                                   ", by Go on now")
+            net.observed = o
+            await self.vault.save()
+        if any(s.serial for s in sent):
+            await self.nudge()
+
+    async def stop(self) -> None:
+        """Stop: the rollout ends, and the machines it hadn't reached keep the
+        release they had (rollout.kept), written as their own in live and,
+        where unedited, the draft (draft.keep), so the roster says what their
+        documents do; one its update timer decided gets hold, sent at once."""
+        async with self.vault.changes:
+            net = self.vault.network
+            if (r := net.observed.rollout) is None:
+                raise exc.conflict("No rollout runs", code="manager.no_rollout")
+            kept = rollout.kept(r)
+            draft.keep(net, kept)
+            o, now = net.observed.model_copy(deep=True), int(self.clock())
+            o.rollout = None
+            names = [n for w in r.waves for n in w if n in kept]
+            sent = await self.release(self.morzer(net.signer, net.machines()), net, o, names, now, r.revision,
+                                      "stopped")
+            keep = "keeps its" if len(names) == 1 else "keep their"
+            activity.add(o, rollout.line(now, r, "stopped", f"{', '.join(names)} {keep} release" if names
+                                         else "every wave was sent", names))
+            net.observed = o
+            await self.vault.save()
+        if any(s.serial for s in sent):
+            await self.nudge()
 
     async def renew(self, mz: Morzer, live: Network, o: Observed, valid: int, now: int) -> list[str]:
         """Signs again the last document published for each live machine, as
@@ -447,10 +524,18 @@ class Observer:
                                    code="manager.stale")
             if p.blocked:
                 raise exc.conflict("; ".join(p.blocked), code="manager.waiting")
-            o = net.observed.model_copy(deep=True)
+            o, now = net.observed.model_copy(deep=True), int(self.clock())
+            plan = apply.planned(net, now)
             sent = await self.send(self.morzer(net.signer, net.machines()), net.draft.roster, o, docs,
-                                   net.settings.valid_days * DAY, int(self.clock()), "publish", net.revision,
+                                   net.settings.valid_days * DAY, now, "publish", net.revision,
                                    moved=apply.moves(net))
+            if plan:
+                o.rollout = plan
+                activity.add(o, rollout.line(now, plan, "started", f"in {len(plan.waves)} waves, {rollout.plan(plan)}",
+                                             sorted(plan.to)))
+            elif o.rollout:
+                # A machine this Publish removes or released waits in no wave.
+                o.rollout = rollout.within(o.rollout, {m.name for m in net.draft.roster.machines if m.joined})
             net.live, net.observed = net.draft.model_copy(deep=True), o
             await self.vault.save()
         self.awaited = {s.name: s.serial for s in sent if s.serial}

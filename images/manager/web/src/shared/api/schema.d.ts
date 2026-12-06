@@ -889,6 +889,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rollout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rollout
+         * @description The release going out in waves, if one is (app.rollout): its waves,
+         *     the one sent last and when, each machine's release from and to, and why
+         *     it paused.
+         */
+        get: operations["get_rollout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rollout/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollout Next
+         * @description Go on now: the next wave's documents at once, whatever the wave it
+         *     stands at reads; after the last, the rollout ends. Refused (409
+         *     manager.stale) when it moved on since.
+         */
+        post: operations["rollout_next"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rollout/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollout Stop
+         * @description Stop: the machines it hadn't reached keep the release they had, in
+         *     live and the draft as in their documents, and the rollout ends.
+         */
+        post: operations["rollout_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/observe": {
         parameters: {
             query?: never;
@@ -1503,8 +1568,8 @@ export interface components {
          * Activity
          * @description One line of the activity log (app.activity): when, what happened, the
          *     word for which (a deployment's cause, a snapshot's reason, a check's key,
-         *     a renamed machine's old name), how it went, a short text and the machines
-         *     it names.
+         *     a renamed machine's old name, a rollout's turn), how it went, a short text
+         *     and the machines it names.
          */
         Activity: {
             /** At */
@@ -1513,7 +1578,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "deployment" | "snapshot" | "verify" | "rename" | "check";
+            kind: "deployment" | "snapshot" | "verify" | "rename" | "check" | "rollout";
             /** What */
             what?: string | null;
             /**
@@ -2000,8 +2065,8 @@ export interface components {
         /**
          * Deployment
          * @description Documents that went out together: when, why (the operator's Publish of
-         *     a revision, auto-apply, or renewal of the last ones as they were), and
-         *     each machine's part.
+         *     a revision, auto-apply, a rollout's next wave, or renewal of the last ones
+         *     as they were), and each machine's part.
          */
         Deployment: {
             /** At */
@@ -2010,7 +2075,7 @@ export interface components {
              * Cause
              * @enum {string}
              */
-            cause: "publish" | "auto-apply" | "renewal";
+            cause: "publish" | "auto-apply" | "rollout" | "renewal";
             /** Revision */
             revision?: number | null;
             /** Machines */
@@ -2994,6 +3059,11 @@ export interface components {
             verdicts: string[];
             /** Blocked */
             blocked: string[];
+            /**
+             * Waves
+             * @default []
+             */
+            waves?: string[][];
         };
         /** Publish */
         Publish: {
@@ -3423,6 +3493,41 @@ export interface components {
             } | null;
         };
         /**
+         * Rollout
+         * @description A release going out in waves (app.rollout), as the Publish of revision
+         *     planned it at at: each wave's machines, the one sent last (wave) and when
+         *     (since); each machine's release before, as its document said it (hold, a
+         *     version, or None, its update timer), and the version it goes to; whether
+         *     the wave read done at the round before (settled); and why it paused.
+         */
+        Rollout: {
+            /** At */
+            at: number;
+            /** Revision */
+            revision: number;
+            /** Waves */
+            waves: string[][];
+            /** Wave */
+            wave: number;
+            /** Since */
+            since: number;
+            /** Was */
+            was: {
+                [key: string]: string | null;
+            };
+            /** To */
+            to: {
+                [key: string]: string;
+            };
+            /**
+             * Settled
+             * @default false
+             */
+            settled?: boolean;
+            /** Paused */
+            paused?: string | null;
+        };
+        /**
          * Seen
          * @description A document as a machine's row reports it: its serial and when; a
          *     refusal's step, class (why) and names too, never a value.
@@ -3778,6 +3883,11 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Wave */
+        Wave: {
+            /** Wave */
+            wave: number;
         };
     };
     responses: never;
@@ -5394,6 +5504,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_rollout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rollout"] | null;
+                };
+            };
+        };
+    };
+    rollout_next: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Wave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollout_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
