@@ -453,7 +453,9 @@
           
             
               
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" hidden>
                 <div class="md-sidebar__scrollwrap">
                   <div class="md-sidebar__inner">
                     
@@ -2757,7 +2759,9 @@
             
             
               
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" hidden>
                 <div class="md-sidebar__scrollwrap">
                   
                     
@@ -2790,6 +2794,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-every-machine-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What every machine needs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What every machine needs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#leave-less-on-the-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Leave less on the machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-start" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2801,21 +2833,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-every-machine-needs" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What every machine needs
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#releases" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Releases
+        Signing keys
       </span>
     </span>
   </a>
@@ -2835,6 +2856,8 @@
               
                 
 
+  
+
 
 
 
@@ -2850,132 +2873,105 @@
 
 <h1 id="dotdash">dotdash<a class="headerlink" href="#dotdash" title="Permanent link">&para;</a></h1>
 <p>dotdash gets devices in a restricted network out to the open internet through
-a server of yours outside it. It comes as five
-<a href="https://github.com/morzecrew/morzer">morzer</a> bundles, released together from
-one tag.</p>
-<p><img alt="The bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy" src="assets/diagrams/overview.light.svg#only-light" />
-<img alt="The bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy" src="assets/diagrams/overview.dark.svg#only-dark" /></p>
+your own server outside it. It ships as five
+<a href="https://github.com/morzecrew/morzer">morzer</a> bundles, released together.</p>
+<p><img alt="Devices reach the server directly or through a relay. The server exits through your upstream proxy" src="assets/diagrams/overview.light.svg#only-light" />
+<img alt="Devices reach the server directly or through a relay. The server exits through your upstream proxy" src="assets/diagrams/overview.dark.svg#only-dark" /></p>
 <table>
 <thead>
 <tr>
 <th>Bundle</th>
-<th>Runs on</th>
-<th>What it does</th>
+<th>Runs</th>
+<th>Does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong><a href="server/">dotdash</a></strong></td>
-<td>a server outside the restricted network</td>
-<td>Xray REALITY on 443 in front of a cover site; everything leaves through your upstream proxy</td>
+<td>outside the restricted network</td>
+<td>Xray REALITY on 443 behind a cover site</td>
 </tr>
 <tr>
 <td><strong><a href="relay/">dotdash-relay</a></strong></td>
-<td>a machine inside the restricted network</td>
-<td>carries phones, clients and canaries on to their own server group while only some addresses get through</td>
+<td>inside it</td>
+<td>carries devices to their servers when only some addresses get through</td>
 </tr>
 <tr>
 <td><strong><a href="client/">dotdash-client</a></strong></td>
-<td>a Linux machine or a Mac on the client side</td>
-<td>a proxy port, the whole machine, or a whole LAN through dotdash</td>
+<td>on Linux or a Mac</td>
+<td>sends a proxy port, the machine or a LAN through dotdash</td>
 </tr>
 <tr>
 <td><strong><a href="canary/">dotdash-canary</a></strong></td>
-<td>a machine inside the restricted network</td>
-<td>connects as a device would, and alerts when it can't get through</td>
+<td>inside it</td>
+<td>connects like a device and alerts when blocked</td>
 </tr>
 <tr>
 <td><strong><a href="manager/">dotdash-manager</a></strong></td>
-<td>your own machine, or a server or VM of yours</td>
-<td>runs the network from a web UI: groups, devices, servers, relays and canaries</td>
+<td>on your machine, a server or a VM</td>
+<td>runs the network from a web UI</td>
 </tr>
 </tbody>
 </table>
-<p>An <a href="https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/">acme-dns server</a> for the <a href="server/certificates/">wildcard certificates</a>,
-and stock cover apps for the sites, come from
+<p>Cover apps and an acme-dns server come from
 <a href="https://morzecrew.github.io/dotdash-utils/">dotdash-utils</a>.</p>
-<h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>With the manager</strong>, to run more than one machine:
-  <a href="manager/install/">install it</a>, then let its tickets install or take over
-  every machine.</li>
-<li><strong>By hand</strong>, one machine at a time: <a href="server/install/">install a server</a>.
-  Its tasks print the relay's, the client's and the canary's setup.</li>
-<li><strong>Before restrictions start</strong>, <a href="ways-in/">keep more than one way in</a>:
-  relays, canaries and CDNs.</li>
-</ul>
 <h2 id="what-every-machine-needs">What every machine needs<a class="headerlink" href="#what-every-machine-needs" title="Permanent link">&para;</a></h2>
-<p>Docker ≥ 28 with Compose ≥ 2.35, <code>sops</code>, <code>age</code>, and morzer ≥ 0.18.0. On a
-fresh Debian or Ubuntu machine, <code>bootstrap.sh</code> installs them, keeps the clock
-in sync, turns on security updates, and sets SSH to keys only:</p>
+<ul>
+<li>Docker ≥ 28 with Compose ≥ 2.35</li>
+<li><code>sops</code> and <code>age</code></li>
+<li>morzer ≥ 0.18.0 in <code>/usr/local/bin</code> (<code>install.sh --dir /usr/local/bin</code>).
+  <code>sudo</code> and morzer's timers don't look in <code>~/.local/bin</code>.</li>
+</ul>
+<p>On a fresh Debian or Ubuntu machine, <code>bootstrap.sh</code> installs all three. It
+also syncs the clock, turns on security updates and sets SSH to keys only.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://morzecrew.github.io/dotdash/bootstrap.sh
 less<span class="w"> </span>bootstrap.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>bash<span class="w"> </span>bootstrap.sh
 </code></pre></div>
-<p>Installing morzer by hand: <code>install.sh --dir /usr/local/bin</code>. <code>sudo</code> and
-morzer's timers don't look in <code>~/.local/bin</code>.</p>
-<p>What a machine writes to disk is what a seized one gives away. Two habits keep
-your own address out of it:</p>
+<h3 id="leave-less-on-the-machine">Leave less on the machine<a class="headerlink" href="#leave-less-on-the-machine" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>SSH through a jump host</strong> (<code>ssh -J &lt;jump&gt; root@&lt;machine&gt;</code>), and run
-  a manager ticket's <code>| ssh … sh</code> the same way, never from the manager's own
-  address. Every login's source address goes into the machine's login records
-  (<code>last</code>) and its auth log.</li>
-<li><strong><code>--volatile-logs</code></strong> keeps the system journal in memory alone, at most
-  64 MB: <code>sudo bash bootstrap.sh --volatile-logs</code>, on a new machine or run
-  again on one. A machine powered off then keeps none of it; debugging after a
-  reboot has nothing to read either. The journal already on disk stays until
-  you delete <code>/var/log/journal</code>, and an rsyslog's <code>/var/log/auth.log</code>, where
-  the distribution runs one, is unchanged.</li>
+<li><strong>SSH through a jump host</strong> (<code>ssh -J &lt;jump&gt; root@&lt;machine&gt;</code>), also for a
+  manager ticket's <code>| ssh … sh</code>. Never connect from the manager's address,
+  which would land in <code>last</code> and the auth log.</li>
+<li><strong>Keep the journal in memory</strong>, at most 64 MB, with
+  <code>sudo bash bootstrap.sh --volatile-logs</code> on any machine. Power-off erases
+  it, debug data included. Delete <code>/var/log/journal</code> to drop the old journal.
+  An rsyslog <code>/var/log/auth.log</code> stays.</li>
 </ul>
-<p>Every bundle ships the key it is signed with: <code>morzer init</code> prints it,
-trusts it, and requires every later release to be signed by it.</p>
-<h2 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Tag</th>
-<th></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;:stable</code></td>
-<td>the newest release (<code>vX.Y.Z</code> tags), release key</td>
-</tr>
-<tr>
-<td><code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;:X.Y.Z</code></td>
-<td>one release</td>
-</tr>
-<tr>
-<td><code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;:main</code></td>
-<td>every push to <code>main</code>, dev key; may be broken</td>
-</tr>
-</tbody>
-</table>
-<p><code>&lt;bundle&gt;</code> is <code>server</code>, <code>relay</code>, <code>client</code>, <code>canary</code> or <code>manager</code>. These docs are versioned with the
-releases: the version menu shows each released minor, and <code>dev</code> follows
-<code>main</code>.</p>
-<p>The keys are minisign public keys. Compare the one <code>init</code> prints with them,
-or pass one to <code>morzer init --signing-key</code> to check even the first release:</p>
+<h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One machine:</strong> <a href="server/install/">install a server</a>. Its tasks print the
+  relay, client and canary setup.</li>
+<li><strong>Several machines:</strong> <a href="manager/install/">install the manager</a>. Its tickets
+  install or take over each machine.</li>
+<li><strong>Before restrictions start:</strong> <a href="ways-in/">keep more than one way in</a>.</li>
+</ul>
+<h2 id="releases">Signing keys<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
+<p><code>morzer init</code> prints and trusts a bundle's signing key, and later releases
+must match it. To check the first release too, compare the printed key with
+these minisign keys, or pass one to <code>morzer init --signing-key</code>.</p>
 <table>
 <thead>
 <tr>
 <th>Key</th>
+<th>Signs</th>
 <th>Public key</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>release</td>
+<td><code>:stable</code>, <code>:X.Y.Z</code></td>
 <td><code>RWSodSvG4wmCA2FCL20MQ43y0Tw+/bcMnej3bzmFYr/yXmSKUx3YdF/B</code></td>
 </tr>
 <tr>
 <td>dev</td>
+<td><code>:main</code></td>
 <td><code>RWQAQKYQdRbOZq2c9JoqAoq1mSvGmnVih04GY8vLgxd3cg5eXlgvDlcg</code></td>
 </tr>
 </tbody>
 </table>
 
+  
 
 
 
@@ -2985,7 +2981,13 @@ or pass one to <code>morzer init --signing-key</code> to check even the first re
 
 
 
+  
+  
 
+
+
+
+  
 
 
 
@@ -3008,6 +3010,8 @@ or pass one to <code>morzer init --signing-key</code> to check even the first re
         <footer class="md-footer">
   
     
+      
+        
       
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         

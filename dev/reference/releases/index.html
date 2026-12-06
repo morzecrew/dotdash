@@ -2755,6 +2755,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tags
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2850,6 +2872,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tags
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2888,26 +2932,52 @@
 
 <h1 id="releases-and-ci">Releases and CI<a class="headerlink" href="#releases-and-ci" title="Permanent link">&para;</a></h1>
 <p><a href="https://github.com/morzecrew/bundle-ci">bundle-ci</a> builds, signs and
-smoke-tests every pull request and push. A push to <code>main</code> publishes <code>:main</code>;
-a <code>vX.Y.Z</code> tag publishes all five bundles as <code>:X.Y.Z</code> and <code>:stable</code>, with a
-GitHub release, and the manager's image, which its bundle pins. Each bundle
-carries signed build provenance:</p>
+smoke-tests every pull request and push. The <a href="../changelog/">changelog</a> lists
+each release's changes.</p>
+<h2 id="tags">Tags<a class="headerlink" href="#tags" title="Permanent link">&para;</a></h2>
+<p>Bundles are <code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;</code>, where <code>&lt;bundle&gt;</code> is
+<code>server</code>, <code>relay</code>, <code>client</code>, <code>canary</code> or <code>manager</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Published on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:stable</code></td>
+<td>the newest <code>vX.Y.Z</code> tag</td>
+</tr>
+<tr>
+<td><code>:X.Y.Z</code></td>
+<td>each <code>vX.Y.Z</code> tag</td>
+</tr>
+<tr>
+<td><code>:main</code></td>
+<td>every push to <code>main</code>, may be broken</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>vX.Y.Z</code> tag also publishes a GitHub release and the manager's image.
+<a href="../../#releases">Signing keys</a> lists the keys.</p>
+<p>Verify a bundle's build provenance:</p>
 <div class="highlight"><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/server:&lt;version&gt;<span class="w"> </span>--owner<span class="w"> </span>morzecrew
 </code></pre></div>
-<p>A weekly benchmark measures REALITY and XHTTP under added latency and loss;
-it informs and never gates. Check a bundle change with
-<code>morzer release verify ./bundles/server --render-check</code>.</p>
+<h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
+<p>Check a bundle change with
+<code>morzer release verify ./bundles/server --render-check</code>. A weekly benchmark of
+REALITY and XHTTP under added latency and loss never gates.</p>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>
-<p>This site is <a href="https://zensical.org">Zensical</a> with
-<a href="https://github.com/squidfunk/mike">mike</a> versions on the <code>gh-pages</code> branch.
-A push to <code>main</code> that touches <code>pages/</code> publishes <code>dev</code>; a <code>vX.Y.Z</code> tag
-publishes <code>X.Y</code> and, for the newest minor, moves <code>latest</code> and the root to it.</p>
+<p>The site is <a href="https://zensical.org">Zensical</a> with
+<a href="https://github.com/squidfunk/mike">mike</a> versions on <code>gh-pages</code>. Pushes to
+<code>main</code> under <code>pages/</code> publish <code>dev</code>. A <code>vX.Y.Z</code> tag publishes <code>X.Y</code>, and the
+newest minor becomes <code>latest</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>pages<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>zensical<span class="w"> </span>serve<span class="w">    </span><span class="c1"># http://localhost:8047</span>
 </code></pre></div>
-<p>The diagrams are <a href="https://d2lang.com">d2</a> sources in <code>pages/diagrams</code>,
-rendered once for the light scheme and once for the dark one into
-<code>pages/docs/assets/diagrams</code>. The build doesn't run d2: after changing a
-<code>.d2</code> file, run <code>pages/diagrams/render.sh</code> and commit the SVGs.</p>
+<p>Diagrams are <a href="https://d2lang.com">d2</a> sources in <code>pages/diagrams</code>. The build
+doesn't run d2. After changing one, run <code>pages/diagrams/render.sh</code> and commit
+the SVGs.</p>
 
 
 
