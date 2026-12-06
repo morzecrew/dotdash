@@ -5397,6 +5397,21 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads <strong>Updating</strong>, <strong>Applying</strong> or <strong>Restarting</strong> in amber everywhere, not <strong>Down</strong>. It needs nothing of you and alerts nothing until its next row.</p>
+</li>
+<li>
+<p>A relay's leg to a server that is itself down or updating reads <strong>waits for</strong> that server, muted, on both their pages and the topology. Otherwise it reads <strong>no answer</strong> or <strong>refused</strong>, never the relay down.</p>
+</li>
+<li>
+<p><strong>Down</strong> and <strong>refused</strong> are red wherever a machine's health or a relay's leg shows them. The Health tile showed <strong>Down</strong> in amber, and the topology <strong>refused</strong>.</p>
+</li>
+<li>
+<p>A machine's page says a facts problem once, on its Health tile, without the installation's id. A long problem in the page's header is cut to its line, with the whole in its tooltip.</p>
+</li>
+<li>
+<p>A row or facts read between the write of a machine's row and its signature's reads again before saying the row doesn't verify. A real change of key is still said.</p>
+</li>
+<li>
 <p>Topology's group panel shows a server's latency the way it shows a relay's, and a row's hover sits inside the panel.</p>
 </li>
 <li>
