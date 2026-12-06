@@ -772,7 +772,7 @@ export function CdnSettingsDialog({cdn, onClose}: {cdn: Cdn; onClose: () => void
             open
             onOpenChange={(o) => !o && onClose()}
             size='lg'
-            title={t.settingsTitle(cdnLabel(cdn))}
+            title={t.editTitle(cdnLabel(cdn))}
             description={`${t.kinds[cdn.kind]} · ${t.page.inFront} ${cdn.of}`}
             note={t.settingsNote}
             onSubmit={(e) => {

@@ -2446,6 +2446,8 @@ export interface components {
             url: string;
             /** Relay */
             relay: boolean;
+            /** Name */
+            name: string;
             /** Qr */
             qr: string;
         };

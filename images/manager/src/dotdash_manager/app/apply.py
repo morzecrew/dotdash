@@ -394,10 +394,11 @@ def lines(section: str, name: str, old: str | None, new: str,
     return out
 
 
-def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
+def links(net: Aggregate, device: str) -> list[tuple[str, bool, str]]:
     """A device's subscription URLs as live's servers serve them, from the
     last round's facts, relays left out and spares standing in, each with
-    whether it goes through a relay. ValueError says why there are none."""
+    whether it goes through a relay and the machine it enters by name.
+    ValueError says why there are none."""
     live, o = net.live.roster, net.observed
     if device not in live.devices:
         raise ValueError(f"{device} is not live yet: its links come after Publish, once its servers applied it")
@@ -405,7 +406,7 @@ def links(net: Aggregate, device: str) -> list[tuple[str, bool]]:
         raise ValueError("subscription is off: run client-config on a server for its links")
     f, state = facts(net), net.live.state(o.split)
     group = live.group_of(device)
-    servers = [f[s.name] for s in applied_keys(live, state, f, group, health.failing(live, o.health, o.rows))]
+    servers = applied_keys(live, state, f, group, health.failing(live, o.health, o.rows))
     if not servers:
         raise ValueError(f"no server of {group} has applied the manager's keys yet")
     out = set(o.out)

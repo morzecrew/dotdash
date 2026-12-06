@@ -1,4 +1,4 @@
-import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
+import {useQuery} from '@tanstack/react-query'
 import {Check, Clock, Copy, Lock, QrCode} from 'lucide-react'
 import {useState} from 'react'
 
@@ -10,7 +10,7 @@ import {DialogFrame} from '@/shared/ui/Dialog'
 import {Skeleton} from '@/shared/ui/EmptyState'
 import {toast} from '@/shared/ui/Toast'
 
-import {deviceLinks, poolHostsQuery, type Device, type Links} from './api'
+import {deviceLinks, type Device, type Links} from './api'
 import {RadioList} from './Choices'
 
 const t = en.devices
@@ -18,7 +18,7 @@ const t = en.devices
 type Link = Links['links'][number]
 
 /**
- * A device's links, its own modal: each subscription URL by the host it enters through, the QR code of the one picked
+ * A device's links, its own modal: each subscription URL by the machine it enters, the QR code of the one picked
  * (the service's SVG, paths alone, from segno), and a copy button on each. They are credentials: fetched after a
  * step-up, kept in no cache, gone when it closes, and the URL itself is copied, never printed.
  */
@@ -89,20 +89,11 @@ export function LinksDialog({device, onClose}: {device: Device; onClose: () => v
     )
 }
 
-const hostOf = (url: string) => new URL(url).hostname
-
 /** The QR code of the link picked, beside every link to pick from, each copied whole by its own button. */
 function Picker({links}: {links: Link[]}) {
-    const hosts = useSuspenseQuery(poolHostsQuery).data
     const [i, setI] = useState(0)
     const link = links[i]
     if (!link) return null
-    // Through a relay: the relay whose entry the host is, when the manager knows it from its facts.
-    const via = (l: Link) => {
-        if (!l.relay) return t.directLink
-        const relay = hosts.find((h) => h.kind === 'relay' && h.host === hostOf(l.url))?.of
-        return relay ? t.throughRelay(relay) : t.throughARelay
-    }
     return (
         <div className='k-links'>
             <div>
@@ -121,16 +112,12 @@ function Picker({links}: {links: Link[]}) {
                 onChange={(v) => setI(Number(v))}
                 options={links.map((l, j) => ({
                     value: String(j),
-                    label: (
-                        <span className='k-code'>
-                            <span className='k-code__text'>{hostOf(l.url)}</span>
-                        </span>
-                    ),
-                    hint: via(l),
+                    label: l.name,
+                    hint: l.relay ? t.throughRelay : t.directLink,
                     end: (
                         <CopyLink
                             url={l.url}
-                            label={t.copyLink(via(l))}
+                            label={t.copyLink(l.name, l.relay)}
                         />
                     ),
                 }))}

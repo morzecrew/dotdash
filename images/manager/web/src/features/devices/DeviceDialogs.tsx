@@ -27,18 +27,18 @@ import {
 } from './api'
 import {CheckChoice, CheckList, RadioList} from './Choices'
 import {LinksDialog} from './LinksDialog'
-import {checkName} from './rename'
+import {checkName, takenIn} from './rename'
 
 const t = en.devices
 
 /**
  * What a row's menu or the selection's bar asks for: each its dialog, over the devices it names by id (<name>@<group>).
- * A move or pools edit opened from a device's Settings goes back to them (`back`, the device's id) once done.
+ * A rename, move or pools edit opened from a device's Edit goes back to it (`back`) once done, under its id then.
  */
 export type Action =
     | {kind: 'links'; device: Device}
-    | {kind: 'settings'; id: string}
-    | {kind: 'rename'; device: Device}
+    | {kind: 'edit'; id: string}
+    | {kind: 'rename'; device: Device; back?: boolean}
     | {kind: 'move'; ids: string[]; from: string; back?: boolean}
     | {kind: 'pools'; device: Device; back?: boolean}
     | {kind: 'join'; ids: string[]}
@@ -170,8 +170,7 @@ function usePoolOptions(names: string[], {pools, devices}: Context) {
 }
 
 /** A server group per row, with its servers and devices: what a picker of groups offers. */
-const groupOptions = (groups: Group[]) =>
-    groups.map((g) => ({value: g.name, label: g.name, hint: t.groupHint(g.servers, g.devices.length)}))
+const groupOption = (g: Group) => ({value: g.name, label: g.name, hint: t.groupHint(g.servers, g.devices.length)})
 
 /** The dialog an action opens, and nothing while none is asked; done once the draft took it. */
 export function DeviceAction({
@@ -193,18 +192,14 @@ export function DeviceAction({
     })
     if (!action) return null
     const close = () => onAction(null)
-    // Back to the device's Settings when it opened this, under its id after the edit: a move changes its group.
-    const done = (ids: string[], to?: string) => {
+    // Back to the device's Edit when it opened this, under its id after the edit: a rename or move changes it.
+    const back = (id?: string) => ('back' in action && action.back && id ? onAction({kind: 'edit', id}) : close())
+    const done = (ids: string[], id = ids[0]) => {
         onDone(ids)
-        const id = ids[0]
-        if ('back' in action && action.back && id) onAction({kind: 'settings', id: to ? `${nameOf(id)}@${to}` : id})
-        else close()
+        back(id)
     }
-    const cancel = () => {
-        const id = action.kind === 'move' ? action.ids[0] : action.kind === 'pools' ? action.device.id : undefined
-        if ('back' in action && action.back && id) onAction({kind: 'settings', id})
-        else close()
-    }
+    const cancel = () =>
+        back(action.kind === 'move' ? action.ids[0] : 'device' in action ? action.device.id : undefined)
     switch (action.kind) {
         case 'links':
             return (
@@ -213,9 +208,9 @@ export function DeviceAction({
                     onClose={close}
                 />
             )
-        case 'settings':
+        case 'edit':
             return (
-                <SettingsDialog
+                <EditDialog
                     id={action.id}
                     {...context}
                     onAction={onAction}
@@ -226,7 +221,8 @@ export function DeviceAction({
                 <RenameDialog
                     device={action.device}
                     devices={context.devices}
-                    onClose={close}
+                    onClose={cancel}
+                    onDone={(renamed) => done([action.device.id], renamed.id)}
                 />
             )
         case 'move':
@@ -235,8 +231,9 @@ export function DeviceAction({
                     ids={action.ids}
                     from={action.from}
                     groups={context.groups}
+                    devices={context.devices}
                     onClose={cancel}
-                    onDone={(to) => done(action.ids, to)}
+                    onDone={(to) => done(action.ids, action.ids[0] && `${nameOf(action.ids[0])}@${to}`)}
                 />
             )
         case 'pools':
@@ -317,8 +314,8 @@ export function DeviceAction({
     }
 }
 
-/** A device's group, pools and desktop: Move… and Pools… open their dialogs, Desktop saves at once. */
-function SettingsDialog({
+/** A device's name, group, pools and desktop: Rename…, Move… and Pools… open their dialogs, Desktop saves at once. */
+function EditDialog({
     id,
     groups,
     pools,
@@ -343,7 +340,7 @@ function SettingsDialog({
             open
             onOpenChange={(open) => !open && close()}
             size='md'
-            title={t.settingsTitle(device.name)}
+            title={t.editTitle(device.name)}
             note={t.toDraft}
             footer={
                 <Button
@@ -356,8 +353,21 @@ function SettingsDialog({
         >
             <div className='k-field-row k-field-row--end'>
                 <div className='k-field-row__text'>
+                    <span className='k-field-row__label'>{t.name}</span>
+                    <span className='k-hint'>{t.edit.name}</span>
+                </div>
+                <Button
+                    size='sm'
+                    onClick={() => onAction({kind: 'rename', device, back: true})}
+                >
+                    <Pencil className='k-icon k-icon--sm' />
+                    {t.edit.rename}
+                </Button>
+            </div>
+            <div className='k-field-row k-field-row--end'>
+                <div className='k-field-row__text'>
                     <span className='k-field-row__label'>{device.group}</span>
-                    <span className='k-hint'>{t.settings.group(servers)}</span>
+                    <span className='k-hint'>{t.edit.group(servers)}</span>
                 </div>
                 <Button
                     size='sm'
@@ -365,7 +375,7 @@ function SettingsDialog({
                     onClick={() => onAction({kind: 'move', ids: [id], from: device.group, back: true})}
                 >
                     <ArrowRightLeft className='k-icon k-icon--sm' />
-                    {t.settings.move}
+                    {t.edit.move}
                 </Button>
             </div>
             <div className='k-field-row k-field-row--end'>
@@ -373,7 +383,7 @@ function SettingsDialog({
                     <span className='k-field-row__label'>
                         {device.pools.length ? device.pools.join(', ') : t.noPools}
                     </span>
-                    <span className='k-hint'>{t.settings.pools(device.pools)}</span>
+                    <span className='k-hint'>{t.edit.pools(device.pools)}</span>
                 </div>
                 <Button
                     size='sm'
@@ -381,7 +391,7 @@ function SettingsDialog({
                     onClick={() => onAction({kind: 'pools', device, back: true})}
                 >
                     <Layers className='k-icon k-icon--sm' />
-                    {t.settings.poolsAction}
+                    {t.edit.poolsAction}
                 </Button>
             </div>
             <div className='k-field-row k-field-row--end'>
@@ -401,7 +411,17 @@ function SettingsDialog({
 }
 
 /** A device's name, checked as it is typed; it keeps its id and links, and the servers learn it at Publish. */
-function RenameDialog({device, devices, onClose}: {device: Device; devices: Device[]; onClose: () => void}) {
+function RenameDialog({
+    device,
+    devices,
+    onClose,
+    onDone,
+}: {
+    device: Device
+    devices: Device[]
+    onClose: () => void
+    onDone: (renamed: Device) => void
+}) {
     const id = useId()
     // Machines' names are the roster's too; the server checks again either way.
     const machines = (useQuery(machinesQuery).data ?? []).map((m) => m.name)
@@ -415,7 +435,7 @@ function RenameDialog({device, devices, onClose}: {device: Device; devices: Devi
         mutationFn: () => renameDevice(device.id, name.trim()),
         onSuccess: async (renamed) => {
             await draftChanged(queryClient)
-            onClose()
+            onDone(renamed)
             toast({
                 title: t.renamed(device.name, renamed.name),
                 description: t.renamedLine,
@@ -473,21 +493,24 @@ function RenameDialog({device, devices, onClose}: {device: Device; devices: Devi
     )
 }
 
+/** To another group: one where a device of a mover's name stays is offered, off, with the names taken there. */
 function MoveDialog({
     ids,
     from,
     groups,
+    devices,
     onClose,
     onDone,
 }: {
     ids: string[]
     from: string
     groups: Group[]
+    devices: Device[]
     onClose: () => void
     onDone: (to: string) => void
 }) {
-    const others = groups.filter((g) => g.name !== from)
-    const [to, setTo] = useState(others[0]?.name ?? '')
+    const others = groups.filter((g) => g.name !== from).map((g) => ({group: g, taken: takenIn(g.name, ids, devices)}))
+    const [to, setTo] = useState(others.find((o) => !o.taken.length)?.group.name ?? '')
     const move = useDraftEdit(
         () => editDevices({devices: ids, group: to}),
         t.moved(ids.length, to),
@@ -508,7 +531,11 @@ function MoveDialog({
                 label={t.group}
                 value={to}
                 onChange={setTo}
-                options={groupOptions(others)}
+                options={others.map(({group: g, taken}) =>
+                    taken.length
+                        ? {value: g.name, label: g.name, hint: t.renaming.takenHere(taken), disabled: true}
+                        : groupOption(g),
+                )}
             />
             <div className='k-callout'>
                 <TriangleAlert className='k-icon' />
@@ -763,7 +790,7 @@ export function AddDevice(context: Context) {
                             label={t.group}
                             value={group}
                             onChange={setGroup}
-                            options={groupOptions(groups)}
+                            options={groups.map(groupOption)}
                         />
                     </div>
                 )}

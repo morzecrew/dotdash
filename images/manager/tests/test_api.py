@@ -337,6 +337,7 @@ def test_publish_through_the_api_sends_the_preview_then_snapshots(tmp_path):
                                                    "warnings": []}
         links = c.get("/api/devices/tablet@a/links").json()
         assert links["links"][0]["url"].startswith("https://a1.example.net/") and links["pending"] is None
+        assert (links["links"][0]["name"], links["links"][0]["relay"]) == ("a1", False)
         assert links["links"][0]["qr"].startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '), \
             "no width or height: the page sizes it"
         c.post("/api/devices/tablet@a/renew")

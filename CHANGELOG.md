@@ -15,9 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.
 
+- **A device's Edit** holds its name, group, pools and desktop, so its row's menu is Show links, Edit, Renew link and Revoke. Machines and CDNs open theirs from **Edit** too, E on a machine's page. A device's Links name each link by its server or relay rather than its host.
+
 ### Fixed
 
 - Topology's group panel shows a server's latency the way it shows a relay's, and a row's hover sits inside the panel.
+
+- Moving devices to a group that holds a device of the same name failed only on submit: that group is now offered disabled, with the names it already holds.
 
 - **Where the time goes** added a relay's own figure for its leg, a fetch on a new connection worth several round trips, so its parts could add up to far more than the round trip. The leg is now what the way to the entry and the upstream line leave, and parts that still add up to more leave the round trip whole.
 

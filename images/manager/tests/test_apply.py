@@ -139,13 +139,14 @@ def test_links_are_live_alone(tmp_path):
     p, _ = apply.preview(v.network)
     asyncio.run(ob.publish(p.revision, p.digest))
     net = v.network
-    [(url, relay)] = apply.links(net, "phone@a")
+    [(url, relay, name)] = apply.links(net, "phone@a")
     assert url.startswith("https://a1.example.net/") and len(url.rsplit("/", 1)[1]) == 32 and not relay
+    assert name == "a1", "named by its server, not its host"
     draft.add_device(net, "pad", None, False)
     with pytest.raises(ValueError, match="not live yet"):
         apply.links(net, "pad@a")
     draft.renew_device(net, "phone@a")
-    assert apply.links(net, "phone@a") == [(url, False)], "a renewal goes nowhere until Publish"
+    assert apply.links(net, "phone@a") == [(url, False, "a1")], "a renewal goes nowhere until Publish"
     net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"subscription": False})})
     with pytest.raises(ValueError, match="subscription is off"):
         apply.links(net, "phone@a")

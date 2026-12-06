@@ -452,6 +452,8 @@ class Link(BaseModel):
     url: str
     # Whether it goes through a relay, rather than to the server.
     relay: bool
+    # The machine it enters: the relay's name, or the server's.
+    name: str
     # Its QR code: an SVG document.
     qr: str
 
@@ -483,7 +485,7 @@ def device_links(key: str, request: Request) -> Links:
         urls = apply.links(net, views.carried(net).get(key, key))
     except ValueError as e:
         raise exc.conflict(str(e), code="manager.no_links") from None
-    return Links(device=key, links=[Link(url=u, relay=r, qr=qr(u)) for u, r in urls],
+    return Links(device=key, links=[Link(url=u, relay=r, name=n, qr=qr(u)) for u, r, n in urls],
                  pending=None if got[0].state == "live" else f"{got[0].state} in the draft: Publish to change its links")
 
 

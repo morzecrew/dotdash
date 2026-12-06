@@ -395,8 +395,7 @@ export const en = {
         takeOver: 'Take over',
         takeOverDescription:
             'A machine set up by hand, read and joined as it is: its keys, devices and settings come into the draft. Its kind, unless the draft has it already.',
-        editSettings: 'Edit settings',
-        editTitle: (name: string) => `Settings · ${name}`,
+        editTitle: (name: string) => `Edit ${name}`,
         parts: {
             label: 'Setting groups',
             general: 'General',
@@ -458,7 +457,7 @@ export const en = {
         updateTo: (version: string) => `Update to ${version}`,
         updateTitle: (name: string, version: string) => `Update ${name} to ${version}`,
         ownCredential: 'Has its own credential',
-        settings: 'Settings',
+        edit: 'Edit',
         actionsFor: (name: string) => `Actions for ${name}`,
         onTheMachine: 'On the machine · a command for your terminal',
         updateDesc: (from: 'staged' | 'channel', release: string) =>
@@ -511,7 +510,7 @@ export const en = {
             step1Draft: (name: string) => `${name}’s release goes to the draft`,
             step1DraftMeta: 'Publish sends its document naming it; nothing changes on the machine before.',
             stays: (version: string) => `Then it stays on ${version}.`,
-            staysLine: 'It goes back to its kind’s line when you clear Release in its Settings.',
+            staysLine: 'It goes back to its kind’s line when you clear Release under Edit.',
         },
         renaming: {
             rules: (most: number) => `Lowercase letters, digits and dashes, at most ${most}`,
@@ -825,7 +824,7 @@ export const en = {
         everyServer: 'Every server',
         cdnExtra: 'CDN extra',
         cdnExtraHint:
-            'Every server’s cdn_extra for the hosts in no CDN, by host, as JSON. Empty for none. A CDN’s hosts take theirs in its Settings.',
+            'Every server’s cdn_extra for the hosts in no CDN, by host, as JSON. Empty for none. A CDN’s hosts take theirs under its Edit.',
         cdnExtraInvalid: 'Not a JSON object of objects, by CDN name.',
         autoApply: 'Auto-apply',
         autoApplyHint:
@@ -960,10 +959,7 @@ export const en = {
         actionsFor: (name: string) => `Actions for ${name}`,
         menu: {
             links: 'Show links…',
-            settings: 'Settings…',
-            rename: 'Rename…',
-            move: 'Move to group…',
-            pools: 'Pools…',
+            edit: 'Edit…',
             renew: 'Renew link…',
             revoke: 'Revoke…',
         },
@@ -976,8 +972,10 @@ export const en = {
             revoke: 'Revoke…',
             clear: 'Clear the selection',
         },
-        settingsTitle: (name: string) => `Settings · ${name}`,
-        settings: {
+        editTitle: (name: string) => `Edit ${name}`,
+        edit: {
+            name: 'Its id and links stay when renamed',
+            rename: 'Rename…',
             group: (servers: string[]) =>
                 servers.length ? `Server group · reaches ${servers.join(', ')}` : 'Server group · no server yet',
             move: 'Move…',
@@ -1001,6 +999,8 @@ export const en = {
             prefix: 'relay- and canary- are kept for machines',
             machine: (name: string) => `${name} is a machine’s name`,
             taken: (name: string, group: string) => `${name} is in ${group} already`,
+            takenHere: (names: string[]) =>
+                names.length === 1 ? `${names[0]} is taken here` : `${names.join(', ')} are taken here`,
             free: (group: string) => `Free in ${group} · another group may use the same name`,
         },
         moveTitle: (names: string[]) => (names.length === 1 ? `Move ${names[0]}` : `Move ${names.length} devices`),
@@ -1042,10 +1042,9 @@ export const en = {
             `Each URL is its credential: share it only with ${name}. Shown after you confirmed it is you, kept in no cache, gone when this closes.`,
         scan: 'Scan it in the device’s app',
         linkChoice: 'Subscription link',
-        directLink: 'direct to the server',
-        throughRelay: (relay: string) => `through relay ${relay}`,
-        throughARelay: 'through a relay',
-        copyLink: (via: string) => `Copy the link ${via}`,
+        directLink: 'direct',
+        throughRelay: 'through a relay',
+        copyLink: (name: string, relay: boolean) => `Copy the link ${relay ? 'through' : 'direct to'} ${name}`,
         qr: (n: number) => `QR code of link ${n}`,
         noDevicesShort: 'no devices',
         remove: 'Remove',
@@ -1663,7 +1662,7 @@ export const en = {
             groups: 'Groups it carries',
             groupsMeta: (n: number, devices: number) =>
                 `${n === 1 ? '1 group' : `${n} groups`} · ${devices === 1 ? '1 device' : `${devices} devices`}`,
-            noGroups: 'No group yet: tick its groups in its settings.',
+            noGroups: 'No group yet: tick its groups under Edit.',
             cols: {group: 'Group', live: 'Servers live', leg: 'Leg', devices: 'Devices', list: 'Device list'},
             to: 'to',
             noFacts: 'no facts yet',
@@ -1796,7 +1795,7 @@ export const en = {
                 direct: (canary: string) =>
                     `Measured by ${canary}: the site fetched straight, no tunnel, on a new connection. What a new connection costs without the tunnel.`,
                 slowOwn: (canary: string, target: string) =>
-                    `${canary}’s slow line for ${target}, set in the canary’s Settings. A round trip past it reads amber.`,
+                    `${canary}’s slow line for ${target}, set under the canary’s Edit. A round trip past it reads amber.`,
                 slowDefault: (canary: string) =>
                     `The slow line in Settings › General: ${canary} sets none of its own here. A round trip past it reads amber.`,
                 hopDerived: (ms: number, rt: number, up: number, canary: string, entry: string) =>
@@ -1980,7 +1979,7 @@ export const en = {
             nightly: (at: string) => `installs nightly at ${at} UTC, what may roll back`,
             held: (release: string) => `held on ${release}`,
             sync: 'Sync',
-            change: 'Change in settings',
+            change: 'Edit…',
             off: 'Sync is off',
             offMeta: 'it keeps what its last document set',
             direct: 'Fetches its document directly',
@@ -2121,7 +2120,7 @@ export const en = {
             hostsMeta: 'the names devices dial',
             host: 'Host',
             gatewayPath: 'gateway path',
-            gatewayPathTip: 'A path of its own, often a token: written in its Settings, never shown.',
+            gatewayPathTip: 'A path of its own, often a token: written under Edit, never shown.',
             extra: 'XHTTP extra',
             doorPort: 'Door port',
             edges: 'Edge addresses',
@@ -2150,7 +2149,7 @@ export const en = {
             },
             checklist: 'Setup checklist',
         },
-        settings: 'Settings',
+        edit: 'Edit',
         actions: 'Actions',
         actionsFor: (name: string) => `Actions for ${name}`,
         move: 'Move to another machine',
@@ -2174,7 +2173,7 @@ export const en = {
             'Every device’s app shows it in link titles, as “r1 · name”: pick one that says nothing about the provider or the account. Unnamed, links say “cdn n”.',
         hosts: 'Hosts',
         hostsTip: 'The names devices dial, as the CDN gives them. The spare names one account gives join one CDN.',
-        hostsDoor: 'The CDN gives these after you tell it the origin: add them later in Settings.',
+        hostsDoor: 'The CDN gives these after you tell it the origin: add them later under Edit.',
         host: (n: number) => `Host ${n}`,
         addHost: 'Add a host',
         removeHost: (host: string) => `Remove ${host || 'this host'}`,
@@ -2217,7 +2216,7 @@ export const en = {
             xhttp: 'XHTTP settings to give it',
             xhttpUnknown: (of: string) => `${of} reports no CDN path yet: relay-entry prints them there`,
             names: 'The names devices use',
-            namesLater: 'The CDN gives back one or more names: add them as Hosts in its Settings',
+            namesLater: 'The CDN gives back one or more names: add them as Hosts under its Edit',
             sniMissing: (host: string, of: string) =>
                 `${host} isn’t among ${of}’s SNI names: have the CDN send the relay’s domain, or add it to the relay’s cdn_hosts`,
             sniOk: (of: string) => `${of}’s SNI names carry every host: nothing to run on it.`,
@@ -2234,16 +2233,16 @@ export const en = {
             edgesSet: (of: string) => `Publish sets its edge addresses on ${of}: nothing to run for them.`,
             namesSet: (of: string) => `Publish sets its names on ${of}, and takes off one you remove: nothing to run.`,
             edgesMissing: (of: string) =>
-                `Give it the CDN’s edge addresses, or any, in its Settings: Publish sets them on ${of}`,
+                `Give it the CDN’s edge addresses, or any, under its Edit: Publish sets them on ${of}`,
             doorStaleManaged:
-                'When the CDN lists new edge addresses, set them again in its Settings: until then the door answers no one.',
+                'When the CDN lists new edge addresses, set them again under its Edit: until then the door answers no one.',
             server: (of: string) => `Publish sets ${of}’s cdn_hosts: nothing to run on it.`,
             publish: 'Publish: devices get its links once its machine carries it',
             check: 'On a server, check it',
             locked: 'The checklist carries the relay’s CDN path, so it needs a recent sign-in.',
             show: 'Show the checklist',
         },
-        settingsTitle: (name: string) => `Settings · ${name}`,
+        editTitle: (name: string) => `Edit ${name}`,
         line: 'Its line',
         lineHint: (pct: number) =>
             `Under it, in percent through, it reads red. Empty: the default, ${pct} %. Saved at once, read by this UI alone.`,

@@ -15,7 +15,6 @@ import {
     QrCode,
     RefreshCw,
     Search,
-    SlidersHorizontal,
     Smartphone,
     Trash2,
     TriangleAlert,
@@ -423,7 +422,6 @@ function DevicesTab() {
                                     <td>
                                         <RowMenu
                                             device={d}
-                                            moves={groups.length > 1}
                                             onAction={setAction}
                                         />
                                     </td>
@@ -614,7 +612,7 @@ function PoolFilter({value, onChange}: {value: string | null; onChange: (pool: s
     )
 }
 
-function RowMenu({device: d, moves, onAction}: {device: Device; moves: boolean; onAction: (action: Action) => void}) {
+function RowMenu({device: d, onAction}: {device: Device; onAction: (action: Action) => void}) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -635,29 +633,10 @@ function RowMenu({device: d, moves, onAction}: {device: Device; moves: boolean; 
                     {t.menu.links}
                 </MenuItem>
                 <MenuItem
-                    icon={SlidersHorizontal}
-                    onSelect={() => onAction({kind: 'settings', id: d.id})}
-                >
-                    {t.menu.settings}
-                </MenuItem>
-                <MenuItem
                     icon={Pencil}
-                    onSelect={() => onAction({kind: 'rename', device: d})}
+                    onSelect={() => onAction({kind: 'edit', id: d.id})}
                 >
-                    {t.menu.rename}
-                </MenuItem>
-                <MenuItem
-                    icon={ArrowRightLeft}
-                    disabled={!moves}
-                    onSelect={() => onAction({kind: 'move', ids: [d.id], from: d.group})}
-                >
-                    {t.menu.move}
-                </MenuItem>
-                <MenuItem
-                    icon={Layers}
-                    onSelect={() => onAction({kind: 'pools', device: d})}
-                >
-                    {t.menu.pools}
+                    {t.menu.edit}
                 </MenuItem>
                 <MenuSeparator />
                 <MenuItem

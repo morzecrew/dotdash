@@ -144,9 +144,10 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
             .filter({has: page.getByRole('cell', {name: 'a', exact: true})})
         await expect(phoneInA).toBeVisible()
 
-        // Renamed in its dialog: the name is checked as it is typed, and Enter saves it.
+        // Renamed in its dialog, from its Edit: the name is checked as it is typed, and Enter saves it.
         await phoneInA.getByRole('button', {name: 'Actions for phone'}).click()
-        await page.getByRole('menuitem', {name: 'Rename'}).click()
+        await page.getByRole('menuitem', {name: 'Edit…'}).click()
+        await page.getByRole('dialog', {name: 'Edit phone'}).getByRole('button', {name: 'Rename…'}).click()
         const rename = page.getByRole('dialog', {name: 'Rename phone'})
         const newName = rename.getByLabel('New name')
         await newName.fill('relay-tab')
@@ -155,6 +156,8 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await newName.fill('tablet')
         await expect(page.getByText('Free in a · another group may use the same name')).toBeVisible()
         await newName.press('Enter')
+        await expect(page.getByRole('dialog', {name: 'Edit tablet'})).toBeVisible()
+        await page.keyboard.press('Escape')
         await expect(page.getByRole('row', {name: /tablet/}).getByRole('cell', {name: 'a', exact: true})).toBeVisible()
         await expect(page.getByRole('row', {name: /phone/})).toHaveCount(1)
 
@@ -243,10 +246,10 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         await expect(latency).toHaveClass(/k-kpi--warn/)
         await expect(latency).toContainText('1 path over its slow line')
 
-        // c1's own line for r1, in its Settings: saved at once, not to the draft, and the tile is quiet again.
+        // c1's own line for r1, in its Edit: saved at once, not to the draft, and the tile is quiet again.
         await page.goto(`${service.url}/machines/c1`)
-        await page.getByRole('button', {name: 'Settings', exact: true}).click()
-        const settings = page.getByRole('dialog', {name: 'Settings · c1'})
+        await page.locator('.k-page-header__actions').getByRole('button', {name: 'Edit', exact: true}).click()
+        const settings = page.getByRole('dialog', {name: 'Edit c1'})
         await expect(settings.getByLabel('Slow line for r1')).toHaveAttribute('placeholder', '100')
         await settings.getByLabel('Slow line for r1').fill('200')
         await settings.getByRole('button', {name: 'Save'}).click()
