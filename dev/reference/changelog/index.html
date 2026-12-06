@@ -5396,6 +5396,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A machine page's header gives when its row was written only while its Health tile says healthy: otherwise the tile gives the row's age.</p>
 </li>
 <li>
+<p>A number in the manager's settings and dialogs takes its unit inside its field, so the fields line up whatever their unit.</p>
+</li>
+<li>
 <p>The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.</p>
 </li>
 <li>
@@ -5405,7 +5408,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
-<p>A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads <strong>Updating</strong>, <strong>Applying</strong> or <strong>Restarting</strong> in amber everywhere, not <strong>Down</strong>. It needs nothing of you and alerts nothing until its next row.</p>
+<p>A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads <strong>Updating</strong>, <strong>Applying</strong> or <strong>Restarting</strong> in blue everywhere, as its Release tile shows the update, not <strong>Down</strong>. It needs nothing of you and alerts nothing until its next row.</p>
 </li>
 <li>
 <p>A relay's leg to a server that is itself down or updating reads <strong>waits for</strong> that server, muted, on both their pages and the topology. Otherwise it reads <strong>no answer</strong> or <strong>refused</strong>, never the relay down.</p>
