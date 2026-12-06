@@ -8,7 +8,7 @@
 # how (network_mode: host, the service bound to 127.0.0.1 alone).
 
 # The morzer it publishes and reads facts with, as the workflows rehearse with.
-ARG MORZER_VERSION=0.22.0
+ARG MORZER_VERSION=0.23.0
 
 FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
 WORKDIR /web
