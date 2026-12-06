@@ -19,6 +19,9 @@ str() {
 }
 
 printf '{"domain": %s, "https_port": %s' "$(str "$DOMAIN")" "$HTTPS_PORT"
+# Where its certificate comes from: under acme-dns, the authority following
+# the acme-dns server sends acme_dns, its parent's registration.
+printf ', "cert_issuer": %s' "$(str "${CERT_ISSUER:-acme}")"
 # This server group's name, which relays know it by, once it has one.
 [ "$group" = none ] || printf ', "name": %s' "$(str "$group")"
 printf ', "public_key": %s' "$(str "$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)")"

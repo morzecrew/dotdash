@@ -13,6 +13,7 @@ Publish.
 
 import asyncio
 import io
+import re
 import time
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -27,8 +28,8 @@ from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
-from ..app import activity, apply, checks, diagnostics, draft, hint, views
-from ..app.aggregate import CHAT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Rollout
+from ..app import acme, activity, apply, checks, diagnostics, draft, hint, views
+from ..app.aggregate import CHAT, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
@@ -899,6 +900,139 @@ async def clear_hint(request: Request) -> None:
         return net.settings != s
 
     await edit(request, change)
+
+
+def _holder(net: Aggregate) -> tuple[dict, str] | None:
+    """The acme-dns that registers for the manager: its facts and the token
+    live gave it, once those facts say it holds one."""
+    u = next(iter(net.live.roster.utility), None)
+    kept = u and net.observed.facts.get(u.name)
+    return (kept.facts, net.live.passwords[u.name]) if u and kept and kept.facts.get("token") else None
+
+
+def _registrar(net: Aggregate) -> tuple[dict, str]:
+    if (got := _holder(net)) is None:
+        raise exc.conflict("No acme-dns holds the manager's token yet: follow one (dotdash-utils 0.4.0 or later) and "
+                           "Publish its document", code="manager.no_registrar")
+    return got
+
+
+@router.post("/network/hint/register", dependencies=recent)
+async def register_hint(request: Request) -> HintView:
+    """A registration of the hint's own, made through the acme-dns the
+    manager follows, in place of one pasted."""
+    f, token = _registrar(network_of(request))
+    try:
+        h = await asyncio.to_thread(acme.register, f, token)
+    except Refused as e:
+        raise exc.conflict(str(e), code="manager.not_registered") from None
+
+    def change(net: Aggregate) -> bool:
+        net.settings = net.settings.model_copy(update={"hint": h})
+        return True
+
+    await edit(request, change)
+    return hint_view(request)
+
+
+class ParentView(BaseModel):
+    """A parent the wildcard of servers and relays under cert_issuer=acme-dns
+    covers: those machines, the name its registration answers at, which its
+    _acme-challenge CNAME must point to, how the last round found that
+    CNAME, and since when its machines get the registration. Never its
+    credential."""
+    parent: str
+    machines: list[str]
+    fulldomain: str | None = None
+    cname: str | None = None
+    verified_at: int | None = None
+
+
+class AcmeDnsParents(BaseModel):
+    # Whether the acme-dns the manager follows holds its token, so Register goes.
+    registers: bool
+    parents: list[ParentView]
+
+
+class RegistrationSet(BaseModel):
+    # The JSON line dotdash-utils' `register` printed, or a machine's acme_dns.
+    account: Annotated[str, Field(max_length=4096)]
+
+
+def parents_view(net: Aggregate) -> AcmeDnsParents:
+    under = acme.parents(net.live.roster, {n: k.facts for n, k in net.observed.facts.items()})
+    regs, o = net.settings.registrations, net.observed
+    return AcmeDnsParents(registers=_holder(net) is not None, parents=[
+        ParentView(parent=p, machines=under.get(p, []), fulldomain=(r := regs.get(p)) and r.fulldomain,
+                   cname=o.cnames.get(p), verified_at=r and r.verified_at) for p in sorted({*under, *regs})])
+
+
+def _parent(parent: str) -> str:
+    if not re.fullmatch(PARENT, parent) or len(parent) > 253:
+        raise exc.validation(f"{parent!r} is not a domain", code="manager.invalid")
+    return parent
+
+
+async def _keep(request: Request, parent: str, r: Registration) -> AcmeDnsParents:
+    def change(net: Aggregate) -> bool:
+        net.settings = net.settings.model_copy(update={"registrations": {**net.settings.registrations, parent: r}})
+        return True
+
+    return parents_view(await edit(request, change))
+
+
+class Lookup(BaseModel):
+    """A name as the manager's resolver answers it, for a machine being
+    installed: its A and AAAA records, or why none; and, where the manager
+    holds a registration for its parent, that parent and how its
+    _acme-challenge CNAME stands (app.acme.challenge)."""
+    addresses: list[str]
+    why: str | None = None
+    parent: str | None = None
+    cname: str | None = None
+
+
+@router.get("/dns")
+async def lookup(name: Annotated[str, Query(pattern=PARENT, max_length=253)], request: Request) -> Lookup:
+    found, why = await asyncio.to_thread(acme.addresses, name)
+    p = acme.parent(name)
+    r = p and network_of(request).settings.registrations.get(p)
+    if not r:
+        return Lookup(addresses=found, why=why)
+    return Lookup(addresses=found, why=why, parent=p, cname=await asyncio.to_thread(acme.challenge, p, r.fulldomain))
+
+
+@router.get("/acme-dns/parents")
+def get_parents(request: Request) -> AcmeDnsParents:
+    return parents_view(network_of(request))
+
+
+@router.post("/acme-dns/parents/{parent}/register", dependencies=recent)
+async def register_parent(parent: str, request: Request) -> AcmeDnsParents:
+    """A registration for parent, through the acme-dns the manager follows.
+    Its machines get it once its CNAME points at the name it answers at,
+    which the page shows: one held already stays, as a new one would need
+    the CNAME changed."""
+    net = network_of(request)
+    if _parent(parent) in net.settings.registrations:
+        raise exc.conflict(f"{parent} has its registration: paste another to replace it", code="manager.taken")
+    f, token = _registrar(net)
+    try:
+        r = await asyncio.to_thread(acme.register, f, token)
+    except Refused as e:
+        raise exc.conflict(str(e), code="manager.not_registered") from None
+    return await _keep(request, parent, r)
+
+
+@router.put("/acme-dns/parents/{parent}", dependencies=recent)
+async def set_parent(parent: str, body: RegistrationSet, request: Request) -> AcmeDnsParents:
+    """parent's registration, pasted: one its machines hold already, whose
+    CNAME points at it, so they keep renewing."""
+    try:
+        r = acme.parse(body.account)
+    except Refused as e:
+        raise exc.validation(str(e), code="manager.invalid") from None
+    return await _keep(request, _parent(parent), r)
 
 
 @router.post("/network/hint/test")

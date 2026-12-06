@@ -47,6 +47,7 @@ import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import {observeNow} from '@/features/apply/api'
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged, networkQuery} from '@/features/network/api'
+import {api, unwrap} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
@@ -932,8 +933,17 @@ function InstallDialog({
     const [upstreams, setUpstreams] = useState('')
     const [address, setAddress] = useState('')
     const [nameserver, setNameserver] = useState('')
+    // The name last left, which the manager looks up: a domain's, or acme-dns's nameserver's.
+    const [looked, setLooked] = useState<Record<string, string>>({})
     const kind = machine.kind
-    const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
+    const field = (
+        key: string,
+        label: string,
+        value: string,
+        set: (v: string) => void,
+        hint?: string,
+        look?: boolean,
+    ) => (
         <div className='k-field'>
             <label
                 className='k-label'
@@ -947,8 +957,10 @@ function InstallDialog({
                 value={value}
                 spellCheck={false}
                 onChange={(e) => set(e.target.value)}
+                onBlur={look ? () => setLooked((l) => ({...l, [key]: value.trim().toLowerCase()})) : undefined}
             />
             {hint && <span className='k-hint'>{hint}</span>}
+            {look && looked[key] && <Looked name={looked[key]} />}
         </div>
     )
     return (
@@ -993,7 +1005,8 @@ function InstallDialog({
                     <TriangleAlert className='k-icon' />
                     <span>{m.installWarning}</span>
                 </div>
-                {(kind === 'server' || kind === 'relay') && field('domain', m.domain, domain, setDomain, m.domainHint)}
+                {(kind === 'server' || kind === 'relay') &&
+                    field('domain', m.domain, domain, setDomain, m.domainHint, true)}
                 {kind === 'server' && (
                     <SecretField
                         multiline
@@ -1007,12 +1020,42 @@ function InstallDialog({
                     <>
                         {field('domain', m.zone, domain, setDomain, m.zoneHint)}
                         {field('address', m.address, address, setAddress, m.addressHint)}
-                        {field('nameserver', m.nameserver, nameserver, setNameserver, m.nameserverHint)}
+                        {field('nameserver', m.nameserver, nameserver, setNameserver, m.nameserverHint, true)}
                     </>
                 )}
                 {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
                 <FormError error={error} />
             </div>
         </DialogFrame>
+    )
+}
+
+/**
+ * A name being installed as the manager's resolver answers it: its addresses, or why none yet, and where the manager
+ * holds its parent's acme-dns registration, whether the parent's CNAME points at it.
+ */
+function Looked({name}: {name: string}) {
+    const {data, error} = useQuery({
+        queryKey: ['dns', name],
+        queryFn: () => unwrap(api.GET('/api/dns', {params: {query: {name}}})),
+        retry: false,
+    })
+    if (error || !data) return null
+    return (
+        <span className='k-hint'>
+            <span className={data.addresses.length ? undefined : 'k-status--warn'}>
+                {data.addresses.length
+                    ? m.resolves(name, data.addresses.join(', '))
+                    : m.unresolved(name, data.why ?? '')}
+            </span>
+            {data.parent && (
+                <>
+                    {' '}
+                    <span className={data.cname === 'ok' ? undefined : 'k-status--warn'}>
+                        {data.cname === 'ok' ? m.cnameOk(data.parent) : m.cnameNot(data.parent, data.cname ?? '')}
+                    </span>
+                </>
+            )}
+        </span>
     )
 }

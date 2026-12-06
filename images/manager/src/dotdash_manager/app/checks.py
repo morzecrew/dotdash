@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from ..core import cdns
 from ..core.health import CERT_DAYS
+from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
 from .apply import takes_relay_cdns, takes_relay_fronts
 from .views import epoch
@@ -270,6 +271,8 @@ def machines(net: Aggregate) -> list[Check]:
                                                          if p.dns == "skipped" else ""),
             fix="Certificates under acme-dns don't renew meanwhile: `sudo morzer doctor` there, and check that "
                 "ports 53 and 443 reach it" if bad else None, at=p and p.at))
+    if net.live.roster.utility:
+        out.append(_parents(net))
     problems = sorted({*o.problems, *(m.name for m in joined if (o.rows.get(m.name) or {}).get("facts_problem"))}
                       & {m.name for m in joined})
     out.append(Check(key="facts", area="machines", state="warning" if problems else "pass", title="Facts are read",
@@ -326,6 +329,30 @@ def machines(net: Aggregate) -> list[Check]:
                          machines=sorted({live.cdns[k].of if k in live.cdns else k for k in warned}),
                          fix="CDNs: its page's checklist" if said else None, at=o.at or None))
     return out
+
+
+def _parents(net: Aggregate) -> Check:
+    """Each parent of servers and relays under acme-dns has a registration
+    its _acme-challenge CNAME points at (app.acme): one that pointed and no
+    longer does fails, as renewals fail with it."""
+    o, regs = net.observed, net.settings.registrations
+    under = acme.parents(net.live.roster, {n: k.facts for n, k in o.facts.items()})
+    lost, unset, bare = [], [], []
+    for p in sorted({*under, *regs}):
+        r = regs.get(p)
+        if r is None:
+            bare.append(p)
+        elif o.cnames.get(p, "ok") != "ok":
+            (lost if r.verified_at else unset).append(f"_acme-challenge.{p} {o.cnames[p]}, not {r.fulldomain}")
+    said = [*(f"no longer points at its registration: {x}" for x in lost), *(f"to add: {x}" for x in unset),
+            *(f"{p} has no registration" for p in bare)]
+    return Check(key="acme-dns-parents", area="machines", state="fail" if lost else "warning" if said else "pass",
+                 title="Each acme-dns parent's CNAME points at its registration",
+                 said="; ".join(said) or f"Every parent's does ({len(under)})",
+                 machines=sorted({n for p, ns in under.items() if p not in regs or o.cnames.get(p, "ok") != "ok"
+                                  for n in ns}),
+                 fix="acme-dns's page: Register or paste a parent's registration, then add its CNAME at your DNS host"
+                 if said else None, at=o.at or None)
 
 
 def manager(net: Aggregate, origin: str | None) -> list[Check]:

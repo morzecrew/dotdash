@@ -216,6 +216,7 @@ services:
     network_mode: none
     environment: &client-env
       DOMAIN: ${DOTDASH_DOMAIN:?install with --domain}
+      CERT_ISSUER: ${DOTDASH_PARAM_CERT_ISSUER:-acme}
       HTTPS_PORT: ${DOTDASH_PARAM_HTTPS_PORT:-443}
       ENTRY_PORT: ${DOTDASH_PARAM_ENTRY_PORT:-none}
       SERVERS: ${DOTDASH_PARAM_SERVERS:-self}

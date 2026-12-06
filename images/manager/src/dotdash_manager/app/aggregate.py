@@ -92,16 +92,28 @@ CHAT = r"^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$"
 RESOLVER = r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
 
 
-class Hint(Model):
-    """The sync hint's acme-dns registration (app.hint), as dotdash-utils'
-    `register --hint` prints it: the name machines read, and the credential
-    that changes its TXT, which no read endpoint returns."""
+# A parent domain a wildcard certificate is over, such as s.example.net.
+PARENT = r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
+
+
+class Registration(Model):
+    """An acme-dns registration: the sync hint's (app.hint), as dotdash-utils'
+    `register --hint` prints it, or a parent's, which every server and relay
+    under it gets as acme_dns (app.acme). The name it answers at, and the
+    credential that changes its TXT, which no read endpoint returns; for a
+    parent's, when the manager first saw the parent's _acme-challenge CNAME
+    point at it, from which its machines get it."""
     username: Annotated[str, Field(pattern=r"^[0-9a-f-]{36}$")]
     password: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{20,128}$")]
     subdomain: Annotated[str, Field(pattern=r"^[0-9a-f-]{36}$")]
     fulldomain: Annotated[str, Field(pattern=r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", max_length=253)]
     # acme-dns's API: https, or http with its api_tls=none (on a rig).
     server_url: Annotated[str, Field(pattern=r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$", max_length=300)]
+    verified_at: int | None = None
+
+
+# The sync hint's is one.
+Hint = Registration
 
 
 class Settings(Model):
@@ -142,6 +154,11 @@ class Settings(Model):
     # The sync hint's registration (app.hint): None, no hint, and machines
     # fetch on their own interval.
     hint: Hint | None = None
+    # Each parent's acme-dns registration (app.acme), by the parent the
+    # wildcard of the servers and relays under it covers: made through
+    # acme-dns's token-gated /register, pasted, or read from a machine taken
+    # over. The manager's own, as hint.
+    registrations: dict[Annotated[str, Field(pattern=PARENT, max_length=253)], Registration] = {}
     # The DNS over HTTPS resolver a relay syncing through its tunnel reads
     # the hint from, through the tunnel (morzer's sync.hint_resolver): an
     # https URL with no login, query or fragment. None: the local resolver.
@@ -283,6 +300,9 @@ class Observed(Model):
     facts: dict[str, Kept] = {}
     # acme-dns as the manager itself found it, by its name.
     probes: dict[str, Probe] = {}
+    # Each parent's _acme-challenge, as the last round resolved it: "ok",
+    # a CNAME to its registration, or what it found (app.acme.challenge).
+    cnames: dict[str, str] = {}
     # Why a machine's facts were not read at the last round, by its name.
     problems: dict[str, str] = {}
     rows: dict[str, dict] = {}

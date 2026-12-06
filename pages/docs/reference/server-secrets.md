@@ -23,7 +23,7 @@ resend them or let subscriptions pick them up.
 | `relays` | no | One line per [relay](../get-started/relay.md) from its `relay-entry`, and deleting a line revokes that relay. | – |
 | `reality_key_second` | no | Second REALITY private key, under `reality_second_key`. | – |
 | `reality_short_id_second` | no | The second key's short id. | – |
-| `acme_dns` | no | acme-dns registration JSON, under `cert_issuer=acme-dns` ([Certificates](../guides/certificates.md)). | – |
+| `acme_dns` | no | acme-dns registration JSON, under `cert_issuer=acme-dns` ([Certificates](../guides/certificates.md)). A manager following acme-dns sets it. | – |
 | `call_token` | no | Provider API token for `call_provider=tm` ([Calls made for you](../guides/transports/openflux.md#calls-made-for-you)). | – |
 
 ## Moving relays into the secret
