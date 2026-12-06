@@ -671,6 +671,8 @@ function describe(ctx: Ctx): View {
                                         >
                                             {fig.text}
                                         </StatusText>
+                                    ) : fig?.ms != null ? (
+                                        <Ms ms={fig.ms} />
                                     ) : (
                                         fig?.text
                                     ),

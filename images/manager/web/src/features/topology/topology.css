@@ -535,6 +535,24 @@
 .k-rows > .tp-rowbtn:first-child {
     border-top-width: 0;
 }
+/* The hover drawn inset from the panel's edges, the dividers full width. */
+.tp-rowbtn.k-row--link {
+    position: relative;
+    isolation: isolate;
+}
+.tp-rowbtn.k-row--link:hover {
+    background: none;
+}
+.tp-rowbtn.k-row--link::before {
+    content: '';
+    position: absolute;
+    inset: 3px 8px;
+    z-index: -1;
+    border-radius: var(--mz-radius-sm);
+}
+.tp-rowbtn.k-row--link:hover::before {
+    background: var(--k-hover);
+}
 
 /* Clients and pools, under the graph */
 .tp-also {
