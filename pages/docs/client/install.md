@@ -1,15 +1,11 @@
 # Install
 
-Set the client up on a Linux machine from a device of its own on the server,
-and check that it gets out.
-
-The machine needs Docker, sops, age and morzer
-([`bootstrap.sh`](../index.md#what-every-machine-needs)); a Mac,
-[what it needs](mac.md#what-the-mac-needs).
+Set the client up on a Linux machine and check that it gets out. For a Mac,
+see [On a Mac](mac.md). The machine needs Docker, sops, age and morzer
+([`bootstrap.sh`](../index.md#what-every-machine-needs)).
 
 1. **On the server**, with [subscriptions](../server/devices.md#subscriptions)
-   on, add a device for this machine, a `<uuid> home` line in
-   `vless_clients`, and print its URL:
+   on, add a `<uuid> home` line to `vless_clients`. Print its URL:
 
     ```sh
     sudo EDITOR=nano morzer secret edit vless_clients
@@ -26,12 +22,12 @@ The machine needs Docker, sops, age and morzer
     sudo morzer apply
     ```
 
-3. **Check** that the port gets out through dotdash; `204` means it does:
+3. **Check** the port. `204` means it gets out through dotdash:
 
     ```sh
     curl --proxy socks5h://127.0.0.1:7890 https://www.gstatic.com/generate_204 -w '%{http_code}\n'
     ```
 
-The port is on `127.0.0.1`, for this machine alone. Next:
-[share it with the LAN](network.md), or send the
-[whole machine](tun.md) through dotdash.
+The port listens on `127.0.0.1` only. Next:
+[share it with the LAN](network.md), or send the [whole machine](tun.md)
+through dotdash.
