@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Relays take `gateway_interval`, the seconds between fetches of every server group's device list, 60 by default. A device added or deleted on a server reaches the relay within it.
+
 ### Changed
 
 - The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.

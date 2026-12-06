@@ -25,6 +25,7 @@ Set one with `sudo morzer config set <name>=<value>`. A
 | `via_link` | `reality` | how the relay reaches those in `via`: `reality` (REALITY with Vision) or `xhttp` (XHTTP through each one's site, connections shared; each line needs `xhttp=<path>`) |
 | `via_fingerprint` | `chrome` | with `via_link=xhttp`, the TLS hello shown: `chrome`, `firefox`, `safari`, `edge`, `ios`, `android`; `random`, a browser per connection; `none`, Xray's own Go TLS, like a server-side client |
 | `probe_url` | `https://www.gstatic.com/generate_204` | what the relay fetches through each server every 30 seconds to pick the fastest; any 2xx counts |
+| `gateway_interval` | `60` | seconds between fetches of every group's device list; a device added or deleted on a server reaches the relay within it |
 | `tcp_congestion` | `bbr` | toward devices: `bbr`, or `cubic` for a kernel without `tcp_bbr`, where `bbr` fails the apply and morzer rolls it back |
 | `network_mtu` | unset | for an [uplink below 1500](operations.md#an-uplink-below-1500), 1280 to 1500, such as `1450`, for `dotdash-relay_default` and `dotdash-relay_edge`; unset is 1500, `0` is refused. Restarts Xray and Caddy |
 | `log_level` | `error` | `debug`, `info`, `warning`, `error` or `none`; no access log. `info` and `debug` log destinations, so use them only to debug |

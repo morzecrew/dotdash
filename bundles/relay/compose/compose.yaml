@@ -39,6 +39,8 @@ services:
       # Go's soft memory limit at about 90% of mem_limit: Go collects garbage harder
       # near it rather than let the kernel kill Xray at the cap (dotdash-lab #49).
       GOMEMLIMIT: 230MiB
+      # How often the gateway's agent fetches every group's device list.
+      XRAY_GATEWAY_INTERVAL: "${DOTDASH_RELAY_PARAM_GATEWAY_INTERVAL:-60}s"
     volumes:
       # Long form, so a missing file fails the start rather than becoming a
       # directory morzer cannot render over. The device inbounds, then the

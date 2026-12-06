@@ -98,7 +98,7 @@ jobs:
       init-args: >-
         ${{ fromJSON('{
         "server": "--domain dotdash.test --set probe_url=http://11.99.0.10:8000/ --set upstream_probe_url=http://11.99.0.10:8000/ --set cert_issuer=internal --profile xdns",
-        "relay": "--domain relay.test --set cert_issuer=internal --profile own-site --set name=r1 --set dotdash_servers=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
+        "relay": "--domain relay.test --set cert_issuer=internal --profile own-site --set name=r1 --set gateway_interval=5 --set dotdash_servers=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
         "client": "",
         "canary": "--set dotdash_server=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
         "manager": ""
