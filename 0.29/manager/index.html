@@ -3784,7 +3784,8 @@ after (hover its time for the document's serial): <strong>applied</strong>, <str
 and why, <strong>superseded</strong> when it applied a later document first, or still
 <strong>waiting</strong>. A document in the bucket is not yet one a machine runs, so a
 machine left waiting is one to look at. The newest 100 are kept, in the
-sealed store, never a document itself.</p>
+sealed store, never a document itself: Apply shows the newest 10, and
+<strong>Show older</strong> the rest.</p>
 <h2 id="sync-hint">Sync hint<a class="headerlink" href="#sync-hint" title="Permanent link">&para;</a></h2>
 <p>Machines fetch their document every 2 minutes. With a sync hint, they ask a
 DNS name instead, every minute, and fetch only when it changed, plus an
