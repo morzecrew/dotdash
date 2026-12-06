@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# After every other hook has exercised the bundle (clients on every transport,
-# an upstream outage, a wrong password, restarts) and transfers are cut short
-# here, the containers' logs hold
-# no secret and no destination: not the XHTTP path, a client id, the upstream
+# Last in wave-transports, after its other hooks have exercised the bundle
+# (clients on every transport, upstream outages, a wrong password, restarts,
+# probes), and with transfers cut short here, the containers' logs hold no
+# secret and no destination: not the XHTTP path, a client id, the upstream
 # password, the REALITY short id or a share link, and not the rig's target. A
 # leak is reported by what it is, never by its value.
 # shellcheck source=/dev/null

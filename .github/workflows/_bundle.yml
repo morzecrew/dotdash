@@ -52,21 +52,21 @@ jobs:
   # Encrypt; .github/smoke.d/pre-apply supplies the rest. The relay's: as the
   # server's, a domain and cert_issuer=internal, and the own-site profile, as
   # a relay of 0.28 with a site of its own has it, which the release before
-  # needs and this one takes and ignores (relay-smoke.d/05-own-site.sh drops
-  # it); its name; and, for smoke-update's install of the published release
-  # from before the gateway, the placeholders that release requires (smoke.sh
-  # leaves out a --set the installed release doesn't declare); its pre-apply
-  # hook sets its servers line, or that release's secrets. The client's: a
-  # placeholder its pre-apply hook replaces with the stand-in server's. The
-  # canary's: for smoke-update's install of the published release from before
-  # targets, the placeholders that release requires; its pre-apply hook sets
-  # the targets secret, and that release's secrets. The manager's: nothing, as
-  # it takes no parameter and no secret.
+  # needs and this one takes and ignores (relay-smoke.d/wave-profiles/
+  # 05-own-site.sh drops it); its name; and, for smoke-update's install of the
+  # published release from before the gateway, the placeholders that release
+  # requires (smoke.sh leaves out a --set the installed release doesn't
+  # declare); its pre-apply hook sets its servers line, or that release's
+  # secrets. The client's: a placeholder its pre-apply hook replaces with the
+  # stand-in server's. The canary's: for smoke-update's install of the
+  # published release from before targets, the placeholders that release
+  # requires; its pre-apply hook sets the targets secret, and that release's
+  # secrets. The manager's: nothing, as it takes no parameter and no secret.
   bundle:
     permissions:
       contents: read
       packages: read
-    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@26526964fefb8d0b1d5dc71ba46eb411b8e47e01 # v0.13.0
+    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@f7c9e50141c8c05376086d59756a650e4d8d8db1 # bundle-ci#47, until released
     with:
       morzer-version: "0.22.0"
       ref: ${{ github.sha }}
@@ -83,6 +83,13 @@ jobs:
       bundle-dir: bundles/${{ inputs.bundle }}
       version-paths: bundles/${{ inputs.bundle }}
       package: dotdash/${{ inputs.bundle }}
+      # The top-level hooks are what every wave needs: the server's
+      # 10-clients.sh starts the clients and writes the CA the others use, the
+      # relay's 10-through.sh writes its device's config and sets log_level.
+      # Each wave-*/ is a smoke-install job of its own, side by side, in a rig
+      # of its own: the top-level hooks, then the wave's. A wave's hooks need
+      # nothing from another wave's and leave the installation as they found
+      # it, as rehearse.sh runs every wave in one rig.
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
       components: ""
       probe-paths: ""
