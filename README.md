@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://morzecrew.github.io/dotdash/">
-    <img src=".github/assets/dotdash-banner.png" alt="dotdash: ways out of a restricted network, through servers of your own">
+    <img src=".github/assets/dotdash-banner.png" alt="dotdash">
   </a>
 </p>
 
