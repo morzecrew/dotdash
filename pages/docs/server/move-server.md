@@ -1,19 +1,29 @@
 # Moving to a new server
 
-Prepare: keep the recovery key off the machine, add a backup target, and set
-the `A` record's TTL to 300 s or less. Devices keep their links.
+Restore the server on a new machine from its backup. Devices keep their
+links.
 
-```sh
-# on the new server, after bootstrap.sh
-sudo morzer --product dotdash installation import --from-backup \
-  --target s3://bucket/dotdash --credentials-file ./bucket.yaml \
-  --identity ~/dotdash-recovery.key
-sudo morzer update oci://ghcr.io/morzecrew/dotdash/server:stable
-# optional, keeps Caddy's certificate (import prints both ids)
-sudo morzer backup fetch <backup id>
-sudo morzer restore --force --confirm <installation id> --identity ~/dotdash-recovery.key
-```
+Beforehand, keep the recovery key off the machine, add a
+[backup target](operations.md), and set the `A` record's TTL to 300 s or less.
 
-Then point `example.com` (and `ns.example.com`) at the new IP and shut the old
-machine down: two live servers with one installation id confuse each other's
-backups.
+1. After `bootstrap.sh` on the new server, import and update:
+
+    ```sh
+    sudo morzer --product dotdash installation import --from-backup \
+      --target s3://bucket/dotdash --credentials-file ./bucket.yaml \
+      --identity ~/dotdash-recovery.key
+    sudo morzer update oci://ghcr.io/morzecrew/dotdash/server:stable
+    ```
+
+2. Optional: restore the backup to keep Caddy's certificate. `import` prints
+   both ids.
+
+    ```sh
+    sudo morzer backup fetch <backup id>
+    sudo morzer restore --force --confirm <installation id> --identity ~/dotdash-recovery.key
+    ```
+
+3. Point `example.com` (and `ns.example.com`) at the new IP.
+
+4. Shut the old machine down. Two live servers with one installation id
+   confuse each other's backups.
