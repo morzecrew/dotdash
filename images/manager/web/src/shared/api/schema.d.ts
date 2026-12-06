@@ -2852,6 +2852,7 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            site?: components["schemas"]["SiteView"] | null;
             /** Product */
             product?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
@@ -3648,6 +3649,7 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            site?: components["schemas"]["SiteView"] | null;
             /** Product */
             product?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
@@ -3839,6 +3841,23 @@ export interface components {
              * @default []
              */
             changes?: string[];
+        };
+        /**
+         * SiteView
+         * @description What a server's or relay's site serves past its own files, as its facts
+         *     say (0.31 and later): the bundled page, a dotdash-utils cover app, or an
+         *     app of the operator's own.
+         */
+        SiteView: {
+            /** Cover */
+            cover: string;
+            /**
+             * Serves
+             * @enum {string}
+             */
+            serves: "pages" | "app" | "own";
+            /** App */
+            app?: string | null;
         };
         /** Snapshot */
         Snapshot: {

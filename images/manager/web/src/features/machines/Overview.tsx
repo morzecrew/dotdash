@@ -1,6 +1,6 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {ChevronRight, Cloud, Globe, Info, Check} from 'lucide-react'
+import {AppWindow, ChevronRight, Cloud, Globe, Info, Check} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {CdnsCard} from '@/features/cdns/CdnsCard'
@@ -377,6 +377,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     host={s.domain}
                     tags={(s.serves ?? []).map((label) => ({label}))}
                 />
+                <CoverCard machine={m} />
                 <CdnsCard refs={s.cdns ?? []} />
                 {(s.exit || score) && (
                     <Card
@@ -411,6 +412,44 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 )}
             </div>
         </div>
+    )
+}
+
+/**
+ * What a server's or relay's site serves past its own files, as its facts say: a cover app of dotdash-utils', the
+ * operator's own, or the bundled page, which every dotdash site without a cover app shares.
+ */
+function CoverCard({machine: m}: {machine: Machine}) {
+    const c = o.cover
+    const s = m.site
+    if (!s) return null
+    return (
+        <Card
+            title={c.title}
+            meta={c.meta}
+        >
+            <RowList>
+                <Row
+                    icon={AppWindow}
+                    title={s.serves === 'app' ? s.app : s.serves === 'own' ? c.own : c.pages}
+                    meta={s.serves === 'pages' ? c.pagesLine : <span className='k-mono'>{s.cover}</span>}
+                    end={
+                        s.serves === 'pages' ? (
+                            <StatusText
+                                tone='warn'
+                                icon
+                            >
+                                {c.noApp}
+                            </StatusText>
+                        ) : s.serves === 'app' ? (
+                            <Tip content={c.notFollowedTip}>
+                                <span className='k-muted'>{c.notFollowed}</span>
+                            </Tip>
+                        ) : undefined
+                    }
+                />
+            </RowList>
+        </Card>
     )
 }
 
@@ -519,6 +558,7 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                         ]}
                     />
                 </Address>
+                <CoverCard machine={m} />
                 <CdnsCard refs={r.cdns ?? []} />
                 {role.some(Boolean) && (
                     <Card title={o.role}>

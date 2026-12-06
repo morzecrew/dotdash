@@ -31,7 +31,10 @@ whose CNAME points at it; r1's, edge.example.org, none yet, which Register
 makes without asking acme-dns. r3, a relay not installed yet, whose install
 looks its domain up: a name under example.net resolves, any other doesn't.
 
-Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility]
+With cover, what each site serves: a1 uptime-kuma, r1 vaultwarden, r2 the
+bundled page.
+
+Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility|cover]
 """
 
 import sys
@@ -74,6 +77,7 @@ latency = sys.argv[4:] == ["latency"]
 updating = sys.argv[4:] == ["updating"]
 rollout = sys.argv[4:] == ["rollout"]
 utility = sys.argv[4:] == ["utility"]
+cover = sys.argv[4:] == ["cover"]
 ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))  # noqa: E731
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 if cdns or utility:
@@ -111,6 +115,10 @@ if utility:
         username="2c8e4b17-9a3d-4f60-b5e2-7d1a0c9f3e48", password="e2e" * 14, subdomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394",
         fulldomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394.auth.example.org", server_url="https://auth.example.org",
         verified_at=int(time.time()) - 86400)}})
+if cover:
+    read["a1"] |= {"cover": "http://uptime-kuma:3001"}
+    read["r1"] |= {"cover": "http://vaultwarden:8080"}
+    read["r2"] |= {"cover": "pages"}
 if latency:
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
@@ -153,7 +161,7 @@ vault.setup = seeded
 app.state.observer.morzer = Fake(read)
 if cdns:
     app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
-if latency:
+if latency or cover:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
 if utility:
     # acme-dns on dotdash-utils' release, the rest on dotdash's.

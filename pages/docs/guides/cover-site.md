@@ -100,6 +100,20 @@ HTTPS inside the link.
 sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
 ```
 
+## In the manager
+
+Servers and relays report their `cover` in their facts. The manager's
+Machines page has a **Cover** column for them, and a machine's page has a
+**Cover** card:
+
+- a cover app from dotdash-utils, by its name;
+- **Your own app** for any other address;
+- **Bundled page**, in amber: the same page as every dotdash site with no
+  app.
+
+The manager reads what the site serves. It doesn't follow an app installed by
+hand.
+
 ## Troubleshooting
 
 - Visitors get a 502 and `doctor` fails the cover-site check: the app doesn't
