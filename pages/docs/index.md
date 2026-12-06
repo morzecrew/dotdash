@@ -15,47 +15,24 @@ your own server outside it. It ships as five
 
 | Bundle | Runs | Does |
 | --- | --- | --- |
-| **[dotdash](server/index.md)** | outside the restricted network | Xray REALITY on 443 behind a cover site |
-| **[dotdash-relay](relay/index.md)** | inside it | carries devices to their servers when only some addresses get through |
-| **[dotdash-client](client/index.md)** | on Linux or a Mac | sends a proxy port, the machine or a LAN through dotdash |
-| **[dotdash-canary](canary/index.md)** | inside it | connects like a device and alerts when blocked |
-| **[dotdash-manager](manager/index.md)** | on your machine, a server or a VM | runs the network from a web UI |
+| **[dotdash](get-started/server.md)** | outside the restricted network | Xray REALITY on 443 behind a cover site |
+| **[dotdash-relay](get-started/relay.md)** | inside it | carries devices to their servers when only some addresses get through |
+| **[dotdash-client](get-started/client.md)** | on Linux or a Mac | sends a proxy port, the machine or a LAN through dotdash |
+| **[dotdash-canary](get-started/canary.md)** | inside it | connects like a device and alerts when blocked |
+| **[dotdash-manager](get-started/manager.md)** | on your machine, a server or a VM | runs the network from a web UI |
 
 Cover apps and an acme-dns server come from
 [dotdash-utils](https://morzecrew.github.io/dotdash-utils/).
 
-## What every machine needs
-
-- Docker ≥ 28 with Compose ≥ 2.35
-- `sops` and `age`
-- morzer ≥ 0.18.0 in `/usr/local/bin` (`install.sh --dir /usr/local/bin`).
-  `sudo` and morzer's timers don't look in `~/.local/bin`.
-
-On a fresh Debian or Ubuntu machine, `bootstrap.sh` installs all three. It
-also syncs the clock, turns on security updates and sets SSH to keys only.
-
-```sh
-curl -fsSLO https://morzecrew.github.io/dotdash/bootstrap.sh
-less bootstrap.sh && sudo bash bootstrap.sh
-```
-
-### Leave less on the machine
-
-- **SSH through a jump host** (`ssh -J <jump> root@<machine>`), also for a
-  manager ticket's `| ssh … sh`. Never connect from the manager's address,
-  which would land in `last` and the auth log.
-- **Keep the journal in memory**, at most 64 MB, with
-  `sudo bash bootstrap.sh --volatile-logs` on any machine. Power-off erases
-  it, debug data included. Delete `/var/log/journal` to drop the old journal.
-  An rsyslog `/var/log/auth.log` stays.
-
 ## Where to start
 
-- **One machine:** [install a server](server/install.md). Its tasks print the
+- **Every machine:** [what it needs](get-started/index.md#what-every-machine-needs).
+- **One machine:** [add a server](get-started/server.md). Its tasks print the
   relay, client and canary setup.
-- **Several machines:** [install the manager](manager/install.md). Its tickets
-  install or take over each machine.
-- **Before restrictions start:** [keep more than one way in](ways-in.md).
+- **Several machines:** [run the manager](get-started/manager.md). Its
+  tickets install or take over each machine.
+- **Before restrictions start:**
+  [keep more than one way in](get-started/index.md#keep-more-than-one-way-in).
 
 ## Signing keys { #releases }
 
