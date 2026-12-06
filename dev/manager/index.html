@@ -2798,6 +2798,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#how-it-reaches-the-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it reaches the machines
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-this-section" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2846,64 +2857,48 @@
 
 
 <h1 id="manager">Manager<a class="headerlink" href="#manager" title="Permanent link">&para;</a></h1>
-<p><code>dotdash-manager</code> runs a whole network from a local web UI: server groups and
-their devices, servers, relays and canaries. It makes each group's keys, gives
-each group's servers its devices, writes the servers' <code>relays</code> and each
-relay's <code>servers</code> from what each machine reports, keeps canaries pointed at
-what they watch, and takes a relay its canaries find blocked out of devices'
-links.</p>
-<p>It never logs in to a machine, and nothing on a machine reaches it. Each
+<p><code>dotdash-manager</code> runs a whole network from a local web UI: server groups,
+devices, servers, relays and canaries. It makes each group's keys and writes
+every machine's devices, relays and servers. It takes a relay its canaries
+find blocked out of devices' links.</p>
+<h2 id="how-it-reaches-the-machines">How it reaches the machines<a class="headerlink" href="#how-it-reaches-the-machines" title="Permanent link">&para;</a></h2>
+<p>The manager never logs in to a machine, and no machine connects to it. Each
 machine follows it through morzer's
-<a href="https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/">desired state</a>:
-it pulls a signed, encrypted document from a bucket within its sync interval
-(2 minutes as its ticket sets it, 5 for a canary) and publishes its
-<a href="../server/operations/#managed-from-elsewhere">facts</a> there each minute.</p>
+<a href="https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/">desired state</a>.
+It pulls a signed, encrypted document from a bucket every 2 minutes (5 for a
+canary). It publishes its <a href="../server/operations/#managed-from-elsewhere">facts</a>
+there each minute.</p>
 <div class="highlight"><pre><span></span><code>the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine
 http://localhost:8470     ▲                                          │
                           └──────── servers' and relays' facts ◀─────┘
 </code></pre></div>
-<p>It runs on your own Linux machine and answers there alone: it listens on
-127.0.0.1, takes requests for <code>localhost:8470</code> only, and keeps everything it
-knows (each group's keys, every device's id, the authority's key, the bucket
-credentials) sealed on disk under a passphrase. Run it where you keep the
-authority, never on a managed machine: whoever holds it sets every device and
-key.</p>
+<p>Run it on your own Linux machine, where you keep the authority. Never run it
+on a machine it manages. It answers on <code>localhost:8470</code> only and keeps
+everything sealed under a passphrase.</p>
 <h2 id="in-this-section">In this section<a class="headerlink" href="#in-this-section" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="install/">Install</a>: on your own machine with Docker Compose, or on a
-  server or VM with morzer, under a name of its own if you like.</li>
-<li><a href="first-run/">First run</a>: the passphrase and login factor, the bucket,
-  tickets, and taking over a running network or starting a fresh one.</li>
-<li><a href="devices/">Devices</a>: server groups, devices, pools, and links that may
-  have leaked.</li>
-<li><a href="publish/">Publishing and updates</a>: the draft, Apply and Publish, the
-  releases machines install, and the sync hint.</li>
-<li><a href="cdns/">CDNs</a>: CDNs in front of relays and servers.</li>
-<li><a href="blocking/">When a way in is blocked</a>: burnt relays, spares, blocked paths
-  and names, which the manager handles from the canaries' readings.</li>
-<li><a href="monitoring/">Monitoring</a>: the Overview, history, checks, latency and
-  alerts.</li>
-<li><a href="access/">Access and backups</a>: locking, lost access, sharing the manager,
-  snapshots and the recovery kit.</li>
-<li><a href="machines/">Machines over time</a>: renaming, rebuilding and losing a machine,
-  and leaving the manager.</li>
+<li><a href="install/">Install</a></li>
+<li><a href="first-run/">First run</a>: passphrase, bucket, tickets, takeover</li>
+<li><a href="devices/">Devices</a>: groups, devices, pools, leaked links</li>
+<li><a href="publish/">Publishing and updates</a>: <strong>Apply</strong>, <strong>Publish</strong>, releases, the
+  sync hint</li>
+<li><a href="cdns/">CDNs</a></li>
+<li><a href="blocking/">When a way in is blocked</a>: burnt relays, spares, blocked paths</li>
+<li><a href="monitoring/">Monitoring</a>: Overview, history, checks, alerts</li>
+<li><a href="access/">Access and backups</a>: locking, lost access, the recovery kit</li>
+<li><a href="machines/">Machines over time</a>: renaming, rebuilding, leaving</li>
 </ul>
 <h2 id="what-it-leaves-alone">What it leaves alone<a class="headerlink" href="#what-it-leaves-alone" title="Permanent link">&para;</a></h2>
-<p>The upstreams, ports, profiles, domains and anything else a machine alone
-knows stay the operator's, set on that machine. A value the manager sets is
-refused by <code>config set</code> on the machine while sync is on; <code>--force</code> changes it
-until the next document. A relay's own keys, <code>name</code> and <code>nonce</code> stay its own
-too.</p>
-<p>Give every server of a group the same profiles and transport ports: each
-server's links name the others with its own <code>https_port</code>, XHTTP with REALITY,
-mKCP and Hysteria2 ports, and the manager says when they differ.</p>
-<p>To change a relay's transports, change them on the relay: a profile, a port,
-and before 0.28 <code>cdn_hosts</code>. Its facts carry its new line after the apply, and the manager's
-next round puts it in the <code>relays</code> of every group it serves; devices get the
-new links at their next refresh. Which parameters go into the line is in the
-<a href="../relay/reference/#what-changes-the-relays-line">relay reference</a>. Its
-CDNs are the manager's to name: its <code>cdn=</code>, <code>origin=</code> and <code>cdn-only</code> words
-are rewritten from them (<a href="cdns/">CDNs</a>), the rest of the line kept.</p>
+<p>Upstreams, ports, profiles and domains stay yours, set on each machine. So do
+a relay's own keys, <code>name</code> and <code>nonce</code>. While sync is on, <code>config set</code> refuses
+a value the manager sets. <code>--force</code> changes it until the next document.</p>
+<p>Give every server of a group the same profiles and transport ports. The
+manager says when they differ.</p>
+<p>To change a relay's transports, change its profiles and ports on the relay.
+The manager puts its new line on the servers, and devices get it at their
+next refresh. See <a href="../relay/reference/#what-changes-the-relays-line">what changes the line</a>.
+The line's <code>cdn=</code>, <code>origin=</code> and <code>cdn-only</code> words come from the relay's
+<a href="cdns/">CDNs</a> in the manager.</p>
 
 
 

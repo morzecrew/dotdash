@@ -1064,6 +1064,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3044,6 +3055,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3148,214 +3170,186 @@
 
 
 <h1 id="monitoring">Monitoring<a class="headerlink" href="#monitoring" title="Permanent link">&para;</a></h1>
-<p>What the manager shows of the network: the Overview and its activity, the
-history it keeps, the checks, latency and its slow line, exits and
-certificates, and the alerts it sends.</p>
+<p>What the manager shows of the network: the Overview, history, checks, latency,
+exits and certificates, and Telegram alerts.</p>
 <h2 id="the-overview">The Overview<a class="headerlink" href="#the-overview" title="Permanent link">&para;</a></h2>
-<p>After the first Publish the Overview is the network at a glance. Its first
-line says whether anything needs you, how many paths go through and machines
-are on time, and when the facts were read. Under it:</p>
+<p>After the first Publish, the Overview's first line says whether anything needs
+you, how many paths go through, how many machines are on time, and when facts
+were read. Below it:</p>
 <ul>
-<li><strong>Needs attention</strong>: each problem, with the machines it names and where to
-  act on it. Nothing to say, no section.</li>
-<li><strong>Path success</strong> and <strong>median latency</strong> across every canary's readings,
-  over the last 24 hours or 7 days, each against the period before. The
-  latency tile reads amber while any path's last reading is over its own
-  <a href="#the-slow-line">slow line</a>, and says how many: the median of every path
-  has no one line to compare against.</li>
-<li>Tiles for machines healthy, relays live, devices, the newest snapshot and
-  the nearest certificate, each opening its page.</li>
-<li><strong>Groups</strong>, each as a chain: its relays, each with its leg's time to the
-  server, the server, its upstream lines' delay and the exit.</li>
-<li><strong><a href="#activity">Activity</a></strong>, the last few lines, and <strong>Updates</strong>: the
-  release out, who runs what, and when it installs. In the bar of who runs
-  what, the newest release is in the accent and each older one a step
-  greyer than the one after it.</li>
+<li><strong>What needs you</strong> lists each problem, the machines it names and where to
+  act.</li>
+<li><strong>Path success</strong> and <strong>Median latency</strong> cover every canary's readings over
+  24 hours or 7 days. Latency turns amber while any path is over its
+  <a href="#the-slow-line">slow line</a>.</li>
+<li><strong>Machines healthy</strong>, <strong>Relays live</strong>, <strong>Devices</strong>, <strong>Newest snapshot</strong> and
+  <strong>Nearest certificate</strong> each open their page.</li>
+<li><strong>Groups</strong> shows each group as a chain: relays and their legs, the server,
+  its upstream lines and the exit.</li>
+<li><strong><a href="#activity">Activity</a></strong> and <strong>Updates</strong> show recent events and who runs
+  which release.</li>
 </ul>
 <h2 id="activity">Activity<a class="headerlink" href="#activity" title="Permanent link">&para;</a></h2>
-<p>The Overview's activity is what happened to the network, newest first, each
-with when, how it went and the machines it names: every publish, auto-apply
-and renewal with how many machines applied it, each snapshot and where it
-went, each Verify, each machine renamed, and each check going from pass to
-a warning or a fail, and back. It keeps the last 500, of 30 days at most, in
-the sealed store. A machine renamed since a line is named by its name now.</p>
+<p><strong>Activity</strong> lists publishes, auto-applies and renewals, snapshots and
+Verifies, renames, and checks changing state. It keeps 500 lines, from the
+last 30 days at most.</p>
 <h2 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h2>
-<p>Each round of reading adds what it read to <code>history.db</code>, beside
-<code>network.sealed</code>: each canary's reading of each path and CDN, through or not
-and how long it took, once per reading; each server's upstream lines, up or
-down and their delay; each relay's legs to its servers (to the next relay,
-with <code>via</code>), live or not and their time; and whether each machine's own row
-is fresh.</p>
-<p>A machine's <strong>History</strong> tab charts it over 24 hours, 7 days or 30 days, a
-card per series with its latest value, its change since the period before
-and its trend: for a server or relay the latency through each path and each
-CDN's share through (red below the <a href="#the-slow-line">CDN line</a>), a server's
-upstream lines, and a relay's legs, each named by its group and the server it
-reaches, the host in the card's tooltip; and, where its facts carry them, the
-devices on a relay's list for each group,
-the devices connected to it (the <code>device-addresses</code> profile) and the bytes
-they moved (<code>device-traffic</code>). A canary's tab has a card per target it
-reads. A card opens its family's full chart: every series of it, which a
-click hides or shows and a shift-click shows alone, the share through in
-place of latency, a readout of each series at an hour under the pointer or
-the arrow keys, a hatched band where nothing was read, and a table of each
-series' figures over the range. A rename shows as a mark on every chart. The Overview's trends are every canary's readings of
-every path as one: the share through and the median latency over the last
-24 hours or 7 days, against the period before. Latencies show
-by median, p90 or max, so a few slow requests stand out. The paths show as
-one canary read them: where two or more watch the machine, pick which under
-<strong>As read by</strong>, as a canary near it and one far away read different
-latencies. A machine no canary watches has no path charts: add it to a
-canary's watches. A server works too with <code>direct=false</code>, which keeps its
-address out of devices' links, not the canary out.</p>
-<p><strong>Machines</strong> shows each one's <strong>Through · 24 h</strong> on every tab: a server's or
-relay's share of its canaries' readings of its paths that got through, as a
-CDN's on CDNs; a canary's of its own readings of every target, so a dip on
-all of them points at its own network rather than at them; a client's is —,
-as nothing reads it. Beside it, its trend by the hour, in the colour of its
-health. It sorts, the lowest first, — last either way. One read of the
-history makes it for the whole list, as for CDNs.</p>
+<p>Each round adds its readings to <code>history.db</code>: canary readings of each path and
+CDN, servers' upstream lines, relays' legs, and whether each machine's row is
+fresh.</p>
+<p>A machine's <strong>History</strong> tab charts it over 24 hours, 7 days or 30 days, a card
+per series:</p>
 <ul>
-<li><strong>How long</strong>: every round for 7 days, then each hour's count, mean,
-  median, p90 and max for 90 days. Older is dropped. The median and p90 are
-  within 5% of the readings'. Ten canaries reading every minute keep a few MB
-  a day. After more than a week switched off, the 24 hours chart is by the
-  hour for the first day.</li>
-<li><strong>Sealed</strong> under the master key, as <code>network.sealed</code> is: only when each
-  round ran is in clear, never a machine, an address or a number. It opens
-  once the manager is unlocked, and a new passphrase seals it again.</li>
-<li><strong>One that doesn't open</strong>, damaged or sealed by another manager, is set
-  aside as <code>history.db.unreadable-&lt;time&gt;-&lt;random&gt;</code> and a new one started: delete the
-  old one when you like. Snapshots and the recovery kit don't carry it, so a
-  restored manager starts its history anew.</li>
+<li><strong>a server or relay</strong>: latency through each path, and each CDN's share
+  through, red below the <a href="#the-slow-line">CDN line</a>;</li>
+<li><strong>a server</strong>: its upstream lines;</li>
+<li><strong>a relay</strong>: its legs, by group and server, and its devices and traffic
+  where its facts carry them (<code>device-addresses</code>, <code>device-traffic</code>);</li>
+<li><strong>a canary</strong>: a card per target.</li>
 </ul>
+<p>A card opens a full chart of its family. Click a series to hide it,
+shift-click to show it alone. Latencies show by median, p90 or max. Renames
+show as marks.</p>
+<p>Paths show as one canary read them. Pick which under <strong>As read by</strong>. A machine
+no canary watches has no path charts. A server with <code>direct=false</code> can still
+be watched.</p>
+<p><strong>Machines</strong> shows <strong>Through · 24 h</strong> for each machine: the share of its
+paths' readings that got through. For a canary it is the share of its own
+readings, so a dip on every target points at its own network.</p>
+<p>History keeps every round for 7 days, then hourly figures for 90 days. Ten
+canaries reading every minute keep a few MB a day. It is sealed under the
+master key. Snapshots and the recovery kit don't carry it, so a restored
+manager starts it anew.</p>
 <h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
-<p><strong>Checks</strong>, in the sidebar, is the fleet's security and recovery in one
-list, rule by rule: pass, warning, fail, unknown (nothing to judge by yet) or
-n/a. Each says what it found, names the machines, and how to fix it. It reads
-what the manager holds already, the last round's rows and facts, the
-snapshots and their last Verify, and asks nothing of any machine.</p>
-<ul>
-<li><strong>Documents:</strong> the authority, rows that verify and are fresh, documents
-  refused, documents near their expiry.</li>
-<li><strong>Backups and recovery:</strong> the recovery kit, snapshots here, in the bucket
-  and the mirror (after a restart, the newest each lists), each copy's last
-  Verify, each server's and relay's backups. A canary or a client machine
-  holds nothing a restore needs: its ticket makes it again.</li>
-<li><strong>Machines:</strong> a machine on the manager's credential, which reaches the
-  documents and every machine's backups, rather than its own (whose scope
-  is your configuration's claim, not checked); certificates, facts, files
-  changed by hand, a kind on two releases, morzer before 0.21, and a machine
-  that refuses a release from the manager.</li>
-<li><strong>The manager:</strong> whether it is served beyond localhost (the front's
-  <code>allow</code> isn't visible to it, so that one says unknown), the recovery codes
-  left, and alerts.</li>
-</ul>
-<p>The page's tabs are <strong>Needs attention</strong>, worst first, <strong>Dismissed</strong> and
-<strong>Passing</strong>; with nothing to look at and nothing dismissed, it says so and
-keeps the passing list behind one line. A warning or an unknown you have
-looked into can be dismissed, for every operator: until it changes, until
-the next release of the manager, or for a week. Whichever you pick, it comes
-back as soon as it says anything else (its state, its words or the machines
-it names), and a check that passes drops its dismissal. <strong>Restore</strong> shows it
-again at once. A fail can't be dismissed: it stays until it passes.</p>
-<p><strong>Diagnostics</strong>, on the same page, makes one support snapshot to attach to
-an issue or hand to someone helping: versions, sync and document state,
-backups, canary paths, the checks, recent deployments, and the manager's
-settings as on or off. Machines and groups go by pseudonym (<code>server-1</code>,
-<code>relay-2</code>, <code>group-1</code>), alike from one report to the next, and every field is
-on an allowlist: no address, domain, key, id, URL or credential goes in, and
-a problem a machine wrote is only said to be there. You see exactly what
-saves, as Markdown or JSON, and which machine each pseudonym is: that table
-is for you, and never goes in the file.</p>
+<p><strong>Checks</strong>, in the sidebar, judges the fleet's security and recovery rule by
+rule: pass, warning, fail, unknown or n/a. Each names the machines and the
+fix.</p>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents</td>
+<td>the authority, fresh verified rows, documents refused or near expiry</td>
+</tr>
+<tr>
+<td>Backups and recovery</td>
+<td>the recovery kit, snapshots here, in the bucket and the mirror, each copy's last Verify, servers' and relays' backups</td>
+</tr>
+<tr>
+<td>Machines</td>
+<td>machines on the manager's credential, certificates, facts, files changed by hand, a kind on two releases, morzer before 0.21, refused releases</td>
+</tr>
+<tr>
+<td>The manager</td>
+<td>served beyond localhost (unknown behind <code>allow</code>), recovery codes left, alerts</td>
+</tr>
+</tbody>
+</table>
+<p>Its tabs are <strong>Needs attention</strong>, <strong>Dismissed</strong> and <strong>Passing</strong>. Dismiss a
+warning or unknown for a week, until the next manager release, or until it
+changes. It returns as soon as it says anything new. A fail can't be
+dismissed.</p>
+<p><strong>Diagnostics</strong>, on the same page, saves a support snapshot as Markdown or
+JSON. Machines and groups go by pseudonym (<code>server-1</code>, <code>relay-2</code>, <code>group-1</code>).
+No address, domain, key, id, URL or credential goes in. The table mapping
+pseudonyms to machines is shown to you and never saved.</p>
 <h2 id="the-slow-line">The slow line<a class="headerlink" href="#the-slow-line" title="Permanent link">&para;</a></h2>
-<p>Latency depends on where a canary and its target sit, so the line above
-which the manager's pages call a path slow is per canary and target:</p>
-<ul>
-<li><strong>Slow lines</strong>, in a canary's Settings, one per server or relay it
-  watches, in milliseconds from 50 to 5000. Empty, the target takes the
-  default.</li>
-<li><strong>Slow path above, by default</strong>, under Settings, General, This manager:
-  the line of every target without its own, and of what no canary reads (a
-  server's upstream lines, a relay's legs). 300 by default.</li>
-</ul>
-<p>Every paths table, metric card, chart and the Topology's readings hold a
-latency to the line of the canary that read it. <strong>Default CDN line</strong>, beside
-the default, is the share through, in percent, under which a CDN's card and
-chart read red: 80 by default, as some CDNs get through 80 to 90 % of the
-time, and that is normal. A CDN's own line, in its Settings, overrides it. All of them are the manager's own: they save at
-once, outside the save bar and the draft, and are never published to a
-machine. A rename carries a canary's lines along.</p>
+<p>A path reads slow above its line. Lines are set per canary and target:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Where</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Slow lines</strong></td>
+<td>a canary's Settings, per target, 50 to 5000 ms</td>
+<td>the default</td>
+</tr>
+<tr>
+<td><strong>Slow path above, by default</strong></td>
+<td>Settings, <strong>General</strong>, <strong>This manager</strong>; also for upstream lines and relay legs</td>
+<td>300 ms</td>
+</tr>
+<tr>
+<td><strong>Default CDN line</strong></td>
+<td>beside it; a CDN reads red below it, unless it sets its own</td>
+<td>80 %</td>
+</tr>
+</tbody>
+</table>
+<p>Some CDNs get through 80 to 90 % of the time, and that is normal. The lines
+save at once and are never published.</p>
 <h2 id="where-the-time-goes">Where the time goes<a class="headerlink" href="#where-the-time-goes" title="Permanent link">&para;</a></h2>
-<p>Select a latency in a paths table, or <strong>Break down</strong> on a canary's row on
-Topology, to see where one canary's round trip on one path goes: the way to
-the entry, the relay's leg to the server that carried it and that server's
-upstream line, each with its last 24 hours. The line is the figure its server
-reports and the way to the entry the canary's own connect to it; the relay's
-leg is what those leave of the round trip, marked "about". The relay's own
-figure on its line in Topology is a fetch on a new connection, several round
-trips, so it plays no part. The new connection splits into the tunnel's setup
-and the site's two round trips, beside the canary's own direct fetch. Under
-it, a line or two on what stands out. A figure that is missing, or from a
-release before 0.29, is never guessed, nor are parts read minutes apart that
-add up to more than the round trip: the bar stays whole and says why. A relay that doesn't report which
-server it picks is taken to use its fastest live leg, and a server's line by
-failover, its default; the tips say "assumed" where they do.</p>
+<p>Select a latency in a paths table, or <strong>Break down</strong> on Topology. The bar
+splits one round trip into the way to the entry, the relay's leg and the
+server's upstream line. The line is what the server reports. The way to the
+entry is the canary's own connect. The relay's leg is what those leave,
+marked "about". The relay's own figure on Topology plays no part. A missing
+figure is never guessed. Tips say "assumed" where the manager guesses a
+relay's pick or a server's line.</p>
 <h2 id="exits">Exits<a class="headerlink" href="#exits" title="Permanent link">&para;</a></h2>
-<p>With subscriptions on, a server's panel on Topology shows its upstream
-exit's IPv4 and the exit's risk score, 0 to 100, as the server last
-<a href="../../server/operations/#the-exits-score">asked for it through its upstream</a>:
-plain to 25, amber above, red above 50. Its tooltip names the network's
-type and whether the exit is listed as a proxy, a VPN or hosting. The
-manager asks no such service itself; it reads the servers' facts.</p>
+<p>With subscriptions on, a server's panel on Topology shows its exit's IPv4 and
+risk score, 0 to 100, as the server last
+<a href="../../server/operations/#the-exits-score">read it through its upstream</a>. Up
+to 25 is plain, above is amber, and above 50 is red. The tooltip says whether
+the exit is listed as a proxy, a VPN or hosting.</p>
 <p>A server's page shows each of its
-<a href="../../server/upstreams/#order-and-modes">upstreams lines</a> by its tag, up with
-its last probe's time or down, and Topology how many of them are up. A
-backup line gone dead shows there before the first one fails.</p>
+<a href="../../server/upstreams/#order-and-modes">upstreams lines</a> as up or down. A dead
+backup line shows before the first one fails.</p>
 <h2 id="certificates">Certificates<a class="headerlink" href="#certificates" title="Permanent link">&para;</a></h2>
-<p>The facts of servers and relays carry how many days their site's certificate
-has left. Under 14, the manager warns: renewal has been failing. Once it runs
-out, XHTTP on the site, Hysteria2 and the CDN links stop while REALITY keeps
-working, and canaries take those paths off as if they were blocked.</p>
+<p>The manager warns when a site's certificate has under 14 days left. That
+means renewal is failing. Once it expires, XHTTP on the site, Hysteria2 and
+CDN links stop, and canaries take those paths off. REALITY keeps working.</p>
 <h2 id="telegram-alerts">Telegram alerts<a class="headerlink" href="#telegram-alerts" title="Permanent link">&para;</a></h2>
-<p>Opt-in: with a Telegram bot's token and a chat set, under Settings, Alerts,
-each observe round ends with one message saying what changed since the last
-one, a line per change:</p>
+<p>With a bot token and a chat set under Settings, <strong>Alerts</strong>, each round ends
+with one message listing what changed:</p>
 <ul>
-<li>a relay or server burnt or back, a path off or on, a spare standing in or
-  waiting again;</li>
-<li>a machine's own fleet row gone stale or its services down, and up again;</li>
-<li>a document a machine refused, and once it refuses none;</li>
-<li>a canary whose own network lost the internet, or that gets through to none
-  of its targets, and once it gets through again;</li>
-<li>a site's certificate with under 14 days left, run out, or renewed.</li>
+<li>relays or servers burnt or back, paths off or on, spares standing in;</li>
+<li>machines' rows stale or services down, and back;</li>
+<li>documents refused, and once none are;</li>
+<li>canaries offline or reaching none of their targets, and back;</li>
+<li>certificates under 14 days, expired or renewed.</li>
 </ul>
-<p>Each change is sent once, not every round while it lasts. An item alerted
-waits 30 minutes before its next alert, so one that flaps back meanwhile
-sends nothing. What was sent is kept in the sealed store, so a restart sends
-nothing again, and a round that can't read a machine's row or facts changes
-nothing of it. A message Telegram refuses or doesn't answer is logged and
-shown under Settings, Alerts, and the next round sends what still differs.
-The manager sends only while it runs unlocked: with the laptop off, nothing
-comes.</p>
-<p>Telegram's servers read every message. Each line names a machine as the
-roster does, its kind and a verdict word, such as <code>relay r1: burnt</code>: never an
-address, a domain, a key or an id. A CDN in front of a relay is "a CDN".</p>
-<p>To set it up:</p>
+<p>Each change is sent once. An item waits 30 minutes before its next alert.
+Alerts go out only while the manager runs unlocked.</p>
+<p>Telegram reads every message. Lines name a machine, its kind and a verdict,
+such as <code>relay r1: burnt</code>. They never carry an address, domain, key or id. An
+unnamed CDN shows as "a CDN".</p>
 <ol>
-<li>In Telegram, message <code>@BotFather</code>, send <code>/newbot</code> and follow it: it
-   answers with the bot's token, <code>123456:ABC…</code>.</li>
-<li>Send your bot a message, or add it to a group, or make it an admin of a
-   channel, then open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> in a
-   browser and read <code>chat.id</code> (a group's or channel's starts with <code>-100</code>). A
-   public channel may be given as <code>@name</code> instead.</li>
-<li>Under Settings, Alerts, <strong>Set…</strong> the token, which saves from its own
-   dialog, then type the chat, save, and press <strong>Send a test</strong>: the chat gets
-   a test message, or the card says why it didn't.</li>
+<li>In Telegram, message <code>@BotFather</code>, send <code>/newbot</code>, and copy the token
+   (<code>123456:ABC…</code>).</li>
+<li>Message your bot, add it to a group, or make it a channel admin.</li>
+<li>Open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> and read <code>chat.id</code>.
+   A group's or channel's starts with <code>-100</code>. A public channel can be
+   <code>@name</code>.</li>
+<li>Under Settings, <strong>Alerts</strong>, <strong>Set…</strong> the token, type the chat, save, and
+   press <strong>Send a test</strong>.</li>
 </ol>
-<p>The token is write-only, as the mirror's credential: no read shows it again,
-and its row offers only Change…, or Set… beside Not set. Dropping it, from
-the row's menu, turns alerts off.</p>
+<p>Drop the token from its row's menu to turn alerts off.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Every target of one canary dips</strong>: its own network is down, not the
+  targets.</li>
+<li><strong>A machine has no path charts</strong>: add it to a canary's watches.</li>
+<li><strong><code>history.db.unreadable-&lt;time&gt;-&lt;random&gt;</code> appears</strong>: the old history didn't
+  open, damaged or sealed by another manager. A new one was started. Delete
+  the old file when you like.</li>
+<li><strong>A check says unknown</strong>: there is nothing to judge by yet.</li>
+<li><strong>No alert arrived</strong>: Settings, <strong>Alerts</strong> shows a message Telegram refused
+  or didn't answer. The next round retries.</li>
+<li><strong>The bar in Where the time goes stays whole</strong>: a figure is missing, a
+  machine runs a release before 0.29, or parts read minutes apart add up to
+  more than the round trip.</li>
+</ul>
 
 
 

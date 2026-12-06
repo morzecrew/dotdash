@@ -786,6 +786,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#through-a-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through a proxy
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#for-development" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -797,10 +808,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#through-a-proxy" class="md-nav__link">
+  <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Through a proxy
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2967,6 +2978,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#through-a-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through a proxy
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#for-development" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2978,10 +3000,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#through-a-proxy" class="md-nav__link">
+  <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Through a proxy
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3016,76 +3038,112 @@
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
 <p>Run the manager on your own machine with Docker Compose, or on a server or VM
-of yours with morzer. Either way it answers on that machine alone, unless the bundle
-<a href="#serving-it-under-a-name">serves it under a name</a>.</p>
+with morzer. It answers on that machine alone unless you
+<a href="#serving-it-under-a-name">serve it under a name</a>. Run the release your
+machines run, or a later one.</p>
 <h2 id="on-a-laptop-with-docker-compose">On a laptop, with Docker Compose<a class="headerlink" href="#on-a-laptop-with-docker-compose" title="Permanent link">&para;</a></h2>
-<p>From a checkout of this repository at the tag your machines run:</p>
+<ol>
+<li>
+<p>From a checkout of this repository at the tag your machines run, start it
+   and read its one-time setup code:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>bundles/manager/compose/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
-docker<span class="w"> </span>compose<span class="w"> </span>-p<span class="w"> </span>dotdash-manager<span class="w"> </span>logs<span class="w"> </span>manager<span class="w">      </span><span class="c1"># its one-time setup code</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-p<span class="w"> </span>dotdash-manager<span class="w"> </span>logs<span class="w"> </span>manager
 </code></pre></div>
-<p>Then browse to <a href="http://localhost:8470">http://localhost:8470</a>: <code>localhost</code>, not <code>127.0.0.1</code>, which
-passkeys refuse and the service answers with 421.</p>
+</li>
+<li>
+<p>Browse to <a href="http://localhost:8470">http://localhost:8470</a>, not <code>127.0.0.1</code>, and go on with
+   <a href="../first-run/">First run</a>.</p>
+</li>
+</ol>
+<p>To update, pull and start it again, then unlock it. Every start leaves it
+locked.</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>bundles/manager/compose/compose.yaml<span class="w"> </span>pull
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>bundles/manager/compose/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
 <ul>
-<li><strong>The image</strong> is <code>ghcr.io/morzecrew/dotdash/images/manager</code>, released with
-  dotdash: <code>:stable</code> by default, or a release's own tag with
-  <code>DOTDASH_MANAGER_IMAGE_MANAGER=ghcr.io/morzecrew/dotdash/images/manager:&lt;version&gt;</code>
-  before <code>up</code>. It carries the morzer and age it needs. Run the release your
-  machines run, or a later one: an older manager may not render what a newer
-  machine takes.</li>
-<li><strong>The host's network.</strong> It runs on it, bound to 127.0.0.1, so nothing beyond
-  the machine reaches it, which no published port can promise. Docker Desktop
-  on macOS and Windows runs containers in a VM, whose loopback isn't yours:
-  there, run it with uv, below.</li>
-<li><strong>Its data</strong> is the <code>dotdash-manager_data</code> volume: <code>manager.key</code>,
-  <code>network.sealed</code>, <a href="../monitoring/#history"><code>history.db</code></a> and <code>backups/</code>, sealed under the passphrase. Nothing outside
-  them names a server, relay, bucket or device.</li>
-<li><strong>To update</strong>, <code>docker compose -f bundles/manager/compose/compose.yaml pull</code>,
-  then <code>up -d</code> again. It starts locked, as every start does.</li>
-<li><strong>Hardened</strong> as the bundles are: an unprivileged user, a read-only root,
-  every capability dropped, no core dumps, and 1 GiB of memory, which
-  unlocking needs (Argon2id at 256 MiB).</li>
+<li><strong>Image</strong>: <code>ghcr.io/morzecrew/dotdash/images/manager:stable</code>. To pin a
+  release, set
+  <code>DOTDASH_MANAGER_IMAGE_MANAGER=ghcr.io/morzecrew/dotdash/images/manager:&lt;version&gt;</code>.</li>
+<li><strong>Network</strong>: the host's, bound to 127.0.0.1. On macOS and Windows, Docker
+  Desktop's loopback isn't yours: run it with uv (<a href="#for-development">For development</a>).</li>
+<li><strong>Data</strong>: the <code>dotdash-manager_data</code> volume, sealed under the passphrase. It
+  holds <code>manager.key</code>, <code>network.sealed</code>, <a href="../monitoring/#history"><code>history.db</code></a>
+  and <code>backups/</code>.</li>
+<li><strong>Memory</strong>: unlocking needs the 1 GiB it is given.</li>
 </ul>
 <h2 id="on-a-server-or-vm-with-morzer">On a server or VM, with morzer<a class="headerlink" href="#on-a-server-or-vm-with-morzer" title="Permanent link">&para;</a></h2>
-<p>The bundle <code>ghcr.io/morzecrew/dotdash/manager</code> runs the same compose file,
-on a machine of its own: never one it manages. With Docker, sops, age and
-morzer on it (<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and the
-public half of a recovery key kept off it, as a
-<a href="../../server/install/">server's</a>:</p>
+<p>The bundle <code>ghcr.io/morzecrew/dotdash/manager</code> runs the same compose file.
+Use a machine of its own, never one it manages. It needs Docker, sops, age and
+morzer (<a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and a
+recovery key kept off it, as a <a href="../../server/install/">server</a> does.</p>
+<ol>
+<li>
+<p>Install it and read its setup code:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/manager:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
-sudo<span class="w"> </span>morzer<span class="w"> </span>logs<span class="w"> </span>manager<span class="w">      </span><span class="c1"># its one-time setup code</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>logs<span class="w"> </span>manager
 </code></pre></div>
-<p>From your own machine, forward your <code>localhost:8470</code> to it over SSH, then
-browse to <a href="http://localhost:8470">http://localhost:8470</a> there. Tickets' one-liners run there too,
-through the same tunnel:</p>
+</li>
+<li>
+<p>Forward <code>localhost:8470</code> from your own machine, then browse to
+   <a href="http://localhost:8470">http://localhost:8470</a>. Run tickets' one-liners through the same tunnel.</p>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">8470</span>:127.0.0.1:8470<span class="w"> </span>&lt;the<span class="w"> </span>VM&gt;
 </code></pre></div>
-<ul>
-<li><strong>The image</strong> is the release's own, pinned by digest: the bundle's <code>X.Y.Z</code>
-  runs <code>images/manager:X.Y.Z</code>.</li>
-<li><strong>To update</strong>, <code>sudo morzer update --stage</code>, then
-  <code>sudo morzer update --to &lt;version&gt;</code>. It starts locked, as every start does,
-  so unlock it afterwards. Unattended updates
-  (<code>update.channel=oci://ghcr.io/morzecrew/dotdash/manager:stable</code>) would
-  leave it locked, renewing nothing, until you do.</li>
-<li><strong>Backups</strong>: <code>sudo morzer backup</code>, which every update takes first, copies
-  its data volume while it runs; <code>sudo morzer backup target add</code> keeps them
-  off the machine. <code>sudo morzer restore --force --confirm &lt;installation id&gt;</code>
-  puts one back, locked, under the passphrase as it was then. Its own
-  <a href="../access/#backups-and-the-recovery-kit">snapshots and recovery kit</a> work as on a
-  laptop.</li>
-<li><strong><code>sudo morzer doctor</code></strong> passes while the service answers, locked or not.</li>
-</ul>
+</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Update</td>
+<td><code>sudo morzer update --stage</code>, then <code>sudo morzer update --to &lt;version&gt;</code>. Unlock it afterwards.</td>
+</tr>
+<tr>
+<td>Back up</td>
+<td><code>sudo morzer backup</code>. <code>sudo morzer backup target add</code> keeps backups off the machine.</td>
+</tr>
+<tr>
+<td>Restore</td>
+<td><code>sudo morzer restore --force --confirm &lt;installation id&gt;</code>. It comes back locked, under the passphrase it had then.</td>
+</tr>
+<tr>
+<td>Check</td>
+<td><code>sudo morzer doctor</code> passes while the service answers, locked or not.</td>
+</tr>
+</tbody>
+</table>
+<p>Unattended updates
+(<code>update.channel=oci://ghcr.io/morzecrew/dotdash/manager:stable</code>) leave it
+locked, renewing nothing, until you unlock it.</p>
 <h2 id="serving-it-under-a-name">Serving it under a name<a class="headerlink" href="#serving-it-under-a-name" title="Permanent link">&para;</a></h2>
-<p>The bundle can serve the manager at <code>https://&lt;name&gt;</code> too, through a Caddy
-front of its own on the same machine, so a browser reaches it without the
-tunnel. Point the name's <code>A</code> (and <code>AAAA</code>) record at the machine, then:</p>
+<p>The bundle can serve the manager at <code>https://&lt;name&gt;</code> through a Caddy front of
+its own.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Set <code>acme_dns</code> and <code>cert_issuer</code> before the <code>apply</code> that sets <code>domain</code>.
+One <code>apply</code> under <code>acme</code> puts the name in the Certificate Transparency
+logs for good.</p>
+</div>
+<ol>
+<li>Point the name's <code>A</code> (and <code>AAAA</code>) record at the machine.</li>
+<li>
+<p>Set the registration, the name and, optionally, <code>allow</code>:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>acme_dns<span class="w">          </span><span class="c1"># under acme-dns: the registration, then Ctrl-D</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">domain</span><span class="o">=</span>x7.m.example.net<span class="w"> </span><span class="nv">cert_issuer</span><span class="o">=</span>acme-dns
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">allow</span><span class="o">=</span>allow.txt<span class="w">     </span><span class="c1"># optional, below</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
+</li>
+<li>
+<p>Unlock the manager. Changing <code>domain</code> or <code>https_port</code> restarts it.</p>
+</li>
+</ol>
 <table>
 <thead>
 <tr>
@@ -3098,71 +3156,45 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 <tr>
 <td><code>domain</code></td>
 <td>empty</td>
-<td>the name; empty runs no front, and nothing listens beyond loopback</td>
+<td>the name; empty runs no front</td>
 </tr>
 <tr>
 <td><code>front</code></td>
 <td><code>caddy</code></td>
-<td><code>caddy</code>, the bundle's own, or <code>external</code>, a front of yours on the same machine (<a href="#behind-a-front-of-yours">below</a>)</td>
+<td><code>caddy</code>, or <code>external</code> for a front of yours (<a href="#behind-a-front-of-yours">below</a>)</td>
 </tr>
 <tr>
 <td><code>cert_issuer</code></td>
 <td><code>acme</code></td>
-<td><code>acme</code> (Let's Encrypt, which needs port 80 reachable while it checks), <code>acme-dns</code> (a wildcard over the name's parent, the <code>acme_dns</code> secret) or <code>internal</code> (Caddy's own CA, for a machine the internet can't reach)</td>
+<td><code>acme</code> (needs port 80 while it checks), <code>acme-dns</code> (a wildcard over the name's parent, the <code>acme_dns</code> secret) or <code>internal</code> (Caddy's own CA, for a machine the internet can't reach)</td>
 </tr>
 <tr>
 <td><code>allow</code></td>
 <td>empty</td>
-<td>the addresses the front answers, one IPv4 or IPv6 address or CIDR range per line, <code>#</code> starting a comment; empty answers every address</td>
+<td>addresses or CIDR ranges the front answers, one per line, <code>#</code> for comments; empty answers all</td>
 </tr>
 <tr>
 <td><code>https_port</code></td>
 <td><code>443</code></td>
-<td>the port the front listens on, when 443 is taken; the address is then <code>https://&lt;name&gt;:&lt;port&gt;</code></td>
+<td>the front's port; the address becomes <code>https://&lt;name&gt;:&lt;port&gt;</code></td>
 </tr>
 </tbody>
 </table>
-<p>A change of <code>domain</code> takes <code>sudo morzer apply</code>, which starts Caddy, or removes
-it once <code>domain</code> is empty again, and restarts the service, so unlock it
-afterwards. <code>allow</code> and <code>cert_issuer</code> restart Caddy alone, <code>https_port</code> the
-service too.</p>
 <ul>
-<li><strong>Its own parent, never the fleet's.</strong> Under <code>acme-dns</code> the certificate is
-  a wildcard over the name's parent, <code>*.m.example.net</code> for
-  <code>x7.m.example.net</code>, as for <a href="../../server/certificates/">servers and relays</a>,
-  with a registration of its own. Any machine that holds the key of the
-  wildcard over a parent can pass for every name under it, so with the
-  manager under the fleet's parent a server or relay could stand in for it
-  and relay your passkey sign-in to the real one. Set the secret and
-  <code>cert_issuer</code> before the <code>apply</code> that sets <code>domain</code>: one <code>apply</code> under
-  <code>acme</code> puts the name in the logs for good.</li>
-<li><strong>The name is not a secret.</strong> The wildcard keeps it out of the Certificate
-  Transparency logs, where <code>acme</code> puts it, but every visit still sends it in
-  the clear, in the DNS lookup and in the TLS SNI. Anyone who learns it finds
-  the manager's sign-in, which is what the passphrase, the login factor and
-  the per-address sign-in limits are for.</li>
-<li><strong><code>allow</code> is the strongest gate, and costs nothing.</strong> Any other address gets
-  no answer at all: the connection is closed before the manager sees the
-  request. Your own servers' exit addresses make a good list, with your
-  browser going out through your own network. A home or mobile address that
-  changes locks you out until you edit <code>allow</code> over SSH. Tickets' one-liners
-  then fetch from the name, so run them from an allowed address too.</li>
-<li><strong>Passkeys are bound to the name</strong> they were enrolled at: one enrolled at
-  <code>localhost:8470</code> doesn't sign in at the name. Sign in there with TOTP and
-  the passphrase, which work at both (set TOTP up over the tunnel first if
-  you have none), then enrol a passkey at the name too.</li>
-<li><strong>The tunnel still works</strong>: the service still answers <code>localhost:8470</code>, the
-  way in when the front doesn't.</li>
-<li><strong>The front</strong> sets <code>X-Forwarded-For</code> to the address the connection came
-  from and drops any a client sends, which the per-address limits rely on;
-  it caps request bodies at 32 MiB, cuts off a client that sends slowly, and
-  speaks HTTP/1.1 and HTTP/2 alone. Under <code>acme</code> port 80 opens only while the
-  CA checks; under <code>acme-dns</code> and <code>internal</code>, never.</li>
+<li><strong>Use a parent of its own</strong>, never the fleet's, with its own acme-dns
+  registration. Any machine holding the parent's wildcard could pass for the
+  manager.</li>
+<li><strong><code>allow</code> is the strongest gate.</strong> Your servers' exit addresses make a good
+  list. A changing home address locks you out until you edit <code>allow</code> over
+  SSH. Run tickets' one-liners from an allowed address.</li>
+<li><strong>Passkeys are bound to the name.</strong> Sign in at the name with TOTP and the
+  passphrase, then enrol a passkey there. Set TOTP up over the tunnel first if
+  you have none.</li>
+<li><strong>The tunnel still works</strong> when the front doesn't.</li>
 </ul>
 <h3 id="behind-a-front-of-yours">Behind a front of yours<a class="headerlink" href="#behind-a-front-of-yours" title="Permanent link">&para;</a></h3>
-<p>Where a TLS front of yours already holds the machine's 443, such as a Caddy
-serving other names, <code>front=external</code> has the manager answer the name and
-runs no front of the bundle's: yours passes requests on to it.</p>
+<p>Where your own TLS front holds 443 on the same machine, set <code>front=external</code>
+and point yours at the manager:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">domain</span><span class="o">=</span>x7.m.example.net<span class="w"> </span><span class="nv">front</span><span class="o">=</span>external
 sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </code></pre></div>
@@ -3174,35 +3206,18 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 <span class="p">}</span>
 </code></pre></div>
 <ul>
-<li><strong>On the same machine:</strong> the service listens on its loopback alone, so
-  yours runs there too, as a process or a container on the host's network.</li>
-<li><strong>As Caddy does by default:</strong> the browser's <code>Host</code> passed on, and
-  <code>X-Forwarded-For</code> set to the connection's address, replacing any the
-  client sent (no <code>trusted_proxies</code>). The manager trusts that header from
-  <code>127.0.0.1</code> alone and limits sign-in failures by it; a front that passes
-  a client's own lets anyone pick the address they're limited as.</li>
-<li><strong>The certificate, <code>allow</code> and the rest are yours:</strong> <code>cert_issuer</code> and
-  <code>allow</code> do nothing here. The same advice holds: a name under a parent of
-  its own, never under a wildcard the fleet's machines hold.</li>
-<li><strong>Another port:</strong> <code>https_port</code> names the one yours serves the name on, when
-  it isn't 443.</li>
-<li><strong>Without the bundle,</strong> with uv, serve it with <code>--origin https://&lt;name&gt;</code>
-  (or <code>DOTDASH_MANAGER_ORIGIN</code>) behind such a front.</li>
+<li>Pass the browser's <code>Host</code> on.</li>
+<li>Set <code>X-Forwarded-For</code> to the connection's address, replacing any the client
+  sent, as Caddy does by default. Sign-in limits rely on it.</li>
+<li><code>cert_issuer</code> and <code>allow</code> do nothing here. Set <code>https_port</code> if yours isn't
+  on 443.</li>
+<li>Without the bundle, serve it with <code>--origin https://&lt;name&gt;</code> (or
+  <code>DOTDASH_MANAGER_ORIGIN</code>).</li>
 </ul>
-<h2 id="for-development">For development<a class="headerlink" href="#for-development" title="Permanent link">&para;</a></h2>
-<p>From <code>images/manager/</code>, with morzer and age on your <code>PATH</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>web<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>ci<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>build<span class="o">)</span><span class="w">             </span><span class="c1"># the web UI, which the service serves at /</span>
-uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class="w"> </span>serve<span class="w"> </span>--data<span class="w"> </span>./data<span class="w">      </span><span class="c1"># http://localhost:8470</span>
-</code></pre></div>
-<p><code>npm run dev</code> in <code>web/</code> serves the UI with live reload on a port of its own,
-passing <code>/api</code> on to the service.</p>
 <h2 id="through-a-proxy">Through a proxy<a class="headerlink" href="#through-a-proxy" title="Permanent link">&para;</a></h2>
-<p>Every request the manager makes, to the bucket, to Telegram, to acme-dns and
-to the registry it reads each kind's newest release from,
-can leave through a proxy instead of its own address, so the bucket's log
-names the proxy's: <code>http://</code>, <code>socks5://</code> or <code>socks5h://</code>, with a login
-before <code>@</code> or none. Nothing then goes directly, and its own loopback stays
-its own.</p>
+<p>The manager can send every request it makes through an <code>http://</code>,
+<code>socks5://</code> or <code>socks5h://</code> proxy. The bucket's log then names the proxy.
+Nothing goes directly.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># on a server or VM, the bundle (morzer 0.20 or later)</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>proxy<span class="w"> </span><span class="s">&lt;&lt;'END'</span>
 <span class="s">socks5h://user:pass@203.0.113.9:1080</span>
@@ -3214,10 +3229,23 @@ docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> 
 <span class="c1"># for development</span>
 uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class="w"> </span>serve<span class="w"> </span>--data<span class="w"> </span>./data<span class="w"> </span>--proxy<span class="w"> </span>socks5h://…
 </code></pre></div>
-<p>A proxy that doesn't answer fails the manager's reads and publishes, which
-Apply and the machines' page then say, rather than sending them directly.
-The value reaches the service as a variable, which <code>docker inspect</code> shows to
-root on that machine.</p>
+<p><code>docker inspect</code> shows the value to root on that machine.</p>
+<h2 id="for-development">For development<a class="headerlink" href="#for-development" title="Permanent link">&para;</a></h2>
+<p>From <code>images/manager/</code>, with morzer and age on your <code>PATH</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>web<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>ci<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>build<span class="o">)</span><span class="w">             </span><span class="c1"># the web UI, which the service serves at /</span>
+uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class="w"> </span>serve<span class="w"> </span>--data<span class="w"> </span>./data<span class="w">      </span><span class="c1"># http://localhost:8470</span>
+</code></pre></div>
+<p><code>npm run dev</code> in <code>web/</code> serves the UI with live reload.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The browser gets 421, or a passkey fails</strong>: use <code>localhost:8470</code>, not
+  <code>127.0.0.1</code>.</li>
+<li><strong>Pages render wrong after a machine update</strong>: update the manager to that
+  release or later.</li>
+<li><strong>Reads and publishes fail with a proxy set</strong>: the proxy doesn't answer.
+  <strong>Apply</strong> and <strong>Machines</strong> say so.</li>
+<li><strong>You're locked out by <code>allow</code></strong>: edit <code>allow</code> over SSH, or use the tunnel.</li>
+</ul>
 
 
 

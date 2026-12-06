@@ -858,6 +858,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-device-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The device table
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-devices-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2913,6 +2924,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-device-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The device table
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-devices-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3082,80 +3104,68 @@
 
 
 <h1 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h1>
-<p>Server groups, their devices, and the pools that limit which relays and CDN
-hosts a device gets.</p>
-<p>Devices has three tabs: <strong>Devices</strong>, <strong>Pools</strong> and <strong>Groups</strong>. The device
-table only reads: each device with its group, its pools and where its links
-stand (live, kept, after Publish, new links at Publish, stop at Publish).
-Every change is a dialog, from the row's menu: <strong>Show links…</strong>,
-<strong>Settings…</strong> (its group, its pools and whether it is a desktop, so no CDN
-link), <strong>Rename…</strong>, <strong>Move to group…</strong>, <strong>Pools…</strong>, <strong>Renew link…</strong> (a new
-id for one whose link may have leaked) and <strong>Revoke…</strong>. Tick devices to move,
-pool or revoke them together from the bar that shows under the table; Esc
-clears the selection. <strong>Add device</strong> asks for its name, checked as you type,
-its group, its pools and Desktop. Each goes to the draft and out with
-Publish.</p>
+<p><strong>Devices</strong> holds server groups, their devices, and pools, in three tabs:
+<strong>Devices</strong>, <strong>Pools</strong> and <strong>Groups</strong>. Every change goes to the draft and out
+with Publish.</p>
+<h2 id="the-device-table">The device table<a class="headerlink" href="#the-device-table" title="Permanent link">&para;</a></h2>
+<p>Each row shows a device's group, pools and link state: <strong>Live</strong>, <strong>Kept</strong>,
+<strong>After Publish</strong>, <strong>New links at Publish</strong> or <strong>Stop at Publish</strong>.</p>
+<p><strong>Add device</strong> asks for a name, a group, pools and <strong>Desktop</strong>. A desktop gets
+no CDN links. The row's menu has <strong>Show links…</strong>, <strong>Settings…</strong>,
+<strong>Rename…</strong>, <strong>Move to group…</strong>, <strong>Pools…</strong>, <strong>Renew link…</strong> and
+<strong>Revoke…</strong>. Tick several devices to act on them together.</p>
 <h2 id="a-devices-id">A device's id<a class="headerlink" href="#a-devices-id" title="Permanent link">&para;</a></h2>
-<p>A device gets its id when it is added and keeps it from then on, moved to
-another group too, where it gets that group's links and subscription URL and
-its old ones stop working; one revoked and added again gets a new id, so new
-links. <strong>Rename</strong> keeps its id too, so its links and subscription URL: only
-its name on the servers changes, with Publish. Until then its row shows the
-new name, renamed, and what it was. A device moved stays one row too, and
-says the group it is moving from; one renamed as well says its old name
-beside it. Its old links keep working, and show under its links, until
-Publish.</p>
+<p>A device keeps its id, links and subscription URL for life.</p>
+<ul>
+<li><strong>Renamed</strong>: only its name on the servers changes, at Publish.</li>
+<li><strong>Moved</strong>: it gets the new group's links and subscription URL at Publish.
+  The old ones stop working.</li>
+<li><strong>Renew link…</strong>: a new id and new links, for a link that may have leaked.</li>
+<li><strong>Revoked and added again</strong>: a new id and new links.</li>
+</ul>
+<p>Old links keep working until Publish.</p>
 <h2 id="revoking">Revoking<a class="headerlink" href="#revoking" title="Permanent link">&para;</a></h2>
-<p>A device being revoked moves under <strong>Leaving at Publish</strong> at the table's
-foot, with <strong>Keep</strong>, which takes the revoke back in the draft: the device
-returns as live has it, with its id, so its links, its desktop and its pools
-(those the draft still has). The rest of the draft stays as it is, where
-<strong>Discard</strong> would drop every edit. Keep can't bring back a device whose
-revoke is published: add it again, with a new id and new links. If the list
-was out of date (the revoke taken back elsewhere, or the device gone), Keep
-says so and the list shows the device as it is now.</p>
+<p>A device being revoked shows under <strong>Leaving at Publish</strong>. <strong>Keep</strong> takes the
+revoke back and leaves the rest of the draft alone. After Publish, add the
+device again instead. It gets a new id and new links.</p>
 <h2 id="showing-links">Showing links<a class="headerlink" href="#showing-links" title="Permanent link">&para;</a></h2>
-<p><strong>Show links…</strong> asks for a fresh sign-in, then shows the device's
-subscription URLs in a dialog of their own, one per host it enters through,
-with the QR code of the one picked and a copy button on each; the URL itself
-is copied, never printed. It says so while the draft changes them: each
-server's of its group that applied the keys, one burnt or whose row says
-down last, then each relay's. Every one serves the same
-subscription. A client machine gets them all, and tries each in turn. With
-subscriptions off, <code>client-config</code> on a server prints its links.</p>
+<p><strong>Show links…</strong> asks you to sign in again. It shows one subscription URL per
+server of the group, then one per relay, each with a copy button and a QR
+code. All serve the same subscription. With subscriptions off, run
+<code>client-config</code> on a server.</p>
 <h2 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h2>
-<p><strong>Groups</strong> shows a card per server group: the relays that carry it, its
-devices and the servers it reaches, and its <strong>Direct links</strong>. Those are the
-network's setting (Settings, General) unless the group sets its own, with
-<strong>Edit…</strong> in the card's menu: so one group's devices may reach their servers
-straight while another's go through relays alone. A group whose setting the
-draft changes says so until Publish. A group with no device left can be
-removed from the same menu. A relay may likewise be <strong>standby</strong> in some of
-its groups and a regular relay in the rest (its settings, on Machines).</p>
+<p><strong>Groups</strong> shows a card per server group: its relays, devices, servers and
+<strong>Direct links</strong>. A group follows the network's setting (Settings,
+<strong>General</strong>) unless <strong>Edit…</strong> in its card's menu sets its own. The same menu
+removes a group with no devices.</p>
+<p>To make a relay <strong>Standby</strong> in some groups only, set it in the relay's
+settings on Machines.</p>
 <h2 id="pools">Pools<a class="headerlink" href="#pools" title="Permanent link">&para;</a></h2>
-<p><strong>Pools</strong> limit which relays and CDN hosts a device gets: a device in a pool
-gets its pools' and those in no pool, as the servers'
-<a href="../../server/devices/#pools"><code>pools</code></a> takes them. Their members are picked, never
-typed, in the pool's dialog (<strong>New pool</strong>, or <strong>Edit</strong> on its card): the
-devices, each relay's own host, which the manager knows from the relay's
-facts, so a relay shows there once its facts are read, and the
-<a href="../cdns/">CDNs</a>, each whole, with the hosts a relay's facts report that no CDN
-holds. A pool also shows the relays held from it:
-<a href="../blocking/#burnt-for-a-pool">burnt for that pool</a> by the canaries speaking for it.
-<strong>In no pool</strong> lists the devices in none and the hosts every device gets.</p>
+<p>A device in a pool gets its pools' relays and CDN hosts, plus those in no
+pool. A device in no pool gets everything. See the servers'
+<a href="../../server/devices/#pools"><code>pools</code></a>.</p>
+<p><strong>New pool</strong>, or <strong>Edit</strong> on a pool's card, picks members:</p>
+<ul>
+<li>devices;</li>
+<li>relays, once their facts are read;</li>
+<li><a href="../cdns/">CDNs</a>, and hosts relays report that no CDN holds.</li>
+</ul>
+<p>A pool's card lists the relays
+<a href="../blocking/#burnt-for-a-pool">burnt for that pool</a>.</p>
 <h2 id="leaked-links">Leaked links<a class="headerlink" href="#leaked-links" title="Permanent link">&para;</a></h2>
-<p>With the <code>device-traffic</code> profile on the servers and relays
-(<a href="../../server/operations/#device-traffic">server</a>, <a href="../../relay/reference/">relay</a>),
-their facts carry how many bytes each device has moved; a relay counts each by
-its <a href="../../relay/gateway/#pseudonyms">pseudonym</a>, which the manager maps back. The
-manager adds each device's bytes up by day, and names a device whose day
-reached five times its median day and at least 2 GB, once it has 7 days to
-judge by. With the <code>device-addresses</code> profile on the relays
-(<a href="../../relay/operations/#devices-at-several-addresses">relay</a>), it names a device
-at three or more addresses at once on one relay, or on two relays within 15
-minutes. Each shows as a warning beside the device. Only counts reach the
-manager, never an address, and renewing the device stays yours: a long call or
-a big download can look the same.</p>
+<p>The manager warns beside a device whose link may have leaked. A long call or
+a big download can look the same, so renewing stays your call. Only counts
+reach the manager, never addresses.</p>
+<ul>
+<li><strong>Traffic</strong> (<code>device-traffic</code> profile on
+  <a href="../../server/operations/#device-traffic">servers</a> and
+  <a href="../../relay/reference/">relays</a>): a day at five times the device's median
+  and at least 2 GB, after 7 days of data. Relays count devices by
+  <a href="../../relay/gateway/#pseudonyms">pseudonym</a>.</li>
+<li><strong>Addresses</strong> (<code>device-addresses</code> profile on
+  <a href="../../relay/operations/#devices-at-several-addresses">relays</a>): three or more
+  addresses at once on one relay, or two relays within 15 minutes.</li>
+</ul>
 
 
 

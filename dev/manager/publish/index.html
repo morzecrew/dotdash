@@ -893,6 +893,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Apply and Publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-manager-does-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the manager does by itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deployments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deployments
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -908,10 +936,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#what-is-out" class="md-nav__link">
+  <a href="#updating-one-machine" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What is out
+        Updating one machine
       </span>
     </span>
   </a>
@@ -950,6 +978,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Sync hint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Upgrading
       </span>
     </span>
   </a>
@@ -2927,6 +2977,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Apply and Publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-manager-does-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the manager does by itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deployments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deployments
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2942,10 +3020,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#what-is-out" class="md-nav__link">
+  <a href="#updating-one-machine" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What is out
+        Updating one machine
       </span>
     </span>
   </a>
@@ -2984,6 +3062,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Sync hint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Upgrading
       </span>
     </span>
   </a>
@@ -3094,73 +3194,54 @@
 
 
 <h1 id="publishing-and-updates">Publishing and updates<a class="headerlink" href="#publishing-and-updates" title="Permanent link">&para;</a></h1>
-<p>How an edit reaches the machines, from the draft through Apply and Publish;
-which releases they install, and when; and the sync hint that lets them fetch
-only what changed.</p>
+<p>How an edit reaches the machines through <strong>Apply</strong> and <strong>Publish</strong>, which
+releases machines install and when, and the sync hint.</p>
 <h2 id="apply-and-publish">Apply and Publish<a class="headerlink" href="#apply-and-publish" title="Permanent link">&para;</a></h2>
 <p>Every edit goes to a draft: groups, devices, machines, pools, and the settings
-every document shares (Settings, General, Updates and Advanced). Live is what
-was last published,
-and between publishes the manager renders from live alone, so an edit half
-made never goes out.</p>
-<p><strong>Apply</strong> first says whether Publish can go. When it can, one line: Ready,
-with what was checked (bucket, recovery kit, facts; hover each for its line)
-and the canary verdicts that go out with it. When it can't, <strong>Before
-Publish</strong> lists only what is still open, each with what clears it: set up the
-bucket and authority, make a recovery kit, or read the facts of a machine
-taken over that Publish waits for; Publish is off and says how many things it
-waits for.</p>
-<p>Below, Apply shows what Publish would send, machine by machine, against the
-last document each was sent; machines whose documents don't change fold into
-one line. Nothing secret shows: keys as 8-character
-fingerprints, <code>vless_clients</code> by device, <code>relays</code>, <code>servers</code> and <code>via</code> by
-relay or group, the rest as old → new. A device moved to another group is
-one line on each side: moved to the new group on its old group's servers,
-moved from the old group on its new group's. <strong>Publish</strong> asks once, in a
-dialog listing the machines it sends to and, for device owners, what to do
-once applied (new links to hand over, access ending, a name changing); then
-it asks for a fresh sign-in, sends exactly what Apply showed, and is refused
-when the draft or the facts moved since. Each machine pulls its document within its sync interval (2
-minutes as its ticket sets it, 5 for a canary, 15 on one joined before this
-release until Take over again) and applies it, or refuses it and says why.
-Apply then tracks the rollout on top: each machine waiting to pick its
-document up and how often it polls, a refusal first with its reason, and the
-time each applied (hover it for the document's serial). The manager reads
-their rows every 30 seconds until each says it applied or refused it, for 10
-minutes at most; the tracker folds once nothing waits, unless one refused. No document sets the
-interval: it stays the machine's own. On a machine, <code>sudo morzer sync now</code>
-fetches and applies its document at once.</p>
-<p>While the manager runs unlocked, every minute (Settings, Advanced, <strong>Read
-machines every</strong>) it reads each machine's facts and fleet row, which each
-machine publishes each minute, and judges what the canaries found: a block
-shows a minute or two after it starts. Each read is a few requests to the
-bucket per machine. Then it:</p>
+under Settings, <strong>General</strong>, <strong>Updates</strong> and <strong>Advanced</strong>. Machines get only
+what was last published.</p>
+<p><strong>Apply</strong> says whether Publish can go:</p>
 <ul>
-<li><strong>renews</strong> each document every 3 days: a document is valid for 30
-  (Settings, Advanced);</li>
-<li><strong>publishes what the canaries change</strong>, with auto-apply on: a relay burnt or
-  back (for every device, or for a pool), a path off or on, the hello split,
-  a spare standing in. Your own edits
-  always wait for Publish.</li>
+<li><strong>Ready</strong> lists what was checked and the canary verdicts that go out with
+  it.</li>
+<li><strong>Before Publish</strong> lists what is still open: the bucket and authority, a
+  recovery kit, or the facts of a machine taken over.</li>
 </ul>
-<p><strong>Deployments</strong>, under Apply, lists each time documents went out, newest
-first: your Publish of a revision, auto-apply, or a renewal. An auto-apply
-says what set it off, as far as its round tells: the canaries' verdicts that
-changed (a relay burnt or back, a path off or on, a spare standing in), a
-machine renamed, a machine's first document; else the names its documents
-change with the facts and rows read. Each entry opens to each machine's
-part: what changed, as Apply showed it, and what its row said at the rounds
-after (hover its time for the document's serial): <strong>applied</strong>, <strong>refused</strong> with the step
-and why, <strong>superseded</strong> when it applied a later document first, or still
-<strong>waiting</strong>. A document in the bucket is not yet one a machine runs, so a
-machine left waiting is one to look at. The newest 100 are kept, in the
-sealed store, never a document itself: Apply shows the newest 10, and
-<strong>Show older</strong> the rest.</p>
+<p>Below, Apply shows what each machine would get, against its last document.
+Secrets never show. Keys appear as 8-character fingerprints, <code>vless_clients</code>
+by device, and <code>relays</code>, <code>servers</code> and <code>via</code> by relay or group.</p>
+<p>To publish:</p>
+<ol>
+<li>Press <strong>Publish</strong>. The dialog lists the machines it sends to and what to
+   tell device owners.</li>
+<li>Confirm and sign in again. Publish is refused if the draft or the facts
+   changed since Apply.</li>
+</ol>
+<p>Each machine pulls its document within its sync interval, 2 minutes or 5 for a
+canary. No document changes the interval. To fetch at once, run
+<code>sudo morzer sync now</code> on the machine. Apply tracks the rollout for 10
+minutes.</p>
+<h3 id="what-the-manager-does-by-itself">What the manager does by itself<a class="headerlink" href="#what-the-manager-does-by-itself" title="Permanent link">&para;</a></h3>
+<p>While unlocked, the manager reads every machine's facts and row each minute
+(<strong>Read machines every</strong>, under Settings, <strong>Advanced</strong>). Each read costs a few
+bucket requests per machine. A block shows a minute or two after it starts. It
+also:</p>
+<ul>
+<li><strong>renews</strong> each document every 3 days. Documents are valid for 30
+  (<strong>Documents valid for</strong>).</li>
+<li><strong>publishes what the canaries find</strong>, with <strong>Auto-apply</strong> on: a relay burnt
+  or back, a path off or on, the hello split, a spare standing in. Your own
+  edits always wait for Publish.</li>
+</ul>
+<h3 id="deployments">Deployments<a class="headerlink" href="#deployments" title="Permanent link">&para;</a></h3>
+<p><strong>Deployments</strong>, under Apply, lists each time documents went out: a Publish,
+an auto-apply or a renewal. Each entry shows every machine's part as
+<strong>applied</strong>, <strong>refused</strong>, <strong>superseded</strong> or <strong>waiting</strong>. The newest 100 are
+kept.</p>
 <h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
-<p>Every machine a ticket installs or takes over follows its bundle's <code>:stable</code>
-channel and installs, by itself, each release that declares it may: one
-that can be rolled back, with no database to restore. Its ticket sets the
-hour by kind, so a night's release reaches the machines in order:</p>
+<p>Machines follow their bundle's <code>:stable</code> channel. Each installs by itself any
+release that can be rolled back and has no database to restore. It installs
+at its kind's hour, plus up to 30 minutes:</p>
 <table>
 <thead>
 <tr>
@@ -3183,125 +3264,100 @@ hour by kind, so a night's release reaches the machines in order:</p>
 </tr>
 </tbody>
 </table>
-<p>Each machine waits a fixed offset of up to 30 minutes past its hour. The
-manager itself updates by hand, as every start leaves it locked: update it
-before the night after a release.</p>
-<h3 id="what-is-out">What is out<a class="headerlink" href="#what-is-out" title="Permanent link">&para;</a></h3>
-<p>The manager reads each kind's channel itself, about hourly, anonymously
-over HTTPS as morzer does, from the registry the bundles are published to:
-the newest release, when it was published, whether it can be rolled back,
-and whether a machine's timer installs it by itself. Settings, Updates and
-the Overview say it as soon as it is out, before any machine staged it, with
-a row per kind: its newest release, the day it came out, and whether a
-timer installs it unattended. Offline, or refused, it says why and keeps the
-last answer it had; one never read says unknown. It reads nothing until the
-bucket and the authority are set up, and goes through the manager's proxy
-where it has one.</p>
-<p>A release that needs you first, as its notes say, declares it may not, and
-waits staged. A machine's <strong>Release</strong> tile, its row on Machines (<strong>Update
-available</strong> lists them) and <strong>Actions</strong> then offer <strong>Update to …</strong>: the
-release its channel staged, or the channel's newest where that is past what
-the machine runs, to have it now rather than at its hour. Its dialog says
-which way it goes and why, then what happens, in order, whether the release
-is marked safe to roll back, and links its release notes:</p>
+<p>Update the manager itself by hand, before the night after a release. Every
+start leaves it locked.</p>
+<p>Settings, <strong>Updates</strong> and the Overview show each kind's newest release, its
+date and whether it installs unattended. The manager reads the registry about
+hourly.</p>
+<h3 id="updating-one-machine">Updating one machine<a class="headerlink" href="#updating-one-machine" title="Permanent link">&para;</a></h3>
+<p>A release that needs you first waits staged. The machine's <strong>Release</strong> tile,
+its row on Machines and its <strong>Actions</strong> then offer <strong>Update to …</strong>. The
+dialog links the release notes and installs it one of two ways:</p>
 <ul>
 <li><strong>Through its document</strong>, where the machine can take a named release
-  (see <a href="#holding-a-release-or-naming-one">Holding a release, or naming one</a>):
-  <strong>Add to draft</strong> sets its <strong>Release</strong> to <strong>Install 1.2.3, then stay on it</strong>
-  and leaves you on its page, and after Publish it backs itself up and
-  installs it within its sync interval, rolling back if that fails. No
-  command to run.</li>
-<li><strong>Through a command</strong> otherwise: a release that needs you first, which
-  fails morzer's gate; a morzer before 0.21; a machine whose sync is off, or
-  that refused the last release its document named (its
-  <code>sync.allow_release</code> is off); or while every update is held. The dialog
-  makes a ticket that installs it as <code>morzer update</code> does: a backup, the
-  install, and a roll back if it fails. The tile and the row say the update
-  waits for its command, then that it runs, then how it went, for half an
-  hour after the dialog closes; a failed one says on hover what its script
-  said. Do what the notes ask before running it.</li>
+  (<a href="#holding-a-release-or-naming-one">below</a>). <strong>Add to draft</strong> sets its
+  <strong>Release</strong> to <strong>Install 1.2.3, then stay on it</strong>. After Publish it backs up,
+  installs, and rolls back on failure.</li>
+<li><strong>Through a command</strong> otherwise. The dialog makes a ticket that backs up,
+  installs, and rolls back on failure. The tile follows it for half an hour.</li>
 </ul>
-<p>A machine joined before this release takes the hours with <strong>Take over
-again</strong>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do what a release's notes ask before you run its update command.</p>
+</div>
 <h3 id="update-now">Update now<a class="headerlink" href="#update-now" title="Permanent link">&para;</a></h3>
-<p><strong>Update now</strong>, under Settings, Updates, or <strong>Update…</strong> on the Overview,
-installs a release now rather than at the kind's hour:</p>
+<p><strong>Update now…</strong> under Settings, <strong>Updates</strong>, or <strong>Update…</strong> on the Overview,
+updates many machines at once:</p>
 <ol>
-<li><strong>Choose</strong> the release, then a kind (or every kind) or chosen machines.
+<li>Choose the release, then <strong>A kind</strong>, <strong>Every kind</strong> or <strong>Chosen machines</strong>.
    A machine with its own release keeps it unless you choose it by name.</li>
-<li><strong>Confirm</strong>: each machine, the release it goes from and to, and when it
-   installs it, within its sync interval of Publish (15 minutes unless set),
-   not at its hour; whether the release can be rolled back; and that the
-   kind, or the machines, then stay on it until set back to <strong>Nightly</strong>.</li>
-<li>It goes to the draft as <strong>Install 1.2.3, then stay</strong>, the kind's release
-   or each machine's own, and the dialog closes where you were, its toast
-   saying so. Publish sends it.</li>
+<li><strong>Continue</strong>, check each machine's release from and to, then <strong>Add to
+   draft</strong>.</li>
+<li>Publish. Each machine installs within its sync interval and stays on that
+   release until set back to <strong>Nightly</strong>.</li>
 </ol>
-<p>A release that needs you first stops at the confirm: it offers each
-machine's update ticket instead of the draft, as <strong>Update to …</strong> on its page
-does.</p>
+<p>A release that needs you first offers each machine's update ticket instead.</p>
 <h3 id="holding-a-release-or-naming-one">Holding a release, or naming one<a class="headerlink" href="#holding-a-release-or-naming-one" title="Permanent link">&para;</a></h3>
-<p>The manager's document can decide instead of the timer, on a machine with
-morzer 0.21 or later whose ticket let it (its <code>sync.allow_release=gated</code>;
-<strong>Take over again</strong> sets it on one joined before):</p>
+<p>Machines with morzer 0.21 or later and <code>sync.allow_release=gated</code> take these
+from Publish:</p>
 <ul>
-<li><strong>Hold every update</strong>, under Settings, Updates: every server,
-  relay and canary stays on the release it runs. A bad release caught on
-  the servers at 02:00 then never reaches the relays at 04:00.</li>
-<li><strong>Release by kind</strong>, for servers, relays and canaries, under Settings,
-  Updates: <strong>Nightly</strong>, their update timers deciding, or <strong>Stay where they
-  are</strong>. <strong>Install 1.2.3, then stay</strong> is what Update now sets, offered
-  once a machine of the kind runs or staged 1.2.3, or the kind's channel
-  has it as its newest; <strong>Back to nightly</strong> clears it. Each machine of the
-  kind installs it once its own channel offers it, so moving every server
-  to a release is one setting and one Publish.</li>
-<li><strong>Release</strong> in a machine's settings: <strong>Hold where it is</strong>, or
-  <strong>Install 1.2.3, then stay on it</strong>, offered once its channel staged
-  1.2.3, over its kind's. It installs within a sync, as its timer would:
-  only a release that can be rolled back, a backup first. Its timer then
-  installs nothing else until you set it back to <strong>As its kind</strong>, and the
-  kind's back to <strong>Nightly</strong>.</li>
+<li><strong>Hold every update</strong> (Settings, <strong>Updates</strong>) keeps every machine on what it
+  runs. A bad release caught on the servers at 02:00 never reaches the relays.</li>
+<li><strong>Servers</strong>, <strong>Relays</strong> and <strong>Canaries</strong> (Settings, <strong>Updates</strong>) take
+  <strong>Nightly</strong>, <strong>Stay where they are</strong>, or <strong>Install 1.2.3, then stay</strong>.
+  <strong>Back to nightly</strong> clears it.</li>
+<li><strong>Release</strong>, in a machine's settings, takes <strong>Hold where it is</strong> or
+  <strong>Install 1.2.3, then stay on it</strong>. <strong>As its kind</strong> clears it.</li>
 </ul>
-<p>The hold wins over both, and a machine's own release over its kind's. They
-go out with Publish. The machine's <strong>Document &amp; sync</strong> tab shows what it made
-of them: <strong>By itself</strong> says held, or refused with why, such as <code>gate</code> for a
-release that needs you first, which still takes <strong>Update to …</strong>, and
-<strong>Waits for …</strong> a release it is to install. A machine whose morzer is older gets no <code>release</code> in its
-document, which it would refuse whole, and Apply says so.</p>
+<p>The hold wins over both. A machine's own release wins over its kind's. A
+named release installs only if it can be rolled back.</p>
+<p>The machine's <strong>Document &amp; sync</strong> tab shows the result. <strong>By itself</strong> says
+held, or refused with why. <strong>Waits for …</strong> names a release it will install.</p>
 <h2 id="sync-hint">Sync hint<a class="headerlink" href="#sync-hint" title="Permanent link">&para;</a></h2>
-<p>Machines fetch their document every 2 minutes. With a sync hint, they ask a
-DNS name instead, every minute, and fetch only when it changed, plus an
-hourly listing to be safe: a document still arrives within about a minute
-and a half, and the bucket sees a request per machine per hour, not every
-2 minutes. It needs morzer 0.21 on the machine.</p>
-<p>The name lives in your <a href="https://github.com/morzecrew/dotdash-utils">acme-dns</a>
-zone, as a registration of its own, so nothing goes into any zone at your
-DNS host, and the manager talks to acme-dns's API alone:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># on the acme-dns machine</span>
-sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">true</span>
+<p>With a sync hint, machines look up a DNS name each minute and fetch only when
+it changed, plus an hourly listing. Documents still arrive within about 90
+seconds, and the bucket sees one request per machine per hour. It needs
+morzer 0.21.</p>
+<p>The name is its own registration in your
+<a href="https://github.com/morzecrew/dotdash-utils">acme-dns</a> zone. Your machines'
+resolvers see one lookup a minute each.</p>
+<ol>
+<li>
+<p>On the acme-dns machine:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">true</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>register<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>--hint
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">registration</span><span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
-<p>Paste the line it prints under Settings, Advanced, <strong>Sync hint</strong>. After each
-publish that sent a document, the operator's or auto-apply's, the manager
-sets a new random value there. <strong>Change it now</strong> sets one at once and says
-whether acme-dns took it. A machine's ticket then has it read the name:
-Take over again for one joined before.</p>
+</li>
+<li>
+<p>Paste the line it prints under Settings, <strong>Advanced</strong>, <strong>Sync hint</strong>.</p>
+</li>
+<li><strong>Take over again</strong> each machine joined before.</li>
+</ol>
+<p>The manager sets a new random value after each publish. <strong>Change it now</strong> sets
+one at once. A forged or stale hint costs latency, never a wrong document.</p>
+<p>A relay that syncs through its tunnel can read the name through it. Set a
+<strong>DNS over HTTPS resolver</strong> (an <code>https://</code> URL) on the same card, then take
+the relay over again.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The hint says nothing:</strong> a random value, and a machine verifies its
-  document as always, so a forged or stale hint costs a listing at most,
-  and one that can't be read costs latency, never a wrong document.</li>
-<li><strong>A failed change fails nothing:</strong> the documents are in the bucket, and
-  machines get them at their hourly listing. Its card says why.</li>
-<li><strong>Who sees the lookups:</strong> the resolvers machines use, a lookup a minute
-  each, of one name in your acme-dns zone.</li>
-<li><strong>A relay that syncs through its tunnel</strong> reads the name through it too
-  once you give a <strong>DNS over HTTPS resolver</strong> on the same card (an
-  <code>https://</code> URL): its local resolver then sees no lookup, and the resolver
-  sees its servers' exits, as the bucket does. Empty, it asks its local
-  resolver. Take each such relay over again to apply it; morzer 0.21 on
-  the relay.</li>
+<li><strong>A machine stays waiting</strong>: a document in the bucket isn't one it runs.
+  Check its sync, or run <code>sudo morzer sync now</code> there.</li>
+<li><strong>A machine refused its document</strong>: Deployments shows the step and why.</li>
+<li><strong>Update to … offers only a command</strong>: the release needs you first, the
+  machine runs morzer before 0.21, its sync or <code>sync.allow_release</code> is off, or
+  every update is held.</li>
+<li><strong><code>gate</code> under By itself</strong>: the release needs you first. Use <strong>Update to …</strong>.</li>
+<li><strong>Apply says a machine gets no <code>release</code></strong>: its morzer is too old. Update it.</li>
+<li><strong>Settings, Updates shows a stale release</strong>: the registry didn't answer. It
+  says why and keeps the last answer.</li>
+<li><strong>A sync hint change failed</strong>: machines still get documents at their hourly
+  listing. The card says why.</li>
 </ul>
+<h2 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h2>
+<p>A machine joined before dotdash 0.25 fetches every 15 minutes, has no install
+hour and takes no release from the manager. <strong>Take over again</strong> fixes all
+three.</p>
 
 
 

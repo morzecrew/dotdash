@@ -1097,6 +1097,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Renaming a machine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-relays-name-in-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A relay's name in links
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Groups
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1126,6 +1154,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Leaving the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -2899,6 +2938,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Renaming a machine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-relays-name-in-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A relay's name in links
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Groups
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2928,6 +2995,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Leaving the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
       </span>
     </span>
   </a>
@@ -3035,72 +3113,69 @@
 <p>Renaming a machine, bringing back a rebuilt or lost one, and taking one off
 the manager.</p>
 <h2 id="renaming-a-machine">Renaming a machine<a class="headerlink" href="#renaming-a-machine" title="Permanent link">&para;</a></h2>
-<p><strong>Name</strong>, at the top of a machine's <strong>Settings</strong> (S on its page), renames it
-in the manager at once, and nothing changes on the machine itself. The field
-says as you type whether the name is free and well formed: lowercase letters,
-digits and dashes, up to 24 for a relay and 32 for the others. Save renames
-it first, then puts the dialog's other changes in the draft, as its foot
-says, and opens the machine's new page. The rename isn't part of the draft,
-so Discard doesn't undo it: the <strong>Undo</strong> in its toast renames it back as it
-was, the name its devices see too.</p>
+<ol>
+<li>Open the machine's <strong>Settings</strong> (S on its page).</li>
+<li>Type the new <strong>Name</strong>: lowercase letters, digits and dashes, up to 24 for a
+   relay and 32 for the others.</li>
+<li>Save. The rename happens at once, outside the draft. The dialog's other
+   changes go to the draft.</li>
+</ol>
+<p><strong>Discard</strong> doesn't undo a rename. <strong>Undo</strong> in its toast does.</p>
 <ul>
-<li>It stays in the folder on the target it joined under, <code>backups/&lt;old name&gt;/</code>,
-  which its settings, its backup targets and its own credential name. Its
-  page shows the folder once it differs from its name, and a Take over again
-  keeps it there.</li>
-<li>The canaries watching it and the relays going via it follow it; a canary
-  keeps its ids on the servers, and a client machine its password. It keeps
-  its record too: a burnt relay stays burnt.</li>
-<li>The documents that name it, a watching canary's line and a canary's name on
-  the servers, go out with the next round's auto-apply, or with Publish while
-  auto-apply is off. A canary's readings of it pause until it takes its new
-  line, a round or two, which counts neither way.</li>
-<li>Its history goes on: what was kept under its former names reads as its
-  own, as a target and, for a canary, as the one reading. Its charts mark
-  each rename, from this release on: one made before shows no mark, as the
-  manager kept no time for it.</li>
+<li>Nothing changes on the machine. It keeps its folder, <code>backups/&lt;old name&gt;/</code>.</li>
+<li>Watching canaries and relays going via it follow the new name. A canary
+  keeps its ids, a client machine its password.</li>
+<li>It keeps its record and its history. A burnt relay stays burnt.</li>
+<li>Documents that name it go out with the next auto-apply, or with Publish.
+  A canary's readings of it pause for a round or two.</li>
 </ul>
-<p>No device sees a server's, canary's or client machine's name. They do see a
-relay's: its own name, given at install, is the <code>r1</code> in <code>r1 · reality</code>, and
-a rename in the manager alone leaves it as it was (its page says what devices
-see). <strong>Also in its devices' links</strong> sends the new name there too, with
-Publish: every device through it shows the new name at its next subscription
-refresh. The servers derive the relay's id from that name, so the relay and
-its servers change it in the same Publish; its devices may go without it for
-a minute or so while each applies its document. This needs the relay at
-0.28.0 or later, which lets its document set its name: an older one keeps
-its own name in its links, and Apply says to update it, or to set <code>name</code> on
-it by hand.</p>
-<p>A group can't be renamed: its keys and every device's links are made from its
-name, so a renamed group is a new one.</p>
+<h3 id="a-relays-name-in-links">A relay's name in links<a class="headerlink" href="#a-relays-name-in-links" title="Permanent link">&para;</a></h3>
+<p>Devices see a relay's own name, the <code>r1</code> in <code>r1 · reality</code>. A rename leaves it
+as it was. Tick <strong>Also in its devices' links</strong> to change it there too at
+Publish. Devices through the relay may lose it for a minute while the relay
+and its servers apply the new id. This needs the relay at 0.28.0 or later.</p>
+<h3 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h3>
+<p>A group can't be renamed. Its keys and every device's links come from its
+name.</p>
 <h2 id="a-rebuilt-machine">A rebuilt machine<a class="headerlink" href="#a-rebuilt-machine" title="Permanent link">&para;</a></h2>
-<p>A machine installed afresh has a new installation id, signing key and age
-identity; one brought back from its backup (<code>installation import</code>) keeps its
-id but has a new key and identity. Either way the manager's documents don't
-decrypt there. Make an install ticket for it under the same name: on a machine
-installed already, its script only points it at the manager, and the next
-Publish sends it its document.</p>
+<p>A reinstalled machine, or one restored with <code>installation import</code>, can't
+decrypt its old documents. Make an <strong>Install</strong> ticket for it under the same
+name. On a machine installed already, the script only points it at the
+manager. The next Publish sends its document.</p>
 <ul>
-<li><strong>A server</strong> comes back with its group's keys and devices from its first
-  document, so devices keep their links and subscription URLs.</li>
-<li><strong>A relay installed afresh</strong> comes back with new keys and a new nonce, so its
-  line and its id on every group change, and devices' subscriptions pick up
-  its new links. One <a href="../../relay/operations/#move-a-relay">moved from its backup</a>
-  keeps its keys, nonce and line.</li>
+<li><strong>A server</strong> gets its group's keys and devices back. Devices keep their
+  links.</li>
+<li><strong>A relay installed afresh</strong> gets new keys and a new nonce, so devices get
+  new links at their next refresh. One
+  <a href="../../relay/operations/#move-a-relay">moved from its backup</a> keeps its keys
+  and line.</li>
 </ul>
 <h2 id="a-lost-server">A lost server<a class="headerlink" href="#a-lost-server" title="Permanent link">&para;</a></h2>
-<p>A server lost with no backup comes back with its group's keys and
-<code>relay_seed</code>, so devices keep their links and relays their ids: bring up a new
-machine, point the server's domain at it, and install it by a ticket under the
-server's name, with its domain and upstreams. Relays reconnect once its DNS
-points at the new address.</p>
+<p>A server's group keys and <code>relay_seed</code> live in the manager. Devices keep their
+links and relays their ids.</p>
+<ol>
+<li>Bring up a new machine.</li>
+<li>Point the server's domain at it.</li>
+<li>Install it by a ticket under the server's name, with its domain and
+   upstreams.</li>
+</ol>
+<p>Relays reconnect once the DNS points at the new address.</p>
 <h2 id="leaving-the-manager">Leaving the manager<a class="headerlink" href="#leaving-the-manager" title="Permanent link">&para;</a></h2>
-<p>A machine's release ticket turns its sync off: it keeps what its last document
-set, and <code>morzer config set</code> works on those values again. Its backup targets
-stay, the mirror's too, until <code>morzer backup target remove</code>. Then remove it on
-Machines. Read <code>relay_flags</code> and <code>hello_split</code> on the servers afterwards: what
-the manager set there stays until you edit it. The recovery kit holds every
-key and id.</p>
+<ol>
+<li>Run the machine's <strong>Release from the manager</strong> ticket. Its sync goes off,
+   and it keeps what its last document set. <code>morzer config set</code> works on
+   those values again.</li>
+<li>Remove it on Machines.</li>
+<li>Check <code>relay_flags</code> and <code>hello_split</code> on the servers. What the manager set
+   there stays until you edit it.</li>
+</ol>
+<p>Its backup targets stay until <code>morzer backup target remove</code>. The recovery kit
+holds every key and id.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Apply says to update a relay before renaming it in links</strong>: update it to
+  0.28.0 or later, or set <code>name</code> on it by hand.</li>
+</ul>
 
 
 

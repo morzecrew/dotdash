@@ -817,6 +817,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2954,6 +2965,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2981,52 +3003,43 @@
 
 
 <h1 id="first-run">First run<a class="headerlink" href="#first-run" title="Permanent link">&para;</a></h1>
-<p>What the first start asks for, the bucket credentials and tickets that bring
-each machine in, and the two ways to begin: take over a network you run
-already, or start a fresh one.</p>
+<p>The first start sets up a passphrase, a login factor, the bucket, the
+authority and a recovery kit. Then you bring the machines in. To bring back a
+manager you had, choose <strong>Restore</strong> on the setup screen instead
+(<a href="../access/#restoring">Restoring</a>).</p>
 <h2 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
-<p>The first start prints a one-time setup code to the log, as Jupyter does with
-its token: entering it proves you can read the log, so nothing else on the
-machine can set the manager up before you. Then:</p>
 <ol>
-<li><strong>A passphrase</strong>, at least 12 characters: four or more random words. It
-   seals everything, and nothing gets around it: lost, only the
-   <a href="../access/#backups-and-the-recovery-kit">recovery kit</a> brings the network back.</li>
-<li><strong>A login factor</strong>: a passkey, or an authenticator app's TOTP code, which
-   signs in with the passphrase beside it. Linux browsers have no built-in
-   passkey, so a security key, a phone, or a password manager's passkeys; TOTP
-   alone is fine.</li>
-<li>The rest is a checklist on the Overview, the page the manager opens on,
-   until the first Publish: each step done, the next one open, and what
-   each unlocks. <strong>A recovery kit</strong> must exist before that Publish: make it
-   in the checklist, or under Settings, Backups and recovery.</li>
-<li><strong>The bucket</strong>: the target every machine reaches (<code>s3://&lt;bucket&gt;/&lt;prefix&gt;</code>),
-   and the manager's credential for it, morzer's credential document. Test
-   reads the target with it. No credential is ever shown again.</li>
-<li><strong>The authority</strong>: its signing key, which every machine pins, and its age
-   identity, which every machine encrypts its facts to. Have them made, or
-   paste the ones a network follows already (a key from <code>minisign -G -W</code> or
-   <code>morzer state key generate</code>, an identity from <code>age-keygen</code>). Once a machine
-   follows them, they stay.</li>
-</ol>
-<p>Then one of three ways on:</p>
-<ul>
-<li><strong><a href="#take-over-a-running-network">Take over</a></strong> the machines you set up by
-  hand, keeping what they hold.</li>
-<li><strong><a href="#start-a-fresh-network">Start fresh</a></strong>: groups, devices, then each
-  machine installed by its ticket.</li>
-<li><strong>Restore</strong>, on the setup screen in place of a new passphrase: a snapshot
-  with the passphrase it was sealed under, or a recovery kit decrypted offline
-  with a new passphrase. The network comes back as it was, following the same
-  authority, and no machine needs taking over again.</li>
+<li>Enter the <strong>Setup code</strong> the service printed to its log.</li>
+<li>Choose a passphrase of at least 12 characters, such as four random words.
+   Press <strong>Seal and continue</strong>.</li>
+<li>Enrol a login factor: a passkey, or a TOTP code used with the passphrase.
+   Linux browsers have no built-in passkey. Use a security key, a phone, a
+   password manager, or TOTP.</li>
+<li>Work through the checklist on the Overview:<ul>
+<li><strong>Bucket</strong>: the target (<code>s3://&lt;bucket&gt;/&lt;prefix&gt;</code>) and the manager's
+  morzer credential document. <strong>Test</strong> reads the target. The credential is
+  never shown again.</li>
+<li><strong>Signing authority</strong>: the key every machine pins and the age identity
+  their facts are encrypted to. <strong>Make them here</strong>, or <strong>Paste my own</strong>
+  (a key from <code>minisign -G -W</code> or <code>morzer state key generate</code>, an identity
+  from <code>age-keygen</code>). They can't change once a machine follows them.</li>
+<li><strong>Recovery kit</strong>: required before the first Publish.</li>
 </ul>
+</li>
+<li><a href="#take-over-a-running-network">Take over a running network</a>, or
+   <a href="#start-a-fresh-network">start a fresh one</a>.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Nothing gets around the passphrase. If you lose it, only the
+<a href="../access/#backups-and-the-recovery-kit">recovery kit</a> brings the network
+back.</p>
+</div>
 <h2 id="bucket-credentials">Bucket credentials<a class="headerlink" href="#bucket-credentials" title="Permanent link">&para;</a></h2>
-<p>Each machine keeps everything of its own under a prefix of the target,
-<code>backups/&lt;name&gt;/</code>, <code>&lt;name&gt;</code> being its name in the manager: its documents, its
-fleet row and facts, and its backups. That is its <code>sync.target</code> and its
-backup target both, as morzer publishes a machine's row and facts to the
-targets it backs up to. The manager keeps its own snapshots under
-<code>backups/manager/</code>, so no machine may be named <code>manager</code>.</p>
+<p>Each machine keeps its documents, row, facts and backups under
+<code>backups/&lt;name&gt;/</code>. That prefix is its <code>sync.target</code> and its backup target. The
+manager's snapshots live under <code>backups/manager/</code>, so no machine may be named
+<code>manager</code>.</p>
 <table>
 <thead>
 <tr>
@@ -3054,138 +3067,121 @@ targets it backs up to. The manager keeps its own snapshots under
 </tr>
 </tbody>
 </table>
-<p>With one credential for every machine, the manager's, a seized relay can
-delete or overwrite every machine's documents, rows, facts and backups:
-signatures keep it from forging them, not from destroying them. Paste a
-machine's own credential, scoped as above, when you add it or make its
-ticket, and its script carries that one; without one, the ticket warns that
-the manager's goes in. Versioning or Object Lock, where the bucket has them,
-still guards against a seized machine deleting its own.</p>
-<p>The <a href="../access/#backups-and-the-recovery-kit">mirror</a> has one credential for the
-manager and every machine, so a seized machine reaches every machine's
-backups there: scope it to <code>backups/</code> (list the target, read, write and
-delete under <code>backups/</code>), and turn on versioning or Object Lock there too.</p>
-<p>Each such secret, a credential document, the bot token, the sync hint's
-registration or a server's upstreams, is a row and never an open field:
-<strong>Change…</strong> and dropping the kept one from the row's menu, or <strong>Set…</strong>
-while none is, Not set beside it where the manager knows. On a page, Set… opens a dialog that saves
-it at once; inside a dialog, such as a machine's Settings or a ticket, it
-unfolds the field in place, and folding it back clears what was typed.</p>
+<p>Paste a machine's own credential, scoped as above, when you add it or make its
+ticket. Without one, the ticket warns that the manager's goes in.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>A seized machine holding the manager's credential can delete every
+machine's documents and backups. Give each machine its own credential.
+Turn on versioning or Object Lock where the bucket has them.</p>
+</div>
+<p>The <a href="../access/#the-mirror">mirror</a> takes one credential for everyone. Scope
+it to <code>backups/</code> (list the target, read, write and delete under <code>backups/</code>),
+with versioning or Object Lock on.</p>
+<p>Credentials, the bot token, the sync hint's registration and upstreams are
+write-only rows. <strong>Set…</strong> adds one, <strong>Change…</strong> replaces it, and the row's
+menu drops it.</p>
 <h2 id="tickets">Tickets<a class="headerlink" href="#tickets" title="Permanent link">&para;</a></h2>
-<p>Every machine is taken over, installed or released by a one-time ticket,
-which the manager shows as a one-liner for your terminal. On a machine's page
-each is an item in <strong>Actions</strong>, under <strong>On the machine</strong>, behind a dialog that
-says what it does: Install alone asks for a domain and upstreams, Take over
-again reads the machine anew, Sync now fetches and applies its newest
-document, and Release from the manager asks once more.</p>
+<p>A one-time ticket takes over, installs or releases a machine. It is a
+one-liner for your terminal:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;/script<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>root@&lt;host&gt;<span class="w"> </span>sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>--data-binary<span class="w"> </span>@-<span class="w"> </span>http://localhost:8470/api/t/&lt;ticket&gt;
 </code></pre></div>
+<p>A machine's tickets are under <strong>Actions</strong>, <strong>On the machine</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Install</strong></td>
+<td>Installs a new machine. Asks for its domain, and a server's upstreams.</td>
+</tr>
+<tr>
+<td><strong>Take over again</strong></td>
+<td>Reads the machine anew and joins it again.</td>
+</tr>
+<tr>
+<td><strong>Sync now</strong></td>
+<td>Fetches and applies its newest document.</td>
+</tr>
+<tr>
+<td><strong>Release from the manager</strong></td>
+<td>Turns its sync off (<a href="../machines/#leaving-the-manager">Leaving the manager</a>).</td>
+</tr>
+</tbody>
+</table>
 <ul>
-<li><strong>ssh is yours</strong>: your keys, known hosts and prompts. The dialog's
-  <strong>How you reach it as root</strong> field holds the <code>ssh</code> part, the machine's name
-  to start with:
-  give its address, a port (<code>ssh -p 2222 root@&lt;host&gt; sh</code>),
-  <code>ssh &lt;host&gt; sudo sh</code> where root can't log in, or a jump host
-  (<code>ssh -J &lt;jump&gt; root@&lt;host&gt; sh</code>), so your own address stays out of the
+<li>Edit <strong>How you reach it as root</strong> for an address, a port
+  (<code>ssh -p 2222 root@&lt;host&gt; sh</code>), <code>ssh &lt;host&gt; sudo sh</code>, or a jump host
+  (<code>ssh -J &lt;jump&gt; root@&lt;host&gt; sh</code>). A jump host keeps your address out of the
   machine's login records.</li>
-<li><strong>What the machine needs</strong>: the script finds morzer, sops, age and Docker
-  there, or runs <a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a> first.</li>
-<li><strong>The script holds credentials</strong>, the machine's bucket credential and for a
-  canary its first document, so it goes through the pipe alone. It prints what
-  it does on the terminal; what it reads of the machine goes back to the
-  manager alone, never onto your screen. The manager's answer comes last.</li>
-<li><strong>A ticket works once</strong>: its script can be fetched within 10 minutes, and
-  its output posted once, within 30 minutes of that. To run a script again,
-  make a new ticket: every script is safe to run twice. Tickets live in the
-  service's memory, so a restart ends them.</li>
-<li><strong>The dialog follows it</strong> in three steps: the command fetched, running on
-  the machine, then what its output came to, or why it stopped, as your
-  terminal shows it, with the time left on the ticket beside them. You can
-  close it: the run goes on. If the command stops before its output is
-  posted, the manager never hears: <strong>Cancel the ticket</strong> spends it, so its
-  script can't be fetched again.</li>
+<li>The script runs <a href="../../#what-every-machine-needs"><code>bootstrap.sh</code></a> where
+  morzer, sops, age or Docker is missing.</li>
+<li>The script carries the machine's bucket credential. Run it only through the
+  pipe.</li>
+<li>A ticket's script can be fetched within 10 minutes, and its output posted
+  within 30 minutes of that. Scripts are safe to run twice, on a new ticket.</li>
+<li>A restart of the manager ends every ticket.</li>
+<li>Closing the dialog doesn't stop the run.</li>
 </ul>
 <h2 id="take-over-a-running-network">Take over a running network<a class="headerlink" href="#take-over-a-running-network" title="Permanent link">&para;</a></h2>
-<p>The machines were set up by hand, so the manager reads them rather than you
-typing them in. Take each over by its ticket, relays first, then servers, then
-canaries: a server's <code>relays</code> come from its relays' facts, and its
-<code>relay_flags</code> pin the relays already taken over.</p>
+<p>Take each machine over by its ticket (<strong>Take over</strong>, on Machines): relays
+first, then servers, then canaries. Nothing changes on a machine until its
+first document.</p>
 <ul>
-<li><strong>A relay</strong> is taken over under its own <code>name</code>, which its <code>relay/1</code> line and
-  its id on every server carry. It keeps its own keys, name and nonce, so its
-  line stays the same. The manager takes the groups its <code>servers</code> lines name,
-  its <code>server_link</code>, <code>ipv6</code>, <code>tunnel_group</code>, <code>via</code>, <code>via_link</code> and
-  <code>via_fingerprint</code>, and its <code>cdn_only</code> when on; each host in its
-  <code>cdn_hosts</code> becomes an unnamed HTTPS CDN of it, each in its
-  <code>http_origin_host</code> an unnamed door CDN of it (its path staying the
-  relay's), and its <code>http_origin_from</code> its door CDNs' edge addresses, where
-  they have none.</li>
-<li><strong>A server</strong> becomes its group, by its <code>name</code> (or the group its ticket
-  names, where it has none), with its keys and <code>relay_seed</code>, so relays keep
-  their ids there, and its devices with their ids and <code>desktop</code>, so devices
-  keep their links and subscription URLs. The first server taken over gives
-  the network its <code>subscription</code>, <code>direct</code>, <code>cdn_extra</code> and <code>pools</code>; a later
-  one whose <code>direct</code> differs gives its group a <code>direct</code> of its own. Its
-  <code>relay_flags</code> give each relay its own <code>off=</code> and <code>split</code>, and <code>standby</code> in
-  that group, and its <code>relays</code> the order devices' links come in. A second server of a group must
-  hold the same keys and ids, or its takeover is refused.</li>
-<li><strong>A canary</strong> of 0.24 or later needs what it watches named in its ticket.
-  The id of its first <code>targets</code> line is kept, in that machine's group, so the
-  servers there go on letting it in; a device line with its id becomes
-  <code>canary-&lt;name&gt;</code>.</li>
-<li><strong>Client machines</strong> stay run by hand for now.</li>
+<li><strong>A relay</strong> keeps its <code>name</code>, keys and nonce, so its line stays the same.
+  The manager reads its groups, <code>server_link</code>, <code>ipv6</code>, <code>tunnel_group</code>, <code>via</code>,
+  <code>via_link</code>, <code>via_fingerprint</code> and <code>cdn_only</code>. Its <code>cdn_hosts</code> and
+  <code>http_origin_host</code> become unnamed CDNs, with <code>http_origin_from</code> as their
+  edge addresses.</li>
+<li><strong>A server</strong> becomes its group, named by its <code>name</code> or the ticket. The group
+  keeps its keys, <code>relay_seed</code>, devices, ids and <code>desktop</code> flags, so devices
+  keep their links. Its <code>relay_flags</code> and <code>relays</code> set each relay's <code>off=</code>,
+  <code>split</code>, <code>standby</code> and order.</li>
+<li><strong>The first server</strong> sets the network's <code>subscription</code>, <code>direct</code>,
+  <code>cdn_extra</code> and <code>pools</code>. A later server with another <code>direct</code> keeps it for
+  its group.</li>
+<li><strong>A canary</strong> needs what it watches named in its ticket. Its first <code>targets</code>
+  id is kept. A device line with that id becomes <code>canary-&lt;name&gt;</code>.</li>
+<li><strong>Client machines</strong> stay run by hand.</li>
 </ul>
-<p>Each script reads every name the machine's bundle lets a document manage, then
-points the machine at the manager (<code>sync.target</code>, <code>sync.authority</code>,
-<code>sync.recipient</code>), moves its backups under its prefix, names the recovery
-recipient and publishes its facts. No document exists yet, so nothing changes
-on it. The manager reads its facts at once.</p>
-<p><strong>Apply</strong> then shows each machine's first document against what the machine
-held. The goal is an empty diff: the document sets what is there already. What
-the manager can't keep shows with the reason it owns that value: a server's
-relays sent in the parameter as well as the secret, for a server of 0.20; a
-<code>vless_clients</code> line of a canary not taken over yet; a <code>servers</code> naming a
-server not taken over. Publish waits while a machine taken over waits for its
-facts, as a server's document rendered without a relay's line would drop that
-relay from devices' links.</p>
+<p>Then open <strong>Apply</strong> and aim for an empty diff. Publish waits for the facts of
+every machine taken over.</p>
 <h2 id="start-a-fresh-network">Start a fresh network<a class="headerlink" href="#start-a-fresh-network" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>A group</strong>, under Devices: a name, its keys made at once.</li>
-<li><strong>Devices</strong>, each in its group. A name need be free in its group alone:
-   two groups may each have a <code>phone</code>, which the manager tells apart as
-   <code>phone@&lt;group&gt;</code>, the way relays do.</li>
-<li><strong>Machines</strong>, each with its kind, its settings and its own bucket
-   credential, then its install ticket:<ul>
-<li><strong>a server</strong>: its domain, and its upstreams, one per line, which go into
-  the script and are never kept. It comes up on keys of its own; its first
-  document replaces them, and relays and canaries follow once its facts
-  show the manager's;</li>
-<li><strong>a relay</strong>: its domain, which it requires, as a server does. It comes
-  up idle under its name, with a nonce it makes, which its facts carry;</li>
-<li><strong>a canary</strong>: the servers and relays it watches. It checks each server
-  in its group, and each relay in every group it serves that has a
-  server, as that group's device, by an id of its own there. Its first
-  document, a <code>targets</code> line per target, comes in its script once one of
-  them has facts.</li>
+<li>Under <strong>Devices</strong>, <strong>Add group</strong>.</li>
+<li>Add devices. A name needs to be free in its group only.</li>
+<li>On <strong>Machines</strong>, <strong>Add machine</strong> with its kind, settings and own bucket
+   credential. Run its <strong>Install</strong> ticket:<ul>
+<li><strong>a server</strong> needs its domain and upstreams, one per line. Upstreams are
+  never kept;</li>
+<li><strong>a relay</strong> needs its domain;</li>
+<li><strong>a canary</strong> needs the servers and relays it watches. Its script carries
+  its first document once one of them has facts.</li>
 </ul>
 </li>
 <li><strong>Apply</strong>, then <strong>Publish</strong>.</li>
 </ol>
-<p>A second machine like one you have starts from it: <strong>Add a server like …</strong>
-and <strong>Add a relay like …</strong>, in a server's or relay's <strong>Actions</strong>, open Add
-machine under the next free name (<code>a1</code> makes <code>a2</code>, <code>edge</code> makes <code>edge-2</code>).
-A server keeps its kind, its group and its own release: a group shares keys,
-relay seed and exit, so a second server there is the group's fault
-tolerance, which Publish wires in. A relay keeps its groups, tunnel groups,
-server link, spare, standby and release. Neither copies its provider and
-address date, your record per machine, its credential, its CDNs or its
-pools; its domain and upstreams, which the manager never keeps, go in its
-install ticket again. The dialog's first line says what came from it.</p>
-<p>The script installs what the machine lacks (<code>scripts/bootstrap.sh</code>, on a fresh
-Debian or Ubuntu), runs its <code>init</code> with the values it needs, points it at the
-manager and applies. On a machine installed already it leaves the
-installation as it is and only points it at the manager, whose document
-brings the rest.</p>
+<p>On a machine installed already, the script only points it at the manager.</p>
+<p>To copy a machine, use <strong>Add a server like …</strong> or <strong>Add a relay like …</strong> in
+its <strong>Actions</strong>. It opens <strong>Add machine</strong> under the next free name (<code>a1</code>
+makes <code>a2</code>). A second server is the group's fault tolerance. The provider,
+address date, credential, CDNs and pools aren't copied. Give the domain and
+upstreams again in its install ticket.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A takeover is refused</strong>: a second server of a group must hold the same
+  keys and ids as the first.</li>
+<li><strong>Apply shows a value the manager can't keep</strong>: it says why. Take over the
+  canary or server it names first. On a server of 0.20, it flags relays sent
+  in both the parameter and the secret.</li>
+<li><strong>The ticket expired</strong>: make a new one.</li>
+<li><strong>The command died before posting its output</strong>: press <strong>Cancel the ticket</strong>
+  so its script can't be fetched again.</li>
+</ul>
 
 
 

@@ -993,6 +993,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2956,6 +2967,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Troubleshooting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3060,125 +3082,97 @@
 
 
 <h1 id="when-a-way-in-is-blocked">When a way in is blocked<a class="headerlink" href="#when-a-way-in-is-blocked" title="Permanent link">&para;</a></h1>
-<p>What the manager does by itself when canaries find a relay, one of its paths,
-or a server's name blocked, and what it only reports.</p>
+<p>What the manager does when canaries find a relay, a path or a server's name
+blocked. With <strong>Auto-apply</strong> on, each change goes out without a Publish.</p>
 <h2 id="burnt-relays">Burnt relays<a class="headerlink" href="#burnt-relays" title="Permanent link">&para;</a></h2>
-<p>Before every fleet publish, each minute, each canary reports whether each
-path to each of its targets gets through: a server it watches, or a relay it
-watches in one group. A relay's readings are those of it in every group.
-When every canary's every reading of a relay got through none of its paths
-three readings in a row, the manager takes every path of that relay off in
-the servers' <code>relay_flags</code>, and the relay out of their <code>pools</code>, and says so.
-It stays in their <code>relays</code>: out of them, the servers would no longer know its
-id, and its canaries could never get through it again. A reading counts
-only beside the newest of the other canaries watching the same relay within
-90 minutes, so a canary gone quiet can't hold the relay up with an old
-success.</p>
-<p>Devices stop getting its links at their next subscription refresh. The relay
-keeps its own document and its canaries keep watching it, so a single reading
-that gets through brings it back. To replace it, add a relay on a fresh
-address, then remove the burnt one.</p>
-<p>The verdict also says what the relay's own fleet row says of it. A relay whose
-row is fresh and whose services all run is blocked on the way, and a new
-address is the fix. One whose row has gone quiet for three hours, or whose
-services aren't all running, is likelier down than blocked: the verdict says
-to fix it first.</p>
+<p>A relay is burnt when every canary's reading of it, in every group, gets
+through none of its paths three times in a row. The manager then turns all its
+paths off in the servers' <code>relay_flags</code> and takes it out of their <code>pools</code>.
+Devices drop its links at their next refresh.</p>
+<p>Canaries keep watching it, and one reading through brings it back. To replace
+it, add a relay on a fresh address, then remove the burnt one.</p>
+<p>The verdict also reads the relay's fleet row:</p>
 <ul>
-<li><strong>A canary whose own network is down says nothing</strong>, given a <code>control_url</code>:
-  a site its network reaches without dotdash. Without one, an offline canary
-  looks like a burnt relay.</li>
-<li><strong>A canary's clock may run ahead by ten minutes.</strong> A reading stamped further
-  ahead doesn't count.</li>
-<li><strong>Every relay at once is kept.</strong> If every relay would be left out at once,
-  the manager keeps them all and says to check the canaries' network.</li>
-<li><strong>A burnt server is only reported.</strong> Relays reach the servers, so leaving one
-  out would cut them off.</li>
-<li><strong>A relay no canary watches is never judged.</strong> Run canaries where devices
-  are: <a href="../../canary/install/#on-a-mobile-line">on a mobile line</a>.</li>
-<li><strong>A group a relay reaches no server of says nothing of the relay.</strong> While
-  its own facts don't say it reaches a group, its canaries' readings there
-  neither burn it nor take a path off; the verdicts say so. One group failing while another
-  gets through, with the relay saying it reaches both, is reported only: its
-  leg to that group's servers is down.</li>
-<li><strong>A canary of an earlier release gets no document</strong> from this manager, which
-  sends a <code>targets</code> secret it would refuse, and says to update it. Its readings
-  count meanwhile, as of its first target.</li>
-<li><strong>A <a href="../../server/cdn/#the-cdns-origin-only">CDN-only relay</a> is judged by its
+<li><strong>Row fresh, services running</strong>: blocked on the way. Move it to a new
+  address.</li>
+<li><strong>Row quiet for three hours, or services down</strong>: probably down. Fix the
+  relay first.</li>
+</ul>
+<p>Limits:</p>
+<ul>
+<li><strong>It keeps every relay</strong> if all would be left out at once.</li>
+<li><strong>It only reports a burnt server.</strong> Leaving it out would cut off its relays.</li>
+<li><strong>It never judges a relay no canary watches.</strong> Run canaries where devices
+  are (<a href="../../canary/install/#on-a-mobile-line">on a mobile line</a>).</li>
+<li><strong>It judges a relay only in groups its facts say it reaches.</strong> One group
+  failing while another works is reported as a leg down.</li>
+<li><strong>It judges a <a href="../../server/cdn/#the-cdns-origin-only">CDN-only relay</a> by its
   CDNs alone</strong>, which its canaries <a href="../../canary/checks/#a-relays-cdns">check</a>.</li>
 </ul>
 <h2 id="burnt-for-a-pool">Burnt for a pool<a class="headerlink" href="#burnt-for-a-pool" title="Permanent link">&para;</a></h2>
-<p>One verdict per relay suits one canary network. With canaries on two, a home
-line and a mobile network say, tick in each canary's settings the pools whose
-devices are on its network. Every canary still counts toward the verdict
-above; one with pools also counts, apart, toward each of its pools'. When
-every canary speaking for a pool got through none of a relay's paths three
-readings in a row, while the relay isn't burnt for every canary, the devices
-in that pool stop getting it, and no one else's change. The manager does it
-through the servers' <code>pools</code> alone:</p>
+<p>With canaries on different networks, such as a home line and a mobile
+network, tick each canary's pools in its <strong>Speaks for pools</strong>.</p>
+<p>When every canary speaking for a pool fails a relay three times in a row, only
+that pool's devices lose it. The manager changes the servers' <code>pools</code> for
+this. Hosts in no pool join every other pool and <code>held</code>. Devices in no pool
+still get every relay. One reading through brings it back.</p>
 <ul>
-<li>the relay's hosts leave the pool;</li>
-<li>where they were in no pool, so every device got them, they join every other
-  pool, and <code>held</code>, a pool of hosts alone, so they are no longer in no pool
-  for this one; devices in no pool still get every relay.</li>
-</ul>
-<p>A reading of the pool's canaries that gets through brings it back for them.</p>
-<ul>
-<li><strong>Its paths stay on</strong>, as <code>relay_flags</code> has no <code>off=</code> per pool: a path
-  <a href="#blocked-paths">blocked</a> is taken off for every device.</li>
-<li><strong>Burnt for every canary wins</strong>: the relay is burnt as above, whatever its
-  pools' canaries say.</li>
-<li><strong>Every relay a pool's devices get at once is kept</strong>, and the verdict says
-  to check the network of that pool's canaries; with one relay, that leaving
-  it out gains them nothing.</li>
-<li><strong>A device in two pools gets what either of them gets.</strong></li>
-<li><strong>A pool deleted, or renamed, leaves its canaries</strong>, which count for every
-  device again. No canary can speak for a pool named <code>held</code>.</li>
+<li>The relay's paths stay on. A <a href="#blocked-paths">blocked path</a> goes off for
+  everyone.</li>
+<li>Burnt for every canary wins.</li>
+<li>A device in two pools gets what either gets.</li>
+<li>No canary can speak for a pool named <code>held</code>.</li>
 </ul>
 <h2 id="spare-relays">Spare relays<a class="headerlink" href="#spare-relays" title="Permanent link">&para;</a></h2>
-<p>A spare takes a burnt relay's place by itself. Add a relay with <code>spare</code> on and
-a canary watching it. It gets its document and runs like any relay, but
-devices don't get it: every path of it is off in the servers' <code>relay_flags</code>,
-and it is out of their <code>pools</code>. When a relay burns, the first spare that isn't
-burnt itself stands in for it, taking its place in the pools; spares a canary
-has got through to go first. A spare stands in only while the relay it
-replaces is burnt, and each burnt relay takes one.</p>
-<p>A relay <a href="#burnt-for-a-pool">burnt for a pool</a> takes one of the spares left,
-which that pool's canaries don't find burnt too. It joins that pool alone and
-its paths come on: the pool's devices get it, and those in no pool, while
-other pools' don't, as it is listed in one.</p>
+<p>A spare takes a burnt relay's place by itself. Add a relay with <strong>Spare</strong> on
+and a canary watching it. Devices don't get it until it stands in.</p>
+<p>When a relay burns, the first spare that isn't burnt takes its place in the
+pools. Spares a canary has got through to go first. Each burnt relay takes one
+spare, for as long as it stays burnt. A relay burnt for a pool takes a spare
+that joins that pool alone. Its devices and devices in no pool get it.</p>
 <h2 id="blocked-paths">Blocked paths<a class="headerlink" href="#blocked-paths" title="Permanent link">&para;</a></h2>
-<p>Short of burnt, a relay can lose one path while its others get through: its
-REALITY port cut while XHTTP through its own site still answers, mKCP dropped,
-or one path's connections frozen after their first few kilobytes, which a
-canary's <a href="../../canary/checks/">freeze download</a> catches. When every
-canary watching a relay got through none of its readings on one path three
-times in a row, and another path got through, the manager puts that path in
-the servers' <code>relay_flags</code> as <code>off=</code>, by the relay's name. Devices then get
-its other links at their next refresh, and a reading where the path gets
-through again takes it off.</p>
+<p>A relay can lose one path while the others work. Its REALITY port may be cut,
+mKCP dropped, or connections frozen after a few kilobytes, which a canary's
+<a href="../../canary/checks/">freeze download</a> catches. When every canary fails one
+path three times in a row while another path gets through, the manager sets
+that path <code>off=</code> in the servers' <code>relay_flags</code>. Devices get the relay's other
+links at their next refresh. A reading through turns the path back on.</p>
 <ul>
-<li><strong>A path blocked on every relay that has it is kept</strong>, as that is likelier
-  the canaries' network refusing the transport.</li>
-<li><strong>A server's blocked paths are only reported.</strong></li>
-<li><strong>A CDN in front of a relay goes off alone</strong>, as <code>off=cdn:&lt;host&gt;</code>, as a
-  host new to its relay does until a canary reads it through, and a paused
-  CDN's (<a href="../cdns/">CDNs</a>).</li>
-<li><strong>A path you take off yourself</strong> goes in the relay's own <code>off</code>, and <code>split</code>
-  likewise, on Machines: the manager writes <code>relay_flags</code> whole, so a flag set
-  on a server by hand lasts only until its next document.</li>
+<li>A path blocked on every relay that has it stays on. The canaries' network
+  is more likely refusing the transport.</li>
+<li>A server's blocked paths are only reported.</li>
+<li>A CDN in front of a relay goes off on its own, as <code>off=cdn:&lt;host&gt;</code>
+  (<a href="../cdns/">CDNs</a>).</li>
+<li>To turn a path off yourself, untick it under <strong>Paths devices get</strong> in the
+  relay's settings. <strong>Hello split</strong> works the same way.</li>
 </ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The manager writes <code>relay_flags</code> whole. A flag you set on a server by hand
+lasts only until its next document.</p>
+</div>
 <h2 id="a-name-blocked-by-sni">A name blocked by SNI<a class="headerlink" href="#a-name-blocked-by-sni" title="Permanent link">&para;</a></h2>
-<p>A box can block a server's name by the SNI in each ClientHello, reading one TLS
-record at a time. Its canaries see REALITY fail while
-<a href="../../canary/checks/">REALITY with its hello split</a> into small TLS
-records gets through. After three readings like that in a row, the manager
-sets the server's <code>hello_split</code>: devices running Xray from their
-subscription's config split their REALITY hello to it from their next
-refresh, while share links can't carry the split. It goes off once REALITY
-gets through again, or once the split fails too. It isn't always on, as the
-split hello is a fingerprint of its own. A relay's canaries can find the same
-of its site's name: its <code>relay_flags</code> line then gets <code>split</code> beside
-<code>off=reality</code>.</p>
+<p>When a box blocks a server's name by SNI, its canaries see REALITY fail while
+<a href="../../canary/checks/">REALITY with its hello split</a> gets through. After three
+such readings in a row, the manager sets the server's <code>hello_split</code>. Devices
+running Xray from their subscription's config split their hello from their
+next refresh. Share links can't carry the split.</p>
+<p>The split goes off once REALITY gets through again, or the split fails too.
+It isn't always on, being a fingerprint of its own. For a relay's
+site, its <code>relay_flags</code> line gets <code>split</code> beside <code>off=reality</code>.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>An offline canary burns relays</strong>: give it a <code>control_url</code>, a site its
+  network reaches without dotdash. It then stays quiet while offline.</li>
+<li><strong>A canary's readings don't count</strong>: its clock may run more than ten minutes
+  ahead, or its readings are over 90 minutes older than the other canaries'.</li>
+<li><strong>The verdict says to check the canaries' network</strong>: every relay, or every
+  relay of a pool, would be left out at once. The manager keeps them all.</li>
+<li><strong>A canary gets no document</strong>: it runs an earlier release. Update it. Its
+  readings count meanwhile, as of its first target.</li>
+<li><strong>A deleted or renamed pool's canaries count for everyone</strong>: tick their
+  pools again.</li>
+</ul>
 
 
 
