@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-06
+
 ### Changed
 
 - The manager's sign-in, unlock, recovery and setup screens, and enrolling a passkey or TOTP, take the graphite look of the rest: neutral buttons and the kit's own fields and switches, as the step-up prompt has.
