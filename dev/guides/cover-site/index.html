@@ -975,6 +975,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2185,6 +2196,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2348,6 +2370,18 @@ then calls <code>http://caddy:8090</code>, with no TLS, and Caddy sends the call
 HTTPS inside the link.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">tunnel_host</span><span class="o">=</span>peer.example.net
 </code></pre></div>
+<h2 id="in-the-manager">In the manager<a class="headerlink" href="#in-the-manager" title="Permanent link">&para;</a></h2>
+<p>Servers and relays report their <code>cover</code> in their facts. The manager's
+Machines page has a <strong>Cover</strong> column for them, and a machine's page has a
+<strong>Cover</strong> card:</p>
+<ul>
+<li>a cover app from dotdash-utils, by its name;</li>
+<li><strong>Your own app</strong> for any other address;</li>
+<li><strong>Bundled page</strong>, in amber: the same page as every dotdash site with no
+  app.</li>
+</ul>
+<p>The manager reads what the site serves. It doesn't follow an app installed by
+hand.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Visitors get a 502 and <code>doctor</code> fails the cover-site check: the app doesn't
