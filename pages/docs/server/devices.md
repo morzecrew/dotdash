@@ -73,7 +73,7 @@ sudo morzer task run client-config --output -- --relay r1 phone
 ```
 
 A relay every path of which is off in `relay_flags`, a burnt one or a spare
-the [manager](../manager.md#burnt-relays) holds back, gives no link and no
+the [manager](../manager/blocking.md#burnt-relays) holds back, gives no link and no
 subscription URL.
 
 As QR codes in the terminal, with `qrencode`:
@@ -137,7 +137,7 @@ sudo morzer task run client-config --output -- --full phone    # plus links and 
   (`Profile-Update-Interval`), which the apps that read it (Happ, Hiddify)
   follow on their own; in the others, turn on automatic updates. A shorter
   one gets a change to devices sooner, for a fetch more often from each; the
-  [manager](../manager.md) sets it on every server from Settings, General:
+  [manager](../manager/index.md) sets it on every server from Settings, General:
 
     ```sh
     sudo morzer config set subscription_refresh=2

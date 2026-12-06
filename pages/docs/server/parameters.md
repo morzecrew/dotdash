@@ -1,5 +1,7 @@
 # Parameters
 
+Every parameter the server takes, with its default, and how a change is checked.
+
 | Name | Default | |
 | --- | --- | --- |
 | `upstream_mode` | `failover` | how the [upstreams](upstreams.md#order-and-modes) lines share the traffic: `failover` (the first that answers), `fastest` or `balance` |
@@ -11,7 +13,7 @@
 | `entry_port` | `none` | the port devices, relays and the canary dial, when a web server of your own passes the domain through to `https_port`; `none` for `https_port` |
 | `xdns_domain` | `t` | tunnel zone (`xdns`); a name with no dot is under the domain |
 | `xdns_bind` | `0.0.0.0` | host address for UDP/53 |
-| `hello_split` | `false` | split the ClientHello of devices' REALITY links to these servers into small TLS records, in the Xray config they get (`client-config --full`, the subscription's JSON); against a block by SNI. `dotdash-manager` sets it ([A name blocked by SNI](../manager.md#a-name-blocked-by-sni)) |
+| `hello_split` | `false` | split the ClientHello of devices' REALITY links to these servers into small TLS records, in the Xray config they get (`client-config --full`, the subscription's JSON); against a block by SNI. `dotdash-manager` sets it ([A name blocked by SNI](../manager/blocking.md#a-name-blocked-by-sni)) |
 | `reality_second_key` | `false` | accept the second REALITY key (`reality_key_second`) beside `reality_key`, to [rotate it](secrets.md#rotating-the-reality-key) with no device cut off |
 | `metrics_textfile` | `/var/lib/prometheus/node-exporter` | with the `metrics` profile, the node exporter's textfile directory, writable by 65532 ([Metrics](operations.md#metrics)) |
 | `xdns_mtu` | `900` | tunnel reply size; lower it if replies get lost |
@@ -49,7 +51,7 @@
 | `cdn_names` | `none` | one `<host> <name>` line for each CDN host, in `cdn_hosts` or a relay's line, whose links devices see [by a name of yours](cdn.md#names-in-devices-links) in place of `cdn <n>`: 1 to 32 letters, digits, spaces, dots, underscores and dashes, which every device's app shows |
 | `name` | `none` | this server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in `servers`: what relays know these servers by, and what their own links are named by in place of `server`; devices' apps show it, so pick an opaque one. `relay-config` needs it |
 | `relays` | a comment | deprecated: the [`relays` secret](secrets.md#moving-relays-into-the-secret) takes the relays' lines now. This release reads the parameter in its place only while it holds a line, and the next ignores it |
-| `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked, and `via=<relay>[,<relay>]` names the relays it [goes through](../relay/operations.md#through-another-relay), whose lists then hold its id so they let it in: no relay's list holds another's without it. A change restarts no Xray, as an edit to `relays` does |
+| `relay_flags` | a comment | one `<name> <flag>...` line per relay that needs one: `off=<path>[,<path>]` (`reality`, `xhttp`, `mkcp`, `hysteria2`, or `cdn:<name>` for one CDN in front of it) leaves out paths its canaries find [blocked](../manager/blocking.md#blocked-paths), and with every path off its subscription URL too, `split` keeps REALITY through it with its hello split, `standby` makes it the [last resort](../relay/install.md#4-on-each-server-the-relays-line-in-relays), unchecked, and `via=<relay>[,<relay>]` names the relays it [goes through](../relay/operations.md#through-another-relay), whose lists then hold its id so they let it in: no relay's list holds another's without it. A change restarts no Xray, as an edit to `relays` does |
 | `pools` | a comment | one `<pool> <member>...` line per [pool](devices.md#pools), the members device names, relay hosts and CDN hosts |
 | `direct` | `true` | `false`: no server's address in devices' links, configs or subscriptions, only [relays and CDN hosts](devices.md#keeping-the-servers-out-of-devices-links) |
 | `openflux_channels` | a comment | with the `openflux` profile, one `<device> <kind>[=<link>] ...` line per device that gets an [OpenFlux](openflux.md) channel |

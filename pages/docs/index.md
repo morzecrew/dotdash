@@ -3,10 +3,10 @@
 dotdash gets devices in a restricted network out to the open internet through
 a server of yours outside it. It comes as five
 [morzer](https://github.com/morzecrew/morzer) bundles, released together from
-one tag:
+one tag.
 
-![The four bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.light.svg#only-light)
-![The four bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.dark.svg#only-dark)
+![The bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.light.svg#only-light)
+![The bundles: phones, the client and the canary inside the restricted network reach the dotdash server outside it directly, or through the relay while only some addresses get through; the server leaves only through your upstream proxy](assets/diagrams/overview.dark.svg#only-dark)
 
 | Bundle | Runs on | What it does |
 | --- | --- | --- |
@@ -14,15 +14,21 @@ one tag:
 | **[dotdash-relay](relay/index.md)** | a machine inside the restricted network | carries phones, clients and canaries on to their own server group while only some addresses get through |
 | **[dotdash-client](client/index.md)** | a Linux machine or a Mac on the client side | a proxy port, the whole machine, or a whole LAN through dotdash |
 | **[dotdash-canary](canary/index.md)** | a machine inside the restricted network | connects as a device would, and alerts when it can't get through |
-| **[dotdash-manager](manager.md)** | your own machine, or a server or VM of yours | runs the network from a web UI: groups, devices, servers, relays and canaries |
+| **[dotdash-manager](manager/index.md)** | your own machine, or a server or VM of yours | runs the network from a web UI: groups, devices, servers, relays and canaries |
 
 An [acme-dns server](https://morzecrew.github.io/dotdash-utils/latest/utils/acme-dns/) for the [wildcard certificates](server/certificates.md),
 and stock cover apps for the sites, come from
 [dotdash-utils](https://morzecrew.github.io/dotdash-utils/).
 
-Start with the server: its tasks print the relay's, the client's and the
-canary's setup. The client and the canary reach it as phones do, directly or
-through a relay.
+## Where to start
+
+- **With the manager**, to run more than one machine:
+  [install it](manager/install.md), then let its tickets install or take over
+  every machine.
+- **By hand**, one machine at a time: [install a server](server/install.md).
+  Its tasks print the relay's, the client's and the canary's setup.
+- **Before restrictions start**, [keep more than one way in](ways-in.md):
+  relays, canaries and CDNs.
 
 ## What every machine needs
 
@@ -63,7 +69,7 @@ trusts it, and requires every later release to be signed by it.
 | `ghcr.io/morzecrew/dotdash/<bundle>:X.Y.Z` | one release |
 | `ghcr.io/morzecrew/dotdash/<bundle>:main` | every push to `main`, dev key; may be broken |
 
-`<bundle>` is `server`, `relay`, `client` or `canary`. These docs are versioned with the
+`<bundle>` is `server`, `relay`, `client`, `canary` or `manager`. These docs are versioned with the
 releases: the version menu shows each released minor, and `dev` follows
 `main`.
 

@@ -1,5 +1,8 @@
 # What leaks where
 
+What still gives a device or the server away: the traffic's way out, WebRTC,
+and the browser's location.
+
 - Traffic leaves only through the upstream. With the upstream down, clients
   get nothing, never this server's address, unless `upstreams` holds a
   [`direct` line](upstreams.md#no-upstream-this-servers-own-address), which

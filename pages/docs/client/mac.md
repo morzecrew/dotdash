@@ -31,7 +31,7 @@ Mac refuses it.
 
 ## Install
 
-As on Linux: [add a device on the server](index.md#install) and print its
+As on Linux: [add a device on the server](install.md) and print its
 URL, then on the Mac:
 
 ```sh
@@ -43,7 +43,7 @@ sudo morzer apply
 sudo morzer doctor
 ```
 
-Then check the port as on Linux, step 3 of [Install](index.md#install). It
+Then check the port as on Linux, step 3 of [Install](install.md). It
 is on the Mac's own `127.0.0.1:7890`. Another proxy app already on 7890 makes
 `apply` refuse the busy port: give dotdash another, such as
 `sudo morzer config set port=7891`.

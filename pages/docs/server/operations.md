@@ -29,7 +29,7 @@ sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:sta
 sudo morzer config set update.auto_apply=true
 ```
 
-A machine joined or taken over by the [manager](../manager.md#updates) has
+A machine joined or taken over by the [manager](../manager/publish.md#updates) has
 these set by its ticket, at an hour by kind, so servers update before the
 relays and canaries.
 
@@ -124,7 +124,7 @@ per inbound shows which transport devices use, and one falling to zero while the
 ## Device traffic
 
 The `device-traffic` profile counts the bytes each device moves through Xray,
-for the [manager](../manager.md#leaked-links) to spot a link that may have
+for the [manager](../manager/devices.md#leaked-links) to spot a link that may have
 leaked. The facts carry the counts by device name to the authority, hourly.
 They never carry an address, and the counts go nowhere else: not to the
 metrics files. Xray counts a device by its name, so a `vless_clients` line

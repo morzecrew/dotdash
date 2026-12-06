@@ -46,7 +46,7 @@ sudo morzer task run relay-entry --output
 
 The site in the line becomes the relay's domain, and the line gains
 `xhttp=`, so replace the relay's line in every server's `relays` (the
-[manager](../manager.md) does it from the relay's facts), and send devices
+[manager](../manager/index.md) does it from the relay's facts), and send devices
 their links again (subscriptions pick them up), with the subscription URL
 through the relay for those inside the restricted network. Until they have
 them, their links through the relay send the old site's name and fail.
@@ -162,7 +162,7 @@ other machine's. It can go through its own tunnel instead, as a cover app's
 so the store sees their exits. Its tunnel inbound listens on this machine's
 `127.0.0.1:10811` for it.
 
-In the [manager](../manager.md), tick **Sync through its tunnel** in the
+In the [manager](../manager/index.md), tick **Sync through its tunnel** in the
 relay's settings, then **Take over again**. Its script sets the tunnel as
 `sync.proxy` and as each backup target's proxy, and only while the relay
 reaches one of its groups (a `live` group in its facts): a new relay has no
@@ -211,7 +211,7 @@ nonce, so its id on every server and its `servers` lines stay. A relay whose
 links name its IP needs a new line from `relay-entry` in every server's
 `relays`, and new links for devices. Under the manager, the imported relay
 has a new signing key and age identity:
-[join it again](../manager.md#a-rebuilt-machine).
+[join it again](../manager/machines.md#a-rebuilt-machine).
 
 ## Watching it
 
@@ -232,7 +232,7 @@ sudo morzer notify target add https://hooks.example/morzer
 ```
 
 What the relay can't see is whether devices reach it: only a machine on the
-networks devices use can. A [canary on a mobile line](../canary/index.md#on-a-mobile-line)
+networks devices use can. A [canary on a mobile line](../canary/install.md#on-a-mobile-line)
 checks the relay as it checks a server, as a device of one group, with the
 commands `relay-entry` prints.
 
@@ -315,7 +315,7 @@ relay's machinery fails.
 
 A link passed around gets used from several places at once. The
 `device-addresses` profile counts, for each device, how many addresses it is
-connected from at that moment, so the [manager](../manager.md#leaked-links)
+connected from at that moment, so the [manager](../manager/devices.md#leaked-links)
 can name a device at three or more at once, or on two relays at once:
 
 ```sh
