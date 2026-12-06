@@ -1711,7 +1711,6 @@ export const en = {
             watches: 'Watches',
             speaksFor: (pools: string) => `speaks for ${pools}`,
             speaksForAll: 'speaks for every device',
-            edit: 'Edit',
             cdns: 'CDNs',
             cdnsCard: (n: number) => (n === 1 ? '1 in front of it' : `${n} in front of it`),
             notInCdn: 'not in a CDN yet',
