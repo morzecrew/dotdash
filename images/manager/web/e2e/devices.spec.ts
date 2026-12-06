@@ -38,7 +38,7 @@ test('devices: links, rename, a group edited, a move, a revoke kept and a name t
         await expect(links.getByRole('img', {name: 'QR code of link 1'}).locator('svg')).toBeVisible()
         await expect(links.getByRole('radio', {name: 'a1', exact: true})).toBeChecked()
         await expect(links.getByText('direct', {exact: true})).toBeVisible()
-        await expect(links.getByRole('button', {name: 'Copy the link through a1'})).toBeVisible()
+        await expect(links.getByRole('button', {name: 'Copy the link direct to a1'})).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(links).toBeHidden()
 

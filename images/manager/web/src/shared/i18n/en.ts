@@ -1044,7 +1044,7 @@ export const en = {
         linkChoice: 'Subscription link',
         directLink: 'direct',
         throughRelay: 'through a relay',
-        copyLink: (name: string) => `Copy the link through ${name}`,
+        copyLink: (name: string, relay: boolean) => `Copy the link ${relay ? 'through' : 'direct to'} ${name}`,
         qr: (n: number) => `QR code of link ${n}`,
         noDevicesShort: 'no devices',
         remove: 'Remove',

@@ -117,7 +117,7 @@ function Picker({links}: {links: Link[]}) {
                     end: (
                         <CopyLink
                             url={l.url}
-                            label={t.copyLink(l.name)}
+                            label={t.copyLink(l.name, l.relay)}
                         />
                     ),
                 }))}
