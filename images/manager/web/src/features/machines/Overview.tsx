@@ -1,8 +1,9 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {AppWindow, ChevronRight, Cloud, Globe, Info, Check} from 'lucide-react'
+import {AppWindow, Check, ChevronRight, Cloud, ExternalLink, Globe, Info} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
+import {checkFlags, checkLine, reportUrl} from '@/features/cleanip/api'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
@@ -383,6 +384,19 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     <Card
                         title={o.exit}
                         meta={o.exitMeta}
+                        actions={
+                            s.exit && (
+                                <a
+                                    className='k-link'
+                                    href={reportUrl(s.exit)}
+                                    target='_blank'
+                                    rel='noreferrer'
+                                >
+                                    {en.cleanip.report}
+                                    <ExternalLink className='k-icon k-icon--sm' />
+                                </a>
+                            )
+                        }
                     >
                         <div className='k-card__body'>
                             <KeyValueList
@@ -405,6 +419,19 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                                         value: <span className='k-status--warn'>{o.listedAs(listed.join(', '))}</span>,
                                     },
                                     !!score?.type && {label: o.network, value: score.type},
+                                    !!s.exit_check && {
+                                        label: en.cleanip.rowLabel,
+                                        value: (
+                                            <>
+                                                {checkLine(s.exit_check)}
+                                                {checkFlags(s.exit_check) && (
+                                                    <span className='k-status--warn block'>
+                                                        {checkFlags(s.exit_check)}
+                                                    </span>
+                                                )}
+                                            </>
+                                        ),
+                                    },
                                 ]}
                             />
                         </div>

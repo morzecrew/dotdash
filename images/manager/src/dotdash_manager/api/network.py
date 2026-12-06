@@ -29,11 +29,12 @@ from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import acme, activity, apply, checks, diagnostics, draft, hint, views
-from ..app.aggregate import CHAT, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
+from ..app.aggregate import CHAT, CLEANIP_KEY, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome, reason, taken
+from ..app.cleanip import IpsView
 from ..app.observe import when
 from .auth import require_recent_auth
 
@@ -145,7 +146,7 @@ def machine_views(request: Request, shares: views.Shares | None = None) -> list[
     """Every machine, with its staged release's rollback safety and its update
     ticket; and its share through (views.through), given shares."""
     return views.machines(network_of(request), request.app.state.releases.known, request.app.state.tickets.updates(),
-                          shares)
+                          shares, request.app.state.ips.checks)
 
 
 @router.get("/machines")
@@ -292,7 +293,7 @@ def get_activity(request: Request) -> list[Activity]:
 
 @router.get("/topology")
 def get_topology(request: Request) -> views.Topology:
-    return views.topology(network_of(request))
+    return views.topology(network_of(request), request.app.state.ips.checks)
 
 
 def network_view(request: Request) -> views.NetworkView:
@@ -812,6 +813,30 @@ async def set_alerts(body: Alerts, request: Request) -> AlertsView:
 
     await edit(request, change)
     return alerts_view(request)
+
+
+class CleanIpKey(BaseModel):
+    # The key: "" drops it, which stops the lookups. Never shown.
+    key: Annotated[str, Field(pattern=f"^$|{CLEANIP_KEY}")]
+
+
+@router.get("/cleanip")
+def get_cleanip(request: Request) -> IpsView:
+    return request.app.state.ips.view(network_of(request).settings.cleanip_key)
+
+
+@router.put("/cleanip", dependencies=recent)
+async def set_cleanip(body: CleanIpKey, request: Request) -> IpsView:
+    """The CleanIP key the servers' exits are looked up with."""
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        net.settings = s.model_copy(update={"cleanip_key": body.key or None})
+        return net.settings != s
+
+    net = await edit(request, change)
+    ips = request.app.state.ips
+    ips.kick(views.exits(net), net.settings.cleanip_key)
+    return ips.view(net.settings.cleanip_key)
 
 
 @router.post("/alerts/test")

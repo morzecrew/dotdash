@@ -70,6 +70,20 @@ The answer gives a risk from 0 to 100, the network type, such as
 It asks at each new exit, otherwise once a day, and never twice within an
 hour. To turn it off, set `exit_score_url=none`.
 
+### CleanIP
+
+The manager can also look each server's exit up on CleanIP. Add your API key
+from cleanip.io, under **Account**, **API**, at Settings, **Advanced**,
+**CleanIP**. The exit then shows CleanIP's score and grade, such as `71 · B`,
+whether the address is residential or a datacenter's, whether it's native or
+broadcast, and whether CleanIP finds it to be a proxy, a VPN or Tor.
+
+The manager asks about each exit every 6 hours. Looking an address up again
+within 30 days is free. A new address counts against the key's daily quota,
+20 on the free plan. The manager looks up at most 20 a day, and none while
+the quota is spent. Each exit links to its report on cleanip.io, with or
+without a key.
+
 ## Pin the exit IP
 
 To make `doctor` fail when the exit IP changes:

@@ -1166,6 +1166,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cleanip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cleanip */
+        get: operations["get_cleanip"];
+        /**
+         * Set Cleanip
+         * @description The CleanIP key the servers' exits are looked up with.
+         */
+        put: operations["set_cleanip"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/alerts/test": {
         parameters: {
             query?: never;
@@ -2164,6 +2185,11 @@ export interface components {
             at?: number | null;
             dismissed?: components["schemas"]["Dismissed"] | null;
         };
+        /** CleanIpKey */
+        CleanIpKey: {
+            /** Key */
+            key: string;
+        };
         /** ClientSettings */
         ClientSettings: {
             /**
@@ -2533,6 +2559,63 @@ export interface components {
             extra?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * IpCheck
+         * @description What CleanIP said of an address when it was read (at), in its own
+         *     words; each as the plan returns it, None where it doesn't.
+         */
+        IpCheck: {
+            /** Ip */
+            ip: string;
+            /** At */
+            at: number;
+            /** Score */
+            score?: number | null;
+            /** Grade */
+            grade?: string | null;
+            /** Usage */
+            usage?: string | null;
+            /** Usage Label */
+            usage_label?: string | null;
+            /** Origin */
+            origin?: string | null;
+            /** Origin Label */
+            origin_label?: string | null;
+            /** Country Code */
+            country_code?: string | null;
+            /** Asn */
+            asn?: number | null;
+            /** As Name */
+            as_name?: string | null;
+            /** Proxy */
+            proxy?: boolean | null;
+            /** Vpn */
+            vpn?: boolean | null;
+            /** Tor */
+            tor?: boolean | null;
+        };
+        /**
+         * IpsView
+         * @description The key set or not (never shown), how the last round went, and how
+         *     many new addresses the quota has left, as its last answer said.
+         */
+        IpsView: {
+            /** Key */
+            key: boolean;
+            /** State */
+            state: string;
+            /** Why */
+            why?: string | null;
+            /** Read At */
+            read_at?: number | null;
+            /** Remaining */
+            remaining?: number | null;
+            /**
+             * Checked
+             * @default 0
+             */
+            checked?: number;
         };
         /**
          * KitRequest
@@ -3776,6 +3859,7 @@ export interface components {
             /** Exit */
             exit?: string | null;
             exit_score?: components["schemas"]["ExitScore"] | null;
+            exit_check?: components["schemas"]["IpCheck"] | null;
             /**
              * Upstreams
              * @default {}
@@ -6095,6 +6179,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cleanip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+        };
+    };
+    set_cleanip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanIpKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
                 };
             };
             /** @description Validation Error */

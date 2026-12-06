@@ -2,7 +2,7 @@ from http.cookiejar import DefaultCookiePolicy
 
 import pytest
 
-from dotdash_manager.app import releases
+from dotdash_manager.app import cleanip, releases
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +14,7 @@ def offline(monkeypatch):
 
     monkeypatch.setattr(releases, "fetch", fetch)
     monkeypatch.setattr(releases, "list_tags", fetch)
+    monkeypatch.setattr(cleanip, "lookup", lambda *_: (_ for _ in ()).throw(cleanip.Failed("offline in tests")))
 
 
 @pytest.fixture(autouse=True)
