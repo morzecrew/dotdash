@@ -66,8 +66,11 @@ nav = [
 ]
 
 dev_addr = "localhost:8047"
+extra_css = ["stylesheets/extra.css"]
 
 [project.theme]
+logo = "assets/dotdash.svg"
+favicon = "assets/dotdash.svg"
 features = [
     "search.highlight",
     "navigation.footer",
@@ -84,22 +87,21 @@ features = [
 ]
 
 [project.theme.icon]
-logo = "lucide/radio-tower"
 repo = "fontawesome/brands/github"
 
 [[project.theme.palette]]
 scheme = "default"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
-primary = "blue grey"
-accent = "teal"
+primary = "custom"
+accent = "custom"
 
 [[project.theme.palette]]
 scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
-primary = "blue grey"
-accent = "teal"
+primary = "custom"
+accent = "custom"
 
 # The changelog page includes ../CHANGELOG.md rather than copying it.
 [project.markdown_extensions.pymdownx.snippets]

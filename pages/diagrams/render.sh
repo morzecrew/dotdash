@@ -8,6 +8,6 @@ cd "$(dirname "$0")"
 out=../docs/assets/diagrams
 for f in *.d2; do
   n=${f%.d2}
-  d2 --theme 0 --pad 24 "$f" "$out/$n.light.svg"
+  d2 --theme 6 --pad 24 "$f" "$out/$n.light.svg"
   d2 --theme 200 --pad 24 "$f" "$out/$n.dark.svg"
 done
