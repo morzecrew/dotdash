@@ -1,0 +1,2749 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Four morzer bundles that get devices in a restricted network out through a server of yours: the server, a relay, a client and a canary">
+      
+      
+        <meta name="author" content="Lev Litvinov">
+      
+      
+        <link rel="canonical" href="https://morzecrew.github.io/dotdash/0.29/canary/">
+      
+      
+      
+      
+        <link rel="prev" href="../client/reference/">
+      
+      
+        <link rel="next" href="../manager/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.4">
+    
+    
+      
+        <title>Canary - dotdash</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="dotdash" class="md-header__button md-logo" aria-label="dotdash" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-radio-tower" viewBox="0 0 24 24"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47M19.1 1.9a9.96 9.96 0 0 1 0 14.1M9.5 18h5M8 22l4-11 4 11"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            dotdash
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Canary
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/morzecrew/dotdash" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dotdash
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="./.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ways-in/" class="md-tabs__link">
+        
+  
+  More than one way in
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../server/" class="md-tabs__link">
+          
+  
+  Server
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../relay/" class="md-tabs__link">
+          
+  
+  Relay
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../client/" class="md-tabs__link">
+          
+  
+  Client
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+      
+        
+          
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="././" class="md-tabs__link">
+          
+  
+  Canary
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../manager/" class="md-tabs__link">
+        
+  
+  Manager
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/releases/" class="md-tabs__link">
+          
+  
+  Releases
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="dotdash" class="md-nav__button md-logo" aria-label="dotdash" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-radio-tower" viewBox="0 0 24 24"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47M19.1 1.9a9.96 9.96 0 0 1 0 14.1M9.5 18h5M8 22l4-11 4 11"/></svg>
+
+    </a>
+    dotdash
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/morzecrew/dotdash" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dotdash
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ways-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  More than one way in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../server/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Server
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Server
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/devices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/device-dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DNS on devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Options
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Options
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/cover-site/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cover site
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/certificates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Certificates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/dns-tunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DNS tunnel
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/xhttp-reality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  XHTTP with REALITY
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/mkcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mKCP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/hysteria2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hysteria2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/openflux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenFlux
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/upstreams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upstreams
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/cdn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CDN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/several-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several servers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/shared-machine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beside your own web server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/leaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What leaks where
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/move-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Moving to a new server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parameters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../relay/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Relay
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Relay
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../relay/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a relay
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../relay/gateway/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One relay, several server groups
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../relay/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running a relay
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../relay/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Relay reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../client/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Client
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Client
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/mac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  On a Mac
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Share the proxy port
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/tun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The whole machine
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/openflux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenFlux fallback
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Client reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="././" class="md-nav__link md-nav__link--active">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Canary
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../manager/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Manager
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Releases
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Releases
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Releases and CI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#several-targets-and-relays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Several targets, and relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it checks
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What it checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-checks-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the checks cost
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-relays-cdns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A relay's CDNs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-servers-cdns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A server's CDNs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-small-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a small machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-mobile-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a mobile line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reference
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="./.." class="md-path__link">
+        
+  
+  <span class="md-ellipsis">
+    Home
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="././" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    Canary
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="canary">Canary<a class="headerlink" href="#canary" title="Permanent link">&para;</a></h1>
+<p>The <code>dotdash-canary</code> bundle (<code>ghcr.io/morzecrew/dotdash/canary</code>) runs on a
+machine inside the network you worry about. It connects to dotdash servers
+and <a href="../relay/">relays</a> as a device would. Its facts say which of
+them it gets through to, for a <a href="#with-the-manager">manager</a> to judge, and it
+fails <code>doctor</code> when it gets through to none: you hear about a block before
+your users do. One target blocked while others get through is what it
+watches for, not a fault of its own: it installs, updates and passes its
+health check all the same, and <code>doctor</code> names the blocked one. It
+needs Docker, sops, age and morzer
+(<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>), and no open port.</p>
+<p>One canary checks several <strong>targets</strong>. A target is one server or relay,
+checked as a device of one server group, and named <code>&lt;machine&gt;@&lt;group&gt;</code>: a
+server in its own group, <code>a-1@a</code>, a relay in each group it serves,
+<code>r1@a</code> and <code>r1@b</code>. The <code>targets</code> secret holds a <code>canary/1</code> line for each.</p>
+<h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>On a server</strong>, add a <code>&lt;uuid&gt; canary</code> line to <code>vless_clients</code>, then print
+   the canary's setup:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>vless_clients
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>canary-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>canary
+</code></pre></div>
+<p>It prints <code>init</code>, the <code>targets</code> secret with a line for each server of
+the group (keep the ones the canary is to check), and <code>apply</code>.</p>
+</li>
+<li>
+<p><strong>On the canary machine</strong>, run what that printed. The recovery recipient
+   can be the server's own.</p>
+</li>
+<li>
+<p><strong>Alerts:</strong> add a notify target and run <code>doctor</code> every 10 minutes:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>notify<span class="w"> </span>target<span class="w"> </span>add<span class="w"> </span>https://hooks.example/morzer
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>doctor.schedule<span class="o">=</span><span class="s1">'*:0/10'</span>
+</code></pre></div>
+</li>
+</ol>
+<p>A canary with no target has nothing to check, and <code>doctor</code> says so until
+<code>targets</code> is set.</p>
+<h2 id="several-targets-and-relays">Several targets, and relays<a class="headerlink" href="#several-targets-and-relays" title="Permanent link">&para;</a></h2>
+<p>To check more, add lines to <code>targets</code>, one per target, at most 50:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="nv">EDITOR</span><span class="o">=</span>nano<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span>edit<span class="w"> </span>targets
+</code></pre></div>
+<ul>
+<li><strong>Another group's servers:</strong> the lines that group's <code>canary-config</code> prints,
+  with the canary's id in that group (its own <code>vless_clients</code> line there).</li>
+<li><strong>A relay:</strong> the line its <code>relay-entry</code> prints, once for each group to check
+  it in. Fill in the group, <code>&lt;group&gt;</code>, and the canary's id there, <code>&lt;id&gt;</code>, as
+  that group's <code>canary-config</code> prints them. With Hysteria2, <code>&lt;password&gt;</code> is
+  the part of the canary's <code>hysteria2://</code> link through the relay before the
+  <code>@</code>, which its server prints:
+  <code>client-config --output -- --full --relay &lt;relay&gt; &lt;canary&gt;</code>. The canary
+  then connects through the relay, as a phone on that network would, so it
+  checks the relay's entry and that group behind it
+  (<a href="../relay/gateway/#health-per-group">Health per group</a>).</li>
+</ul>
+<p>A relay checked in two groups is two targets: one getting through and the
+other not says the relay answers, and its way to the second group's servers
+is down.</p>
+<p>A <code>canary/1</code> line, one per target:</p>
+<div class="highlight"><pre><span></span><code>canary/1 &lt;machine&gt;@&lt;group&gt; &lt;server&gt; &lt;address&gt; &lt;port&gt; &lt;public key&gt; &lt;short id&gt; &lt;encryption&gt; &lt;id&gt; [&lt;token&gt;=&lt;value&gt; ...]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server</code></td>
+<td>the name REALITY presents: a server's domain, a relay's site</td>
+</tr>
+<tr>
+<td><code>address</code></td>
+<td>where to connect: a server's domain, a relay's entry host</td>
+</tr>
+<tr>
+<td><code>port</code></td>
+<td>REALITY's port: a server's <code>https_port</code>, 443 for a relay</td>
+</tr>
+<tr>
+<td><code>public key</code>, <code>short id</code>, <code>encryption</code>, <code>id</code></td>
+<td>as a device's link carries them: the <code>pbk</code>, the <code>sid</code>, the <code>encryption=</code>, and the canary's id in that group</td>
+</tr>
+<tr>
+<td><code>xhttp=&lt;path&gt;</code></td>
+<td>XHTTP, through the server's cover site or the relay's own site</td>
+</tr>
+<tr>
+<td><code>xr=&lt;port&gt;</code></td>
+<td><a href="../server/xhttp-reality/">XHTTP with REALITY</a> on its own port, on the <code>xhttp=</code> path</td>
+</tr>
+<tr>
+<td><code>kcp=&lt;port&gt;,&lt;header&gt;,&lt;open&gt;,&lt;seed&gt;</code></td>
+<td><a href="../server/mkcp/">mKCP</a>: its port, <code>kcp_header</code>, <code>kcp_open</code> and seed</td>
+</tr>
+<tr>
+<td><code>hy2=&lt;port&gt;,&lt;password&gt;,&lt;pin&gt;</code></td>
+<td><a href="../server/hysteria2/">Hysteria2</a>: its port, the canary's Hysteria2 password there (never the id, but one derived from it), and the certificate's pin under <a href="../server/hysteria2/#its-own-certificate"><code>hysteria2_cert=own</code></a>, else <code>none</code></td>
+</tr>
+<tr>
+<td><code>cdn=&lt;name&gt;,...</code>, <code>door=&lt;name&gt;[/&lt;path&gt;],...</code>, <code>cdnpath=&lt;path&gt;</code></td>
+<td>a relay's <a href="#a-relays-cdns">CDNs</a>; <code>cdn=</code> and <code>cdnpath=</code> a <a href="#a-servers-cdns">server's</a></td>
+</tr>
+</tbody>
+</table>
+<p>The line holds what devices' links carry, and the canary's id: it is as
+private as a device's link.</p>
+<h2 id="what-it-checks">What it checks<a class="headerlink" href="#what-it-checks" title="Permanent link">&para;</a></h2>
+<p>Each target on REALITY on its port, always, and on each transport its line
+names. Each check fetches <code>probe_url</code> through dotdash, in up to three tries.</p>
+<p>To measure rather than check, <code>measure</code> runs each transport of each target a
+number of times and prints the success rate, timeouts and latency as JSON,
+then downloads <code>download_url</code> three times through each and adds the median
+Mbit/s:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>measure<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+<p>The <code>probe</code> service checks every target all the time, in rounds: one every
+<code>check_interval</code> seconds (60), or as soon as the last one ends if it ran
+longer, four targets at a time, each one's transports in a random order with
+up to 3 seconds between them. <code>facts</code>, what a <a href="#with-the-manager">manager</a>
+reads, checks nothing itself. It gives the probe's latest reading of each
+target, by its key, within seconds, and <code>measured_at</code>, when that reading
+began. A target with no reading yet is <em>not read</em>: <code>measured_at</code> is null and
+nothing is found, and the manager counts it neither for nor against the
+target. The same goes for a reading older than five rounds and 10 minutes.
+The probe starts over whenever it restarts, which a change to a parameter it
+reads or to <code>targets</code> does, so for a round after such a change every target
+is not read.</p>
+<p>Getting through takes more than <code>probe_url</code>'s fetch. A network's DPI may
+freeze a connection to a hosting address abroad after its first 16-20 KB,
+leaving it open and silent, and a fetch that small never reaches the mark.
+So the probe also downloads <code>freeze_url</code> (64 KB) through each transport that
+got through. These freeze checks cost far more than a round, so they run
+every <code>freeze_interval</code> seconds (600), and in the probe's first round; what
+they found holds for the rounds between. A download that stops partway, with
+no byte for 8 seconds, cut, or not done in 40 seconds, twice running, counts
+the transport as not getting through, and <code>facts</code> gives the bytes it got
+under <code>stalled</code>. A download that gets no byte at all says nothing about a
+freeze (<code>freeze_url</code>'s own host may be down) and leaves the transport as
+<code>probe_url</code> found it.</p>
+<p>The same goes the other way, for a network that counts what a device sends:
+the freeze checks upload 64 KB to <code>freeze_up_url</code> through each transport. An
+upload that gets no answer for 8 seconds, twice running, counts the
+transport as not getting through, named under <code>stalled_up</code>; one that fails
+sooner (refused, an error page) says nothing about a freeze.</p>
+<p>Both freeze checks, like <code>measure</code>'s downloads, go through the transport they
+check, and an <code>https://</code> URL's certificate is checked.</p>
+<p>A network may also freeze a device that opens more than a few connections to
+one address within a fraction of a second, for a couple of minutes. REALITY
+with Vision opens one for every connection inside it, so a page's parallel
+requests set it off, while a check of one connection at a time never does.
+The freeze checks end with a burst through each target's REALITY, one target
+at a time, after every other check of the round: six connections at once,
+then one more. When REALITY got through alone but not after the burst, it
+counts as not getting through, with <code>burst: true</code>, until the next freeze
+checks. Being last, the burst freezes nothing the round still checks, but
+the target stays out of this canary's reach for a couple of minutes after:
+the probe leaves it, and any target at the same address, for 3 minutes, and
+<code>facts</code> keeps giving the reading from before. <code>burst_check=false</code> skips the
+burst.</p>
+<p>Set <code>control_url</code> to sites this canary's network reaches without dotdash,
+comma-separated, so the canary's own outage isn't read as its targets
+burnt. The probe fetches them each round, and <code>internet</code> is whether any of
+them answered:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">control_url</span><span class="o">=</span>https://www.example.net/,https://www.example.org/
+</code></pre></div>
+<p><code>facts</code> also times things. <code>latency_ms</code> gives each transport that gets
+through one round trip: the <code>probe_url</code> GET sent a second time on the
+connection the first one left open. That covers this network's leg, the
+target's and on to the site, with no handshake, which is what a device that
+keeps its connections open waits for. <code>first_ms</code> is the first fetch, on a new
+connection, with every handshake on the way. Expect roughly three round trips:
+the tunnel, the site's TLS, then the request. The one less the other is what
+setting a connection up costs. Both are to the millisecond. A transport whose
+connection did not stay open has no <code>latency_ms</code> that round. <code>direct_ms</code> is the
+fetch of the first <code>control_url</code> site that answered, without dotdash, on a new
+connection: this network's leg alone, to 10 ms. Set it beside <code>first_ms</code>, not
+<code>latency_ms</code>.</p>
+<p><code>hop_ms</code> is the distance from this network to the target's entry machine: the
+fastest of three plain TCP connects to the target's own address and port, made
+directly, with no proxy, once a round. One figure stands for all its
+transports. It is to the millisecond, and left out of a round in which no
+connect got through. Each connect is the handshake alone, closed with nothing
+sent: the machine's Xray logs it only at <code>log_level</code> <code>info</code> or <code>debug</code>, as it
+does any stranger's.</p>
+<p>When REALITY fails, <code>facts</code> says what stops it, from the canary's own network,
+as <code>blocked_by</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>blocked_by</code></th>
+<th>What the canary found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>freeze</code></td>
+<td>connections freeze partway (the freeze checks above)</td>
+</tr>
+<tr>
+<td><code>burst</code></td>
+<td>REALITY gets through alone, not after six connections at once (the burst check above)</td>
+</tr>
+<tr>
+<td><code>ip</code></td>
+<td>no TCP connection to the target's port at all: a block on its address</td>
+</tr>
+<tr>
+<td><code>sni</code></td>
+<td>a connection, and REALITY gets through with its hello split: a block on the name by SNI</td>
+</tr>
+<tr>
+<td><code>tls</code></td>
+<td>a connection, but REALITY fails even split: a block on the TLS, or on REALITY itself</td>
+</tr>
+</tbody>
+</table>
+<p>The manager names it in its verdicts. With <code>ipv6_url</code> set to an address
+reachable over IPv6 alone, each round also fetches it through each
+transport, and <code>facts</code> gives the result as <code>ipv6</code>: whether the server
+carries devices' IPv6 that way.</p>
+<p>Each round also asks a DNS server (<code>udp_target</code>, <code>1.1.1.1:53</code>) over UDP
+through each transport, and <code>facts</code> gives the result as <code>udp</code>: whether the
+server carries devices' UDP (<code>upstream_udp</code>), which decides what WebRTC
+shows behind a TUN (<a href="../server/leaks/#webrtc">WebRTC</a>).</p>
+<p>Each round also tries REALITY with its ClientHello split into small TLS
+records, sent apart, and <code>facts</code> gives the result as <code>reality_split</code>.
+REALITY failing while the split one gets through is a box blocking the
+target's name by SNI, reassembling TCP but not TLS records, and the manager
+then <a href="../manager/#a-name-blocked-by-sni">hands devices the split</a>.</p>
+<h3 id="what-the-checks-cost">What the checks cost<a class="headerlink" href="#what-the-checks-cost" title="Permanent link">&para;</a></h3>
+<p>The probe's traffic goes over this canary's line, and on a metered one it
+adds up. These are estimates, as handshakes and certificates vary. A round
+costs about 12 KB for each <code>probe_url</code> fetch and 5 KB for each UDP question:
+about 40 KB for a target on REALITY and one more transport, with its split
+hello, and <code>ipv6_url</code> another fetch per transport. The freeze checks cost
+about 150 KB per transport, and the burst about 80 KB. A CDN's checks, its
+freeze checks included, cost about 170 KB, which the CDN bills as well, so
+they run on their own cadence, <code>cdn_interval</code> (3600 seconds), and what they
+found holds in between.</p>
+<p>At the defaults that target costs about 4.5 MB an hour, some 3 GB a month,
+and a block reaches the manager, which waits for a few readings in a row,
+within about 5 minutes; each CDN in front of a target adds about 170 KB an hour.
+On a metered line, <code>check_interval=300</code> and <code>freeze_interval=3600</code> bring it
+to about 1 MB an hour, and a block takes five times as long:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">check_interval</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">freeze_interval</span><span class="o">=</span><span class="m">3600</span>
+</code></pre></div>
+<h3 id="a-relays-cdns">A relay's CDNs<a class="headerlink" href="#a-relays-cdns" title="Permanent link">&para;</a></h3>
+<p>A relay's line checks each CDN in front of it: its
+<a href="../server/cdn/#in-front-of-a-relay"><code>cdn_hosts</code></a> as <code>cdn=</code> and the names
+of a <a href="../server/cdn/#a-cdn-that-fetches-in-plain-http">CDN at its door</a> as
+<code>door=</code>, on its CDN path, <code>cdnpath=</code>, as its <code>relay-entry</code> prints them. Each
+goes out through the CDN as a device's CDN link does, with the same settings,
+and gets the checks a transport gets, freeze downloads included, every
+<code>cdn_interval</code> seconds (3600), as <a href="#what-the-checks-cost">their cost</a> is the
+CDN's bill too. <code>facts</code>
+gives each under the target's <code>cdn</code>, by name, and under <code>cdn_why</code> why one
+failed: <code>unreachable</code> (no fetch got through), <code>stalled</code> (a download stopped
+partway) or <code>stalled_up</code> (an upload did). The manager judges a
+<a href="../server/cdn/#the-cdns-origin-only">CDN-only relay</a> by these alone, and
+turns a CDN off only after several failed readings in a row, as it does a
+path. A CDN
+that the manager's roster gives a <code>cdn_extra</code> is not checked: the canary
+doesn't carry those settings.</p>
+<p>A canary seized on the censored network gives away what a seized phone
+behind the same relay does: the CDN names and the CDN path, beside the
+relay's address and keys it already holds.</p>
+<h3 id="a-servers-cdns">A server's CDNs<a class="headerlink" href="#a-servers-cdns" title="Permanent link">&para;</a></h3>
+<p>A server's line checks the <a href="../server/cdn/#a-local-cdn-for-restricted-networks">CDNs in front of it</a>
+the same way: its <code>cdn_hosts</code> as <code>cdn=</code>, on its own CDN path, <code>cdnpath=</code>,
+which its facts carry as <code>cdn_path</code> from release 0.28.0. The
+<a href="#with-the-manager">manager</a> adds both to the line of a server whose facts
+carry it. By hand, add them to the line its <code>canary-config</code> prints, the path
+from <code>sudo morzer task run facts --output</code> on that server. Each server has a
+path of its own, so only the line for the server you ask carries them.</p>
+<h2 id="with-the-manager">With the manager<a class="headerlink" href="#with-the-manager" title="Permanent link">&para;</a></h2>
+<p>A canary that follows the <a href="../manager/">manager</a> gets its <code>targets</code> from
+it: a line for each server it watches, in its group, and for each relay in
+every group it serves that has a server, by an id of the canary's own in
+each. Each target knows that id only from a document of its own, so the
+manager makes the canary's install ticket once every target has applied one
+naming it: Publish after adding the canary, and let them sync (or
+<code>sudo morzer sync now</code> on them). Until then the ticket says which one it
+waits for. Before every fleet publish its <code>facts</code> give the manager the probe's
+latest reading of each target, whether its transports get through, and the
+manager leaves a relay its canaries can't get through out of devices' links.
+A reading counts once, by its <code>measured_at</code>, however often it is published. A canary that speaks for
+device pools, the ones on its network, judges for them too: a relay only it
+and the other canaries of those pools can't get through leaves those pools'
+devices alone (<a href="../manager/#burnt-for-a-pool">per pool</a>).</p>
+<p>A canary set up before targets checked one server or relay, by <code>dotdash_*</code>
+settings and profiles that are gone. Update the manager first. Then, on each
+canary, set <code>targets</code> before updating it by hand, from <code>canary-config</code> or
+<code>relay-entry</code>, or the line the manager would give it, since its health check
+fails with none; its <code>dotdash_*</code> settings go with the update. Going back is a
+restore of its pre-update backup, not <code>morzer rollback</code>.</p>
+<h2 id="on-a-small-machine">On a small machine<a class="headerlink" href="#on-a-small-machine" title="Permanent link">&para;</a></h2>
+<p>A VM with 512 MB of memory runs a canary with swap: a 1 GiB swap file, or
+zram. Without swap, 1 GiB is the realistic minimum: Docker, morzer and the
+canary leave 512 MB too little room once <code>doctor</code> or an update runs the
+health check.</p>
+<h2 id="on-a-mobile-line">On a mobile line<a class="headerlink" href="#on-a-mobile-line" title="Permanent link">&para;</a></h2>
+<p>Mobile networks can be restricted where wired lines are not, so a canary on
+a wired line can't see what phones see. Run one on a small machine with a USB
+mobile modem on the network you care about, with mobile data as its only way
+out, and give it the relays phones use. One for each network and region that
+matters. A canary that fails there while the relay's <code>servers</code> task shows
+the canary's group <code>live</code> means the relay's address no longer gets through
+for devices. With the manager, tick the pools of the devices on that network
+in the canary's settings, so a relay it loses leaves those devices alone.</p>
+<h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>probe_url</code></td>
+<td><code>https://www.gstatic.com/generate_204</code></td>
+<td>what each check fetches through dotdash; any 2xx is healthy</td>
+</tr>
+<tr>
+<td><code>check_interval</code></td>
+<td><code>60</code></td>
+<td>seconds from the start of one round of the probe's checks to the next (<a href="#what-the-checks-cost">what they cost</a>)</td>
+</tr>
+<tr>
+<td><code>freeze_interval</code></td>
+<td><code>600</code></td>
+<td>seconds between a target's freeze checks and burst; what they found holds meanwhile</td>
+</tr>
+<tr>
+<td><code>cdn_interval</code></td>
+<td><code>3600</code></td>
+<td>seconds between the checks of each CDN in front of a relay, freeze checks included; what they found holds meanwhile</td>
+</tr>
+<tr>
+<td><code>download_url</code></td>
+<td><code>https://speed.cloudflare.com/__down?bytes=1000000</code></td>
+<td>what <code>measure</code> downloads for its Mbit/s, <code>http://</code> or <code>https://</code>; <code>none</code> skips the downloads</td>
+</tr>
+<tr>
+<td><code>control_url</code></td>
+<td><code>none</code></td>
+<td>sites this canary's network reaches without dotdash, comma-separated, which the probe fetches directly each round; <code>none</code> for no such check</td>
+</tr>
+<tr>
+<td><code>freeze_url</code></td>
+<td><code>https://speed.cloudflare.com/__down?bytes=65536</code></td>
+<td>what the freeze checks download through each transport after <code>probe_url</code>, past the 16-20 KB a freeze lets through, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
+</tr>
+<tr>
+<td><code>burst_check</code></td>
+<td><code>true</code></td>
+<td>whether the freeze checks end with a burst through each target's REALITY, for a network that freezes a device opening several connections at once; <code>false</code> skips it</td>
+</tr>
+<tr>
+<td><code>freeze_up_url</code></td>
+<td><code>https://speed.cloudflare.com/__up</code></td>
+<td>where the freeze checks upload 64 KB through each transport, for a freeze counted on what the device sends, <code>http://</code> or <code>https://</code>; <code>none</code> skips it</td>
+</tr>
+<tr>
+<td><code>udp_target</code></td>
+<td><code>1.1.1.1:53</code></td>
+<td>a DNS server, <code>host:port</code>, that the probe asks over UDP through each transport, for <code>udp</code></td>
+</tr>
+<tr>
+<td><code>ipv6_url</code></td>
+<td><code>none</code></td>
+<td>an address reachable over IPv6 alone (an AAAA record only, <code>http://</code> or <code>https://</code>), which the probe fetches through each transport, for <code>ipv6</code>; <code>none</code> for no such check</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>targets</code></td>
+<td>a <a href="#several-targets-and-relays"><code>canary/1</code> line</a> per target, as a server's <code>canary-config</code> or a relay's <code>relay-entry</code> prints it, or the manager sends it</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>measure --output -- [count] [url] [timeout]</code></td>
+<td>each transport of each target <code>count</code> times (20 by default), as JSON</td>
+</tr>
+<tr>
+<td><code>facts --output</code></td>
+<td>the probe's latest reading per target and when it began: what it was given, whether each transport and each CDN in front of a relay gets through (<code>freeze_url</code> included), the bytes a stopped download got; and whether <code>control_url</code> answers, as JSON; what the manager reads</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../client/reference/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Client reference">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Client reference
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../manager/" class="md-footer__link md-footer__link--next" aria-label="Next: Manager">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Manager
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 2026 Lev Litvinov and contributors
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["search.highlight","navigation.footer","navigation.instant","navigation.instant.progress","navigation.tabs","navigation.sections","navigation.indexes","navigation.path","navigation.top","toc.follow","content.code.copy","content.code.select"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>
