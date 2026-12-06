@@ -40,6 +40,7 @@ const form = (n: NetworkView): Form => ({
     server_release: n.server_release,
     relay_release: n.relay_release,
     canary_release: n.canary_release,
+    app_release: n.app_release,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -355,7 +356,9 @@ function OwnNumber({
     )
 }
 
-const releaseKey = (kind: Kind) => `${kind}_release` as const
+const releaseKey = (kind: Kind | 'app') => `${kind}_release` as const
+// The cover apps' hour, after the canaries' (core.join.SCHEDULES): dotdash-utils' releases, not dotdash's.
+const HOURS = {...SCHEDULE, app: '06:30'}
 
 /** Settings › Updates: what is out, what runs where, what happens if you do nothing, and who goes their own way. */
 export function UpdatesSettings() {
@@ -364,6 +367,8 @@ export function UpdatesSettings() {
     const machines = useSuspenseQuery(machinesQuery).data
     const own = machines.filter((m) => ownRelease(m) !== null)
     const kinds = KINDS.filter((k) => machines.some((m) => m.kind === k))
+    // The cover apps' line, once the manager follows one.
+    const lines = [...KINDS, ...(machines.some((m) => m.kind === 'app') ? (['app'] as const) : [])]
     const [updating, setUpdating] = useState(false)
     return (
         <SettingsSection
@@ -438,7 +443,7 @@ export function UpdatesSettings() {
                                 onCheckedChange={(hold_updates) => set({hold_updates})}
                             />
                         </FormField>
-                        {KINDS.map((kind) => {
+                        {lines.map((kind) => {
                             const key = releaseKey(kind)
                             const value = f[key] ?? null
                             const pinned = value && value !== 'hold' ? value : null
@@ -446,10 +451,10 @@ export function UpdatesSettings() {
                             const line = pinned
                                 ? t.pinned(pinned)
                                 : f.hold_updates
-                                  ? t.heldWould(SCHEDULE[kind])
+                                  ? t.heldWould(HOURS[kind])
                                   : value === 'hold'
                                     ? t.stayLine
-                                    : t.nightlyAt(SCHEDULE[kind])
+                                    : t.nightlyAt(HOURS[kind])
                             return (
                                 <FormField
                                     key={kind}

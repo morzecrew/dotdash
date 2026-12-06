@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from .. import Refused
 from ..app import draft, tickets, views
 from ..app.aggregate import Aggregate
+from ..core.roster import COVER_APPS, App, app_name
 from .auth import client, origin_of, require_recent_auth
 from .network import edit, machine_views, network_of
 
@@ -60,6 +61,9 @@ async def add_machine(body: NewMachine, request: Request) -> views.MachineView:
     """A machine to install with its ticket, to the draft."""
     s = body.settings.model_dump()
     kind = s.pop("kind")
+    if kind == "app":
+        raise exc.validation("A cover app comes in by Take over, from its server's or relay's page",
+                             code="manager.invalid")
     await edit(request, lambda n: draft.add_machine(n, body.name, kind, s, body.credentials))
     return machine(request, body.name)
 
@@ -120,10 +124,13 @@ class TicketRequest(BaseModel):
     draft, installed, or joined where it is installed already: a server's
     domain and upstreams, a relay's domain, acme-dns's zone (domain),
     address and nameserver. release: a joined machine stops
-    following the manager. update: a joined machine installs version, the
-    release its channel staged, for one its update timer doesn't install by
-    itself."""
+    following the manager, a server or relay with its cover apps. update: a
+    joined machine installs version, the release its channel staged, for
+    one its update timer doesn't install by itself. product, with
+    takeover: the cover app of that product on the server or relay named,
+    which joins as a machine of its own (roster.App)."""
     action: Literal["takeover", "install", "release", "update"]
+    product: Literal[COVER_APPS] | None = None
     kind: Literal["server", "relay", "canary", "utility"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
     watches: Annotated[str, Field(max_length=32)] | None = None
@@ -150,6 +157,8 @@ class TicketView(BaseModel):
     url: str
     # Its name for GET and DELETE /api/tickets/{ref}: no credential.
     ref: str
+    # The machine it is for: a cover app's, made on its host, is the app's.
+    machine: str
     # When its script can no longer be fetched, as Unix time. It works once.
     expires_at: int
     warnings: list[str]
@@ -165,7 +174,16 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", name):
         raise exc.validation(f"{name!r} is not 1 to 32 lowercase letters, digits and dashes", code="manager.invalid")
     m = net.draft.roster.find(name)
-    if body.action == "takeover":
+    host = None
+    if body.product:
+        # A cover app's ticket: run on its host, under its own name.
+        if body.action != "takeover" or m is None or m.kind not in ("server", "relay"):
+            raise exc.validation("A cover app is taken over on a server or relay in the draft", code="manager.invalid")
+        host, name = m, app_name(m.name, body.product)
+        if (m := net.draft.roster.find(name)) is not None and not isinstance(m, App):
+            raise exc.conflict(f"{name} is a {m.kind} in the draft", code="manager.taken")
+        kind = "app"
+    elif body.action == "takeover":
         kind = body.kind or (m and m.kind)
         if kind is None:
             raise exc.validation(f"Give {name}'s kind: server, relay, canary or utility", code="manager.invalid")
@@ -181,22 +199,29 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
         raise exc.validation(f"Give the release to update {name} to", code="manager.invalid")
     else:
         kind = m.kind
+    if isinstance(m, App):
+        host = net.draft.roster.find(m.host)
     fields = body.model_dump(exclude={"action", "kind"})
-    fields["credentials"] = body.credentials or (m and m.credentials)
+    # A cover app's is its host's (roster.App), never its own.
+    fields["host"], fields["product"] = host and host.name, host and (body.product or m.product)
+    fields["credentials"] = host.credentials if host else body.credentials or (m and m.credentials)
     fields["watches"] = body.watches or getattr(m, "watches", None)
     try:
         script = tickets.script(net, name, kind, body.action, fields)
     except Refused as e:
         raise exc.conflict(str(e), code="manager.cannot_join") from None
     warnings = [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
-        f"{name} has no credential of its own: the manager's goes into its script, and reaches every machine's "
+        f"{host.name if host else name} has no credential of its own: the manager's goes into its script, and reaches "
+        "every machine's "
         "objects in the bucket"]
     token, ttl = request.app.state.tickets.issue(name, body.action, kind, script,
-                                                 {k: fields[k] for k in ("group", "watches", "credentials", "version")})
+                                                 {k: fields[k] for k in ("group", "watches", "credentials", "version",
+                                                                         "host", "product")})
     url = f"{origin_of(request)}/api/t/{token}"
-    return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
+    return TicketView(command=f"curl -fsS {url}/script | ssh root@{host.name if host else name} sh | "
                               f"curl -sS --fail-with-body --data-binary @- {url}",
-                      url=url, ref=tickets.ref(token), expires_at=int(time.time() + ttl), warnings=warnings)
+                      url=url, ref=tickets.ref(token), machine=name, expires_at=int(time.time() + ttl),
+                      warnings=warnings)
 
 
 class TicketState(BaseModel):

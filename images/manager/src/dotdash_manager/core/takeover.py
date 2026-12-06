@@ -37,7 +37,7 @@ from .. import Refused
 from .cdns import made_id
 from .keys import SHARED_KEYS, public_key, xray_id
 from .render import flags_line
-from .roster import CDN_HOST, PRODUCTS, check_edge, device
+from .roster import CDN_HOST, COVER_APPS, PRODUCTS, check_edge, device
 
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
@@ -51,6 +51,8 @@ MANAGED = {
                "http_origin_from", "http_origin_host", "cdn_only"), ("servers", "via", "acme_dns")),
     "canary": ((), ("targets",)),
     "utility": ((), ("register_token",)),
+    # dotdash-utils' cover apps manage nothing yet: a takeover reads nothing.
+    **{a: ((), ()) for a in COVER_APPS},
 }
 # Read with them (a relay before 0.28 manages no name, but has one) and kept
 # out of the report: a relay's own name, which its relay/1 line and its id on

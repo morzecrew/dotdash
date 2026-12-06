@@ -1762,6 +1762,23 @@ export interface components {
             sent: components["schemas"]["Outcome"] | null;
             failed: components["schemas"]["Outcome"] | null;
         };
+        /** AppSettings */
+        AppSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "app";
+            /**
+             * Product
+             * @enum {string}
+             */
+            product: "vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify";
+            /** Host */
+            host: string;
+            /** Release */
+            release?: string | null;
+        };
         /** Assertion */
         Assertion: {
             /** Ceremony */
@@ -2785,7 +2802,7 @@ export interface components {
         /** MachineEdit */
         MachineEdit: {
             /** Settings */
-            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"]) | null;
+            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"]) | null;
             /** Credentials */
             credentials?: string | null;
             /** Slow */
@@ -2812,7 +2829,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -2938,6 +2955,8 @@ export interface components {
             site?: components["schemas"]["SiteView"] | null;
             /** Product */
             product?: string | null;
+            /** Host */
+            host?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
         };
         /** Mirror */
@@ -3002,6 +3021,8 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** App Release */
+            app_release?: string | null;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -3051,6 +3072,8 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** App Release */
+            app_release?: string | null;
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -3161,7 +3184,7 @@ export interface components {
             /** Name */
             name: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Credentials */
             credentials?: string | null;
         };
@@ -3609,7 +3632,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -3735,6 +3758,8 @@ export interface components {
             site?: components["schemas"]["SiteView"] | null;
             /** Product */
             product?: string | null;
+            /** Host */
+            host?: string | null;
             acme_dns?: components["schemas"]["AcmeDnsView"] | null;
             undo: components["schemas"]["MachineRename"];
         };
@@ -4003,9 +4028,11 @@ export interface components {
          *     draft, installed, or joined where it is installed already: a server's
          *     domain and upstreams, a relay's domain, acme-dns's zone (domain),
          *     address and nameserver. release: a joined machine stops
-         *     following the manager. update: a joined machine installs version, the
-         *     release its channel staged, for one its update timer doesn't install by
-         *     itself.
+         *     following the manager, a server or relay with its cover apps. update: a
+         *     joined machine installs version, the release its channel staged, for
+         *     one its update timer doesn't install by itself. product, with
+         *     takeover: the cover app of that product on the server or relay named,
+         *     which joins as a machine of its own (roster.App).
          */
         TicketRequest: {
             /**
@@ -4013,6 +4040,8 @@ export interface components {
              * @enum {string}
              */
             action: "takeover" | "install" | "release" | "update";
+            /** Product */
+            product?: ("vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify") | null;
             /** Kind */
             kind?: ("server" | "relay" | "canary" | "utility") | null;
             /** Group */
@@ -4050,6 +4079,8 @@ export interface components {
             url: string;
             /** Ref */
             ref: string;
+            /** Machine */
+            machine: string;
             /** Expires At */
             expires_at: number;
             /** Warnings */

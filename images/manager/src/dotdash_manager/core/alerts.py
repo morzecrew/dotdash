@@ -12,7 +12,7 @@ but PATHS "a path". Pure."""
 from . import status
 from .cdns import held
 from .health import BURN_AFTER, CERT_DAYS, readings
-from .roster import Network
+from .roster import App, Network
 
 # An item alerted is alerted again no sooner than this: what changes
 # meanwhile waits, and one that flaps back to what was sent is never sent.
@@ -135,9 +135,16 @@ def said(aspect: str, was: str | None, now: str | None, cdns: dict[str, str] | N
 
 
 def lines(net: Network, changes: list[tuple]) -> list[str]:
-    """One line per change, "<kind> <machine>: <word>", LINES at most."""
+    """One line per change, "<kind> <machine>: <word>", LINES at most; a
+    cover app's as "cover app <product> on <host>", whose site a down app
+    answers with 502, itself a sign."""
     out, named = [], {h: c.name for h, (_, c) in held(net).items() if c.name}
     for key, was, now in changes:
         name, aspect = key.split(" ", 1)
-        out.append(f"{net.find(name).kind} {name}: {said(aspect, was, now, named)}")
+        m, word = net.find(name), said(aspect, was, now, named)
+        if isinstance(m, App):
+            out.append(f"cover app {m.product} on {m.host}: {word}" +
+                       (": its site answers visitors with 502" if aspect == "row" and now else ""))
+        else:
+            out.append(f"{m.kind} {name}: {word}")
     return out[:LINES] + [f"and {len(out) - LINES} more: see the manager"] * (len(out) > LINES)

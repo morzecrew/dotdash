@@ -111,8 +111,35 @@ Machines page has a **Cover** column for them, and a machine's page has a
 - **Bundled page**, in amber: the same page as every dotdash site with no
   app.
 
-The manager reads what the site serves. It doesn't follow an app installed by
-hand.
+### Follow a cover app
+
+A dotdash-utils cover app you installed by hand can follow the manager, as its
+host does:
+
+1. Open the server's or relay's page. Its **Cover** card names the app as
+   **not followed**.
+2. Select **Take over** and the app's name, and run the command it gives on the
+   machine.
+3. Publish. The app's first document names its release alone: nothing else
+   changes on it.
+
+The app then sits on its host's **Cover** card with its health and release.
+Select it to open its page, with its document, its release and its actions.
+It stays out of the Machines list.
+
+- **Updates:** the app takes dotdash-utils' releases on its own channel, at
+  06:30 UTC, after the canaries. **Cover apps** under Settings, **Updates**,
+  sets nightly or stay for all of them, and **Edit** on its page sets its own.
+  A release that needs you waits, staged, for **Update to** on its page.
+- **Its folder and credential:** it uses its host's, under the host's folder
+  on the bucket.
+- **Alerts:** a down app alerts as `cover app vaultwarden on r1: services
+  down: its site answers visitors with 502`.
+- **Released or removed with its host:** releasing the host releases its
+  apps in the same command. Removing the host removes them from the draft.
+
+The manager doesn't install a cover app yet: install it by hand first, as
+above.
 
 ## Troubleshooting
 

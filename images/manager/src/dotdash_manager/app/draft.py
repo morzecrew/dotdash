@@ -347,6 +347,8 @@ def remove_machine(net: Aggregate, name: str) -> bool:
     def edit(r: Roster) -> None:
         kind, m = _found(r, name)
         r[kind].remove(m)
+        # Its cover apps go with it: theirs is its site.
+        r["app"] = [a for a in r["app"] if a["host"] != name]
 
     return change(net, edit)
 
@@ -387,7 +389,7 @@ def keep(net: Aggregate, releases: dict[str, str]) -> bool:
 
     def kept(c: Copy, names: set[str]) -> Copy:
         r = c.roster.model_dump()
-        for k in ("server", "relay", "canary", "utility"):
+        for k in ("server", "relay", "canary", "utility", "app"):
             for m in r[k]:
                 m["release"] = releases[m["name"]] if m["name"] in names else m["release"]
         return Copy(roster=Network.model_validate(r), keys=c.keys, ids=c.ids, passwords=c.passwords,
@@ -399,12 +401,13 @@ def keep(net: Aggregate, releases: dict[str, str]) -> bool:
 
 
 def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str, str], group: str | None,
-              watches: str | list[str] | None, credentials: str | None) -> list[str]:
+              watches: str | list[str] | None, credentials: str | None, app: tuple[str, str] | None = None) -> list[str]:
     """A machine set up by hand into the draft, as its takeover read it
     (core.takeover), joined: a server's group, keys and devices, a relay's
-    fields, a canary's id. One in the draft already keeps its place, its
-    provider and credential, and a relay its pins; taken over again, it is
-    read again. Returns what to say."""
+    fields, a canary's id; a cover app (app: its host and product), in its
+    host's folder. One in the draft already keeps its place, its provider
+    and credential, and a relay its pins; taken over again, it is read
+    again. Returns what to say."""
     keys_, ids, said = copy.deepcopy(net.draft.keys), dict(net.draft.ids), []
     live = {g.name: net.live.keys[g.name] for g in net.live.roster.group}
 
@@ -418,6 +421,10 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             entry, more = takeover.relay(r, name, got)
         elif kind == "canary":
             entry, more = takeover.canary(r, ids, name, got, watches)
+        elif kind == "app":
+            # In its host's folder, with its host's credential (roster.App).
+            _, host = _found(r, app[0])
+            entry, more = {"name": name, "host": app[0], "product": app[1], "folder": host["folder"] or app[0]}, []
         else:
             # Its token is the manager's own, which its first document brings.
             entry, more = {"name": name}, []
@@ -493,6 +500,8 @@ def _renamed(c: Copy, old: str, new: str, links: bool | str | None = False) -> C
         m["link_name"] = new if links is True else links
     for x in r["canary"]:
         x["watches"] = [new if w == old else w for w in x["watches"]]
+    for x in r["app"]:
+        x["host"] = new if x["host"] == old else x["host"]
     for x in r["relay"]:
         x["via"] = [new if v == old else v for v in x["via"]]
     for x in r["cdns"].values():

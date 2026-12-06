@@ -11,7 +11,7 @@ const f = en.forms
 type Server = Schemas['ServerSettings']
 type Relay = Schemas['RelaySettings']
 type Canary = Schemas['CanarySettings']
-type Utility = Schemas['UtilitySettings']
+type Utility = Schemas['UtilitySettings'] | Schemas['AppSettings']
 export type Kind = 'server' | 'relay' | 'canary' | 'utility'
 
 /** A new machine's settings: its kind's defaults, as the service has them; a canary watching what is given. */
@@ -118,7 +118,7 @@ export function MachineForm({value, ...props}: Props) {
                 {...props}
             />
         )
-    if (value.kind === 'utility')
+    if (value.kind === 'utility' || value.kind === 'app')
         return (
             <UtilityFields
                 value={value}

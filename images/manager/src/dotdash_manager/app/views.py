@@ -22,7 +22,9 @@ from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
 from ..core.roster import (
+    COVER_APPS,
     IMAGES,
+    App,
     Canary,
     Client,
     Machine,
@@ -31,6 +33,7 @@ from ..core.roster import (
     Release,
     Server,
     Utility,
+    line,
 )
 from ..core.status import epoch
 from . import acme, rollout
@@ -52,7 +55,7 @@ def _settings(cls: type[Machine]) -> type[BaseModel]:
                         kind=(Literal[cls.kind], ...), **fields)
 
 
-SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client, Utility)}
+SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client, Utility, App)}
 MachineSettings = Annotated[Union[tuple(SETTINGS.values())], Field(discriminator="kind")]  # noqa: UP007
 
 
@@ -160,10 +163,9 @@ class UpdateTicket(BaseModel):
     ref: str
 
 
-# The cover apps dotdash-utils publishes, by the alias each answers its host's
-# site at: http://<app>:<port> on the site's edge network.
+# A dotdash-utils cover app answers its host's site by its product's alias,
+# http://<app>:<port> on the site's edge network (COVER_APPS).
 # ponytail: by alias until the apps publish their own url in facts (dotdash-utils' next minor).
-COVER_APPS = ("vaultwarden", "uptime-kuma", "beszel", "registry", "gotify")
 
 
 class SiteView(BaseModel):
@@ -304,8 +306,11 @@ class MachineView(BaseModel):
     warnings: list[str] = []
     # A server's or relay's: what its site serves.
     site: SiteView | None = None
-    # A utility's: the bundle it runs, by its image's name (acme-dns).
+    # A utility's or a cover app's: the bundle it runs, by its image's name
+    # (acme-dns, vaultwarden).
     product: str | None = None
+    # A cover app's: the server or relay whose site it is the face of.
+    host: str | None = None
     # A utility's: acme-dns, as its facts say and the manager found it.
     acme_dns: AcmeDnsView | None = None
 
@@ -374,7 +379,7 @@ def groups_of(net: Network, m: Machine) -> list[str]:
         return [net.group_of(m.device)]
     if isinstance(m, Canary):
         return list(dict.fromkeys(g for _, g in net.targets_of(m)))
-    if isinstance(m, Utility):
+    if isinstance(m, (Utility, App)):
         return []
     return [net.group_of(m)]
 
@@ -416,12 +421,14 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         row = row or {}
         op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
-            name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
+            name=m.name, kind=m.kind, settings=settings(m),
+            own_credentials=(getattr(roster.find(m.host), "credentials", None) if isinstance(m, App) else m.credentials)
+            is not None,
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
             link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
             seen=row.get("age"),
-            staged_rollback_safe=(r := known.get((m.kind, row.get("staged")))) and r.rollback_safe,
+            staged_rollback_safe=(r := known.get((line(m), row.get("staged")))) and r.rollback_safe,
             update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]), updating=updating,
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),
@@ -447,7 +454,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m),
             site=site(f) if isinstance(m, (Server, Relay)) and kept else None,
-            product=IMAGES[m.kind].rsplit("/", 1)[-1] if isinstance(m, Utility) else None,
+            product=IMAGES[line(m)].rsplit("/", 1)[-1] if isinstance(m, (Utility, App)) else None,
+            host=m.host if isinstance(m, App) else None,
             acme_dns=acme_dns(f, o.probes.get(m.name)) if isinstance(m, Utility) and kept else None))
     return out
 
@@ -714,6 +722,7 @@ class Shared(BaseModel):
     server_release: Release | None = None
     relay_release: Release | None = None
     canary_release: Release | None = None
+    app_release: Release | None = None
 
 
 class NetworkEdit(Shared):
@@ -758,10 +767,13 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
     rows = net.observed.rows
     offered = {k: _offered([(rows.get(m.name) or {}) for m in getattr(r, k)], channels.get(k))
                for k in ("server", "relay", "canary")}
+    # dotdash-utils releases every cover app at once, under one version.
+    offered["app"] = latest_patches([v for a in COVER_APPS for v in _offered([], channels.get(a))] +
+                                    [v for m in r.app for v in _offered([rows.get(m.name) or {}], None)], minors=None)
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
-                       canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       canary_release=r.canary_release, app_release=r.app_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)

@@ -29,7 +29,7 @@ import {notifyError} from '@/features/auth/StepUp'
 import {cdnsQuery} from '@/features/cdns/api'
 import {cdnLabel} from '@/features/cdns/model'
 import {checksQuery, toLookAt} from '@/features/checks/api'
-import {machinesQuery} from '@/features/machines/api'
+import {machinesQuery, shownName} from '@/features/machines/api'
 import {lock, Locking} from '@/features/vault/api'
 import {LockedScreen} from '@/features/vault/LockedScreen'
 import {ago} from '@/shared/format'
@@ -291,10 +291,17 @@ function Crumbs() {
     const [first, second] = pathname.split('/').filter(Boolean)
     const section = [...NETWORK, ...DRAFT, SETTINGS].find((it) => it.to === `/${first}`)
     const cdn = useQuery({...cdnsQuery, enabled: first === 'cdns' && !!second}).data?.find((c) => c.id === second)
+    // A cover app by its product on its host (shownName): its roster name is never shown.
+    const named = second && decodeURIComponent(second)
+    const machine = useQuery({...machinesQuery, enabled: first === 'machines' && !!second}).data?.find(
+        (m) => m.name === named,
+    )
     const sub =
         second &&
         (first === 'machines'
-            ? decodeURIComponent(second)
+            ? machine
+                ? shownName(machine)
+                : named
             : first === 'cdns'
               ? cdn && cdnLabel(cdn)
               : SUBSECTIONS[second])

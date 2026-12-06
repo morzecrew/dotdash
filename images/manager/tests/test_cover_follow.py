@@ -1,0 +1,120 @@
+"""A dotdash-utils cover app the manager follows (roster.App): taken over on
+its host by a ticket, under its host's folder and credential, its document
+its release alone, released and removed with its host, and alerting by its
+host's site."""
+
+import pytest
+from test_api import started
+from test_tickets import curl, ready, urls
+
+from dotdash_manager import Refused
+from dotdash_manager.app import apply, draft
+from dotdash_manager.app.aggregate import Aggregate, Copy, Observed
+from dotdash_manager.core import alerts, join, takeover
+from dotdash_manager.core.render import render
+from dotdash_manager.core.roster import app_name, loads
+
+ROSTER = """
+[[group]]
+name = "a"
+
+[[server]]
+name = "a1"
+
+[[relay]]
+name = "r1"
+folder = "r0"
+
+[[app]]
+name = "r1-vaultwarden"
+product = "vaultwarden"
+host = "r1"
+folder = "r0"
+id = "inst_V"
+key = "RWv"
+"""
+
+
+def test_a_cover_app_is_its_hosts_in_its_folder_and_two_at_most():
+    net = loads(ROSTER)
+    assert net.find("r1-vaultwarden").host == "r1"
+    with pytest.raises(Refused, match="no server or relay here"):
+        loads(ROSTER.replace('host = "r1"', 'host = "r9"'))
+    with pytest.raises(Refused, match="not in r1's folder"):
+        loads(ROSTER.replace('folder = "r0"\nid', 'folder = "r1"\nid'))
+    more = '\n[[app]]\nname = "r1-{p}"\nproduct = "{p}"\nhost = "r1"\nfolder = "r0"\n'
+    loads(ROSTER + more.format(p="beszel"))
+    with pytest.raises(Refused, match="three cover apps"):
+        loads(ROSTER + more.format(p="beszel") + more.format(p="gotify"))
+    with pytest.raises(Refused, match="vaultwarden twice"):
+        loads(ROSTER + more.format(p="vaultwarden").replace("r1-vaultwarden", "r1-vw"))
+    assert app_name("r1", "uptime-kuma") == "r1-uptime-kuma" and len(app_name("h" * 32, "uptime-kuma")) == 32
+
+
+def test_its_document_names_its_release_alone_by_the_cover_apps_line():
+    c = Copy(roster=loads('app_release = "0.5.0"\n' + ROSTER))
+    assert render(c.roster, c.state(), {})[0]["r1-vaultwarden"] == {}
+    o = Observed(rows={"r1-vaultwarden": {"morzer": "0.21.0"}})
+    assert apply.documents(c, {}, o)[0]["r1-vaultwarden"] == {"release": {"version": "0.5.0"}}
+
+
+def test_removed_renamed_or_released_its_host_takes_it_along():
+    net = Aggregate()
+    net.live = net.draft = Copy(roster=loads(ROSTER))
+    draft.rename(net, "r1", "r2")
+    assert net.draft.roster.find("r1-vaultwarden").host == "r2", "its host's new name; the folder stays"
+    draft.remove_machine(net, "r2")
+    assert net.draft.roster.app == []
+
+    script = join.release("r1", "relay", [("r1-vaultwarden", "vaultwarden")])
+    assert "morzer --product dotdash-relay config set sync.enabled=false" in script
+    assert "morzer --product vaultwarden config set sync.enabled=false" in script
+    assert script.count("dotdash-released") == 2
+
+
+def test_down_it_alerts_as_its_hosts_site_answering_502():
+    net = loads(ROSTER)
+    assert alerts.lines(net, [("r1-vaultwarden row", None, "down"), ("r1-vaultwarden row", "down", None)]) == [
+        "cover app vaultwarden on r1: services down: its site answers visitors with 502",
+        "cover app vaultwarden on r1: up again"]
+
+
+def test_taken_over_on_its_host_it_joins_with_the_hosts_folder_and_credential(tmp_path):
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"},
+                                      "credentials": "kind: s3\nsecret: own-a1\n"})
+        r = c.post("/api/machines", json={"name": "x", "settings": {"kind": "app", "product": "gotify", "host": "a1"}})
+        assert r.headers["x-error-code"] == "manager.invalid", "an app comes in by Take over alone"
+        r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "gotify"})
+        assert r.headers["x-error-code"] == "manager.invalid"
+
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "takeover", "product": "vaultwarden"}).json()
+        assert "| ssh root@a1 sh |" in ticket["command"] and ticket["warnings"] == []
+        script_url, result_url = urls(ticket)
+        script = bare.get(script_url).text
+        assert script.startswith("#!/bin/sh\n# dotdash-manager takeover a1-vaultwarden")
+        assert "morzer --product vaultwarden" in script and "secret: own-a1" in script
+        assert "/backups/a1 sync.authority=" in script and "dotdash-utils/vaultwarden:stable" in script and "06:30:00 UTC" in script
+        assert takeover.command("vaultwarden") in script
+        out = "dotdash-read vaultwarden\ndotdash-read-end\ndotdash-joined a1-vaultwarden inst_7 RW7=\n"
+        r = bare.post(result_url, content=out)
+        assert r.text.startswith("vaultwarden on a1: taken over as inst_7, kept as it is\n")
+        m = c.get("/api/machines/a1-vaultwarden").json()
+        assert (m["kind"], m["host"], m["product"], m["joined"], m["own_credentials"]) == (
+            "app", "a1", "vaultwarden", True, True), "its host's credential"
+        assert c.app.state.vault.network.draft.roster.find("a1-vaultwarden").folder == "a1"
+
+        ticket = c.post("/api/machines/a1-vaultwarden/tickets", json={"action": "update", "version": "0.5.0"}).json()
+        assert "| ssh root@a1 sh |" in ticket["command"]
+        assert "morzer --product vaultwarden update --to 0.5.0" in bare.get(urls(ticket)[0]).text
+
+        draft.join(c.app.state.vault.network, "a1", "server", ("inst_A", "RWa"), None)
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "release"}).json()
+        script_url, result_url = urls(ticket)
+        assert "morzer --product vaultwarden config set sync.enabled=false" in bare.get(script_url).text
+        r = bare.post(result_url, content="dotdash-released a1\ndotdash-released a1-vaultwarden\n")
+        assert r.text.startswith("a1: released.") and "- vaultwarden on it too" in r.text
+        assert not c.get("/api/machines/a1-vaultwarden").json()["joined"]

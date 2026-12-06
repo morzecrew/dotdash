@@ -13,7 +13,7 @@ import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 
-import {kindLabel, machineQuery, machinesQuery, ticketQuery, type Machine} from './api'
+import {channelOf, kindLabel, machineQuery, machinesQuery, shownName, ticketQuery, type Machine} from './api'
 import {DocumentTab} from './Document'
 import {agoParts, agoText, CERT_WARN, healthOf, pollsEvery} from './health'
 import {MachineHistory} from './History'
@@ -145,8 +145,9 @@ type Tab = 'overview' | 'paths' | 'history' | 'document'
 export function MachinePage({name}: {name: string}) {
     const m = useSuspenseQuery(machineQuery(name)).data
     const all = useQuery(machinesQuery).data ?? []
-    const channel = useQuery(networkQuery).data?.channels?.[m.kind]
-    const reads = m.kind !== 'client'
+    const channel = useQuery(networkQuery).data?.channels?.[channelOf(m)]
+    // A client and a cover app publish no facts: their page is their document.
+    const reads = m.kind !== 'client' && m.kind !== 'app'
     const [tab, setTab] = useState<Tab>(reads ? 'overview' : 'document')
     const [settings, setSettings] = useState(false)
     const offer = updateOffer(m, channel)
@@ -169,7 +170,7 @@ export function MachinePage({name}: {name: string}) {
                 icon={KIND_ICON[m.kind] ?? Server}
                 title={
                     <>
-                        {m.name} <Tag>{kindLabel(m)}</Tag>
+                        {shownName(m)} <Tag>{m.kind === 'app' ? en.forms.kinds.app : kindLabel(m)}</Tag>
                         {m.burnt && <Tag tone='bad'>{p.burnt}</Tag>}
                         {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
                     </>

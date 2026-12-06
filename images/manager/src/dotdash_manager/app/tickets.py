@@ -36,6 +36,7 @@ from forze.base.exceptions import CoreException, exc
 
 from .. import Refused
 from ..core import join, takeover
+from ..core.roster import App, line
 from . import acme, apply, draft
 from .aggregate import Aggregate, Reported
 
@@ -201,16 +202,22 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     hint = net.settings.hint and net.settings.hint.fulldomain
     # The resolver a relay syncing through its tunnel reads the hint from, through it.
     resolver = hint and net.settings.hint_resolver
-    tunnel = tunnel_state(net, name) if kind == "relay" else None
+    m = net.draft.roster.find(name)
+    # A cover app goes as its host does, under its host's folder and with its
+    # host's credential (fields, api.machines), by its product's bundle.
+    host = net.draft.roster.find(fields.get("host") or (m.host if isinstance(m, App) else ""))
+    bundle = fields.get("product") or (line(m) if m else kind)
+    tunnel = tunnel_state(net, host.name if host else name) if (host.kind if host else kind) == "relay" else None
     if action == "takeover":
         # Taken over again, it stays in the folder it joined under (roster.Machine.folder).
-        m = net.draft.roster.find(name)
-        return join.takeover(name, kind, takeover.command(kind), a.target, a.public, a.recipient, recovery, creds,
-                             *mirror, hint=hint, tunnel=tunnel, resolver=resolver, folder=m and m.folder)
+        folder = (host.folder or host.name) if host else m and m.folder
+        return join.takeover(name, bundle, takeover.command(bundle), a.target, a.public, a.recipient, recovery, creds,
+                             *mirror, hint=hint, tunnel=tunnel, resolver=resolver, folder=folder)
     if action == "release":
-        return join.release(name, kind)
+        apps = [(x.name, x.product) for x in net.draft.roster.app if x.host == name and x.joined]
+        return join.release(name, bundle, apps)
     if action == "update":
-        return join.update(name, kind, fields["version"])
+        return join.update(name, bundle, fields["version"])
     doc = None
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
@@ -267,20 +274,31 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
                           "had begun. Fix that, and run it again with a new ticket")
         return [f"{name}: updated to {version}. Its row says so at the manager's next round"]
     if t.action == "release":
-        if f"{join.RELEASED} {name}" not in output.splitlines():
+        lines = output.splitlines()
+        if f"{join.RELEASED} {name}" not in lines:
             raise Refused(f"{name}'s script stopped before its last line: it may still follow the manager. Fix what "
                           "it said, and run it again with a new ticket")
         draft.release(net, name)
+        # Its cover apps, released with it (join.release).
+        apps = [a for a in net.draft.roster.app if a.host == name and f"{join.RELEASED} {a.name}" in lines]
+        for a in apps:
+            draft.release(net, a.name)
         return [f"{name}: released. It keeps what it applied, and from the next Publish on the manager reads and "
-                "publishes nothing for it"]
+                "publishes nothing for it", *(f"- {a.product} on it too" for a in apps)]
     joined = join.joined(output, name)
     if t.action == "install":
         draft.join(net, name, t.kind, joined, t.fields.get("credentials"))
         return [f"{name}: joined as {joined[0]}. Apply shows its first document once its facts are in"]
-    got = takeover.read(output, t.kind)
+    app = (t.fields["host"], t.fields["product"]) if t.kind == "app" else None
+    bundle = app[1] if app else t.kind
+    got = takeover.read(output, bundle)
+    # A cover app's credential is its host's, never kept with it.
     said = draft.take_over(net, name, t.kind, got, joined, t.fields.get("group"), t.fields.get("watches"),
-                           t.fields.get("credentials"))
-    net.observed.reported[name] = Reported(id=joined[0], at=now, document=takeover.reported(t.kind, got))
+                           None if app else t.fields.get("credentials"), app)
+    net.observed.reported[name] = Reported(id=joined[0], at=now, document=takeover.reported(bundle, got))
+    if app:
+        return [f"{app[1]} on {app[0]}: taken over as {joined[0]}, kept as it is",
+                "Its first document names its release alone: Publish sends it"]
     said += adopt(net, name, t.kind, got["secrets"].get("acme_dns", ""))
     return [f"{name}: taken over as {joined[0]}, a {t.kind} kept as it is", *(f"- {s}" for s in said),
             "Apply shows its first document against what it holds once its facts are in: ideally it changes nothing"]

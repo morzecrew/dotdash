@@ -18,11 +18,13 @@ names its product, as a machine may run a cover app's installation beside it.
 
 import json
 import shlex
+from collections.abc import Sequence
 
 from pydantic import TypeAdapter, ValidationError
 
 from .. import Refused
-from .roster import IMAGES, PRODUCTS, InstallationId, Machine, SigningKey
+from .roster import COVER_APPS, IMAGES, PRODUCTS, InstallationId, Machine, SigningKey
+from .roster import line as bundle
 
 MARKER = "dotdash-joined"
 RELEASED = "dotdash-released"
@@ -30,9 +32,10 @@ UPDATED = "dotdash-updated"
 # When each kind's update timer installs what its channel staged (morzer's
 # update.schedule, an OnCalendar expression, each machine a fixed offset of up
 # to 30 minutes past it): servers first, then the relays that reach them, then
-# the canaries that check both, so a night's releases land in that order.
+# the canaries that check both, so a night's releases land in that order;
+# the cover apps last, as in a rollout's last wave.
 SCHEDULES = {"server": "*-*-* 02:00:00 UTC", "relay": "*-*-* 04:00:00 UTC", "utility": "*-*-* 05:00:00 UTC",
-             "canary": "*-*-* 06:00:00 UTC"}
+             "canary": "*-*-* 06:00:00 UTC", **{a: "*-*-* 06:30:00 UTC" for a in COVER_APPS}}
 END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
 # stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
@@ -113,9 +116,9 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
 # (sync.interval): every machine reports each minute, so the manager, which
 # reads each minute, sees a block a minute or two after it starts; servers and
 # relays fetch what that changes within two minutes, canaries and acme-dns,
-# whose documents change rarely, within five.
+# and cover apps, whose documents change rarely, within five.
 CADENCE = {"server": ("*-*-* *:*:00", "2m"), "relay": ("*-*-* *:*:00", "2m"), "canary": ("*-*-* *:*:00", "5m"),
-           "utility": ("*-*-* *:*:00", "5m")}
+           "utility": ("*-*-* *:*:00", "5m"), **{a: ("*-*-* *:*:00", "5m") for a in COVER_APPS}}
 
 
 def _cadence(kind: str, mz: str) -> list[str]:
@@ -235,9 +238,9 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
     acme-dns its zone (domain), address and nameserver. One installed
     already only starts following the manager, whose document brings the
     rest."""
-    product = PRODUCTS[m.kind]
+    product = PRODUCTS[bundle(m)]
     mz = f"morzer --product {product}"
-    init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[m.kind]}:stable",
+    init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[bundle(m)]}:stable",
             f"--recovery-recipient {shlex.quote(recovery)}"]
     lacking = None
     if m.kind == "server":
@@ -279,8 +282,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         f"echo {shlex.quote(f'join: {product} is installed here already: its init and secrets are left as they are, and the manager' + chr(39) + 's document brings the rest')}",
         "fi",
         *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials, m.folder),
-        *_updates(m.kind, mz),
-        *_cadence(m.kind, mz),
+        *_updates(bundle(m), mz),
+        *_cadence(bundle(m), mz),
         *_hint(hint, mz),
         *_tunnel(tunnel, m.name, mz, target, credentials, mirror, mirror_credentials, resolver, m.folder),
         # Sync on before the first apply, so its facts go out with the first row.
@@ -334,18 +337,19 @@ def update(name: str, kind: str, version: str) -> str:
     ]) + "\n"
 
 
-def release(name: str, kind: str) -> str:
+def release(name: str, kind: str, apps: Sequence[tuple[str, str]] = ()) -> str:
     """The release script: sync off, so the machine keeps what it applied and
-    is run by hand again."""
-    product = PRODUCTS[kind]
-    return "\n".join([
-        HEAD[0],
-        f"# dotdash-manager release {name}: this {kind} stops following the manager and keeps what it applied. As root.",
-        *HEAD[1:],
-        f"morzer --product {product} config set sync.enabled=false",
-        f"echo {shlex.quote(f'release: {name} keeps what it applied; morzer config set works on it again')}",
-        f"printf '{RELEASED} %s\\n' {shlex.quote(name)} >&3",
-    ]) + "\n"
+    is run by hand again; and so do the cover apps on it (apps: each one's
+    name and product), which go with it."""
+    lines = [HEAD[0],
+             (f"# dotdash-manager release {name}: this {kind} stops following the manager and keeps what it applied. "
+              "As root."),
+             *HEAD[1:]]
+    for n, product in [(name, PRODUCTS[kind]), *apps]:
+        lines += [f"morzer --product {product} config set sync.enabled=false",
+                  f"echo {shlex.quote(f'release: {n} keeps what it applied; morzer config set works on it again')}",
+                  f"printf '{RELEASED} %s\\n' {shlex.quote(n)} >&3"]
+    return "\n".join(lines) + "\n"
 
 
 def unmirror(name: str, kind: str, mirror: str) -> str:

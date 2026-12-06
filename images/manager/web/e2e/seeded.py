@@ -32,7 +32,7 @@ whose CNAME points at it; r1's, edge.example.org, none yet, which Register
 makes without asking acme-dns. r3, a relay not installed yet, whose install
 looks its domain up: a name under example.net resolves, any other doesn't.
 
-With cover, what each site serves: a1 uptime-kuma, r1 vaultwarden, r2 the
+With cover, what each site serves: a1 uptime-kuma (by hand), r1 vaultwarden (followed, on 0.4.0), r2 the
 bundled page.
 
 Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility|cover]
@@ -51,7 +51,7 @@ from dotdash_manager.app import acme, apply, draft  # noqa: E402
 from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Registration, Settings  # noqa: E402
 from dotdash_manager.app.cleanip import IpCheck  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
-from dotdash_manager.core.roster import loads  # noqa: E402
+from dotdash_manager.core.roster import App, loads  # noqa: E402
 from test_alerts import row  # noqa: E402
 from test_apply import RECIPIENT, SUB, network  # noqa: E402
 from test_observe import Fake, facts  # noqa: E402
@@ -118,6 +118,10 @@ if utility:
         fulldomain="9b3f1d62-0e4c-4a7b-8d25-c6e0f1a2b394.auth.example.org", server_url="https://auth.example.org",
         verified_at=int(time.time()) - 86400)}})
 if cover:
+    # r1's vaultwarden, followed: in r1's folder, in both copies.
+    vw = App(name="r1-vaultwarden", product="vaultwarden", host="r1", folder="r1", id="inst_VW", key="RWvw")
+    seed.live, seed.draft = (Copy(roster=c.roster.model_copy(update={"app": [vw]}), keys=c.keys, ids=c.ids,
+                                  passwords=c.passwords, rotation=c.rotation) for c in (seed.live, seed.draft))
     read["a1"] |= {"cover": "http://uptime-kuma:3001"}
     read["r1"] |= {"cover": "http://vaultwarden:8080"}
     read["r2"] |= {"cover": "pages"}
@@ -171,6 +175,8 @@ if latency or cover:
     app.state.ips.read = lambda ip, key, at: (IpCheck(ip=ip, at=at, score=71, grade="B", usage="datacenter",
                                                       usage_label="Datacenter IP", origin="broadcast",
                                                       origin_label="Broadcast IP", proxy=False, vpn=False), 17)
+if cover:
+    app.state.observer.morzer.rows_["r1-vaultwarden"] = {**row(), "version": "0.4.0"}
 if utility:
     # acme-dns on dotdash-utils' release, the rest on dotdash's.
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.4.0" if n == "ns" else "0.30.0"} for n in read}
@@ -200,11 +206,11 @@ if rollout:
         return rows
 
     fake.rows = rollout_rows
-# Each channel's newest and tags, as the registry would answer: nothing leaves for ghcr.io. acme-dns's are
-# dotdash-utils'.
-app.state.releases.tags = lambda repo: (["0.4.0"] if "acme-dns" in repo else
+# Each channel's newest and tags, as the registry would answer: nothing leaves for ghcr.io. acme-dns's and the
+# cover apps' are dotdash-utils'.
+app.state.releases.tags = lambda repo: (["0.4.0"] if "dotdash-utils" in repo else
                                         ["0.26.0", "0.26.1", "0.29.0" if rollout else "0.27.0"])
-app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.4.0" if "acme-dns" in repo else
+app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.4.0" if "dotdash-utils" in repo else
                                                          "0.29.0" if rollout else "0.27.0",
                                                          released_at=1796292000, rollback_safe=True, unattended=True)
 print(f"Set up with this one-time code: {vault.code}", file=sys.stderr, flush=True)

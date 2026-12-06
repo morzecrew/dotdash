@@ -308,8 +308,12 @@ function BackupCard({machine: m}: {machine: Machine}) {
                             value: (
                                 <>
                                     <Code value={`backups/${m.folder}/`} />
-                                    {m.folder !== m.name && (
-                                        <span className='k-hint block'>{c.folderKept(m.folder)}</span>
+                                    {m.host ? (
+                                        <span className='k-hint block'>{c.folderHost(m.host)}</span>
+                                    ) : (
+                                        m.folder !== m.name && (
+                                            <span className='k-hint block'>{c.folderKept(m.folder)}</span>
+                                        )
                                     )}
                                 </>
                             ),
