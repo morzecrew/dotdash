@@ -19,8 +19,9 @@ from ..core import status
 from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
-from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
+from ..core.roster import IMAGES, Canary, Client, Machine, Network, Relay, Release, Server, Utility
 from ..core.status import epoch
+from . import acme
 from .aggregate import Aggregate
 from .releases import Channel, ReleaseInfo
 
@@ -38,7 +39,7 @@ def _settings(cls: type[Machine]) -> type[BaseModel]:
                         kind=(Literal[cls.kind], ...), **fields)
 
 
-SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client)}
+SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client, Utility)}
 MachineSettings = Annotated[Union[tuple(SETTINGS.values())], Field(discriminator="kind")]  # noqa: UP007
 
 
@@ -142,6 +143,21 @@ class UpdateTicket(BaseModel):
     ref: str
 
 
+class AcmeDnsView(BaseModel):
+    """acme-dns's, from its facts: its zone, the nameserver its NS record
+    names, the address it answers on, its API, whether it holds the
+    manager's token; and as the manager last found it (app.acme): its API and
+    zone, each "ok", "skipped" or why not, and when."""
+    zone: str
+    nameserver: str
+    address: str
+    api: str
+    token: bool
+    api_state: str | None = None
+    zone_state: str | None = None
+    probed_at: int | None = None
+
+
 class MachineView(BaseModel):
     name: str
     kind: str
@@ -237,6 +253,10 @@ class MachineView(BaseModel):
     # The last round's warnings naming it: burnt, a path blocked, the hello
     # split, its certificate, devices at several addresses on it.
     warnings: list[str] = []
+    # A utility's: the bundle it runs, by its image's name (acme-dns).
+    product: str | None = None
+    # A utility's: acme-dns, as its facts say and the manager found it.
+    acme_dns: AcmeDnsView | None = None
 
 
 def seconds(duration: str | None) -> int | None:
@@ -303,6 +323,8 @@ def groups_of(net: Network, m: Machine) -> list[str]:
         return [net.group_of(m.device)]
     if isinstance(m, Canary):
         return list(dict.fromkeys(g for _, g in net.targets_of(m)))
+    if isinstance(m, Utility):
+        return []
     return [net.group_of(m)]
 
 
@@ -355,7 +377,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             published_at=last and last.at, expires_at=last and last.expires_at,
             facts_at=kept.at if kept else None,
             problems=[p for p in (o.problems.get(m.name), row.get("facts_problem")) if p],
-            cert_days=f.get("cert_days"),
+            cert_days=(p := o.probes.get(m.name)) and p.cert_days if isinstance(m, Utility) else f.get("cert_days"),
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
             burnt=burnt,
             through=share, trend=trend,
@@ -367,8 +389,15 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             server=server(roster, m, kept and f, burnt) if isinstance(m, Server) else None,
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
-            warnings=warnings(o.verdicts, m)))
+            warnings=warnings(o.verdicts, m),
+            product=IMAGES[m.kind].rsplit("/", 1)[-1] if isinstance(m, Utility) else None,
+            acme_dns=acme_dns(f, o.probes.get(m.name)) if isinstance(m, Utility) and kept else None))
     return out
+
+
+def acme_dns(f: dict, p) -> AcmeDnsView:
+    return AcmeDnsView(zone=f["zone"], nameserver=f["nameserver"], address=f["address"], api=acme.api_url(f),
+                       token=f["token"], api_state=p and p.api, zone_state=p and p.dns, probed_at=p and p.at)
 
 
 def through_name(former: dict[str, str] | None = None) -> Callable[[str], str | None]:

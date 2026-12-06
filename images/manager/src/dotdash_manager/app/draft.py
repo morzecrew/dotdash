@@ -387,7 +387,7 @@ def keep(net: Aggregate, releases: dict[str, str]) -> bool:
 
     def kept(c: Copy, names: set[str]) -> Copy:
         r = c.roster.model_dump()
-        for k in ("server", "relay", "canary"):
+        for k in ("server", "relay", "canary", "utility"):
             for m in r[k]:
                 m["release"] = releases[m["name"]] if m["name"] in names else m["release"]
         return Copy(roster=Network.model_validate(r), keys=c.keys, ids=c.ids, passwords=c.passwords,
@@ -416,8 +416,11 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             entry, more = takeover.server(r, keys_, ids, name, got, group, live)
         elif kind == "relay":
             entry, more = takeover.relay(r, name, got)
-        else:
+        elif kind == "canary":
             entry, more = takeover.canary(r, ids, name, got, watches)
+        else:
+            # Its token is the manager's own, which its first document brings.
+            entry, more = {"name": name}, []
         kept = {k: v for k, v in (was[1] if was else {}).items()
                 if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split", "sync_tunnel",
                          "release", "folder", "link_name", "cdn_only")}

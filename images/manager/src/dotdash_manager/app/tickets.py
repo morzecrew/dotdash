@@ -223,7 +223,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: {said}")
     return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("upstreams"), creds,
-                       *mirror, hint=hint, tunnel=tunnel, resolver=resolver)
+                       *mirror, hint=hint, tunnel=tunnel, resolver=resolver, address=fields.get("address"),
+                       nameserver=fields.get("nameserver"))
 
 
 def tunnel_state(net: Aggregate, name: str) -> str:

@@ -1565,6 +1565,31 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AcmeDnsView
+         * @description acme-dns's, from its facts: its zone, the nameserver its NS record
+         *     names, the address it answers on, its API, whether it holds the
+         *     manager's token; and as the manager last found it (app.acme): its API and
+         *     zone, each "ok", "skipped" or why not, and when.
+         */
+        AcmeDnsView: {
+            /** Zone */
+            zone: string;
+            /** Nameserver */
+            nameserver: string;
+            /** Address */
+            address: string;
+            /** Api */
+            api: string;
+            /** Token */
+            token: boolean;
+            /** Api State */
+            api_state?: string | null;
+            /** Zone State */
+            zone_state?: string | null;
+            /** Probed At */
+            probed_at?: number | null;
+        };
+        /**
          * Activity
          * @description One line of the activity log (app.activity): when, what happened, the
          *     word for which (a deployment's cause, a snapshot's reason, a check's key,
@@ -2549,7 +2574,7 @@ export interface components {
         /** MachineEdit */
         MachineEdit: {
             /** Settings */
-            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"]) | null;
+            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"]) | null;
             /** Credentials */
             credentials?: string | null;
             /** Slow */
@@ -2576,7 +2601,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -2697,6 +2722,9 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            /** Product */
+            product?: string | null;
+            acme_dns?: components["schemas"]["AcmeDnsView"] | null;
         };
         /** Mirror */
         Mirror: {
@@ -2919,7 +2947,7 @@ export interface components {
             /** Name */
             name: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
             /** Credentials */
             credentials?: string | null;
         };
@@ -3342,7 +3370,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -3463,6 +3491,9 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            /** Product */
+            product?: string | null;
+            acme_dns?: components["schemas"]["AcmeDnsView"] | null;
             undo: components["schemas"]["MachineRename"];
         };
         /** ResolverSet */
@@ -3710,7 +3741,8 @@ export interface components {
          *     holds: its kind, unless the draft has it, what a canary watches, and a
          *     server's group where its own name is none. install: a machine in the
          *     draft, installed, or joined where it is installed already: a server's
-         *     domain and upstreams, a relay's domain. release: a joined machine stops
+         *     domain and upstreams, a relay's domain, acme-dns's zone (domain),
+         *     address and nameserver. release: a joined machine stops
          *     following the manager. update: a joined machine installs version, the
          *     release its channel staged, for one its update timer doesn't install by
          *     itself.
@@ -3722,13 +3754,17 @@ export interface components {
              */
             action: "takeover" | "install" | "release" | "update";
             /** Kind */
-            kind?: ("server" | "relay" | "canary") | null;
+            kind?: ("server" | "relay" | "canary" | "utility") | null;
             /** Group */
             group?: string | null;
             /** Watches */
             watches?: string | null;
             /** Domain */
             domain?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Nameserver */
+            nameserver?: string | null;
             /** Upstreams */
             upstreams?: string | null;
             /** Credentials */
@@ -3870,6 +3906,16 @@ export interface components {
             alive: boolean;
             /** Delay Ms */
             delay_ms?: number | null;
+        };
+        /** UtilitySettings */
+        UtilitySettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "utility";
+            /** Release */
+            release?: string | null;
         };
         /** ValidationError */
         ValidationError: {

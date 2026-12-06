@@ -118,15 +118,19 @@ class TicketRequest(BaseModel):
     holds: its kind, unless the draft has it, what a canary watches, and a
     server's group where its own name is none. install: a machine in the
     draft, installed, or joined where it is installed already: a server's
-    domain and upstreams, a relay's domain. release: a joined machine stops
+    domain and upstreams, a relay's domain, acme-dns's zone (domain),
+    address and nameserver. release: a joined machine stops
     following the manager. update: a joined machine installs version, the
     release its channel staged, for one its update timer doesn't install by
     itself."""
     action: Literal["takeover", "install", "release", "update"]
-    kind: Literal["server", "relay", "canary"] | None = None
+    kind: Literal["server", "relay", "canary", "utility"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
     watches: Annotated[str, Field(max_length=32)] | None = None
     domain: Word | None = None
+    # acme-dns's public IPv4 address and the name its NS record points to.
+    address: Annotated[str, Field(pattern=r"^[0-9]{1,3}(\.[0-9]{1,3}){3}$")] | None = None
+    nameserver: Annotated[str, Field(pattern=r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$", max_length=253)] | None = None
     # A server's upstreams, one per line: into its script alone, never kept.
     upstreams: Annotated[str, Field(max_length=65536)] | None = None
     # Its own credential document for the target, kept with it once joined.
@@ -164,7 +168,7 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     if body.action == "takeover":
         kind = body.kind or (m and m.kind)
         if kind is None:
-            raise exc.validation(f"Give {name}'s kind: server, relay or canary", code="manager.invalid")
+            raise exc.validation(f"Give {name}'s kind: server, relay, canary or utility", code="manager.invalid")
         if m is not None and m.kind != kind:
             raise exc.conflict(f"{name} is a {m.kind} in the draft, not a {kind}", code="manager.taken")
         if kind == "client":

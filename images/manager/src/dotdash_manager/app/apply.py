@@ -196,15 +196,15 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) 
 
 
 def releasing(roster: Network) -> list[Machine]:
-    """The machines a document names a release for: servers, relays and canaries."""
-    return [*roster.server, *roster.relay, *roster.canary]
+    """The machines a document names a release for: servers, relays, canaries and acme-dns."""
+    return [*roster.server, *roster.relay, *roster.canary, *roster.utility]
 
 
 def word(roster: Network, m: Machine, kind: str) -> str | None:
     """m's release as the roster says it: hold, for every machine while the
     network holds updates; else m's own, hold or a version; else its kind's;
     None, its own update timer decides."""
-    return "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release")
+    return "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release", None)
 
 
 def as_release(want: str | None) -> dict | None:

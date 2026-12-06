@@ -11,11 +11,12 @@ const f = en.forms
 type Server = Schemas['ServerSettings']
 type Relay = Schemas['RelaySettings']
 type Canary = Schemas['CanarySettings']
-export type Kind = 'server' | 'relay' | 'canary'
+type Utility = Schemas['UtilitySettings']
+export type Kind = 'server' | 'relay' | 'canary' | 'utility'
 
 /** A new machine's settings: its kind's defaults, as the service has them; a canary watching what is given. */
 export const blank = (kind: Kind, watches?: string): Settings =>
-    kind === 'server' ? {kind} : kind === 'relay' ? {kind} : {kind, watches: watches ? [watches] : []}
+    kind === 'canary' ? {kind, watches: watches ? [watches] : []} : {kind}
 
 /**
  * A new machine's settings like x's, a server's or relay's: a server's kind, group (`a`, the roster's only one, where
@@ -94,7 +95,7 @@ export function offable(entries: string[] | undefined, off: string[]): string[] 
     return OFFABLE.filter((p) => p === 'reality' || served.has(p) || off.includes(p))
 }
 
-/** A machine's settings, by kind, as the service types them: a server's, a relay's or a canary's. */
+/** A machine's settings, by kind, as the service types them: a server's, a relay's, a canary's or acme-dns's. */
 export function MachineForm({value, ...props}: Props) {
     if (value.kind === 'server')
         return (
@@ -113,6 +114,13 @@ export function MachineForm({value, ...props}: Props) {
     if (value.kind === 'canary')
         return (
             <CanaryFields
+                value={value}
+                {...props}
+            />
+        )
+    if (value.kind === 'utility')
+        return (
+            <UtilityFields
                 value={value}
                 {...props}
             />
@@ -517,6 +525,21 @@ function RelayFields({
                     value={value.release}
                     staged={staged}
                     onChange={(release) => set({release})}
+                />
+            )}
+        </Fields>
+    )
+}
+
+/** acme-dns's: its release alone. */
+function UtilityFields({value, onChange, staged, part}: {value: Utility} & Omit<Props, 'value'>) {
+    return (
+        <Fields>
+            {under(part)('release') && (
+                <ReleaseField
+                    value={value.release}
+                    staged={staged}
+                    onChange={(release) => onChange({...value, release})}
                 />
             )}
         </Fields>

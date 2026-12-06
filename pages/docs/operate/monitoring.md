@@ -128,7 +128,8 @@ backup line shows before the first one fails.
 
 ## Certificates
 
-The manager warns when a site's certificate has under 14 days left. That
+The manager warns when a site's certificate, or acme-dns's own, has under 14
+days left. That
 means renewal is failing. Once it expires, XHTTP on the site, Hysteria2 and
 CDN links stop, and canaries take those paths off. REALITY keeps working.
 
@@ -142,6 +143,7 @@ with one message listing what changed:
   mid-update;
 - documents refused, and once none are;
 - canaries offline or reaching none of their targets, and back;
+- acme-dns's API or zone not answering the manager, and back;
 - certificates under 14 days, expired or renewed.
 
 Each change is sent once. An item waits 30 minutes before its next alert.

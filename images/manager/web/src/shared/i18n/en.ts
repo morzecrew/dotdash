@@ -331,7 +331,12 @@ export const en = {
         name: 'Name',
         nameHint: '1 to 32 lowercase letters, digits and dashes.',
         kind: 'Kind',
-        kinds: {server: 'Server', relay: 'Relay', canary: 'Canary', client: 'Client'} as Record<string, string>,
+        kinds: {server: 'Server', relay: 'Relay', canary: 'Canary', client: 'Client', utility: 'Utility'} as Record<
+            string,
+            string
+        >,
+        // In a kind picker: what a kind runs, where it isn't plain. acme-dns is the one utility the manager follows yet.
+        choices: {utility: 'Utility: acme-dns'} as Record<string, string>,
         provider: 'Provider',
         addressSince: 'Address since',
         group: 'Server group',
@@ -453,6 +458,14 @@ export const en = {
         upstreams: 'Upstreams',
         upstreamsHint: 'One per line, user:pass@host:port. Into the script alone: never kept.',
         nothingToAsk: 'Nothing more to give: its first document comes in its script.',
+        zone: 'Zone',
+        zoneHint:
+            'The name acme-dns answers for, such as auth.example.org: your DNS host’s NS record delegates it here.',
+        address: 'Address',
+        addressHint: 'This machine’s public IPv4 address, which the zone answers for its own name.',
+        nameserver: 'Nameserver',
+        nameserverHint:
+            'The name the NS record points to, such as ns.example.org, outside the zone, with an A record for the address.',
         makeTicket: 'Make the ticket',
         updateTo: (version: string) => `Update to ${version}`,
         updateTitle: (name: string, version: string) => `Update ${name} to ${version}`,
@@ -1529,7 +1542,10 @@ export const en = {
         needYou: (n: number) => (n === 1 ? '1 needs you' : `${n} need you`),
         updateOn: (version: string, n: number) => `${version} for ${n === 1 ? '1 machine' : `${n} machines`}`,
         updatesOn: (n: number) => `updates for ${n === 1 ? '1 machine' : `${n} machines`}`,
-        tabs: {all: 'All', server: 'Servers', relay: 'Relays', canary: 'Canaries'} as Record<string, string>,
+        tabs: {all: 'All', server: 'Servers', relay: 'Relays', canary: 'Canaries', utility: 'Utilities'} as Record<
+            string,
+            string
+        >,
         state: 'State',
         states: {any: 'Any state', attention: 'Needs you', update: 'Update available'},
         search: 'Filter by name',
@@ -1557,7 +1573,7 @@ export const en = {
             throughTips: {
                 target: 'Servers and relays: the canaries’ readings of its paths that got through.',
                 canary: 'Canaries: its own readings, of every target, that got through. A dip on all of them is its own network.',
-                client: 'Clients: —, nothing reads them.',
+                client: 'Clients and utilities: —, nothing reads them.',
             },
         },
         health: {
@@ -1676,6 +1692,20 @@ export const en = {
         },
         overview: {
             waiting: 'Its facts are not read yet.',
+            acmeDns: 'acme-dns',
+            acmeWaiting: 'Its facts are not read yet: acme-dns publishes them from dotdash-utils 0.4.0 on.',
+            acmeMeta: (when: string | null) => (when ? `as the manager found it ${when}` : 'not looked at yet'),
+            zone: 'Zone',
+            nameserver: 'Nameserver',
+            apiUrl: 'API',
+            token: 'Register token',
+            tokenHeld: 'held',
+            tokenWaits: 'waits for its document',
+            apiAnswers: 'Its API',
+            zoneAnswers: 'Its zone',
+            answers: 'answers',
+            skipped: 'not checked behind the manager’s proxy',
+            answersTip: 'The manager asks it each round: its API’s /health over HTTPS, and its zone’s SOA over UDP.',
             upstreams: 'Upstreams',
             upstreamsMeta: (n: number, when: string | null) =>
                 `${n === 1 ? '1 line' : `${n} lines`}${when ? ` · as its gate probed them ${when}` : ''}`,

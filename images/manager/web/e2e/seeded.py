@@ -22,7 +22,11 @@ With rollout, every machine published once and on 0.28.0 under morzer 0.29,
 and the draft moving every kind to 0.29.0, which Publish sends in four waves:
 a machine sent it runs it at its next row, but r1, whose update fails.
 
-Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout]
+With utility, acme-dns too, ns, joined: its facts say its zone, and the
+manager finds its API and zone answering, its certificate 61 days from its
+end, without asking anything.
+
+Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility]
 """
 
 import sys
@@ -34,8 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
 import uvicorn  # noqa: E402
 from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
-from dotdash_manager.app import apply, draft  # noqa: E402
-from dotdash_manager.app.aggregate import Aggregate, Copy, Published, Settings  # noqa: E402
+from dotdash_manager.app import acme, apply, draft  # noqa: E402
+from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Settings  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import loads  # noqa: E402
 from test_alerts import row  # noqa: E402
@@ -64,10 +68,12 @@ cdns = sys.argv[4:] == ["cdns"]
 latency = sys.argv[4:] == ["latency"]
 updating = sys.argv[4:] == ["updating"]
 rollout = sys.argv[4:] == ["rollout"]
+utility = sys.argv[4:] == ["utility"]
 ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))  # noqa: E731
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
-if cdns:
-    roster = SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS
+if cdns or utility:
+    roster = (SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS if cdns else
+              SUB + '\n[[utility]]\nname = "ns"\nid = "inst_NS"\nkey = "RWn"\n')
     live = Copy(roster=loads(roster))
     seed = Aggregate(live=live, draft=Copy(roster=loads(roster), keys=live.keys, ids=live.ids),
                      settings=Settings(auto_apply=False, recovery=RECIPIENT))
@@ -85,6 +91,10 @@ if cdns:
     read["c1"]["targets"]["r2@a"] = {"server": "www.example.net", "address": "203.0.113.2", "paths": {"reality": True},
                                        "cdn": {"gw7.gateway.example.org": False},
                                        "cdn_why": {"gw7.gateway.example.org": "stalled"}}
+if utility:
+    read["ns"] = {"zone": "auth.example.org", "nameserver": "ns.example.org", "address": "192.0.2.53",
+                  "api_tls": "letsencrypt", "token": False}
+    acme.probe = lambda f, now=None: Probe(at=int(time.time()), api="ok", dns="ok", cert_days=61)
 if latency:
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},

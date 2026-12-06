@@ -95,7 +95,8 @@ def fleet() -> Aggregate:
 
 
 def test_the_names_read_are_each_bundles_managed_ones():
-    for kind, (params, secrets) in takeover.MANAGED.items():
+    # acme-dns's manifest is dotdash-utils' (utils/acme-dns/bundle/manifest.yaml): managed register_token.
+    for kind, (params, secrets) in takeover.MANAGED.items() - {("utility", ((), ("register_token",)))}:
         assert (set(params), set(secrets)) == (managed(kind)["parameters"], managed(kind)["secrets"]), kind
 
 

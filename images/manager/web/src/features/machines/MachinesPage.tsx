@@ -17,7 +17,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint, Tip} from '@/shared/ui/Tip'
 
-import {machinesQuery, type Machine} from './api'
+import {kindLabel, machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
@@ -27,7 +27,7 @@ import {TakeOverDialog, UpdateDialog} from './Tickets'
 const t = en.machines
 const c = t.columns
 
-const KINDS = ['all', 'server', 'relay', 'canary'] as const
+const KINDS = ['all', 'server', 'relay', 'canary', 'utility'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
@@ -60,7 +60,7 @@ type Column = {
     tip?: ReactNode
 }
 
-const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3}
+const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3, utility: 4}
 const HEALTH_RANK = {bad: 0, warn: 1, info: 2, unknown: 3, ok: 4}
 const muted = <span className='k-muted'>{t.none}</span>
 
@@ -92,7 +92,7 @@ const KIND: Column = {
     label: c.kind,
     left: true,
     sort: ({machine: m}) => KIND_ORDER[m.kind] ?? 9,
-    cell: ({machine: m}) => <span className='k-dim'>{en.forms.kinds[m.kind] ?? m.kind}</span>,
+    cell: ({machine: m}) => <span className='k-dim'>{kindLabel(m)}</span>,
 }
 
 const GROUPS: Column = {
@@ -197,6 +197,15 @@ const BY_KIND: Record<Kind, Column[]> = {
             left: true,
             sort: ({machine: m}) => (m.watches ?? []).join(' '),
             cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
+        },
+    ],
+    utility: [
+        {
+            id: 'zone',
+            label: en.machine.zone,
+            left: true,
+            sort: ({machine: m}) => m.acme_dns?.zone ?? '',
+            cell: ({machine: m}) => code(m.acme_dns?.zone),
         },
     ],
 }

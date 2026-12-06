@@ -1,5 +1,6 @@
 """The roster: the server groups and their devices, the servers, relays,
-canaries and client machines, and the settings every document shares. The
+canaries, client machines and utilities, and the settings every document
+shares. The
 network aggregate holds two of them, a draft and the live copy, and their
 invariants are the validators here."""
 
@@ -14,9 +15,12 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 
 from .. import Refused
 
-KINDS = ("server", "relay", "canary", "client")
-PRODUCTS = {"server": "dotdash", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client"}
-IMAGES = {"server": "dotdash/server", "relay": "dotdash/relay", "canary": "dotdash/canary", "client": "dotdash/client"}
+KINDS = ("server", "relay", "canary", "client", "utility")
+# ponytail: a utility is dotdash-utils' acme-dns, the one it has; a second (sync-proxy) makes these by app.
+PRODUCTS = {"server": "dotdash", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client",
+            "utility": "dotdash-acme-dns"}
+IMAGES = {"server": "dotdash/server", "relay": "dotdash/relay", "canary": "dotdash/canary", "client": "dotdash/client",
+          "utility": "dotdash-utils/acme-dns"}
 
 
 def _matching(pattern: str, says: str):
@@ -263,6 +267,15 @@ class Client(Machine):
     device: str
 
 
+class Utility(Machine):
+    """dotdash-utils' acme-dns, which answers the DNS-01 checks of the
+    servers' and relays' wildcard certificates (cert_issuer=acme-dns). Its
+    document carries the token its /register takes from the manager
+    (keys.fill), and its release."""
+    kind: ClassVar[str] = "utility"
+    release: Release | None = None
+
+
 class Network(Strict):
     subscription: bool = False
     ipv6: Literal["allow", "block"] = "allow"
@@ -297,10 +310,11 @@ class Network(Strict):
     relay: list[Relay] = []
     canary: list[Canary] = []
     client: list[Client] = []
+    utility: list[Utility] = []
 
     @property
     def machines(self) -> list[Machine]:
-        return [*self.server, *self.relay, *self.canary, *self.client]
+        return [*self.server, *self.relay, *self.canary, *self.client, *self.utility]
 
     @property
     def devices(self) -> list[str]:
@@ -486,6 +500,9 @@ class Network(Strict):
                 raise ValueError(f"client {c.name} follows device {c.device!r}, which no group's devices list")
             if not self.subscription:
                 raise ValueError("client machines follow a subscription: set subscription = true")
+        # Every certificate's registration is on the one acme-dns.
+        if len(self.utility) > 1:
+            raise ValueError(f"{self.utility[1].name} would be a second acme-dns: the network has one")
         return self
 
 

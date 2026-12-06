@@ -27,7 +27,7 @@ DEPLOYMENTS = 20
 def pseudonyms(machines: list[MachineView], groups: list[str]) -> dict[str, str]:
     """server-1, relay-2, group-1…: by kind, then name, so a fleet's are stable."""
     out: dict[str, str] = {}
-    for kind in ("server", "relay", "canary", "client"):
+    for kind in ("server", "relay", "canary", "client", "utility"):
         for i, m in enumerate(sorted((m for m in machines if m.kind == kind), key=lambda m: m.name), 1):
             out[m.name] = f"{kind}-{i}"
     out.update({g: f"group-{i}" for i, g in enumerate(sorted(groups), 1)})
@@ -88,7 +88,7 @@ def report(net: Aggregate, machines: list[MachineView], checks: list[Check], ver
         "format": FORMAT, "manager": version, "generated_at": datetime.fromtimestamp(now, UTC).isoformat(),
         "said": "Machines and groups by pseudonym; no address, domain, key, id, URL or credential.",
         "network": {
-            "machines": {k: sum(1 for m in machines if m.kind == k) for k in ("server", "relay", "canary", "client")},
+            "machines": {k: sum(1 for m in machines if m.kind == k) for k in ("server", "relay", "canary", "client", "utility")},
             "groups": len(groups), "devices": len(r.devices), "revision": net.revision, "edited": net.draft != net.live,
             "subscription": r.subscription, "direct": r.direct, "ipv6": r.ipv6, "hold_updates": r.hold_updates,
             "server_release": r.server_release, "relay_release": r.relay_release, "canary_release": r.canary_release,
