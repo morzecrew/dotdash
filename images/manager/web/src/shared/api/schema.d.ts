@@ -2122,6 +2122,11 @@ export interface components {
              */
             state?: "ok" | "stale" | "unknown";
             newest?: components["schemas"]["ReleaseInfo"] | null;
+            /**
+             * Releases
+             * @default []
+             */
+            releases?: string[];
             /** Read At */
             read_at?: number | null;
             /**
@@ -2744,6 +2749,8 @@ export interface components {
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
             update?: components["schemas"]["UpdateTicket"] | null;
+            /** Updating */
+            updating?: string | null;
             /** Morzer */
             morzer?: string | null;
             /** Newer */
@@ -3538,6 +3545,8 @@ export interface components {
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
             update?: components["schemas"]["UpdateTicket"] | null;
+            /** Updating */
+            updating?: string | null;
             /** Morzer */
             morzer?: string | null;
             /** Newer */

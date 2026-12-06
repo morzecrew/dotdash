@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager follows acme-dns (dotdash-utils 0.4.0 and later) as a machine: take it over or add it on Machines with the kind **Acme DNS**, listed under Utilities. It gets its updates, release and register token from the manager, which asks its API and zone each round, so one that stops answering alerts at once.
 
+### Changed
+
+- A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.
+
+### Fixed
+
+- A machine sent a release reads **Updating**, in blue, from Publish until its row runs it with every service up, rather than **Document waiting** under what needs you. Its Release tile and its row on Machines say which release it goes to. Past **Updating for at most** and one fetch, what holds it shows as before.
+
+- **Update now** offers the newest patch of each recent minor, as the registry lists them, so 0.29.1 rather than 0.29.0.
+
+- **Update now** on a kind whose machines each had a release of their own left nothing to update, and **Continue** stayed off. A kind's update now moves them to the kind's release. Only one that holds stays.
+
+- The Overview's list of what needs you gives each machine's health, such as **Document waiting** and when it was sent, rather than its row's count of services. A Health tile waiting for a document says when it was sent, not its serial.
+
+- A machine's Release card leaves out **By itself** while a release is named for it: its update timer installs nothing then.
+
 ## [0.30.0] - 2026-12-06
 
 ### Added

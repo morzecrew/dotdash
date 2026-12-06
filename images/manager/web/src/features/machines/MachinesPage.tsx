@@ -459,6 +459,19 @@ const release = (onUpdate: (r: Row) => void): Column => ({
                     {t.updating(u.version)}
                 </span>
             )
+        if (m.updating)
+            return (
+                <span className='mp-release'>
+                    {m.release}
+                    <Tag
+                        tone='info'
+                        title={t.updating(m.updating)}
+                    >
+                        <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
+                        {m.updating}
+                    </Tag>
+                </span>
+            )
         if (!m.release) return muted
         if (!offer) return m.release
         return (

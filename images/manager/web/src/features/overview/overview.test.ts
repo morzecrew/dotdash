@@ -104,11 +104,15 @@ describe('percent', () => {
 describe('attention', () => {
     it('lists bad machines, then warnings, with failing checks among the bad', () => {
         const items = attention(
-            [server, {...server, name: 'a2', stale: true, warnings: ['row 20m old']}, {...relay, down: true}],
+            [
+                server,
+                {...server, name: 'a2', stale: true, warnings: ['row 20m old']},
+                {...relay, down: true, seen: '3m'},
+            ],
             [check('x', 'fail'), check('y', 'warning')],
         )
         expect(items.map((i) => [i.key, i.tone, i.detail])).toEqual([
-            ['m:r1', 'bad', server.health],
+            ['m:r1', 'bad', `Down: ${server.health}`],
             ['c:x', 'bad', 'x said'],
             ['m:a2', 'warn', 'row 20m old'],
         ])

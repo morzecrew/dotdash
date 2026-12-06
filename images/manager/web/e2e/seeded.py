@@ -15,8 +15,9 @@ on a new connection, 50 to r1, reality blocked; a1's line is 96, so r1's leg
 to a1 is 22 (r1's own fetch through it 54).
 
 With updating, a1 mid-update: its row written 3 minutes into it counts no
-services, so r1's leg to a is down meanwhile; and r2's facts read last as a
-row that doesn't verify, its facts kept standing in.
+services, so r1's leg to a is down meanwhile; r2's facts read last as a
+row that doesn't verify, its facts kept standing in; and c1 sent a document
+naming 0.30.0 a minute ago, which it hasn't fetched yet.
 
 With rollout, every machine published once and on 0.28.0 under morzer 0.29,
 and the draft moving every kind to 0.29.0, which Publish sends in four waves:
@@ -120,6 +121,10 @@ if latency:
 
 if updating:
     read["r1"] |= {"groups": {"a": {"state": "down", "servers": {"a1.example.net": False}, "devices": 2}}}
+    seed.observed.published["c1"] = Published(id=seed.live.roster.find("c1").id, serial=7, at=int(time.time()) - 60,
+                                              expires_at=int(time.time()) + 29 * 86400, digest="e2e",
+                                              document={"release": {"version": "0.30.0"}})
+    seed.observed.serials["c1"] = 7
 if rollout:
     def on(version: str, serial: int) -> dict:
         """A row on version, morzer 0.29, that applied serial and backed up an hour ago."""
@@ -179,7 +184,10 @@ if rollout:
         return rows
 
     fake.rows = rollout_rows
-# Each channel's newest, as the registry would answer: nothing leaves for ghcr.io. acme-dns's are dotdash-utils'.
+# Each channel's newest and tags, as the registry would answer: nothing leaves for ghcr.io. acme-dns's are
+# dotdash-utils'.
+app.state.releases.tags = lambda repo: (["0.4.0"] if "acme-dns" in repo else
+                                        ["0.26.0", "0.26.1", "0.29.0" if rollout else "0.27.0"])
 app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.4.0" if "acme-dns" in repo else
                                                          "0.29.0" if rollout else "0.27.0",
                                                          released_at=1796292000, rollback_safe=True, unattended=True)

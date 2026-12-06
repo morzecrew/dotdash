@@ -418,7 +418,14 @@ function ReleaseTile({machine: m, offer, channel}: {machine: Machine; offer: Off
     const said = useQuery({...ticketQuery(u?.ref ?? ''), enabled: u?.state === 'failed'}).data?.said
     let sub: ReactNode = m.morzer ? k.morzer(m.morzer) : undefined
     let action: ReactNode = null
-    if (u && (u.state === 'pending' || u.state === 'running'))
+    if (m.updating)
+        sub = (
+            <span className='k-status k-status--info'>
+                <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
+                {r.updating(m.updating)}
+            </span>
+        )
+    else if (u && (u.state === 'pending' || u.state === 'running'))
         sub = (
             <span className='k-status k-status--info'>
                 <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />

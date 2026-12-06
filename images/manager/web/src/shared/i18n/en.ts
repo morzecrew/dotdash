@@ -873,7 +873,8 @@ export const en = {
             kinds: {server: ['server', 'servers'], relay: ['relay', 'relays'], canary: ['canary', 'canaries']},
             machinesWord: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
             on: (versions: string) => `on ${versions}`,
-            keeps: (names: string, n: number) => `${names} ${n === 1 ? 'keeps its' : 'keep their'} own release`,
+            keeps: (names: string, n: number) => `${names} ${n === 1 ? 'holds by its' : 'hold by their'} own release`,
+            leave: (names: string, n: number) => `${names} ${n === 1 ? 'leaves its' : 'leave their'} own release`,
             holdsOwn: 'holds by its own release',
             chosen: (n: number) => (n === 1 ? '1 machine chosen' : `${n} machines chosen`),
             next: 'Next: when each installs it',
@@ -1620,6 +1621,8 @@ export const en = {
             busyDetail: (doing: string) => `row written while ${doing}`,
             busyTip: (doing: string) =>
                 `Its row was written while ${doing}, as its services restart: the count in it is no verdict, and its next row settles it.`,
+            updatingTip: (version: string) =>
+                `Its document names ${version}: it installs it at its next fetch, and its row says once it runs it. Nothing for you to do.`,
         },
         when: {s: 's ago', min: 'min ago', h: 'h ago', day: 'day ago', days: 'days ago'},
         doc: {
@@ -1824,7 +1827,6 @@ export const en = {
             reachable: 'reachable',
             fromOf: (n: number, of: number) => `from ${n} of ${of}`,
             stoppedBy: (what: string) => `REALITY stopped by ${what}`,
-            splitHelped: (helped: boolean) => (helped ? 'hello split went through' : 'hello split did not help'),
         },
         matrix: {
             title: 'Paths',

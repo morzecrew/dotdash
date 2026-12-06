@@ -2,7 +2,7 @@ import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
-import {verdict} from '@/features/machines/health'
+import {healthOf, verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
 
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
@@ -71,6 +71,7 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
     const fromMachines = machines.flatMap((m): Attention[] => {
         const v = verdict(m)
         if (v !== 'bad' && v !== 'warn') return []
+        const health = healthOf(m)
         const lines = [
             ...(m.document_state === 'bad' ? [m.document] : []),
             ...(m.problems ?? []),
@@ -81,7 +82,7 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
                 key: `m:${m.name}`,
                 tone: v,
                 title: m.name,
-                detail: lines[0] ?? m.health,
+                detail: lines[0] ?? [health.word, health.detail].filter(Boolean).join(': '),
                 machine: m.name,
                 machines: [m.name],
             },

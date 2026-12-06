@@ -1081,7 +1081,6 @@ function MatrixRow({
     const Icon = KIND_ICON[of?.kind ?? ''] ?? Globe
     const notes = [
         r.blocked_by && o.stoppedBy(t.blockedBy[r.blocked_by] ?? r.blocked_by),
-        r.reality_split != null && o.splitHelped(r.reality_split),
         address && r.address && r.address !== address && x.otherAddress(r.address),
     ].filter((n): n is string => !!n)
     const label = own ? (
@@ -1111,7 +1110,12 @@ function MatrixRow({
             <span className='k-muted'>{canaryFacts(solo).join(' · ')}</span>
         </span>
     ) : flat ? (
-        `${canary} · ${group}`
+        // A server is in one group: its page names the canary alone.
+        m.kind === 'server' ? (
+            canary
+        ) : (
+            `${canary} · ${group}`
+        )
     ) : (
         group
     )
