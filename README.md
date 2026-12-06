@@ -6,9 +6,9 @@
 
 <div align="center">
 
-[![Release](https://img.shields.io/github/v/release/morzecrew/dotdash?label=Release&color=8b6cf0)](https://github.com/morzecrew/dotdash/releases)
-[![Docs](https://img.shields.io/badge/Docs-morzecrew.github.io-8b6cf0)](https://morzecrew.github.io/dotdash/)
-[![Licence](https://img.shields.io/github/license/morzecrew/dotdash?label=Licence&color=8b6cf0)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/morzecrew/dotdash?label=Release)](https://github.com/morzecrew/dotdash/releases)
+[![Docs](https://img.shields.io/badge/Docs-morzecrew.github.io-blue)](https://morzecrew.github.io/dotdash/)
+[![Licence](https://img.shields.io/github/license/morzecrew/dotdash?label=Licence)](LICENSE)
 
 </div>
 
