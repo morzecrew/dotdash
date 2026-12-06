@@ -93,12 +93,14 @@ dialog links the release notes and installs it one of two ways:
 **Update now…** under Settings, **Updates**, or **Update…** on the Overview,
 updates many machines at once:
 
-1. Choose the release, then **A kind**, **Every kind** or **Chosen machines**.
-   A machine with its own release keeps it unless you choose it by name.
+1. Choose the release: the newest patch of each recent minor. Then choose
+   **A kind**, **Every kind** or **Chosen machines**. A kind's machines with
+   a release of their own go back to the kind's. Only one that holds stays.
 2. **Continue**, check each machine's release from and to, then **Add to
    draft**.
-3. Publish. Each machine installs within its sync interval and stays on that
-   release until set back to **Nightly**.
+3. Publish. Each machine reads **Updating** until it runs the release, which
+   it installs at its next fetch. It stays on that release until set back to
+   **Nightly**.
 
 A release that needs you first offers each machine's update ticket instead.
 

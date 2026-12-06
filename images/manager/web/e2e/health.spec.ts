@@ -40,6 +40,23 @@ test('a server mid-update reads as updating, never down, and its relays’ legs 
     })
 })
 
+test('a machine sent a release reads as updating to it, not as a document waiting', async ({page}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/machines`)
+        const c1 = page.getByRole('row', {name: /^c1 /})
+        await expect(c1.getByText('Updating')).toBeVisible()
+        await expect(c1.getByTitle('Updating to 0.30.0')).toBeVisible()
+        await expect(c1.getByText('Document waiting')).toHaveCount(0)
+        await page.getByRole('button', {name: /^Needs you/}).click()
+        await expect(c1).toHaveCount(0)
+
+        await page.goto(`${service.url}/machines/c1`)
+        await expect(page.getByText('updating to 0.30.0')).toBeVisible()
+        await expect(page.getByText('Updating', {exact: true})).toBeVisible()
+        await expect(page.getByText(/pending \d/)).toHaveCount(0)
+    })
+})
+
 test('a row that doesn’t verify is said once, on the Health tile, without its installation id', async ({page}) => {
     await seeded(page, async (service) => {
         await page.goto(`${service.url}/machines/r2`)

@@ -29,6 +29,10 @@ Its next row settles it. One still running after 30 minutes reads down: set
 how long under Settings, **Advanced**, **Updating for at most** (10 to 60
 minutes).
 
+A machine sent a release also reads **Updating**, from Publish until its row
+runs that release, rather than **Document waiting**. Past **Updating for at
+most** and one fetch, what holds it shows instead.
+
 ## Activity
 
 **Activity** lists publishes, auto-applies and renewals, snapshots and

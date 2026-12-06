@@ -219,7 +219,11 @@ function ReleaseCard({machine: m, offer, onUpdate}: {machine: Machine; offer: Of
                                         </span>
                                     ),
                                 }
-                              : !!timer && m.joined && {label: c.byItself, value: c.nightly(timer)},
+                              : // A named release, its own or its kind's, leaves its timer nothing to install.
+                                !!timer &&
+                                m.joined &&
+                                !own &&
+                                !rel?.version && {label: c.byItself, value: c.nightly(timer)},
                         !!own && {label: t.fields.managed, value: own},
                         !!op?.kind && {
                             label: t.fields.operation,

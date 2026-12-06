@@ -7,6 +7,7 @@ facts carry only whether each of its lines answers, by its tag."""
 
 import json
 import re
+import time
 from collections.abc import Callable
 from typing import Annotated, Any, Literal, TypedDict, Union
 
@@ -19,11 +20,21 @@ from ..core import status
 from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
-from ..core.roster import IMAGES, Canary, Client, Machine, Network, Relay, Release, Server, Utility
+from ..core.roster import (
+    IMAGES,
+    Canary,
+    Client,
+    Machine,
+    Network,
+    Relay,
+    Release,
+    Server,
+    Utility,
+)
 from ..core.status import epoch
-from . import acme
+from . import acme, rollout
 from .aggregate import Aggregate
-from .releases import Channel, ReleaseInfo
+from .releases import Channel, ReleaseInfo, latest_patches
 
 # What a ticket, a script or a rename sets, never the settings form: the
 # installation, the credential, which only ever goes in, the folder on the
@@ -55,6 +66,10 @@ class Seen(BaseModel):
     step: str | None = None
     why: str | None = None
     names: list[str] = []
+
+
+# How often a machine fetches its document where its row doesn't say: morzer's default.
+POLLS = 900
 
 
 class Sync(BaseModel):
@@ -186,6 +201,11 @@ class MachineView(BaseModel):
     staged_rollback_safe: bool | None = None
     # Its update ticket's state, made from Actions (UpdateTicket).
     update: UpdateTicket | None = None
+    # The release its last document names that its row doesn't run yet (or
+    # runs, mid-update: rollout.done), while that document is younger than
+    # Settings.update_minutes past one fetch: the update the manager sent,
+    # under way. Past that, what holds it shows: its document waiting, down.
+    updating: str | None = None
     # Its morzer's release: 0.21 and later take one from the manager.
     morzer: str | None = None
     # Where a newer morzer wrote its row, which the manager's refuses whole:
@@ -343,6 +363,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
     update ticket (Tickets.updates) and its share through (through)."""
     known, updates, shares = known or {}, updates or {}, shares or {}
     o, live = net.observed, {m.name for m in net.live.roster.machines}
+    ceiling, now = net.settings.update_minutes * 60, int(time.time())
     out = []
     for m in net.machines():
         roster = net.draft.roster if net.draft.roster.find(m.name) is m else net.live.roster
@@ -357,6 +378,10 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         last = last if last and last.id == m.id else None
         burnt = h.get("fails", 0) >= BURN_AFTER
         share, trend = shares.get((ROLE.get(m.kind, ""), m.name), (None, []))
+        want = (last.document.get("release") or {}).get("version") if last else None
+        polls = ((s := sync(row.get("sync")) if row else None) and s.interval) or POLLS
+        updating = want if (want and row and m.joined and not rollout.done(row, want, ceiling)
+                            and now - last.at <= ceiling + polls) else None
         row = row or {}
         op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
@@ -366,7 +391,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
             seen=row.get("age"),
             staged_rollback_safe=(r := known.get((m.kind, row.get("staged")))) and r.rollback_safe,
-            update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]),
+            update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]), updating=updating,
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),
             operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
@@ -689,10 +714,8 @@ class NetworkView(NetworkEdit):
 def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> NetworkView:
     r, s, channels = net.draft.roster, net.settings, channels or {}
     rows = net.observed.rows
-    newest = {k: [c.newest.version] if c.newest else [] for k, c in channels.items()}
-    offered = {k: sorted({v for m in getattr(r, k) for v in ((rows.get(m.name) or {}).get("version"),
-                                                              (rows.get(m.name) or {}).get("staged")) if v}
-                         | {*newest.get(k, [])}, key=_version, reverse=True) for k in ("server", "relay", "canary")}
+    offered = {k: _offered([(rows.get(m.name) or {}) for m in getattr(r, k)], channels.get(k))
+               for k in ("server", "relay", "canary")}
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
@@ -700,6 +723,15 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
+
+
+def _offered(rows: list[dict], c: Channel | None) -> list[str]:
+    """What a kind's release may name, newest first: each minor's newest
+    patch, of what its machines run or their channels staged, the channel's
+    newest and the last minors' releases (Channel.releases)."""
+    held = {v for row in rows for v in (row.get("version"), row.get("staged")) if v}
+    return latest_patches(held | {*(c.releases if c else [])} | ({c.newest.version} if c and c.newest else set()),
+                          minors=None)
 
 
 def _version(v: str) -> tuple:
