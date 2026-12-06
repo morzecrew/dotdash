@@ -73,6 +73,16 @@ def states(net: Network, o, facts: dict, alerted: dict[str, list], ceiling: int 
             out[f"{c.name} canary"] = "offline"
         elif (rs := [r for _, _, r in readings(net, {c.name: f})]) and not any(map(_through, rs)):
             out[f"{c.name} canary"] = "none"
+    # acme-dns as the manager found it (app.acme): what a round didn't probe stays as last alerted.
+    for u in net.utility:
+        if (p := o.probes.get(u.name)) is None:
+            keep(f"{u.name} acme-dns")
+            keep(f"{u.name} cert")
+            continue
+        if p.api != "ok" or p.dns not in ("ok", "skipped"):
+            out[f"{u.name} acme-dns"] = "api" if p.api != "ok" else "zone"
+        if p.cert_days is not None and p.cert_days < CERT_DAYS:
+            out[f"{u.name} cert"] = "expired" if p.cert_days < 0 else "expiring"
     # A rollout paused (app.rollout), by the first machine of its wave in the roster.
     if (r := o.rollout) and r.paused and (at := [n for n in r.waves[r.wave] if net.find(n)]):
         out[f"{at[0]} rollout"] = "paused"
@@ -117,6 +127,9 @@ def said(aspect: str, was: str | None, now: str | None, cdns: dict[str, str] | N
             ("canary", "none"): "gets through to none of its targets", ("canary", None): "gets through again",
             ("cert", "expiring"): f"its certificate runs out in under {CERT_DAYS} days",
             ("cert", "expired"): "its certificate ran out", ("cert", None): "its certificate was renewed",
+            ("acme-dns", "api"): "its API doesn't answer: certificates under acme-dns don't renew",
+            ("acme-dns", "zone"): "its zone doesn't answer: certificates under acme-dns don't renew",
+            ("acme-dns", None): "answers again",
             ("rollout", "paused"): "the release rollout paused at its wave: see the manager",
             ("rollout", None): "the release rollout is paused no more"}[what, now]
 

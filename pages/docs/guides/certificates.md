@@ -72,6 +72,27 @@ the machine, the DNS records, the install and registration.
 - Put its zone under a domain apart from the servers' and the relays', such as
   `auth.example.org`.
 
+### Following it from the manager
+
+The manager can follow acme-dns from dotdash-utils 0.4.0 on, as it follows a
+server. It then shows it on Machines, offers its updates, and asks it every
+round, the way Let's Encrypt and your machines' Caddy do:
+
+- its API's `/health` over HTTPS, and the days its certificate has left;
+- its zone's SOA over UDP at its address. Behind the manager's proxy this is
+  skipped, as UDP doesn't go through one.
+
+A failure fails the **acme-dns answers** check and sends an alert. The
+certificates keep about 30 days of slack, so fix it then, not when they
+expire.
+
+To follow one installed already, **Take over** on Machines, with the kind
+**acme-dns**. For a new one, **Add machine** with that kind, then **Install**
+with its zone, address and nameserver.
+
+Its first document brings `register_token`, which the manager registers
+parents with. A network has one acme-dns.
+
 ## Limits and troubleshooting
 
 - A two-label domain, such as `example.net`, has no parent. Caddy takes a

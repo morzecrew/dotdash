@@ -1,6 +1,6 @@
 """The keys and ids the manager makes: the authority's signing key, each server
-group's shared keys, every device's id, the client machines' proxy passwords,
-and the rules Xray and the servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
+group's shared keys, every device's id, the client machines' proxy passwords
+and acme-dns's register token, and the rules Xray and the servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
 and render reads them as a state dict of this shape (Copy.state)."""
 
 import base64
@@ -140,9 +140,12 @@ def fill(net: Network, state: dict | None = None) -> dict:
     for name in names:
         if name not in ids:
             ids[name] = new_id(ids)
-    clients = {c.name for c in net.client}
-    passwords = state["passwords"] = {n: p for n, p in state.get("passwords", {}).items() if n in clients}
+    clients, utilities = {c.name for c in net.client}, {u.name for u in net.utility}
+    passwords = state["passwords"] = {n: p for n, p in state.get("passwords", {}).items() if n in clients | utilities}
     for name in clients:
         passwords.setdefault(name, secrets.token_urlsafe(18))
+    # acme-dns's register_token, which its /register takes from the manager alone.
+    for name in utilities:
+        passwords.setdefault(name, secrets.token_urlsafe(32))
     state.setdefault("published", {})
     return state

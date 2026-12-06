@@ -246,7 +246,9 @@ def machines(net: Aggregate) -> list[Check]:
     certs = {}
     for m in joined:
         kept = o.facts.get(m.name)
-        days = (kept.facts if kept else {}).get("cert_days")
+        # acme-dns's API's, as the manager found it (app.acme).
+        days = (p := o.probes.get(m.name)) and p.cert_days if m.kind == "utility" else (
+            kept.facts if kept else {}).get("cert_days")
         if type(days) is int and days < CERT_DAYS:
             certs[m.name] = days
     out.append(Check(key="certificates", area="machines",
@@ -255,6 +257,19 @@ def machines(net: Aggregate) -> list[Check]:
                      said=", ".join(f"{n}: {d} days left" for n, d in sorted(certs.items()))
                      or f"None expires within {CERT_DAYS} days", machines=sorted(certs),
                      fix="Renewal failed: `sudo morzer logs` there says why" if certs else None, at=o.at or None))
+    for u in (m for m in joined if m.kind == "utility"):
+        p = o.probes.get(u.name)
+        bad = p and [f"its {what} {said}" for what, said in (("API", p.api), ("zone", p.dns))
+                     if said not in ("ok", "skipped")]
+        out.append(Check(
+            key="acme-dns", area="machines", state="unknown" if p is None else "fail" if bad else "pass",
+            title="acme-dns answers", machines=[u.name] if bad or p is None else [],
+            said="Not looked at yet: it needs its facts, from dotdash-utils 0.4.0 on" if p is None
+            else f"{u.name}: {'; '.join(bad)}" if bad
+            else f"{u.name}: its API and zone answer" + (" (the zone not checked behind the manager's proxy)"
+                                                         if p.dns == "skipped" else ""),
+            fix="Certificates under acme-dns don't renew meanwhile: `sudo morzer doctor` there, and check that "
+                "ports 53 and 443 reach it" if bad else None, at=p and p.at))
     problems = sorted({*o.problems, *(m.name for m in joined if (o.rows.get(m.name) or {}).get("facts_problem"))}
                       & {m.name for m in joined})
     out.append(Check(key="facts", area="machines", state="warning" if problems else "pass", title="Facts are read",

@@ -686,6 +686,66 @@ export function CanaryOverview({machine: m, all}: {machine: Machine; all: Machin
 }
 
 /**
+ * acme-dns's: its API and zone as the manager found them at its last round, then what its facts say of it: the zone,
+ * the nameserver its NS record names, the address it answers on, its API and whether it holds the manager's token.
+ */
+export function UtilityOverview({machine: m}: {machine: Machine}) {
+    const a = m.acme_dns
+    if (!a) return <p className='k-quiet'>{o.acmeWaiting}</p>
+    const state = (said?: string | null) =>
+        !said ? (
+            <span className='k-muted'>{t.none}</span>
+        ) : said === 'ok' ? (
+            <StatusText dot>{o.answers}</StatusText>
+        ) : said === 'skipped' ? (
+            <span className='k-muted'>{o.skipped}</span>
+        ) : (
+            <StatusText
+                tone='bad'
+                icon
+            >
+                {said}
+            </StatusText>
+        )
+    return (
+        <div className='mp-cols mp-cols--even'>
+            <Card
+                title={o.acmeDns}
+                meta={<Tip content={o.answersTip}>{o.acmeMeta(a.probed_at ? agoText(a.probed_at) : null)}</Tip>}
+            >
+                <RowList>
+                    <Row
+                        icon={Globe}
+                        title={o.apiAnswers}
+                        meta={a.api}
+                        end={state(a.api_state)}
+                    />
+                    <Row
+                        icon={Globe}
+                        title={o.zoneAnswers}
+                        meta={a.address}
+                        end={state(a.zone_state)}
+                    />
+                </RowList>
+            </Card>
+            <Card
+                title={o.zone}
+                meta={a.zone}
+            >
+                <div className='k-card__body'>
+                    <KeyValueList
+                        items={[
+                            {label: o.nameserver, value: <Code value={a.nameserver} />},
+                            {label: o.token, value: a.token ? o.tokenHeld : o.tokenWaits},
+                        ]}
+                    />
+                </div>
+            </Card>
+        </div>
+    )
+}
+
+/**
  * Each CDN once, by its name, opening its page, its hosts merged over the targets it fronts: reachable from n of n, or
  * where it failed. Its rows are drawn as a relay's CDNs card draws them (cdns/CdnsCard.tsx), its readings at the end.
  */

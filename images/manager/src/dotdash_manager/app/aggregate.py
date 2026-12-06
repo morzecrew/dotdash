@@ -37,7 +37,7 @@ class Model(BaseModel):
 class Copy(Model):
     """A roster with what the manager made for it: each group's keys, kept by
     its name after it leaves, to name it back; every device's and canary's
-    id; every client machine's proxy password.
+    id; every client machine's proxy password and acme-dns's register token.
 
     Validating one makes what it lacks and drops the ids and passwords of
     whoever left (keys.fill). So a device has its id, and a group its keys,
@@ -266,11 +266,23 @@ class Reported(Model):
     document: dict
 
 
+class Probe(Model):
+    """The manager's own look at acme-dns at at (app.acme): its API's
+    /health, its zone's SOA at its address, each "ok", "skipped" or why not,
+    and the days its API's certificate has left, where it said."""
+    at: int
+    api: str
+    dns: str
+    cert_days: int | None = None
+
+
 class Observed(Model):
     """What the observe loop read at its last round (at) and what it judged,
     as core.health, traffic and addresses keep it."""
     at: int = 0
     facts: dict[str, Kept] = {}
+    # acme-dns as the manager itself found it, by its name.
+    probes: dict[str, Probe] = {}
     # Why a machine's facts were not read at the last round, by its name.
     problems: dict[str, str] = {}
     rows: dict[str, dict] = {}

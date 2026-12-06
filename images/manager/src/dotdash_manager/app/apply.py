@@ -204,7 +204,7 @@ def word(roster: Network, m: Machine, kind: str) -> str | None:
     """m's release as the roster says it: hold, for every machine while the
     network holds updates; else m's own, hold or a version; else its kind's;
     None, its own update timer decides."""
-    return "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release")
+    return "hold" if roster.hold_updates else getattr(m, "release", None) or getattr(roster, f"{kind}_release", None)
 
 
 def as_release(want: str | None) -> dict | None:

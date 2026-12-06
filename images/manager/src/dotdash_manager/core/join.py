@@ -31,7 +31,8 @@ UPDATED = "dotdash-updated"
 # update.schedule, an OnCalendar expression, each machine a fixed offset of up
 # to 30 minutes past it): servers first, then the relays that reach them, then
 # the canaries that check both, so a night's releases land in that order.
-SCHEDULES = {"server": "*-*-* 02:00:00 UTC", "relay": "*-*-* 04:00:00 UTC", "canary": "*-*-* 06:00:00 UTC"}
+SCHEDULES = {"server": "*-*-* 02:00:00 UTC", "relay": "*-*-* 04:00:00 UTC", "utility": "*-*-* 05:00:00 UTC",
+             "canary": "*-*-* 06:00:00 UTC"}
 END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
 # stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
@@ -111,9 +112,10 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
 # OnCalendar expression, morzer 0.20 and later) and fetches its document
 # (sync.interval): every machine reports each minute, so the manager, which
 # reads each minute, sees a block a minute or two after it starts; servers and
-# relays fetch what that changes within two minutes, canaries, whose targets
-# change rarely, within five.
-CADENCE = {"server": ("*-*-* *:*:00", "2m"), "relay": ("*-*-* *:*:00", "2m"), "canary": ("*-*-* *:*:00", "5m")}
+# relays fetch what that changes within two minutes, canaries and acme-dns,
+# whose documents change rarely, within five.
+CADENCE = {"server": ("*-*-* *:*:00", "2m"), "relay": ("*-*-* *:*:00", "2m"), "canary": ("*-*-* *:*:00", "5m"),
+           "utility": ("*-*-* *:*:00", "5m")}
 
 
 def _cadence(kind: str, mz: str) -> list[str]:
@@ -225,12 +227,14 @@ def _tail(name: str, mz: str) -> list[str]:
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, upstreams: str | None = None, credentials: str | None = None,
            mirror: str | None = None, mirror_credentials: str | None = None, hint: str | None = None,
-           tunnel: str | None = None, resolver: str | None = None) -> str:
+           tunnel: str | None = None, resolver: str | None = None, address: str | None = None,
+           nameserver: str | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
     domain and upstreams, a relay its domain, and comes up idle under its
-    roster name, until its facts give the servers its relay/1 line. One
-    installed already only starts following the manager, whose document
-    brings the rest."""
+    roster name, until its facts give the servers its relay/1 line; an
+    acme-dns its zone (domain), address and nameserver. One installed
+    already only starts following the manager, whose document brings the
+    rest."""
     product = PRODUCTS[m.kind]
     mz = f"morzer --product {product}"
     init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[m.kind]}:stable",
@@ -249,6 +253,12 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
             init.append(f"--domain {shlex.quote(domain)}")
         else:
             lacking = "a domain"
+    elif m.kind == "utility":
+        if domain and address and nameserver:
+            init += [f"--domain {shlex.quote(domain)}", f"--set {shlex.quote(f'address={address}')}",
+                     f"--set {shlex.quote(f'nameserver={nameserver}')}"]
+        else:
+            lacking = "its zone, address and nameserver"
     init += [f"--set {shlex.quote(f'{k}={v}')}" for k, v in (doc or {}).get("parameters", {}).items()]
     if lacking:
         fresh = [f"echo {shlex.quote(f'join: {m.name} is not installed yet, and installing it needs {lacking}')}", "exit 1"]

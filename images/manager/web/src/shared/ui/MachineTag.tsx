@@ -1,8 +1,14 @@
 import {Link} from '@tanstack/react-router'
-import {Eye, Monitor, RadioTower, Server, type LucideIcon} from 'lucide-react'
+import {Eye, Globe, Monitor, RadioTower, Server, type LucideIcon} from 'lucide-react'
 
 /** Each machine kind's icon, as the sidebar, the graph and the tags draw it. */
-export const KIND_ICON: Record<string, LucideIcon> = {server: Server, relay: RadioTower, canary: Eye, client: Monitor}
+export const KIND_ICON: Record<string, LucideIcon> = {
+    server: Server,
+    relay: RadioTower,
+    canary: Eye,
+    client: Monitor,
+    utility: Globe,
+}
 
 /** A machine named in a row: a quiet tag with its kind's icon, opening its page. */
 export function MachineTag({name, kind}: {name: string; kind?: string}) {

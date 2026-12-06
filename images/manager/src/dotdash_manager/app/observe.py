@@ -65,7 +65,7 @@ from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.roster import Network, Relay, Server
-from . import activity, apply, checks, deployments, draft, hint, rollout
+from . import acme, activity, apply, checks, deployments, draft, hint, rollout
 from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
 from .backups import Backups, Outcome
@@ -301,6 +301,8 @@ class Observer:
         now = int(self.clock())
         kept = {n: k.model_dump() for n, k in net.observed.facts.items()}
         facts, problems = await asyncio.to_thread(mz.gather, kept, now)
+        utilities = [m.name for m in net.machines() if m.kind == "utility" and m.name in facts]
+        probes = await asyncio.to_thread(lambda: {n: acme.probe(facts[n], now) for n in utilities})
         rows = await asyncio.to_thread(mz.rows)
         self.awaited = {n: serial for n, serial in self.awaited.items() if not took(rows.get(n), serial)}
         try:
@@ -317,6 +319,7 @@ class Observer:
             # (apply.takes_release, takes_relay_cdns) until the next read.
             rows = {**{n: r for n, r in o.rows.items() if n in mz.unread}, **rows}
             since, o.at, o.problems, o.rows, o.newer = o.at, now, problems, rows, mz.newer
+            o.probes = probes
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.

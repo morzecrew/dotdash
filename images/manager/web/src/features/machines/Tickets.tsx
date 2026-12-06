@@ -320,7 +320,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     )
 }
 
-const KINDS: Kind[] = ['server', 'relay', 'canary']
+const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
 
 /** Takes over a machine set up by hand: its name, its kind, and what its kind needs to land. */
 export function TakeOverDialog({choices}: {choices: Choices}) {
@@ -857,7 +857,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                 <span className='k-t-figure'>{offer.version}</span>
                 <a
                     className='k-link'
-                    href={releaseNotes(offer.version)}
+                    href={releaseNotes(offer.version, machine.kind)}
                     target='_blank'
                     rel='noreferrer'
                 >
@@ -930,6 +930,8 @@ function InstallDialog({
     const id = useId()
     const [domain, setDomain] = useState('')
     const [upstreams, setUpstreams] = useState('')
+    const [address, setAddress] = useState('')
+    const [nameserver, setNameserver] = useState('')
     const kind = machine.kind
     const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
         <div className='k-field'>
@@ -963,6 +965,8 @@ function InstallDialog({
                     action: 'install',
                     domain: domain || null,
                     upstreams: upstreams || null,
+                    address: address || null,
+                    nameserver: nameserver || null,
                 })
             }}
             footer={
@@ -998,6 +1002,13 @@ function InstallDialog({
                         value={upstreams}
                         onChange={setUpstreams}
                     />
+                )}
+                {kind === 'utility' && (
+                    <>
+                        {field('domain', m.zone, domain, setDomain, m.zoneHint)}
+                        {field('address', m.address, address, setAddress, m.addressHint)}
+                        {field('nameserver', m.nameserver, nameserver, setNameserver, m.nameserverHint)}
+                    </>
                 )}
                 {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
                 <FormError error={error} />

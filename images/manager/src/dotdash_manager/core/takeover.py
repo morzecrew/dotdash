@@ -50,6 +50,7 @@ MANAGED = {
     "relay": (("ipv6", "server_link", "via_link", "via_fingerprint", "tunnel_group", "name", "cdn_hosts",
                "http_origin_from", "http_origin_host", "cdn_only"), ("servers", "via")),
     "canary": ((), ("targets",)),
+    "utility": ((), ("register_token",)),
 }
 # Read with them (a relay before 0.28 manages no name, but has one) and kept
 # out of the report: a relay's own name, which its relay/1 line and its id on

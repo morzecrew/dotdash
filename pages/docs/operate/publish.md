@@ -62,6 +62,7 @@ at its kind's hour, plus up to 30 minutes:
 | --- | --- |
 | server | 02:00 UTC |
 | relay | 04:00 UTC |
+| acme-dns | 05:00 UTC |
 | canary | 06:00 UTC |
 
 Update the manager itself by hand, before the night after a release. Every
@@ -110,7 +111,7 @@ before you Publish.
 | --- | --- |
 | Servers | One of each group per wave, the groups side by side |
 | Relays | Half of them per wave, after every server |
-| Canaries and clients | One last wave |
+| Canaries, clients and acme-dns | One last wave |
 
 Until its wave, a machine keeps the release it had. One its update timer
 decided holds meanwhile, so a rollout paused overnight doesn't become every

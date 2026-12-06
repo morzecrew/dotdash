@@ -223,7 +223,19 @@ class CanaryFacts(Facts):
     cdn: dict[Word, bool] | None = None
 
 
-SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts}
+class UtilityFacts(Facts):
+    """acme-dns's: its zone (the installation's domain), the nameserver its
+    NS record names, the address it answers on, how its API takes TLS, and
+    whether it holds the token the manager registers with."""
+    zone: Word
+    nameserver: Word
+    address: Word
+    api_tls: Literal["letsencrypt", "none"]
+    token: bool
+
+
+SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts,
+                                  "utility": UtilityFacts}
 
 
 def _safe(s: str, where: str) -> str:
@@ -244,8 +256,8 @@ def _clean(value: Any, where: str) -> Any:
 
 
 def check(kind: str, doc) -> tuple[dict | None, str]:
-    """A server's, relay's or canary's facts, cleaned, or None and why they
-    are refused. The reason names keys alone, never a value."""
+    """A server's, relay's, canary's or utility's facts, cleaned, or None
+    and why they are refused. The reason names keys alone, never a value."""
     if not isinstance(doc, dict):
         return None, "not a JSON object"
     try:
@@ -461,7 +473,7 @@ class Morzer:
         return f, why and f"its facts are refused: {why}"
 
     def gather(self, kept: dict | None = None, now: int | None = None) -> tuple[dict, dict[str, str]]:
-        """The facts of every server, relay and canary that joined, by name,
+        """The facts of every server, relay, canary and utility that joined, by name,
         read READERS at a time, and why each left out or stood in for is.
         Where none come, the machine's last good facts stand in for up to
         KEEP: kept (the observed facts), each as {id, at, facts}, which this

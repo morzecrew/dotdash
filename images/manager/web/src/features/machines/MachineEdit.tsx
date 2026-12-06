@@ -65,7 +65,7 @@ export async function machinesChanged(queryClient: ReturnType<typeof useQueryCli
     await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
 }
 
-const KINDS: Kind[] = ['server', 'relay', 'canary']
+const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
 
 /**
  * A new machine for the draft, by kind, then its page, where its install ticket is. like: a server or relay to start
