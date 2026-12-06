@@ -1,6 +1,6 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {ChevronRight, Cloud, Globe, Info, Pencil, Check} from 'lucide-react'
+import {ChevronRight, Cloud, Globe, Info, Check} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {CdnsCard} from '@/features/cdns/CdnsCard'
@@ -621,7 +621,7 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
 
 // --- A canary ----------------------------------------------------------------------------------------------------
 
-export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all: Machine[]; onEdit: () => void}) {
+export function CanaryOverview({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const slow = useSlow()
     const lines = linesOf(m, all)
     const {off, total} = tally(lines, slow)
@@ -669,16 +669,6 @@ export function CanaryOverview({machine: m, all, onEdit}: {machine: Machine; all
                 <Card
                     title={o.watches}
                     meta={pools.length ? o.speaksFor(and(pools) ?? '') : o.speaksForAll}
-                    actions={
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            onClick={onEdit}
-                        >
-                            <Pencil className='k-icon k-icon--sm' />
-                            {o.edit}
-                        </Button>
-                    }
                 >
                     <div className='mp-watch'>
                         {(m.watches ?? []).map((w) => (

@@ -236,7 +236,6 @@ export function MachinePage({name}: {name: string}) {
                     <CanaryOverview
                         machine={m}
                         all={all}
-                        onEdit={() => setSettings(true)}
                     />
                 )}
                 {shown === 'paths' && (
