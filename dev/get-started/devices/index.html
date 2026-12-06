@@ -2280,15 +2280,16 @@ with Publish.</p>
 <p>Each row shows a device's group, pools and link state: <strong>Live</strong>, <strong>Kept</strong>,
 <strong>After Publish</strong>, <strong>New links at Publish</strong> or <strong>Stop at Publish</strong>.</p>
 <p><strong>Add device</strong> asks for a name, a group, pools and <strong>Desktop</strong>. A desktop gets
-no CDN links. The row's menu has <strong>Show links…</strong>, <strong>Settings…</strong>,
-<strong>Rename…</strong>, <strong>Move to group…</strong>, <strong>Pools…</strong>, <strong>Renew link…</strong> and
-<strong>Revoke…</strong>. Tick several devices to act on them together.</p>
+no CDN links. The row's menu has <strong>Show links…</strong>, <strong>Edit…</strong>, <strong>Renew
+link…</strong> and <strong>Revoke…</strong>. <strong>Edit…</strong> holds its name, group, pools and
+<strong>Desktop</strong>. Tick several devices to act on them together.</p>
 <h2 id="a-devices-id">A device's id<a class="headerlink" href="#a-devices-id" title="Permanent link">&para;</a></h2>
 <p>A device keeps its id, links and subscription URL for life.</p>
 <ul>
 <li><strong>Renamed</strong>: only its name on the servers changes, at Publish.</li>
 <li><strong>Moved</strong>: it gets the new group's links and subscription URL at Publish.
-  The old ones stop working.</li>
+  The old ones stop working. A group that holds a device of the same name
+  can't be picked.</li>
 <li><strong>Renew link…</strong>: a new id and new links, for a link that may have leaked.</li>
 <li><strong>Revoked and added again</strong>: a new id and new links.</li>
 </ul>
@@ -2299,8 +2300,8 @@ revoke back and leaves the rest of the draft alone. After Publish, add the
 device again instead. It gets a new id and new links.</p>
 <h2 id="showing-links">Showing links<a class="headerlink" href="#showing-links" title="Permanent link">&para;</a></h2>
 <p><strong>Show links…</strong> asks you to sign in again. It shows one subscription URL per
-server of the group, then one per relay, each with a copy button and a QR
-code. All serve the same subscription. With subscriptions off, run
+server of the group, then one per relay, each named by its server or relay,
+with a copy button and a QR code. All serve the same subscription. With subscriptions off, run
 <code>client-config</code> on a server.</p>
 <h2 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h2>
 <p><strong>Groups</strong> shows a card per server group: its relays, devices, servers and

@@ -5387,12 +5387,20 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.</li>
+<li>
+<p>The manager's tab icon is its sidebar's mark, the violet dot and dash on dark violet.</p>
+</li>
+<li>
+<p><strong>A device's Edit</strong> holds its name, group, pools and desktop, so its row's menu is Show links, Edit, Renew link and Revoke. Machines and CDNs open theirs from <strong>Edit</strong> too, E on a machine's page. A device's Links name each link by its server or relay rather than its host.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Topology's group panel shows a server's latency the way it shows a relay's, and a row's hover sits inside the panel.</p>
+</li>
+<li>
+<p>Moving devices to a group that holds a device of the same name failed only on submit: that group is now offered disabled, with the names it already holds.</p>
 </li>
 <li>
 <p><strong>Where the time goes</strong> added a relay's own figure for its leg, a fetch on a new connection worth several round trips, so its parts could add up to far more than the round trip. The leg is now what the way to the entry and the upstream line leave, and parts that still add up to more leave the round trip whole.</p>
