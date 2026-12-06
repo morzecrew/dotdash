@@ -23,6 +23,7 @@ import {toast} from '@/shared/ui/Toast'
 
 import {asEdit, draftChanged, networkQuery, saveNetwork, type NetworkEdit, type NetworkView} from './api'
 import {SyncHint} from './SyncHint'
+import {CleanIpKey} from '@/features/cleanip/CleanIpKey'
 import {UpdateDialog} from './UpdateDialog'
 
 const t = en.network
@@ -738,6 +739,7 @@ export function AdvancedSettings() {
                 </Card>
             </NetworkFormBar>
             <SyncHint />
+            <CleanIpKey />
             <KeyValueList
                 className='px-1 pt-3'
                 items={[

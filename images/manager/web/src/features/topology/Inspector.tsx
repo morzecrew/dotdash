@@ -15,6 +15,7 @@ import {
 import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
+import {checkFlags, checkLine, type IpCheck, reportUrl} from '@/features/cleanip/api'
 import {lastReading, pct} from '@/features/cdns/model'
 import {agoParts, busyWord, CERT_WARN} from '@/features/machines/health'
 import {LatencyDialog} from '@/features/machines/Latency'
@@ -350,7 +351,7 @@ function watchedBy(names: string[], target: string, machines: Machines, row: Row
 const cleanIp = (exit: string) => (
     <a
         className='k-link'
-        href={`https://cleanip.io/${exit.split(' ').at(-1)}`}
+        href={reportUrl(exit)}
         target='_blank'
         rel='noreferrer'
     >
@@ -358,6 +359,15 @@ const cleanIp = (exit: string) => (
         <ExternalLink className='k-icon k-icon--sm' />
     </a>
 )
+
+/** What CleanIP said of the exit, with the operator's key: its line, then what it finds it to be, amber. */
+const Checked = ({check}: {check?: IpCheck | null}) =>
+    check ? (
+        <span className='k-t-meta block'>
+            {checkLine(check)}
+            {checkFlags(check) && <span className='k-status--warn block'>{checkFlags(check)}</span>}
+        </span>
+    ) : null
 
 type Ctx = Omit<Props, 'onClose'> & {onBreak: (at: At) => void}
 
@@ -673,6 +683,7 @@ function describe(ctx: Ctx): View {
                                             {s.exit_score && listing(s.exit_score) && (
                                                 <span className='k-t-meta block'>{listing(s.exit_score)}</span>
                                             )}
+                                            <Checked check={s.exit_check} />
                                             {cleanIp(s.exit)}
                                         </dd>
                                     </>
@@ -917,6 +928,14 @@ function describe(ctx: Ctx): View {
                                 <>
                                     <dt>{t.rows.listed}</dt>
                                     <dd>{listing(score)}</dd>
+                                </>
+                            )}
+                            {s.exit_check && (
+                                <>
+                                    <dt>{en.cleanip.rowLabel}</dt>
+                                    <dd>
+                                        <Checked check={s.exit_check} />
+                                    </dd>
                                 </>
                             )}
                         </dl>

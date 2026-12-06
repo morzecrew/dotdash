@@ -83,3 +83,19 @@ test('Topology lists who watches a machine with their readings, and an upstream 
         )
     })
 })
+
+test('CleanIP’s word on a server’s exit, with the key kept under Advanced', async ({page}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/machines/a1`)
+        const exit = page.getByRole('region', {name: 'Exit'})
+        await expect(exit.getByText('71 · B · Datacenter IP · Broadcast IP')).toBeVisible()
+        await expect(exit.getByRole('link', {name: 'CleanIP'})).toHaveAttribute(
+            'href',
+            'https://cleanip.io/203.0.113.7',
+        )
+
+        await page.goto(`${service.url}/settings/advanced`)
+        await expect(page.getByText(/^Read .* · 1 exit · 17 new addresses left$/)).toBeVisible()
+        await expect(page.getByText('cip_e2e')).toHaveCount(0)
+    })
+})

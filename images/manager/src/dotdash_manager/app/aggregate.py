@@ -88,6 +88,7 @@ class Copy(Model):
 # A Telegram bot's token, as BotFather gives it, and a chat: its id, or @<name> of a public one.
 TOKEN = r"^[0-9]{1,20}:[A-Za-z0-9_-]{20,128}$"
 CHAT = r"^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$"
+CLEANIP_KEY = r"^cip_[A-Za-z0-9_-]{8,200}$"
 # A DNS over HTTPS resolver, as morzer's sync.hint_resolver takes one.
 RESOLVER = r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
 
@@ -151,6 +152,9 @@ class Settings(Model):
     # is ever sent.
     telegram_token: Annotated[str, Field(pattern=TOKEN)] | None = None
     telegram_chat: Annotated[str, Field(pattern=CHAT)] | None = None
+    # The CleanIP key the servers' exits are looked up with (app.cleanip),
+    # which no read endpoint returns. Without it, nothing is asked.
+    cleanip_key: Annotated[str, Field(pattern=CLEANIP_KEY)] | None = None
     # The sync hint's registration (app.hint): None, no hint, and machines
     # fetch on their own interval.
     hint: Hint | None = None

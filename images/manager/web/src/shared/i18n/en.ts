@@ -1519,6 +1519,24 @@ export const en = {
         mirrorJoined: 'Joined machines take the new mirror with Take over again.',
     },
 
+    cleanip: {
+        title: 'CleanIP',
+        line: 'what each server’s exit looks like to the sites it visits',
+        key: 'API key',
+        keyHint:
+            'From cleanip.io, under Account, API. The manager looks up each server’s exit with it, a new address at most 20 a day; looking one up again is free.',
+        drop: 'Drop the key',
+        on: 'CleanIP lookups on',
+        off: 'CleanIP lookups off',
+        read: (when: string) => `Read ${when}`,
+        checked: (n: number) => (n === 1 ? '1 exit' : `${n} exits`),
+        remaining: (n: number) => (n === 1 ? '1 new address left' : `${n} new addresses left`),
+        notRead: 'Not read yet: the next round looks the exits up',
+        flags: {proxy: 'a proxy', vpn: 'a VPN', tor: 'Tor'},
+        listed: (what: string) => `Found to be ${what}`,
+        report: 'CleanIP',
+        rowLabel: 'CleanIP',
+    },
     alerts: {
         title: 'Alerts',
         line: 'A Telegram message when something changes, and when it recovers.',
@@ -2530,7 +2548,7 @@ export const en = {
             address: 'Address',
             paths: 'Paths',
             exit: 'Exit',
-            risk: 'Risk',
+            risk: 'Proxy risk',
             network: 'Network',
             listed: 'Listed',
             running: (running: number, of: number) => `${running} of ${of} services running`,
@@ -2555,8 +2573,8 @@ export const en = {
         flags: {proxy: 'a proxy', vpn: 'a VPN', hosting: 'hosting'},
         ofHundred: (n: number) => `${n} of 100`,
         cleanIp: 'CleanIP',
-        exitOfLine: 'Its server’s exit through this line, as proxycheck.io scored it',
-        exitOfPicked: 'Its server’s exit through the line it picks, as proxycheck.io scored it',
+        exitOfLine: 'Its server’s exit through this line',
+        exitOfPicked: 'Its server’s exit through the line it picks',
         /** Why a canary finds a path blocked, by the cause its reading names. */
         blockedBy: {
             sni: (target: string) => `Blocked by SNI: the canary’s network drops REALITY’s hello for ${target}’s name.`,

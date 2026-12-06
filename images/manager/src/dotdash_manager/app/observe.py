@@ -69,9 +69,10 @@ from . import acme, activity, apply, checks, deployments, draft, hint, rollout
 from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
 from .backups import Backups, Outcome
+from .cleanip import Ips
 from .releases import Releases
 from .vault import Vault
-from .views import _typed, counted
+from .views import _typed, counted, exits
 
 log = logging.getLogger(__name__)
 
@@ -215,11 +216,11 @@ def moved(old, new) -> int | None:
 class Observer:
     def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time,
                  backups: Backups | None = None, notify: Callable[..., Awaitable[None]] = telegram.send,
-                 releases: Releases | None = None, origin: str | None = None):
+                 releases: Releases | None = None, origin: str | None = None, ips: Ips | None = None):
         self.vault, self.morzer, self.clock, self.backups, self.notify = vault, morzer, clock, backups, notify
         # The channels' newest releases, and the name the manager is served at
         # (api.app's --origin), which the checks read.
-        self.releases, self.origin = releases, origin
+        self.releases, self.origin, self.ips = releases, origin, ips
         # The last alert sent, and the last that failed since: Settings shows them.
         self.alert_sent: Outcome | None = None
         self.alert_failed: Outcome | None = None
@@ -278,6 +279,8 @@ class Observer:
             await self.watch()
             if self.releases:
                 self.releases.kick()
+            if self.ips and (net := self.vault.network):
+                self.ips.kick(exits(net), net.settings.cleanip_key)
 
     async def watch(self) -> None:
         """The checks as they stand after the round, each that changed state

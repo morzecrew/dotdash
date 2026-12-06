@@ -12,7 +12,8 @@ of a1, which no canary watches. r1 reports a host no CDN holds. r2 runs
 
 With latency, every machine on 0.29: c1 reads xhttp through r1 in 168 ms, 412
 on a new connection, 50 to r1, reality blocked; a1's line is 96, so r1's leg
-to a1 is 22 (r1's own fetch through it 54). a1 exits at 203.0.113.7.
+to a1 is 22 (r1's own fetch through it 54). a1 exits at 203.0.113.7, which
+CleanIP, with the seed's key, scores 71, B, a broadcast datacenter address.
 
 With updating, a1 mid-update: its row written 3 minutes into it counts no
 services, so r1's leg to a is down meanwhile; r2's facts read last as a
@@ -48,6 +49,7 @@ from dotdash_manager.adapters.morzer import Authority  # noqa: E402
 from dotdash_manager.api.app import HOST, create_app  # noqa: E402
 from dotdash_manager.app import acme, apply, draft  # noqa: E402
 from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Registration, Settings  # noqa: E402
+from dotdash_manager.app.cleanip import IpCheck  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import loads  # noqa: E402
 from test_alerts import row  # noqa: E402
@@ -120,6 +122,7 @@ if cover:
     read["r1"] |= {"cover": "http://vaultwarden:8080"}
     read["r2"] |= {"cover": "pages"}
 if latency:
+    seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8})
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}},
                    "exit": {"ipv4": "203.0.113.7", "score": {"risk": 0, "type": "Business", "proxy": False,
                                                              "vpn": False, "hosting": False}}}
@@ -165,6 +168,9 @@ if cdns:
     app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
 if latency or cover:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
+    app.state.ips.read = lambda ip, key, at: (IpCheck(ip=ip, at=at, score=71, grade="B", usage="datacenter",
+                                                      usage_label="Datacenter IP", origin="broadcast",
+                                                      origin_label="Broadcast IP", proxy=False, vpn=False), 17)
 if utility:
     # acme-dns on dotdash-utils' release, the rest on dotdash's.
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.4.0" if n == "ns" else "0.30.0"} for n in read}

@@ -150,6 +150,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
                                         identity="AGE-SECRET-KEY-1SECRET"), live=live, draft=live,
                     settings=Settings(mirror="file:///m", mirror_credentials="secret: mirror-cred",
                                       telegram_token="123456:" + "T" * 35, telegram_chat="-100123",
+                                      cleanip_key="cip_secretcleanipkey",
                                       hint=Hint(username="5d26a340-2e1d-4b6b-af1a-4aab569897b7",
                                                 password="hintpasswordhintpasswordhintpassword1234",
                                                 subdomain="37c51280-79ca-435f-af32-c775eb67e2ab",
@@ -174,7 +175,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
     draft.add_device(net, "pad", "a", False)
     secrets = [net.authority.key, net.authority.identity, net.authority.credentials, "own-a", "doc-secret", "f" * 64,
                "mirror-cred", "hintpasswordhintpasswordhintpassword1234", "parentpasswordparentpasswordparent1234",
-               "held-host", "held-key", "held-id", "T" * 35,
+               "held-host", "held-key", "held-id", "T" * 35, "secretcleanipkey",
                "secretpath", "o.example.net/e/tok", "e/tok/s", "own-tok", "JBSWY3DPEHPK3PXP", "c0de" * 16, net.login.user_handle,
                *live.ids.values(), *live.passwords.values(), *net.draft.ids.values(),
                *(v for keys in live.keys.values() for v in keys.values())]
@@ -188,7 +189,7 @@ def test_no_read_route_returns_a_secret(tmp_path):
                               "/api/network/authority", "/api/network/hint", "/api/alerts", "/api/history",
                               "/api/checks", "/api/deployments", "/api/diagnostics", "/api/history/fleet",
                               "/api/activity", "/api/cdns", "/api/cdns/unclaimed", "/api/rollout",
-                              "/api/acme-dns/parents", "/api/dns"}, \
+                              "/api/acme-dns/parents", "/api/dns", "/api/cleanip"}, \
             "every read route is swept"
         out = "".join(c.get(path).text for path in (*reads, *(f"/api/machines/{m.name}" for m in live.roster.machines),
                                                      *(f"/api/history?machine={m.name}" for m in live.roster.machines),
