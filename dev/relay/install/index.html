@@ -2445,10 +2445,12 @@ xray</code> names the line. Fix it and save again.</p>
 <h2 id="7-check">7. Check<a class="headerlink" href="#7-check" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>servers<span class="w"> </span>--output
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>a                live     a.example.com ok 41 ms; 14 devices, digest 3f9a1c2b, list 42 s old
-b                live     b.example.com ok 63 ms; 3 devices, digest 0d1e2f3a, list 42 s old
+<div class="highlight"><pre><span></span><code>a                live     a.example.com ok 41 ms; picked a.example.com; 14 devices, digest 3f9a1c2b, list 42 s old
+b                live     b.example.com ok 63 ms; picked b.example.com; 3 devices, digest 0d1e2f3a, list 42 s old
 gateway: last round 18 s ago
 </code></pre></div>
+<p><code>picked</code> is the server Xray sends that group's devices through now, the
+fastest that answers.</p>
 <p>A group that is <code>refused</code> has servers that answer but have no list for this
 relay: its line is not in their <code>relays</code>, or its <code>servers</code> line is out of
 date. <code>down</code> is no server answering. <code>entry-check</code> then tries each of the

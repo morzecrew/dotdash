@@ -2668,7 +2668,7 @@ names.</p>
 </tr>
 <tr>
 <td><code>facts --output</code></td>
-<td>the same line as JSON, with the relay's <code>name</code>, <code>nonce</code> and each group's state under <code>groups</code>, which the relay publishes to an authority it <a href="../../server/operations/#managed-from-elsewhere">follows</a>; also <code>cert_days</code>, the whole days left on the site's certificate, and <code>cdn_path</code>, the CDNs' path, before any CDN is set; under <code>http-origin</code> <code>door</code>, its port and whom it answers, <code>"any"</code> or a list of addresses, empty for none</td>
+<td>the same line as JSON, with the relay's <code>name</code>, <code>nonce</code> and each group's state under <code>groups</code>, the server or relay it goes through now among them (<code>picked</code>), which the relay publishes to an authority it <a href="../../server/operations/#managed-from-elsewhere">follows</a>; also <code>cert_days</code>, the whole days left on the site's certificate, and <code>cdn_path</code>, the CDNs' path, before any CDN is set; under <code>http-origin</code> <code>door</code>, its port and whom it answers, <code>"any"</code> or a list of addresses, empty for none</td>
 </tr>
 </tbody>
 </table>

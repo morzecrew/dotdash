@@ -2556,7 +2556,9 @@ a line that is really down fails them itself. <code>upstream_mode</code> decides
   rest in order, <code>ipv6-0</code> and on under <code>ipv6=separate</code>. Each says whether
   the line answered its last probe and how many milliseconds it took, as of
   the last minute, so a dead backup shows before the first line fails; the
-  <a href="../../manager/#exits">manager</a> shows them on the server's page.</li>
+  <a href="../../manager/#exits">manager</a> shows them on the server's page. Beside
+  them, <code>upstream_mode</code> names the mode, so the manager knows which line
+  carried a reading.</li>
 <li><code>doctor</code> passes while any line carries. <code>exit-check</code> shows the exit in use.
   If you <a href="../operations/#pin-the-exit-ip">pin the exit IP</a>, match every line's
   address to stay quiet when another carries, such as

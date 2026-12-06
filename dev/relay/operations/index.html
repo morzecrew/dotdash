@@ -2609,7 +2609,9 @@ can't read keeps it from starting: <code>doctor</code> says so at once, and Xray
 <p>A <a href="../../server/several-servers/">new server</a> sharing a group's keys goes
 into that group's line, which its <code>relay-config</code> prints with every server of
 the group. The relay uses whichever of a group's servers answers fastest,
-and the group stays live while one serves its list.</p>
+and the group stays live while one serves its list. Its facts name the one
+it uses now under the group, as <code>picked</code>, left out until a server has
+answered Xray's checks.</p>
 <p>The relay reaches each group's servers over XHTTP with REALITY
 (<code>server_link=xhttp-reality</code>, the default), on the port and path the line's
 <code>xr=</code> gives, which a server under its
