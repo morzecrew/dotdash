@@ -5384,6 +5384,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>The manager sends a named release for more than one machine in waves: one server of each group at a time, then half the relays, then canaries and clients. A failed update, a refused document or a slow wave pauses it, and the Overview and Apply offer <strong>Go on now</strong> and <strong>Stop</strong>.</p>
+</li>
+<li>
 <p>The manager's Settings, Advanced, take <strong>Updating for at most</strong>: how long a machine's update, sync or restart reads Updating, not Down, 30 minutes by default, 10 to 60.</p>
 </li>
 <li>
@@ -5407,6 +5410,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p>With auto-apply on, the round after a Publish sent every machine its document again without its release, so a release or hold set in the manager went back to the machine's update timer. Auto-apply now sends the documents Publish does.</p>
+</li>
 <li>
 <p>A server mid-update keeps its place in its group's order, so auto-apply sends its relays no document as it goes and none as it comes back. Past <strong>Updating for at most</strong>, or after a failed update, it goes last as before.</p>
 </li>

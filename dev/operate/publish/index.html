@@ -1595,6 +1595,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Update now">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#waves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Waves
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2238,6 +2255,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Update now">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#waves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Waves
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2404,7 +2438,7 @@ also:</p>
 </ul>
 <h3 id="deployments">Deployments<a class="headerlink" href="#deployments" title="Permanent link">&para;</a></h3>
 <p><strong>Deployments</strong>, under Apply, lists each time documents went out: a Publish,
-an auto-apply or a renewal. Each entry shows every machine's part as
+an auto-apply, a rollout wave or a renewal. Each entry shows every machine's part as
 <strong>applied</strong>, <strong>refused</strong>, <strong>superseded</strong> or <strong>waiting</strong>. The newest 100 are
 kept.</p>
 <h2 id="updates">Updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
@@ -2466,6 +2500,51 @@ updates many machines at once:</p>
    release until set back to <strong>Nightly</strong>.</li>
 </ol>
 <p>A release that needs you first offers each machine's update ticket instead.</p>
+<h4 id="waves">Waves<a class="headerlink" href="#waves" title="Permanent link">&para;</a></h4>
+<p>A named release for more than one machine goes out in waves. Apply lists them
+before you Publish.</p>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Machines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servers</td>
+<td>One of each group per wave, the groups side by side</td>
+</tr>
+<tr>
+<td>Relays</td>
+<td>Half of them per wave, after every server</td>
+</tr>
+<tr>
+<td>Canaries and clients</td>
+<td>One last wave</td>
+</tr>
+</tbody>
+</table>
+<p>Until its wave, a machine keeps the release it had. One its update timer
+decided holds meanwhile, so a rollout paused overnight doesn't become every
+relay updating at 04:00. A wave is done once each of its machines runs the
+release, with every service up. The next wave goes a minute later.</p>
+<p>The rollout pauses and sends nothing more when a machine of the wave:</p>
+<ul>
+<li>fails its update or apply,</li>
+<li>refuses its document, or</li>
+<li>isn't done within <strong>Updating for at most</strong> (Settings, <strong>Advanced</strong>).</li>
+</ul>
+<p>The Overview and Apply show the wave, its machines and when it went, or why
+it paused. Two actions, each asking you to confirm it is you:</p>
+<ul>
+<li><strong>Go on now</strong> sends the next wave at once, paused or not.</li>
+<li><strong>Stop</strong> ends it. The machines it hasn't reached keep the release they had,
+  written to live and the draft as their own. One that followed <strong>Nightly</strong>
+  holds where it is.</li>
+</ul>
+<p>Holding, or going back to <strong>Nightly</strong>, goes out at once. While a rollout runs,
+Publish refuses another change of release.</p>
 <h3 id="holding-a-release-or-naming-one">Holding a release, or naming one<a class="headerlink" href="#holding-a-release-or-naming-one" title="Permanent link">&para;</a></h3>
 <p>Machines with morzer 0.21 or later and <code>sync.allow_release=gated</code> take these
 from Publish:</p>
