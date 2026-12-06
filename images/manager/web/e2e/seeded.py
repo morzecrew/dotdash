@@ -124,7 +124,9 @@ if cover:
                                   passwords=c.passwords, rotation=c.rotation) for c in (seed.live, seed.draft))
     read["a1"] |= {"cover": "http://uptime-kuma:3001"}
     read["r1"] |= {"cover": "http://vaultwarden:8080"}
-    read["r2"] |= {"cover": "pages"}
+    read["r2"] |= {"cover": "pages", "site": "r2.example.org"}
+    # The halves an install script carries: a ticket for one.
+    seed.authority = seed.authority.model_copy(update={"public": "RWpub", "recipient": "age1pub"})
 if latency:
     seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8})
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}},

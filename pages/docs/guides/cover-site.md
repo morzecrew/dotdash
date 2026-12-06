@@ -111,6 +111,26 @@ Machines page has a **Cover** column for them, and a machine's page has a
 - **Bundled page**, in amber: the same page as every dotdash site with no
   app.
 
+### Install a cover app
+
+A server or relay whose site serves the bundled page offers **Add a cover
+app** on its **Cover** card:
+
+1. Pick the app. Each one lists what visitors see and how many of your sites
+   serve it already. The one fewest sites serve is picked first, so the
+   sites vary.
+2. Select **Install**, and run the command it gives on the machine. It
+   installs the app with names and passwords of its own: a status page's
+   title, an account's email, a registry's image. Nobody needs the
+   passwords, and the manager keeps none of them.
+3. Once the app runs, the same command points the site's `cover` at it. If
+   the app doesn't answer, dotdash refuses the change, and the site keeps
+   serving the bundled page.
+4. Publish. The app's first document names its release alone.
+
+The host has to be joined, and its facts have to name the domain its site
+serves. The card offers nothing in place of an app of your own.
+
 ### Follow a cover app
 
 A dotdash-utils cover app you installed by hand can follow the manager, as its
@@ -137,9 +157,6 @@ It stays out of the Machines list.
   down: its site answers visitors with 502`.
 - **Released or removed with its host:** releasing the host releases its
   apps in the same command. Removing the host removes them from the draft.
-
-The manager doesn't install a cover app yet: install it by hand first, as
-above.
 
 ## Troubleshooting
 

@@ -4031,8 +4031,9 @@ export interface components {
          *     following the manager, a server or relay with its cover apps. update: a
          *     joined machine installs version, the release its channel staged, for
          *     one its update timer doesn't install by itself. product, with
-         *     takeover: the cover app of that product on the server or relay named,
-         *     which joins as a machine of its own (roster.App).
+         *     takeover or install: the cover app of that product on the joined server
+         *     or relay named, which joins as a machine of its own (roster.App);
+         *     installed, its host's site serves it (core.cover).
          */
         TicketRequest: {
             /**

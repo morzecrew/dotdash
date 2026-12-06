@@ -127,8 +127,9 @@ class TicketRequest(BaseModel):
     following the manager, a server or relay with its cover apps. update: a
     joined machine installs version, the release its channel staged, for
     one its update timer doesn't install by itself. product, with
-    takeover: the cover app of that product on the server or relay named,
-    which joins as a machine of its own (roster.App)."""
+    takeover or install: the cover app of that product on the joined server
+    or relay named, which joins as a machine of its own (roster.App);
+    installed, its host's site serves it (core.cover)."""
     action: Literal["takeover", "install", "release", "update"]
     product: Literal[COVER_APPS] | None = None
     kind: Literal["server", "relay", "canary", "utility"] | None = None
@@ -177,11 +178,21 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     host = None
     if body.product:
         # A cover app's ticket: run on its host, under its own name.
-        if body.action != "takeover" or m is None or m.kind not in ("server", "relay"):
-            raise exc.validation("A cover app is taken over on a server or relay in the draft", code="manager.invalid")
+        if body.action not in ("takeover", "install") or m is None or m.kind not in ("server", "relay"):
+            raise exc.validation("A cover app is installed or taken over on a server or relay in the draft",
+                                 code="manager.invalid")
         host, name = m, app_name(m.name, body.product)
         if (m := net.draft.roster.find(name)) is not None and not isinstance(m, App):
             raise exc.conflict(f"{name} is a {m.kind} in the draft", code="manager.taken")
+        if body.action == "install":
+            # Its site, and the edge network it joins, are its host's: there once its host is.
+            apps = [x for x in net.draft.roster.app if x.host == host.name]
+            if not host.joined:
+                raise exc.conflict(f"{host.name} is not joined yet: its cover app comes after it",
+                                   code="manager.not_joined")
+            if m is not None or len(apps) >= 2:
+                raise exc.conflict(f"{host.name} runs {body.product} already" if m else
+                                   f"{host.name} runs two cover apps already", code="manager.taken")
         kind = "app"
     elif body.action == "takeover":
         kind = body.kind or (m and m.kind)

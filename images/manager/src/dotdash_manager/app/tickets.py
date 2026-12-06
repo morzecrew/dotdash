@@ -35,8 +35,8 @@ from forze.application.integrations.authn.source_limit import SOURCE_LIMITED_COD
 from forze.base.exceptions import CoreException, exc
 
 from .. import Refused
-from ..core import join, takeover
-from ..core.roster import App, line
+from ..core import cover, join, takeover
+from ..core.roster import PRODUCTS, App, line
 from . import acme, apply, draft
 from .aggregate import Aggregate, Reported
 
@@ -218,6 +218,8 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         return join.release(name, bundle, apps)
     if action == "update":
         return join.update(name, bundle, fields["version"])
+    if kind == "app":
+        return _app_install(net, name, host, bundle, a, recovery, creds, mirror, hint, tunnel, resolver)
     doc = None
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
@@ -232,6 +234,21 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
                        fields.get("domain"), fields.get("upstreams"), creds,
                        *mirror, hint=hint, tunnel=tunnel, resolver=resolver, address=fields.get("address"),
                        nameserver=fields.get("nameserver"))
+
+
+def _app_install(net: Aggregate, name: str, host, product: str, a, recovery: str, creds, mirror, hint, tunnel,
+                 resolver) -> str:
+    """A cover app's install on its host (core.cover), with the domain its
+    host's facts say its site serves: a server's domain, a relay's site."""
+    kept = net.observed.facts.get(host.name)
+    domain = (kept.facts if kept else {}).get("domain" if host.kind == "server" else "site")
+    if product in cover.DOMAIN and not domain:
+        raise Refused(f"{product} names the domain {host.name}'s site serves, which its facts don't say yet: wait for "
+                      "them, at the manager's next round once it publishes")
+    app = App(name=name, product=product, host=host.name, folder=host.folder or host.name)
+    return join.script(app, a.target, a.public, a.recipient, recovery, cover.install(product, host.kind, domain),
+                       credentials=creds, mirror=mirror[0], mirror_credentials=mirror[1], hint=hint, tunnel=tunnel,
+                       resolver=resolver, cover=(PRODUCTS[host.kind], cover.URLS[product]))
 
 
 def tunnel_state(net: Aggregate, name: str) -> str:
@@ -286,6 +303,14 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
         return [f"{name}: released. It keeps what it applied, and from the next Publish on the manager reads and "
                 "publishes nothing for it", *(f"- {a.product} on it too" for a in apps)]
     joined = join.joined(output, name)
+    if t.action == "install" and t.kind == "app":
+        host, product = t.fields["host"], t.fields["product"]
+        draft.take_over(net, name, "app", {}, joined, None, None, None, (host, product))
+        serves = f"{join.SERVES} {name}" in output.splitlines()
+        return [f"{product} on {host}: installed as {joined[0]}",
+                f"{host}'s site serves it" if serves else
+                f"{host}'s site serves what it did: dotdash refused it, and said why above",
+                "Its first document names its release alone: Publish sends it"]
     if t.action == "install":
         draft.join(net, name, t.kind, joined, t.fields.get("credentials"))
         return [f"{name}: joined as {joined[0]}. Apply shows its first document once its facts are in"]

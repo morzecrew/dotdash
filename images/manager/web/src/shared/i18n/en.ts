@@ -1743,6 +1743,20 @@ export const en = {
                 notFollowedTip: 'Installed by hand: the manager reads what the site serves, not the app itself.',
                 takeOver: (app: string) => `Take over ${app}`,
                 notServed: 'followed, not what the site serves',
+                add: 'Add a cover app',
+                addTitle: (host: string) => `Add a cover app to ${host}`,
+                addLine: (host: string) =>
+                    `A command you run on ${host} installs it, with its own made-up names and passwords; ${host}’s site serves it once it runs.`,
+                install: (app: string) => `Install ${app}`,
+                looks: {
+                    vaultwarden: 'a password manager’s login page',
+                    'uptime-kuma': 'a public status page',
+                    beszel: 'a server monitor’s login page',
+                    gotify: 'a notification server’s login page',
+                    registry: 'a container registry behind a password',
+                } as Record<string, string>,
+                served: (n: number) =>
+                    n === 0 ? 'no site serves it yet' : n === 1 ? '1 site serves it' : `${n} sites serve it`,
             },
             acmeDns: 'acme-dns',
             acmeWaiting: 'Its facts are not read yet: acme-dns publishes them from dotdash-utils 0.4.0 on.',

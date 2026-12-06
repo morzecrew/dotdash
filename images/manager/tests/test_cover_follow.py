@@ -3,14 +3,16 @@ its host by a ticket, under its host's folder and credential, its document
 its release alone, released and removed with its host, and alerting by its
 host's site."""
 
+import re
+
 import pytest
 from test_api import started
 from test_tickets import curl, ready, urls
 
 from dotdash_manager import Refused
 from dotdash_manager.app import apply, draft
-from dotdash_manager.app.aggregate import Aggregate, Copy, Observed
-from dotdash_manager.core import alerts, join, takeover
+from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed
+from dotdash_manager.core import alerts, cover, join, takeover
 from dotdash_manager.core.render import render
 from dotdash_manager.core.roster import app_name, loads
 
@@ -88,7 +90,7 @@ def test_taken_over_on_its_host_it_joins_with_the_hosts_folder_and_credential(tm
                                       "credentials": "kind: s3\nsecret: own-a1\n"})
         r = c.post("/api/machines", json={"name": "x", "settings": {"kind": "app", "product": "gotify", "host": "a1"}})
         assert r.headers["x-error-code"] == "manager.invalid", "an app comes in by Take over alone"
-        r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "gotify"})
+        r = c.post("/api/machines/a1/tickets", json={"action": "update", "product": "gotify"})
         assert r.headers["x-error-code"] == "manager.invalid"
 
         ticket = c.post("/api/machines/a1/tickets", json={"action": "takeover", "product": "vaultwarden"}).json()
@@ -118,3 +120,46 @@ def test_taken_over_on_its_host_it_joins_with_the_hosts_folder_and_credential(tm
         r = bare.post(result_url, content="dotdash-released a1\ndotdash-released a1-vaultwarden\n")
         assert r.text.startswith("a1: released.") and "- vaultwarden on it too" in r.text
         assert not c.get("/api/machines/a1-vaultwarden").json()["joined"]
+
+
+def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serves_it(tmp_path):
+    assert cover.install("vaultwarden", "relay", "r1.example.net") == {
+        "parameters": {"network": "dotdash-relay_edge", "domain": "r1.example.net"}}
+    kuma, kuma2 = (cover.install("uptime-kuma", "server", "a1.example.net") for _ in range(2))
+    assert kuma["parameters"]["network"] == "dotdash_edge" and kuma["parameters"]["name"].endswith(" Status")
+    assert kuma["secrets"]["admin_password"] != kuma2["secrets"]["admin_password"], "made afresh for each install"
+    assert cover.install("beszel", "relay", "r1.example.net")["parameters"]["email"].endswith("@r1.example.net")
+    assert cover.install("beszel", "relay", "r1.example.net")["secrets"]["password_env"].startswith("USER_PASSWORD=")
+    reg = cover.install("registry", "relay", None)
+    user, hashed = reg["secrets"]["htpasswd"].split(":", 1)
+    assert "domain" not in reg["parameters"] and re.fullmatch(r"[a-z]+/[a-z]+:\d+\.\d+\.\d+", reg["parameters"]["image"])
+    assert hashed.startswith("$2b$") and user
+
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"}})
+        r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "vaultwarden"})
+        assert r.status_code == 409 and "not joined yet" in r.json()["detail"]
+        net = c.app.state.vault.network
+        draft.join(net, "a1", "server", ("inst_A", "RWa"), None)
+        r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "vaultwarden"})
+        assert r.status_code == 409 and "facts don't say yet" in r.json()["detail"]
+
+        net.observed.facts["a1"] = Kept(id="inst_A", at=1, facts={"domain": "a1.example.net"})
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "vaultwarden"}).json()
+        assert "| ssh root@a1 sh |" in ticket["command"]
+        script_url, result_url = urls(ticket)
+        script = bare.get(script_url).text
+        assert "--release oci://ghcr.io/morzecrew/dotdash-utils/vaultwarden:stable" in script
+        assert "--set network=dotdash_edge" in script and "--set domain=a1.example.net" in script
+        assert "/backups/a1 sync.authority=" in script
+        assert script.index("dotdash-joined") < script.index(
+            "morzer --product dotdash config set cover=http://vaultwarden:8080"), "its host serves it once it runs"
+        out = "dotdash-joined a1-vaultwarden inst_9 RW9=\ndotdash-serves a1-vaultwarden\n"
+        r = bare.post(result_url, content=out)
+        assert r.text.startswith("vaultwarden on a1: installed as inst_9\na1's site serves it\n")
+        assert (m := net.draft.roster.find("a1-vaultwarden")).joined and m.folder == "a1"
+        r = c.post("/api/machines/a1/tickets", json={"action": "install", "product": "vaultwarden"})
+        assert r.status_code == 409 and "runs vaultwarden already" in r.json()["detail"]

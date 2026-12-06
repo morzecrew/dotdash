@@ -29,6 +29,8 @@ from .roster import line as bundle
 MARKER = "dotdash-joined"
 RELEASED = "dotdash-released"
 UPDATED = "dotdash-updated"
+# A cover app installed, once its host's site serves it (script's cover).
+SERVES = "dotdash-serves"
 # When each kind's update timer installs what its channel staged (morzer's
 # update.schedule, an OnCalendar expression, each machine a fixed offset of up
 # to 30 minutes past it): servers first, then the relays that reach them, then
@@ -231,13 +233,18 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
            domain: str | None = None, upstreams: str | None = None, credentials: str | None = None,
            mirror: str | None = None, mirror_credentials: str | None = None, hint: str | None = None,
            tunnel: str | None = None, resolver: str | None = None, address: str | None = None,
-           nameserver: str | None = None) -> str:
+           nameserver: str | None = None, cover: tuple[str, str] | None = None) -> str:
     """The install script. A fresh machine is installed: a server needs its
     domain and upstreams, a relay its domain, and comes up idle under its
     roster name, until its facts give the servers its relay/1 line; an
-    acme-dns its zone (domain), address and nameserver. One installed
-    already only starts following the manager, whose document brings the
-    rest."""
+    acme-dns its zone (domain), address and nameserver; a cover app what
+    doc holds (core.cover). One installed already only starts following the
+    manager, whose document brings the rest.
+
+    cover, a cover app's host's product and the app's address: once the app
+    runs (its apply waits for its health), the host's site serves it. Set
+    there by hand, as no document names it (the bundles don't manage it),
+    and undone by dotdash if the app doesn't answer."""
     product = PRODUCTS[bundle(m)]
     mz = f"morzer --product {product}"
     init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[bundle(m)]}:stable",
@@ -289,6 +296,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         # Sync on before the first apply, so its facts go out with the first row.
         f'[ "$fresh" = 0 ] || {mz} apply',
         *_tail(m.name, mz),
+        *([f"morzer --product {cover[0]} config set {shlex.quote(f'cover={cover[1]}')}",
+           f"printf '{SERVES} %s\\n' {shlex.quote(m.name)} >&3"] if cover else []),
     ]
     return "\n".join(lines) + "\n"
 
