@@ -4,153 +4,138 @@
         <loc>https://morzecrew.github.io/dotdash/dev/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/canary/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/canary/checks/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/canary/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/canary/install/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/client/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/canary/reference/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/devices/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/first-run/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/install/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/manager/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/mac/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/relay/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/network/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/get-started/server/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/openflux/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/blocked/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/reference/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/cdn/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/rules/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/certificates/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/client/tun/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/client/mac/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/client/network/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/access/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/client/openflux/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/blocking/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/client/rules/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/cdns/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/client/tun/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/devices/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/cover-site/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/first-run/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/device-dns/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/install/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/devices/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/machines/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/manager-cdns/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/monitoring/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/relay-groups/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/manager/publish/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/several-servers/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/shared-machine/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/transports/dns-tunnel/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/transports/hysteria2/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/transports/mkcp/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/transports/openflux/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/transports/xhttp-reality/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/guides/upstreams/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/access/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/canary-checks/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/leaks/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/machines/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/monitoring/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/move-server/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/publish/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/relay/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/operate/server/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/reference/canary/</loc>
       </url>
       <url>
         <loc>https://morzecrew.github.io/dotdash/dev/reference/changelog/</loc>
       </url>
       <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/reference/client/</loc>
+      </url>
+      <url>
+        <loc>https://morzecrew.github.io/dotdash/dev/reference/relay/</loc>
+      </url>
+      <url>
         <loc>https://morzecrew.github.io/dotdash/dev/reference/releases/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/relay/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/reference/server-parameters/</loc>
       </url>
       <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/relay/gateway/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/relay/install/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/relay/operations/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/relay/reference/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/cdn/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/certificates/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/cover-site/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/device-dns/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/devices/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/dns-tunnel/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/hysteria2/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/install/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/leaks/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/mkcp/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/move-server/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/openflux/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/operations/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/parameters/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/secrets/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/several-servers/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/shared-machine/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/upstreams/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/server/xhttp-reality/</loc>
-      </url>
-      <url>
-        <loc>https://morzecrew.github.io/dotdash/dev/ways-in/</loc>
+        <loc>https://morzecrew.github.io/dotdash/dev/reference/server-secrets/</loc>
       </url>
 </urlset>
