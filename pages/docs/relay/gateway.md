@@ -12,7 +12,7 @@ and exit: `a` and `b` below.
 - **By its subscription,** `https://<relay>/<token>`. The relay routes it by
   the token's first 12 hex characters. It never holds a whole token.
 - **With no restart.** Devices added or deleted on a server reach the relay
-  within a minute.
+  within a minute, or the relay's `gateway_interval`.
 
 ## Isolation
 

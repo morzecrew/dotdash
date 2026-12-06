@@ -53,7 +53,7 @@ jobs:
       operator-secrets: ""
       init-args: >-
         --domain relay.test --set cert_issuer=internal --profile own-site
-        --set name=r1 --set dotdash_servers=www.gstatic.com
+        --set name=r1 --set gateway_interval=5 --set dotdash_servers=www.gstatic.com
         --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig
       release-pubkey: ${{ vars.MINISIGN_RELEASE_PUBKEY }}
     secrets:
