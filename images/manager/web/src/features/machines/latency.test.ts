@@ -14,9 +14,10 @@ const relayed: Split = {
     latency: 168,
     first: 412,
     setup: 76,
-    hop: {ms: 50, how: 'derived'},
-    leg: {ms: 22},
+    hop: {ms: 50},
+    leg: {ms: 22, how: 'derived'},
     upstream: {ms: 96},
+    fetch: 54,
     stands: ['upstream'],
 }
 
@@ -29,12 +30,12 @@ describe('the latency inspector', () => {
 
     it('draws the round trip by its parts, and the rest where all were measured and fall short', () => {
         expect(segments(relayed).map((s) => [s.kind, s.ms, s.about])).toEqual([
-            ['hop', 50, true],
-            ['leg', 22, false],
+            ['hop', 50, false],
+            ['leg', 22, true],
             ['up', 96, false],
         ])
-        const measured = {...relayed, hop: {ms: 40}}
-        expect(segments(measured).at(-1)).toEqual({kind: 'rest', ms: 10, about: true})
+        const straight = {...relayed, relay: null, leg: null, hop: {ms: 60}}
+        expect(segments(straight).at(-1)).toEqual({kind: 'rest', ms: 12, about: true})
     })
 
     it('opens a row on its slowest path through', () => {
@@ -78,6 +79,21 @@ describe('the latency inspector', () => {
         expect(standsOut({...old, why: ['line_down']}, 300, '14:02')[0]?.head).toBe(
             'upstream-0 has no delay: down since 14:02.',
         )
+        const apart: Split = {
+            ...relayed,
+            latency: 65,
+            hop: {ms: 0},
+            leg: null,
+            upstream: {ms: 70},
+            stands: [],
+            why: ['apart'],
+        }
+        expect(standsOut(apart, 300)).toEqual([
+            {
+                head: 'Not split: its parts add up to 70 of 65 ms.',
+                more: 'They were read minutes apart; the next readings will likely agree.',
+            },
+        ])
     })
 
     it('names the server, not the relay, when the way to it runs past a relay with no leg reported', () => {

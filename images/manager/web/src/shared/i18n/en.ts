@@ -1799,20 +1799,24 @@ export const en = {
                     `${canary}’s slow line for ${target}, set in the canary’s Settings. A round trip past it reads amber.`,
                 slowDefault: (canary: string) =>
                     `The slow line in Settings › General: ${canary} sets none of its own here. A round trip past it reads amber.`,
-                hopDerived: (ms: number, rt: number, leg: number | null, up: number, canary: string, entry: string) =>
-                    `About ${ms} ms, derived: round trip ${rt}${leg != null ? ` − relay leg ${leg}` : ''} − upstream line ${up}. ${canary} to ${entry} and back: what a device near ${canary} pays to reach the entry.`,
+                hopDerived: (ms: number, rt: number, up: number, canary: string, entry: string) =>
+                    `About ${ms} ms, derived: round trip ${rt} − upstream line ${up}. ${canary} to ${entry} and back: what a device near ${canary} pays to reach the entry.`,
                 hopMeasured: (canary: string, entry: string) =>
                     `Measured by ${canary}: its TCP connect to ${entry}’s address, the fastest of three. ${canary} to ${entry} and back: what a device near ${canary} pays to reach the entry.`,
-                hopBelow: (rt: number, leg: number | null, up: number) =>
-                    `About 0: ${leg != null ? `the relay leg (${leg}) and the upstream line (${up}) add up to` : `the upstream line (${up}) is`} more than the round trip (${rt}). They were read at different times, minutes apart. Shown as 0 until the next readings agree.`,
                 hopToServer: (ms: number, rt: number, up: number, relay: string, server: string, canary: string) =>
-                    `About ${ms} ms, derived: round trip ${rt} − upstream line ${up}. ${relay} hasn’t reported its leg to ${server}, so this is ${canary} to ${server}, through ${relay}.`,
+                    `About ${ms} ms, derived: round trip ${rt} − upstream line ${up}. ${canary} doesn’t time its way to ${relay}, so this is ${canary} to ${server}, through ${relay}.`,
                 apart: (n: number, min: number) =>
                     `From ${n === 2 ? 'two' : 'three'} machines’ last reports, up to ${min} min apart.`,
-                legMeasured: (relay: string, server: string) =>
-                    `Measured by ${relay}: its time to ${server}, which it reports for each server. The same figure as on its line in Topology.`,
-                legDerived: (ms: number, rt: number, hop: number, up: number, relay: string, server: string) =>
-                    `About ${ms} ms, derived: round trip ${rt} − to the entry ${hop} − upstream line ${up}. ${relay} hasn’t reported its leg to ${server}.`,
+                legDerived: (
+                    ms: number,
+                    rt: number,
+                    hop: number,
+                    up: number,
+                    relay: string,
+                    server: string,
+                    fetch: number | null,
+                ) =>
+                    `About ${ms} ms, derived: round trip ${rt} − to the entry ${hop} − upstream line ${up}. ${relay} to ${server} and back.${fetch != null ? ` The ${fetch} ms on ${relay}’s line in Topology is its device list fetched on a new connection, several round trips, so not this.` : ''}`,
                 carriedReported: (relay: string, server: string) => `${relay} reports it picks ${server} now.`,
                 carriedAssumed: (relay: string, server: string) =>
                     `Assumed: ${server}, ${relay}’s fastest live leg; ${relay} doesn’t report which server it picks.`,
@@ -1839,6 +1843,8 @@ export const en = {
                         `${server} times its upstream delay over HTTPS until 0.29, about two round trips: it can’t be taken from a one-round-trip latency.`,
                     no_line: (server: string) => `${server} has reported no upstream delay.`,
                     line_down: (line: string) => `${line} has no delay: it is down.`,
+                    apart: (sum: number) =>
+                        `Its measured parts add up to ${sum} ms, more than the round trip: they were read at different times, minutes apart.`,
                     canary_old: (canary: string, release: string) =>
                         `${canary} runs ${release}: its figure is a new connection’s, about three round trips, until 0.29.`,
                 },
@@ -1872,6 +1878,8 @@ export const en = {
                 lineDown: (line: string, since: string | null) =>
                     `${line} has no delay: ${since ? `down since ${since}` : 'it is down'}.`,
                 lineDownMore: 'The round trip is split once it answers again.',
+                apart: (sum: number, rt: number) => `Not split: its parts add up to ${sum} of ${rt} ms.`,
+                apartMore: 'They were read minutes apart; the next readings will likely agree.',
                 noLine: (server: string) => `Not split: ${server} reports no upstream delay yet.`,
                 noServer: (group: string) => `Not split: which of ${group}’s servers carried it isn’t known.`,
                 noServerMore: (relay: string) => `${relay} reports no leg into the group.`,

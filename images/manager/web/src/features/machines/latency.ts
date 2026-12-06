@@ -48,6 +48,9 @@ export function segments(v: Split): Seg[] {
     return rest >= 1 ? [...parts, {kind: 'rest', ms: rest, about: true}] : parts
 }
 
+/** What its parts, as they are, add up to. */
+export const partsSum = (v: Split) => (v.hop?.ms ?? 0) + (v.leg?.ms ?? 0) + (v.upstream?.ms ?? 0)
+
 /** Who the hop reaches: the relay, or past a relay with no leg reported the server, or the server itself. */
 export const entryOf = (v: Split) => (v.relay && v.leg ? v.relay : (v.server ?? v.target))
 
@@ -91,7 +94,9 @@ export function standsOut(v: Split, slow: number, since: string | null = null): 
                     ? {head: o.noLine(server)}
                     : w === 'line_down'
                       ? {head: o.lineDown(v.line ?? '', since), more: o.lineDownMore}
-                      : {tone: 'clock', head: o.canaryOld(v.canary, rel(v.canary_release)), more: o.canaryOldMore},
+                      : w === 'apart'
+                        ? {head: o.apart(partsSum(v), v.latency), more: o.apartMore}
+                        : {tone: 'clock', head: o.canaryOld(v.canary, rel(v.canary_release)), more: o.canaryOldMore},
         )
     if (stands.includes('setup')) lines.push({head: v.relay ? o.setupRelay : o.setupServer(server)})
     if (main && v.latency <= slow) lines.push({head: head[main][1], more: head[main][2]})

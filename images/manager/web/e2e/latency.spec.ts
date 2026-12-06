@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test'
 import {cspRefusals, Service, setUp, virtualAuthenticator} from './service'
 
 // The seed with a latency (seeded.py latency): c1 reads xhttp through r1 in 168 ms, 412 on a new connection, reality
-// blocked; r1's leg to a1 22 ms, a1's line 96, everyone on 0.29.
+// blocked, 50 to r1; a1's line 96, everyone on 0.29.
 async function seeded(page: Page, run: (service: Service) => Promise<void>) {
     const service = new Service(true, 'latency')
     const refused = cspRefusals(page)
@@ -26,9 +26,9 @@ test('a latency in a canary’s matrix opens where its time goes, split by the l
 
         const dialog = page.getByRole('dialog', {name: 'Where the time goes'})
         await expect(dialog.getByText('c1 → r1 → a1')).toBeVisible()
-        // 168 less the leg (22) and the line (96): about 50 to the entry; 412 less two round trips: setup about 76.
+        // 168 less the way to r1 (50) and the line (96): a leg of about 22; 412 less two round trips: setup about 76.
         await expect(dialog.getByRole('img', {name: /^Round trip 168 ms/})).toHaveAccessibleName(
-            'Round trip 168 ms: to the entry about 50, relay leg 22, upstream line 96',
+            'Round trip 168 ms: to the entry 50, relay leg about 22, upstream line 96',
         )
         await expect(dialog.getByRole('img', {name: /^New connection 412 ms/})).toBeVisible()
         await expect(dialog.getByText('The upstream line is most of it: 96 of 168 ms.')).toBeVisible()

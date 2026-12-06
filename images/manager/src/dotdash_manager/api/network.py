@@ -199,8 +199,8 @@ async def machine_latency(
     got = views.latency(net, name, target, path)
     if got is None:
         raise exc.not_found(f"{name} read no latency through {target} on {path}", code="manager.no_reading")
-    v, host, tags = got
-    named = views.latency_name(v, host, tags, former(net))
+    v, tags = got
+    named = views.latency_name(v, tags, former(net))
     h = await history(request, named, DAY, HOUR)
     steps = -(-(h.end - h.start) // h.step)
 
@@ -212,11 +212,17 @@ async def machine_latency(
         return out
 
     series = {n: along(ps) for n, ps in h.series.items() if n != "line"}
-    rt, up = series.get("latency"), series.get("upstream")
-    leg = series.get("leg") if v.leg and v.leg.how == "measured" else [0.0] * steps
-    if "hop" not in series and v.hop and v.hop.how == "derived" and rt and up and leg:
-        # Step by step as the hop now is: what the leg, where measured, and the line leave of the round trip.
-        series["hop"] = [None if None in xs else max(0.0, round(xs[0] - xs[1] - xs[2], 1)) for xs in zip(rt, leg, up)]
+    rt, up, hop = series.get("latency"), series.get("upstream"), series.get("hop")
+
+    def left(of: list[float | None], *by: list[float | None]) -> list[float | None]:
+        """Step by step, what the others leave of the round trip."""
+        return [None if None in xs else max(0.0, round(xs[0] - sum(xs[1:]), 1)) for xs in zip(of, *by)]
+
+    # The derived part, step by step as it is now: the leg what the hop and the line leave, else the hop the line.
+    if rt and up and v.leg and hop:
+        series["leg"] = left(rt, hop, up)
+    elif rt and up and v.hop and v.hop.how == "derived":
+        series["hop"] = left(rt, up)
     since = None
     if "line_down" in v.why and v.line:
         # The first minute of the run of minutes, up to now, the line read down in.

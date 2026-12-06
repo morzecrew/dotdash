@@ -944,20 +944,17 @@ def latency(net: Aggregate, canary: str, key: str, path: str) -> tuple[LatencyVi
                        relay=name if relay is not None else None, canary_release=version(canary),
                        server_release=b.server and version(b.server), read_at=got.get("checked_at"),
                        leg_at=at(name) if relay is not None else None, upstream_at=b.server and at(b.server))
-    return view, f.get("domain") if relay is not None else None, tags
+    return view, tags
 
 
-def latency_name(v: LatencyView, host: str | None, tags: list[str],
-                 former: dict[str, str] | None = None) -> Callable[[str], str | None]:
+def latency_name(v: LatencyView, tags: list[str], former: dict[str, str] | None = None) -> Callable[[str], str | None]:
     """A history key's series in LatencyView: the canary's latency, first
-    and hop for its target and path, the relay's leg to host, the server's
-    delay of each of tags, and line, the carrying line 1 up or 0 down; by the
-    names the machines have now (former, Observed.former)."""
+    and hop for its target and path, the server's delay of each of tags, and
+    line, the carrying line 1 up or 0 down; by the names the machines have
+    now (former, Observed.former)."""
     key, now = f"{v.target}@{v.group}", (former or {}).get
     want = {f"canary/{key}/{v.canary}/ms/{v.path}": "latency", f"canary/{key}/{v.canary}/first/{v.path}": "first",
             f"canary/{key}/{v.canary}/hop": "hop", **{f"upstream/{v.server}/{t}/ms": "upstream" for t in tags}}
-    if v.relay and host:
-        want[f"relay/{v.relay}/{v.group}/{host}/ms"] = "leg"
     if v.line:
         want[f"upstream/{v.server}/{v.line}"] = "line"
 

@@ -18,7 +18,7 @@ import {Tip} from '@/shared/ui/Tip'
 import {machinesQuery, type Reading} from './api'
 import {agoText} from './health'
 import {byPath} from './history'
-import {axis, entryOf, latencyQuery, segments, standsOut, type At, type Split} from './latency'
+import {axis, entryOf, latencyQuery, partsSum, segments, standsOut, type At, type Split} from './latency'
 import {and} from './MachinePage'
 import {cell} from './Overview'
 
@@ -238,7 +238,7 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
     const merged = !!v.relay && !v.leg && !!v.hop
     const s = v.series ?? {}
     // How far apart the figures a derived part is made of were reported.
-    const ats = [v.read_at, v.relay ? v.leg_at : null, v.upstream_at].filter((n): n is number => n != null)
+    const ats = [v.read_at, v.upstream_at].filter((n): n is number => n != null)
     const apart =
         ats.length > 1 && T.apart(ats.length, Math.max(1, Math.ceil((Math.max(...ats) - Math.min(...ats)) / 60)))
     const whyTip = why
@@ -249,7 +249,9 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
                   ? T.why.canary_old(v.canary, rel(v.canary_release))
                   : w === 'line_down'
                     ? T.why.line_down(v.line ?? '')
-                    : T.why[w](server),
+                    : w === 'apart'
+                      ? T.why.apart(partsSum(v))
+                      : T.why[w](server),
         )
         .join(' ')
     const up = v.upstream?.ms ?? 0
@@ -257,11 +259,9 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
         v.hop &&
         (v.hop.how === 'measured'
             ? lead(T.hopMeasured(v.canary, entry))
-            : v.hop.below
-              ? lead(T.hopBelow(v.latency, v.leg?.ms ?? null, up))
-              : merged
-                ? lead(T.hopToServer(v.hop.ms, v.latency, up, v.relay ?? '', server, v.canary), apart)
-                : lead(T.hopDerived(v.hop.ms, v.latency, v.leg?.ms ?? null, up, v.canary, entry), apart))
+            : merged
+              ? lead(T.hopToServer(v.hop.ms, v.latency, up, v.relay ?? '', server, v.canary), apart)
+              : lead(T.hopDerived(v.hop.ms, v.latency, up, v.canary, entry), apart))
     const carried =
         v.carried === 'reported'
             ? T.carriedReported(v.relay ?? '', server)
@@ -270,9 +270,10 @@ function Breakdown({v, slow}: {v: Split; slow: number}) {
               : null
     const legTip =
         v.leg &&
-        (v.leg.how === 'derived'
-            ? lead(T.legDerived(v.leg.ms, v.latency, v.hop?.ms ?? 0, up, v.relay ?? '', server), apart)
-            : lead(T.legMeasured(v.relay ?? '', server), carried))
+        lead(
+            T.legDerived(v.leg.ms, v.latency, v.hop?.ms ?? 0, up, v.relay ?? '', server, v.fetch ?? null),
+            [apart, carried].filter(Boolean).join(' ') || null,
+        )
     const lineNote = v.line_range
         ? T.lineBalance(server, v.line_range[0], v.line_range[1])
         : !v.line_sure && v.line

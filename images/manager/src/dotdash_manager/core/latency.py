@@ -6,13 +6,16 @@ canary kept open (0.29 and later); first_ms its first fetch, on a new one,
 about three round trips: the tunnel's setup, the site's TLS and the request,
 so setup is first less two round trips. Through a relay the round trip is the
 canary's way to the relay (hop), the relay's leg to the server that carried
-it (GroupLink.ms) and the server's upstreams line to the site (its gate's
-probe, on a new connection: plain HTTP from 0.29, one round trip); straight
-to a server there is no leg. The canary's hop_ms, its TCP connect to the
-target's own address, measures the hop where it reports it; else the hop is
-what the others leave of the round trip, never below 0. A figure missing, or
-not comparable, is never guessed: the round trip stays whole, and why says
-what is missing. Every latency path enters at the target's address: a CDN's
+it and the server's upstreams line to the site (its gate's probe, on a new
+connection: plain HTTP from 0.29, one round trip); straight to a server there
+is no leg. The canary's hop_ms, its TCP connect to the target's own address,
+measures the hop where it reports it. The leg is always what the hop and the
+line leave: the relay's own figure for it (GroupLink.ms, fetch here) is its
+device list fetched on a new connection, several round trips, so never a
+part. Without the hop, the hop is the way to the server through the relay,
+what the line leaves. A figure missing, or not comparable, is never guessed:
+the round trip stays whole, and why says what is missing; so too where the
+measured parts, read minutes apart, add up to more than it (apart). Every latency path enters at the target's address: a CDN's
 reading has no latency, so its edge never stands in for the hop here."""
 
 from typing import Literal
@@ -23,8 +26,9 @@ How = Literal["measured", "derived"]
 # Why a round trip is not split: no server known to have carried it, a server
 # before 0.29 (its upstream delay over HTTPS, two round trips), one whose facts
 # carry no upstream line, its line down, or a canary before 0.29 (its
-# latency_ms the first fetch, first_ms absent).
-Why = Literal["no_server", "server_old", "no_line", "line_down", "canary_old"]
+# latency_ms the first fetch, first_ms absent), or its measured parts adding
+# up to more than it (apart).
+Why = Literal["no_server", "server_old", "no_line", "line_down", "canary_old", "apart"]
 # What stands out: setup at least SETUP round trips, or one part at least half the round trip.
 Stands = Literal["setup", "upstream", "entry", "leg"]
 SETUP = 3
@@ -33,9 +37,6 @@ SETUP = 3
 class Part(BaseModel):
     ms: int
     how: How = "measured"
-    # Derived below zero, so shown as 0: the others add up to more than the
-    # round trip, read minutes apart.
-    below: bool = False
 
 
 class Breakdown(BaseModel):
@@ -56,6 +57,9 @@ class Breakdown(BaseModel):
     line_sure: bool = True
     line_range: tuple[int, int] | None = None
     https: bool = False
+    # The relay's own time to that server, its device list fetched through
+    # the leg on a new connection (the figure on its line in Topology).
+    fetch: int | None = None
     # To the entry, the relay's leg (None straight to a server), the line's
     # delay: each measured or derived; None where missing. Through a relay
     # whose leg is missing, hop is the way to the server, through the relay.
@@ -72,10 +76,6 @@ def _ms(v) -> int | None:
 
 def _dict(v) -> dict:
     return v if isinstance(v, dict) else {}
-
-
-def _derived(v: int) -> Part:
-    return Part(ms=max(0, v), how="derived", below=v < 0)
 
 
 def carried(state: dict, servers: dict[str, dict]) -> tuple[str | None, str | None, int | None]:
@@ -139,8 +139,7 @@ def split(reading: dict, path: str, servers: dict[str, tuple[dict, bool]], relay
     if relay is None:
         b.server = next(iter(servers), None)
     else:
-        b.server, b.carried, leg = carried(relay, {n: f for n, (f, _) in servers.items()})
-        b.leg = None if leg is None else Part(ms=leg)
+        b.server, b.carried, b.fetch = carried(relay, {n: f for n, (f, _) in servers.items()})
     if b.server is None:
         why.append("no_server")
     else:
@@ -166,13 +165,15 @@ def split(reading: dict, path: str, servers: dict[str, tuple[dict, bool]], relay
     if why:
         return b
     up = b.upstream.ms
-    if relay is not None and b.leg is None:
-        if b.hop:
-            b.leg = _derived(latency - b.hop.ms - up)
-        else:
-            b.hop = _derived(latency - up)
-    elif b.hop is None:
-        b.hop = _derived(latency - (b.leg.ms if b.leg else 0) - up)
+    if (b.hop.ms if b.hop else 0) + up > latency:
+        # Read minutes apart, the measured parts add up to more than the round
+        # trip: nothing is left to derive, so it stays whole.
+        b.why = ["apart"]
+        return b
+    if b.hop is None:
+        b.hop = Part(ms=latency - up, how="derived")
+    elif relay is not None:
+        b.leg = Part(ms=latency - b.hop.ms - up, how="derived")
     for k, p in (("upstream", b.upstream), ("entry", b.hop), ("leg", b.leg)):
         if p and p.ms * 2 >= latency:
             b.stands.append(k)

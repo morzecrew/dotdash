@@ -29,10 +29,11 @@ def state(**ms) -> dict:
     return {"state": "live", "servers": {h: True for h in hosts}, "ms": hosts}
 
 
-def test_through_a_relay_the_hop_is_what_the_leg_and_the_line_leave_and_setup_two_round_trips_less():
-    b = split(reading(), "xhttp", {"srv-a": (SRV_A, True)}, state(**{"srv-a": 22}))
+def test_through_a_relay_the_leg_is_what_the_hop_and_the_line_leave_and_setup_two_round_trips_less():
+    b = split(reading(hop_ms=40), "xhttp", {"srv-a": (SRV_A, True)}, state(**{"srv-a": 54}))
     assert (b.server, b.carried, b.line, b.line_sure) == ("srv-a", "only", "upstream-0", True)
-    assert (b.hop, b.leg, b.upstream) == (Part(ms=50, how="derived"), Part(ms=22), Part(ms=96))
+    assert (b.hop, b.leg, b.upstream) == (Part(ms=40), Part(ms=32, how="derived"), Part(ms=96))
+    assert b.fetch == 54, "the relay's own figure, a fetch on a new connection: never a part"
     assert (b.setup, b.direct, b.why) == (76, 41, [])
     assert b.stands == ["upstream"], "96 of 168: the line is most of it"
 
@@ -43,24 +44,23 @@ def test_straight_to_a_server_there_is_no_leg():
     assert b.stands == ["entry"] and b.setup == 40, "40 against 3 × 150: setup says nothing"
 
 
-def test_a_measured_hop_is_taken_as_it_is_and_a_missing_leg_is_then_derived():
-    b = split(reading(hop_ms=48), "xhttp", {"srv-a": (SRV_A, True)}, {"state": "live"})
-    assert (b.hop, b.leg) == (Part(ms=48), Part(ms=24, how="derived"))
-    # Without the hop, a missing leg leaves the way to the server, through the relay.
-    b = split(reading(), "xhttp", {"srv-a": (SRV_A, True)}, {"state": "live"})
-    assert (b.hop, b.leg) == (Part(ms=72, how="derived"), None)
+def test_without_the_canarys_hop_the_hop_is_the_way_to_the_server_through_the_relay():
+    b = split(reading(), "xhttp", {"srv-a": (SRV_A, True)}, state(**{"srv-a": 22}))
+    assert (b.hop, b.leg, b.fetch) == (Part(ms=72, how="derived"), None, 22)
 
 
-def test_a_split_below_zero_is_clamped_and_said():
-    b = split(reading(120, 400), "xhttp", {"srv-a": (SRV_A, True)}, state(**{"srv-a": 31}))
-    assert b.hop == Part(ms=0, how="derived", below=True)
+def test_measured_parts_past_the_round_trip_leave_it_whole():
+    # 0 to the relay and a line of 96 against a round trip of 90, read minutes apart.
+    b = split(reading(90, 400, hop_ms=0), "xhttp", {"srv-a": (SRV_A, True)}, state(**{"srv-a": 54}))
+    assert (b.why, b.hop, b.leg, b.upstream, b.stands) == (["apart"], Part(ms=0), None, Part(ms=96), [])
+    assert split(reading(90, 400), "xhttp", {"srv-a": (SRV_A, True)}).why == ["apart"], "the line alone, too"
 
 
 def test_what_isnt_comparable_is_never_split():
     srv_c = {**SRV_A, "domain": "srv-c.example.net"}
     old = split(reading(210, None), "xhttp", {"srv-c": (srv_c, False)}, state(**{"srv-c": 26}))
     assert (old.why, old.https, old.hop, old.setup, old.stands) == (["server_old", "canary_old"], True, None, None, [])
-    assert (old.leg, old.upstream) == (Part(ms=26), Part(ms=96)), "the figures it has, as they are"
+    assert (old.leg, old.fetch, old.upstream) == (None, 26, Part(ms=96)), "the figures it has, as they are"
     down = {"domain": "srv-a.example.net", "upstreams": {"upstream-0": {"alive": False}}}
     assert split(reading(), "xhttp", {"srv-a": (down, True)}, state(**{"srv-a": 22})).why == ["line_down"]
     assert split(reading(), "xhttp", {"srv-a": ({"domain": "srv-a.example.net"}, True)}, {}).why == ["no_line"]
@@ -116,7 +116,8 @@ def facts(now: int, srv_a: dict = SRV_A) -> dict:
             "relay-1": {"groups": {"a": state(**{"srv-a": 22})}},
             "probe-west": {"checked_at": now - 360, "internet": True, "direct_ms": 41,
                            "targets": {"relay-1@a": {"paths": {"xhttp": True}, "latency_ms": {"xhttp": 168},
-                                                     "first_ms": {"xhttp": 412}, "measured_at": now - 360}}}}
+                                                     "first_ms": {"xhttp": 412}, "hop_ms": 30,
+                                                     "measured_at": now - 360}}}}
 
 
 def test_the_route_says_since_when_the_carrying_line_is_down(tmp_path):
@@ -136,10 +137,12 @@ def test_the_route_splits_a_reading_with_its_last_day_on_the_same_steps_across_r
         h = c.app.state.vault.history
         # Two hours ago under the canary's former name, then now.
         c.portal.call(h.append, now - 2 * HOUR, {"canary/relay-1@a/probe-old/ms/xhttp": 150,
+                                                 "canary/relay-1@a/probe-old/hop": 30,
                                                  "relay/relay-1/a/srv-a.example.net/ms": 20,
                                                  "upstream/srv-a/upstream-0/ms": 90})
         c.portal.call(h.append, now - 60, {"canary/relay-1@a/probe-west/ms/xhttp": 168,
                                            "canary/relay-1@a/probe-west/first/xhttp": 412,
+                                           "canary/relay-1@a/probe-west/hop": 30,
                                            "relay/relay-1/a/srv-a.example.net/ms": 22,
                                            "upstream/srv-a/upstream-0/ms": 96, "upstream/srv-a/upstream-0": 1,
                                            # Another canary's reading, and another server's line: not its.
@@ -152,13 +155,15 @@ def test_the_route_splits_a_reading_with_its_last_day_on_the_same_steps_across_r
                      params={"target": "relay-1@a", "path": "reality"}).json()["code"] == "manager.no_reading"
     assert (v["relay"], v["server"], v["line"], v["leg_at"], v["read_at"]) == ("relay-1", "srv-a", "upstream-0",
                                                                             now - 60, now - 360)
-    assert (v["hop"], v["setup"], v["stands"]) == ({"ms": 50, "how": "derived", "below": False}, 76, ["upstream"])
+    assert (v["hop"], v["leg"], v["setup"], v["stands"]) == ({"ms": 30, "how": "measured"},
+                                                            {"ms": 42, "how": "derived"}, 76, ["upstream"])
     assert v["step"] == HOUR and v["start"] <= now - DAY and v["down_since"] is None
     s = v["series"]
     assert set(s) == {"latency", "first", "leg", "upstream", "hop"} and len({len(x) for x in s.values()}) == 1
     known = {n: [x for x in xs if x is not None] for n, xs in s.items()}
     assert known["latency"] == [pytest.approx(150, rel=0.05), pytest.approx(168, rel=0.05)]
-    assert known["first"] == [pytest.approx(412, rel=0.05)] and len(known["hop"]) == 2, "the hop, step by step"
+    assert known["first"] == [pytest.approx(412, rel=0.05)] and known["hop"] == [pytest.approx(30, rel=0.05)] * 2
+    assert known["leg"] == [pytest.approx(30, abs=8), pytest.approx(42, abs=8)], "the leg, step by step, of medians"
 
 
 def test_the_first_fetch_and_the_hop_have_series_of_their_own_never_a_paths():
