@@ -131,5 +131,5 @@ From 0.21 a server no longer reads the relay lines of 0.18, so it can't
 serve a relay of 0.18: `client-config` refuses such a line, and the `lists`
 health check fails while `relays` holds one. A fleet still at 0.18 updates
 to 0.20 first, moves its relays to `relay/1` lines there, as
-[0.20's Moving from 0.18](https://morzecrew.github.io/dotdash/0.20/relay/gateway/#moving-from-018)
+[0.20's Moving from 0.18](https://github.com/morzecrew/dotdash/blob/v0.20.0/pages/docs/relay/gateway.md#moving-from-018)
 says, and only then goes on to 0.21.
