@@ -5492,7 +5492,15 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.</li>
+<li>
+<p>Topology draws a canary's line only where it finds a path blocked, or once you select the canary or a machine it watches, so the graph stays readable with canaries shown. A canary reading a CDN has its line to the CDN.</p>
+</li>
+<li>
+<p>Topology's inspector lists the canaries watching a server or relay as rows, each with its newest reading of it, by group on a relay. A CDN gives its share through once, in its tile. An upstream line shows its server's exit and score, and an exit links to its CleanIP report.</p>
+</li>
+<li>
+<p>A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
