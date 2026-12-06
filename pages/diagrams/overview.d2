@@ -1,36 +1,23 @@
-# The four bundles and where each runs. Every
-# client side reaches the server directly, or through a relay while only some
-# addresses get through (dashed). Rendered by render.sh.
+# The bundles and where each runs. The client side reaches the server directly,
+# or through a relay while only some addresses get through (dashed).
+# Rendered by render.sh.
 direction: down
 
-inside: Inside the restricted network {
-  style.stroke-dash: 4
-
-  phone: Phone or laptop\nwith dotdash links
-  devices: LAN devices\nwith no app
-  client: dotdash-client\na Linux machine
-  canary: dotdash-canary\nalerts when blocked
-  devices -> client: proxy port\nor gateway
-
-  relay: dotdash-relay {
-    label: "dotdash-relay\nan address that gets\nthrough restrictions"
+inside: Restricted network {
+  class: zone
+  clients: Client side {
+    class: zone
+    device: Device
+    client: dotdash-client
+    canary: dotdash-canary
   }
-
-  phone -> relay {style.stroke-dash: 4}
-  client -> relay {style.stroke-dash: 4}
-  canary -> relay {style.stroke-dash: 4}
+  relay: dotdash-relay
+  clients -> relay {style.stroke-dash: 4}
 }
 
-outside: Outside it {
-  server: dotdash\nyour server
-}
-
-upstream: Your upstream proxy
+server: dotdash server {class: accent}
 internet: Internet {shape: cloud}
 
-inside.phone -> outside.server
-inside.client -> outside.server
-inside.canary -> outside.server
-inside.relay -> outside.server
-outside.server -> upstream: the only way out
-upstream -> internet
+inside.clients -> server
+inside.relay -> server
+server -> internet: upstream proxy

@@ -3,16 +3,16 @@
 shape: sequence_diagram
 
 you: You
-relay: Relay machine
-server: Each dotdash server
+relay: dotdash-relay
+server: dotdash server
 devices: Devices
 
-you -> relay: "1. init with a name, apply"
-you -> relay: "2. relay-entry -- <relay address>"
-relay -> you: "its relay/1 line"
-you -> server: "3. that line in relays"
-you -> server: "4. relay-config -- <relay name>"
-server -> you: "a server/1 line for the relay"
-you -> relay: "5. those lines in servers"
-relay -> server: "every minute: the group's devices"
-server -> devices: "6. a [relay] link each"
+you -> relay: install
+you -> relay: relay-entry
+relay -> you: relay/1 line {class: accent}
+you -> server: into relays
+you -> server: relay-config
+server -> you: server/1 line {class: accent}
+you -> relay: into servers
+relay -> server: fetches devices
+server -> devices: relay links

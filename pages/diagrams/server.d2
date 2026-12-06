@@ -1,30 +1,25 @@
-# Inside one dotdash server: who listens, who holds what, the one way out.
+# Inside one dotdash server: who listens, and the one way out.
 # Rendered by render.sh.
 direction: down
 
-device: Device\nwith a dotdash link
-probe: A probe\nor a browser
+device: Device
+probe: Probe or browser
 
 host: dotdash server {
-  gate: gate {
-    label: "gate\n443/tcp, and 53/udp, 8443/tcp\nholds the upstream's credentials"
-  }
-  xray: Xray {
-    label: "Xray\nREALITY, XHTTP, DNS tunnel\nno route out of its own"
-  }
-  caddy: Caddy {
-    label: "Caddy\ncover site and certificate,\nsubscription URLs"
-  }
-
+  class: zone
+  label.near: outside-bottom-center
+  gate: "gate\n443"
+  xray: Xray
+  caddy: Caddy
   gate <-> xray
   xray -> caddy: not a client
   caddy -> xray: XHTTP
 }
 
-upstream: Your upstream proxy
+upstream: Upstream proxy
 internet: Internet {shape: cloud}
 
 device -> host.gate
-probe -> host.gate {style.stroke-dash: 4}
-host.gate -> upstream: the only way out
+probe -> host.gate
+host.gate -> upstream: only way out {class: accent}
 upstream -> internet

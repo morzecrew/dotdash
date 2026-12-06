@@ -1,31 +1,46 @@
 # Releases and CI
 
 [bundle-ci](https://github.com/morzecrew/bundle-ci) builds, signs and
-smoke-tests every pull request and push. A push to `main` publishes `:main`;
-a `vX.Y.Z` tag publishes all five bundles as `:X.Y.Z` and `:stable`, with a
-GitHub release, and the manager's image, which its bundle pins. Each bundle
-carries signed build provenance:
+smoke-tests every pull request and push. The [changelog](changelog.md) lists
+each release's changes.
+
+## Tags
+
+Bundles are `ghcr.io/morzecrew/dotdash/<bundle>`, where `<bundle>` is
+`server`, `relay`, `client`, `canary` or `manager`.
+
+| Tag | Published on |
+| --- | --- |
+| `:stable` | the newest `vX.Y.Z` tag |
+| `:X.Y.Z` | each `vX.Y.Z` tag |
+| `:main` | every push to `main`, may be broken |
+
+A `vX.Y.Z` tag also publishes a GitHub release and the manager's image.
+[Signing keys](../index.md#releases) lists the keys.
+
+Verify a bundle's build provenance:
 
 ```sh
 gh attestation verify oci://ghcr.io/morzecrew/dotdash/server:<version> --owner morzecrew
 ```
 
-A weekly benchmark measures REALITY and XHTTP under added latency and loss;
-it informs and never gates. Check a bundle change with
-`morzer release verify ./bundles/server --render-check`.
+## Checks
+
+Check a bundle change with
+`morzer release verify ./bundles/server --render-check`. A weekly benchmark of
+REALITY and XHTTP under added latency and loss never gates.
 
 ## Documentation
 
-This site is [Zensical](https://zensical.org) with
-[mike](https://github.com/squidfunk/mike) versions on the `gh-pages` branch.
-A push to `main` that touches `pages/` publishes `dev`; a `vX.Y.Z` tag
-publishes `X.Y` and, for the newest minor, moves `latest` and the root to it.
+The site is [Zensical](https://zensical.org) with
+[mike](https://github.com/squidfunk/mike) versions on `gh-pages`. Pushes to
+`main` under `pages/` publish `dev`. A `vX.Y.Z` tag publishes `X.Y`, and the
+newest minor becomes `latest`.
 
 ```sh
 cd pages && uv run zensical serve    # http://localhost:8047
 ```
 
-The diagrams are [d2](https://d2lang.com) sources in `pages/diagrams`,
-rendered once for the light scheme and once for the dark one into
-`pages/docs/assets/diagrams`. The build doesn't run d2: after changing a
-`.d2` file, run `pages/diagrams/render.sh` and commit the SVGs.
+Diagrams are [d2](https://d2lang.com) sources in `pages/diagrams`. The build
+doesn't run d2. After changing one, run `pages/diagrams/render.sh` and commit
+the SVGs.
