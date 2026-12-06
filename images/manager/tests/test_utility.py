@@ -200,8 +200,10 @@ def test_a_machine_taken_over_again_brings_its_parents_registration_where_the_ma
     from dotdash_manager.app import tickets
 
     net = Aggregate()
-    net.observed = Observed(facts={"a1": Kept(id="i", at=1, facts={"domain": "x7.s.example.net",
-                                                                     "cert_issuer": "acme-dns"})})
+    net.live = net.draft = Copy(roster=loads(ROSTER))
+    # Before its facts are in, it says so; before a release that names its cert_issuer, its domain gives its parent.
+    assert "waits for its facts" in tickets.adopt(net, "a1", "server", json.dumps(REG))[0]
+    net.observed = Observed(facts={"a1": Kept(id="i", at=1, facts={"domain": "x7.s.example.net"})})
     said = tickets.adopt(net, "a1", "server", json.dumps(REG))
     assert net.settings.registrations["s.example.net"].fulldomain == FULL and "s.example.net's registration" in said[0]
     # One held stays.

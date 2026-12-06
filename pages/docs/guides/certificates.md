@@ -115,7 +115,10 @@ Until then a machine keeps the `acme_dns` it has. The manager holds no DNS
 host's credential, so the records stay yours to add.
 
 **Take over again** on a machine set up by hand brings its `acme_dns` in as
-its parent's registration, when the manager has none for that parent.
+its parent's registration, when the manager has none for that parent. It
+needs the machine's facts in, which name its domain, but not a dotdash release
+that publishes `cert_issuer`: take machines over again before or after
+updating them.
 
 Install shows what a machine's domain resolves to once you leave the field. If
 the manager holds a registration for the domain's parent, it also shows

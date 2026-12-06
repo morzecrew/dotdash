@@ -288,10 +288,16 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
 
 def adopt(net: Aggregate, name: str, kind: str, text: str) -> list[str]:
     """The acme_dns a server or relay taken over again holds, as its
-    parent's registration where the manager has none: the one its CNAME
-    points at, if it renews. Its parent from the facts it last sent."""
-    kept = net.observed.facts.get(name)
-    if not text.strip() or not kept or not (parent := acme.parent_of(kept.facts, kind)):
+    parent's registration where the manager follows acme-dns and has none:
+    the one its CNAME points at, if it renews. Its parent from the domain
+    in the facts it last sent: holding acme_dns says it is under acme-dns,
+    before a release that names its cert_issuer there (0.31)."""
+    if not text.strip() or not (net.live.roster.utility or net.draft.roster.utility):
+        return []
+    if (kept := net.observed.facts.get(name)) is None:
+        return ["its acme_dns waits for its facts, which name its parent: Take over again once they are in, or "
+                "paste it on acme-dns's page"]
+    if not (parent := acme.parent(str(kept.facts.get("domain" if kind == "server" else "site") or ""))):
         return []
     if parent in net.settings.registrations:
         return []
