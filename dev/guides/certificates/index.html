@@ -2369,7 +2369,10 @@ get the registration in their next document once its CNAME points at it.
 Until then a machine keeps the <code>acme_dns</code> it has. The manager holds no DNS
 host's credential, so the records stay yours to add.</p>
 <p><strong>Take over again</strong> on a machine set up by hand brings its <code>acme_dns</code> in as
-its parent's registration, when the manager has none for that parent.</p>
+its parent's registration, when the manager has none for that parent. It
+needs the machine's facts in, which name its domain, but not a dotdash release
+that publishes <code>cert_issuer</code>: take machines over again before or after
+updating them.</p>
 <p>Install shows what a machine's domain resolves to once you leave the field. If
 the manager holds a registration for the domain's parent, it also shows
 whether the parent's CNAME points at it.</p>
