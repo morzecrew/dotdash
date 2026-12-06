@@ -9,6 +9,7 @@ again counts once. A target it has not read (measured_at null, paths {})
 counts neither way."""
 
 import time
+from datetime import datetime
 
 from .cdns import advertised, fronts
 from .roster import Network, device
@@ -85,6 +86,37 @@ def got(f: dict, target: dict) -> dict:
     return cdn if target.get("cdn_only") else {**f["paths"], **cdn}
 
 
+# The operations that take a machine's services down and bring them back, as
+# morzer's journal types them: config is a document's or a setting's change.
+RECREATE = {"update", "config", "apply", "rollback", "restart", "start", "restore"}
+# A row written while one ran (its outcome running, at its start), or this
+# soon after one succeeded (at its end), counts its services mid-change: its
+# count short or missing is no verdict, and the next row settles it. Past
+# these, or after one that failed, its row says down as before. RUNNING is
+# the default of Settings.update_minutes, which sets it.
+RUNNING = 1800
+SETTLED = 300
+
+
+def epoch(at: str | None) -> int | None:
+    """An RFC 3339 time a row carries ("2026-11-26T09:58:00Z") as Unix time."""
+    try:
+        return int(datetime.fromisoformat(at).timestamp()) if at else None
+    except (TypeError, ValueError):
+        return None
+
+
+def busy(row: dict, ceiling: int = RUNNING) -> str | None:
+    """The operation in RECREATE its row was written during (within ceiling
+    seconds of its start), or just after (SETTLED): its kind, or None."""
+    op = row.get("operation") or {}
+    at, written = epoch(op.get("at")), epoch(row.get("published_at"))
+    within = {"running": ceiling, "succeeded": SETTLED}.get(op.get("outcome") or "")
+    if op.get("kind") in RECREATE and within and at is not None and written is not None and written - at <= within:
+        return op["kind"]
+    return None
+
+
 def alive(row: dict | None) -> tuple[str, str]:
     """What a machine's own fleet row says of it, when one verifies, as
     (blocked | down | "", why): running while its canaries get nothing through
@@ -101,12 +133,16 @@ def alive(row: dict | None) -> tuple[str, str]:
     return "blocked", f"its own fleet row (from {_ago(row['age'])}) says it runs: blocked on the way, not down"
 
 
-def failing(net: Network, health: dict, rows: dict) -> set[str]:
+def failing(net: Network, health: dict, rows: dict, ceiling: int = RUNNING) -> set[str]:
     """The servers likelier down than up: burnt by their canaries, or whose
     own fleet row says down (alive). None of them leads its group while
-    another can (render.applied_keys)."""
+    another can (render.applied_keys). A row written mid-update (busy, within
+    ceiling seconds of its start) keeps its place: moving it would send every
+    relay of its group a document, and another once it is back, while the
+    relays' own balancers go round a server that doesn't answer meanwhile."""
     return {s.name for s in net.server if health.get(s.name, {}).get("fails", 0) >= BURN_AFTER
-            or ((row := rows.get(s.name)) and "stale" in row and alive(row)[0] == "down")}
+            or ((row := rows.get(s.name)) and "stale" in row and alive(row)[0] == "down"
+                and (row["stale"] or not busy(row, ceiling)))}
 
 
 def _ago(age: str) -> str:

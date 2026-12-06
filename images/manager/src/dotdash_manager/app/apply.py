@@ -163,10 +163,10 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
     return burnt | held, off, stands, split, hidden, said + more
 
 
-def documents(c: Copy, facts: dict, o: Observed) -> tuple[dict, list[str], list[str]]:
+def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
-                           health.failing(c.roster, o.health, o.rows), hidden, takes_name(c.roster, o.rows),
+                           health.failing(c.roster, o.health, o.rows, ceiling), hidden, takes_name(c.roster, o.rows),
                            takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows),
                            takes_relay_fronts(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
@@ -285,7 +285,7 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
     """The draft's documents against the last published, and those Publish
     would send."""
     o, draft, moved = net.observed, net.draft, moves(net)
-    docs, waiting, said = documents(draft, facts(net), o)
+    docs, waiting, said = documents(draft, facts(net), o, net.settings.update_minutes * 60)
     send = changed(o, draft.roster, docs)
     trial = cdns.trial(draft.roster, facts(net), o.health)
     machines = []
@@ -406,7 +406,8 @@ def links(net: Aggregate, device: str) -> list[tuple[str, bool, str]]:
         raise ValueError("subscription is off: run client-config on a server for its links")
     f, state = facts(net), net.live.state(o.split)
     group = live.group_of(device)
-    servers = applied_keys(live, state, f, group, health.failing(live, o.health, o.rows))
+    servers = applied_keys(live, state, f, group,
+                           health.failing(live, o.health, o.rows, net.settings.update_minutes * 60))
     if not servers:
         raise ValueError(f"no server of {group} has applied the manager's keys yet")
     out = set(o.out)

@@ -1,6 +1,6 @@
 
 from dotdash_manager.core import keys as state
-from dotdash_manager.core.health import BURN_AFTER, CAUSES, FRESH, alive, blocked, judge, spares
+from dotdash_manager.core.health import BURN_AFTER, CAUSES, FRESH, alive, blocked, failing, judge, spares
 from dotdash_manager.core.render import relay_line, render
 from dotdash_manager.core.roster import loads
 
@@ -791,3 +791,16 @@ def test_a_pool_no_canary_speaks_for_any_more_drops_its_counters():
                  .replace('pools = ["mobile"]\n', ''))
     pooled_run(gone, health, 2, {"r2": True}, {"r1": True, "r2": True})
     assert "pools" not in health["r1"] and health["r1"]["fails"] == 0
+
+
+def test_a_server_mid_update_keeps_its_place_so_no_relay_is_sent_a_document_for_it():
+    net = loads(ROSTER)
+    row = {"age": "1m0s ago", "stale": False, "services": None, "running": None, "problem": "cannot count its services",
+           "published_at": "2026-11-26T10:00:00Z",
+           "operation": {"kind": "update", "outcome": "running", "at": "2026-11-26T09:56:00Z"}}
+    assert failing(net, {}, {"s": row}) == set(), "4 min into an update"
+    assert failing(net, {}, {"s": row}, ceiling=180) == {"s"}, "past the ceiling set"
+    assert failing(net, {}, {"s": {**row, "stale": True}}) == {"s"}, "a stale row whatever it was doing"
+    failed = {**row, "operation": {**row["operation"], "outcome": "failed"}}
+    assert failing(net, {}, {"s": failed}) == {"s"}
+    assert failing(net, {"s": {"fails": BURN_AFTER}}, {"s": row}) == {"s"}, "burnt by its canaries all the same"
