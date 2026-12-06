@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.30.0] - 2026-12-06
-
 ### Added
 
 - The manager follows acme-dns (dotdash-utils 0.4.0 and later) as a machine: take it over or add it on Machines as **acme-dns**. It gets its updates, release and register token from the manager, which asks its API and zone each round, so one that stops answering alerts at once.
+
+## [0.30.0] - 2026-12-06
+
+### Added
 
 - The manager sends a named release for more than one machine in waves: one server of each group at a time, then half the relays, then canaries and clients. A failed update, a refused document or a slow wave pauses it, and the Overview and Apply offer **Go on now** and **Stop**.
 
