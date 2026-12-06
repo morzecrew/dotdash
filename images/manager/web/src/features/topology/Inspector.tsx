@@ -5,7 +5,7 @@ import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
 import {lastReading, pct} from '@/features/cdns/model'
-import {agoParts, CERT_WARN} from '@/features/machines/health'
+import {agoParts, busyWord, CERT_WARN} from '@/features/machines/health'
 import {LatencyDialog} from '@/features/machines/Latency'
 import {slowest, type At} from '@/features/machines/latency'
 import type {Schemas} from '@/shared/api/client'
@@ -13,6 +13,7 @@ import {cdnNamer, entryTags, pathLabel} from '@/shared/cdn'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {useSlow} from '@/shared/slow'
+import {LINK_TONE} from '@/shared/states'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
 import {MachineTag} from '@/shared/ui/MachineTag'
@@ -20,7 +21,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import type {Topology} from './api'
-import {blocks, fastest, figureOf, type GraphNode, type Machines, nameOf} from './graph'
+import {blocks, fastest, figureOf, type GraphNode, legState, type Machines, nameOf} from './graph'
 
 const t = en.topology
 
@@ -237,12 +238,12 @@ const Ms = ({ms}: {ms: number}) => (
     </span>
 )
 
-/** A relay's word on a group: its leg when live, else the word in its tone. */
-function LinkEnd({link, server}: {link: Schemas['GroupLink']; server?: string}) {
-    if (link.state !== 'live') {
-        const tone = link.state === 'down' ? 'bad' : link.state === 'refused' ? 'warn' : undefined
-        const word = t.states[link.state] ?? link.state
-        return tone ? (
+/** A relay's link to a group in its row's end: its state as drawn (legState), toned as everywhere (LINK_TONE). */
+function LinkEnd({link, state, server}: {link: Schemas['GroupLink']; state: string; server?: string}) {
+    if (state !== 'live') {
+        const tone = LINK_TONE[state]
+        const word = t.states[state] ?? state
+        return tone === 'bad' || tone === 'info' ? (
             <StatusText
                 tone={tone}
                 icon
@@ -415,13 +416,15 @@ function describe(ctx: Ctx): View {
                 ? {tone: 'bad', text: t.status.burnt}
                 : m?.down
                   ? {tone: 'bad', text: t.status.down}
-                  : !r.facts
-                    ? {text: t.status.waiting}
-                    : r.burnt_for?.length
-                      ? {tone: 'warn', text: t.status.burntFor(r.burnt_for.join(', '))}
-                      : r.links.length
-                        ? {tone: figure?.tone, text: t.status.relayLive(live, r.links.length)}
-                        : {text: t.status.noGroups},
+                  : busyWord(m)
+                    ? {tone: 'warn', text: busyWord(m) ?? ''}
+                    : !r.facts
+                      ? {text: t.status.waiting}
+                      : r.burnt_for?.length
+                        ? {tone: 'warn', text: t.status.burntFor(r.burnt_for.join(', '))}
+                        : r.links.length
+                          ? {tone: figure?.tone, text: t.status.relayLive(live, r.links.length)}
+                          : {text: t.status.noGroups},
             figs: [
                 msFig(t.figs.fastestLeg, fastest(r.links)),
                 {label: t.figs.devices, value: devices.length ? devices.reduce((a, b) => a + b, 0) : null},
@@ -447,7 +450,12 @@ function describe(ctx: Ctx): View {
                                     ]
                                         .filter(Boolean)
                                         .join(' · '),
-                                    end: <LinkEnd link={l} />,
+                                    end: (
+                                        <LinkEnd
+                                            link={l}
+                                            state={legState(l, machines)}
+                                        />
+                                    ),
                                 })
                             })}
                         </div>
@@ -508,11 +516,13 @@ function describe(ctx: Ctx): View {
                 ? {tone: 'bad', text: t.status.burnt}
                 : m?.down
                   ? {tone: 'bad', text: t.status.down}
-                  : !s.facts
-                    ? {text: t.status.waiting}
-                    : ups.length
-                      ? {tone: ratioTone(up, ups.length), text: t.status.upstreamsUp(up, ups.length)}
-                      : {text: t.status.noUpstreams},
+                  : busyWord(m)
+                    ? {tone: 'warn', text: busyWord(m) ?? ''}
+                    : !s.facts
+                      ? {text: t.status.waiting}
+                      : ups.length
+                        ? {tone: ratioTone(up, ups.length), text: t.status.upstreamsUp(up, ups.length)}
+                        : {text: t.status.noUpstreams},
             figs: [
                 msFig(t.figs.fastestUpstream, delays.length ? Math.min(...delays) : null),
                 {label: t.figs.relays, value: carriers.length},
@@ -564,6 +574,7 @@ function describe(ctx: Ctx): View {
                                     end: (
                                         <LinkEnd
                                             link={link}
+                                            state={legState(link, machines)}
                                             server={s.name}
                                         />
                                     ),
@@ -691,7 +702,12 @@ function describe(ctx: Ctx): View {
                                     id: `relay:${relay.name}`,
                                     icon: RadioTower,
                                     title: relay.name,
-                                    end: <LinkEnd link={link} />,
+                                    end: (
+                                        <LinkEnd
+                                            link={link}
+                                            state={legState(link, machines)}
+                                        />
+                                    ),
                                 }),
                             )}
                         </div>

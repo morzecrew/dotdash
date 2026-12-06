@@ -15,7 +15,7 @@ import {MultiPicker} from '@/shared/ui/Picker'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {ThroughFigure} from '@/shared/ui/ThroughFigure'
-import {Hint} from '@/shared/ui/Tip'
+import {Hint, Tip} from '@/shared/ui/Tip'
 
 import {machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
@@ -120,13 +120,7 @@ const HEALTH: Column = {
                 {h.word}
             </StatusText>
         )
-        return h.detail ? (
-            <Hint content={h.detail}>
-                <span tabIndex={0}>{text}</span>
-            </Hint>
-        ) : (
-            text
-        )
+        return h.tip || h.detail ? <Tip content={h.tip ?? h.detail}>{text}</Tip> : text
     },
 }
 

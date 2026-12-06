@@ -2,6 +2,8 @@
 of it, as the machines read model shows it (app.views). Pure, and says no
 secret."""
 
+from datetime import datetime
+
 from .health import BURN_AFTER
 
 # A machine whose fleet row a newer morzer wrote: the manager's refuses the
@@ -32,19 +34,54 @@ def document(published: int, sync: dict | None, newer: str | None = None) -> tup
     return f"pending {published}{fetch}", "pending"
 
 
-def health(row: dict | None, newer: str | None = None) -> tuple[str, bool]:
-    """Its own fleet row's word on it, and whether that is bad: stale, or
-    services down; or that a newer morzer wrote it (newer, as document)."""
+# The operations that take a machine's services down and bring them back, as
+# morzer's journal types them: config is a document's or a setting's change.
+RECREATE = {"update", "config", "apply", "rollback", "restart", "start", "restore"}
+# A row written while one ran (its outcome running, at its start), or this
+# soon after one succeeded (at its end), counts its services mid-change: its
+# count short or missing is no verdict, and the next row settles it. Past
+# these, or after one that failed, its row says down as before.
+# ponytail: fixed ceilings from the row's own times; per release if updates outgrow RUNNING.
+RUNNING = 1800
+SETTLED = 300
+
+
+def epoch(at: str | None) -> int | None:
+    """An RFC 3339 time a row carries ("2026-11-26T09:58:00Z") as Unix time."""
+    try:
+        return int(datetime.fromisoformat(at).timestamp()) if at else None
+    except (TypeError, ValueError):
+        return None
+
+
+def busy(row: dict) -> str | None:
+    """The operation in RECREATE its row was written during, or just after
+    (RUNNING, SETTLED): its kind, or None."""
+    op = row.get("operation") or {}
+    at, written = epoch(op.get("at")), epoch(row.get("published_at"))
+    within = {"running": RUNNING, "succeeded": SETTLED}.get(op.get("outcome") or "")
+    if op.get("kind") in RECREATE and within and at is not None and written is not None and written - at <= within:
+        return op["kind"]
+    return None
+
+
+def health(row: dict | None, newer: str | None = None) -> tuple[str, bool, str | None]:
+    """Its own fleet row's word on it, whether that is bad (stale, or services
+    down; or that a newer morzer wrote it: newer, as document), and the
+    operation it was written during (busy) where that alone made it bad,
+    which is then not bad."""
     if row is None:
         return (f"its fleet row comes from a newer morzer than the manager's ({newer}): update the manager" if newer
-                else "no verified row"), True
+                else "no verified row"), True, None
     age = row["age"].replace("m0s", "m")
     if row["stale"]:
-        return f"STALE, row {age}", True
+        return f"STALE, row {age}", True, None
     services, running = row["services"], row["running"]
-    if services is None or running is None:
-        return f"not checked, row {age}", bool(row["problem"])
-    return f"{running}/{services} up, row {age}", bool(row["problem"]) or running < services
+    counted = services is not None and running is not None
+    said = f"{running}/{services} up, row {age}" if counted else f"not checked, row {age}"
+    down = bool(row["problem"]) or (counted and running < services)
+    kind = busy(row) if down else None
+    return said, down and not kind, kind
 
 
 def path(fails: int) -> str:

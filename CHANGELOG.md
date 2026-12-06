@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A machine whose row was written during an update, a document's change or a restart, or up to 5 minutes after, reads **Updating**, **Applying** or **Restarting** in amber everywhere, not **Down**. It needs nothing of you and alerts nothing until its next row.
+
+- A relay's leg to a server that is itself down or updating reads **waits for** that server, muted, on both their pages and the topology. Otherwise it reads **no answer** or **refused**, never the relay down.
+
+- **Down** and **refused** are red wherever a machine's health or a relay's leg shows them. The Health tile showed **Down** in amber, and the topology **refused**.
+
+- A machine's page says a facts problem once, on its Health tile, without the installation's id. A long problem in the page's header is cut to its line, with the whole in its tooltip.
+
+- A row or facts read between the write of a machine's row and its signature's reads again before saying the row doesn't verify. A real change of key is still said.
+
 - Topology's group panel shows a server's latency the way it shows a relay's, and a row's hover sits inside the panel.
 
 - Moving devices to a group that holds a device of the same name failed only on submit: that group is now offered disabled, with the names it already holds.

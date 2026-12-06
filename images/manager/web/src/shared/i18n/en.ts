@@ -1528,13 +1528,6 @@ export const en = {
                 client: 'Clients: —, nothing reads them.',
             },
         },
-        healthWords: {
-            notJoined: 'not joined',
-            noRow: 'no row yet',
-            stale: 'stale',
-            unchecked: 'not checked',
-            up: (running: number, services: number) => `${running}/${services} up`,
-        },
         health: {
             healthy: 'Healthy',
             allRunning: (running: number, services: number) => `${running} of ${services} services running`,
@@ -1557,6 +1550,20 @@ export const en = {
             waiting: 'Document waiting',
             problem: 'Facts unreadable',
             down: 'Down',
+            /** Its row written during an operation that restarts its services, or just after (MachineView.busy). */
+            busy: {
+                update: 'Updating',
+                config: 'Applying',
+                apply: 'Applying',
+                rollback: 'Rolling back',
+                restart: 'Restarting',
+                start: 'Starting',
+                restore: 'Restoring',
+            } as Record<string, string>,
+            busyOther: 'Changing',
+            busyDetail: (doing: string) => `row written while ${doing}`,
+            busyTip: (doing: string) =>
+                `Its row was written while ${doing}, as its services restart: the count in it is no verdict, and its next row settles it.`,
         },
         when: {s: 's ago', min: 'min ago', h: 'h ago', day: 'day ago', days: 'days ago'},
         doc: {
@@ -1667,7 +1674,14 @@ export const en = {
             to: 'to',
             noFacts: 'no facts yet',
             noLeg: 'Not measured yet',
-            legDown: (group: string, state: string) => `Its leg to ${group}: ${state}`,
+            /** A relay's leg to a group in a word: the relay's view, never the relay down. */
+            leg: {down: 'no answer', refused: 'refused'} as Record<string, string>,
+            legTips: {
+                down: (group: string) => `None of ${group}’s servers answers the relay.`,
+                refused: (group: string) => `${group}’s servers answer, but hold no device list for the relay yet.`,
+            } as Record<string, (group: string) => string>,
+            waitsFor: (servers: string) => `waits for ${servers}`,
+            waitsTip: (servers: string) => `The leg waits for ${servers} to be up again: it says nothing of the relay.`,
             listAge: (seconds: number) => `${Math.round(seconds / 60)} min old`,
             entry: 'Entry',
             site: 'Domain',
@@ -2434,6 +2448,7 @@ export const en = {
             down: 'down',
             refused: 'refused',
             starting: 'starting',
+            waits: 'waits for its server',
             absent: 'no word yet',
             blocked: 'blocked',
             up: 'upstreams up',
@@ -2448,6 +2463,7 @@ export const en = {
             down: 'None of the group’s servers answers the relay, or the server at the end of the line is down or burnt.',
             refused: 'The group’s servers answer, but hold no device list for this relay.',
             starting: 'Before the relay’s first round with that group.',
+            waits: 'The group’s servers are themselves down or mid-update: the relay’s leg comes back with them.',
             absent: 'The group isn’t in the relay’s facts yet.',
             blocked: 'The canary’s reading of that machine finds a path failing, or names what blocks it.',
             up: 'A server’s upstream answers its gate.',

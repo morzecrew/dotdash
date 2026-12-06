@@ -39,6 +39,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import {cdnsQuery} from '@/features/cdns/api'
 import {machinesQuery} from '@/features/machines/api'
 import {en} from '@/shared/i18n/en'
+import {LINK_TONE} from '@/shared/states'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Card, Row, RowList, SectionHeader} from '@/shared/ui/Card'
 import {EmptyState} from '@/shared/ui/EmptyState'
@@ -237,26 +238,23 @@ const WORD: Record<string, string> = {
     down: 'down',
     refused: 'refused',
     starting: 'starting',
+    waits: 'waits',
     absent: 'absent',
     blocked: 'blocked',
     up: 'up',
     gone: 'gone',
 }
-const PROBLEM: Record<string, 'bad' | 'warn' | 'info'> = {
-    down: 'bad',
-    refused: 'warn',
-    blocked: 'bad',
-    gone: 'bad',
-    starting: 'info',
-}
+/** A legend word's tone: its state's (LINK_TONE), a waiting leg's muted. */
+const tones: Record<string, LegendItem['tone']> = {...LINK_TONE, waits: undefined} as Record<string, LegendItem['tone']>
 /** Problems first, then the neutral words. */
-const ORDER = ['down', 'refused', 'blocked', 'gone', 'starting', 'absent', 'live', 'watch', 'up', 'via']
+const ORDER = ['down', 'refused', 'blocked', 'gone', 'starting', 'waits', 'absent', 'live', 'watch', 'up', 'via']
 const MARK: Record<string, string> = {
     down: 'tp-key',
     refused: 'tp-key tp-key--dash',
     blocked: 'tp-key tp-key--dots',
     gone: 'tp-key tp-key--dash',
     starting: 'tp-key tp-key--dash',
+    waits: 'tp-key tp-key--sparse',
     absent: 'tp-key tp-key--sparse',
     live: 'tp-key tp-key--live',
     watch: 'tp-key tp-key--dots tp-key--live',
@@ -281,11 +279,11 @@ export function legendOf(edges: GraphEdge[]): LegendItem[] {
         mark: <span className={MARK[w]} />,
         label: t.states[w],
         count: w === 'via' ? undefined : counts.get(w),
-        tone: w === 'via' ? 'primary' : PROBLEM[w],
+        tone: w === 'via' ? 'primary' : (tones[w] ?? undefined),
         tip: t.stateTips[w],
     })
     const drawn = ORDER.filter((w) => counts.has(w))
-    if (drawn.some((w) => PROBLEM[w] || w === 'absent') || !counts.has('live')) return drawn.map(item)
+    if (drawn.some((w) => LINK_TONE[w] || w === 'absent') || !counts.has('live')) return drawn.map(item)
     const links = edges.filter((e) => e.id.startsWith('link:')).length || (counts.get('live') ?? 0)
     return [
         {
@@ -528,7 +526,7 @@ function Graph({topology, machines}: GraphProps) {
                       : e.state === 'blocked'
                         ? {label: t.blockedLabel(e.cause), tone: 'bad'}
                         : e.state === 'refused'
-                          ? {label: t.states.refused, tone: 'warn'}
+                          ? {label: t.states.refused, tone: 'bad'}
                           : {}),
             },
         }

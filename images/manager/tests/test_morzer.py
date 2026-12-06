@@ -123,7 +123,7 @@ def test_a_failed_read_takes_the_last_good_facts_for_a_day():
     assert kept == {"r1": {"id": "inst_R1", "at": 1000, "facts": RELAY}}, "a machine left the roster: its facts go"
     mz.run = fail
     assert mz.gather(kept, 1000 + 5 * 3600) == ({"r1": RELAY}, {
-        "r1": "no facts read: age: no identity matched; its facts of 5 h ago stand in, for 24 h at most"})
+        "r1": "age: no identity matched; its facts of 5 h ago stand in, for 24 h at most"})
     assert kept["r1"]["at"] == 1000, "a stand-in is no new reading"
     facts, said = mz.gather(kept, 1000 + 25 * 3600)
     assert facts == {} and "its last facts are 25 h old, past 24 h: LEFT OUT of every document" in said["r1"]
@@ -219,7 +219,7 @@ def test_a_row_a_newer_morzer_wrote_and_a_refusal_for_it_say_update_the_manager(
         "message": f"the row of dotdash inst_R1 does not verify against the roster's key: {newer}"}}
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 2, json.dumps(refused), "")
     assert mz.publish(mz.machines[0], {}, 60) == (0, OLDER)
-    assert mz.facts(mz.machines[0]) == (None, f"no facts read: {OLDER}")
+    assert mz.facts(mz.machines[0]) == (None, OLDER)
 
 
 def test_a_facts_pair_read_mid_write_is_read_again_and_an_error_shows_its_message(monkeypatch):
@@ -242,13 +242,49 @@ def test_a_facts_pair_read_mid_write_is_read_again_and_an_error_shows_its_messag
     c1 = mz.machines[0]
     assert mz.facts(c1)[0] is not None and len(calls) == 2
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 2, json.dumps(torn), "")
-    assert mz.facts(c1) == (None, "no facts read: the facts beside the row of dotdash-canary inst_C1 are "
-                                              "not signed by the key the roster lists for it (only the machine's key vouches)")
+    assert mz.facts(c1) == (None, "the facts beside the row of dotdash-canary inst_C1 are "
+                                  "not signed by the key the roster lists for it (only the machine's key vouches)")
     other = {"ok": False, "error": {"message": "no facts are published beside the row of dotdash-canary inst_C1"}}
     calls.clear()
     mz.run = lambda *args, stdin=None: (calls.append(args), subprocess.CompletedProcess(args, 2, json.dumps(other), ""))[1]
-    assert mz.facts(c1) == (None, "no facts read: no facts are published beside the row of dotdash-canary inst_C1")
+    assert mz.facts(c1) == (None, "no facts are published beside the row of dotdash-canary inst_C1")
     assert len(calls) == 1, "only a torn pair is read again"
+
+
+def test_a_row_read_mid_write_is_read_again_and_a_refusal_names_no_installation_id(monkeypatch):
+    """fleet publish puts the row, then its signature: read between them, the
+    row is bytes no key produced. A key the roster doesn't name is a real
+    change, read once and said, as "its row" rather than by its id."""
+    import dotdash_manager.adapters.morzer as module
+    monkeypatch.setattr(module, "TORN_WAIT", 0)
+    mz = adapter('[[relay]]\nname = "r1"\nid = "inst_R1"\nkey = "RWr"\n')
+    hint = "a document is encrypted only to a machine whose row the roster's key signed"
+    refusal = lambda why: json.dumps({"ok": False, "error": {
+        "message": f"the row of dotdash-relay inst_R1 does not verify against the roster's key: {why}", "hint": hint}})
+    torn, calls = refusal("no key the roster names produced these bytes"), []
+
+    def run(*args, stdin=None):
+        calls.append(args)
+        if len(calls) == 1:
+            return subprocess.CompletedProcess(args, 2, torn, "")
+        return subprocess.CompletedProcess(args, 0, json.dumps({"data": {"facts": json.dumps(RELAY)}}), "")
+    mz.run = run
+    assert mz.facts(mz.machines[0])[0] is not None and len(calls) == 2
+    calls.clear()
+    mz.run = lambda *args, stdin=None: (calls.append(args),
+                                        subprocess.CompletedProcess(args, 2, refusal("signed by a key the roster "
+                                                                                     "does not name"), ""))[1]
+    assert mz.facts(mz.machines[0]) == (None, "its row does not verify against the roster's key: signed by a key the "
+                                              f"roster does not name ({hint})")
+    assert len(calls) == 1, "a key the roster doesn't name is no torn pair"
+    # fleet ls: its row unverifiable as torn, then verified.
+    rows = [{"installation_id": "inst_R1", "signature": "unverifiable",
+             "problem": "no key the roster names produced these bytes"},
+            {"installation_id": "inst_R1", "signature": "verified", "age": "1m", "row": {"health": {}}}]
+    calls.clear()
+    mz.run = lambda *args, stdin=None: (calls.append(args), subprocess.CompletedProcess(
+        args, 0, json.dumps({"data": {"rows": [rows[min(len(calls), 2) - 1]]}}), ""))[1]
+    assert mz.rows()["r1"]["age"] == "1m" and len(calls) == 2
 
 
 def test_gather_reads_facts_side_by_side_and_keeps_who_answered():
@@ -264,7 +300,7 @@ def test_gather_reads_facts_side_by_side_and_keeps_who_answered():
     mz.run = run
     began = time.monotonic()
     facts, said = mz.gather()
-    assert time.monotonic() - began < 2 and said == {"r3": "no facts read: no facts yet; left out"}
+    assert time.monotonic() - began < 2 and said == {"r3": "no facts yet; left out"}
     assert facts == {f"r{i}": {**RELAY, "site": f"inst_{i}"} for i in (0, 1, 2, 4, 5)}
 
 

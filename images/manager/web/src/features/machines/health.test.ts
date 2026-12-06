@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Machine} from './api'
-import {documentLine, healthOf, pollsEvery, verdict} from './health'
+import {documentLine, healthOf, pollsEvery, verdict, waitsFor} from './health'
 
 const base: Machine = {
     name: 'a1',
@@ -43,6 +43,39 @@ describe('healthOf', () => {
             word: 'Newer morzer',
             detail: 'Its fleet row comes from a newer morzer than the manager’s (0.21.0): update the manager',
         })
+    })
+})
+
+describe('a row written mid-update', () => {
+    const seen = {...base, seen: '1m0s ago'}
+    const busy = {...seen, busy: 'update', health: 'not checked, row 1m', services: null, running: null}
+    it('reads as updating in amber, never down, and needs nothing of you', () => {
+        expect(healthOf(busy)).toMatchObject({tone: 'warn', word: 'Updating', detail: 'row written while updating'})
+        expect(healthOf(busy).tip).toContain('its next row settles it')
+        expect(healthOf({...busy, busy: 'config'}).word).toBe('Applying')
+        expect(verdict(busy)).toBe('busy')
+        expect(verdict({...busy, cert_days: 9})).toBe('warn')
+    })
+    it('is down in red past it, as everywhere else', () => {
+        expect(healthOf({...seen, down: true, health: 'not checked, row 1m'})).toMatchObject({
+            tone: 'bad',
+            word: 'Down',
+        })
+        expect(healthOf({...seen, down: true, services: 5, running: 3})).toMatchObject({tone: 'bad'})
+    })
+    it('has the relay legs to its group wait for it, a refusal aside', () => {
+        const server = (name: string, m: Partial<typeof base> = {}) => ({
+            ...base,
+            ...m,
+            name,
+            server: {name, group: 'a', facts: true, burnt: false},
+        })
+        const down = {group: 'a', state: 'down'}
+        expect(waitsFor(down, [server('a1', {busy: 'update'})])).toEqual(['a1'])
+        expect(waitsFor(down, [server('a1', {busy: 'update'}), server('a2', {down: true})])).toEqual(['a1', 'a2'])
+        expect(waitsFor(down, [server('a1', {busy: 'update'}), server('a2')])).toEqual([])
+        expect(waitsFor({group: 'a', state: 'refused'}, [server('a1', {busy: 'update'})])).toEqual([])
+        expect(waitsFor(down, [server('a1')])).toEqual([])
     })
 })
 

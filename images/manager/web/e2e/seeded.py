@@ -14,7 +14,11 @@ With latency, every machine on 0.29: c1 reads xhttp through r1 in 168 ms, 412
 on a new connection, 50 to r1, reality blocked; a1's line is 96, so r1's leg
 to a1 is 22 (r1's own fetch through it 54).
 
-Usage: seeded.py <data> <port> <web> [cdns|latency]
+With updating, a1 mid-update: its row written 3 minutes into it counts no
+services, so r1's leg to a is down meanwhile; and r2's facts read last as a
+row that doesn't verify, its facts kept standing in.
+
+Usage: seeded.py <data> <port> <web> [cdns|latency|updating]
 """
 
 import sys
@@ -53,6 +57,7 @@ hosts = [{host = "s.edge.example.net"}]
 data, port, web = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
 cdns = sys.argv[4:] == ["cdns"]
 latency = sys.argv[4:] == ["latency"]
+updating = sys.argv[4:] == ["updating"]
 data.mkdir(mode=0o700, parents=True, exist_ok=True)
 if cdns:
     roster = SUB.replace('watches = "r1"', 'watches = ["r1", "r2"]') + CDNS
@@ -81,6 +86,9 @@ if latency:
     read["c1"]["targets"]["r1@a"] |= {"paths": {"xhttp": True, "reality": False}, "latency_ms": {"xhttp": 168},
                                       "first_ms": {"xhttp": 412}, "hop_ms": 50}
 
+if updating:
+    read["r1"] |= {"groups": {"a": {"state": "down", "servers": {"a1.example.net": False}, "devices": 2}}}
+
 app = create_app(data, port, web)
 vault, setup = app.state.vault, app.state.vault.setup
 
@@ -95,6 +103,17 @@ if cdns:
     app.state.observer.morzer.rows_ = {"r2": {**row(), "version": "0.28.0"}}
 if latency:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
+if updating:
+    ago = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))  # noqa: E731
+    rows = {n: {**row(), "version": "0.29.0", "published_at": ago(60)} for n in read}
+    rows["a1"] |= {"services": None, "running": None, "problem": "cannot count its services",
+                   "operation": {"kind": "update", "outcome": "running", "at": ago(240)}}
+    app.state.observer.morzer.rows_ = rows
+    gather = app.state.observer.morzer.gather
+    app.state.observer.morzer.gather = lambda kept, now: (gather(kept, now)[0], {"r2": (
+        "its row does not verify against the roster's key: no key the roster names produced these bytes (a document "
+        "is encrypted only to a machine whose row the roster's key signed); its facts of 0 h ago stand in, for 24 h "
+        "at most")})
 # Each channel's newest, as the registry would answer: nothing leaves for ghcr.io.
 app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True,
                                                          unattended=True)

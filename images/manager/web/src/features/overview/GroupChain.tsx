@@ -6,7 +6,7 @@ import type {CSSProperties, ReactNode} from 'react'
 
 import type {Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
-import {verdict} from '@/features/machines/health'
+import {busyWord, verdict} from '@/features/machines/health'
 import {cdnNamer, pathLabel} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {Tip} from '@/shared/ui/Tip'
@@ -16,10 +16,10 @@ const t = en.overview
 type Tone = 'warn' | 'bad' | undefined
 const toneOf = (m: Machine | undefined): Tone => {
     const v = m && verdict(m)
-    return v === 'warn' || v === 'bad' ? v : undefined
+    return v === 'busy' ? 'warn' : v === 'warn' || v === 'bad' ? v : undefined
 }
-/** A machine's first problem, for its node's line when it is the one at fault. */
-const fault = (m: Machine) => m.problems?.[0] ?? m.warnings?.[0] ?? m.health
+/** A machine's first problem, for its node's line when it is the one at fault; mid-update, that. */
+const fault = (m: Machine) => m.problems?.[0] ?? m.warnings?.[0] ?? busyWord(m) ?? m.health
 /** Its paths the canaries last found failing: neither through nor turned off. */
 const failing = (m: Machine) =>
     Object.entries(m.paths ?? {}).flatMap(([path, state]) => (state === 'ok' || state === 'off' ? [] : [path]))

@@ -8,7 +8,6 @@ facts carry only whether each of its lines answers, by its tag."""
 import json
 import re
 from collections.abc import Callable
-from datetime import datetime
 from typing import Annotated, Any, Literal, TypedDict, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -21,6 +20,7 @@ from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
 from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
+from ..core.status import epoch
 from .aggregate import Aggregate
 from .releases import Channel, ReleaseInfo
 
@@ -188,6 +188,10 @@ class MachineView(BaseModel):
     backup: Backup | None = None
     health: str
     down: bool
+    # The operation its row was written during or just after (update, config,
+    # restart, …: status.busy), where that alone had it down: it reads as
+    # that, not down, until the next row.
+    busy: str | None = None
     # What it did with the newest document published for it (state ls), whose
     # serial that is, and what its row says of its sync.
     document: str
@@ -233,14 +237,6 @@ class MachineView(BaseModel):
     # The last round's warnings naming it: burnt, a path blocked, the hello
     # split, its certificate, devices at several addresses on it.
     warnings: list[str] = []
-
-
-def epoch(at: str | None) -> int | None:
-    """An RFC 3339 time a row carries ("2026-11-26T09:58:00Z") as Unix time."""
-    try:
-        return int(datetime.fromisoformat(at).timestamp()) if at else None
-    except (TypeError, ValueError):
-        return None
 
 
 def seconds(duration: str | None) -> int | None:
@@ -332,7 +328,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         f = kept.facts if kept else {}
         newer = o.newer.get(m.name)
         doc, state = status.document(o.serials.get(m.name, 0), row and row["sync"], newer)
-        said, down = status.health(row, newer) if m.joined else ("not joined", False)
+        said, down, busy = status.health(row, newer) if m.joined else ("not joined", False, None)
         h = o.health.get(m.name, {})
         last = o.published.get(m.name)
         last = last if last and last.id == m.id else None
@@ -353,7 +349,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
             backup=backup and Backup(targets=backup["targets"], last_at=epoch(backup["last_at"]),
                                      pushed_at=epoch(backup["pushed_at"]), problem=backup["problem"]),
-            health=said, down=down, document=doc, document_state=state,
+            health=said, down=down, busy=busy, document=doc, document_state=state,
             serial=o.serials.get(m.name) or None, sync=sync(row.get("sync")),
             published_at=last and last.at, expires_at=last and last.expires_at,
             facts_at=kept.at if kept else None,
@@ -1129,10 +1125,14 @@ def cdns(net: Aggregate, through: dict[str, tuple[float, int]] | None = None) ->
                    f"{c.of} reports no CDN path (a server before 0.28)")
 
         def state(h) -> tuple[str, str | None]:
-            verdict, _ = alive(o.rows.get(c.of))
+            verdict, _ = alive(row := o.rows.get(c.of))
             if c.paused:
                 return "paused", None
-            if o.health.get(c.of, {}).get("fails", 0) >= BURN_AFTER or verdict == "down":
+            burnt = o.health.get(c.of, {}).get("fails", 0) >= BURN_AFTER
+            # Its machine down mid-update or restart alone: no verdict on the CDN until its next row.
+            if verdict == "down" and not burnt and not row["stale"] and (kind := status.busy(row)):
+                return "unchecked", f"waits for {c.of}'s {kind} to settle"
+            if burnt or verdict == "down":
                 return "down", f"{c.of} is {'burnt' if verdict != 'down' else 'down'}"
             if not same or h.host not in [x.host for x in lc.hosts]:
                 return "planned", "Publish gives devices its links"

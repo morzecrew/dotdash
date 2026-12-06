@@ -6,6 +6,7 @@ import {useState, type ReactNode} from 'react'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
+import {LINK_TONE} from '@/shared/states'
 import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {Card, CardHeader, Row, RowList, RowLink} from '@/shared/ui/Card'
@@ -18,7 +19,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import type {Machine, Reading} from './api'
-import {agoText} from './health'
+import {agoText, waitsFor} from './health'
 import {byPath} from './history'
 import {LatencyDialog} from './Latency'
 import type {At} from './latency'
@@ -340,7 +341,10 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                                         meta={link.devices != null ? o.onList(link.devices, s.group) : undefined}
                                         end={
                                             link.state === 'down' || link.state === 'refused' ? (
-                                                <StatusText tone='bad'>{en.topology.states[link.state]}</StatusText>
+                                                <LegState
+                                                    link={link}
+                                                    all={all}
+                                                />
                                             ) : leg != null ? (
                                                 leg > slow ? (
                                                     <span className='k-cell--slow'>{t.ms(leg)}</span>
@@ -406,6 +410,25 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 )}
             </div>
         </div>
+    )
+}
+
+/**
+ * A relay's leg to a group that doesn't serve it, as the leg's: waits for the group's servers while they are
+ * themselves down or updating (waitsFor), muted; else no answer or refused, red, with why in its tooltip.
+ */
+function LegState({link, all}: {link: {group: string; state: string}; all: Machine[]}) {
+    const waits = and(waitsFor(link, all))
+    if (waits)
+        return (
+            <Tip content={o.waitsTip(waits)}>
+                <span className='k-muted'>{o.waitsFor(waits)}</span>
+            </Tip>
+        )
+    return (
+        <Tip content={o.legTips[link.state]?.(link.group)}>
+            <StatusText tone={LINK_TONE[link.state]}>{o.leg[link.state] ?? link.state}</StatusText>
+        </Tip>
     )
 }
 
@@ -531,6 +554,7 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                     const names = servers.map(([h]) => machineAt(h, all) ?? h)
                     const leg = host ? l.ms?.[host] : undefined
                     const known = l.state !== 'absent' && l.state !== 'starting'
+                    const waits = waitsFor(l, all).length > 0
                     return (
                         <tr key={l.group}>
                             <td>
@@ -560,6 +584,11 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                                     <span className='k-muted'>–</span>
                                 ) : live.length ? (
                                     t.servers(live.length, servers.length)
+                                ) : waits ? (
+                                    <LegState
+                                        link={l}
+                                        all={all}
+                                    />
                                 ) : (
                                     <StatusText
                                         tone='bad'
@@ -571,8 +600,10 @@ function GroupLinks({machine: m, all}: {machine: Machine; all: Machine[]}) {
                             </td>
                             {!known ? (
                                 <LatencyCell untested={o.noLeg} />
+                            ) : waits ? (
+                                <td className='k-muted'>–</td>
                             ) : l.state === 'down' || l.state === 'refused' || (host && !live.length) ? (
-                                <LatencyCell failed={o.legDown(l.group, en.topology.states[l.state] ?? l.state)} />
+                                <LatencyCell failed={o.legTips[l.state]?.(l.group) ?? o.legTips.down?.(l.group)} />
                             ) : leg != null ? (
                                 <LatencyCell ms={leg} />
                             ) : (

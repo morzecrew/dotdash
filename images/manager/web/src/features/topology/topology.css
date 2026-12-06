@@ -65,9 +65,14 @@
     stroke-width: 2;
 }
 .tp-edge--refused {
-    stroke: var(--mz-warning);
+    stroke: var(--mz-danger);
     stroke-width: 2;
     stroke-dasharray: 6 4;
+}
+/* A leg down as its group's servers are themselves down or mid-update: muted, the relay isn't at fault. */
+.tp-edge--waits {
+    stroke: var(--mz-text-muted);
+    stroke-dasharray: 2 5;
 }
 .tp-edge--starting {
     stroke: var(--mz-info);
@@ -117,7 +122,7 @@
     stroke-width: 2.5;
 }
 .tp-edge.is-chain.tp-edge--refused {
-    stroke: var(--mz-warning);
+    stroke: var(--mz-danger);
     stroke-width: 2.5;
 }
 .tp-edge.is-chain.tp-edge--starting {

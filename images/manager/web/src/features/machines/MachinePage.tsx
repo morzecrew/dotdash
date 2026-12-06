@@ -9,7 +9,7 @@ import {KpiTile} from '@/shared/ui/KpiTile'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tabs} from '@/shared/ui/Tabs'
-import {Hint} from '@/shared/ui/Tip'
+import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 
@@ -60,7 +60,7 @@ export function sentence(m: Machine, all: Machine[]): string {
 
 export type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}
 
-/** What is wrong with it, worst first, for the header: each a tone and a line. */
+/** What is wrong with it, worst first, for the header: each a tone and a line; never what its Health tile says. */
 export function troubles(m: Machine): Trouble[] {
     const h = p.header
     const out: Trouble[] = []
@@ -69,10 +69,7 @@ export function troubles(m: Machine): Trouble[] {
     // A newer morzer wrote its row: the manager's reads none of it, and sends it nothing.
     if (m.newer) out.push({tone: 'bad', line: t.health.newerDetail(m.newer)})
     if (m.document_state === 'bad') out.push({tone: 'bad', line: m.newer ? h.older : h.refused})
-    const health = healthOf(m)
-    if (health.tone === 'bad' && !m.burnt && !m.newer && m.document_state !== 'bad')
-        out.push({tone: 'bad', line: health.word})
-    for (const line of m.problems ?? []) out.push({tone: 'warn', line})
+    if (healthOf(m).word !== t.health.problem) for (const line of m.problems ?? []) out.push({tone: 'warn', line})
     if (m.cert_days != null && m.cert_days < CERT_WARN)
         out.push({tone: m.cert_days < 7 ? 'bad' : 'warn', line: h.certEnds(m.cert_days)})
     for (const line of m.warnings ?? []) out.push({tone: 'warn', line})
@@ -92,23 +89,18 @@ function Status({machine: m, all}: {machine: Machine; all: Machine[]}) {
     )
 }
 
-/** A page's status sentence: what it is, then the first thing wrong (the rest in its tooltip), else `otherwise`. */
+/**
+ * A page's status sentence: what it is, then the first thing wrong, cut to the line's width, with every one whole in
+ * its tooltip; else `otherwise`.
+ */
 export function StatusLine({head, wrong, otherwise}: {head: ReactNode; wrong: Trouble[]; otherwise?: ReactNode}) {
     const first = wrong[0]
     const sep = <span className='k-sep'>·</span>
-    const line = first && (
-        <StatusText
-            tone={first.tone}
-            icon
-        >
-            {first.line}
-        </StatusText>
-    )
     return (
         <>
             {head}
             {head && (first || otherwise) && sep}
-            {first && wrong.length > 1 ? (
+            {first ? (
                 <Hint
                     content={
                         <span className='flex flex-col gap-1'>
@@ -120,14 +112,20 @@ export function StatusLine({head, wrong, otherwise}: {head: ReactNode; wrong: Tr
                 >
                     <span
                         tabIndex={0}
-                        className='k-tip inline-flex items-center gap-1.5'
+                        className='k-tip inline-flex max-w-full min-w-0 flex-[1_1_12rem] items-center gap-1.5'
                     >
-                        {line}
-                        {p.header.more(wrong.length - 1)}
+                        <StatusText
+                            tone={first.tone}
+                            icon
+                            className='min-w-0'
+                        >
+                            <span className='truncate'>{first.line}</span>
+                        </StatusText>
+                        {wrong.length > 1 && <span className='shrink-0'>{p.header.more(wrong.length - 1)}</span>}
                     </span>
                 </Hint>
             ) : (
-                (line ?? otherwise)
+                otherwise
             )}
             {first?.then && (
                 <>
@@ -275,7 +273,7 @@ function HealthTile({machine: m}: {machine: Machine}) {
             className='mp-kpi-wrap'
             label={p.tiles.health}
             value={h.word}
-            sub={sentenceSub(h.detail)}
+            sub={h.tip ? <Tip content={h.tip}>{h.detail}</Tip> : sentenceSub(h.detail)}
             tone={h.tone === 'ok' ? undefined : h.tone === 'unknown' ? 'muted' : h.tone}
         />
     )
