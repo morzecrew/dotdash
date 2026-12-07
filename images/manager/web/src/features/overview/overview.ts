@@ -126,6 +126,8 @@ const released = (machines: Machine[]) => machines.filter((m) => KINDS.includes(
 
 /** Each kind's hour, fixed in its update timer: nothing in the API says it. */
 export const SCHEDULE: Record<Kind, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
+// acme-dns's and the cover apps' hours, before and after the canaries' (core.join.SCHEDULES): dotdash-utils' releases.
+export const HOURS = {...SCHEDULE, utility: '05:00', app: '06:30'}
 export {KIND_ICON} from '@/shared/ui/MachineTag'
 
 /** Releases in their order: "0.9.0" before "0.10.0". */

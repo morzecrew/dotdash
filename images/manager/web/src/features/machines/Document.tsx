@@ -74,7 +74,9 @@ function DocumentCard({machine: m, onSync}: {machine: Machine; onSync: () => voi
     const serial = m.serial
     const refused = !!(s?.refused && serial && s.refused.serial >= serial)
     const applied = !!(s?.applied && serial && s.applied.serial >= serial)
-    const fetchBad = !!s?.fetch && !fetchWell(s.fetch)
+    // None published yet: a fetch that finds none is what it should find, and the next Publish sends the first.
+    const first = !serial && s?.fetch === 'absent'
+    const fetchBad = !!s?.fetch && !fetchWell(s.fetch) && !first
     const meta = !serial ? (
         t.doc.none
     ) : refused ? (
@@ -116,6 +118,7 @@ function DocumentCard({machine: m, onSync}: {machine: Machine; onSync: () => voi
                             label: c.why,
                             value: <span className='k-status--bad whitespace-normal'>{why || t.doc.noReason}</span>,
                         },
+                        first && {label: t.fields.fetch, value: <span className='k-dim'>{c.firstNext}</span>},
                         fetchBad && {
                             label: t.fields.fetch,
                             value: (

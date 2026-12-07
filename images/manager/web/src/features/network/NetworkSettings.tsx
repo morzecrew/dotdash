@@ -6,7 +6,7 @@ import {useId, useState, type ReactNode} from 'react'
 import {notifyError} from '@/features/auth/StepUp'
 import {COVER_APPS} from '@/features/machines/AddCover'
 import {machinesQuery, type Machine} from '@/features/machines/api'
-import {KIND_ICON, KINDS, outRelease, ownRelease, SCHEDULE, type Kind} from '@/features/overview/overview'
+import {HOURS, KIND_ICON, KINDS, outRelease, ownRelease, type Kind} from '@/features/overview/overview'
 import {VersionBar} from '@/features/overview/VersionBar'
 import {SaveBar, SettingsSection} from '@/features/settings/Section'
 import {errorText} from '@/shared/api/client'
@@ -362,8 +362,6 @@ function OwnNumber({
 
 type Line = Kind | 'utility' | 'app'
 const releaseKey = (kind: Line) => `${kind}_release` as const
-// acme-dns's and the cover apps' hours, before and after the canaries' (core.join.SCHEDULES): dotdash-utils' releases.
-const HOURS = {...SCHEDULE, utility: '05:00', app: '06:30'}
 
 /** Whether version, on kind's channel (a cover app's, any product's), needs you: an update ticket installs it. */
 const needsYou = (network: NetworkView, kind: Line, version: string) =>

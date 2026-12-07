@@ -450,6 +450,10 @@ export const en = {
             'For a machine not installed yet: the script installs dotdash, runs its init with these values, points it at the manager and applies.',
         installWarning:
             'On a machine installed already, it only joins: the installation and its init stay as they are, and these values go unused. To read a running machine again, use Take over again.',
+        changeCover: 'Change cover',
+        changeCoverDesc: 'Keep, swap or remove what its host’s site serves',
+        uninstallApp: (app: string) => `Uninstall ${app}`,
+        uninstallAppDesc: 'A command you run on its host takes it off, with its data there',
         takeOverAgain: 'Take over again',
         takeOverAgainDescription:
             'Reads the machine as it is now and joins it again. The draft takes what it holds, keeping its provider, address date, credential, spare, standby, paths off and split. Safe to run twice.',
@@ -1653,10 +1657,14 @@ export const en = {
         needYou: (n: number) => (n === 1 ? '1 needs you' : `${n} need you`),
         updateOn: (version: string, n: number) => `${version} for ${n === 1 ? '1 machine' : `${n} machines`}`,
         updatesOn: (n: number) => `updates for ${n === 1 ? '1 machine' : `${n} machines`}`,
-        tabs: {all: 'All', server: 'Servers', relay: 'Relays', canary: 'Canaries', utility: 'Utilities'} as Record<
-            string,
-            string
-        >,
+        tabs: {
+            all: 'All',
+            server: 'Servers',
+            relay: 'Relays',
+            canary: 'Canaries',
+            utility: 'Utilities',
+            app: 'Cover apps',
+        } as Record<string, string>,
         state: 'State',
         states: {any: 'Any state', attention: 'Needs you', update: 'Update available'},
         search: 'Filter by name',
@@ -1678,10 +1686,12 @@ export const en = {
             entry: 'Entry',
             watches: 'Watches',
             health: 'Health',
-            cover: 'Cover',
-            bundledPage: 'bundled page',
-            bundledPageTip: 'The same page as every dotdash site that has no cover app.',
-            ownApp: 'your own app',
+            host: 'On',
+            coverApp: 'Cover app',
+            noCover: 'no cover app',
+            noCoverTip: 'Its site shows the bundled page, the same on every site without an app: add one on its page.',
+            notFollowed: (app: string) => `${app}, not followed`,
+            notFollowedTip: 'Installed by hand: take it over on its host’s page.',
             release: 'Release',
             seen: 'Last seen',
             through: 'Through · 24 h',
@@ -1756,6 +1766,8 @@ export const en = {
             canaryNone: 'No reading yet',
             canary: (targets: number, machines: number) =>
                 `Reads ${targets === 1 ? '1 target' : `${targets} targets`} on ${machines === 1 ? '1 machine' : `${machines} machines`}`,
+            appServes: (host: string) => `Serves ${host}’s site`,
+            appIdle: (host: string) => `On ${host}, not what its site serves`,
         },
         page: {
             label: 'Machine',
@@ -1811,28 +1823,36 @@ export const en = {
             waiting: 'Its facts are not read yet.',
             cover: {
                 title: 'Cover',
-                meta: 'what its site serves past your own files',
-                pages: 'Bundled page',
-                pagesLine: 'shared by every site without an app',
+                meta: 'what visitors see',
+                pages: 'The bundled page',
+                pagesLine: 'the same on every site without an app',
                 noApp: 'no cover app',
                 own: 'Your own app',
                 notFollowed: 'not followed',
                 notFollowedTip: 'Installed by hand: the manager reads what the site serves, not the app itself.',
                 takeOver: (app: string) => `Take over ${app}`,
-                notServed: 'followed, not what the site serves',
+                notServed: 'not served any more',
+                installing: 'command made, waiting for it to run',
                 add: 'Add a cover app',
-                swap: (app: string) => `Swap ${app}`,
-                swapTitle: (app: string, host: string) => `Swap ${app} on ${host}`,
-                swapLine: (app: string, host: string) =>
-                    `The new app installs beside ${app}, with its own made-up names and passwords, and ${host}’s site serves it once it runs. Then uninstall ${app} from here.`,
+                change: 'Change',
+                changeTitle: (host: string) => `Cover of ${host}`,
+                changeLine: (host: string, app?: string) =>
+                    app
+                        ? `What ${host}’s site shows past your own files. A change is a command you run on ${host}: a new app installs beside ${app}, with its own made-up names and passwords, and the site serves it once it runs.`
+                        : `What ${host}’s site shows past your own files. A command you run on ${host} installs the app, with its own made-up names and passwords, and the site serves it once it runs. The one fewest sites serve is picked first.`,
+                servingNow: 'Serving now',
+                swapGroup: 'Swap to',
+                noAppGroup: 'No app',
+                keep: (looks: string, release?: string | null) => `keep it · ${looks}${release ? ` · ${release}` : ''}`,
+                pagesChoiceLine: (app: string) =>
+                    `uninstalls ${app} and its data; the page every site without an app shows`,
+                swapTo: (app: string) => `Swap to ${app}`,
+                nothing: 'Nothing to change',
                 uninstall: (app: string) => `Uninstall ${app}`,
                 uninstallTitle: (app: string, host: string) => `Uninstall ${app} from ${host}?`,
                 uninstallLine: (app: string, host: string, serves: boolean) =>
                     `A command you run on ${host} takes ${app} off it with its data there; its backups on the bucket stay.` +
                     (serves ? ` ${host}’s site then serves the bundled page.` : ''),
-                addTitle: (host: string) => `Add a cover app to ${host}`,
-                addLine: (host: string) =>
-                    `A command you run on ${host} installs it, with its own made-up names and passwords; ${host}’s site serves it once it runs.`,
                 install: (app: string) => `Install ${app}`,
                 looks: {
                     vaultwarden: 'a password manager’s login page',
@@ -1843,6 +1863,25 @@ export const en = {
                 } as Record<string, string>,
                 served: (n: number) =>
                     n === 0 ? 'no site serves it yet' : n === 1 ? '1 site serves it' : `${n} sites serve it`,
+            },
+            app: {
+                visitors: 'What visitors see',
+                page: 'Page',
+                where: 'Where',
+                whereLine: (host: string) => `${host}’s site, past your own files`,
+                idleLine: (host: string) => `nothing yet: ${host}’s site serves another`,
+                inside: 'Inside',
+                insideTip: (host: string) => `Where ${host}’s Caddy sends what your own files don’t hold`,
+                logins: 'Its logins',
+                loginsLine: (host: string) => `made up at install, kept on ${host} alone`,
+                elsewhere: 'Elsewhere',
+                elsewhereLine: (n: number) =>
+                    n === 0 ? 'no other site shows it' : n === 1 ? '1 other site shows it' : `${n} other sites show it`,
+                host: 'Host',
+                folder: 'Folder',
+                folderHint: (host: string) => `${host}’s, with its credential`,
+                updates: 'Updates',
+                updatesAt: (hour: string) => `at ${hour} UTC, the cover apps’ hour`,
             },
             acmeDns: 'acme-dns',
             acmeWaiting: 'Its facts are not read yet: acme-dns publishes them from dotdash-utils 0.4.0 on.',
@@ -2212,6 +2251,7 @@ export const en = {
             },
         },
         docTab: {
+            firstNext: 'none yet: the next Publish sends its first',
             syncNow: 'Sync now…',
             applied: (when: string) => `applied ${when}`,
             refused: (when: string) => `refused ${when}`,

@@ -1,10 +1,22 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {AppWindow, ArrowLeftRight, Check, ChevronRight, Cloud, Download, Globe, Info, Plus, Trash2} from 'lucide-react'
+import {
+    AppWindow,
+    Check,
+    ChevronRight,
+    Cloud,
+    Download,
+    FileText,
+    Globe,
+    Info,
+    Plus,
+    Server,
+    Trash2,
+} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
-import {notifyError} from '@/features/auth/StepUp'
 import {ExitCard} from '@/features/cleanip/Exit'
+import {HOURS} from '@/features/overview/overview'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
@@ -22,14 +34,14 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
 import {AcmeParents} from './AcmeParents'
-import {AddCover} from './AddCover'
+import {ChangeCover, useCover} from './AddCover'
 import {appsOf, kindLabel, type Machine, type Reading, type TicketRequest} from './api'
 import {agoText, healthOf, waitsFor} from './health'
 import {byPath} from './history'
 import {LatencyDialog} from './Latency'
 import type {At} from './latency'
 import {and} from './MachinePage'
-import {TicketDialog, useTickets} from './Tickets'
+import {TicketDialog} from './Tickets'
 
 const t = en.machines
 const o = t.overview
@@ -394,7 +406,8 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
 /**
  * What a server's or relay's site serves past its own files, as its facts say: a cover app of dotdash-utils', the
  * operator's own, or the bundled page, which every dotdash site without a cover app shares; and the cover apps the
- * manager follows on it, each opening its own page. One installed by hand is offered to take over.
+ * manager follows on it, each opening its own page. The card only reads: one button makes the one change there is to
+ * make (Change cover's modal, Add, Take over, or Uninstall of a swap's old app).
  */
 type Product = NonNullable<TicketRequest['product']>
 
@@ -402,8 +415,8 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const c = o.cover
     const s = m.site
     const apps = appsOf(all, m.name)
-    const {make, issued, close} = useTickets()
-    const [adding, setAdding] = useState(false)
+    const cover = useCover(m.name)
+    const [changing, setChanging] = useState(false)
     const [dropping, setDropping] = useState<Machine | null>(null)
     if (!s && apps.length === 0) return null
     const serving = s?.serves === 'app' ? apps.find((a) => a.product === s.app) : undefined
@@ -411,81 +424,75 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
     // Only in place of the bundled page: an app of the operator's own is never replaced from here.
     const addable = m.joined && s?.serves === 'pages' && apps.length === 0
-    // A swap's old app, once the site serves the new one; else the one it serves, alone.
+    // A swap's old app, once the site serves the new one.
     const left = apps.find((a) => a !== serving && a.joined)
-    const swappable = m.joined && serving?.joined && apps.length === 1 ? serving : undefined
-    const ticket = (action: 'takeover' | 'install', product: Product) =>
-        make.mutate(
-            {name: m.name, body: {action, product}, label: en.machine.appOn(product, m.name)},
-            {onError: notifyError, onSuccess: () => setAdding(false)},
-        )
-    const uninstall = (app: Machine) =>
-        make.mutate(
-            {name: app.name, body: {action: 'uninstall'}, label: en.machine.appOn(kindLabel(app), m.name)},
-            {onError: notifyError, onSuccess: () => setDropping(null)},
-        )
-    const uninstallButton = (app: Machine, ghost?: boolean) => (
+    const changeable = m.joined && serving?.joined && apps.length === 1
+    const action = free ? (
         <Button
+            variant='ghost'
             size='sm'
-            variant={ghost ? 'ghost' : undefined}
-            onClick={() => setDropping(app)}
+            loading={cover.make.isPending}
+            onClick={() => cover.onHost('takeover', free)}
+        >
+            <Download className='k-icon' />
+            {c.takeOver(free)}…
+        </Button>
+    ) : left ? (
+        <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => setDropping(left)}
         >
             <Trash2 className='k-icon' />
-            {c.uninstall(kindLabel(app))}…
+            {c.uninstall(kindLabel(left))}…
         </Button>
+    ) : addable ? (
+        <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => setChanging(true)}
+        >
+            <Plus className='k-icon' />
+            {c.add}…
+        </Button>
+    ) : (
+        changeable && (
+            <Button
+                variant='ghost'
+                size='sm'
+                onClick={() => setChanging(true)}
+            >
+                {c.change}…
+            </Button>
+        )
     )
+    const looks = (a: Machine) => c.looks[a.product ?? ''] ?? kindLabel(a)
     return (
         <Card
             title={c.title}
             meta={c.meta}
-            actions={
-                free ? (
-                    <Button
-                        size='sm'
-                        loading={make.isPending}
-                        onClick={() => ticket('takeover', free)}
-                    >
-                        <Download className='k-icon' />
-                        {c.takeOver(free)}…
-                    </Button>
-                ) : left ? (
-                    uninstallButton(left)
-                ) : addable ? (
-                    <Button
-                        size='sm'
-                        onClick={() => setAdding(true)}
-                    >
-                        <Plus className='k-icon' />
-                        {c.add}…
-                    </Button>
-                ) : (
-                    swappable && (
-                        <>
-                            {uninstallButton(swappable, true)}
-                            <Button
-                                size='sm'
-                                onClick={() => setAdding(true)}
-                            >
-                                <ArrowLeftRight className='k-icon' />
-                                {c.swap(kindLabel(swappable))}…
-                            </Button>
-                        </>
-                    )
-                )
-            }
+            actions={action}
         >
             <RowList>
-                {serving && s ? (
+                {serving ? (
                     <AppRow
                         app={serving}
-                        meta={<span className='k-mono'>{s.cover}</span>}
+                        meta={looks(serving)}
                     />
                 ) : (
                     s && (
                         <Row
-                            icon={AppWindow}
+                            icon={s.serves === 'pages' ? FileText : s.serves === 'own' ? Globe : AppWindow}
                             title={s.serves === 'app' ? s.app : s.serves === 'own' ? c.own : c.pages}
-                            meta={s.serves === 'pages' ? c.pagesLine : <span className='k-mono'>{s.cover}</span>}
+                            meta={
+                                s.serves === 'pages' ? (
+                                    c.pagesLine
+                                ) : s.serves === 'app' ? (
+                                    c.looks[s.app ?? '']
+                                ) : (
+                                    <span className='k-mono'>{s.cover}</span>
+                                )
+                            }
                             end={
                                 s.serves === 'pages' ? (
                                     <StatusText
@@ -509,19 +516,20 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
                         <AppRow
                             key={a.name}
                             app={a}
-                            meta={c.notServed}
+                            meta={a.joined ? c.notServed : c.installing}
                         />
                     ))}
             </RowList>
-            {adding && (
-                <AddCover
+            {changing && (
+                <ChangeCover
                     host={m.name}
-                    swap={swappable && kindLabel(swappable)}
+                    serving={changeable ? serving : undefined}
                     all={all}
                     open
-                    onOpenChange={setAdding}
-                    onInstall={(product) => ticket('install', product)}
-                    pending={make.isPending}
+                    onOpenChange={setChanging}
+                    onInstall={(product) => cover.onHost('install', product, () => setChanging(false))}
+                    onUninstall={(app) => cover.uninstall(app, () => setChanging(false))}
+                    pending={cover.make.isPending}
                 />
             )}
             <ConfirmDialog
@@ -532,19 +540,33 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
                 confirm={en.machine.makeTicket}
                 icon={Trash2}
                 danger
-                onConfirm={() => dropping && uninstall(dropping)}
+                onConfirm={() => dropping && cover.uninstall(dropping, () => setDropping(null))}
             />
             <TicketDialog
-                issued={issued}
-                onClose={close}
+                issued={cover.issued}
+                onClose={cover.close}
             />
         </Card>
     )
 }
 
-/** A cover app the manager follows, by its product: its release, then meta; its health at the end, plain when up. */
+/** A machine's health at a row's end: its word, plain when healthy, in its tone otherwise. */
+function healthEnd(m: Machine) {
+    const h = healthOf(m)
+    return h.tone === 'ok' ? (
+        h.word
+    ) : (
+        <StatusText
+            tone={h.tone}
+            icon={h.tone !== 'unknown'}
+            dot={h.tone === 'unknown'}
+        >
+            {h.word}
+        </StatusText>
+    )
+}
+
 function AppRow({app, meta}: {app: Machine; meta: ReactNode}) {
-    const h = healthOf(app)
     return (
         <RowLink
             to='/machines/$name'
@@ -553,24 +575,81 @@ function AppRow({app, meta}: {app: Machine; meta: ReactNode}) {
             title={kindLabel(app)}
             meta={
                 <>
-                    {app.release && <>{app.release} · </>}
                     {meta}
+                    {app.release && <> · {app.release}</>}
                 </>
             }
-            end={
-                h.tone === 'ok' ? (
-                    h.word
-                ) : (
-                    <StatusText
-                        tone={h.tone}
-                        icon={h.tone !== 'unknown'}
-                        dot={h.tone === 'unknown'}
-                    >
-                        {h.word}
-                    </StatusText>
-                )
-            }
+            end={healthEnd(app)}
         />
+    )
+}
+
+/**
+ * A cover app's Overview: what visitors see (the page it shows, where, the address its host's Caddy sends them to,
+ * that its logins stay on its host, how many other sites show the same app) and its host, whose folder and credential
+ * it shares, with the cover apps' update hour.
+ */
+export function AppOverview({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const a = o.app
+    const host = all.find((x) => x.name === m.host)
+    const name = m.host ?? ''
+    const serves = host?.site?.serves === 'app' && host.site.app === m.product
+    const others = all.filter((x) => x.name !== m.host && x.site?.serves === 'app' && x.site.app === m.product).length
+    const Icon = (host && KIND_ICON[host.kind]) ?? Server
+    return (
+        <div className='mp-cols mp-cols--even'>
+            <Card title={a.visitors}>
+                <div className='k-card__body'>
+                    <KeyValueList
+                        items={[
+                            {label: a.page, value: o.cover.looks[m.product ?? ''] ?? kindLabel(m)},
+                            {label: a.where, value: serves ? a.whereLine(name) : a.idleLine(name)},
+                            serves &&
+                                !!host.site?.cover && {
+                                    label: a.inside,
+                                    value: (
+                                        <Tip content={a.insideTip(name)}>
+                                            <span className='k-mono'>{host.site.cover}</span>
+                                        </Tip>
+                                    ),
+                                },
+                            {label: a.logins, value: a.loginsLine(name)},
+                            {label: a.elsewhere, value: a.elsewhereLine(others)},
+                        ]}
+                    />
+                </div>
+            </Card>
+            <Card title={a.host}>
+                {host && (
+                    <RowList>
+                        <RowLink
+                            to='/machines/$name'
+                            params={{name: host.name}}
+                            icon={Icon}
+                            title={host.name}
+                            meta={kindLabel(host)}
+                            end={healthEnd(host)}
+                        />
+                    </RowList>
+                )}
+                <div className='k-card__body'>
+                    <KeyValueList
+                        items={[
+                            !!m.folder && {
+                                label: a.folder,
+                                value: (
+                                    <>
+                                        <Code value={m.folder} />
+                                        <span className='k-hint block'>{a.folderHint(name)}</span>
+                                    </>
+                                ),
+                            },
+                            {label: a.updates, value: a.updatesAt(HOURS.app)},
+                        ]}
+                    />
+                </div>
+            </Card>
+        </div>
     )
 }
 

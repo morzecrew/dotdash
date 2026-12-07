@@ -102,21 +102,29 @@ sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
 
 ## In the manager
 
-Servers and relays report their `cover` in their facts. The manager's
-Machines page has a **Cover** column for them, and a machine's page has a
-**Cover** card:
+Servers and relays report their `cover` in their facts. A machine's page has
+a **Cover** card that says what visitors see:
 
-- a cover app from dotdash-utils, by its name;
+- a cover app from dotdash-utils, by its name and the page it shows;
 - **Your own app** for any other address;
-- **Bundled page**, in amber: the same page as every dotdash site with no
-  app.
+- **The bundled page**, with **no cover app** in amber: the same page as
+  every dotdash site with no app.
+
+The card only reads. Its one button makes the change there is to make:
+**Change…**, **Add a cover app…**, **Take over…**, or **Uninstall** after a
+swap.
+
+On the Machines page, each app the manager follows is a slim row under its
+host, with its health when it isn't healthy and its release. A host whose
+site serves the bundled page says **no cover app** beside its name. The
+**Cover apps** tab lists the apps alone, each with its host.
 
 ### Install a cover app
 
 A server or relay whose site serves the bundled page offers **Add a cover
 app** on its **Cover** card:
 
-1. Pick the app. Each one lists what visitors see and how many of your sites
+1. Pick the app in **Cover of** the machine. Each one lists what visitors see and how many of your sites
    serve it already. The one fewest sites serve is picked first, so the
    sites vary.
 2. Select **Install**, and run the command it gives on the machine. It
@@ -133,17 +141,20 @@ serves. The card offers nothing in place of an app of your own.
 
 ### Swap or uninstall a cover app
 
-A site that serves a followed app alone offers **Swap** and **Uninstall** on
-its **Cover** card:
+A site that serves a followed app alone offers **Change…** on its **Cover**
+card, and **Change cover** under **Actions** on the app's page. **Cover of**
+the machine lists the app it serves, the other apps to swap to, and the
+bundled page:
 
-- **Swap** installs another app beside the first, as **Add a cover app**
+- **Swap to** installs another app beside the first, as **Add a cover app**
   does, and the site serves the new one once it runs. It never serves the
   bundled page in between. Then **Uninstall** the old one, which the card
   now offers.
-- **Uninstall** gives a command that takes the app off the machine with its
-  data there; its backups on the bucket stay. If the site served it, the
-  command first sets the site back to the bundled page. The app then leaves
-  the draft, and Publish stops its document.
+- **The bundled page** uninstalls the app: a command that takes it off the
+  machine with its data there; its backups on the bucket stay. The command
+  first sets the site back to the bundled page. The app then leaves the
+  draft, and Publish stops its document. **Uninstall** under **Actions** on
+  the app's page does the same.
 
 **Checks** warns about a site that serves the bundled page, the same on every
 site without an app. With three sites or more, it warns too when one app
@@ -161,13 +172,15 @@ host does:
 3. Publish. The app's first document names its release alone: nothing else
    changes on it.
 
-The app then sits on its host's **Cover** card with its health and release.
-Select it to open its page, with its document, its release and its actions.
-It stays out of the Machines list.
+The app then sits on its host's **Cover** card and under its host on the
+Machines page. Select it to open its page: **Overview** says what visitors
+see and names its host, and **Document & sync** holds its document, release
+and sync.
 
 - **Updates:** the app takes dotdash-utils' releases on its own channel, at
   06:30 UTC, after the canaries. **Cover apps** under Settings, **Updates**,
-  sets nightly or stay for all of them, and **Edit** on its page sets its own.
+  sets nightly or stay for all of them, and **Edit** on its **Sync** card
+  sets its own.
   A release that needs you waits, staged, for **Update to** on its page.
 - **Its folder and credential:** it uses its host's, under the host's folder
   on the bucket.

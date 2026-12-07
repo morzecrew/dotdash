@@ -19,6 +19,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
     Archive,
+    ArrowLeftRight,
     ArrowRight,
     Check,
     ChevronDown,
@@ -32,15 +33,15 @@ import {
     Info,
     LoaderCircle,
     LogOut,
-    RefreshCw,
     Pencil,
+    RefreshCw,
     RotateCcw,
     ShieldCheck,
     Terminal,
     Trash2,
     TriangleAlert,
-    UserCheck,
     type LucideIcon,
+    UserCheck,
 } from 'lucide-react'
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 
@@ -551,11 +552,16 @@ export function MachineActions({
     offer,
     settings,
     onSettings,
+    onCover,
+    onUninstall,
 }: {
     machine: Machine
     offer: Offer | null
     settings: boolean
     onSettings: (open: boolean) => void
+    /** A cover app's: Change cover's modal for its host, and its Uninstall. */
+    onCover?: () => void
+    onUninstall?: () => void
 }) {
     const [open, setOpen] = useState<Action | null>(null)
     const {make, issued, close} = useTickets()
@@ -571,6 +577,8 @@ export function MachineActions({
     // A cover app comes in by Take over from its host's page, never installed from its own.
     const installs = !machine.joined && !client && machine.kind !== 'app'
     const label = shownName(machine)
+    // A cover app has no settings of its own to edit here: its Sync card edits its interval.
+    const edits = machine.kind !== 'app'
     const queryClient = useQueryClient()
     // ponytail: one round reads every machine's facts, as Apply's does; a per-machine read if a large fleet's round is slow.
     const read = useMutation({
@@ -583,14 +591,14 @@ export function MachineActions({
     })
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
-            if (!pageKey(e) || open || settings) return
+            if (!edits || !pageKey(e) || open || settings) return
             if (e.key !== 'e') return
             onSettings(true)
             e.preventDefault()
         }
         document.addEventListener('keydown', key)
         return () => document.removeEventListener('keydown', key)
-    }, [open, settings, onSettings])
+    }, [edits, open, settings, onSettings])
     return (
         <>
             {installs && (
@@ -612,10 +620,12 @@ export function MachineActions({
                     {en.apply.refresh}
                 </Button>
             )}
-            <Button onClick={() => onSettings(true)}>
-                <Pencil className='k-icon' />
-                {m.edit}
-            </Button>
+            {edits && (
+                <Button onClick={() => onSettings(true)}>
+                    <Pencil className='k-icon' />
+                    {m.edit}
+                </Button>
+            )}
             <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                     <Button>
@@ -627,13 +637,24 @@ export function MachineActions({
                     aria-label={m.actionsFor(label)}
                     className='w-75'
                 >
-                    <MenuItem
-                        icon={Pencil}
-                        hint='E'
-                        onSelect={() => onSettings(true)}
-                    >
-                        {m.edit}…
-                    </MenuItem>
+                    {edits && (
+                        <MenuItem
+                            icon={Pencil}
+                            hint='E'
+                            onSelect={() => onSettings(true)}
+                        >
+                            {m.edit}…
+                        </MenuItem>
+                    )}
+                    {onCover && (
+                        <MenuItem
+                            icon={ArrowLeftRight}
+                            desc={m.changeCoverDesc}
+                            onSelect={onCover}
+                        >
+                            {m.changeCover}…
+                        </MenuItem>
+                    )}
                     {(machine.kind === 'server' || machine.kind === 'relay') && (
                         <MenuItem
                             icon={CopyPlus}
@@ -681,6 +702,16 @@ export function MachineActions({
                         </MenuItem>
                     )}
                     <MenuSeparator />
+                    {onUninstall && machine.joined && (
+                        <MenuItem
+                            icon={Trash2}
+                            danger
+                            desc={m.uninstallAppDesc}
+                            onSelect={onUninstall}
+                        >
+                            {m.uninstallApp(kindLabel(machine))}…
+                        </MenuItem>
+                    )}
                     {machine.joined && (
                         <MenuItem
                             icon={LogOut}

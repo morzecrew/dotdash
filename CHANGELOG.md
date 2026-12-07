@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Add machine** picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.
 
+- Cover apps show on Machines, each a slim row under its host, and in a **Cover apps** tab; a host serving the bundled page says "no cover app" by its name. The **Cover** card only reads, with one button: **Change…** opens one modal to keep, swap or uninstall the app.
+
+- A cover app's page matches a machine's: **Overview** says what visitors see and names its host, beside **Document & sync**. **Edit** gives way to **Change cover** and **Uninstall** under **Actions**; its own release stays under **Edit** on its **Sync** card.
+
 - In Topology, a server's line into its exit carries its delay alone, and none where the server's own figure says it already, so the label fits beside the inspector.
 
 - An exit's flag comes from where CleanIP or ipapi.is place its address, the server's own only without them. Its panels in Topology space their lines apart, and ipapi.is's network type reads as ISP rather than Isp.
