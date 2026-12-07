@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-07
+
 ### Fixed
 
 - Apply no longer fails with an error 500 once a cover app the manager follows has joined while the cover apps' line leaves its release to its update timer: its document is empty then, and Apply shows it, and the release it drops, like any other.
