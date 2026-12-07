@@ -31,6 +31,7 @@ import {published} from '@/features/firstrun/api'
 import {SetupChecklist} from '@/features/firstrun/GettingStarted'
 import {machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {CERT_WARN} from '@/features/machines/health'
+import {bytes} from '@/features/machines/MetricDetail'
 import {networkQuery} from '@/features/network/api'
 import {UpdateDialog} from '@/features/network/UpdateDialog'
 import {ago} from '@/shared/format'
@@ -229,6 +230,16 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
     const beforeSuccess = h?.before.success
     const nowMs = h?.now.latency_ms
     const beforeMs = h?.before.latency_ms
+    // Traffic by step along the span, a step with no count empty: bars keep their place in time.
+    const steps = h ? Math.round(h.span / h.step) : 0
+    const moved: (number | null)[] = Array.from({length: steps}, () => null)
+    for (const p of h?.traffic ?? []) {
+        const i = h ? Math.floor((p.at - h.start) / h.step) : -1
+        if (i >= 0 && i < steps) moved[i] = p.mean * p.n
+    }
+    const nowBytes = h?.now.bytes
+    const beforeBytes = h?.before.bytes
+    const [movedValue, movedUnit, movedScale] = nowBytes != null ? bytes(nowBytes) : [null, '', 1]
     const failing = checks.find((c) => c.state === 'fail')
     // A failing check makes a dip red; a dip alone, amber.
     const successTone =
@@ -245,18 +256,21 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
             {t.spans[span]}
         </button>
     )
-    const trend = (values: number[], tone: 'warn' | 'bad' | undefined, label: string) =>
-        values.length < TREND_FROM ? (
+    const trend = (values: (number | null)[], tone: 'warn' | 'bad' | undefined, label: string, bars = false) => {
+        const known = values.filter((v) => v != null).length
+        return known < TREND_FROM ? (
             <span className='k-collecting'>
-                {en.kit.collecting(values.length)} · {en.kit.trendAfter}
+                {en.kit.collecting(known)} · {en.kit.trendAfter}
             </span>
         ) : (
             <Sparkline
                 values={values}
                 tone={tone}
                 ariaLabel={label}
+                bars={bars}
             />
         )
+    }
 
     const machineIssue = items.find((i) => i.machine)
     const relays = machines.filter((m) => m.kind === 'relay')
@@ -320,6 +334,21 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
                 }
                 trend={trend(latency, slowNow ? 'warn' : undefined, t.latencyTrend(t.spans[span]))}
                 sub={slowNow ? t.overSlow(over) : t.p50}
+            />
+            <KpiTile
+                wide
+                loading={history.isPending}
+                label={t.traffic}
+                meta={t.spans[span]}
+                value={movedValue ?? en.common.none}
+                unit={movedValue != null && movedUnit}
+                delta={
+                    nowBytes != null &&
+                    beforeBytes != null &&
+                    t.vsBefore(`${signed((nowBytes - beforeBytes) / movedScale, 1)} ${movedUnit}`, t.before[span])
+                }
+                trend={nowBytes != null && trend(moved, undefined, t.trafficTrend(t.spans[span]), true)}
+                sub={nowBytes != null ? t.trafficSub : t.noTraffic}
             />
             <KpiTileLink
                 to='/machines'

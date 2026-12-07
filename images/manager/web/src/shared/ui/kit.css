@@ -899,6 +899,9 @@
     fill: var(--k-line);
     opacity: 0.7;
 }
+.k-spark__bar--fade {
+    opacity: 1;
+}
 .k-spark__mark {
     stroke: var(--mz-border-strong);
     stroke-width: 1;

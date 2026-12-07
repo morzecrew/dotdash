@@ -1107,6 +1107,9 @@ class FleetPeriod(BaseModel):
     readings: int
     success: float | None = None
     latency_ms: float | None = None
+    # The bytes the servers' devices moved, where their device-traffic
+    # profile counts them: None with no count in the period.
+    bytes: int | None = None
 
 
 class FleetHistory(BaseModel):
@@ -1119,6 +1122,11 @@ class FleetHistory(BaseModel):
     # Per step: the share through (mean), and the latency (p50 the median).
     success: list[HistoryPoint]
     latency: list[HistoryPoint]
+    # Per step, the bytes the servers' devices moved (observe.points's
+    # traffic/<server>, its relays' devices among them): a step's total is
+    # its mean times n. A relay's own count is left out: its bytes go on
+    # through a server, which counts them again.
+    traffic: list[HistoryPoint] = []
     now: FleetPeriod
     before: FleetPeriod
 
@@ -1130,7 +1138,17 @@ def fleet_name(key: str) -> str | None:
     return {"path": "success", "ms": "latency"}.get(parts[2]) if kind == "canary" and len(parts) == 4 else None
 
 
-def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPeriod:
+def fleet_namer(servers: set[str]) -> Callable[[str], str | None]:
+    """fleet_name, and traffic: each of servers' traffic counts, a name it
+    had before (Observed.former) included."""
+    def name(key: str) -> str | None:
+        kind, _, rest = key.partition("/")
+        return "traffic" if kind == "traffic" and rest in servers else fleet_name(key)
+    return name
+
+
+def period(success: list[HistoryPoint], latency: list[HistoryPoint],
+           traffic: list[HistoryPoint] | None = None) -> FleetPeriod:
     n = sum(p.n for p in success)
     by = sorted((p.p50, p.n) for p in latency)
     half, seen, median = sum(w for _, w in by) / 2, 0, None
@@ -1140,7 +1158,7 @@ def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPer
             median = v
             break
     return FleetPeriod(readings=n, success=round(sum(p.mean * p.n for p in success) / n, 4) if n else None,
-                       latency_ms=median)
+                       latency_ms=median, bytes=round(sum(p.mean * p.n for p in traffic)) if traffic else None)
 
 
 # A CDN host's state: planned (not on any relay's line or server's

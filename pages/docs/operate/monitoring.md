@@ -14,6 +14,10 @@ were read. Below it:
 - **Path success** and **Median latency** cover every canary's readings over
   24 hours or 7 days. Latency turns amber while any path is over its
   [slow line](#the-slow-line).
+- **Traffic** adds up what devices moved through the servers over the same
+  span, as bars by the hour, against the span before. Servers count it with
+  their `device-traffic` profile; a relay's devices count at the server they
+  go on to.
 - **Machines healthy**, **Relays live**, **Devices**, **Newest snapshot** and
   **Nearest certificate** each open their page.
 - **Groups** shows each group as a chain: relays and their legs, the server,

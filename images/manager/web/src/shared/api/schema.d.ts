@@ -547,7 +547,8 @@ export interface paths {
          * Get Fleet History
          * @description Every canary's path readings across the network over the last span
          *     seconds, by a step of a whole hour or more (about 24 of them), and the
-         *     span before it, for the delta: what the Overview's trends draw.
+         *     span before it, for the delta, with the bytes the servers' devices
+         *     moved: what the Overview's trends draw.
          */
         get: operations["get_fleet_history"];
         put?: never;
@@ -2438,6 +2439,11 @@ export interface components {
             success: components["schemas"]["HistoryPoint"][];
             /** Latency */
             latency: components["schemas"]["HistoryPoint"][];
+            /**
+             * Traffic
+             * @default []
+             */
+            traffic?: components["schemas"]["HistoryPoint"][];
             now: components["schemas"]["FleetPeriod"];
             before: components["schemas"]["FleetPeriod"];
         };
@@ -2454,6 +2460,8 @@ export interface components {
             success?: number | null;
             /** Latency Ms */
             latency_ms?: number | null;
+            /** Bytes */
+            bytes?: number | null;
         };
         /** GroupEdit */
         GroupEdit: {
