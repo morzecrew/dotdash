@@ -1187,6 +1187,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ipapi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ipapi */
+        get: operations["get_ipapi"];
+        /**
+         * Set Ipapi
+         * @description The ipapi.is key the servers' exits are looked up with.
+         */
+        put: operations["set_ipapi"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/alerts/test": {
         parameters: {
             query?: never;
@@ -2605,12 +2626,58 @@ export interface components {
             asn?: number | null;
             /** As Name */
             as_name?: string | null;
+            /** As Type Label */
+            as_type_label?: string | null;
             /** Proxy */
             proxy?: boolean | null;
             /** Vpn */
             vpn?: boolean | null;
             /** Tor */
             tor?: boolean | null;
+        };
+        /**
+         * IpapiCheck
+         * @description What ipapi.is said of an address when it was read (at), each as it
+         *     says it, None where it doesn't.
+         */
+        IpapiCheck: {
+            /** Ip */
+            ip: string;
+            /** At */
+            at: number;
+            /** Hostname */
+            hostname?: string | null;
+            /** Datacenter */
+            datacenter?: boolean | null;
+            /** Datacenter Name */
+            datacenter_name?: string | null;
+            /** Vpn */
+            vpn?: boolean | null;
+            /** Vpn Service */
+            vpn_service?: string | null;
+            /** Proxy */
+            proxy?: boolean | null;
+            /** Tor */
+            tor?: boolean | null;
+            /** Abuser */
+            abuser?: boolean | null;
+            /** Mobile */
+            mobile?: boolean | null;
+            /** Crawler */
+            crawler?: boolean | null;
+            /** Company */
+            company?: string | null;
+            /** Company Type */
+            company_type?: string | null;
+            /** Abuser Score */
+            abuser_score?: number | null;
+            /** Abuser Level */
+            abuser_level?: string | null;
+        };
+        /** IpapiKey */
+        IpapiKey: {
+            /** Key */
+            key: string;
         };
         /**
          * IpsView
@@ -3897,8 +3964,11 @@ export interface components {
             burnt: boolean;
             /** Exit */
             exit?: string | null;
+            /** Exit Ip */
+            exit_ip?: string | null;
             exit_score?: components["schemas"]["ExitScore"] | null;
             exit_check?: components["schemas"]["IpCheck"] | null;
+            exit_ipapi?: components["schemas"]["IpapiCheck"] | null;
             /**
              * Upstreams
              * @default {}
@@ -3906,6 +3976,8 @@ export interface components {
             upstreams?: {
                 [key: string]: components["schemas"]["Upstream"];
             };
+            /** Upstream Mode */
+            upstream_mode?: string | null;
         };
         /** ServerSettings */
         ServerSettings: {
@@ -6270,6 +6342,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CleanIpKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ipapi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+        };
+    };
+    set_ipapi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpapiKey"];
             };
         };
         responses: {

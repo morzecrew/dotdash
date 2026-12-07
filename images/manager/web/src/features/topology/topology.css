@@ -93,6 +93,10 @@
 .tp-edge--up {
     stroke-width: 1;
 }
+/* A line up that its server's exit doesn't leave through: dashed, as its pill. */
+.tp-edge--aside {
+    stroke-dasharray: 4 4;
+}
 .tp-edge--gone {
     stroke: var(--mz-danger);
     stroke-dasharray: 3 3;
@@ -254,6 +258,12 @@
 .tp-node--cdn .tp-node__icon .k-icon {
     width: 16px;
     height: 16px;
+}
+.tp-node--aside {
+    border-style: dashed;
+    background: var(--mz-surface);
+    color: var(--mz-text-dim);
+    box-shadow: none;
 }
 .tp-node--cdn.is-muted {
     border-style: dashed;
@@ -522,6 +532,10 @@
 }
 .tp-sec__body .k-kv dd {
     min-width: 0;
+}
+.tp-sec__action {
+    margin-left: auto;
+    font-weight: 500;
 }
 .tp-insp__foot {
     padding: 12px 16px;

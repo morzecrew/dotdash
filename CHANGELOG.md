@@ -19,7 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Machines has a **Cover** column for servers and relays, and a machine's page a **Cover** card: a dotdash-utils cover app by name, your own app, or the bundled page, in amber. Servers and relays report their `cover` in their facts for it.
 
-- With a CleanIP API key under Settings, **Advanced**, the manager looks up each server's exit on CleanIP and shows its score and grade, its use and origin, and whether it's a proxy, a VPN or Tor, on the server's page and in Topology. It asks every 6 hours and at most 20 new addresses a day.
+- With a CleanIP API key under Settings, **Advanced**, the manager looks up each server's exit on CleanIP and shows its purity score, what it looks like, its origin, and whether it's a proxy, a VPN or Tor, on the server's page and in Topology. It asks every 6 hours and at most 20 new addresses a day.
+
+- With an ipapi.is API key under Settings, **Advanced**, the manager gets a second opinion on each exit: VPN and which, proxy, Tor, abuser, owner and hostname. A server's **Exit** card shows each source's word side by side, and amber when the owner's network is seen in abuse.
+
+- With **Upstreams** shown, Topology draws each exit as a node, one per address however many servers leave there, with each server's line into it, its tag and delay. Its panel lists what sites see and the lines into it; a server's other lines stay dashed beside it.
 
 - The manager keeps each acme-dns parent's registration, made through acme-dns, pasted or read on Take over, and sends it as `acme_dns` to the servers and relays under it once the parent's CNAME points at it. Servers and relays publish their `cert_issuer` for it.
 
@@ -29,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Topology draws a canary's line only where it finds a path blocked, or once you select the canary or a machine it watches, so the graph stays readable with canaries shown. A canary reading a CDN has its line to the CDN.
 
-- Topology's inspector lists the canaries watching a server or relay as rows, each with its newest reading of it, by group on a relay. A CDN gives its share through once, in its tile. An upstream line shows its server's exit and score, and an exit links to its CleanIP report.
+- Topology's inspector lists the canaries watching a server or relay as rows, each with its newest reading of it, by group on a relay. A CDN gives its share through once, in its tile.
 
 - A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.
 

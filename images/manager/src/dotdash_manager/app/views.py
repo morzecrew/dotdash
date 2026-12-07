@@ -39,6 +39,7 @@ from ..core.status import epoch
 from . import acme, rollout
 from .aggregate import Aggregate
 from .cleanip import IpCheck
+from .ipapi import IpapiCheck
 from .releases import Channel, ReleaseInfo, latest_patches
 
 # What a ticket, a script or a rename sets, never the settings form: the
@@ -393,7 +394,8 @@ Shares = dict[tuple[str, str], tuple[float | None, list[float | None]]]
 
 def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = None,
              updates: dict[str, tuple[str, str, str]] | None = None,
-             shares: Shares | None = None, checks: dict[str, IpCheck] | None = None) -> list[MachineView]:
+             shares: Shares | None = None, checks: dict[str, IpCheck] | None = None,
+             ipapi: dict[str, IpapiCheck] | None = None) -> list[MachineView]:
     """Every machine in either copy, the draft's where both have it; with
     the releases read by kind and version (Releases.known), each machine's
     update ticket (Tickets.updates) and its share through (through)."""
@@ -449,7 +451,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             reading_at=f.get("checked_at"), internet=f.get("internet"),
             direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
             readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
-            server=server(roster, m, kept and f, burnt, checks) if isinstance(m, Server) else None,
+            server=server(roster, m, kept and f, burnt, checks, ipapi) if isinstance(m, Server) else None,
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m),
@@ -585,15 +587,22 @@ class ServerNode(BaseModel):
     # flag and IPv4, from its facts: None until the server has found it, or
     # with subscriptions off.
     exit: str | None = None
+    # That exit's IPv4 alone: servers that share it meet at one exit node.
+    exit_ip: str | None = None
     # What exit_score_url said of that exit, as its facts carry it: None until
     # the server has asked, or with exit_score_url none.
     exit_score: ExitScore | None = None
     # What CleanIP said of that exit, with the operator's key (app.cleanip):
     # None until the manager has read it.
     exit_check: IpCheck | None = None
+    # What ipapi.is said of it, with the operator's key (app.ipapi).
+    exit_ipapi: IpapiCheck | None = None
     # Each of its upstreams lines by its tag (upstream-0, upstream-b1), as its
     # gate last probed it: empty until its facts carry them.
     upstreams: dict[str, Upstream] = {}
+    # How its lines share the traffic: failover, fastest or balance, as its
+    # facts say; which line the exit was found through follows from it.
+    upstream_mode: str | None = None
 
 
 class Topology(BaseModel):
@@ -619,7 +628,8 @@ def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
             if g in found else GroupLink(group=g, state="absent") for g in net.groups_of(r)]
 
 
-def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[str, IpCheck] | None = None) -> ServerNode:
+def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[str, IpCheck] | None = None,
+           ipapi: dict[str, IpapiCheck] | None = None) -> ServerNode:
     if not f:
         return ServerNode(name=s.name, group=net.group_of(s), facts=False, burnt=burnt, cdns=cdn_refs(net, s, f))
     serves = ["reality", "xhttp"] + ([f"xhttp-reality {f['xhttp_reality_port']}"] if "xhttp_reality_port" in f else [])
@@ -628,8 +638,9 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[st
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
                       cdns=cdn_refs(net, s, f),
                       serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"),
-                      exit_check=(checks or {}).get(str((f.get("exit") or {}).get("ipv4"))),
-                      upstreams=f.get("upstreams") or {})
+                      exit_check=(checks or {}).get(ip := str((f.get("exit") or {}).get("ipv4"))),
+                      exit_ipapi=(ipapi or {}).get(ip), exit_ip=(f.get("exit") or {}).get("ipv4"),
+                      upstreams=f.get("upstreams") or {}, upstream_mode=f.get("upstream_mode"))
 
 
 def exits(net: Aggregate) -> list[str]:
@@ -669,7 +680,8 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
 MachineView.model_rebuild()
 
 
-def topology(net: Aggregate, checks: dict[str, IpCheck] | None = None) -> Topology:
+def topology(net: Aggregate, checks: dict[str, IpCheck] | None = None,
+             ipapi: dict[str, IpapiCheck] | None = None) -> Topology:
     """The live network, as the last round's facts and verdicts have it; the
     draft's until the first Publish, so machines taken over show at once."""
     live, o = net.live.roster, net.observed
@@ -679,7 +691,7 @@ def topology(net: Aggregate, checks: dict[str, IpCheck] | None = None) -> Topolo
     burnt = lambda name: o.health.get(name, {}).get("fails", 0) >= BURN_AFTER
     return Topology(
         groups=[g.name for g in live.group],
-        servers=[server(live, s, facts.get(s.name), burnt(s.name), checks) for s in live.server],
+        servers=[server(live, s, facts.get(s.name), burnt(s.name), checks, ipapi) for s in live.server],
         relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands, o.hidden) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},

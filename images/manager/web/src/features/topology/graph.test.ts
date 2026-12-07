@@ -3,7 +3,17 @@ import {describe, expect, it} from 'vitest'
 import type {Cdn} from '@/features/cdns/api'
 
 import type {Topology} from './api'
-import {buildGraph, cdnFigure, chainOf, CDN_HEIGHT, figureOf, findsBy, HEIGHT, type Machines} from './graph'
+import {
+    buildGraph,
+    cdnFigure,
+    chainOf,
+    CDN_HEIGHT,
+    figureOf,
+    findsBy,
+    type GraphNode,
+    HEIGHT,
+    type Machines,
+} from './graph'
 
 const relay = (name: string, over: object = {}) => ({
     name,
@@ -34,6 +44,50 @@ const topology: Topology = {
     pools: {},
     devices: {a: 2, b: 0},
 }
+
+describe('exits', () => {
+    const exiting: Topology = {
+        ...topology,
+        servers: [
+            {
+                name: 'a1',
+                group: 'a',
+                facts: true,
+                burnt: false,
+                exit_ip: '203.0.113.7',
+                upstreams: {'upstream-0': {alive: true, delay_ms: 96}},
+            },
+            {
+                name: 'a2',
+                group: 'a',
+                facts: true,
+                burnt: false,
+                exit_ip: '203.0.113.7',
+                upstreams: {'upstream-0': {alive: true, delay_ms: 120}, 'upstream-b1': {alive: true, delay_ms: 140}},
+            },
+            {name: 'b1', group: 'b', facts: true, burnt: false, upstreams: {'upstream-0': {alive: true, delay_ms: 41}}},
+        ],
+    }
+    const {nodes, edges} = buildGraph(exiting, {upstreams: true})
+
+    it('meet at one node per address, each server’s line an edge into it with its tag and delay', () => {
+        expect(nodes.filter((n) => n.kind === 'exit').map((n) => n.id)).toEqual(['exit:203.0.113.7'])
+        expect(edges.filter((e) => e.target === 'exit:203.0.113.7').map((e) => [e.source, e.label])).toEqual([
+            ['server:a1', 'upstream-0 · 96 ms'],
+            ['server:a2', 'upstream-0 · 120 ms'],
+        ])
+        expect(findsBy(nodes.find((n) => n.kind === 'exit') as GraphNode)).toEqual(['203.0.113.7', 'a1', 'a2'])
+    })
+
+    it('leave a server’s other lines its own, dashed, and a server with no exit its lines as they are', () => {
+        const aside = nodes.find((n) => n.id === 'upstream:a2/upstream-b1') as GraphNode
+        expect(aside).toMatchObject({kind: 'upstream', aside: true})
+        expect(figureOf(aside, exiting)).toEqual({text: 'no exit yet'})
+        expect(edges.find((e) => e.target === aside.id)).toMatchObject({state: 'aside'})
+        expect(nodes.find((n) => n.id === 'upstream:b1/upstream-0')).toMatchObject({aside: false})
+        expect(nodes.some((n) => n.id === 'upstream:a1/upstream-0')).toBe(false)
+    })
+})
 
 describe('buildGraph', () => {
     const {nodes, edges} = buildGraph(topology)

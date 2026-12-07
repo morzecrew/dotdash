@@ -89,6 +89,7 @@ class Copy(Model):
 TOKEN = r"^[0-9]{1,20}:[A-Za-z0-9_-]{20,128}$"
 CHAT = r"^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$"
 CLEANIP_KEY = r"^cip_[A-Za-z0-9_-]{8,200}$"
+IPAPI_KEY = r"^[A-Za-z0-9_-]{8,200}$"
 # A DNS over HTTPS resolver, as morzer's sync.hint_resolver takes one.
 RESOLVER = r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
 
@@ -155,6 +156,8 @@ class Settings(Model):
     # The CleanIP key the servers' exits are looked up with (app.cleanip),
     # which no read endpoint returns. Without it, nothing is asked.
     cleanip_key: Annotated[str, Field(pattern=CLEANIP_KEY)] | None = None
+    # ipapi.is's key, for a second word on each exit (app.ipapi); never shown.
+    ipapi_key: Annotated[str, Field(pattern=IPAPI_KEY)] | None = None
     # The sync hint's registration (app.hint): None, no hint, and machines
     # fetch on their own interval.
     hint: Hint | None = None
