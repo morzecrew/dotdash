@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-07
+
 ### Added
 
 - The Overview has a third trend, **Traffic**: what devices moved through the servers over 24 hours or 7 days, as bars by the hour, against the span before. Servers count it with their `device-traffic` profile; a relay's devices count once, at the server they go on to.
