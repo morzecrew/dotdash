@@ -300,7 +300,13 @@ def _found(r: Roster, name: str) -> tuple[str, dict]:
 
 def add_machine(net: Aggregate, name: str, kind: str, settings: dict[str, Any], credentials: str | None) -> bool:
     """A machine, to install with its ticket: its kind's settings, and its own
-    credential document for the target, if any."""
+    credential document for the target, if any. Not under a name the live
+    network still has, as rename refuses it: one removed in the draft keeps
+    its rows and folder until Publish."""
+    if found := _machine(net.live.roster.model_dump(), name):
+        raise exc.conflict(f"A {found[0]} {name} is in the live network still: Publish its removal first",
+                           code="manager.taken")
+
     def edit(r: Roster) -> None:
         if _machine(r, name):
             raise exc.conflict(f"A machine {name} is in the draft already", code="manager.taken")
