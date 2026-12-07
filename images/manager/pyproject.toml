@@ -14,7 +14,7 @@ dependencies = [
     # acme-dns's zone, asked over UDP (app.acme).
     "dnspython>=2.7",
     # Exact: forze is before 1.0, and a minor release may break what the service uses.
-    "forze[authn,fastapi,sqlite]==0.27.0",
+    "forze[authn,fastapi,sqlite]==0.28.0",
     # Telegram alerts.
     "httpx[socks]>=0.28",
     "pydantic>=2.11",
