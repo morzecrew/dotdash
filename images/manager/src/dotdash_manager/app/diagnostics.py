@@ -92,7 +92,7 @@ def report(net: Aggregate, machines: list[MachineView], checks: list[Check], ver
             "machines": {k: sum(1 for m in machines if m.kind == k) for k in ("server", "relay", "canary", "client", "utility", "app")},
             "groups": len(groups), "devices": len(r.devices), "revision": net.revision, "edited": net.draft != net.live,
             "subscription": r.subscription, "direct": r.direct, "ipv6": r.ipv6, "hold_updates": r.hold_updates,
-            "server_release": r.server_release, "relay_release": r.relay_release, "canary_release": r.canary_release, "app_release": r.app_release,
+            "server_release": r.server_release, "relay_release": r.relay_release, "canary_release": r.canary_release, "utility_release": r.utility_release, "app_release": r.app_release, "through": r.through,
             "pools": len(r.pools), "round_age": _age(now, o.at or None), "verdicts": len(o.verdicts),
             "waiting": len(o.waiting)},
         "manager_settings": {

@@ -241,13 +241,16 @@ def release_now(roster: Network, o: Observed, m: Machine) -> dict | None:
     return release_of(roster, m, m.kind)
 
 
-def planned(net: Aggregate, now: int = 0) -> Rollout | None:
+def planned(net: Aggregate, now: int = 0, o: Observed | None = None, live: Network | None = None,
+            draft: Network | None = None) -> Rollout | None:
     """The rollout Publish starts at now: where the draft moves more than
     one machine to a named release, each one sent a document before whose
     morzer takes a release from it (takes_release), in waves
     (rollout.waves). None while one runs, and for one machine, a hold or the
-    update timer, which go out at once."""
-    o, live, draft = net.observed, net.live.roster, net.draft.roster
+    update timer, which go out at once. o, live and draft, in place of the
+    network's: the round's, and a release the manager sends itself
+    (app.through) from live as it was to live as it is."""
+    o, live, draft = o or net.observed, live or net.live.roster, draft or net.draft.roster
     if o.rollout:
         return None
     moving = {}

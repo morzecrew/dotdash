@@ -323,8 +323,12 @@ class Network(Strict):
     server_release: Release | None = None
     relay_release: Release | None = None
     canary_release: Release | None = None
-    # Every cover app's, as the others' (App).
+    # acme-dns's, and every cover app's (App), as the others'.
+    utility_release: Release | None = None
     app_release: Release | None = None
+    # The kinds whose release goes through the manager (app.through): it
+    # names each new release their channel offers as the kind's release.
+    through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[str] = []

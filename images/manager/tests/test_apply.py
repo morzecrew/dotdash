@@ -235,7 +235,8 @@ def test_a_kinds_release_goes_to_each_of_its_machines_without_its_own():
     assert all(v == {"hold": True} for v in releases().values()), "the network's hold wins over both"
     v = views.network(net)
     assert (v.relay_release, v.server_release) == ("0.25.0", "0.25.0")
-    assert v.offered == {"server": ["0.24.0"], "relay": ["0.25.0", "0.24.0"], "canary": ["0.24.0"], "app": []}
+    assert v.offered == {"server": ["0.24.0"], "relay": ["0.25.0", "0.24.0"], "canary": ["0.24.0"], "utility": [],
+                         "app": []}
 
 
 def test_a_device_moved_shows_one_line_on_each_groups_server_and_in_the_deployment(tmp_path):
