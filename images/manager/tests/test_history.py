@@ -304,10 +304,10 @@ def test_the_fleets_traffic_is_what_the_servers_devices_moved_a_relays_own_count
         c.app.state.vault.network = net
         end, h = int(time.time()), c.app.state.vault.history
         # a1's rounds, its name before a rename, and r1's own count, which a1 counts again: left out, as is
-        # a former name another machine has now.
+        # a former name another machine has now. Oldest first: the store refuses a point in a bucket rolled up.
+        c.portal.call(h.append, end - DAY - 2 * HOUR, {"traffic/a1": 4000})
         c.portal.call(h.append, end - 900, {"traffic/a1": 1000, "traffic/old": 2000, "traffic/r1": 500})
         c.portal.call(h.append, end - 600, {"traffic/a1": 3000})
-        c.portal.call(h.append, end - DAY - 2 * HOUR, {"traffic/a1": 4000})
         got = c.get("/api/history/fleet").json()
     assert sum(p["mean"] * p["n"] for p in got["traffic"]) == 6000
     assert (got["now"]["bytes"], got["before"]["bytes"]) == (6000, 4000)
