@@ -11,7 +11,7 @@ from test_tickets import curl, ready, urls
 
 from dotdash_manager import Refused
 from dotdash_manager.app import apply, checks, draft
-from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed
+from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Published
 from dotdash_manager.core import alerts, cover, join, takeover
 from dotdash_manager.core.render import render
 from dotdash_manager.core.roster import app_name, loads
@@ -58,6 +58,17 @@ def test_its_document_names_its_release_alone_by_the_cover_apps_line():
     assert render(c.roster, c.state(), {})[0]["r1-vaultwarden"] == {}
     o = Observed(rows={"r1-vaultwarden": {"morzer": "0.21.0"}})
     assert apply.documents(c, {}, o)[0]["r1-vaultwarden"] == {"release": {"version": "0.5.0"}}
+
+
+def test_with_no_release_on_its_line_apply_shows_its_empty_document_and_the_release_it_drops():
+    c = Copy(roster=loads(ROSTER))
+    net = Aggregate(live=c, draft=c)
+    got = next(m for m in apply.preview(net)[0].machines if m.name == "r1-vaultwarden")
+    assert (got.state, got.digest, got.changes) == ("first", apply.digest({}), [])
+    net.observed.published["r1-vaultwarden"] = Published(id="inst_V", serial=1, at=0, expires_at=1, digest="0" * 64,
+                                                         document={"release": {"version": "0.5.0"}})
+    got = next(m for m in apply.preview(net)[0].machines if m.name == "r1-vaultwarden")
+    assert got.state == "changed" and [x.summary for x in got.changes] == ["its update timer decides again"]
 
 
 def test_removed_renamed_or_released_its_host_takes_it_along():
