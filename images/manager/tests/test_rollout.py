@@ -2,7 +2,7 @@ import asyncio
 from datetime import UTC, datetime
 
 import pytest
-from dotdash_manager.app import apply, checks, draft
+from dotdash_manager.app import activity, apply, checks, draft
 from dotdash_manager.app.aggregate import Published, Rollout
 from dotdash_manager.app.observe import Observer
 from dotdash_manager.app.rollout import advance, held, kept, next_wave, waves, within
@@ -118,6 +118,9 @@ def test_publish_starts_waves_holds_the_rest_everywhere_and_the_rounds_go_on(tmp
             ("a1", {"version": "0.29.0"}), *((n, {"hold": True}) for n in ("r1", "r2", "c1"))], "the rest off their timers"
         r = net.observed.rollout
         assert (r.wave, r.since, r.was, r.revision) == (0, NOW, dict.fromkeys(("a1", "r1", "r2", "c1")), p.revision)
+        d = net.observed.deployments[-1]
+        assert (d.cause, d.reason) == ("publish", "wave 1 of 4"), "the Publish sends the first wave"
+        assert activity.deployment(d).said == f"Published revision {p.revision}, wave 1 of 4: 0 of 4 applied"
         assert net.observed.activity[-1].said == "Rollout of 0.29.0: in 4 waves, a1 · r1 · r2 · c1"
         # Held everywhere: a canary's first document, the preview, auto-apply's render.
         docs = apply.documents(net.draft, apply.facts(net), net.observed)[0]

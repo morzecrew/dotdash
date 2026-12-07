@@ -41,6 +41,8 @@ test('a release to many machines goes out in waves, pauses at a failure, goes on
         await expect(waves.getByText("r1's update ended failed")).toBeVisible()
         await expect(page.getByText('Rolling out the wave')).toBeVisible()
         await expect(page.getByText(/^Rollout · wave 2 of 4/)).toBeVisible()
+        // The Publish that started it reads as the first wave.
+        await expect(page.getByText(/^Publish · revision \d+ · wave 1 of 4/)).toBeVisible()
 
         // Paused on the Overview too: Go on now sends r2's wave, Stop leaves c1 on what it had.
         await nav.getByRole('link', {name: 'Overview'}).click()

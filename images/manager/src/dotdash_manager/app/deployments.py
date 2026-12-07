@@ -26,8 +26,10 @@ REASONS = 5
 
 
 def changes(old: dict | None, new: dict, moved: dict[str, tuple[str, str]] | None = None) -> list[str]:
-    """What new changes of old, as Apply's lines: '<section> <name>[ <item>]: <summary>'."""
-    lines = [f"{c.section} {c.name}{f' {c.item}' if c.item else ''}: {c.summary}" for c in diff(old, new, moved)]
+    """What new changes of old, as Apply's lines: '<section> <name>[ <item>]: <summary>', the name once where
+    it is its section's own ('release: 0.31.0', not 'release release: 0.31.0')."""
+    lines = [f"{c.section}{f' {c.name}' if c.name != c.section else ''}{f' {c.item}' if c.item else ''}: {c.summary}"
+             for c in diff(old, new, moved)]
     return lines[:LINES] + ([f"and {len(lines) - LINES} more"] if len(lines) > LINES else [])
 
 

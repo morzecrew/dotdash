@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An exit's flag comes from where CleanIP or ipapi.is place its address, the server's own only without them. Its panels in Topology space their lines apart, and ipapi.is's network type reads as ISP rather than Isp.
 
+### Fixed
+
+- In the deployment log, a Publish that starts a rollout reads as its first wave, "Publish · revision 49 · wave 1 of 3", beside the waves after it. A machine's change line names a field once where it is its section's own: "release: 0.30.0 → 0.31.0", not "release release".
+
 ## [0.31.0] - 2026-12-07
 
 ### Added

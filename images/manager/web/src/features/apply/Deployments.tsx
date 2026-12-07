@@ -303,7 +303,8 @@ function DeploymentItem({deployment: d}: {deployment: Deployment}) {
               : d.cause === 'rollout'
                 ? ofRollout(d)
                 : d.revision != null
-                  ? t.revision(d.revision)
+                  ? // A Publish that starts a rollout sends its first wave: "revision 49 · wave 1 of 3".
+                    [t.revision(d.revision), d.reason].filter(Boolean).join(' · ')
                   : null
     return (
         <li className={cn('k-tl', STATES.some((s) => BAD.has(s) && count(s)) && 'k-tl--bad')}>

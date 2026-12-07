@@ -44,7 +44,7 @@ def test_change_lines_are_apply_s_and_capped():
     old = {"parameters": {"name": "a"}, "secrets": {"reality_key": "K1-hidden"}}
     new = {"parameters": {"name": "b"}, "secrets": {"reality_key": "K2-hidden"}, "release": {"hold": True}}
     lines = deployments.changes(old, new)
-    assert lines[0] == "parameters name: a → b" and lines[-1] == "release release: hold"
+    assert lines[0] == "parameters name: a → b" and lines[-1] == "release: hold"
     assert not [x for x in lines if "hidden" in x]
     many = {"parameters": {f"p{i:02}": "1" for i in range(30)}}
     capped = deployments.changes(None, many)

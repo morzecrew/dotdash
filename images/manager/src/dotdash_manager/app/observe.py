@@ -547,8 +547,10 @@ class Observer:
                 raise exc.conflict("; ".join(p.blocked), code="manager.waiting")
             o, now = net.observed.model_copy(deep=True), int(self.clock())
             plan = apply.planned(net, now)
+            # A Publish that starts a rollout sends its first wave: logged as that, as the waves after it are.
             sent = await self.send(self.morzer(net.signer, net.machines()), net.draft.roster, o, docs,
                                    net.settings.valid_days * DAY, now, "publish", net.revision,
+                                   f"wave {plan.wave + 1} of {len(plan.waves)}" if plan else None,
                                    moved=apply.moves(net))
             if plan:
                 o.rollout = plan
