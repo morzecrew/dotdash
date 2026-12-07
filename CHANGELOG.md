@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Overview has a third trend, **Traffic**: what devices moved through the servers over 24 hours or 7 days, as bars by the hour, against the span before. Servers count it with their `device-traffic` profile; a relay's devices count once, at the server they go on to.
+
 ### Changed
 
 - **Add machine** picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.
