@@ -1625,6 +1625,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#through-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2285,6 +2296,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#through-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2557,9 +2579,10 @@ from Publish:</p>
 <ul>
 <li><strong>Hold every update</strong> (Settings, <strong>Updates</strong>) keeps every machine on what it
   runs. A bad release caught on the servers at 02:00 never reaches the relays.</li>
-<li><strong>Servers</strong>, <strong>Relays</strong> and <strong>Canaries</strong> (Settings, <strong>Updates</strong>) take
-  <strong>Nightly</strong>, <strong>Stay where they are</strong>, or <strong>Install 1.2.3, then stay</strong>.
-  <strong>Back to nightly</strong> clears it.</li>
+<li><strong>Servers</strong>, <strong>Relays</strong>, <strong>Canaries</strong>, <strong>Acme DNS</strong> and <strong>Cover apps</strong>
+  (Settings, <strong>Updates</strong>) take <strong>Nightly</strong>, <strong>Through the manager</strong>, <strong>Stay
+  where they are</strong>, or <strong>Install 1.2.3, then stay</strong>. <strong>Back to nightly</strong>
+  clears it. Acme DNS and Cover apps show once the manager follows one.</li>
 <li><strong>Release</strong>, in a machine's settings, takes <strong>Hold where it is</strong> or
   <strong>Install 1.2.3, then stay on it</strong>. <strong>As its kind</strong> clears it.</li>
 </ul>
@@ -2567,6 +2590,22 @@ from Publish:</p>
 named release installs only if it can be rolled back.</p>
 <p>The machine's <strong>Document &amp; sync</strong> tab shows the result. <strong>By itself</strong> says
 held, or refused with why. <strong>Waits for …</strong> names a release it will install.</p>
+<h3 id="through-the-manager">Through the manager<a class="headerlink" href="#through-the-manager" title="Permanent link">&para;</a></h3>
+<p>On a kind's line set to <strong>Through the manager</strong>, the manager names each new
+release its channel offers, in place of each machine's update timer:</p>
+<ul>
+<li><strong>With auto-apply on</strong>, a release goes out at the kind's hour: servers at
+  02:00 UTC, relays 04:00, acme-dns 05:00, canaries 06:00, cover apps 06:30.
+  More than one machine goes in <a href="#waves">waves</a>, one rollout at a time, so a
+  night's kinds go in that order.</li>
+<li><strong>With auto-apply off</strong>, it waits in the draft for Publish. A newer release
+  replaces it there.</li>
+<li><strong>A release that needs you</strong> waits in the draft either way. The line says
+  so. After Publish, run <strong>Update to</strong> on each machine's page.</li>
+</ul>
+<p>The kind's release only moves forward. A machine's own release and <strong>Hold
+every update</strong> still win. Nightly keeps working while the manager is down;
+this doesn't.</p>
 <h2 id="sync-hint">Sync hint<a class="headerlink" href="#sync-hint" title="Permanent link">&para;</a></h2>
 <p>With a sync hint, machines look up a DNS name each minute and fetch only when
 it changed, plus an hourly listing. Documents still arrive within about 90
