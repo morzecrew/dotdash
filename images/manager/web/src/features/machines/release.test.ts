@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Machine} from './api'
 import {healthOf} from './health'
-import {checkRename} from './MachineEdit'
+import {checkName, checkRename} from './MachineEdit'
 import {compareVersions, takesRelease, ticketWhy, updateOffer} from './release'
 
 const base: Machine = {
@@ -108,5 +108,7 @@ describe('checkRename', () => {
         expect(checkRename('r'.repeat(25), base, names).ok).toBe(false)
         expect(checkRename('r'.repeat(25), {...base, kind: 'server'}, names).ok).toBe(true)
         expect(checkRename('north', base, names)).toEqual({ok: true, hint: 'Free'})
+        expect(checkName('a1', 'canary', names)).toEqual({ok: false, hint: 'a1 is another machine’s name'})
+        expect(checkName('r'.repeat(25), 'relay', names).ok).toBe(false)
     })
 })

@@ -257,8 +257,17 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         await page.getByRole('link', {name: 'Overview'}).click()
         await expect(latency).not.toHaveClass(/k-kpi--warn/)
 
-        // Update now: the release and the kind, then a confirm that says when each installs and that the kind stays.
+        // Relays through the manager: a third choice on their line, which says what the manager does, to the draft.
         await page.goto(`${service.url}/settings/updates`)
+        const relays = page.getByRole('group', {name: 'Relays'})
+        await relays.getByRole('button', {name: 'Through the manager'}).click()
+        await expect(page.getByText(/^The manager (sends|drafts) each new release/)).toBeVisible()
+        await page.getByRole('button', {name: 'Save to draft'}).click()
+        await expect(page.getByText('Saved', {exact: true}).first()).toBeVisible()
+        await page.reload()
+        await expect(relays.getByRole('button', {name: 'Through the manager'})).toHaveAttribute('aria-pressed', 'true')
+
+        // Update now: the release and the kind, then a confirm that says when each installs and that the kind stays.
         await page.getByRole('button', {name: 'Update now…'}).click()
         await page.getByRole('dialog', {name: 'Update now'}).getByRole('button', {name: 'Continue'}).click()
         const confirm = page.getByRole('dialog', {name: 'Update 1 server to 0.27.0?'})

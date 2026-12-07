@@ -511,4 +511,17 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
             continue
         docs[c.name] = {"secrets": {"subscription_url": "\n".join(u for u, *_ in urls),
                                     "proxy_password": state["passwords"][c.name]}}
+
+    # acme-dns's token for its /register. One released before 0.4.0 has no
+    # facts and refuses the token, which it doesn't manage.
+    for u in net.utility:
+        if u.name in facts:
+            docs[u.name] = {"secrets": {"register_token": state["passwords"][u.name]}}
+        elif u.joined:
+            waiting.append(f"{u.name}: waits for its facts, which acme-dns publishes from dotdash-utils 0.4.0 on")
+    # A cover app's: its release alone (app.apply), which dotdash-utils' apps
+    # take without managing a name.
+    for a in net.app:
+        if a.joined:
+            docs[a.name] = {}
     return docs, waiting

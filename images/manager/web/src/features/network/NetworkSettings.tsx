@@ -4,6 +4,7 @@ import {CircleArrowUp, CircleCheck, Info, Server} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
+import {COVER_APPS} from '@/features/machines/AddCover'
 import {machinesQuery, type Machine} from '@/features/machines/api'
 import {KIND_ICON, KINDS, outRelease, ownRelease, SCHEDULE, type Kind} from '@/features/overview/overview'
 import {VersionBar} from '@/features/overview/VersionBar'
@@ -23,6 +24,7 @@ import {toast} from '@/shared/ui/Toast'
 
 import {asEdit, draftChanged, networkQuery, saveNetwork, type NetworkEdit, type NetworkView} from './api'
 import {SyncHint} from './SyncHint'
+import {CleanIpKey, IpapiKey} from '@/features/cleanip/CleanIpKey'
 import {UpdateDialog} from './UpdateDialog'
 
 const t = en.network
@@ -39,6 +41,9 @@ const form = (n: NetworkView): Form => ({
     server_release: n.server_release,
     relay_release: n.relay_release,
     canary_release: n.canary_release,
+    utility_release: n.utility_release,
+    app_release: n.app_release,
+    through: n.through,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -77,7 +82,8 @@ function useNetworkForm() {
     const base = form(network)
     const [edits, setEdits] = useState<Partial<Form>>({})
     const f: Form = {...base, ...edits}
-    const changed = (Object.keys(edits) as Key[]).filter((k) => edits[k] !== base[k])
+    // By value: through is a list.
+    const changed = (Object.keys(edits) as Key[]).filter((k) => JSON.stringify(edits[k]) !== JSON.stringify(base[k]))
     const cdnExtra = parseCdnExtra(f.cdn_extra)
     const queryClient = useQueryClient()
     const save = useMutation({
@@ -354,7 +360,17 @@ function OwnNumber({
     )
 }
 
-const releaseKey = (kind: Kind) => `${kind}_release` as const
+type Line = Kind | 'utility' | 'app'
+const releaseKey = (kind: Line) => `${kind}_release` as const
+// acme-dns's and the cover apps' hours, before and after the canaries' (core.join.SCHEDULES): dotdash-utils' releases.
+const HOURS = {...SCHEDULE, utility: '05:00', app: '06:30'}
+
+/** Whether version, on kind's channel (a cover app's, any product's), needs you: an update ticket installs it. */
+const needsYou = (network: NetworkView, kind: Line, version: string) =>
+    (kind === 'app' ? COVER_APPS : [kind]).some((k) => {
+        const newest = network.channels?.[k]?.newest
+        return newest?.version === version && !newest.unattended
+    })
 
 /** Settings › Updates: what is out, what runs where, what happens if you do nothing, and who goes their own way. */
 export function UpdatesSettings() {
@@ -363,6 +379,8 @@ export function UpdatesSettings() {
     const machines = useSuspenseQuery(machinesQuery).data
     const own = machines.filter((m) => ownRelease(m) !== null)
     const kinds = KINDS.filter((k) => machines.some((m) => m.kind === k))
+    // acme-dns's and the cover apps' lines, once the manager follows one.
+    const lines: Line[] = [...KINDS, ...(['utility', 'app'] as const).filter((k) => machines.some((m) => m.kind === k))]
     const [updating, setUpdating] = useState(false)
     return (
         <SettingsSection
@@ -437,24 +455,41 @@ export function UpdatesSettings() {
                                 onCheckedChange={(hold_updates) => set({hold_updates})}
                             />
                         </FormField>
-                        {KINDS.map((kind) => {
+                        {lines.map((kind) => {
                             const key = releaseKey(kind)
                             const value = f[key] ?? null
-                            const pinned = value && value !== 'hold' ? value : null
+                            const through = f.through?.includes(kind) ?? false
+                            // The release the manager names, on a line through it: no pin of yours.
+                            const named = value && value !== 'hold' ? value : null
+                            const pinned = through ? null : named
                             const dim = f.hold_updates ? 'k-disabled' : undefined
-                            const line = pinned
-                                ? t.pinned(pinned)
-                                : f.hold_updates
-                                  ? t.heldWould(SCHEDULE[kind])
-                                  : value === 'hold'
-                                    ? t.stayLine
-                                    : t.nightlyAt(SCHEDULE[kind])
+                            const line = pinned ? (
+                                t.pinned(pinned)
+                            ) : f.hold_updates ? (
+                                t.heldWould(HOURS[kind])
+                            ) : through && named && needsYou(network, kind, named) ? (
+                                <span className='k-status--warn'>{t.throughNeedsYou(named)}</span>
+                            ) : through ? (
+                                f.auto_apply ? (
+                                    t.throughSends(HOURS[kind], named)
+                                ) : (
+                                    t.throughDrafts(named)
+                                )
+                            ) : value === 'hold' ? (
+                                t.stayLine
+                            ) : (
+                                t.nightlyAt(HOURS[kind])
+                            )
+                            const rest = (f.through ?? []).filter((k) => k !== kind)
                             return (
                                 <FormField
                                     key={kind}
                                     row
                                     label={<span className={dim}>{t.kindRelease[kind]}</span>}
-                                    changed={n.edited(key)}
+                                    changed={
+                                        n.edited(key) ||
+                                        (n.edited('through') && through !== n.base.through?.includes(kind))
+                                    }
                                     line={<span className={dim}>{line}</span>}
                                 >
                                     {pinned ? (
@@ -469,12 +504,16 @@ export function UpdatesSettings() {
                                         <SegmentedControl
                                             aria-label={t.kindRelease[kind]}
                                             className={f.hold_updates ? 'opacity-50' : undefined}
-                                            value={value === 'hold' ? 'stay' : 'nightly'}
+                                            value={through ? 'through' : value === 'hold' ? 'stay' : 'nightly'}
                                             onChange={(v) =>
-                                                set({[key]: v === 'stay' ? 'hold' : null} as Partial<Form>)
+                                                set({
+                                                    through: v === 'through' ? [...rest, kind] : rest,
+                                                    [key]: v === 'stay' ? 'hold' : v === 'through' ? named : null,
+                                                } as Partial<Form>)
                                             }
                                             options={[
                                                 {value: 'nightly', label: t.nightly},
+                                                {value: 'through', label: t.through},
                                                 {value: 'stay', label: t.stay},
                                             ]}
                                         />
@@ -738,6 +777,8 @@ export function AdvancedSettings() {
                 </Card>
             </NetworkFormBar>
             <SyncHint />
+            <CleanIpKey />
+            <IpapiKey />
             <KeyValueList
                 className='px-1 pt-3'
                 items={[

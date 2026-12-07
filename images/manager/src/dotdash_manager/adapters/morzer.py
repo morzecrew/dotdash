@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import Refused
 from ..core.join import home
-from ..core.roster import PRODUCTS, Machine, Strict, _say
+from ..core.roster import PRODUCTS, Machine, Strict, _say, line
 from ..core.status import OLDER
 
 # morzer state facts runs at most this many at once: each waits on the target
@@ -223,7 +223,19 @@ class CanaryFacts(Facts):
     cdn: dict[Word, bool] | None = None
 
 
-SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts}
+class UtilityFacts(Facts):
+    """acme-dns's: its zone (the installation's domain), the nameserver its
+    NS record names, the address it answers on, how its API takes TLS, and
+    whether it holds the token the manager registers with."""
+    zone: Word
+    nameserver: Word
+    address: Word
+    api_tls: Literal["letsencrypt", "none"]
+    token: bool
+
+
+SHAPES: dict[str, type[Facts]] = {"server": ServerFacts, "relay": RelayFacts, "canary": CanaryFacts,
+                                  "utility": UtilityFacts}
 
 
 def _safe(s: str, where: str) -> str:
@@ -244,8 +256,8 @@ def _clean(value: Any, where: str) -> Any:
 
 
 def check(kind: str, doc) -> tuple[dict | None, str]:
-    """A server's, relay's or canary's facts, cleaned, or None and why they
-    are refused. The reason names keys alone, never a value."""
+    """A server's, relay's, canary's or utility's facts, cleaned, or None
+    and why they are refused. The reason names keys alone, never a value."""
     if not isinstance(doc, dict):
         return None, "not a JSON object"
     try:
@@ -323,8 +335,8 @@ def _sync(block) -> dict | None:
 def roster(machines: list[Machine]) -> str:
     """morzer's roster (--expect): the machines that joined, with their keys."""
     lines = ["schema: 1", "installations:"]
-    lines += [line for m in machines if m.id
-              for line in (f"  - product: {PRODUCTS[m.kind]}", f"    id: {m.id}", *([f"    key: {m.key}"] if m.key else []))]
+    lines += [x for m in machines if m.id
+              for x in (f"  - product: {PRODUCTS[line(m)]}", f"    id: {m.id}", *([f"    key: {m.key}"] if m.key else []))]
     return "\n".join(lines) + ("\n" if len(lines) > 2 else " []\n")
 
 
@@ -443,7 +455,7 @@ class Morzer:
 
     def facts(self, m: Machine) -> tuple[dict | None, str]:
         """A machine's facts (check), or None and why there are none."""
-        argv = ("state", "facts", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
+        argv = ("state", "facts", *self.common(m), "--product", PRODUCTS[line(m)], "--installation", m.id,
                 "--identity", self.identity, "--json")
         r = self.run(*argv)
         if r.returncode != 0 and any(t in (r.stderr or r.stdout) for t in TORN):
@@ -451,7 +463,7 @@ class Morzer:
             r = self.run(*argv)
         if r.returncode != 0:
             # morzer names it by its product and installation id: "its row", as the manager names it.
-            own = f"{PRODUCTS[m.kind]} {m.id}"
+            own = f"{PRODUCTS[line(m)]} {m.id}"
             return None, said(r).replace(f"the row of {own}", "its row").replace(own, "it")
         try:
             doc = json.loads(json.loads(r.stdout)["data"]["facts"])
@@ -461,7 +473,7 @@ class Morzer:
         return f, why and f"its facts are refused: {why}"
 
     def gather(self, kept: dict | None = None, now: int | None = None) -> tuple[dict, dict[str, str]]:
-        """The facts of every server, relay and canary that joined, by name,
+        """The facts of every server, relay, canary and utility that joined, by name,
         read READERS at a time, and why each left out or stood in for is.
         Where none come, the machine's last good facts stand in for up to
         KEEP: kept (the observed facts), each as {id, at, facts}, which this
@@ -469,7 +481,8 @@ class Morzer:
         take a server or relay out of every document."""
         kept = {} if kept is None else kept
         now = int(time.time()) if now is None else now
-        joined = [m for m in self.machines if m.kind != "client" and m.joined]
+        # A client and a cover app publish none.
+        joined = [m for m in self.machines if m.kind not in ("client", "app") and m.joined]
         with ThreadPoolExecutor(READERS) as pool:
             read = list(pool.map(self.facts, joined))
         for name in set(kept) - {m.name for m in joined}:
@@ -590,7 +603,7 @@ class Morzer:
     def publish(self, m: Machine, doc: dict, valid_for: int) -> tuple[int, str]:
         """Signs and publishes a document valid for valid_for seconds, and
         returns its serial, or 0 and why it didn't go out."""
-        r = self.run("state", "publish", *self.common(m), "--product", PRODUCTS[m.kind], "--installation", m.id,
+        r = self.run("state", "publish", *self.common(m), "--product", PRODUCTS[line(m)], "--installation", m.id,
                      "--file", "-", "--key", self.key, "--valid-for", f"{valid_for}s", "--json",
                      stdin=to_yaml(doc))
         try:

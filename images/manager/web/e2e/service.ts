@@ -40,7 +40,7 @@ export class Service {
      * one whose draft moves every machine to a new release. */
     constructor(
         private readonly seeded = false,
-        private readonly seed?: 'cdns' | 'latency' | 'updating' | 'rollout',
+        private readonly seed?: 'cdns' | 'latency' | 'updating' | 'rollout' | 'utility' | 'cover',
     ) {}
 
     get url() {

@@ -177,6 +177,7 @@ services:
     environment: &entry-env
       SITE: ${DOTDASH_RELAY_DOMAIN:?install with --domain}
       CERT_ISSUER: ${DOTDASH_RELAY_PARAM_CERT_ISSUER:-acme}
+      COVER: ${DOTDASH_RELAY_PARAM_COVER:-pages}
       CDN_HOSTS: ${DOTDASH_RELAY_PARAM_CDN_HOSTS:-none}
       CDN_ONLY: ${DOTDASH_RELAY_PARAM_CDN_ONLY:-false}
       ENTRY_HOST: ${DOTDASH_RELAY_PARAM_ENTRY_HOST:-none}

@@ -1,5 +1,6 @@
 """The roster: the server groups and their devices, the servers, relays,
-canaries and client machines, and the settings every document shares. The
+canaries, client machines and utilities, and the settings every document
+shares. The
 network aggregate holds two of them, a draft and the live copy, and their
 invariants are the validators here."""
 
@@ -14,9 +15,17 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 
 from .. import Refused
 
-KINDS = ("server", "relay", "canary", "client")
-PRODUCTS = {"server": "dotdash", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client"}
-IMAGES = {"server": "dotdash/server", "relay": "dotdash/relay", "canary": "dotdash/canary", "client": "dotdash/client"}
+KINDS = ("server", "relay", "canary", "client", "utility", "app")
+# The cover apps dotdash-utils publishes, each a bundle and a product of its
+# own, which a server's or relay's site serves past its own files (App).
+COVER_APPS = ("vaultwarden", "uptime-kuma", "beszel", "registry", "gotify")
+# Each machine's bundle and its image, by its line (line()): its kind, or a
+# cover app's product.
+# ponytail: a utility is dotdash-utils' acme-dns, the one it has; a second (sync-proxy) makes these by app.
+PRODUCTS = {"server": "dotdash", "relay": "dotdash-relay", "canary": "dotdash-canary", "client": "dotdash-client",
+            "utility": "dotdash-acme-dns", **{a: a for a in COVER_APPS}}
+IMAGES = {"server": "dotdash/server", "relay": "dotdash/relay", "canary": "dotdash/canary", "client": "dotdash/client",
+          "utility": "dotdash-utils/acme-dns", **{a: f"dotdash-utils/{a}" for a in COVER_APPS}}
 
 
 def _matching(pattern: str, says: str):
@@ -263,6 +272,39 @@ class Client(Machine):
     device: str
 
 
+class Utility(Machine):
+    """dotdash-utils' acme-dns, which answers the DNS-01 checks of the
+    servers' and relays' wildcard certificates (cert_issuer=acme-dns). Its
+    document carries the token its /register takes from the manager
+    (keys.fill), and its release."""
+    kind: ClassVar[str] = "utility"
+    release: Release | None = None
+
+
+class App(Machine):
+    """A dotdash-utils cover app on a server or relay (host), which its site
+    serves past its own files: followed as a machine of its own, on its own
+    channel, under its host's folder on the target and with its host's
+    credential, and shown inside its host alone. Its document carries its
+    release alone: dotdash-utils' cover apps manage no name yet."""
+    kind: ClassVar[str] = "app"
+    product: Literal[COVER_APPS]
+    host: Name
+    release: Release | None = None
+
+
+def line(m: Machine) -> str:
+    """m's bundle, as PRODUCTS, IMAGES and the scripts key it: its kind, or a
+    cover app's product."""
+    return m.product if isinstance(m, App) else m.kind
+
+
+def app_name(host: str, product: str) -> str:
+    """A cover app's roster name, which nothing shows: its host's, cut to
+    fit, and its product."""
+    return f"{host[:32 - len(product) - 1]}-{product}"
+
+
 class Network(Strict):
     subscription: bool = False
     ipv6: Literal["allow", "block"] = "allow"
@@ -281,6 +323,12 @@ class Network(Strict):
     server_release: Release | None = None
     relay_release: Release | None = None
     canary_release: Release | None = None
+    # acme-dns's, and every cover app's (App), as the others'.
+    utility_release: Release | None = None
+    app_release: Release | None = None
+    # The kinds whose release goes through the manager (app.through): it
+    # names each new release their channel offers as the kind's release.
+    through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[str] = []
@@ -297,10 +345,12 @@ class Network(Strict):
     relay: list[Relay] = []
     canary: list[Canary] = []
     client: list[Client] = []
+    utility: list[Utility] = []
+    app: list[App] = []
 
     @property
     def machines(self) -> list[Machine]:
-        return [*self.server, *self.relay, *self.canary, *self.client]
+        return [*self.server, *self.relay, *self.canary, *self.client, *self.utility, *self.app]
 
     @property
     def devices(self) -> list[str]:
@@ -386,9 +436,12 @@ class Network(Strict):
             if m.id:
                 ids[m.id] = m.name
         # Two machines in one folder would read each other's facts and take
-        # each other's documents.
+        # each other's documents; a cover app is in its host's, as its own
+        # product (App).
         folders: dict[str, str] = {}
         for m in self.machines:
+            if isinstance(m, App):
+                continue
             if (other := folders.setdefault(m.folder or m.name, m.name)) != m.name:
                 raise ValueError(f"{m.name} would share {other}'s folder on the target, backups/{m.folder or m.name}/: "
                                  "name it otherwise")
@@ -486,6 +539,22 @@ class Network(Strict):
                 raise ValueError(f"client {c.name} follows device {c.device!r}, which no group's devices list")
             if not self.subscription:
                 raise ValueError("client machines follow a subscription: set subscription = true")
+        # Every certificate's registration is on the one acme-dns.
+        if len(self.utility) > 1:
+            raise ValueError(f"{self.utility[1].name} would be a second acme-dns: the network has one")
+        # A cover app is its host's: a server or relay here, two at most (the
+        # one serving, and the one a swap brings), each a product once.
+        hosts = {m.name: m for m in [*self.server, *self.relay]}
+        for a in self.app:
+            if a.host not in hosts:
+                raise ValueError(f"cover app {a.product} is on {a.host}, which is no server or relay here")
+            if a.folder != (hosts[a.host].folder or a.host):
+                raise ValueError(f"cover app {a.product} on {a.host} is not in {a.host}'s folder on the target")
+        on = Counter(a.host for a in self.app)
+        if crowded := next((h for h, n in on.items() if n > 2), None):
+            raise ValueError(f"{crowded} would run three cover apps: two at most, while one takes over from the other")
+        if twice := next((k for k, n in Counter((a.host, a.product) for a in self.app).items() if n > 1), None):
+            raise ValueError(f"{twice[0]} would run {twice[1]} twice")
         return self
 
 

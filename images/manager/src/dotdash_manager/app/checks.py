@@ -15,16 +15,18 @@ writes nothing.
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Literal
 
 from pydantic import BaseModel
 
 from ..core import cdns
 from ..core.health import CERT_DAYS
+from ..core.roster import App, Machine
+from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
 from .apply import takes_relay_cdns, takes_relay_fronts
-from .views import epoch
+from .views import epoch, site
 
 State = Literal["pass", "warning", "fail", "unknown", "na"]
 Area = Literal["documents", "recovery", "machines", "manager"]
@@ -227,12 +229,21 @@ def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirr
     return out
 
 
+def credential(net: Aggregate, m: Machine) -> str | None:
+    """m's own credential document, a cover app's its host's."""
+    if isinstance(m, App):
+        host = net.draft.roster.find(m.host) or net.live.roster.find(m.host)
+        return host and host.credentials
+    return m.credentials
+
+
 def machines(net: Aggregate) -> list[Check]:
     o, out = net.observed, []
     joined = [m for m in net.machines() if m.joined]
     if not joined:
         return out
-    shared = sorted(m.name for m in joined if m.credentials is None)
+    # A cover app's credential is its host's (roster.App).
+    shared = sorted(m.name for m in joined if credential(net, m) is None)
     if net.authority and net.authority.credentials:
         out.append(Check(
             key="credentials", area="machines", state="warning" if shared else "pass",
@@ -246,7 +257,9 @@ def machines(net: Aggregate) -> list[Check]:
     certs = {}
     for m in joined:
         kept = o.facts.get(m.name)
-        days = (kept.facts if kept else {}).get("cert_days")
+        # acme-dns's API's, as the manager found it (app.acme).
+        days = (p := o.probes.get(m.name)) and p.cert_days if m.kind == "utility" else (
+            kept.facts if kept else {}).get("cert_days")
         if type(days) is int and days < CERT_DAYS:
             certs[m.name] = days
     out.append(Check(key="certificates", area="machines",
@@ -255,6 +268,21 @@ def machines(net: Aggregate) -> list[Check]:
                      said=", ".join(f"{n}: {d} days left" for n, d in sorted(certs.items()))
                      or f"None expires within {CERT_DAYS} days", machines=sorted(certs),
                      fix="Renewal failed: `sudo morzer logs` there says why" if certs else None, at=o.at or None))
+    for u in (m for m in joined if m.kind == "utility"):
+        p = o.probes.get(u.name)
+        bad = p and [f"its {what} {said}" for what, said in (("API", p.api), ("zone", p.dns))
+                     if said not in ("ok", "skipped")]
+        out.append(Check(
+            key="acme-dns", area="machines", state="unknown" if p is None else "fail" if bad else "pass",
+            title="acme-dns answers", machines=[u.name] if bad or p is None else [],
+            said="Not looked at yet: it needs its facts, from dotdash-utils 0.4.0 on" if p is None
+            else f"{u.name}: {'; '.join(bad)}" if bad
+            else f"{u.name}: its API and zone answer" + (" (the zone not checked behind the manager's proxy)"
+                                                         if p.dns == "skipped" else ""),
+            fix="Certificates under acme-dns don't renew meanwhile: `sudo morzer doctor` there, and check that "
+                "ports 53 and 443 reach it" if bad else None, at=p and p.at))
+    if net.live.roster.utility:
+        out.append(_parents(net))
     problems = sorted({*o.problems, *(m.name for m in joined if (o.rows.get(m.name) or {}).get("facts_problem"))}
                       & {m.name for m in joined})
     out.append(Check(key="facts", area="machines", state="warning" if problems else "pass", title="Facts are read",
@@ -310,7 +338,59 @@ def machines(net: Aggregate) -> list[Check]:
                          title="Each CDN is set up and checked", said="; ".join(said) or "Every CDN is",
                          machines=sorted({live.cdns[k].of if k in live.cdns else k for k in warned}),
                          fix="CDNs: its page's checklist" if said else None, at=o.at or None))
+    return out + covers(net)
+
+
+def covers(net: Aggregate) -> list[Check]:
+    """What each site serves past its own files, as its facts say (0.31 and
+    later): the bundled page, which every site without an app shares, says
+    the sites belong together; and one app on most of three or more says it
+    too, more slowly."""
+    o = net.observed
+    sites = {m.name: s for m in net.live.roster.machines if m.kind in ("server", "relay") and m.joined
+             and (k := o.facts.get(m.name)) and (s := site(k.facts))}
+    if not sites:
+        return []
+    bare = sorted(n for n, s in sites.items() if s.serves == "pages")
+    out = [Check(key="cover-apps", area="machines", state="warning" if bare else "pass",
+                 title="Every site serves a cover app",
+                 said=f"Serve the bundled page, the same on every site without an app: {_named(bare)}" if bare
+                 else "None serves the bundled page", machines=bare,
+                 fix="Add a cover app from each one's Cover card" if bare else None, at=o.at or None)]
+    if len(sites) >= 3:
+        top, n = (Counter(s.app for s in sites.values() if s.serves == "app").most_common(1) or [(None, 0)])[0]
+        lean = n * 2 > len(sites)
+        out.append(Check(key="cover-variety", area="machines", state="warning" if lean else "pass",
+                         title="Sites vary in what they serve",
+                         said=f"{top} serves {n} of {len(sites)} sites" if lean else "No one app serves most sites",
+                         machines=sorted(x for x, s in sites.items() if s.app == top) if lean else [],
+                         fix="Swap it for another on some of them, from each one's Cover card" if lean else None,
+                         at=o.at or None))
     return out
+
+
+def _parents(net: Aggregate) -> Check:
+    """Each parent of servers and relays under acme-dns has a registration
+    its _acme-challenge CNAME points at (app.acme): one that pointed and no
+    longer does fails, as renewals fail with it."""
+    o, regs = net.observed, net.settings.registrations
+    under = acme.parents(net.live.roster, {n: k.facts for n, k in o.facts.items()})
+    lost, unset, bare = [], [], []
+    for p in sorted({*under, *regs}):
+        r = regs.get(p)
+        if r is None:
+            bare.append(p)
+        elif o.cnames.get(p, "ok") != "ok":
+            (lost if r.verified_at else unset).append(f"_acme-challenge.{p} {o.cnames[p]}, not {r.fulldomain}")
+    said = [*(f"no longer points at its registration: {x}" for x in lost), *(f"to add: {x}" for x in unset),
+            *(f"{p} has no registration" for p in bare)]
+    return Check(key="acme-dns-parents", area="machines", state="fail" if lost else "warning" if said else "pass",
+                 title="Each acme-dns parent's CNAME points at its registration",
+                 said="; ".join(said) or f"Every parent's does ({len(under)})",
+                 machines=sorted({n for p, ns in under.items() if p not in regs or o.cnames.get(p, "ok") != "ok"
+                                  for n in ns}),
+                 fix="acme-dns's page: Register or paste a parent's registration, then add its CNAME at your DNS host"
+                 if said else None, at=o.at or None)
 
 
 def manager(net: Aggregate, origin: str | None) -> list[Check]:

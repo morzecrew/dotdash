@@ -26,7 +26,7 @@ import {notifyError, StepUpCancelled, useStepUp} from '@/features/auth/StepUp'
 import {devicesQuery, type Device} from '@/features/devices/api'
 import {sentence} from '@/features/devices/DevicesPage'
 import '@/features/devices/devices.css'
-import {machinesQuery} from '@/features/machines/api'
+import {machinesQuery, shownName} from '@/features/machines/api'
 import {pollsEvery} from '@/features/machines/health'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {errorText, isCode} from '@/shared/api/client'
@@ -458,6 +458,8 @@ function Changes({machines, waves, blocked}: {machines: MachineChanges[]; waves:
     // A server's group, beside its kind: the fleet's rows have it, the preview not.
     const fleet = useQuery(machinesQuery).data ?? []
     const groupOf = (name: string) => fleet.find((m) => m.name === name)?.server?.group
+    // A cover app by its product on its host, as the fleet's rows name it.
+    const labelOf = (name: string) => ((f) => (f ? shownName(f) : name))(fleet.find((m) => m.name === name))
     const shown = machines.filter((m) => SHOWN.has(m.state))
     const quiet = machines.filter((m) => !SHOWN.has(m.state))
     const withChanges = shown.filter((m) => m.changes?.length)
@@ -473,6 +475,7 @@ function Changes({machines, waves, blocked}: {machines: MachineChanges[]; waves:
         <MachineCard
             key={m.name}
             machine={m}
+            label={labelOf(m.name)}
             group={groupOf(m.name)}
             open={open.has(m.name)}
             onToggle={() => toggle(m.name)}
@@ -534,9 +537,9 @@ function Changes({machines, waves, blocked}: {machines: MachineChanges[]; waves:
     )
 }
 
-type CardProps = {machine: MachineChanges; group?: string | null; open: boolean; onToggle: () => void}
+type CardProps = {machine: MachineChanges; label: string; group?: string | null; open: boolean; onToggle: () => void}
 
-function MachineCard({machine: m, group, open, onToggle}: CardProps) {
+function MachineCard({machine: m, label, group, open, onToggle}: CardProps) {
     const rows = m.changes ?? []
     const Kind = KIND_ICON[m.kind] ?? Server
     const Chev = open ? ChevronDown : ChevronRight
@@ -559,7 +562,7 @@ function MachineCard({machine: m, group, open, onToggle}: CardProps) {
             <span className='k-mcard__kind'>
                 <Kind className='k-icon' />
             </span>
-            <span className='k-mcard__name'>{m.name}</span>
+            <span className='k-mcard__name'>{label}</span>
             <span className='k-mcard__meta'>
                 {[en.forms.kinds[m.kind] ?? m.kind, group].filter(Boolean).join(' · ')}
             </span>

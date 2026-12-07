@@ -13,11 +13,11 @@ import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 
-import {machineQuery, machinesQuery, ticketQuery, type Machine} from './api'
+import {channelOf, kindLabel, machineQuery, machinesQuery, shownName, ticketQuery, type Machine} from './api'
 import {DocumentTab} from './Document'
 import {agoParts, agoText, CERT_WARN, healthOf, pollsEvery} from './health'
 import {MachineHistory} from './History'
-import {CanaryOverview, offCount, PathsTab, RelayOverview, ServerOverview} from './Overview'
+import {CanaryOverview, offCount, PathsTab, RelayOverview, ServerOverview, UtilityOverview} from './Overview'
 import {updateOffer, type Channel, type Offer} from './release'
 import {MachineActions, UpdateDialog} from './Tickets'
 
@@ -145,20 +145,20 @@ type Tab = 'overview' | 'paths' | 'history' | 'document'
 export function MachinePage({name}: {name: string}) {
     const m = useSuspenseQuery(machineQuery(name)).data
     const all = useQuery(machinesQuery).data ?? []
-    const channel = useQuery(networkQuery).data?.channels?.[m.kind]
-    const reads = m.kind !== 'client'
+    const channel = useQuery(networkQuery).data?.channels?.[channelOf(m)]
+    // A client and a cover app publish no facts: their page is their document.
+    const reads = m.kind !== 'client' && m.kind !== 'app'
     const [tab, setTab] = useState<Tab>(reads ? 'overview' : 'document')
     const [settings, setSettings] = useState(false)
     const offer = updateOffer(m, channel)
     const slow = useSlow()
     const off = reads ? offCount(m, all, slow) : 0
-    // A canary's paths are its Overview's table: only a server or relay has a Paths tab.
+    // A canary's paths are its Overview's table: only a server or relay has a Paths tab, or a History.
+    const target = m.kind === 'server' || m.kind === 'relay'
     const tabs = [
         ...(reads ? [{value: 'overview' as const, label: t.pageTabs.overview}] : []),
-        ...(reads && m.kind !== 'canary'
-            ? [{value: 'paths' as const, label: t.pageTabs.paths, count: off || undefined, warn: off > 0}]
-            : []),
-        ...(reads ? [{value: 'history' as const, label: t.pageTabs.history}] : []),
+        ...(target ? [{value: 'paths' as const, label: t.pageTabs.paths, count: off || undefined, warn: off > 0}] : []),
+        ...(reads && m.kind !== 'utility' ? [{value: 'history' as const, label: t.pageTabs.history}] : []),
         {value: 'document' as const, label: t.pageTabs.document},
     ]
     // A tab this machine hasn't, kept from the page before (a relay's Paths, then a canary in it), opens its first.
@@ -170,7 +170,7 @@ export function MachinePage({name}: {name: string}) {
                 icon={KIND_ICON[m.kind] ?? Server}
                 title={
                     <>
-                        {m.name} <Tag>{en.forms.kinds[m.kind] ?? m.kind}</Tag>
+                        {shownName(m)} <Tag>{m.kind === 'app' ? en.forms.kinds.app : kindLabel(m)}</Tag>
                         {m.burnt && <Tag tone='bad'>{p.burnt}</Tag>}
                         {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
                     </>
@@ -241,6 +241,7 @@ export function MachinePage({name}: {name: string}) {
                         all={all}
                     />
                 )}
+                {shown === 'overview' && m.kind === 'utility' && <UtilityOverview machine={m} />}
                 {shown === 'paths' && (
                     <PathsTab
                         machine={m}
@@ -418,7 +419,14 @@ function ReleaseTile({machine: m, offer, channel}: {machine: Machine; offer: Off
     const said = useQuery({...ticketQuery(u?.ref ?? ''), enabled: u?.state === 'failed'}).data?.said
     let sub: ReactNode = m.morzer ? k.morzer(m.morzer) : undefined
     let action: ReactNode = null
-    if (u && (u.state === 'pending' || u.state === 'running'))
+    if (m.updating)
+        sub = (
+            <span className='k-status k-status--info'>
+                <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
+                {r.updating(m.updating)}
+            </span>
+        )
+    else if (u && (u.state === 'pending' || u.state === 'running'))
         sub = (
             <span className='k-status k-status--info'>
                 <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />

@@ -84,10 +84,32 @@ export function Sparkline({values, tone, threshold, ariaLabel, bars, className}:
                 className={cn('k-spark', tone && `k-spark--${tone}`, className)}
                 {...label}
             >
+                {/* Each bar fades to its foot, as a line's area does. */}
+                <defs>
+                    <linearGradient
+                        id={fade}
+                        x1='0'
+                        y1='0'
+                        x2='0'
+                        y2='1'
+                    >
+                        <stop
+                            offset='0'
+                            className='k-spark__stop'
+                            stopOpacity={0.8}
+                        />
+                        <stop
+                            offset='1'
+                            className='k-spark__stop'
+                            stopOpacity={0.18}
+                        />
+                    </linearGradient>
+                </defs>
                 {sparkBars(values).map((b) => (
                     <rect
                         key={b.x}
-                        className='k-spark__bar'
+                        className='k-spark__bar k-spark__bar--fade'
+                        style={{fill: `url("#${fade}")`}}
                         {...b}
                     />
                 ))}

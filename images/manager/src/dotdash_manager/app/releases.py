@@ -41,6 +41,10 @@ log = logging.getLogger(__name__)
 
 REGISTRY = "https://ghcr.io"
 CHANNEL = "stable"
+# The minors whose newest patch a kind offers by name, newest first.
+MINORS = 3
+# Pages of a repository's tags read, 1000 each: dev builds push one a merge.
+PAGES = 5
 EVERY = 3600
 RETRY = 600
 TIMEOUT = 10
@@ -77,6 +81,10 @@ class Channel(BaseModel):
     # the one read before; unknown: never read, why said.
     state: Literal["ok", "stale", "unknown"] = "unknown"
     newest: ReleaseInfo | None = None
+    # Each of the last minors' newest release, newest first, from the
+    # repository's tags: what a release may name beside newest. Kept as read
+    # last where its tags weren't read.
+    releases: list[str] = []
     read_at: int | None = None
     why: str | None = "not read yet"
 
@@ -191,10 +199,49 @@ def fetch(repo: str, seen: dict[str, ReleaseInfo], ref: str = CHANNEL, registry:
     return got
 
 
+def latest_patches(tags: Iterable[str], minors: int | None = MINORS) -> list[str]:
+    """Of a repository's tags, each minor's newest release, the last minors
+    of them (every one: None), newest first: prereleases, dev builds and
+    channels left out."""
+    best: dict[tuple[int, int], tuple[int, int, int]] = {}
+    for t in tags:
+        if m := re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(t)):
+            v = (int(m[1]), int(m[2]), int(m[3]))
+            best[v[:2]] = max(best.get(v[:2], v), v)
+    return [".".join(map(str, best[k])) for k in sorted(best, reverse=True)[:minors]]
+
+
+def list_tags(repo: str, registry: str = REGISTRY, transport: httpx.BaseTransport | None = None) -> list[str]:
+    """The release repo's tags (dotdash/server, under morzecrew), as the
+    registry lists them, PAGES at most. Raises Failed."""
+    host = registry.removeprefix("https://")
+    got: list[str] = []
+    try:
+        with httpx.Client(timeout=TIMEOUT, follow_redirects=True, transport=transport) as client:
+            url, headers = httpx.URL(f"{registry}/v2/morzecrew/{repo}/tags/list", params={"n": 1000}), {}
+            for _ in range(PAGES):
+                r = client.get(url, headers=headers)
+                if r.status_code == 401 and not headers:
+                    headers["Authorization"] = f"Bearer {_token(client, r.headers.get('www-authenticate', ''))}"
+                    r = client.get(url, headers=headers)
+                if r.status_code != 200:
+                    raise Failed(f"{host} refused {repo}'s tags: HTTP {r.status_code}")
+                try:
+                    got += [str(t) for t in r.json().get("tags") or []]
+                except (ValueError, AttributeError, TypeError):
+                    raise Failed(f"{repo}'s tags are no list") from None
+                if not (more := r.links.get("next", {}).get("url")):
+                    break
+                url = url.join(more)
+    except httpx.HTTPError as e:
+        raise Failed(f"{host} did not answer: {type(e).__name__}") from None
+    return got
+
+
 class Releases:
     def __init__(self, read: Callable[[str, dict[str, ReleaseInfo]], ReleaseInfo] | None = None,
-                 clock: Callable[[], float] = time.time):
-        self.read, self.clock = read or fetch, clock
+                 clock: Callable[[], float] = time.time, tags: Callable[[str], list[str]] | None = None):
+        self.read, self.clock, self.tags = read or fetch, clock, tags or list_tags
         self.channels = {k: Channel(channel=channel(k)) for k in IMAGES}
         # Every release read, by kind and version, for a machine's staged one:
         # a version's tag is pushed once.
@@ -226,4 +273,11 @@ class Releases:
                 self.channels[kind] = c.model_copy(update={"state": "stale" if c.newest else "unknown", "why": why})
                 continue
             self.known[(kind, r.version)] = r
-            self.channels[kind] = c.model_copy(update={"state": "ok", "newest": r, "read_at": int(now), "why": None})
+            try:
+                patches = latest_patches(await asyncio.to_thread(self.tags, IMAGES[kind]))
+            except Exception as e:
+                if not isinstance(e, Failed):
+                    log.exception("releases: %s's tags not read", kind)
+                patches = c.releases
+            self.channels[kind] = c.model_copy(update={"state": "ok", "newest": r, "releases": patches,
+                                                       "read_at": int(now), "why": None})

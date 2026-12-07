@@ -1,8 +1,8 @@
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Group} from '@/features/devices/api'
-import type {Machine} from '@/features/machines/api'
-import {verdict} from '@/features/machines/health'
+import {shownName, type Machine} from '@/features/machines/api'
+import {healthOf, verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
 
 /** Its own release setting, where its kind has one: a version, "hold", or null for its kind's. */
@@ -20,7 +20,9 @@ export const devicePaths = (machines: Machine[], skip: Set<string>) =>
     machines.filter((m) => !skip.has(m.name)).flatMap((m) => Object.values(m.paths ?? {}))
 
 /** The fleet in numbers: what the Overview's tiles count; skip, the servers devices don't reach themselves. */
-export function fleet(machines: Machine[], checks: Check[], skip = new Set<string>()) {
+export function fleet(all: Machine[], checks: Check[], skip = new Set<string>()) {
+    // A cover app is its host's, never counted as a machine: a down one shows among what needs you (attention).
+    const machines = all.filter((m) => m.kind !== 'app')
     const joined = machines.filter((m) => m.joined)
     const relays = machines.filter((m) => m.kind === 'relay')
     const paths = devicePaths(machines, skip)
@@ -71,6 +73,7 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
     const fromMachines = machines.flatMap((m): Attention[] => {
         const v = verdict(m)
         if (v !== 'bad' && v !== 'warn') return []
+        const health = healthOf(m)
         const lines = [
             ...(m.document_state === 'bad' ? [m.document] : []),
             ...(m.problems ?? []),
@@ -80,8 +83,8 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
             {
                 key: `m:${m.name}`,
                 tone: v,
-                title: m.name,
-                detail: lines[0] ?? m.health,
+                title: shownName(m),
+                detail: lines[0] ?? [health.word, health.detail].filter(Boolean).join(': '),
                 machine: m.name,
                 machines: [m.name],
             },
@@ -118,6 +121,9 @@ export function pickedUp(d: Deployment) {
 export const KINDS = ['server', 'relay', 'canary'] as const
 export type Kind = (typeof KINDS)[number]
 
+/** The machines dotdash's releases are for: acme-dns follows dotdash-utils' own, which its page offers. */
+const released = (machines: Machine[]) => machines.filter((m) => KINDS.includes(m.kind as Kind))
+
 /** Each kind's hour, fixed in its update timer: nothing in the API says it. */
 export const SCHEDULE: Record<Kind, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
 export {KIND_ICON} from '@/shared/ui/MachineTag'
@@ -136,7 +142,8 @@ export const newestOf = (network: NetworkReleases, kind: string) => network.chan
  * Each release's shade in a VersionBar, its segment's and its swatch's alike: the newest the machines' channels offer
  * in the accent, older ones in neutral steps (old1 to old3), the nearer the newest the stronger.
  */
-export function shades(machines: Machine[], network: NetworkReleases) {
+export function shades(all: Machine[], network: NetworkReleases) {
+    const machines = released(all)
     const newest = machines
         .map((m) => newestOf(network, m.kind))
         .filter((v): v is string => !!v)
@@ -152,7 +159,8 @@ export function shades(machines: Machine[], network: NetworkReleases) {
  * What is out: the newest release any kind's channel offers, and how many joined machines of the kinds that offer it
  * run something older. Null before a channel was read.
  */
-export function outRelease(network: NetworkReleases, machines: Machine[]) {
+export function outRelease(network: NetworkReleases, all: Machine[]) {
+    const machines = released(all)
     const versions = KINDS.map((k) => newestOf(network, k)).filter((v): v is string => !!v)
     const version = versions.sort(byVersion).at(-1)
     if (!version) return null
@@ -174,6 +182,6 @@ export const held = (m: Machine, network: HoldReleases) =>
 /** Machines by the release they run, most first, then newest: each version with its machines. */
 export function byRelease(machines: Machine[]): [string, Machine[]][] {
     const out = new Map<string, Machine[]>()
-    for (const m of machines) if (m.release) out.set(m.release, [...(out.get(m.release) ?? []), m])
+    for (const m of released(machines)) if (m.release) out.set(m.release, [...(out.get(m.release) ?? []), m])
     return [...out].sort((a, b) => b[1].length - a[1].length || byVersion(b[0], a[0]))
 }

@@ -13,7 +13,8 @@ export const CERT_WARN = 14
 /**
  * One word for a machine, for its dot and the page's counts: bad when burnt, down or its document refused; warn
  * when burnt for some pools alone, stale, waiting for a document, near its certificate's end or its facts unread;
- * busy when its row was written mid-update (amber, as warn, but nothing for you to do); idle before it joins.
+ * busy when its row was written mid-update or the release its document names is on its way (amber, as warn, but
+ * nothing for you to do); idle before it joins.
  */
 export function verdict(m: Machine): Verdict {
     if (!m.joined) return 'idle'
@@ -21,12 +22,12 @@ export function verdict(m: Machine): Verdict {
     if (
         m.relay?.burnt_for?.length ||
         m.stale ||
-        m.document_state === 'pending' ||
+        (m.document_state === 'pending' && !m.updating) ||
         (m.cert_days ?? CERT_WARN) < CERT_WARN ||
         m.problems?.length
     )
         return 'warn'
-    return m.busy ? 'busy' : 'ok'
+    return m.busy || m.updating ? 'busy' : 'ok'
 }
 
 /** The operation its row was written during, as its health's word: "Updating", "Restarting"; null when none. */
@@ -97,8 +98,8 @@ export type Health = {tone: 'ok' | 'warn' | 'bad' | 'info' | 'unknown'; word: st
 /**
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
  * otherwise, red for what stops it (no fresh row, or one from a newer morzer than the manager's, burnt, document
- * refused, down), amber for what wants a look, blue for what passes (its row written mid-update), as the Release tile
- * draws an update that runs.
+ * refused, down), amber for what wants a look, blue for what passes (an update under way, or its row written
+ * mid-update), as the Release tile draws an update that runs.
  */
 export function healthOf(m: Machine, now?: number): Health {
     const h = t.health
@@ -111,6 +112,13 @@ export function healthOf(m: Machine, now?: number): Health {
         return {tone: 'bad', word: m.seen_at ? h.staleFor(agoParts(m.seen_at, now).join(' ')) : h.stale, detail: m.seen}
     if (m.burnt) return {tone: 'bad', word: h.burnt, detail: h.burntDetail}
     if (m.document_state === 'bad') return {tone: 'bad', word: h.refused, detail: m.document}
+    if (m.updating)
+        return {
+            tone: 'info',
+            word: h.busy.update ?? h.busyOther,
+            detail: documentLine(m, now, true),
+            tip: h.updatingTip(m.updating),
+        }
     const busy = busyWord(m)
     if (busy) {
         const doing = busy.toLowerCase()
@@ -122,7 +130,7 @@ export function healthOf(m: Machine, now?: number): Health {
     if (m.down) return {tone: 'bad', word: h.down, detail: m.health}
     if (m.relay?.burnt_for?.length) return {tone: 'warn', word: h.burntFor(m.relay.burnt_for.join(', '))}
     if ((m.cert_days ?? CERT_WARN) < CERT_WARN) return {tone: 'warn', word: h.cert(m.cert_days ?? 0)}
-    if (m.document_state === 'pending') return {tone: 'warn', word: h.waiting, detail: m.document}
+    if (m.document_state === 'pending') return {tone: 'warn', word: h.waiting, detail: documentLine(m, now)}
     if (m.problems?.length) return {tone: 'warn', word: h.problem, detail: m.problems.join(' · ')}
     return {tone: 'ok', word: h.healthy, detail: counted ? h.allRunning(m.running ?? 0, m.services ?? 0) : undefined}
 }

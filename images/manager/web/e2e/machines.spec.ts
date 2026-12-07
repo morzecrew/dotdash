@@ -47,7 +47,10 @@ test('Add a server like it opens Add machine with its kind, group and release, u
         const dialog = await addLike(page, service, 'a1', 'server')
         await expect(dialog).toContainText('From a1: its group and release. Fill in its provider and address date')
         await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('a2')
-        await expect(dialog.getByLabel('Kind', {exact: true})).toHaveValue('server')
+        await expect(dialog.getByRole('group', {name: 'Kind'}).getByRole('button', {name: 'Server'})).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        )
         await expect(dialog.getByLabel('Server group')).toHaveValue('a')
         await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('0.27.0')
         // The operator's record per machine, never copied.
@@ -89,7 +92,16 @@ test('Add a relay like it copies its groups, links, spare, standby and release, 
         )
         // r2 is taken.
         await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('r3')
-        await expect(dialog.getByLabel('Kind', {exact: true})).toHaveValue('relay')
+        await expect(dialog.getByRole('group', {name: 'Kind'}).getByRole('button', {name: 'Relay'})).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        )
+        // A name another machine has is said as it is typed, and Add waits for a free one.
+        const name = dialog.getByLabel('Name', {exact: true})
+        await name.fill('r2')
+        await expect(dialog.getByText('r2 is another machine’s name')).toBeVisible()
+        await expect(dialog.getByRole('button', {name: 'Add machine'})).toBeDisabled()
+        await name.fill('r3')
         for (const ticks of ['Groups it carries', 'Tunnel groups', 'Standby'])
             await expect(dialog.getByRole('group', {name: ticks}).getByRole('checkbox', {name: 'a'})).toBeChecked()
         await expect(dialog.getByRole('switch', {name: 'Spare'})).toBeChecked()

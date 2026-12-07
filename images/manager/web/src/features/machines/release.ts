@@ -28,7 +28,8 @@ export type Offer = {version: string; from: 'staged' | 'channel'; rollbackSafe: 
  */
 export function updateOffer(m: Machine, channel?: Channel | null): Offer | null {
     if (!m.joined || m.kind === 'client' || !m.release) return null
-    const run = m.release
+    // An update under way counts as done: Update offers only what is newer than where it goes.
+    const run = m.updating && compareVersions(m.updating, m.release) > 0 ? m.updating : m.release
     const staged: Offer | null =
         m.staged && compareVersions(m.staged, run) > 0
             ? {version: m.staged, from: 'staged', rollbackSafe: m.staged_rollback_safe ?? null}
@@ -80,13 +81,15 @@ export function within(m: Machine): string {
 export const canOwn = (m: Machine) => 'release' in m.settings
 
 /** Each machine's own release set to version in the draft: after Publish it installs it at its next sync, then stays. */
-export async function nameRelease(machines: Machine[], version: string) {
+export async function nameRelease(machines: Machine[], version: string | null) {
     for (const m of machines.filter(canOwn))
         await editMachine(m.name, {settings: {...m.settings, release: version} as Settings})
 }
 
 /** The hour its update timer installs releases by itself, in UTC, by kind (core/join.py SCHEDULES). */
-export const TIMER: Record<string, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
+export const TIMER: Record<string, string> = {server: '02:00', relay: '04:00', utility: '05:00', canary: '06:00'}
 
 /** The release's page, its notes. */
-export const releaseNotes = (version: string) => `https://github.com/morzecrew/dotdash/releases/tag/v${version}`
+/** A release's notes: acme-dns's are dotdash-utils'. */
+export const releaseNotes = (version: string, kind?: string) =>
+    `https://github.com/morzecrew/${kind === 'utility' ? 'dotdash-utils' : 'dotdash'}/releases/tag/v${version}`

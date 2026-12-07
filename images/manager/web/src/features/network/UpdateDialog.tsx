@@ -58,9 +58,10 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const queryClient = useQueryClient()
 
     const ofPick = (p: Pick) => machines.filter((m) => (p === 'all' ? kinds.includes(m.kind as Kind) : m.kind === p))
+    // A kind's update moves its machines with a release of their own to the kind's line; one that holds stays.
     const targets =
         mode === 'kind'
-            ? ofPick(pick).filter((m) => ownRelease(m) === null)
+            ? ofPick(pick).filter((m) => ownRelease(m) !== 'hold')
             : machines.filter((m) => chosen.has(m.name))
     const infoKind = mode === 'kind' && pick !== 'all' ? pick : (targets[0]?.kind ?? 'server')
     const info = [network.channels?.[infoKind]?.newest].find((r) => r?.version === version)
@@ -77,6 +78,10 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
             if (mode === 'kind') {
                 const set = Object.fromEntries((pick === 'all' ? kinds : [pick]).map((k) => [`${k}_release`, version]))
                 await saveNetwork({...asEdit(network), ...set})
+                await nameRelease(
+                    targets.filter((m) => ownRelease(m) !== null),
+                    null,
+                )
             } else await nameRelease(targets, version)
         },
         onSuccess: async () => {
@@ -311,14 +316,16 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
                     >
                         {[...kinds, ...(kinds.length > 1 ? (['all'] as const) : [])].map((p) => {
                             const mine = ofPick(p)
-                            const follow = mine.filter((m) => ownRelease(m) === null)
-                            const keep = mine.filter((m) => ownRelease(m) !== null)
+                            const follow = mine.filter((m) => ownRelease(m) !== 'hold')
+                            const keep = mine.filter((m) => ownRelease(m) === 'hold')
+                            const leave = follow.filter((m) => ownRelease(m) !== null)
                             const runs = [...new Set(follow.map((m) => m.release).filter(Boolean))].join(', ')
                             const meta = [
                                 p === 'all'
                                     ? t.machinesWord(follow.length).toLowerCase()
                                     : follow.map((m) => m.name).join(', '),
                                 runs && t.on(runs),
+                                leave.length > 0 && t.leave(leave.map((m) => m.name).join(', '), leave.length),
                                 keep.length > 0 && t.keeps(keep.map((m) => m.name).join(', '), keep.length),
                             ]
                             return (

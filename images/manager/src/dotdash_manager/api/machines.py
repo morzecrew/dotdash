@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from .. import Refused
 from ..app import draft, tickets, views
 from ..app.aggregate import Aggregate
+from ..core.roster import COVER_APPS, App, app_name
 from .auth import client, origin_of, require_recent_auth
 from .network import edit, machine_views, network_of
 
@@ -60,6 +61,9 @@ async def add_machine(body: NewMachine, request: Request) -> views.MachineView:
     """A machine to install with its ticket, to the draft."""
     s = body.settings.model_dump()
     kind = s.pop("kind")
+    if kind == "app":
+        raise exc.validation("A cover app comes in by Take over, from its server's or relay's page",
+                             code="manager.invalid")
     await edit(request, lambda n: draft.add_machine(n, body.name, kind, s, body.credentials))
     return machine(request, body.name)
 
@@ -118,15 +122,25 @@ class TicketRequest(BaseModel):
     holds: its kind, unless the draft has it, what a canary watches, and a
     server's group where its own name is none. install: a machine in the
     draft, installed, or joined where it is installed already: a server's
-    domain and upstreams, a relay's domain. release: a joined machine stops
-    following the manager. update: a joined machine installs version, the
-    release its channel staged, for one its update timer doesn't install by
-    itself."""
-    action: Literal["takeover", "install", "release", "update"]
-    kind: Literal["server", "relay", "canary"] | None = None
+    domain and upstreams, a relay's domain, acme-dns's zone (domain),
+    address and nameserver. release: a joined machine stops
+    following the manager, a server or relay with its cover apps. update: a
+    joined machine installs version, the release its channel staged, for
+    one its update timer doesn't install by itself. product, with
+    takeover or install: the cover app of that product on the joined server
+    or relay named, which joins as a machine of its own (roster.App);
+    installed, its host's site serves it (core.cover). uninstall: a joined
+    cover app, off its host with its data, its host's site back on the
+    bundled page where it served it."""
+    action: Literal["takeover", "install", "release", "update", "uninstall"]
+    product: Literal[COVER_APPS] | None = None
+    kind: Literal["server", "relay", "canary", "utility"] | None = None
     group: Annotated[str, Field(max_length=16)] | None = None
     watches: Annotated[str, Field(max_length=32)] | None = None
     domain: Word | None = None
+    # acme-dns's public IPv4 address and the name its NS record points to.
+    address: Annotated[str, Field(pattern=r"^[0-9]{1,3}(\.[0-9]{1,3}){3}$")] | None = None
+    nameserver: Annotated[str, Field(pattern=r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$", max_length=253)] | None = None
     # A server's upstreams, one per line: into its script alone, never kept.
     upstreams: Annotated[str, Field(max_length=65536)] | None = None
     # Its own credential document for the target, kept with it once joined.
@@ -146,6 +160,8 @@ class TicketView(BaseModel):
     url: str
     # Its name for GET and DELETE /api/tickets/{ref}: no credential.
     ref: str
+    # The machine it is for: a cover app's, made on its host, is the app's.
+    machine: str
     # When its script can no longer be fetched, as Unix time. It works once.
     expires_at: int
     warnings: list[str]
@@ -161,38 +177,68 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", name):
         raise exc.validation(f"{name!r} is not 1 to 32 lowercase letters, digits and dashes", code="manager.invalid")
     m = net.draft.roster.find(name)
-    if body.action == "takeover":
+    host = None
+    if body.product:
+        # A cover app's ticket: run on its host, under its own name.
+        if body.action not in ("takeover", "install") or m is None or m.kind not in ("server", "relay"):
+            raise exc.validation("A cover app is installed or taken over on a server or relay in the draft",
+                                 code="manager.invalid")
+        host, name = m, app_name(m.name, body.product)
+        if (m := net.draft.roster.find(name)) is not None and not isinstance(m, App):
+            raise exc.conflict(f"{name} is a {m.kind} in the draft", code="manager.taken")
+        if body.action == "install":
+            # Its site, and the edge network it joins, are its host's: there once its host is.
+            apps = [x for x in net.draft.roster.app if x.host == host.name]
+            if not host.joined:
+                raise exc.conflict(f"{host.name} is not joined yet: its cover app comes after it",
+                                   code="manager.not_joined")
+            if m is not None or len(apps) >= 2:
+                raise exc.conflict(f"{host.name} runs {body.product} already" if m else
+                                   f"{host.name} runs two cover apps already", code="manager.taken")
+        kind = "app"
+    elif body.action == "takeover":
         kind = body.kind or (m and m.kind)
         if kind is None:
-            raise exc.validation(f"Give {name}'s kind: server, relay or canary", code="manager.invalid")
+            raise exc.validation(f"Give {name}'s kind: server, relay, canary or utility", code="manager.invalid")
         if m is not None and m.kind != kind:
             raise exc.conflict(f"{name} is a {m.kind} in the draft, not a {kind}", code="manager.taken")
         if kind == "client":
             raise exc.validation("A client machine is not taken over yet: it stays run by hand", code="manager.invalid")
     elif m is None:
         raise exc.not_found(f"No machine {name} in the draft: add it first", code="manager.no_machine")
-    elif body.action in ("release", "update") and not m.joined:
+    elif body.action in ("release", "update", "uninstall") and not m.joined:
         raise exc.conflict(f"{name} is not joined: there is nothing to {body.action}", code="manager.not_joined")
+    elif body.action == "uninstall" and not isinstance(m, App):
+        raise exc.validation(f"{name} is a {m.kind}: only a cover app is uninstalled from here", code="manager.invalid")
     elif body.action == "update" and not body.version:
         raise exc.validation(f"Give the release to update {name} to", code="manager.invalid")
     else:
         kind = m.kind
+    if isinstance(m, App):
+        host = net.draft.roster.find(m.host)
     fields = body.model_dump(exclude={"action", "kind"})
-    fields["credentials"] = body.credentials or (m and m.credentials)
+    # A cover app's is its host's (roster.App), never its own.
+    fields["host"], fields["product"] = host and host.name, host and (body.product or m.product)
+    fields["credentials"] = host.credentials if host else body.credentials or (m and m.credentials)
     fields["watches"] = body.watches or getattr(m, "watches", None)
     try:
         script = tickets.script(net, name, kind, body.action, fields)
     except Refused as e:
         raise exc.conflict(str(e), code="manager.cannot_join") from None
-    warnings = [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
-        f"{name} has no credential of its own: the manager's goes into its script, and reaches every machine's "
+    warnings = [f"It takes {m.product} off {host.name} with its data there: its backups on the bucket stay"] \
+        if body.action == "uninstall" else \
+        [] if fields["credentials"] or body.action in ("release", "update") or not a.credentials else [
+        f"{host.name if host else name} has no credential of its own: the manager's goes into its script, and reaches "
+        "every machine's "
         "objects in the bucket"]
     token, ttl = request.app.state.tickets.issue(name, body.action, kind, script,
-                                                 {k: fields[k] for k in ("group", "watches", "credentials", "version")})
+                                                 {k: fields[k] for k in ("group", "watches", "credentials", "version",
+                                                                         "host", "product")})
     url = f"{origin_of(request)}/api/t/{token}"
-    return TicketView(command=f"curl -fsS {url}/script | ssh root@{name} sh | "
+    return TicketView(command=f"curl -fsS {url}/script | ssh root@{host.name if host else name} sh | "
                               f"curl -sS --fail-with-body --data-binary @- {url}",
-                      url=url, ref=tickets.ref(token), expires_at=int(time.time() + ttl), warnings=warnings)
+                      url=url, ref=tickets.ref(token), machine=name, expires_at=int(time.time() + ttl),
+                      warnings=warnings)
 
 
 class TicketState(BaseModel):

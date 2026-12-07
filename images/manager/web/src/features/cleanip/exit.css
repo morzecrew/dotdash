@@ -1,0 +1,176 @@
+/* A server's exit (ex-): the Exit card's hero, figure, facts and lines, and the seen-as table, also in the topology's
+   panels. Imported by src/app/styles.css in the kit layer. */
+.ex-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 20px 16px;
+}
+.ex-id {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.ex-ip {
+    font-family: var(--k-mono);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 500;
+}
+.ex-score {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex: none;
+}
+.ex-score__label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+}
+/* As the kit's figures: tp-fig__value and k-metric__value. */
+.ex-score__value {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    font-variant-numeric: tabular-nums;
+}
+.ex-score__value .k-unit {
+    font-size: 13px;
+    font-weight: 500;
+}
+.ex-warn {
+    color: var(--mz-warning-text);
+}
+.ex-bad {
+    color: var(--mz-danger-text);
+}
+.ex-facts {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin: 0;
+    border-top: 1px solid var(--k-divider);
+}
+.ex-facts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 20px;
+}
+.ex-facts > div + div {
+    border-left: 1px solid var(--k-divider);
+}
+.ex-facts dt {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+}
+.ex-facts dd {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+}
+.ex-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--k-divider);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--mz-text-dim);
+}
+.ex-line .k-icon {
+    flex: none;
+    margin-top: 2px;
+}
+.ex-line--warn {
+    color: var(--mz-warning-text);
+}
+.k-card > .ex-matrix {
+    width: calc(100% - 40px);
+    margin: 0 20px 4px;
+    border-top: 1px solid var(--k-divider);
+}
+.ex-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 20px;
+}
+.ex-matrix th,
+.ex-matrix td {
+    padding: 8px 8px 8px 0;
+    text-align: left;
+    font-weight: 400;
+    color: var(--mz-text-dim);
+    border-bottom: 1px solid var(--k-divider);
+}
+.ex-matrix tbody tr:last-child th,
+.ex-matrix tbody tr:last-child td {
+    border-bottom: 0;
+}
+.ex-matrix thead th {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+}
+.ex-matrix tbody th {
+    font-weight: 500;
+    color: var(--mz-text);
+}
+.ex-matrix td.ex-yes {
+    font-weight: 500;
+    color: var(--mz-warning-text);
+}
+.ex-matrix td.ex-na {
+    color: var(--mz-text-muted);
+}
+.ex-matrix--compact {
+    margin-top: 4px;
+    font-size: 12px;
+}
+.ex-matrix--compact th,
+.ex-matrix--compact td {
+    padding: 4px 6px 4px 0;
+}
+.ex-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.ex-owner {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mz-text-dim);
+}
+.ex-owner .k-mono {
+    font-size: 12px;
+    color: var(--mz-text-muted);
+    overflow-wrap: anywhere;
+}
+/* The topology's exit sections: a block apart from the next, a fact row from the next. */
+.tp-sec__body.ex-body {
+    gap: 14px;
+    padding-top: 10px;
+}
+.tp-sec__body.ex-body .k-kv {
+    grid-template-columns: 96px minmax(0, 1fr);
+    row-gap: 10px;
+}

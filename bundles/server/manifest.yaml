@@ -373,17 +373,17 @@ images:
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
   # The openvpn profile's OpenVPN client, whose kill switch drops the default
   # routes before anything runs (platform-images, images/openvpn).
-  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:f8cd81dfa9346d2257b2113dbfe68e9ebeb94ca83de787efe93f017a095e11cf
+  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
   # The warm profile's keeper of ready connections to the upstreams' proxies
   # (platform-images, images/proxy-warm).
-  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:ad45bbb705aaa3a22c9e3f894d5d684d603c697c2aafbe8150f5b203cf560a88
+  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:c92e34f9923994c36fd368d6ebfada7eee5d340b803e116de003c66736a7cae5
   # The openflux profile's exits, OpenFlux's core built from a release tag's
   # source, its exit's UDP kept behind its upstream proxy (platform-images,
   # images/openflux).
-  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:e674f72ae4508b1663b28947e72bd8b92e54fe47aba5db0e71e492afe76da58c
+  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 
 # Xray's config. Morzer renders one file Compose can mount (<etc>/application.yaml);
 # its content is JSON, which is also YAML. Secrets are not in it: it holds
@@ -424,11 +424,13 @@ operations:
 # What an authority's desired-state document may set here (morzer 0.16): the
 # devices and the keys every server shares, which the authority makes once,
 # and the lists it derives from the other machines' facts, the split hello
-# from its canaries' included. Not the upstreams or anything else this
-# machine alone knows. None of these reaches a command line or a hook.
+# from its canaries' included, and its parent's acme-dns registration where
+# the authority follows the acme-dns server. Not the upstreams or anything
+# else this machine alone knows. None of these reaches a command line or a
+# hook.
 managed:
   parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
-  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed]
+  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed, acme_dns]
 
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.
@@ -489,7 +491,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON for its authority: domain, ports, REALITY public key, VLESS encryption, CDN path, certificate's days left, exit and score, and each upstreams line's state"
+    description: "Print this server's facts as JSON for its authority: domain, certificate issuer, cover, ports, REALITY key, VLESS encryption, CDN path, certificate's days left, exit and score, upstreams lines' state"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

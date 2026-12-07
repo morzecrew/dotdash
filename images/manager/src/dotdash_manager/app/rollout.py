@@ -41,7 +41,7 @@ def waves(machines: list[tuple[str, str, str | None]]) -> list[list[str]]:
     relays = [name for name, kind, _ in machines if kind == "relay"]
     size = max(1, (len(relays) + 1) // 2)
     out += [relays[i:i + size] for i in range(0, len(relays), size)]
-    rest = [name for name, kind, _ in machines if kind in ("canary", "client")]
+    rest = [name for name, kind, _ in machines if kind in ("canary", "client", "utility", "app")]
     return out + ([rest] if rest else [])
 
 

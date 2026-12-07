@@ -42,11 +42,13 @@ compatibility:
   # the activity timeline, when a machine was renamed), and 0.28.0 fields
   # 0.27 refuses (its CDNs, a relay's cdn_only, the slow lines per canary
   # target, the CDN lines). Going back past any of them is a restore of the
-  # pre-update backup, never morzer rollback. 0.29 keeps nothing 0.28
-  # can't read, so going back to 0.28 is a rollback again; from before 0.28
-  # it is not, which upgrade_from keeps out of reach: such a manager goes to
-  # 0.28 first.
-  rollback_safe: true
+  # pre-update backup, never morzer rollback. 0.30.0 keeps fields 0.29
+  # refuses (update_minutes, a rollout in waves), and 0.31.0 fields 0.30
+  # refuses (utilities and cover apps in the roster, Through the manager,
+  # acme-dns registrations, the CleanIP and ipapi.is keys), so going back to
+  # 0.30 or 0.29 is a restore too; from before 0.28 it never was, which
+  # upgrade_from keeps out of reach: such a manager goes to 0.28 first.
+  rollback_safe: false
   upgrade_from: ">=0.28.0-0"
   # Its data is its sealed files and their backups, in the data volume.
   database: none
@@ -100,10 +102,10 @@ images:
   # (manager-release.yml rewrites this line). Committed, it names the last
   # release's, which Renovate moves on: what a pull request's and the dev
   # channel's bundles install.
-  manager: ghcr.io/morzecrew/dotdash/images/manager:0.24.0@sha256:e0440cc72e1c00cf0156de3f97e4a3ef86c315ac4234afbe0d75db521518d026
+  manager: ghcr.io/morzecrew/dotdash/images/manager:0.31.0@sha256:9cb901315fb9739b788650a895eee14501a522346b51b4923c55a56d2f3b22a1
   # The front's, under a domain: the server bundle's Caddy, with the acme-dns
   # DNS module for cert_issuer=acme-dns.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
 
 # Rendered whatever the domain; Compose reads them as env files (morzer.yaml,
 # front-caddy-on.yaml), so a change re-creates the service that reads one, never

@@ -4,7 +4,7 @@ import {useState} from 'react'
 
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import '@/features/devices/devices.css'
-import {machinesQuery} from '@/features/machines/api'
+import {machinesQuery, shownName} from '@/features/machines/api'
 import {draftChanged} from '@/features/network/api'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
@@ -52,13 +52,17 @@ export function WavesRow({rollout: r, level}: {rollout: Rollout; level?: 2 | 3})
             evidence={r.paused}
             links={
                 <>
-                    {(r.waves[r.wave] ?? []).map((name) => (
-                        <MachineTag
-                            key={name}
-                            name={name}
-                            kind={machines.find((m) => m.name === name)?.kind}
-                        />
-                    ))}
+                    {(r.waves[r.wave] ?? []).map((name) => {
+                        const m = machines.find((x) => x.name === name)
+                        return (
+                            <MachineTag
+                                key={name}
+                                name={name}
+                                kind={m?.kind}
+                                label={m && shownName(m)}
+                            />
+                        )
+                    })}
                     {rest.length > 0 && <span className='k-muted'>{t.then(inLine(rest))}</span>}
                 </>
             }

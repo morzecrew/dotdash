@@ -547,7 +547,8 @@ export interface paths {
          * Get Fleet History
          * @description Every canary's path readings across the network over the last span
          *     seconds, by a step of a whole hour or more (about 24 of them), and the
-         *     span before it, for the delta: what the Overview's trends draw.
+         *     span before it, for the delta, with the bytes the servers' devices
+         *     moved: what the Overview's trends draw.
          */
         get: operations["get_fleet_history"];
         put?: never;
@@ -1166,6 +1167,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cleanip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cleanip */
+        get: operations["get_cleanip"];
+        /**
+         * Set Cleanip
+         * @description The CleanIP key the servers' exits are looked up with.
+         */
+        put: operations["set_cleanip"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ipapi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ipapi */
+        get: operations["get_ipapi"];
+        /**
+         * Set Ipapi
+         * @description The ipapi.is key the servers' exits are looked up with.
+         */
+        put: operations["set_ipapi"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/alerts/test": {
         parameters: {
             query?: never;
@@ -1227,6 +1270,105 @@ export interface paths {
          *     through it. Each takes it at its next Take over again.
          */
         put: operations["set_resolver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/network/hint/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Hint
+         * @description A registration of the hint's own, made through the acme-dns the
+         *     manager follows, in place of one pasted.
+         */
+        post: operations["register_hint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lookup */
+        get: operations["lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Parents */
+        get: operations["get_parents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents/{parent}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Parent
+         * @description A registration for parent, through the acme-dns the manager follows.
+         *     Its machines get it once its CNAME points at the name it answers at,
+         *     which the page shows: one held already stays, as a new one would need
+         *     the CNAME changed.
+         */
+        post: operations["register_parent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/acme-dns/parents/{parent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Parent
+         * @description parent's registration, pasted: one its machines hold already, whose
+         *     CNAME points at it, so they keep renewing.
+         */
+        put: operations["set_parent"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1564,6 +1706,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcmeDnsParents */
+        AcmeDnsParents: {
+            /** Registers */
+            registers: boolean;
+            /** Parents */
+            parents: components["schemas"]["ParentView"][];
+        };
+        /**
+         * AcmeDnsView
+         * @description acme-dns's, from its facts: its zone, the nameserver its NS record
+         *     names, the address it answers on, its API, whether it holds the
+         *     manager's token; and as the manager last found it (app.acme): its API and
+         *     zone, each "ok", "skipped" or why not, and when.
+         */
+        AcmeDnsView: {
+            /** Zone */
+            zone: string;
+            /** Nameserver */
+            nameserver: string;
+            /** Address */
+            address: string;
+            /** Api */
+            api: string;
+            /** Token */
+            token: boolean;
+            /** Api State */
+            api_state?: string | null;
+            /** Zone State */
+            zone_state?: string | null;
+            /** Probed At */
+            probed_at?: number | null;
+        };
         /**
          * Activity
          * @description One line of the activity log (app.activity): when, what happened, the
@@ -1609,6 +1783,23 @@ export interface components {
             token: boolean;
             sent: components["schemas"]["Outcome"] | null;
             failed: components["schemas"]["Outcome"] | null;
+        };
+        /** AppSettings */
+        AppSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "app";
+            /**
+             * Product
+             * @enum {string}
+             */
+            product: "vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify";
+            /** Host */
+            host: string;
+            /** Release */
+            release?: string | null;
         };
         /** Assertion */
         Assertion: {
@@ -1991,6 +2182,11 @@ export interface components {
              */
             state?: "ok" | "stale" | "unknown";
             newest?: components["schemas"]["ReleaseInfo"] | null;
+            /**
+             * Releases
+             * @default []
+             */
+            releases?: string[];
             /** Read At */
             read_at?: number | null;
             /**
@@ -2027,6 +2223,11 @@ export interface components {
             /** At */
             at?: number | null;
             dismissed?: components["schemas"]["Dismissed"] | null;
+        };
+        /** CleanIpKey */
+        CleanIpKey: {
+            /** Key */
+            key: string;
         };
         /** ClientSettings */
         ClientSettings: {
@@ -2238,6 +2439,11 @@ export interface components {
             success: components["schemas"]["HistoryPoint"][];
             /** Latency */
             latency: components["schemas"]["HistoryPoint"][];
+            /**
+             * Traffic
+             * @default []
+             */
+            traffic?: components["schemas"]["HistoryPoint"][];
             now: components["schemas"]["FleetPeriod"];
             before: components["schemas"]["FleetPeriod"];
         };
@@ -2254,6 +2460,8 @@ export interface components {
             success?: number | null;
             /** Latency Ms */
             latency_ms?: number | null;
+            /** Bytes */
+            bytes?: number | null;
         };
         /** GroupEdit */
         GroupEdit: {
@@ -2399,6 +2607,111 @@ export interface components {
             } | null;
         };
         /**
+         * IpCheck
+         * @description What CleanIP said of an address when it was read (at), in its own
+         *     words; each as the plan returns it, None where it doesn't.
+         */
+        IpCheck: {
+            /** Ip */
+            ip: string;
+            /** At */
+            at: number;
+            /** Score */
+            score?: number | null;
+            /** Grade */
+            grade?: string | null;
+            /** Usage */
+            usage?: string | null;
+            /** Usage Label */
+            usage_label?: string | null;
+            /** Origin */
+            origin?: string | null;
+            /** Origin Label */
+            origin_label?: string | null;
+            /** Country Code */
+            country_code?: string | null;
+            /** Asn */
+            asn?: number | null;
+            /** As Name */
+            as_name?: string | null;
+            /** As Type Label */
+            as_type_label?: string | null;
+            /** Proxy */
+            proxy?: boolean | null;
+            /** Vpn */
+            vpn?: boolean | null;
+            /** Tor */
+            tor?: boolean | null;
+        };
+        /**
+         * IpapiCheck
+         * @description What ipapi.is said of an address when it was read (at), each as it
+         *     says it, None where it doesn't.
+         */
+        IpapiCheck: {
+            /** Ip */
+            ip: string;
+            /** At */
+            at: number;
+            /** Hostname */
+            hostname?: string | null;
+            /** Datacenter */
+            datacenter?: boolean | null;
+            /** Datacenter Name */
+            datacenter_name?: string | null;
+            /** Vpn */
+            vpn?: boolean | null;
+            /** Vpn Service */
+            vpn_service?: string | null;
+            /** Proxy */
+            proxy?: boolean | null;
+            /** Tor */
+            tor?: boolean | null;
+            /** Abuser */
+            abuser?: boolean | null;
+            /** Mobile */
+            mobile?: boolean | null;
+            /** Crawler */
+            crawler?: boolean | null;
+            /** Company */
+            company?: string | null;
+            /** Company Type */
+            company_type?: string | null;
+            /** Abuser Score */
+            abuser_score?: number | null;
+            /** Abuser Level */
+            abuser_level?: string | null;
+            /** Country Code */
+            country_code?: string | null;
+        };
+        /** IpapiKey */
+        IpapiKey: {
+            /** Key */
+            key: string;
+        };
+        /**
+         * IpsView
+         * @description The key set or not (never shown), how the last round went, and how
+         *     many new addresses the quota has left, as its last answer said.
+         */
+        IpsView: {
+            /** Key */
+            key: boolean;
+            /** State */
+            state: string;
+            /** Why */
+            why?: string | null;
+            /** Read At */
+            read_at?: number | null;
+            /** Remaining */
+            remaining?: number | null;
+            /**
+             * Checked
+             * @default 0
+             */
+            checked?: number;
+        };
+        /**
          * KitRequest
          * @description To the recipient given, to a new identity's (generate), or, with
          *     neither, to the one set up before.
@@ -2525,6 +2838,23 @@ export interface components {
             /** Pending */
             pending?: string | null;
         };
+        /**
+         * Lookup
+         * @description A name as the manager's resolver answers it, for a machine being
+         *     installed: its A and AAAA records, or why none; and, where the manager
+         *     holds a registration for its parent, that parent and how its
+         *     _acme-challenge CNAME stands (app.acme.challenge).
+         */
+        Lookup: {
+            /** Addresses */
+            addresses: string[];
+            /** Why */
+            why?: string | null;
+            /** Parent */
+            parent?: string | null;
+            /** Cname */
+            cname?: string | null;
+        };
         /** MachineChanges */
         MachineChanges: {
             /** Name */
@@ -2549,7 +2879,7 @@ export interface components {
         /** MachineEdit */
         MachineEdit: {
             /** Settings */
-            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"]) | null;
+            settings?: (components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"]) | null;
             /** Credentials */
             credentials?: string | null;
             /** Slow */
@@ -2576,7 +2906,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -2596,6 +2926,8 @@ export interface components {
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
             update?: components["schemas"]["UpdateTicket"] | null;
+            /** Updating */
+            updating?: string | null;
             /** Morzer */
             morzer?: string | null;
             /** Newer */
@@ -2697,6 +3029,12 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            site?: components["schemas"]["SiteView"] | null;
+            /** Product */
+            product?: string | null;
+            /** Host */
+            host?: string | null;
+            acme_dns?: components["schemas"]["AcmeDnsView"] | null;
         };
         /** Mirror */
         Mirror: {
@@ -2760,6 +3098,15 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** Utility Release */
+            utility_release?: string | null;
+            /** App Release */
+            app_release?: string | null;
+            /**
+             * Through
+             * @default []
+             */
+            through?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -2809,6 +3156,15 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** Utility Release */
+            utility_release?: string | null;
+            /** App Release */
+            app_release?: string | null;
+            /**
+             * Through
+             * @default []
+             */
+            through?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -2919,7 +3275,7 @@ export interface components {
             /** Name */
             name: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Credentials */
             credentials?: string | null;
         };
@@ -2973,6 +3329,26 @@ export interface components {
             ok: boolean;
             /** Said */
             said: string;
+        };
+        /**
+         * ParentView
+         * @description A parent the wildcard of servers and relays under cert_issuer=acme-dns
+         *     covers: those machines, the name its registration answers at, which its
+         *     _acme-challenge CNAME must point to, how the last round found that
+         *     CNAME, and since when its machines get the registration. Never its
+         *     credential.
+         */
+        ParentView: {
+            /** Parent */
+            parent: string;
+            /** Machines */
+            machines: string[];
+            /** Fulldomain */
+            fulldomain?: string | null;
+            /** Cname */
+            cname?: string | null;
+            /** Verified At */
+            verified_at?: number | null;
         };
         /** Part */
         Part: {
@@ -3173,6 +3549,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** RegistrationSet */
+        RegistrationSet: {
+            /** Account */
+            account: string;
+        };
         /** RelayNode */
         RelayNode: {
             /** Name */
@@ -3342,7 +3723,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Settings */
-            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"];
+            settings: components["schemas"]["ServerSettings"] | components["schemas"]["RelaySettings"] | components["schemas"]["CanarySettings"] | components["schemas"]["ClientSettings"] | components["schemas"]["UtilitySettings"] | components["schemas"]["AppSettings"];
             /** Own Credentials */
             own_credentials: boolean;
             /** Groups */
@@ -3362,6 +3743,8 @@ export interface components {
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
             update?: components["schemas"]["UpdateTicket"] | null;
+            /** Updating */
+            updating?: string | null;
             /** Morzer */
             morzer?: string | null;
             /** Newer */
@@ -3463,6 +3846,12 @@ export interface components {
              * @default []
              */
             warnings?: string[];
+            site?: components["schemas"]["SiteView"] | null;
+            /** Product */
+            product?: string | null;
+            /** Host */
+            host?: string | null;
+            acme_dns?: components["schemas"]["AcmeDnsView"] | null;
             undo: components["schemas"]["MachineRename"];
         };
         /** ResolverSet */
@@ -3585,7 +3974,11 @@ export interface components {
             burnt: boolean;
             /** Exit */
             exit?: string | null;
+            /** Exit Ip */
+            exit_ip?: string | null;
             exit_score?: components["schemas"]["ExitScore"] | null;
+            exit_check?: components["schemas"]["IpCheck"] | null;
+            exit_ipapi?: components["schemas"]["IpapiCheck"] | null;
             /**
              * Upstreams
              * @default {}
@@ -3593,6 +3986,8 @@ export interface components {
             upstreams?: {
                 [key: string]: components["schemas"]["Upstream"];
             };
+            /** Upstream Mode */
+            upstream_mode?: string | null;
         };
         /** ServerSettings */
         ServerSettings: {
@@ -3652,6 +4047,23 @@ export interface components {
              */
             changes?: string[];
         };
+        /**
+         * SiteView
+         * @description What a server's or relay's site serves past its own files, as its facts
+         *     say (0.31 and later): the bundled page, a dotdash-utils cover app, or an
+         *     app of the operator's own.
+         */
+        SiteView: {
+            /** Cover */
+            cover: string;
+            /**
+             * Serves
+             * @enum {string}
+             */
+            serves: "pages" | "app" | "own";
+            /** App */
+            app?: string | null;
+        };
         /** Snapshot */
         Snapshot: {
             /**
@@ -3710,25 +4122,37 @@ export interface components {
          *     holds: its kind, unless the draft has it, what a canary watches, and a
          *     server's group where its own name is none. install: a machine in the
          *     draft, installed, or joined where it is installed already: a server's
-         *     domain and upstreams, a relay's domain. release: a joined machine stops
-         *     following the manager. update: a joined machine installs version, the
-         *     release its channel staged, for one its update timer doesn't install by
-         *     itself.
+         *     domain and upstreams, a relay's domain, acme-dns's zone (domain),
+         *     address and nameserver. release: a joined machine stops
+         *     following the manager, a server or relay with its cover apps. update: a
+         *     joined machine installs version, the release its channel staged, for
+         *     one its update timer doesn't install by itself. product, with
+         *     takeover or install: the cover app of that product on the joined server
+         *     or relay named, which joins as a machine of its own (roster.App);
+         *     installed, its host's site serves it (core.cover). uninstall: a joined
+         *     cover app, off its host with its data, its host's site back on the
+         *     bundled page where it served it.
          */
         TicketRequest: {
             /**
              * Action
              * @enum {string}
              */
-            action: "takeover" | "install" | "release" | "update";
+            action: "takeover" | "install" | "release" | "update" | "uninstall";
+            /** Product */
+            product?: ("vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify") | null;
             /** Kind */
-            kind?: ("server" | "relay" | "canary") | null;
+            kind?: ("server" | "relay" | "canary" | "utility") | null;
             /** Group */
             group?: string | null;
             /** Watches */
             watches?: string | null;
             /** Domain */
             domain?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Nameserver */
+            nameserver?: string | null;
             /** Upstreams */
             upstreams?: string | null;
             /** Credentials */
@@ -3754,6 +4178,8 @@ export interface components {
             url: string;
             /** Ref */
             ref: string;
+            /** Machine */
+            machine: string;
             /** Expires At */
             expires_at: number;
             /** Warnings */
@@ -3870,6 +4296,16 @@ export interface components {
             alive: boolean;
             /** Delay Ms */
             delay_ms?: number | null;
+        };
+        /** UtilitySettings */
+        UtilitySettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "utility";
+            /** Release */
+            release?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -5886,6 +6322,112 @@ export interface operations {
             };
         };
     };
+    get_cleanip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+        };
+    };
+    set_cleanip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanIpKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ipapi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+        };
+    };
+    set_ipapi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpapiKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_alerts: {
         parameters: {
             query?: never;
@@ -5997,6 +6539,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HintView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_hint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintView"];
+                };
+            };
+        };
+    };
+    lookup: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lookup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
+                };
+            };
+        };
+    };
+    register_parent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_parent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcmeDnsParents"];
                 };
             };
             /** @description Validation Error */

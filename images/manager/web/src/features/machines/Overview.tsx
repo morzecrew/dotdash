@@ -1,8 +1,10 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {ChevronRight, Cloud, Globe, Info, Check} from 'lucide-react'
+import {AppWindow, ArrowLeftRight, Check, ChevronRight, Cloud, Download, Globe, Info, Plus, Trash2} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
+import {notifyError} from '@/features/auth/StepUp'
+import {ExitCard} from '@/features/cleanip/Exit'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
@@ -11,6 +13,7 @@ import {useSlow, type SlowOf} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
 import {Card, CardHeader, Row, RowList, RowLink} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
+import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {EmptyState} from '@/shared/ui/EmptyState'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
 import {LatencyCell} from '@/shared/ui/LatencyCell'
@@ -18,12 +21,15 @@ import {KIND_ICON, MachineTag} from '@/shared/ui/MachineTag'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {Tip} from '@/shared/ui/Tip'
 
-import type {Machine, Reading} from './api'
-import {agoText, waitsFor} from './health'
+import {AcmeParents} from './AcmeParents'
+import {AddCover} from './AddCover'
+import {appsOf, kindLabel, type Machine, type Reading, type TicketRequest} from './api'
+import {agoText, healthOf, waitsFor} from './health'
 import {byPath} from './history'
 import {LatencyDialog} from './Latency'
 import type {At} from './latency'
 import {and} from './MachinePage'
+import {TicketDialog, useTickets} from './Tickets'
 
 const t = en.machines
 const o = t.overview
@@ -272,8 +278,6 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
         const link = r.relay?.links.find((l) => l.group === s.group)
         return link ? [{name: r.name, link}] : []
     })
-    const score = s.exit_score
-    const listed = (['proxy', 'vpn', 'hosting'] as const).filter((k) => score?.[k]).map((k) => o.flags[k])
     return (
         <div className='mp-cols'>
             <div className='mp-stack'>
@@ -376,40 +380,197 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     host={s.domain}
                     tags={(s.serves ?? []).map((label) => ({label}))}
                 />
+                <CoverCard
+                    machine={m}
+                    all={all}
+                />
                 <CdnsCard refs={s.cdns ?? []} />
-                {(s.exit || score) && (
-                    <Card
-                        title={o.exit}
-                        meta={o.exitMeta}
-                    >
-                        <div className='k-card__body'>
-                            <KeyValueList
-                                items={[
-                                    !!s.exit && {
-                                        label: o.address,
-                                        value: <span className='k-mono k-muted'>{s.exit}</span>,
-                                    },
-                                    score?.risk != null && {
-                                        label: o.risk,
-                                        value: (
-                                            <span className={score.risk > 50 ? 'k-status--warn' : undefined}>
-                                                <span className='k-t-figure'>{score.risk}</span>{' '}
-                                                <span className='k-muted'>{o.riskOf(score.risk)}</span>
-                                            </span>
-                                        ),
-                                    },
-                                    listed.length > 0 && {
-                                        label: o.listed,
-                                        value: <span className='k-status--warn'>{o.listedAs(listed.join(', '))}</span>,
-                                    },
-                                    !!score?.type && {label: o.network, value: score.type},
-                                ]}
-                            />
-                        </div>
-                    </Card>
-                )}
+                <ExitCard server={s} />
             </div>
         </div>
+    )
+}
+
+/**
+ * What a server's or relay's site serves past its own files, as its facts say: a cover app of dotdash-utils', the
+ * operator's own, or the bundled page, which every dotdash site without a cover app shares; and the cover apps the
+ * manager follows on it, each opening its own page. One installed by hand is offered to take over.
+ */
+type Product = NonNullable<TicketRequest['product']>
+
+function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
+    const c = o.cover
+    const s = m.site
+    const apps = appsOf(all, m.name)
+    const {make, issued, close} = useTickets()
+    const [adding, setAdding] = useState(false)
+    const [dropping, setDropping] = useState<Machine | null>(null)
+    if (!s && apps.length === 0) return null
+    const serving = s?.serves === 'app' ? apps.find((a) => a.product === s.app) : undefined
+    // The product's alias, which the service named only where it is one of dotdash-utils' (views.site).
+    const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
+    // Only in place of the bundled page: an app of the operator's own is never replaced from here.
+    const addable = m.joined && s?.serves === 'pages' && apps.length === 0
+    // A swap's old app, once the site serves the new one; else the one it serves, alone.
+    const left = apps.find((a) => a !== serving && a.joined)
+    const swappable = m.joined && serving?.joined && apps.length === 1 ? serving : undefined
+    const ticket = (action: 'takeover' | 'install', product: Product) =>
+        make.mutate(
+            {name: m.name, body: {action, product}, label: en.machine.appOn(product, m.name)},
+            {onError: notifyError, onSuccess: () => setAdding(false)},
+        )
+    const uninstall = (app: Machine) =>
+        make.mutate(
+            {name: app.name, body: {action: 'uninstall'}, label: en.machine.appOn(kindLabel(app), m.name)},
+            {onError: notifyError, onSuccess: () => setDropping(null)},
+        )
+    const uninstallButton = (app: Machine, ghost?: boolean) => (
+        <Button
+            size='sm'
+            variant={ghost ? 'ghost' : undefined}
+            onClick={() => setDropping(app)}
+        >
+            <Trash2 className='k-icon' />
+            {c.uninstall(kindLabel(app))}…
+        </Button>
+    )
+    return (
+        <Card
+            title={c.title}
+            meta={c.meta}
+            actions={
+                free ? (
+                    <Button
+                        size='sm'
+                        loading={make.isPending}
+                        onClick={() => ticket('takeover', free)}
+                    >
+                        <Download className='k-icon' />
+                        {c.takeOver(free)}…
+                    </Button>
+                ) : left ? (
+                    uninstallButton(left)
+                ) : addable ? (
+                    <Button
+                        size='sm'
+                        onClick={() => setAdding(true)}
+                    >
+                        <Plus className='k-icon' />
+                        {c.add}…
+                    </Button>
+                ) : (
+                    swappable && (
+                        <>
+                            {uninstallButton(swappable, true)}
+                            <Button
+                                size='sm'
+                                onClick={() => setAdding(true)}
+                            >
+                                <ArrowLeftRight className='k-icon' />
+                                {c.swap(kindLabel(swappable))}…
+                            </Button>
+                        </>
+                    )
+                )
+            }
+        >
+            <RowList>
+                {serving && s ? (
+                    <AppRow
+                        app={serving}
+                        meta={<span className='k-mono'>{s.cover}</span>}
+                    />
+                ) : (
+                    s && (
+                        <Row
+                            icon={AppWindow}
+                            title={s.serves === 'app' ? s.app : s.serves === 'own' ? c.own : c.pages}
+                            meta={s.serves === 'pages' ? c.pagesLine : <span className='k-mono'>{s.cover}</span>}
+                            end={
+                                s.serves === 'pages' ? (
+                                    <StatusText
+                                        tone='warn'
+                                        icon
+                                    >
+                                        {c.noApp}
+                                    </StatusText>
+                                ) : s.serves === 'app' ? (
+                                    <Tip content={c.notFollowedTip}>
+                                        <span className='k-muted'>{c.notFollowed}</span>
+                                    </Tip>
+                                ) : undefined
+                            }
+                        />
+                    )
+                )}
+                {apps
+                    .filter((a) => a !== serving)
+                    .map((a) => (
+                        <AppRow
+                            key={a.name}
+                            app={a}
+                            meta={c.notServed}
+                        />
+                    ))}
+            </RowList>
+            {adding && (
+                <AddCover
+                    host={m.name}
+                    swap={swappable && kindLabel(swappable)}
+                    all={all}
+                    open
+                    onOpenChange={setAdding}
+                    onInstall={(product) => ticket('install', product)}
+                    pending={make.isPending}
+                />
+            )}
+            <ConfirmDialog
+                open={!!dropping}
+                onOpenChange={(o) => !o && setDropping(null)}
+                title={dropping ? c.uninstallTitle(kindLabel(dropping), m.name) : ''}
+                description={dropping ? c.uninstallLine(kindLabel(dropping), m.name, dropping === serving) : ''}
+                confirm={en.machine.makeTicket}
+                icon={Trash2}
+                danger
+                onConfirm={() => dropping && uninstall(dropping)}
+            />
+            <TicketDialog
+                issued={issued}
+                onClose={close}
+            />
+        </Card>
+    )
+}
+
+/** A cover app the manager follows, by its product: its release, then meta; its health at the end, plain when up. */
+function AppRow({app, meta}: {app: Machine; meta: ReactNode}) {
+    const h = healthOf(app)
+    return (
+        <RowLink
+            to='/machines/$name'
+            params={{name: app.name}}
+            icon={AppWindow}
+            title={kindLabel(app)}
+            meta={
+                <>
+                    {app.release && <>{app.release} · </>}
+                    {meta}
+                </>
+            }
+            end={
+                h.tone === 'ok' ? (
+                    h.word
+                ) : (
+                    <StatusText
+                        tone={h.tone}
+                        icon={h.tone !== 'unknown'}
+                        dot={h.tone === 'unknown'}
+                    >
+                        {h.word}
+                    </StatusText>
+                )
+            }
+        />
     )
 }
 
@@ -518,6 +679,10 @@ export function RelayOverview({machine: m, all, onPaths}: {machine: Machine; all
                         ]}
                     />
                 </Address>
+                <CoverCard
+                    machine={m}
+                    all={all}
+                />
                 <CdnsCard refs={r.cdns ?? []} />
                 {role.some(Boolean) && (
                     <Card title={o.role}>
@@ -681,6 +846,69 @@ export function CanaryOverview({machine: m, all}: {machine: Machine; all: Machin
                     </div>
                 </Card>
             </div>
+        </div>
+    )
+}
+
+/**
+ * acme-dns's: its API and zone as the manager found them at its last round, then what its facts say of it: the zone,
+ * the nameserver its NS record names, the address it answers on, its API and whether it holds the manager's token.
+ */
+export function UtilityOverview({machine: m}: {machine: Machine}) {
+    const a = m.acme_dns
+    if (!a) return <p className='k-quiet'>{o.acmeWaiting}</p>
+    const state = (said?: string | null) =>
+        !said ? (
+            <span className='k-muted'>{t.none}</span>
+        ) : said === 'ok' ? (
+            <StatusText dot>{o.answers}</StatusText>
+        ) : said === 'skipped' ? (
+            <span className='k-muted'>{o.skipped}</span>
+        ) : (
+            <StatusText
+                tone='bad'
+                icon
+            >
+                {said}
+            </StatusText>
+        )
+    return (
+        <div className='mp-stack'>
+            <div className='mp-cols mp-cols--even'>
+                <Card
+                    title={o.acmeDns}
+                    meta={<Tip content={o.answersTip}>{o.acmeMeta(a.probed_at ? agoText(a.probed_at) : null)}</Tip>}
+                >
+                    <RowList>
+                        <Row
+                            icon={Globe}
+                            title={o.apiAnswers}
+                            meta={a.api}
+                            end={state(a.api_state)}
+                        />
+                        <Row
+                            icon={Globe}
+                            title={o.zoneAnswers}
+                            meta={a.address}
+                            end={state(a.zone_state)}
+                        />
+                    </RowList>
+                </Card>
+                <Card
+                    title={o.zone}
+                    meta={a.zone}
+                >
+                    <div className='k-card__body'>
+                        <KeyValueList
+                            items={[
+                                {label: o.nameserver, value: <Code value={a.nameserver} />},
+                                {label: o.token, value: a.token ? o.tokenHeld : o.tokenWaits},
+                            ]}
+                        />
+                    </div>
+                </Card>
+            </div>
+            <AcmeParents />
         </div>
     )
 }
@@ -1017,7 +1245,6 @@ function MatrixRow({
     const Icon = KIND_ICON[of?.kind ?? ''] ?? Globe
     const notes = [
         r.blocked_by && o.stoppedBy(t.blockedBy[r.blocked_by] ?? r.blocked_by),
-        r.reality_split != null && o.splitHelped(r.reality_split),
         address && r.address && r.address !== address && x.otherAddress(r.address),
     ].filter((n): n is string => !!n)
     const label = own ? (
@@ -1047,7 +1274,12 @@ function MatrixRow({
             <span className='k-muted'>{canaryFacts(solo).join(' · ')}</span>
         </span>
     ) : flat ? (
-        `${canary} · ${group}`
+        // A server is in one group: its page names the canary alone.
+        m.kind === 'server' ? (
+            canary
+        ) : (
+            `${canary} · ${group}`
+        )
     ) : (
         group
     )

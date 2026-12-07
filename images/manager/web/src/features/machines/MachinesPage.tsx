@@ -17,7 +17,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint, Tip} from '@/shared/ui/Tip'
 
-import {machinesQuery, type Machine} from './api'
+import {kindLabel, machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
@@ -27,7 +27,7 @@ import {TakeOverDialog, UpdateDialog} from './Tickets'
 const t = en.machines
 const c = t.columns
 
-const KINDS = ['all', 'server', 'relay', 'canary'] as const
+const KINDS = ['all', 'server', 'relay', 'canary', 'utility'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
@@ -60,7 +60,7 @@ type Column = {
     tip?: ReactNode
 }
 
-const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3}
+const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, client: 3, utility: 4}
 const HEALTH_RANK = {bad: 0, warn: 1, info: 2, unknown: 3, ok: 4}
 const muted = <span className='k-muted'>{t.none}</span>
 
@@ -92,7 +92,7 @@ const KIND: Column = {
     label: c.kind,
     left: true,
     sort: ({machine: m}) => KIND_ORDER[m.kind] ?? 9,
-    cell: ({machine: m}) => <span className='k-dim'>{en.forms.kinds[m.kind] ?? m.kind}</span>,
+    cell: ({machine: m}) => <span className='k-dim'>{kindLabel(m)}</span>,
 }
 
 const GROUPS: Column = {
@@ -101,6 +101,35 @@ const GROUPS: Column = {
     left: true,
     sort: ({machine: m}) => m.groups.join(),
     cell: ({machine: m}) => (m.groups.length ? <span className='k-dim'>{m.groups.join(', ')}</span> : muted),
+}
+
+/** What a server's or relay's site serves: a cover app by name, your own (its URL in a tooltip), or the bundled page. */
+const COVER: Column = {
+    id: 'cover',
+    label: c.cover,
+    left: true,
+    sort: ({machine: m}) => (m.site ? (m.site.serves === 'pages' ? '0' : (m.site.app ?? '~')) : '~~'),
+    cell: ({machine: m}) => {
+        const s = m.site
+        if (!s) return muted
+        if (s.serves === 'app') return s.app
+        if (s.serves === 'own')
+            return (
+                <Tip content={s.cover}>
+                    <span className='k-dim'>{c.ownApp}</span>
+                </Tip>
+            )
+        return (
+            <Tip content={c.bundledPageTip}>
+                <StatusText
+                    tone='warn'
+                    icon
+                >
+                    {c.bundledPage}
+                </StatusText>
+            </Tip>
+        )
+    },
 }
 
 const HEALTH: Column = {
@@ -199,6 +228,8 @@ const BY_KIND: Record<Kind, Column[]> = {
             cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
         },
     ],
+    // Each utility's own kind, as more than one bundle takes it: Acme DNS.
+    utility: [KIND],
 }
 
 type Sort = {id: string; desc: boolean} | null
@@ -220,7 +251,8 @@ export function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
 }
 
 export function MachinesPage() {
-    const machines = useSuspenseQuery(machinesQuery).data
+    // A cover app is its host's: its Cover column and card show it (appsOf).
+    const machines = useSuspenseQuery(machinesQuery).data.filter((m) => m.kind !== 'app')
     const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
     const rows = machines.map((m) => ({machine: m, offer: updateOffer(m, channels?.[m.kind])}))
@@ -297,7 +329,18 @@ function MachinesList({rows}: {rows: Row[]}) {
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
     const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
-    const columns = [NAME, ...BY_KIND[kind], HEALTH, through(kind), release(setUpdating), SEEN]
+    // Servers and relays serve a site, so their cover shows; canaries and utilities serve none. Utilities carry no
+    // paths, so nothing reads them through.
+    const sites = kind === 'all' || kind === 'server' || kind === 'relay'
+    const columns = [
+        NAME,
+        ...BY_KIND[kind],
+        HEALTH,
+        ...(sites ? [COVER] : []),
+        ...(kind === 'utility' ? [] : [through(kind)]),
+        release(setUpdating),
+        SEEN,
+    ]
     const q = search.q?.toLowerCase()
     const inState = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
     const shown = sorted(
@@ -447,6 +490,19 @@ const release = (onUpdate: (r: Row) => void): Column => ({
                 <span className='k-status k-status--info'>
                     <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
                     {t.updating(u.version)}
+                </span>
+            )
+        if (m.updating)
+            return (
+                <span className='mp-release'>
+                    {m.release}
+                    <Tag
+                        tone='info'
+                        title={t.updating(m.updating)}
+                    >
+                        <LoaderCircle className='k-icon k-icon--sm k-icon--spin' />
+                        {m.updating}
+                    </Tag>
                 </span>
             )
         if (!m.release) return muted

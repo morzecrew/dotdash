@@ -9,6 +9,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Overview has a third trend, **Traffic**: what devices moved through the servers over 24 hours or 7 days, as bars by the hour, against the span before. Servers count it with their `device-traffic` profile; a relay's devices count once, at the server they go on to.
+
+### Changed
+
+- **Add machine** picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.
+
+- In Topology, a server's line into its exit carries its delay alone, and none where the server's own figure says it already, so the label fits beside the inspector.
+
+- An exit's flag comes from where CleanIP or ipapi.is place its address, the server's own only without them. Its panels in Topology space their lines apart, and ipapi.is's network type reads as ISP rather than Isp.
+
+## [0.31.0] - 2026-12-07
+
+### Added
+
+- Each kind's line in Settings, **Updates**, acme-dns and cover apps included, takes **Through the manager**: the manager names each new release itself. With auto-apply on it goes out at the kind's hour, in waves; otherwise it waits in the draft, and a newer one replaces it.
+
+- A site's **Cover** card swaps its cover app for another, installed beside it first, or uninstalls one with its data. **Checks** warns about a site that serves the bundled page, and about one app serving most of three sites or more.
+
+- The manager installs a cover app on a server or relay that serves the bundled page: **Add a cover app** on its **Cover** card picks one, the app fewest sites serve first. Its command installs the app with names and passwords of its own, then points the site at it once it runs.
+
+- The manager follows a dotdash-utils cover app installed by hand: **Take over** on its host's **Cover** card. The app shows there with its health and release, opens a page of its own, and updates after the canaries under **Cover apps** in Settings, **Updates**. It alerts when down, and goes with its host.
+
+- Machines has a **Cover** column for servers and relays, and a machine's page a **Cover** card: a dotdash-utils cover app by name, your own app, or the bundled page, in amber. Servers and relays report their `cover` in their facts for it.
+
+- With a CleanIP API key under Settings, **Advanced**, the manager looks up each server's exit on CleanIP and shows its purity score, what it looks like, its origin, and whether it's a proxy, a VPN or Tor, on the server's page and in Topology. It asks every 6 hours and at most 20 new addresses a day.
+
+- With an ipapi.is API key under Settings, **Advanced**, the manager gets a second opinion on each exit: VPN and which, proxy, Tor, abuser, owner and hostname. A server's **Exit** card shows each source's word side by side, and amber when the owner's network is seen in abuse.
+
+- With **Upstreams** shown, Topology draws each exit as a node, one per address however many servers leave there, with each server's line into it, its tag and delay. Its panel lists what sites see and the lines into it; a server's other lines stay dashed beside it.
+
+- The manager keeps each acme-dns parent's registration, made through acme-dns, pasted or read on Take over, and sends it as `acme_dns` to the servers and relays under it once the parent's CNAME points at it. Servers and relays publish their `cert_issuer` for it.
+
+- The manager follows acme-dns (dotdash-utils 0.4.0 and later) as a machine: take it over or add it on Machines with the kind **Acme DNS**, listed under Utilities. It gets its updates, release and register token from the manager, which asks its API and zone each round, so one that stops answering alerts at once.
+
+### Changed
+
+- Topology draws a canary's line only where it finds a path blocked, or once you select the canary or a machine it watches, so the graph stays readable with canaries shown. A canary reading a CDN has its line to the CDN.
+
+- Topology's inspector lists the canaries watching a server or relay as rows, each with its newest reading of it, by group on a relay. A CDN gives its share through once, in its tile.
+
+- A server's paths on its page name each canary alone, since the server is in one group. A path's tip no longer says whether the hello split went through.
+
+### Fixed
+
+- A machine sent a release reads **Updating**, in blue, from Publish until its row runs it with every service up, rather than **Document waiting** under what needs you. Its Release tile and its row on Machines say which release it goes to. Past **Updating for at most** and one fetch, what holds it shows as before.
+
+- **Update now** offers the newest patch of each recent minor, as the registry lists them, so 0.29.1 rather than 0.29.0.
+
+- **Update now** on a kind whose machines each had a release of their own left nothing to update, and **Continue** stayed off. A kind's update now moves them to the kind's release. Only one that holds stays.
+
+- The Overview's list of what needs you gives each machine's health, such as **Document waiting** and when it was sent, rather than its row's count of services. A Health tile waiting for a document says when it was sent, not its serial.
+
+- A machine's Release card leaves out **By itself** while a release is named for it: its update timer installs nothing then.
+
+## [0.30.0] - 2026-12-06
+
+### Added
+
 - The manager sends a named release for more than one machine in waves: one server of each group at a time, then half the relays, then canaries and clients. A failed update, a refused document or a slow wave pauses it, and the Overview and Apply offer **Go on now** and **Stop**.
 
 - The manager's Settings, Advanced, take **Updating for at most**: how long a machine's update, sync or restart reads Updating, not Down, 30 minutes by default, 10 to 60.

@@ -14,6 +14,10 @@ were read. Below it:
 - **Path success** and **Median latency** cover every canary's readings over
   24 hours or 7 days. Latency turns amber while any path is over its
   [slow line](#the-slow-line).
+- **Traffic** adds up what devices moved through the servers over the same
+  span, as bars by the hour, against the span before. Servers count it with
+  their `device-traffic` profile; a relay's devices count at the server they
+  go on to.
 - **Machines healthy**, **Relays live**, **Devices**, **Newest snapshot** and
   **Nearest certificate** each open their page.
 - **Groups** shows each group as a chain: relays and their legs, the server,
@@ -28,6 +32,10 @@ isn't under **What needs you**, and relays' legs to it read **waits for** it.
 Its next row settles it. One still running after 30 minutes reads down: set
 how long under Settings, **Advanced**, **Updating for at most** (10 to 60
 minutes).
+
+A machine sent a release also reads **Updating**, from Publish until its row
+runs that release, rather than **Document waiting**. Past **Updating for at
+most** and one fetch, what holds it shows instead.
 
 ## Activity
 
@@ -128,7 +136,8 @@ backup line shows before the first one fails.
 
 ## Certificates
 
-The manager warns when a site's certificate has under 14 days left. That
+The manager warns when a site's certificate, or acme-dns's own, has under 14
+days left. That
 means renewal is failing. Once it expires, XHTTP on the site, Hysteria2 and
 CDN links stop, and canaries take those paths off. REALITY keeps working.
 
@@ -142,6 +151,7 @@ with one message listing what changed:
   mid-update;
 - documents refused, and once none are;
 - canaries offline or reaching none of their targets, and back;
+- acme-dns's API or zone not answering the manager, and back;
 - certificates under 14 days, expired or renewed.
 
 Each change is sent once. An item waits 30 minutes before its next alert.

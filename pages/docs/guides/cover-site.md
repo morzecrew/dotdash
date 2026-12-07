@@ -100,6 +100,82 @@ HTTPS inside the link.
 sudo morzer --product dotdash-relay config set tunnel_host=peer.example.net
 ```
 
+## In the manager
+
+Servers and relays report their `cover` in their facts. The manager's
+Machines page has a **Cover** column for them, and a machine's page has a
+**Cover** card:
+
+- a cover app from dotdash-utils, by its name;
+- **Your own app** for any other address;
+- **Bundled page**, in amber: the same page as every dotdash site with no
+  app.
+
+### Install a cover app
+
+A server or relay whose site serves the bundled page offers **Add a cover
+app** on its **Cover** card:
+
+1. Pick the app. Each one lists what visitors see and how many of your sites
+   serve it already. The one fewest sites serve is picked first, so the
+   sites vary.
+2. Select **Install**, and run the command it gives on the machine. It
+   installs the app with names and passwords of its own: a status page's
+   title, an account's email, a registry's image. Nobody needs the
+   passwords, and the manager keeps none of them.
+3. Once the app runs, the same command points the site's `cover` at it. If
+   the app doesn't answer, dotdash refuses the change, and the site keeps
+   serving the bundled page.
+4. Publish. The app's first document names its release alone.
+
+The host has to be joined, and its facts have to name the domain its site
+serves. The card offers nothing in place of an app of your own.
+
+### Swap or uninstall a cover app
+
+A site that serves a followed app alone offers **Swap** and **Uninstall** on
+its **Cover** card:
+
+- **Swap** installs another app beside the first, as **Add a cover app**
+  does, and the site serves the new one once it runs. It never serves the
+  bundled page in between. Then **Uninstall** the old one, which the card
+  now offers.
+- **Uninstall** gives a command that takes the app off the machine with its
+  data there; its backups on the bucket stay. If the site served it, the
+  command first sets the site back to the bundled page. The app then leaves
+  the draft, and Publish stops its document.
+
+**Checks** warns about a site that serves the bundled page, the same on every
+site without an app. With three sites or more, it warns too when one app
+serves most of them.
+
+### Follow a cover app
+
+A dotdash-utils cover app you installed by hand can follow the manager, as its
+host does:
+
+1. Open the server's or relay's page. Its **Cover** card names the app as
+   **not followed**.
+2. Select **Take over** and the app's name, and run the command it gives on the
+   machine.
+3. Publish. The app's first document names its release alone: nothing else
+   changes on it.
+
+The app then sits on its host's **Cover** card with its health and release.
+Select it to open its page, with its document, its release and its actions.
+It stays out of the Machines list.
+
+- **Updates:** the app takes dotdash-utils' releases on its own channel, at
+  06:30 UTC, after the canaries. **Cover apps** under Settings, **Updates**,
+  sets nightly or stay for all of them, and **Edit** on its page sets its own.
+  A release that needs you waits, staged, for **Update to** on its page.
+- **Its folder and credential:** it uses its host's, under the host's folder
+  on the bucket.
+- **Alerts:** a down app alerts as `cover app vaultwarden on r1: services
+  down: its site answers visitors with 502`.
+- **Released or removed with its host:** releasing the host releases its
+  apps in the same command. Removing the host removes them from the draft.
+
 ## Troubleshooting
 
 - Visitors get a 502 and `doctor` fails the cover-site check: the app doesn't

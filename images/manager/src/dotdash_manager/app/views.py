@@ -7,8 +7,10 @@ facts carry only whether each of its lines answers, by its tag."""
 
 import json
 import re
+import time
 from collections.abc import Callable
 from typing import Annotated, Any, Literal, TypedDict, Union
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -19,10 +21,26 @@ from ..core import status
 from ..core.cdns import doors, fronts
 from ..core.health import BURN_AFTER, alive, burnt_for, readings
 from ..core.latency import Breakdown, split
-from ..core.roster import Canary, Client, Machine, Network, Relay, Release, Server
+from ..core.roster import (
+    COVER_APPS,
+    IMAGES,
+    App,
+    Canary,
+    Client,
+    Machine,
+    Network,
+    Relay,
+    Release,
+    Server,
+    Utility,
+    line,
+)
 from ..core.status import epoch
+from . import acme, rollout
 from .aggregate import Aggregate
-from .releases import Channel, ReleaseInfo
+from .cleanip import IpCheck
+from .ipapi import IpapiCheck
+from .releases import Channel, ReleaseInfo, latest_patches
 
 # What a ticket, a script or a rename sets, never the settings form: the
 # installation, the credential, which only ever goes in, the folder on the
@@ -38,7 +56,7 @@ def _settings(cls: type[Machine]) -> type[BaseModel]:
                         kind=(Literal[cls.kind], ...), **fields)
 
 
-SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client)}
+SETTINGS = {cls.kind: _settings(cls) for cls in (Server, Relay, Canary, Client, Utility, App)}
 MachineSettings = Annotated[Union[tuple(SETTINGS.values())], Field(discriminator="kind")]  # noqa: UP007
 
 
@@ -54,6 +72,10 @@ class Seen(BaseModel):
     step: str | None = None
     why: str | None = None
     names: list[str] = []
+
+
+# How often a machine fetches its document where its row doesn't say: morzer's default.
+POLLS = 900
 
 
 class Sync(BaseModel):
@@ -142,6 +164,47 @@ class UpdateTicket(BaseModel):
     ref: str
 
 
+# A dotdash-utils cover app answers its host's site by its product's alias,
+# http://<app>:<port> on the site's edge network (COVER_APPS).
+# ponytail: by alias until the apps publish their own url in facts (dotdash-utils' next minor).
+
+
+class SiteView(BaseModel):
+    """What a server's or relay's site serves past its own files, as its facts
+    say (0.31 and later): the bundled page, a dotdash-utils cover app, or an
+    app of the operator's own."""
+    cover: str
+    serves: Literal["pages", "app", "own"]
+    # The cover app, where it is one of dotdash-utils'.
+    app: str | None = None
+
+
+def site(f: dict) -> SiteView | None:
+    cover = f.get("cover")
+    if not isinstance(cover, str) or not cover:
+        return None
+    if cover == "pages":
+        return SiteView(cover=cover, serves="pages")
+    host = urlsplit(cover).hostname
+    return (SiteView(cover=cover, serves="app", app=host) if host in COVER_APPS
+            else SiteView(cover=cover, serves="own"))
+
+
+class AcmeDnsView(BaseModel):
+    """acme-dns's, from its facts: its zone, the nameserver its NS record
+    names, the address it answers on, its API, whether it holds the
+    manager's token; and as the manager last found it (app.acme): its API and
+    zone, each "ok", "skipped" or why not, and when."""
+    zone: str
+    nameserver: str
+    address: str
+    api: str
+    token: bool
+    api_state: str | None = None
+    zone_state: str | None = None
+    probed_at: int | None = None
+
+
 class MachineView(BaseModel):
     name: str
     kind: str
@@ -170,6 +233,11 @@ class MachineView(BaseModel):
     staged_rollback_safe: bool | None = None
     # Its update ticket's state, made from Actions (UpdateTicket).
     update: UpdateTicket | None = None
+    # The release its last document names that its row doesn't run yet (or
+    # runs, mid-update: rollout.done), while that document is younger than
+    # Settings.update_minutes past one fetch: the update the manager sent,
+    # under way. Past that, what holds it shows: its document waiting, down.
+    updating: str | None = None
     # Its morzer's release: 0.21 and later take one from the manager.
     morzer: str | None = None
     # Where a newer morzer wrote its row, which the manager's refuses whole:
@@ -237,6 +305,15 @@ class MachineView(BaseModel):
     # The last round's warnings naming it: burnt, a path blocked, the hello
     # split, its certificate, devices at several addresses on it.
     warnings: list[str] = []
+    # A server's or relay's: what its site serves.
+    site: SiteView | None = None
+    # A utility's or a cover app's: the bundle it runs, by its image's name
+    # (acme-dns, vaultwarden).
+    product: str | None = None
+    # A cover app's: the server or relay whose site it is the face of.
+    host: str | None = None
+    # A utility's: acme-dns, as its facts say and the manager found it.
+    acme_dns: AcmeDnsView | None = None
 
 
 def seconds(duration: str | None) -> int | None:
@@ -303,6 +380,8 @@ def groups_of(net: Network, m: Machine) -> list[str]:
         return [net.group_of(m.device)]
     if isinstance(m, Canary):
         return list(dict.fromkeys(g for _, g in net.targets_of(m)))
+    if isinstance(m, (Utility, App)):
+        return []
     return [net.group_of(m)]
 
 
@@ -315,12 +394,14 @@ Shares = dict[tuple[str, str], tuple[float | None, list[float | None]]]
 
 def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = None,
              updates: dict[str, tuple[str, str, str]] | None = None,
-             shares: Shares | None = None) -> list[MachineView]:
+             shares: Shares | None = None, checks: dict[str, IpCheck] | None = None,
+             ipapi: dict[str, IpapiCheck] | None = None) -> list[MachineView]:
     """Every machine in either copy, the draft's where both have it; with
     the releases read by kind and version (Releases.known), each machine's
     update ticket (Tickets.updates) and its share through (through)."""
     known, updates, shares = known or {}, updates or {}, shares or {}
     o, live = net.observed, {m.name for m in net.live.roster.machines}
+    ceiling, now = net.settings.update_minutes * 60, int(time.time())
     out = []
     for m in net.machines():
         roster = net.draft.roster if net.draft.roster.find(m.name) is m else net.live.roster
@@ -335,16 +416,22 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         last = last if last and last.id == m.id else None
         burnt = h.get("fails", 0) >= BURN_AFTER
         share, trend = shares.get((ROLE.get(m.kind, ""), m.name), (None, []))
+        want = (last.document.get("release") or {}).get("version") if last else None
+        polls = ((s := sync(row.get("sync")) if row else None) and s.interval) or POLLS
+        updating = want if (want and row and m.joined and not rollout.done(row, want, ceiling)
+                            and now - last.at <= ceiling + polls) else None
         row = row or {}
         op, backup = row.get("operation"), row.get("backup")
         out.append(MachineView(
-            name=m.name, kind=m.kind, settings=settings(m), own_credentials=m.credentials is not None,
+            name=m.name, kind=m.kind, settings=settings(m),
+            own_credentials=(getattr(roster.find(m.host), "credentials", None) if isinstance(m, App) else m.credentials)
+            is not None,
             groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
             link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
             seen=row.get("age"),
-            staged_rollback_safe=(r := known.get((m.kind, row.get("staged")))) and r.rollback_safe,
-            update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]),
+            staged_rollback_safe=(r := known.get((line(m), row.get("staged")))) and r.rollback_safe,
+            update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]), updating=updating,
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),
             operation=op and Operation(kind=op["kind"], outcome=op["outcome"], at=epoch(op["at"])),
@@ -355,7 +442,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             published_at=last and last.at, expires_at=last and last.expires_at,
             facts_at=kept.at if kept else None,
             problems=[p for p in (o.problems.get(m.name), row.get("facts_problem")) if p],
-            cert_days=f.get("cert_days"),
+            cert_days=(p := o.probes.get(m.name)) and p.cert_days if isinstance(m, Utility) else f.get("cert_days"),
             paths={p: status.path(n) for p, n in sorted(h.get("paths", {}).items())},
             burnt=burnt,
             through=share, trend=trend,
@@ -364,11 +451,20 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             reading_at=f.get("checked_at"), internet=f.get("internet"),
             direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
             readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
-            server=server(roster, m, kept and f, burnt) if isinstance(m, Server) else None,
+            server=server(roster, m, kept and f, burnt, checks, ipapi) if isinstance(m, Server) else None,
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
-            warnings=warnings(o.verdicts, m)))
+            warnings=warnings(o.verdicts, m),
+            site=site(f) if isinstance(m, (Server, Relay)) and kept else None,
+            product=IMAGES[line(m)].rsplit("/", 1)[-1] if isinstance(m, (Utility, App)) else None,
+            host=m.host if isinstance(m, App) else None,
+            acme_dns=acme_dns(f, o.probes.get(m.name)) if isinstance(m, Utility) and kept else None))
     return out
+
+
+def acme_dns(f: dict, p) -> AcmeDnsView:
+    return AcmeDnsView(zone=f["zone"], nameserver=f["nameserver"], address=f["address"], api=acme.api_url(f),
+                       token=f["token"], api_state=p and p.api, zone_state=p and p.dns, probed_at=p and p.at)
 
 
 def through_name(former: dict[str, str] | None = None) -> Callable[[str], str | None]:
@@ -491,12 +587,22 @@ class ServerNode(BaseModel):
     # flag and IPv4, from its facts: None until the server has found it, or
     # with subscriptions off.
     exit: str | None = None
+    # That exit's IPv4 alone: servers that share it meet at one exit node.
+    exit_ip: str | None = None
     # What exit_score_url said of that exit, as its facts carry it: None until
     # the server has asked, or with exit_score_url none.
     exit_score: ExitScore | None = None
+    # What CleanIP said of that exit, with the operator's key (app.cleanip):
+    # None until the manager has read it.
+    exit_check: IpCheck | None = None
+    # What ipapi.is said of it, with the operator's key (app.ipapi).
+    exit_ipapi: IpapiCheck | None = None
     # Each of its upstreams lines by its tag (upstream-0, upstream-b1), as its
     # gate last probed it: empty until its facts carry them.
     upstreams: dict[str, Upstream] = {}
+    # How its lines share the traffic: failover, fastest or balance, as its
+    # facts say; which line the exit was found through follows from it.
+    upstream_mode: str | None = None
 
 
 class Topology(BaseModel):
@@ -522,7 +628,8 @@ def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
             if g in found else GroupLink(group=g, state="absent") for g in net.groups_of(r)]
 
 
-def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
+def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[str, IpCheck] | None = None,
+           ipapi: dict[str, IpapiCheck] | None = None) -> ServerNode:
     if not f:
         return ServerNode(name=s.name, group=net.group_of(s), facts=False, burnt=burnt, cdns=cdn_refs(net, s, f))
     serves = ["reality", "xhttp"] + ([f"xhttp-reality {f['xhttp_reality_port']}"] if "xhttp_reality_port" in f else [])
@@ -531,7 +638,15 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool) -> ServerNode:
     return ServerNode(name=s.name, group=net.group_of(s), facts=True, domain=f["domain"], port=f["https_port"],
                       cdns=cdn_refs(net, s, f),
                       serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"),
-                      upstreams=f.get("upstreams") or {})
+                      exit_check=(checks or {}).get(ip := str((f.get("exit") or {}).get("ipv4"))),
+                      exit_ipapi=(ipapi or {}).get(ip), exit_ip=(f.get("exit") or {}).get("ipv4"),
+                      upstreams=f.get("upstreams") or {}, upstream_mode=f.get("upstream_mode"))
+
+
+def exits(net: Aggregate) -> list[str]:
+    """The live servers' exits as their facts say them: what app.cleanip reads."""
+    return [ip for s in net.live.roster.server
+            if (k := net.observed.facts.get(s.name)) and (ip := (k.facts.get("exit") or {}).get("ipv4"))]
 
 
 def exit_of(f: dict) -> str | None:
@@ -565,7 +680,8 @@ def relay(net: Network, r: Relay, f: dict | None, h: dict, stands: dict[str, str
 MachineView.model_rebuild()
 
 
-def topology(net: Aggregate) -> Topology:
+def topology(net: Aggregate, checks: dict[str, IpCheck] | None = None,
+             ipapi: dict[str, IpapiCheck] | None = None) -> Topology:
     """The live network, as the last round's facts and verdicts have it; the
     draft's until the first Publish, so machines taken over show at once."""
     live, o = net.live.roster, net.observed
@@ -575,7 +691,7 @@ def topology(net: Aggregate) -> Topology:
     burnt = lambda name: o.health.get(name, {}).get("fails", 0) >= BURN_AFTER
     return Topology(
         groups=[g.name for g in live.group],
-        servers=[server(live, s, facts.get(s.name), burnt(s.name)) for s in live.server],
+        servers=[server(live, s, facts.get(s.name), burnt(s.name), checks, ipapi) for s in live.server],
         relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands, o.hidden) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},
@@ -618,6 +734,10 @@ class Shared(BaseModel):
     server_release: Release | None = None
     relay_release: Release | None = None
     canary_release: Release | None = None
+    utility_release: Release | None = None
+    app_release: Release | None = None
+    # The kinds whose release the manager names itself (app.through).
+    through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
 
 
 class NetworkEdit(Shared):
@@ -660,17 +780,28 @@ class NetworkView(NetworkEdit):
 def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> NetworkView:
     r, s, channels = net.draft.roster, net.settings, channels or {}
     rows = net.observed.rows
-    newest = {k: [c.newest.version] if c.newest else [] for k, c in channels.items()}
-    offered = {k: sorted({v for m in getattr(r, k) for v in ((rows.get(m.name) or {}).get("version"),
-                                                              (rows.get(m.name) or {}).get("staged")) if v}
-                         | {*newest.get(k, [])}, key=_version, reverse=True) for k in ("server", "relay", "canary")}
+    offered = {k: _offered([(rows.get(m.name) or {}) for m in getattr(r, k)], channels.get(k))
+               for k in ("server", "relay", "canary", "utility")}
+    # dotdash-utils releases every cover app at once, under one version.
+    offered["app"] = latest_patches([v for a in COVER_APPS for v in _offered([], channels.get(a))] +
+                                    [v for m in r.app for v in _offered([rows.get(m.name) or {}], None)], minors=None)
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
-                       canary_release=r.canary_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       canary_release=r.canary_release, utility_release=r.utility_release, app_release=r.app_release,
+                       through=r.through, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)
+
+
+def _offered(rows: list[dict], c: Channel | None) -> list[str]:
+    """What a kind's release may name, newest first: each minor's newest
+    patch, of what its machines run or their channels staged, the channel's
+    newest and the last minors' releases (Channel.releases)."""
+    held = {v for row in rows for v in (row.get("version"), row.get("staged")) if v}
+    return latest_patches(held | {*(c.releases if c else [])} | ({c.newest.version} if c and c.newest else set()),
+                          minors=None)
 
 
 def _version(v: str) -> tuple:
@@ -976,6 +1107,9 @@ class FleetPeriod(BaseModel):
     readings: int
     success: float | None = None
     latency_ms: float | None = None
+    # The bytes the servers' devices moved, where their device-traffic
+    # profile counts them: None with no count in the period.
+    bytes: int | None = None
 
 
 class FleetHistory(BaseModel):
@@ -988,6 +1122,11 @@ class FleetHistory(BaseModel):
     # Per step: the share through (mean), and the latency (p50 the median).
     success: list[HistoryPoint]
     latency: list[HistoryPoint]
+    # Per step, the bytes the servers' devices moved (observe.points's
+    # traffic/<server>, its relays' devices among them): a step's total is
+    # its mean times n. A relay's own count is left out: its bytes go on
+    # through a server, which counts them again.
+    traffic: list[HistoryPoint] = []
     now: FleetPeriod
     before: FleetPeriod
 
@@ -999,7 +1138,17 @@ def fleet_name(key: str) -> str | None:
     return {"path": "success", "ms": "latency"}.get(parts[2]) if kind == "canary" and len(parts) == 4 else None
 
 
-def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPeriod:
+def fleet_namer(servers: set[str]) -> Callable[[str], str | None]:
+    """fleet_name, and traffic: each of servers' traffic counts, a name it
+    had before (Observed.former) included."""
+    def name(key: str) -> str | None:
+        kind, _, rest = key.partition("/")
+        return "traffic" if kind == "traffic" and rest in servers else fleet_name(key)
+    return name
+
+
+def period(success: list[HistoryPoint], latency: list[HistoryPoint],
+           traffic: list[HistoryPoint] | None = None) -> FleetPeriod:
     n = sum(p.n for p in success)
     by = sorted((p.p50, p.n) for p in latency)
     half, seen, median = sum(w for _, w in by) / 2, 0, None
@@ -1009,7 +1158,7 @@ def period(success: list[HistoryPoint], latency: list[HistoryPoint]) -> FleetPer
             median = v
             break
     return FleetPeriod(readings=n, success=round(sum(p.mean * p.n for p in success) / n, 4) if n else None,
-                       latency_ms=median)
+                       latency_ms=median, bytes=round(sum(p.mean * p.n for p in traffic)) if traffic else None)
 
 
 # A CDN host's state: planned (not on any relay's line or server's

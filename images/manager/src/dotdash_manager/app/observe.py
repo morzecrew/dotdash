@@ -65,13 +65,14 @@ from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.roster import Network, Relay, Server
-from . import activity, apply, checks, deployments, draft, hint, rollout
+from . import acme, activity, apply, checks, deployments, draft, hint, rollout, through
 from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
 from .backups import Backups, Outcome
+from .cleanip import Ips
 from .releases import Releases
 from .vault import Vault
-from .views import _typed, counted
+from .views import _typed, counted, exits
 
 log = logging.getLogger(__name__)
 
@@ -215,11 +216,12 @@ def moved(old, new) -> int | None:
 class Observer:
     def __init__(self, vault: Vault, morzer: Callable[..., Morzer] = Morzer, clock: Callable[[], float] = time.time,
                  backups: Backups | None = None, notify: Callable[..., Awaitable[None]] = telegram.send,
-                 releases: Releases | None = None, origin: str | None = None):
+                 releases: Releases | None = None, origin: str | None = None, ips: Ips | None = None,
+                 ipapi: Ips | None = None):
         self.vault, self.morzer, self.clock, self.backups, self.notify = vault, morzer, clock, backups, notify
         # The channels' newest releases, and the name the manager is served at
         # (api.app's --origin), which the checks read.
-        self.releases, self.origin = releases, origin
+        self.releases, self.origin, self.ips, self.ipapi = releases, origin, ips, ipapi
         # The last alert sent, and the last that failed since: Settings shows them.
         self.alert_sent: Outcome | None = None
         self.alert_failed: Outcome | None = None
@@ -278,6 +280,10 @@ class Observer:
             await self.watch()
             if self.releases:
                 self.releases.kick()
+            if net := self.vault.network:
+                for source, key in ((self.ips, net.settings.cleanip_key), (self.ipapi, net.settings.ipapi_key)):
+                    if source:
+                        source.kick(exits(net), key)
 
     async def watch(self) -> None:
         """The checks as they stand after the round, each that changed state
@@ -301,6 +307,11 @@ class Observer:
         now = int(self.clock())
         kept = {n: k.model_dump() for n, k in net.observed.facts.items()}
         facts, problems = await asyncio.to_thread(mz.gather, kept, now)
+        utilities = [m.name for m in net.machines() if m.kind == "utility" and m.name in facts]
+        probes = await asyncio.to_thread(lambda: {n: acme.probe(facts[n], now) for n in utilities})
+        regs = net.settings.registrations
+        cnames = await asyncio.to_thread(lambda: {p: acme.challenge(p, (r := regs.get(p)) and r.fulldomain) for p in
+                                                  {*acme.parents(net.live.roster, facts), *regs}})
         rows = await asyncio.to_thread(mz.rows)
         self.awaited = {n: serial for n, serial in self.awaited.items() if not took(rows.get(n), serial)}
         try:
@@ -317,6 +328,12 @@ class Observer:
             # (apply.takes_release, takes_relay_cdns) until the next read.
             rows = {**{n: r for n, r in o.rows.items() if n in mz.unread}, **rows}
             since, o.at, o.problems, o.rows, o.newer = o.at, now, problems, rows, mz.newer
+            o.probes, o.cnames = probes, cnames
+            # A parent's registration its CNAME now points at: its machines get it from here on.
+            if seen := {p: r.model_copy(update={"verified_at": now}) for p, r in net.settings.registrations.items()
+                        if cnames.get(p) == "ok" and not r.verified_at}:
+                net.settings = net.settings.model_copy(
+                    update={"registrations": {**net.settings.registrations, **seen}})
             deployments.settle(o, rows, now)
             o.facts = {n: Kept(**k) for n, k in kept.items()}
             # A machine whose read failed keeps the serial read before.
@@ -327,12 +344,16 @@ class Observer:
             live, valid = net.live.roster, net.settings.valid_days * DAY
             more, events = judge(net, o, facts, now)
             ceiling = net.settings.update_minutes * 60
+            # A kind through the manager moved to its channel's newest (app.through), so auto-apply sends it.
+            for line in through.step(net, o, self.releases.channels if self.releases else {}, now):
+                activity.add(o, line)
+            live = net.live.roster
             # A rollout's next wave first, so what auto-apply renders holds back only the waves after it.
             sent = await self.roll(mz, net, o, rollout.advance(
                 o.rollout, rows, {n: p.serial for n, p in o.published.items()}, now, ceiling),
                 now) if o.rollout else []
             # As Apply renders the preview, from live, with the release a rollout holds back.
-            docs, o.waiting, _ = apply.documents(net.live, facts, o, ceiling)
+            docs, o.waiting, _ = apply.documents(net.live, facts, o, ceiling, net.settings.registrations)
             docs = apply.changed(o, live, docs) if net.settings.auto_apply else {}
             sent += await self.send(mz, live, o, docs, valid, now, "auto-apply",
                                     reason=deployments.reason(o, live, docs, events, since))

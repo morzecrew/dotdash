@@ -47,6 +47,7 @@ import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import {observeNow} from '@/features/apply/api'
 import {notifyError, useStepUp} from '@/features/auth/StepUp'
 import {draftChanged, networkQuery} from '@/features/network/api'
+import {api, unwrap} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
 import {Code} from '@/shared/ui/Code'
@@ -59,8 +60,10 @@ import {useNow} from '@/shared/useNow'
 
 import {
     cancelTicket,
+    kindLabel,
     machineQuery,
     makeTicket,
+    shownName,
     ticketCommand,
     ticketQuery,
     type Machine,
@@ -76,20 +79,46 @@ const t = en.ticket
 const m = en.machine
 const f = en.forms
 
-type Issued = {name: string; action: TicketRequest['action']; ticket: Ticket; version?: string; from?: string | null}
+type Issued = {
+    name: string
+    // How the dialog names it, and how its command reaches it: a cover app's runs on its host.
+    label: string
+    via: string
+    action: TicketRequest['action']
+    ticket: Ticket
+    version?: string
+    from?: string | null
+}
 
 /** Makes a ticket behind the step-up, and holds the one made for its dialog. */
 export function useTickets() {
     const stepUp = useStepUp()
     const [issued, setIssued] = useState<Issued | null>(null)
     const make = useMutation({
-        mutationFn: async ({name, body, from}: {name: string; body: TicketRequest; from?: string | null}) => ({
+        mutationFn: async ({
             name,
-            action: body.action,
-            version: body.version ?? undefined,
+            body,
             from,
-            ticket: await stepUp(() => makeTicket(name, body)),
-        }),
+            label,
+        }: {
+            name: string
+            body: TicketRequest
+            from?: string | null
+            label?: string
+        }) => {
+            const ticket = await stepUp(() => makeTicket(name, body))
+            // The machine it is for: a cover app's, made on its host, is the app's own.
+            const via = /\| (ssh \S+ sh) \|/.exec(ticket.command)?.[1] ?? `ssh root@${name} sh`
+            return {
+                name: ticket.machine,
+                label: label ?? ticket.machine,
+                via,
+                action: body.action,
+                version: body.version ?? undefined,
+                from,
+                ticket,
+            }
+        },
         onSuccess: setIssued,
     })
     return {make, issued, close: () => setIssued(null)}
@@ -97,7 +126,9 @@ export function useTickets() {
 
 /** Whether a ticket's machine has done what its action asks: joined with its facts in, or released. */
 export const settled = (action: TicketRequest['action'], machine: Machine | undefined) =>
-    action === 'release' ? machine !== undefined && !machine.joined : !!machine?.joined && machine.facts_at != null
+    action === 'release'
+        ? machine !== undefined && !machine.joined
+        : !!machine?.joined && (machine.kind === 'app' || machine.facts_at != null)
 
 /** The states after which a ticket's dialog stops polling it. */
 const ENDED = new Set(['done', 'failed', 'expired', 'cancelled'])
@@ -125,7 +156,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     const id = useId()
     const now = useNow()
     const queryClient = useQueryClient()
-    const [via, setVia] = useState(`ssh root@${issued.name} sh`)
+    const [via, setVia] = useState(issued.via)
     const ticket = useQuery({
         ...ticketQuery(issued.ticket.ref),
         refetchInterval: (q) => (ENDED.has(q.state.data?.state ?? '') ? false : 2000),
@@ -134,6 +165,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     const state = ticket?.state ?? 'open'
     const ended = state === 'failed' || state === 'expired' || state === 'cancelled'
     const update = issued.action === 'update'
+    const uninstall = issued.action === 'uninstall'
     // A machine taken over is in the draft only once its script's output is in: 404 until then.
     const machine = useQuery({
         ...machineQuery(issued.name),
@@ -142,7 +174,8 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         retry: false,
     }).data
     // An update is done once its script says so: the row shows the release at the manager's next round.
-    const done = update ? state === 'done' : settled(issued.action, machine)
+    // An uninstalled cover app is gone from the draft once its script says so: its 404 says nothing earlier.
+    const done = update || uninstall ? state === 'done' : settled(issued.action, machine)
     const told = useRef(false)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
@@ -150,10 +183,10 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         told.current = true
         void queryClient.invalidateQueries({queryKey: ['machines']})
         if (done)
-            toast({title: t.updatedTo(issued.name, issued.version ?? ''), description: t.updatedNext, tone: 'success'})
+            toast({title: t.updatedTo(issued.label, issued.version ?? ''), description: t.updatedNext, tone: 'success'})
         else
             toast({
-                title: t.updateFailed(issued.name, issued.from ?? null),
+                title: t.updateFailed(issued.label, issued.from ?? null),
                 description: ticket?.said ?? undefined,
                 tone: 'danger',
             })
@@ -163,11 +196,17 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
         onSuccess: onClose,
         onError: notifyError,
     })
-    const command = ticketCommand(issued.ticket.url, via || `ssh root@${issued.name} sh`)
+    const command = ticketCommand(issued.ticket.url, via || issued.via)
     const left = Math.max(0, Math.round(issued.ticket.expires_at - now / 1000))
     const fetched = state !== 'open' && state !== 'expired' && state !== 'cancelled'
     const final =
-        issued.action === 'release' ? t.steps.released : update ? t.steps.runs(issued.version ?? '') : t.steps.joined
+        issued.action === 'release'
+            ? t.steps.released
+            : update
+              ? t.steps.runs(issued.version ?? '')
+              : uninstall
+                ? t.steps.uninstalled
+                : t.steps.joined
     const steps: Step[] = [
         {
             icon: fetched ? Check : Terminal,
@@ -187,7 +226,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                         : 'waiting',
             text: (
                 <>
-                    <strong>{t.steps.running(issued.name)}</strong>
+                    <strong>{t.steps.running(issued.label)}</strong>
                     {update && state === 'running' && ` · ${t.steps.installing}`}
                 </>
             ),
@@ -199,7 +238,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
                       : undefined,
         },
         {
-            icon: issued.action === 'release' ? LogOut : update ? CircleArrowUp : UserCheck,
+            icon: issued.action === 'release' ? LogOut : update ? CircleArrowUp : uninstall ? Trash2 : UserCheck,
             state: done ? 'done' : 'waiting',
             text: done ? <strong>{final}</strong> : final,
             meta: done && update ? t.updatedNext : undefined,
@@ -212,10 +251,10 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
             size='lg'
             title={
                 update
-                    ? m.updateTitle(issued.name, issued.version ?? '')
-                    : t.title(t.actions[issued.action] ?? issued.action, issued.name)
+                    ? m.updateTitle(issued.label, issued.version ?? '')
+                    : t.title(t.actions[issued.action] ?? issued.action, issued.label)
             }
-            description={t.description(issued.name)}
+            description={t.description(issued.label)}
             note={state === 'open' || state === 'running' ? t.closeNote(update) : undefined}
             footer={
                 <>
@@ -320,7 +359,7 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     )
 }
 
-const KINDS: Kind[] = ['server', 'relay', 'canary']
+const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
 
 /** Takes over a machine set up by hand: its name, its kind, and what its kind needs to land. */
 export function TakeOverDialog({choices}: {choices: Choices}) {
@@ -394,7 +433,7 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                                             key={k}
                                             value={k}
                                         >
-                                            {f.kinds[k]}
+                                            {f.choices[k] ?? f.kinds[k]}
                                         </option>
                                     ))}
                                 </select>
@@ -522,10 +561,16 @@ export function MachineActions({
     const {make, issued, close} = useTickets()
     const remove = useRemove(machine.name)
     const ticket = (body: TicketRequest) =>
-        make.mutate({name: machine.name, body}, {onSuccess: () => setOpen(null), onError: notifyError})
+        make.mutate(
+            {name: machine.name, body, label: shownName(machine)},
+            {onSuccess: () => setOpen(null), onError: notifyError},
+        )
     const shut = (o: boolean) => !o && setOpen(null)
     const client = machine.kind === 'client'
     const joined = machine.joined && !client
+    // A cover app comes in by Take over from its host's page, never installed from its own.
+    const installs = !machine.joined && !client && machine.kind !== 'app'
+    const label = shownName(machine)
     const queryClient = useQueryClient()
     // ponytail: one round reads every machine's facts, as Apply's does; a per-machine read if a large fleet's round is slow.
     const read = useMutation({
@@ -548,7 +593,7 @@ export function MachineActions({
     }, [open, settings, onSettings])
     return (
         <>
-            {!machine.joined && !client && (
+            {installs && (
                 <Button
                     variant='primary'
                     onClick={() => setOpen('install')}
@@ -557,7 +602,7 @@ export function MachineActions({
                     {m.install}…
                 </Button>
             )}
-            {joined && (
+            {joined && machine.kind !== 'app' && (
                 <Button
                     variant='ghost'
                     loading={read.isPending}
@@ -579,7 +624,7 @@ export function MachineActions({
                     </Button>
                 </DropdownMenuTrigger>
                 <MenuContent
-                    aria-label={m.actionsFor(machine.name)}
+                    aria-label={m.actionsFor(label)}
                     className='w-75'
                 >
                     <MenuItem
@@ -627,7 +672,7 @@ export function MachineActions({
                             </MenuItem>
                         </>
                     )}
-                    {!machine.joined && !client && (
+                    {installs && (
                         <MenuItem
                             icon={Terminal}
                             onSelect={() => setOpen('install')}
@@ -668,7 +713,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'takeover'}
                 onOpenChange={shut}
-                title={m.takeOverAgainTitle(machine.name)}
+                title={m.takeOverAgainTitle(label)}
                 description={`${m.takeOverAgainDescription} ${m.ticketNote}`}
                 confirm={m.makeTicket}
                 icon={Terminal}
@@ -677,7 +722,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'release'}
                 onOpenChange={shut}
-                title={m.releaseTitle(machine.name)}
+                title={m.releaseTitle(label)}
                 description={m.releaseDescription}
                 confirm={m.releaseAction}
                 danger
@@ -686,7 +731,7 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'remove'}
                 onOpenChange={shut}
-                title={m.removeTitle(machine.name)}
+                title={m.removeTitle(label)}
                 description={m.removeDescription}
                 confirm={m.remove}
                 icon={Trash2}
@@ -810,7 +855,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
             open
             onOpenChange={(o) => !o && onClose()}
             title={m.updateTitle(machine.name, offer.version)}
-            description={u.description(en.forms.kinds[machine.kind] ?? machine.kind, from, offer.from)}
+            description={u.description(kindLabel(machine), from, offer.from)}
             note={why ? u.signIn : undefined}
             onSubmit={(e) => {
                 e.preventDefault()
@@ -857,7 +902,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                 <span className='k-t-figure'>{offer.version}</span>
                 <a
                     className='k-link'
-                    href={releaseNotes(offer.version)}
+                    href={releaseNotes(offer.version, machine.kind)}
                     target='_blank'
                     rel='noreferrer'
                 >
@@ -930,8 +975,19 @@ function InstallDialog({
     const id = useId()
     const [domain, setDomain] = useState('')
     const [upstreams, setUpstreams] = useState('')
+    const [address, setAddress] = useState('')
+    const [nameserver, setNameserver] = useState('')
+    // The name last left, which the manager looks up: a domain's, or acme-dns's nameserver's.
+    const [looked, setLooked] = useState<Record<string, string>>({})
     const kind = machine.kind
-    const field = (key: string, label: string, value: string, set: (v: string) => void, hint?: string) => (
+    const field = (
+        key: string,
+        label: string,
+        value: string,
+        set: (v: string) => void,
+        hint?: string,
+        look?: boolean,
+    ) => (
         <div className='k-field'>
             <label
                 className='k-label'
@@ -945,8 +1001,10 @@ function InstallDialog({
                 value={value}
                 spellCheck={false}
                 onChange={(e) => set(e.target.value)}
+                onBlur={look ? () => setLooked((l) => ({...l, [key]: value.trim().toLowerCase()})) : undefined}
             />
             {hint && <span className='k-hint'>{hint}</span>}
+            {look && looked[key] && <Looked name={looked[key]} />}
         </div>
     )
     return (
@@ -963,6 +1021,8 @@ function InstallDialog({
                     action: 'install',
                     domain: domain || null,
                     upstreams: upstreams || null,
+                    address: address || null,
+                    nameserver: nameserver || null,
                 })
             }}
             footer={
@@ -989,7 +1049,8 @@ function InstallDialog({
                     <TriangleAlert className='k-icon' />
                     <span>{m.installWarning}</span>
                 </div>
-                {(kind === 'server' || kind === 'relay') && field('domain', m.domain, domain, setDomain, m.domainHint)}
+                {(kind === 'server' || kind === 'relay') &&
+                    field('domain', m.domain, domain, setDomain, m.domainHint, true)}
                 {kind === 'server' && (
                     <SecretField
                         multiline
@@ -999,9 +1060,46 @@ function InstallDialog({
                         onChange={setUpstreams}
                     />
                 )}
+                {kind === 'utility' && (
+                    <>
+                        {field('domain', m.zone, domain, setDomain, m.zoneHint)}
+                        {field('address', m.address, address, setAddress, m.addressHint)}
+                        {field('nameserver', m.nameserver, nameserver, setNameserver, m.nameserverHint, true)}
+                    </>
+                )}
                 {kind === 'canary' && <p className='k-hint'>{m.nothingToAsk}</p>}
                 <FormError error={error} />
             </div>
         </DialogFrame>
+    )
+}
+
+/**
+ * A name being installed as the manager's resolver answers it: its addresses, or why none yet, and where the manager
+ * holds its parent's acme-dns registration, whether the parent's CNAME points at it.
+ */
+function Looked({name}: {name: string}) {
+    const {data, error} = useQuery({
+        queryKey: ['dns', name],
+        queryFn: () => unwrap(api.GET('/api/dns', {params: {query: {name}}})),
+        retry: false,
+    })
+    if (error || !data) return null
+    return (
+        <span className='k-hint'>
+            <span className={data.addresses.length ? undefined : 'k-status--warn'}>
+                {data.addresses.length
+                    ? m.resolves(name, data.addresses.join(', '))
+                    : m.unresolved(name, data.why ?? '')}
+            </span>
+            {data.parent && (
+                <>
+                    {' '}
+                    <span className={data.cname === 'ok' ? undefined : 'k-status--warn'}>
+                        {data.cname === 'ok' ? m.cnameOk(data.parent) : m.cnameNot(data.parent, data.cname ?? '')}
+                    </span>
+                </>
+            )}
+        </span>
     )
 }

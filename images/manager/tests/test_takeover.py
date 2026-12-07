@@ -11,6 +11,7 @@ from dotdash_manager.adapters.morzer import Authority
 from dotdash_manager.app import apply, draft, views
 from dotdash_manager.app.aggregate import Aggregate, Kept, Reported, Settings
 from dotdash_manager.core import takeover
+from dotdash_manager.core.roster import COVER_APPS
 from dotdash_manager.core.keys import SHARED_KEYS, public_key
 from dotdash_manager.core.render import relay_id, relay_line, server_line
 from forze.base.exceptions import CoreException
@@ -95,7 +96,11 @@ def fleet() -> Aggregate:
 
 
 def test_the_names_read_are_each_bundles_managed_ones():
-    for kind, (params, secrets) in takeover.MANAGED.items():
+    # acme-dns's and the cover apps' manifests are dotdash-utils': acme-dns
+    # manages register_token, the cover apps nothing.
+    theirs = {("utility", ((), ("register_token",))), *((a, ((), ())) for a in COVER_APPS)}
+    assert theirs <= takeover.MANAGED.items()
+    for kind, (params, secrets) in takeover.MANAGED.items() - theirs:
         assert (set(params), set(secrets)) == (managed(kind)["parameters"], managed(kind)["secrets"]), kind
 
 

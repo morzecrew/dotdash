@@ -22,7 +22,15 @@ from dotdash_manager.api.app import outbound
 from dotdash_manager.app import releases, views
 
 # The real one: conftest's offline fixture stands in for it everywhere else.
-from dotdash_manager.app.releases import Failed, ReleaseInfo, Releases, fetch
+from dotdash_manager.app.releases import (
+    Failed,
+    ReleaseInfo,
+    Releases,
+    fetch,
+    latest_patches,
+    list_tags,
+)
+from dotdash_manager.core.roster import COVER_APPS
 
 MANIFEST = b"""api_version: selfhost/v1alpha1
 kind: application-release
@@ -147,7 +155,8 @@ def test_each_kind_is_read_hourly_and_keeps_its_last_good_answer():
     assert r.channels["server"].state == "unknown" and r.channels["server"].why == "not read yet"
     answers["dotdash/relay"] = Failed("ghcr.io did not answer: ConnectError")
     asyncio.run(r.refresh())
-    assert sorted(asked) == ["dotdash/canary", "dotdash/client", "dotdash/relay", "dotdash/server"]
+    assert sorted(asked) == sorted(["dotdash-utils/acme-dns", "dotdash/canary", "dotdash/client", "dotdash/relay",
+                                    "dotdash/server", *(f"dotdash-utils/{a}" for a in COVER_APPS)])
     s, rl = r.channels["server"], r.channels["relay"]
     assert (s.state, s.newest.version, s.read_at, s.why) == ("ok", "0.27.0", 1_800_000_000, None)
     assert s.channel == "oci://ghcr.io/morzecrew/dotdash/server:stable"
@@ -167,6 +176,23 @@ def test_each_kind_is_read_hourly_and_keeps_its_last_good_answer():
     assert (rl.state, rl.why) == ("unknown", "not read: RuntimeError")
 
 
+def test_each_minors_newest_patch_is_read_from_the_tags_across_pages():
+    def registry(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/token":
+            return httpx.Response(200, json={"token": "T"})
+        if request.headers.get("authorization") != "Bearer T":
+            return httpx.Response(401, headers={"www-authenticate": 'Bearer realm="https://ghcr.io/token",'
+                                                'scope="repository:morzecrew/dotdash/server:pull"'})
+        if request.url.params.get("last") == "0.29.0":
+            return httpx.Response(200, json={"tags": ["0.29.1", "0.30.0", "0.30.1-rc.1", "stable", "sha256-ab.sig"]})
+        return httpx.Response(200, json={"tags": ["0.27.0", "0.28.0", "0.28.2", "0.29.0"]},
+                              headers={"link": '</v2/morzecrew/dotdash/server/tags/list?n=1000&last=0.29.0>; rel="next"'})
+
+    tags = list_tags("dotdash/server", transport=httpx.MockTransport(registry))
+    assert latest_patches(tags) == ["0.30.0", "0.29.1", "0.28.2"], "the last 3 minors, prereleases and channels left out"
+    assert latest_patches(tags, minors=None)[-1] == "0.27.0"
+
+
 def test_the_channels_newest_is_offered_and_rates_a_staged_release():
     r = Releases(read=lambda repo, seen: ReleaseInfo(version="0.18.0", released_at=1, rollback_safe=False,
                                                      unattended=False))
@@ -178,10 +204,19 @@ def test_the_channels_newest_is_offered_and_rates_a_staged_release():
     # The fixture's machines run 0.17.0 and 0.16.1, and r1 staged 0.18.0: the server's channel offers it too.
     assert after.offered["server"] == ["0.18.0", "0.17.0"] and before.offered["server"] == ["0.17.0"]
     assert after.channels["relay"].newest.version == "0.18.0"
+
     by = {m.name: m for m in views.machines(net, r.known)}
     assert by["r1"].staged == "0.18.0" and by["r1"].staged_rollback_safe is False
     assert by["a"].staged is None and by["a"].staged_rollback_safe is None
     assert {m.name: m.staged_rollback_safe for m in views.machines(net)}["r1"] is None, "not read: not said"
+
+    # With its tags read: each minor's newest patch, not the older one a machine runs.
+    r = Releases(read=lambda repo, seen: ReleaseInfo(version="0.18.0", released_at=1, rollback_safe=True,
+                                                     unattended=True),
+                 tags=lambda repo: ["0.16.0", "0.16.1", "0.17.0", "0.17.2", "0.18.0", "0.18.1-rc.1", "stable"])
+    asyncio.run(r.refresh())
+    assert r.channels["server"].releases == ["0.18.0", "0.17.2", "0.16.1"]
+    assert views.network(net, r.channels).offered["server"] == ["0.18.0", "0.17.2", "0.16.1"]
 
 
 def test_the_registry_is_read_through_the_managers_proxy(env):  # noqa: F811
