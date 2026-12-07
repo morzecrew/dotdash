@@ -25,16 +25,17 @@
 }
 
 /* Overview layout */
+/* Three trends over five tiles: thirty columns, a trend ten, a tile six. */
 .ov-kpis {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(30, minmax(0, 1fr));
     gap: 16px;
 }
 .ov-kpis .k-kpi {
-    grid-column: span 2;
+    grid-column: span 6;
 }
 .ov-kpis .k-kpi--wide {
-    grid-column: span 5;
+    grid-column: span 10;
 }
 .ov-attention {
     margin-bottom: 24px;

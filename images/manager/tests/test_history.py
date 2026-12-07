@@ -280,13 +280,38 @@ def test_the_fleets_trends_are_every_canarys_path_readings_as_one_with_the_perio
     assert [(p["n"], p["mean"]) for p in got["success"]] == [(3, 1.0)] and len(got["latency"]) == 1
     assert got["now"]["readings"] == 3 and got["now"]["success"] == 1.0
     assert got["now"]["latency_ms"] == pytest.approx(50, rel=0.05)
-    assert got["before"] == {"readings": 2, "success": 0.5, "latency_ms": pytest.approx(100, rel=0.05)}, \
+    assert got["before"] == {"readings": 2, "success": 0.5, "latency_ms": pytest.approx(100, rel=0.05),
+                             "bytes": None}, \
         "a day before it, not two"
     assert week["step"] == 7 * HOUR and week["now"]["readings"] == 6 and week["before"]["readings"] == 0
     # A server's or relay's devices and traffic, on its page.
     name = history_name("r1", group="a")
     assert [name(k) for k in ("devices/r1/a", "devices/r1/b", "connected/r1", "traffic/r1", "traffic/r2")] == \
         ["devices/a", None, "connected", "traffic", None]
+
+
+def test_the_fleets_traffic_is_what_the_servers_devices_moved_a_relays_own_count_left_out(tmp_path):
+    from dotdash_manager.app.aggregate import Aggregate, Copy
+    from dotdash_manager.core.roster import loads
+
+    roster = loads('subscription = true\n[[group]]\nname = "a"\ndevices = ["phone"]\n[[server]]\nname = "a1"\n'
+                   '[[relay]]\nname = "r1"\n')
+    with started(tmp_path) as c:
+        c.post("/api/setup", json={"code": c.app.state.vault.code, "passphrase": PASS})
+        live = Copy(roster=roster)
+        net = Aggregate(live=live, draft=Copy(roster=roster, keys=live.keys, ids=live.ids))
+        net.observed.former = {"old": "a1", "r1": "a1"}
+        c.app.state.vault.network = net
+        end, h = int(time.time()), c.app.state.vault.history
+        # a1's rounds, its name before a rename, and r1's own count, which a1 counts again: left out, as is
+        # a former name another machine has now.
+        c.portal.call(h.append, end - 900, {"traffic/a1": 1000, "traffic/old": 2000, "traffic/r1": 500})
+        c.portal.call(h.append, end - 600, {"traffic/a1": 3000})
+        c.portal.call(h.append, end - DAY - 2 * HOUR, {"traffic/a1": 4000})
+        got = c.get("/api/history/fleet").json()
+    assert sum(p["mean"] * p["n"] for p in got["traffic"]) == 6000
+    assert (got["now"]["bytes"], got["before"]["bytes"]) == (6000, 4000)
+    assert got["now"]["readings"] == 0 and got["now"]["success"] is None
 
 
 def test_the_machines_list_carries_each_ones_share_through_over_the_last_day(tmp_path):

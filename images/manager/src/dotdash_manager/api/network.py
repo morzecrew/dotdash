@@ -269,18 +269,26 @@ async def get_fleet_history(request: Request,
                             span: Annotated[int, Query(ge=HOUR, le=30 * DAY)] = DAY) -> views.FleetHistory:
     """Every canary's path readings across the network over the last span
     seconds, by a step of a whole hour or more (about 24 of them), and the
-    span before it, for the delta: what the Overview's trends draw."""
+    span before it, for the delta, with the bytes the servers' devices
+    moved: what the Overview's trends draw."""
     step = max(HOUR, span // 24 // HOUR * HOUR)
     span = -(-span // step) * step
     end = int(time.time())
     top = -(-end // step) * step
     cut = top - span
-    got = await request.app.state.vault.history.series(views.fleet_name, cut - (top - cut), end, step)
+    net = network_of(request)
+    servers = {s.name for c in (net.live, net.draft) for s in c.roster.server}
+    # A former name another machine has now counts as that one's, as on its page.
+    taken = {m.name for c in (net.live, net.draft) for m in c.roster.machines}
+    servers |= {was for was, now in net.observed.former.items() if now in servers and was not in taken}
+    got = await request.app.state.vault.history.series(views.fleet_namer(servers), cut - (top - cut), end, step)
     halves = {n: ([views.HistoryPoint(**b._asdict()) for b in bs if b.at >= cut],
                   [views.HistoryPoint(**b._asdict()) for b in bs if b.at < cut]) for n, bs in got.items()}
     (success, was), (latency, then) = halves.get("success", ([], [])), halves.get("latency", ([], []))
+    traffic, moved = halves.get("traffic", ([], []))
     return views.FleetHistory(span=span, step=step, start=cut, end=end, success=success, latency=latency,
-                              now=views.period(success, latency), before=views.period(was, then))
+                              traffic=traffic, now=views.period(success, latency, traffic),
+                              before=views.period(was, then, moved))
 
 
 @router.get("/activity")
