@@ -18,7 +18,7 @@ jobs:
         package: [dotdash/server, dotdash/canary, dotdash/relay, dotdash/client, dotdash/manager]
     # The package API is reached with GH_PAT, not GITHUB_TOKEN.
     permissions: {}
-    uses: morzecrew/bundle-ci/.github/workflows/retention.yml@6c33b9bfa13aaeeb92fc2747d54bbadc96185850 # v0.14.0
+    uses: morzecrew/bundle-ci/.github/workflows/retention.yml@ddb37351dbcb7bdc18eb101a6722a2935d6e2d51 # v0.14.1
     with:
       package: ${{ matrix.package }}
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
