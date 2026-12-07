@@ -9,7 +9,7 @@ import {Card} from '@/shared/ui/Card'
 import {Tip} from '@/shared/ui/Tip'
 
 import {reportUrl} from './api'
-import {abuse, facts, figure, FLAGS, flagged, owner, seenAs} from './exit'
+import {abuse, exitTitle, facts, figure, FLAGS, flagged, owner, seenAs} from './exit'
 
 type Server = Schemas['ServerNode']
 const t = en.exit
@@ -17,7 +17,7 @@ const t = en.exit
 /** The exit's page on CleanIP, which needs no key. */
 export const CleanIpLink = ({exit}: {exit: string}) => (
     <a
-        className='k-link'
+        className='k-link ex-link'
         href={reportUrl(exit)}
         target='_blank'
         rel='noreferrer'
@@ -41,7 +41,7 @@ export function Score({server, className}: {server: Server; className?: string})
                 <Tip content={f.tip}>{f.label}</Tip>
             </span>
             <span className='ex-score__value'>
-                <b className={f.tone && `ex-${f.tone}`}>{f.value}</b>
+                <span className={f.tone && `ex-${f.tone}`}>{f.value}</span>
                 <span className='k-unit'>{t.of100}</span>
             </span>
         </div>
@@ -58,8 +58,24 @@ export function SeenAs({server, compact}: {server: Server; compact?: boolean}) {
     if (!flagged(server).length)
         return (
             <p className={compact ? 'k-t-meta' : 'ex-line'}>
-                {t.clean}{' '}
-                <Tip content={sources.map((k) => t.sourceTips[k]).join(' ')}>· {t.sources(sources.length)}</Tip>
+                <span>
+                    {sources.length === 1 ? (
+                        <>
+                            <Tip content={t.sourceTips[sources[0] ?? 'cleanip']}>
+                                {t.sourceNames[sources[0] ?? 'cleanip']}
+                            </Tip>{' '}
+                            {t.cleanOne}
+                        </>
+                    ) : (
+                        <>
+                            {t.noneOf}{' '}
+                            <Tip content={sources.map((k) => t.sourceTips[k]).join(' ')}>
+                                {t.sources(sources.length)}
+                            </Tip>{' '}
+                            {t.cleanMany}
+                        </>
+                    )}
+                </span>
             </p>
         )
     return (
@@ -120,7 +136,9 @@ export function Abuse({server, compact}: {server: Server; compact?: boolean}) {
     return (
         <p className={compact ? 'k-t-meta k-status--warn' : 'ex-line ex-line--warn'}>
             {!compact && <TriangleAlert className='k-icon k-icon--sm' />}
-            <Tip content={t.abuseTip}>{text}</Tip>
+            <span>
+                <Tip content={t.abuseTip}>{text}</Tip>
+            </span>
         </p>
     )
 }
@@ -141,6 +159,18 @@ export const NoKeys = ({compact}: {compact?: boolean}) => (
         </span>
     </p>
 )
+
+/** Who owns the address, "AS64511 · Example Hosting", and the hostname it reads back, a line each. */
+export function Owner({server}: {server: Server}) {
+    const who = owner(server)
+    if (!who.name && !who.hostname) return null
+    return (
+        <div className='ex-owner'>
+            {who.name && <span>{who.name}</span>}
+            {who.hostname && <span className='k-mono'>{who.hostname}</span>}
+        </div>
+    )
+}
 
 /** Looks like, origin and network as terms with their tooltips, each a word. */
 export function Facts({server}: {server: Server}) {
@@ -171,7 +201,6 @@ export function Facts({server}: {server: Server}) {
  */
 export function ExitCard({server: s}: {server: Server}) {
     if (!s.exit) return null
-    const who = owner(s)
     return (
         <Card
             title={t.title}
@@ -180,14 +209,8 @@ export function ExitCard({server: s}: {server: Server}) {
         >
             <div className='ex-hero'>
                 <div className='ex-id'>
-                    <span className='ex-ip'>{s.exit}</span>
-                    {(who.name || who.hostname) && (
-                        <span className='k-t-meta'>
-                            {who.name}
-                            {who.name && who.hostname && ' · '}
-                            {who.hostname && <span className='k-mono'>{who.hostname}</span>}
-                        </span>
-                    )}
+                    <span className='ex-ip'>{exitTitle(s)}</span>
+                    <Owner server={s} />
                 </div>
                 <Score server={s} />
             </div>

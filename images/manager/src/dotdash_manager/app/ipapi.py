@@ -43,6 +43,8 @@ class IpapiCheck(BaseModel):
     # word for it: "Very Low", "Low", "Elevated", "High", "Very High".
     abuser_score: float | None = None
     abuser_level: str | None = None
+    # Where it is, as two letters: the exit's flag.
+    country_code: str | None = None
 
 
 def parse(ip: str, body: dict, at: int) -> IpapiCheck:
@@ -55,7 +57,8 @@ def parse(ip: str, body: dict, at: int) -> IpapiCheck:
                       datacenter_name=text(dc, "datacenter"), vpn=flag("is_vpn"), vpn_service=text(vpn, "service"),
                       proxy=flag("is_proxy"), tor=flag("is_tor"), abuser=flag("is_abuser"), mobile=flag("is_mobile"),
                       crawler=flag("is_crawler"), company=text(company, "name"), company_type=text(company, "type"),
-                      abuser_score=float(score[1]) if score else None, abuser_level=score[2] if score else None)
+                      abuser_score=float(score[1]) if score else None, abuser_level=score[2] if score else None,
+                      country_code=text(body.get("location"), "country_code"))
 
 
 def lookup(ip: str, key: str, at: int, transport: httpx.BaseTransport | None = None) -> tuple[IpapiCheck, None]:
