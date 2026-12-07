@@ -32,7 +32,10 @@ def deployment(d: Deployment) -> Activity:
     states = [s.state for s in d.machines]
     bad = [s.name for s in d.machines if s.state in ("failed", "refused")]
     took = sum(s in ("applied", "superseded") for s in states)
-    said = f"{CAUSES[d.cause].format(revision=d.revision, reason=d.reason)}: {took} of {len(states)} applied"
+    head = CAUSES[d.cause].format(revision=d.revision, reason=d.reason)
+    # A Publish that starts a rollout: its first wave.
+    head += f", {d.reason}" if d.cause == "publish" and d.reason else ""
+    said = f"{head}: {took} of {len(states)} applied"
     return Activity(at=d.at, kind="deployment", what=d.cause, said=said + (f"; not {', '.join(bad)}" if bad else ""),
                     outcome="failed" if bad else "pending" if "sent" in states else "ok",
                     machines=[s.name for s in d.machines])

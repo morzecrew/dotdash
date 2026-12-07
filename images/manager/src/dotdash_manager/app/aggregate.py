@@ -226,7 +226,8 @@ class Deployment(Model):
     revision: int | None = None
     machines: list[Shipped]
     # An auto-apply's: what set it off, as its round tells (deployments.reason);
-    # a rollout's, its wave. None for the others, and for one before 0.27.
+    # a rollout's, its wave, and a Publish's that starts one, its first. None
+    # for the others, and for one before 0.27 (a Publish's, before 0.32).
     reason: str | None = None
 
 
