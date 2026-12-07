@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- In Topology, a server's line into its exit carries its delay alone, and none where the server's own figure says it already, so the label fits beside the inspector.
+
+- An exit's flag comes from where CleanIP or ipapi.is place its address, the server's own only without them. Its panels in Topology space their lines apart, and ipapi.is's network type reads as ISP rather than Isp.
+
 ## [0.31.0] - 2026-12-07
 
 ### Added
