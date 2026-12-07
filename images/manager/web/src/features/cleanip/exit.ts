@@ -27,6 +27,17 @@ export function figure(s: Server): {label: string; value: number; tone: Tone; ti
     return risk == null ? null : {label: t.risk, value: risk, tone: riskTone(risk), tip: t.riskTip}
 }
 
+/**
+ * The exit as a title: its country's flag, as the lookups place the address (CleanIP's, else ipapi.is's), and its
+ * IPv4; without either, as the server's facts give it.
+ */
+export function exitTitle(s: Server): string | null {
+    const cc = s.exit_check?.country_code ?? s.exit_ipapi?.country_code
+    if (!s.exit_ip || !cc || !/^[A-Za-z]{2}$/.test(cc)) return s.exit ?? null
+    const flag = String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
+    return `${flag} ${s.exit_ip}`
+}
+
 /** Lines in their order: the group's -0 first, then -b1, -b2…, IPv6 lines last. */
 export const lineOrder = (a: string, b: string) => {
     const rank = (tag: string) => (tag.startsWith('ipv6') ? 2 : /-b\d+$/.test(tag) ? 1 : 0)
@@ -48,7 +59,9 @@ export function exitLine(s: Server): string | null {
 }
 
 const word = (label?: string | null) => label?.replace(/ IP$/, '') || null
-const cap = (w?: string | null) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : null)
+// ipapi.is's company type, lower-case: "isp" reads ISP, "hosting" Hosting.
+const cap = (w?: string | null) =>
+    !w ? null : w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)
 
 /** What it looks like, its origin and its network's kind, each one word; looks amber as a datacenter. */
 export function facts(s: Server) {

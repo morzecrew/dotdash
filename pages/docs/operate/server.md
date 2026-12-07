@@ -105,9 +105,9 @@ where a source doesn't check. An owner's network seen in abuse from
 "elevated" up shows in amber.
 
 With **Upstreams** shown, Topology draws each exit as a node of its own, one
-per address however many servers leave there, and each server's line into it
-with its tag and delay. Selecting it lists what sites see and the lines into
-it. A server reports the exit of the line it uses now, so its other lines stay
+per address however many servers leave there, and each server's line into it,
+with its delay where the server's own figure doesn't already say it. Selecting
+it lists what sites see and the lines into it. A server reports the exit of the line it uses now, so its other lines stay
 dashed beside it.
 
 ## Pin the exit IP

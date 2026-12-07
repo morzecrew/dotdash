@@ -63,18 +63,18 @@ describe('exits', () => {
                 facts: true,
                 burnt: false,
                 exit_ip: '203.0.113.7',
-                upstreams: {'upstream-0': {alive: true, delay_ms: 120}, 'upstream-b1': {alive: true, delay_ms: 140}},
+                upstreams: {'upstream-0': {alive: true, delay_ms: 120}, 'upstream-b1': {alive: true, delay_ms: 100}},
             },
             {name: 'b1', group: 'b', facts: true, burnt: false, upstreams: {'upstream-0': {alive: true, delay_ms: 41}}},
         ],
     }
     const {nodes, edges} = buildGraph(exiting, {upstreams: true})
 
-    it('meet at one node per address, each server’s line an edge into it with its tag and delay', () => {
+    it('meet at one node per address, each server’s line an edge into it, its delay unless its pill says it', () => {
         expect(nodes.filter((n) => n.kind === 'exit').map((n) => n.id)).toEqual(['exit:203.0.113.7'])
         expect(edges.filter((e) => e.target === 'exit:203.0.113.7').map((e) => [e.source, e.label])).toEqual([
-            ['server:a1', 'upstream-0 · 96 ms'],
-            ['server:a2', 'upstream-0 · 120 ms'],
+            ['server:a1', undefined],
+            ['server:a2', '120 ms'],
         ])
         expect(findsBy(nodes.find((n) => n.kind === 'exit') as GraphNode)).toEqual(['203.0.113.7', 'a1', 'a2'])
     })

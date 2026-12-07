@@ -1,7 +1,7 @@
 import dagre from '@dagrejs/dagre'
 
 import type {Cdn} from '@/features/cdns/api'
-import {exitLine, figure} from '@/features/cleanip/exit'
+import {exitLine, exitTitle, figure} from '@/features/cleanip/exit'
 import {cdnLabel, pct} from '@/features/cdns/model'
 import type {Machine, Reading} from '@/features/machines/api'
 import {busyWord, waitsFor} from '@/features/machines/health'
@@ -84,7 +84,7 @@ export const nameOf = (n: GraphNode) =>
                 ? `${n.server} · ${n.tag}`
                 : n.tag
             : n.kind === 'exit'
-              ? n.ip
+              ? ((n.servers[0] && exitTitle(n.servers[0])) ?? n.ip)
               : n.kind === 'cdn'
                 ? cdnLabel({name: n.view ? n.view.name : n.cdn.name, hosts: n.cdn.hosts})
                 : n.name
@@ -94,7 +94,7 @@ export const findsBy = (n: GraphNode) =>
     n.kind === 'cdn'
         ? [nameOf(n), ...n.cdn.hosts]
         : n.kind === 'exit'
-          ? [nameOf(n), ...n.servers.map((s) => s.name)]
+          ? [n.ip, ...n.servers.map((s) => s.name)]
           : [nameOf(n)]
 
 /** A reading that finds a path through false or names what blocks it. */
@@ -256,12 +256,13 @@ export function buildGraph(
                   ? n.servers.map((s) => {
                         const line = exitLine(s)
                         const u = line ? s.upstreams?.[line] : undefined
+                        const label = u ? lineLabel(s, u) : null
                         return {
                             id: `line:${s.name}>${n.id}`,
                             source: `server:${s.name}`,
                             target: n.id,
                             state: Object.values(s.upstreams ?? {}).some((x) => x.alive) ? 'up' : 'gone',
-                            ...(line && u ? {label: lineLabel(line, u)} : {}),
+                            ...(label ? {label} : {}),
                         }
                     })
                   : [],
@@ -333,9 +334,16 @@ function exits(servers: Server[]): GraphNode[] {
     return [...by].map(([ip, at]) => ({id: `exit:${ip}`, kind: 'exit' as const, ip, servers: at}))
 }
 
-/** A line's edge label: its tag and its delay while it answers, "upstream-0 · 96 ms". */
-const lineLabel = (tag: string, u: Upstream) =>
-    u.alive && u.delay_ms != null ? `${tag} · ${en.topology.ms(u.delay_ms)}` : tag
+/**
+ * The exit's line's edge label: its delay while it answers, "96 ms"; none where the server's pill says it already,
+ * its fastest line's with every line up. The tag tells nothing, the panels name it.
+ */
+function lineLabel(s: Server, u: Upstream): string | null {
+    if (!u.alive || u.delay_ms == null) return null
+    const ups = Object.values(s.upstreams ?? {})
+    const pill = ups.every((x) => x.alive) ? Math.min(...ups.map((x) => x.delay_ms ?? Infinity)) : null
+    return u.delay_ms === pill ? null : en.topology.ms(u.delay_ms)
+}
 
 /** A pill's one figure: what is wrong first, in its tone, else the most telling number. */
 export type Figure = {text: string; ms?: number; tone?: 'warn' | 'bad' | 'info'}

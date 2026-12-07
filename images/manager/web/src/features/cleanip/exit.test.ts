@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Schemas} from '@/shared/api/client'
 
-import {abuse, exitLine, facts, figure, flagged, gradeTone, owner, seenAs, seenLine} from './exit'
+import {abuse, exitLine, exitTitle, facts, figure, flagged, gradeTone, owner, seenAs, seenLine} from './exit'
 
 type Server = Schemas['ServerNode']
 
@@ -102,6 +102,16 @@ describe('the exit', () => {
         expect(seenLine(s)).toBe('Seen as a VPN (Example VPN) by all 3')
         expect(seenLine(server({exit_score: {vpn: false, proxy: false}}))).toBeNull()
         expect(seenAs(server()).sources).toEqual([])
+    })
+
+    it('takes its flag from where the lookups place it, the server’s own only without them', () => {
+        expect(exitTitle(server({exit: 'X 203.0.113.7', exit_check: {...check, country_code: 'de'}}))).toBe(
+            '\u{1F1E9}\u{1F1EA} 203.0.113.7',
+        )
+        expect(exitTitle(server({exit: 'X 203.0.113.7', exit_ipapi: {...ipapi, country_code: 'AT'}}))).toBe(
+            '\u{1F1E6}\u{1F1F9} 203.0.113.7',
+        )
+        expect(exitTitle(server({exit: 'X 203.0.113.7'}))).toBe('X 203.0.113.7')
     })
 
     it('says its network’s abuse from elevated up only', () => {

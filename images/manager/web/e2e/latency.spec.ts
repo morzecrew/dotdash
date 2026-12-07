@@ -79,7 +79,7 @@ test('Topology lists who watches a machine with their readings, and a server’s
         await page.getByRole('button', {name: /^Exit 203\.0\.113\.7, 71$/}).click()
         const panel = page.getByRole('complementary', {name: '203.0.113.7'})
         const sees = panel.getByRole('region', {name: 'What sites see'})
-        await expect(sees).toContainText('AS64511 · Example Hosting · vps7.example.com')
+        await expect(sees).toContainText('AS64511 · Example Hostingvps7.example.com')
         await expect(sees).toContainText('Datacenter')
         await expect(sees).toContainText('Example VPN')
         await expect(sees.getByRole('link', {name: 'CleanIP'})).toHaveAttribute(

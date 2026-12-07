@@ -15,7 +15,7 @@
 }
 .ex-ip {
     font-family: var(--k-mono);
-    font-size: 16px;
+    font-size: 15px;
     line-height: 22px;
     font-weight: 500;
 }
@@ -32,13 +32,16 @@
     font-weight: 500;
     color: var(--mz-text-muted);
 }
+/* As the kit's figures: tp-fig__value and k-metric__value. */
 .ex-score__value {
     display: flex;
     align-items: baseline;
-    gap: 4px;
-    font-size: 24px;
+    gap: 2px;
+    font-size: 20px;
     line-height: 28px;
     font-weight: 600;
+    letter-spacing: -0.005em;
+    font-variant-numeric: tabular-nums;
 }
 .ex-score__value .k-unit {
     font-size: 13px;
@@ -142,4 +145,32 @@
 .ex-matrix--compact th,
 .ex-matrix--compact td {
     padding: 4px 6px 4px 0;
+}
+.ex-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.ex-owner {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mz-text-dim);
+}
+.ex-owner .k-mono {
+    font-size: 12px;
+    color: var(--mz-text-muted);
+    overflow-wrap: anywhere;
+}
+/* The topology's exit sections: a block apart from the next, a fact row from the next. */
+.tp-sec__body.ex-body {
+    gap: 14px;
+    padding-top: 10px;
+}
+.tp-sec__body.ex-body .k-kv {
+    grid-template-columns: 96px minmax(0, 1fr);
+    row-gap: 10px;
 }
