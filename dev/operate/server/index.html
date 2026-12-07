@@ -1650,6 +1650,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#ipapiis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ipapi.is
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2223,6 +2245,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#ipapiis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ipapi.is
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the manager
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2505,14 +2549,35 @@ hour. To turn it off, set <code>exit_score_url=none</code>.</p>
 <h3 id="cleanip">CleanIP<a class="headerlink" href="#cleanip" title="Permanent link">&para;</a></h3>
 <p>The manager can also look each server's exit up on CleanIP. Add your API key
 from cleanip.io, under <strong>Account</strong>, <strong>API</strong>, at Settings, <strong>Advanced</strong>,
-<strong>CleanIP</strong>. The exit then shows CleanIP's score and grade, such as <code>71 · B</code>,
-whether the address is residential or a datacenter's, whether it's native or
-broadcast, and whether CleanIP finds it to be a proxy, a VPN or Tor.</p>
+<strong>CleanIP</strong>. The exit then shows CleanIP's purity score, 0 to 100, whether
+the address looks residential, mobile or a datacenter's, whether it's native
+or broadcast, and whether CleanIP finds it to be a proxy, a VPN or Tor. The
+score is plain from grade B up, amber at C and red at D and F; the grade is in
+its tooltip.</p>
 <p>The manager asks about each exit every 6 hours. Looking an address up again
 within 30 days is free. A new address counts against the key's daily quota,
 20 on the free plan. The manager looks up at most 20 a day, and none while
 the quota is spent. Each exit links to its report on cleanip.io, with or
 without a key.</p>
+<h3 id="ipapiis">ipapi.is<a class="headerlink" href="#ipapiis" title="Permanent link">&para;</a></h3>
+<p>For a second opinion, add an ipapi.is API key at Settings, <strong>Advanced</strong>,
+<strong>ipapi.is</strong>. The manager then reads whether ipapi.is detects the exit as a
+VPN, and which, a proxy, Tor or an abuser, who owns the address and its
+hostname, and how much of the owner's network was seen in abuse lately. It
+asks on the same 6-hour round as CleanIP, well within the free plan's 1,000
+lookups a day. The key goes in the request's body, never in a URL.</p>
+<h3 id="in-the-manager">In the manager<a class="headerlink" href="#in-the-manager" title="Permanent link">&para;</a></h3>
+<p>A server's page has an <strong>Exit</strong> card: the address, who owns it, one figure,
+CleanIP's purity score or, without a CleanIP key, proxycheck.io's proxy risk,
+and what the address looks like. <strong>Seen as</strong> says in one line that no source
+flags it, or lays out each source's word on VPN, proxy, Tor and abuser, a dash
+where a source doesn't check. An owner's network seen in abuse from
+"elevated" up shows in amber.</p>
+<p>With <strong>Upstreams</strong> shown, Topology draws each exit as a node of its own, one
+per address however many servers leave there, and each server's line into it
+with its tag and delay. Selecting it lists what sites see and the lines into
+it. A server reports the exit of the line it uses now, so its other lines stay
+dashed beside it.</p>
 <h2 id="pin-the-exit-ip">Pin the exit IP<a class="headerlink" href="#pin-the-exit-ip" title="Permanent link">&para;</a></h2>
 <p>To make <code>doctor</code> fail when the exit IP changes:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">probe_url</span><span class="o">=</span>https://api.ipify.org<span class="w"> </span><span class="s1">'probe_expect=^203\.0\.113\.7\s*$'</span>
