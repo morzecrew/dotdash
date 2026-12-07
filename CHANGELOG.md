@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The manager's image and `bootstrap.sh` carry morzer 0.23.0. Its fleet rows are ones 0.22 reads, so the manager and machines update in either order. On a machine, `sudo morzer self-update` makes the hourly fleet publish lighter: its journal read once, fewer Docker processes for the facts.
+
 - **Add machine** picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.
 
 - In Topology, a server's line into its exit carries its delay alone, and none where the server's own figure says it already, so the label fits beside the inspector.
