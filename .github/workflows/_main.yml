@@ -41,7 +41,7 @@ jobs:
       # The provenance publish.yml attests for the bundle.
       id-token: write
       attestations: write
-    uses: morzecrew/bundle-ci/.github/workflows/publish.yml@6c33b9bfa13aaeeb92fc2747d54bbadc96185850 # v0.14.0
+    uses: morzecrew/bundle-ci/.github/workflows/publish.yml@ddb37351dbcb7bdc18eb101a6722a2935d6e2d51 # v0.14.1
     with:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
