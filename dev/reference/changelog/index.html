@@ -5588,6 +5588,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>The manager's image and <code>bootstrap.sh</code> carry morzer 0.23.0. Its fleet rows are ones 0.22 reads, so the manager and machines update in either order. On a machine, <code>sudo morzer self-update</code> makes the hourly fleet publish lighter: its journal read once, fewer Docker processes for the facts.</p>
+</li>
+<li>
 <p><strong>Add machine</strong> picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.</p>
 </li>
 <li>
