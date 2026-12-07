@@ -367,12 +367,13 @@ def preview(net: Aggregate) -> tuple[Preview, dict[str, dict]]:
         p, doc, report = last(o, m), send.get(m.name), held(o, m)
         state = ("not joined" if not m.joined else "waiting" if m.name not in docs
                  else "unchanged" if doc is None else "first" if p is None else "changed")
-        changes = [] if not doc else from_report(report, doc) if report is not None else diff(p and p.document, doc,
-                                                                                               moved)
+        # A cover app's document is empty while its update timer decides its release: still one to send.
+        changes = [] if doc is None else from_report(report, doc) if report is not None else diff(p and p.document,
+                                                                                                   doc, moved)
         changes = [on_trial(c, trial, net.settings.auto_apply) for c in changes]
         machines.append(MachineChanges(name=m.name, kind=m.kind, state=state, changes=changes,
                                        against="last" if p else "reported" if report is not None else None,
-                                       digest=doc and digest(doc)))
+                                       digest=None if doc is None else digest(doc)))
     machines += [MachineChanges(name=m.name, kind=m.kind, state="removed")
                  for m in net.live.roster.machines if draft.roster.find(m.name) is None]
     blocked = (["no bucket and authority yet: set them up first"] if net.signer is None else []) + \
