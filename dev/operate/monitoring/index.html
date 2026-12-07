@@ -2351,6 +2351,10 @@ were read. Below it:</p>
 <li><strong>Path success</strong> and <strong>Median latency</strong> cover every canary's readings over
   24 hours or 7 days. Latency turns amber while any path is over its
   <a href="#the-slow-line">slow line</a>.</li>
+<li><strong>Traffic</strong> adds up what devices moved through the servers over the same
+  span, as bars by the hour, against the span before. Servers count it with
+  their <code>device-traffic</code> profile; a relay's devices count at the server they
+  go on to.</li>
 <li><strong>Machines healthy</strong>, <strong>Relays live</strong>, <strong>Devices</strong>, <strong>Newest snapshot</strong> and
   <strong>Nearest certificate</strong> each open their page.</li>
 <li><strong>Groups</strong> shows each group as a chain: relays and their legs, the server,
