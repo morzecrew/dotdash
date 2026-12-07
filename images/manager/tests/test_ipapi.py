@@ -18,6 +18,7 @@ ANSWER = {
     "datacenter": {"datacenter": "Example DC", "network": "198.51.100.0 - 198.51.100.255"},
     "company": {"name": "Example Hosting", "abuser_score": "0.0117 (Elevated)", "type": "hosting"},
     "asn": {"asn": 64511, "abuser_score": "0.0029 (Low)", "type": "hosting"},
+    "location": {"country_code": "ZZ"},
 }
 
 
@@ -36,7 +37,8 @@ def test_an_answer_reads_as_what_it_detects_who_owns_it_and_their_abuse():
     assert check == IpapiCheck(ip="198.51.100.7", at=1, hostname="vps7.example.com", datacenter=True,
                                datacenter_name="Example DC", vpn=True, vpn_service="Example VPN", proxy=False,
                                tor=False, abuser=False, mobile=False, crawler=False, company="Example Hosting",
-                               company_type="hosting", abuser_score=0.0117, abuser_level="Elevated")
+                               company_type="hosting", abuser_score=0.0117, abuser_level="Elevated",
+                               country_code="ZZ")
     bare, _ = read(200, {"ip": "198.51.100.7", "company": {"abuser_score": "lots"}, "vpn": "x"})
     assert (bare.vpn_service, bare.abuser_score, bare.datacenter) == (None, None, None), "malformed is left out"
 

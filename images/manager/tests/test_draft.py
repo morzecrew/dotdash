@@ -185,6 +185,13 @@ def test_a_rename_refuses_a_taken_name_or_folder_and_links_on_anything_but_a_rel
     assert "folder" in refused("manager.invalid", draft.add_machine, net, "a1", "server", {}, None)
 
 
+def test_a_machine_is_added_under_no_name_the_draft_or_the_live_network_has():
+    net = network()
+    refused("manager.taken", draft.add_machine, net, "a1", "server", {}, None)
+    draft.remove_machine(net, "r1")
+    assert "Publish its removal first" in refused("manager.taken", draft.add_machine, net, "r1", "relay", {}, None)
+
+
 def test_a_relays_name_on_its_devices_changes_in_the_draft_alone_for_publish():
     net = network()
     assert draft.rename(net, "r1", "edge", links=True)

@@ -2681,6 +2681,8 @@ export interface components {
             abuser_score?: number | null;
             /** Abuser Level */
             abuser_level?: string | null;
+            /** Country Code */
+            country_code?: string | null;
         };
         /** IpapiKey */
         IpapiKey: {

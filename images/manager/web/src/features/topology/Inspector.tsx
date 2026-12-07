@@ -4,8 +4,8 @@ import {ArrowRight, Cloud, Eye, Globe, Network, RadioTower, Server, Waypoints, X
 import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
-import {exitLine, facts, figure, owner, seenLine} from '@/features/cleanip/exit'
-import {Abuse, CleanIpLink, exitMeta, NoKeys, SeenAs} from '@/features/cleanip/Exit'
+import {exitLine, exitTitle, facts, figure, owner, seenLine} from '@/features/cleanip/exit'
+import {Abuse, CleanIpLink, exitMeta, NoKeys, Owner, SeenAs} from '@/features/cleanip/Exit'
 import {lastReading, pct} from '@/features/cdns/model'
 import {agoParts, busyWord, CERT_WARN} from '@/features/machines/health'
 import {LatencyDialog} from '@/features/machines/Latency'
@@ -662,8 +662,8 @@ function describe(ctx: Ctx): View {
                     meta: line ? en.exit.via(line) : undefined,
                     action: <CleanIpLink exit={s.exit} />,
                     body: (
-                        <div className='tp-sec__body'>
-                            <Code value={s.exit} />
+                        <div className='tp-sec__body ex-body'>
+                            <Code value={exitTitle(s) ?? s.exit} />
                             {brief && <span className='k-t-meta'>{brief}</span>}
                             {seenLine(s) && <span className='k-t-meta k-status--warn'>{seenLine(s)}</span>}
                             <Abuse
@@ -898,7 +898,6 @@ function describe(ctx: Ctx): View {
         const s = node.servers[0]
         if (!s?.exit) return {status: {text: ''}, figs: [], sections: []}
         const f = facts(s)
-        const who = owner(s)
         const names = node.servers.map((x) => x.name)
         return {
             status: {
@@ -913,10 +912,8 @@ function describe(ctx: Ctx): View {
                     meta: exitMeta(s),
                     action: <CleanIpLink exit={s.exit} />,
                     body: (
-                        <div className='tp-sec__body'>
-                            {(who.name || who.hostname) && (
-                                <span className='k-t-meta'>{[who.name, who.hostname].filter(Boolean).join(' · ')}</span>
-                            )}
+                        <div className='tp-sec__body ex-body'>
+                            <Owner server={s} />
                             {(f.looks || f.origin || f.network) && (
                                 <dl className='k-kv'>
                                     {f.looks && (
