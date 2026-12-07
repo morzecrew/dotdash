@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-07
+
 ### Added
 
 - Each kind's line in Settings, **Updates**, acme-dns and cover apps included, takes **Through the manager**: the manager names each new release itself. With auto-apply on it goes out at the kind's hour, in waves; otherwise it waits in the draft, and a newer one replaces it.
