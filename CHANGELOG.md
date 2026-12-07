@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Each kind's line in Settings, **Updates**, acme-dns and cover apps included, takes **Through the manager**: the manager names each new release itself. With auto-apply on it goes out at the kind's hour, in waves; otherwise it waits in the draft, and a newer one replaces it.
+
 - A site's **Cover** card swaps its cover app for another, installed beside it first, or uninstalls one with its data. **Checks** warns about a site that serves the bundled page, and about one app serving most of three sites or more.
 
 - The manager installs a cover app on a server or relay that serves the bundled page: **Add a cover app** on its **Cover** card picks one, the app fewest sites serve first. Its command installs the app with names and passwords of its own, then points the site at it once it runs.

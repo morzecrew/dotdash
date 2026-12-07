@@ -829,10 +829,11 @@ export const en = {
             server: 'Servers',
             relay: 'Relays',
             canary: 'Canaries',
+            utility: 'Acme DNS',
             app: 'Cover apps',
         },
         ifNothing: 'If you do nothing',
-        ifNothingMeta: 'machines install new releases by themselves, when a release can be rolled back',
+        ifNothingMeta: 'what each kind does when a new release comes out',
         scheduleFoot:
             'Each machine waits up to 30 minutes past its hour. A release that needs you first waits, staged, for Update now.',
         holdEvery: 'Hold every update',
@@ -842,7 +843,14 @@ export const en = {
         holdOff: 'Off: each kind follows its line below',
         nightly: 'Nightly',
         stay: 'Stay where they are',
+        through: 'Through the manager',
         nightlyAt: (hour: string) => `Install new releases nightly at ${hour} UTC`,
+        throughSends: (hour: string, on: string | null) =>
+            `The manager sends each new release at ${hour} UTC, in waves${on ? ` · names ${on}` : ''}`,
+        throughDrafts: (on: string | null) =>
+            `The manager drafts each new release for Publish${on ? ` · names ${on}` : ''}`,
+        throughNeedsYou: (version: string) =>
+            `${version} waits in the draft: it needs you, so after Publish run Update to on each machine’s page`,
         heldWould: (hour: string) => `Held: would install nightly at ${hour} UTC`,
         stayLine: 'Stay on what they run until set back to Nightly',
         pinned: (version: string) => `Install ${version}, then stay · from Update now`,

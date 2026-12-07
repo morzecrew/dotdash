@@ -722,7 +722,10 @@ class Shared(BaseModel):
     server_release: Release | None = None
     relay_release: Release | None = None
     canary_release: Release | None = None
+    utility_release: Release | None = None
     app_release: Release | None = None
+    # The kinds whose release the manager names itself (app.through).
+    through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
 
 
 class NetworkEdit(Shared):
@@ -766,14 +769,15 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
     r, s, channels = net.draft.roster, net.settings, channels or {}
     rows = net.observed.rows
     offered = {k: _offered([(rows.get(m.name) or {}) for m in getattr(r, k)], channels.get(k))
-               for k in ("server", "relay", "canary")}
+               for k in ("server", "relay", "canary", "utility")}
     # dotdash-utils releases every cover app at once, under one version.
     offered["app"] = latest_patches([v for a in COVER_APPS for v in _offered([], channels.get(a))] +
                                     [v for m in r.app for v in _offered([rows.get(m.name) or {}], None)], minors=None)
     return NetworkView(subscription=r.subscription, ipv6=r.ipv6, direct=r.direct,
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
-                       canary_release=r.canary_release, app_release=r.app_release, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       canary_release=r.canary_release, utility_release=r.utility_release, app_release=r.app_release,
+                       through=r.through, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)

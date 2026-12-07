@@ -144,9 +144,10 @@ from Publish:
 
 - **Hold every update** (Settings, **Updates**) keeps every machine on what it
   runs. A bad release caught on the servers at 02:00 never reaches the relays.
-- **Servers**, **Relays** and **Canaries** (Settings, **Updates**) take
-  **Nightly**, **Stay where they are**, or **Install 1.2.3, then stay**.
-  **Back to nightly** clears it.
+- **Servers**, **Relays**, **Canaries**, **Acme DNS** and **Cover apps**
+  (Settings, **Updates**) take **Nightly**, **Through the manager**, **Stay
+  where they are**, or **Install 1.2.3, then stay**. **Back to nightly**
+  clears it. Acme DNS and Cover apps show once the manager follows one.
 - **Release**, in a machine's settings, takes **Hold where it is** or
   **Install 1.2.3, then stay on it**. **As its kind** clears it.
 
@@ -155,6 +156,24 @@ named release installs only if it can be rolled back.
 
 The machine's **Document & sync** tab shows the result. **By itself** says
 held, or refused with why. **Waits for …** names a release it will install.
+
+### Through the manager
+
+On a kind's line set to **Through the manager**, the manager names each new
+release its channel offers, in place of each machine's update timer:
+
+- **With auto-apply on**, a release goes out at the kind's hour: servers at
+  02:00 UTC, relays 04:00, acme-dns 05:00, canaries 06:00, cover apps 06:30.
+  More than one machine goes in [waves](#waves), one rollout at a time, so a
+  night's kinds go in that order.
+- **With auto-apply off**, it waits in the draft for Publish. A newer release
+  replaces it there.
+- **A release that needs you** waits in the draft either way. The line says
+  so. After Publish, run **Update to** on each machine's page.
+
+The kind's release only moves forward. A machine's own release and **Hold
+every update** still win. Nightly keeps working while the manager is down;
+this doesn't.
 
 ## Sync hint
 

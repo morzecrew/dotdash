@@ -3021,8 +3021,15 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** Utility Release */
+            utility_release?: string | null;
             /** App Release */
             app_release?: string | null;
+            /**
+             * Through
+             * @default []
+             */
+            through?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -3072,8 +3079,15 @@ export interface components {
             relay_release?: string | null;
             /** Canary Release */
             canary_release?: string | null;
+            /** Utility Release */
+            utility_release?: string | null;
             /** App Release */
             app_release?: string | null;
+            /**
+             * Through
+             * @default []
+             */
+            through?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */

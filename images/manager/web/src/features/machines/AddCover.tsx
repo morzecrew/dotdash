@@ -9,8 +9,8 @@ import type {Machine, TicketRequest} from './api'
 const c = en.machines.overview.cover
 
 type Product = NonNullable<TicketRequest['product']>
-/** dotdash-utils' cover apps, in the order the dialog lists them. */
-const PRODUCTS: Product[] = ['vaultwarden', 'uptime-kuma', 'beszel', 'gotify', 'registry']
+/** dotdash-utils' cover apps, in the order the dialog lists them: each its own channel. */
+export const COVER_APPS: Product[] = ['vaultwarden', 'uptime-kuma', 'beszel', 'gotify', 'registry']
 
 /**
  * Which cover app host's site serves, picked in a modal: each with what visitors see and how many sites serve it
@@ -36,7 +36,7 @@ export function AddCover({
 }) {
     const id = useId()
     const served = (p: Product) => all.filter((m) => m.site?.serves === 'app' && m.site.app === p).length
-    const listed = PRODUCTS.filter((p) => p !== swap)
+    const listed = COVER_APPS.filter((p) => p !== swap)
     const fewest = listed.reduce((a, b) => (served(b) < served(a) ? b : a))
     const [pick, setPick] = useState<Product>(fewest)
     return (

@@ -1,0 +1,104 @@
+"""Through the manager: a kind whose line in Settings, Updates is set so
+(Network.through) gets each new release its channel offers named as the
+kind's release by the manager itself, in place of each machine's update
+timer deciding (Nightly) or a release staying named (Stay).
+
+Each observe round, for each such kind of the live roster with machines and
+a newest release newer than the one it names:
+
+- with auto-apply on, a release that installs unattended goes out at the
+  kind's hour (core.join.SCHEDULES): once that hour has come since the
+  release was pushed, it is named in live, and in the draft where the
+  draft's was live's, as Publish would; more than one machine moving starts a
+  rollout in waves (apply.planned), one at a time, so a night's kinds go out
+  in their order;
+- else (auto-apply off, or a release that needs you: one an update ticket
+  installs) it is named in the draft, at once, and waits for Publish; a
+  newer one replaces it there.
+
+A kind's release only moves forward: an older one named by hand gives way to
+the channel's newest, a machine's own release is never touched, and Hold
+every update holds this too. Pure, but for the copies it replaces.
+"""
+
+import re
+
+from ..core.join import SCHEDULES
+from ..core.roster import COVER_APPS, Network
+from . import apply, rollout
+from .aggregate import Activity, Aggregate, Copy, Observed
+from .releases import Channel, ReleaseInfo
+
+DAY = 86400
+# Each kind's hour, in seconds past midnight UTC: its update timer's.
+HOURS = {k: int(h) * 3600 + int(m) * 60 for k, s in {**SCHEDULES, "app": SCHEDULES[COVER_APPS[0]]}.items()
+         if k not in COVER_APPS for h, m in [re.findall(r"\d\d", s.split()[1])[:2]]}
+NAMES = {"server": "servers", "relay": "relays", "canary": "canaries", "utility": "acme-dns", "app": "cover apps"}
+
+
+NONE = (-1, -1, -1)
+
+
+def _v(text: str | None) -> tuple[int, int, int]:
+    """A release's version, to compare; NONE for hold, none or a prerelease."""
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text or "")
+    return (int(m[1]), int(m[2]), int(m[3])) if m else NONE
+
+
+def newest(kind: str, channels: dict[str, Channel]) -> ReleaseInfo | None:
+    """The newest release a kind's channel offers: the cover apps' of every
+    product, as dotdash-utils releases them all under one version."""
+    got = [c.newest for k in (COVER_APPS if kind == "app" else (kind,)) if (c := channels.get(k)) and c.newest
+           and _v(c.newest.version) > NONE]
+    return max(got, key=lambda r: _v(r.version), default=None)
+
+
+def hour(kind: str, now: int) -> int:
+    """The kind's hour last come, at or before now."""
+    return (now - HOURS[kind]) // DAY * DAY + HOURS[kind]
+
+
+def _named(c: Copy, kind: str, version: str) -> Copy:
+    roster = Network.model_validate({**c.roster.model_dump(), f"{kind}_release": version})
+    return Copy(roster=roster, keys=c.keys, ids=c.ids, passwords=c.passwords, rotation=c.rotation)
+
+
+def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) -> list[Activity]:
+    """Each kind through the manager moved to its channel's newest, as above,
+    into net's copies and o's rollout. Returns the activity it makes."""
+    live, out = net.live.roster, []
+    if live.hold_updates:
+        return out
+    for kind in live.through:
+        if not getattr(live, kind) or (info := newest(kind, channels)) is None:
+            continue
+        v, key = info.version, f"{kind}_release"
+        sends = net.settings.auto_apply and info.unattended
+        named = getattr(live if sends else net.draft.roster, key)
+        if _v(named) >= _v(v):
+            continue
+        if sends:
+            if o.rollout or (info.released_at or 0) > hour(kind, now):
+                continue
+            was, drafted = net.live, getattr(net.draft.roster, key)
+            net.live = _named(was, kind, v)
+            # The draft's too, unless it was edited since: but one the manager drafted before, older, gives way.
+            if drafted == getattr(was.roster, key) or NONE < _v(drafted) < _v(v):
+                net.draft = _named(net.draft, kind, v)
+            net.revision += 1
+            if plan := apply.planned(net, now, o, was.roster, net.live.roster):
+                o.rollout = plan
+                out.append(rollout.line(now, plan, "started", f"by the manager at the {NAMES[kind]}' hour, in "
+                                        f"{len(plan.waves)} waves, {rollout.plan(plan)}", sorted(plan.to)))
+            else:
+                out.append(Activity(at=now, kind="rollout", what="sent", outcome="ok",
+                                    machines=[m.name for m in getattr(live, kind)],
+                                    said=f"Release {v} for {NAMES[kind]}: sent by the manager at their hour"))
+        else:
+            net.draft, net.revision = _named(net.draft, kind, v), net.revision + 1
+            out.append(Activity(at=now, kind="rollout", what="drafted", outcome="ok" if info.unattended else "warning",
+                                machines=[m.name for m in getattr(live, kind)],
+                                said=f"Release {v} for {NAMES[kind]}: drafted by the manager, " +
+                                ("for Publish" if info.unattended else
+                                 "for Publish; it needs you: then each machine's Update to on its page")))
+    return out

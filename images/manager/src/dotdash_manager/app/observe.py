@@ -65,7 +65,7 @@ from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
 from ..core.roster import Network, Relay, Server
-from . import acme, activity, apply, checks, deployments, draft, hint, rollout
+from . import acme, activity, apply, checks, deployments, draft, hint, rollout, through
 from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
 from .backups import Backups, Outcome
@@ -341,6 +341,10 @@ class Observer:
             live, valid = net.live.roster, net.settings.valid_days * DAY
             more, events = judge(net, o, facts, now)
             ceiling = net.settings.update_minutes * 60
+            # A kind through the manager moved to its channel's newest (app.through), so auto-apply sends it.
+            for line in through.step(net, o, self.releases.channels if self.releases else {}, now):
+                activity.add(o, line)
+            live = net.live.roster
             # A rollout's next wave first, so what auto-apply renders holds back only the waves after it.
             sent = await self.roll(mz, net, o, rollout.advance(
                 o.rollout, rows, {n: p.serial for n, p in o.published.items()}, now, ceiling),
