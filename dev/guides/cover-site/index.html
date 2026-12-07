@@ -2449,20 +2449,26 @@ HTTPS inside the link.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash-relay<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">tunnel_host</span><span class="o">=</span>peer.example.net
 </code></pre></div>
 <h2 id="in-the-manager">In the manager<a class="headerlink" href="#in-the-manager" title="Permanent link">&para;</a></h2>
-<p>Servers and relays report their <code>cover</code> in their facts. The manager's
-Machines page has a <strong>Cover</strong> column for them, and a machine's page has a
-<strong>Cover</strong> card:</p>
+<p>Servers and relays report their <code>cover</code> in their facts. A machine's page has
+a <strong>Cover</strong> card that says what visitors see:</p>
 <ul>
-<li>a cover app from dotdash-utils, by its name;</li>
+<li>a cover app from dotdash-utils, by its name and the page it shows;</li>
 <li><strong>Your own app</strong> for any other address;</li>
-<li><strong>Bundled page</strong>, in amber: the same page as every dotdash site with no
-  app.</li>
+<li><strong>The bundled page</strong>, with <strong>no cover app</strong> in amber: the same page as
+  every dotdash site with no app.</li>
 </ul>
+<p>The card only reads. Its one button makes the change there is to make:
+<strong>Change…</strong>, <strong>Add a cover app…</strong>, <strong>Take over…</strong>, or <strong>Uninstall</strong> after a
+swap.</p>
+<p>On the Machines page, each app the manager follows is a slim row under its
+host, with its health when it isn't healthy and its release. A host whose
+site serves the bundled page says <strong>no cover app</strong> beside its name. The
+<strong>Cover apps</strong> tab lists the apps alone, each with its host.</p>
 <h3 id="install-a-cover-app">Install a cover app<a class="headerlink" href="#install-a-cover-app" title="Permanent link">&para;</a></h3>
 <p>A server or relay whose site serves the bundled page offers <strong>Add a cover
 app</strong> on its <strong>Cover</strong> card:</p>
 <ol>
-<li>Pick the app. Each one lists what visitors see and how many of your sites
+<li>Pick the app in <strong>Cover of</strong> the machine. Each one lists what visitors see and how many of your sites
    serve it already. The one fewest sites serve is picked first, so the
    sites vary.</li>
 <li>Select <strong>Install</strong>, and run the command it gives on the machine. It
@@ -2477,17 +2483,20 @@ app</strong> on its <strong>Cover</strong> card:</p>
 <p>The host has to be joined, and its facts have to name the domain its site
 serves. The card offers nothing in place of an app of your own.</p>
 <h3 id="swap-or-uninstall-a-cover-app">Swap or uninstall a cover app<a class="headerlink" href="#swap-or-uninstall-a-cover-app" title="Permanent link">&para;</a></h3>
-<p>A site that serves a followed app alone offers <strong>Swap</strong> and <strong>Uninstall</strong> on
-its <strong>Cover</strong> card:</p>
+<p>A site that serves a followed app alone offers <strong>Change…</strong> on its <strong>Cover</strong>
+card, and <strong>Change cover</strong> under <strong>Actions</strong> on the app's page. <strong>Cover of</strong>
+the machine lists the app it serves, the other apps to swap to, and the
+bundled page:</p>
 <ul>
-<li><strong>Swap</strong> installs another app beside the first, as <strong>Add a cover app</strong>
+<li><strong>Swap to</strong> installs another app beside the first, as <strong>Add a cover app</strong>
   does, and the site serves the new one once it runs. It never serves the
   bundled page in between. Then <strong>Uninstall</strong> the old one, which the card
   now offers.</li>
-<li><strong>Uninstall</strong> gives a command that takes the app off the machine with its
-  data there; its backups on the bucket stay. If the site served it, the
-  command first sets the site back to the bundled page. The app then leaves
-  the draft, and Publish stops its document.</li>
+<li><strong>The bundled page</strong> uninstalls the app: a command that takes it off the
+  machine with its data there; its backups on the bucket stay. The command
+  first sets the site back to the bundled page. The app then leaves the
+  draft, and Publish stops its document. <strong>Uninstall</strong> under <strong>Actions</strong> on
+  the app's page does the same.</li>
 </ul>
 <p><strong>Checks</strong> warns about a site that serves the bundled page, the same on every
 site without an app. With three sites or more, it warns too when one app
@@ -2503,13 +2512,15 @@ host does:</p>
 <li>Publish. The app's first document names its release alone: nothing else
    changes on it.</li>
 </ol>
-<p>The app then sits on its host's <strong>Cover</strong> card with its health and release.
-Select it to open its page, with its document, its release and its actions.
-It stays out of the Machines list.</p>
+<p>The app then sits on its host's <strong>Cover</strong> card and under its host on the
+Machines page. Select it to open its page: <strong>Overview</strong> says what visitors
+see and names its host, and <strong>Document &amp; sync</strong> holds its document, release
+and sync.</p>
 <ul>
 <li><strong>Updates:</strong> the app takes dotdash-utils' releases on its own channel, at
   06:30 UTC, after the canaries. <strong>Cover apps</strong> under Settings, <strong>Updates</strong>,
-  sets nightly or stay for all of them, and <strong>Edit</strong> on its page sets its own.
+  sets nightly or stay for all of them, and <strong>Edit</strong> on its <strong>Sync</strong> card
+  sets its own.
   A release that needs you waits, staged, for <strong>Update to</strong> on its page.</li>
 <li><strong>Its folder and credential:</strong> it uses its host's, under the host's folder
   on the bucket.</li>
