@@ -16,7 +16,7 @@
 set -euo pipefail
 
 xray=ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
-caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:670f29427981d9d597c0958a2d43e3e5cde5948b8f8c225bc5ffa7ec1eb6ac07
+caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
 sudo docker pull -q "${xray}" >/dev/null || die "pulling ${xray} failed"
 sudo docker pull -q "${caddy}" >/dev/null || die "pulling ${caddy} failed"
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
