@@ -1,6 +1,7 @@
 import dagre from '@dagrejs/dagre'
 
 import type {Cdn} from '@/features/cdns/api'
+import {exitLine, figure} from '@/features/cleanip/exit'
 import {cdnLabel, pct} from '@/features/cdns/model'
 import type {Machine, Reading} from '@/features/machines/api'
 import {busyWord, waitsFor} from '@/features/machines/health'
@@ -20,7 +21,10 @@ export type GraphNode =
     | {id: string; kind: 'group'; name: string}
     | {id: string; kind: 'server'; server: Server; watchedBy: string[]}
     | {id: string; kind: 'canary'; name: string; watches: string[]}
-    | {id: string; kind: 'upstream'; server: string; tag: string; upstream: Upstream}
+    /** A server's line; aside: not the line its exit was found through, whose exit is its own node. */
+    | {id: string; kind: 'upstream'; server: string; tag: string; upstream: Upstream; aside: boolean}
+    /** An exit address, every server whose line leaves there meeting at it: what sites see. */
+    | {id: string; kind: 'exit'; ip: string; servers: Server[]}
     /** A CDN in front of a relay or server, as its node lists it; view: the CDNs page's row, its state and readings. */
     | {id: string; kind: 'cdn'; of: string; cdn: CdnRef & {id: string}; view?: Cdn; paused: boolean}
 
@@ -28,7 +32,8 @@ export type GraphNode =
  * live, down, refused, starting, absent: a relay's own last word on a group, waits where it is down as the group's
  * servers are themselves (machines/health waitsFor); via: a relay through another; serves:
  * a group's server, down when that server is; watch: a canary's target, blocked when its reading there fails a path;
- * up and gone: a server's upstream line answering or not; site and door: a CDN to its machine, by its kind.
+ * up and gone: a server's upstream line answering or not, aside one answering that its exit doesn't leave through;
+ * site and door: a CDN to its machine, by its kind.
  */
 export type EdgeState = string
 
@@ -75,13 +80,22 @@ export const nameOf = (n: GraphNode) =>
         : n.kind === 'server'
           ? n.server.name
           : n.kind === 'upstream'
-            ? n.tag
-            : n.kind === 'cdn'
-              ? cdnLabel({name: n.view ? n.view.name : n.cdn.name, hosts: n.cdn.hosts})
-              : n.name
+            ? n.aside
+                ? `${n.server} · ${n.tag}`
+                : n.tag
+            : n.kind === 'exit'
+              ? n.ip
+              : n.kind === 'cdn'
+                ? cdnLabel({name: n.view ? n.view.name : n.cdn.name, hosts: n.cdn.hosts})
+                : n.name
 
-/** What Find matches a node by: its name, and a CDN's hosts too. */
-export const findsBy = (n: GraphNode) => (n.kind === 'cdn' ? [nameOf(n), ...n.cdn.hosts] : [nameOf(n)])
+/** What Find matches a node by: its name, a CDN's hosts too, an exit its servers too. */
+export const findsBy = (n: GraphNode) =>
+    n.kind === 'cdn'
+        ? [nameOf(n), ...n.cdn.hosts]
+        : n.kind === 'exit'
+          ? [nameOf(n), ...n.servers.map((s) => s.name)]
+          : [nameOf(n)]
 
 /** A reading that finds a path through false or names what blocks it. */
 export const blocks = (r: Reading) => !!r.blocked_by || Object.values(r.paths ?? {}).some((through) => !through)
@@ -165,16 +179,22 @@ export function buildGraph(
             server,
             watchedBy: watchers.get(server.name) ?? [],
         })),
+        // A server's exit, one node per address however many servers leave there; its other lines stay its own.
+        ...(layers.upstreams ? exits(keptServers) : []),
         ...(layers.upstreams
-            ? keptServers.flatMap((s) =>
-                  Object.entries(s.upstreams ?? {}).map(([tag, upstream]) => ({
-                      id: `upstream:${s.name}/${tag}`,
-                      kind: 'upstream' as const,
-                      server: s.name,
-                      tag,
-                      upstream,
-                  })),
-              )
+            ? keptServers.flatMap((s) => {
+                  const line = s.exit_ip ? exitLine(s) : null
+                  return Object.entries(s.upstreams ?? {})
+                      .filter(([tag]) => tag !== line)
+                      .map(([tag, upstream]) => ({
+                          id: `upstream:${s.name}/${tag}`,
+                          kind: 'upstream' as const,
+                          server: s.name,
+                          tag,
+                          upstream,
+                          aside: !!s.exit_ip,
+                      }))
+              })
             : []),
         ...(layers.cdns
             ? [
@@ -222,17 +242,29 @@ export function buildGraph(
             target: `server:${s.name}`,
             state: s.burnt || machines?.get(s.name)?.down ? 'down' : 'serves',
         })),
-        ...nodes.flatMap((n) =>
+        ...nodes.flatMap((n): GraphEdge[] =>
             n.kind === 'upstream'
                 ? [
                       {
                           id: `line:${n.server}>${n.tag}`,
                           source: `server:${n.server}`,
                           target: n.id,
-                          state: n.upstream.alive ? 'up' : 'gone',
+                          state: !n.upstream.alive ? 'gone' : n.aside ? 'aside' : 'up',
                       },
                   ]
-                : [],
+                : n.kind === 'exit'
+                  ? n.servers.map((s) => {
+                        const line = exitLine(s)
+                        const u = line ? s.upstreams?.[line] : undefined
+                        return {
+                            id: `line:${s.name}>${n.id}`,
+                            source: `server:${s.name}`,
+                            target: n.id,
+                            state: Object.values(s.upstreams ?? {}).some((x) => x.alive) ? 'up' : 'gone',
+                            ...(line && u ? {label: lineLabel(line, u)} : {}),
+                        }
+                    })
+                  : [],
         ),
         // Into its machine from the left, the devices' side: devices → CDN → relay reads left to right.
         ...nodes.flatMap((n): GraphEdge[] =>
@@ -293,6 +325,17 @@ export function buildGraph(
         height: size.height ?? 0,
     }
 }
+
+/** The exit nodes: one per address the kept servers' facts name, with every server that leaves there. */
+function exits(servers: Server[]): GraphNode[] {
+    const by = new Map<string, Server[]>()
+    for (const s of servers) if (s.exit_ip) by.set(s.exit_ip, [...(by.get(s.exit_ip) ?? []), s])
+    return [...by].map(([ip, at]) => ({id: `exit:${ip}`, kind: 'exit' as const, ip, servers: at}))
+}
+
+/** A line's edge label: its tag and its delay while it answers, "upstream-0 · 96 ms". */
+const lineLabel = (tag: string, u: Upstream) =>
+    u.alive && u.delay_ms != null ? `${tag} · ${en.topology.ms(u.delay_ms)}` : tag
 
 /** A pill's one figure: what is wrong first, in its tone, else the most telling number. */
 export type Figure = {text: string; ms?: number; tone?: 'warn' | 'bad' | 'info'}
@@ -364,7 +407,12 @@ export function figureOf(n: GraphNode, t: Topology, machines?: Machines): Figure
     }
     if (n.kind === 'canary') return {text: tt.watches(n.watches.length)}
     if (n.kind === 'cdn') return cdnFigure(n.view)
-    return n.upstream.alive ? ms(n.upstream.delay_ms) : {text: tt.down, tone: 'bad'}
+    if (n.kind === 'exit') {
+        const f = n.servers[0] && figure(n.servers[0])
+        return f ? {text: String(f.value), ...(f.tone ? {tone: f.tone} : {})} : null
+    }
+    if (!n.upstream.alive) return {text: tt.down, tone: 'bad'}
+    return n.aside ? {text: en.exit.noExitYet} : ms(n.upstream.delay_ms)
 }
 
 /**

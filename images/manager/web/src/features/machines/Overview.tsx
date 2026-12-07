@@ -1,22 +1,10 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {
-    AppWindow,
-    ArrowLeftRight,
-    Check,
-    ChevronRight,
-    Cloud,
-    Download,
-    ExternalLink,
-    Globe,
-    Info,
-    Plus,
-    Trash2,
-} from 'lucide-react'
+import {AppWindow, ArrowLeftRight, Check, ChevronRight, Cloud, Download, Globe, Info, Plus, Trash2} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
-import {checkFlags, checkLine, reportUrl} from '@/features/cleanip/api'
+import {ExitCard} from '@/features/cleanip/Exit'
 import {CdnsCard} from '@/features/cdns/CdnsCard'
 import {cdnNamer, pathLabel, useCdnIndex, useCdnName, type EntryTag} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
@@ -290,8 +278,6 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
         const link = r.relay?.links.find((l) => l.group === s.group)
         return link ? [{name: r.name, link}] : []
     })
-    const score = s.exit_score
-    const listed = (['proxy', 'vpn', 'hosting'] as const).filter((k) => score?.[k]).map((k) => o.flags[k])
     return (
         <div className='mp-cols'>
             <div className='mp-stack'>
@@ -399,63 +385,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     all={all}
                 />
                 <CdnsCard refs={s.cdns ?? []} />
-                {(s.exit || score) && (
-                    <Card
-                        title={o.exit}
-                        meta={o.exitMeta}
-                        actions={
-                            s.exit && (
-                                <a
-                                    className='k-link'
-                                    href={reportUrl(s.exit)}
-                                    target='_blank'
-                                    rel='noreferrer'
-                                >
-                                    {en.cleanip.report}
-                                    <ExternalLink className='k-icon k-icon--sm' />
-                                </a>
-                            )
-                        }
-                    >
-                        <div className='k-card__body'>
-                            <KeyValueList
-                                items={[
-                                    !!s.exit && {
-                                        label: o.address,
-                                        value: <span className='k-mono k-muted'>{s.exit}</span>,
-                                    },
-                                    score?.risk != null && {
-                                        label: o.risk,
-                                        value: (
-                                            <span className={score.risk > 50 ? 'k-status--warn' : undefined}>
-                                                <span className='k-t-figure'>{score.risk}</span>{' '}
-                                                <span className='k-muted'>{o.riskOf(score.risk)}</span>
-                                            </span>
-                                        ),
-                                    },
-                                    listed.length > 0 && {
-                                        label: o.listed,
-                                        value: <span className='k-status--warn'>{o.listedAs(listed.join(', '))}</span>,
-                                    },
-                                    !!score?.type && {label: o.network, value: score.type},
-                                    !!s.exit_check && {
-                                        label: en.cleanip.rowLabel,
-                                        value: (
-                                            <>
-                                                {checkLine(s.exit_check)}
-                                                {checkFlags(s.exit_check) && (
-                                                    <span className='k-status--warn block'>
-                                                        {checkFlags(s.exit_check)}
-                                                    </span>
-                                                )}
-                                            </>
-                                        ),
-                                    },
-                                ]}
-                            />
-                        </div>
-                    </Card>
-                )}
+                <ExitCard server={s} />
             </div>
         </div>
     )

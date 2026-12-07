@@ -1,21 +1,11 @@
 import {cn} from '@morze/ui'
 import {Link} from '@tanstack/react-router'
-import {
-    ArrowRight,
-    Cloud,
-    ExternalLink,
-    Eye,
-    Network,
-    RadioTower,
-    Server,
-    Waypoints,
-    X,
-    type LucideIcon,
-} from 'lucide-react'
+import {ArrowRight, Cloud, Eye, Globe, Network, RadioTower, Server, Waypoints, X, type LucideIcon} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {CdnState} from '@/features/cdns/CdnsPage'
-import {checkFlags, checkLine, type IpCheck, reportUrl} from '@/features/cleanip/api'
+import {exitLine, facts, figure, owner, seenLine} from '@/features/cleanip/exit'
+import {Abuse, CleanIpLink, exitMeta, NoKeys, SeenAs} from '@/features/cleanip/Exit'
 import {lastReading, pct} from '@/features/cdns/model'
 import {agoParts, busyWord, CERT_WARN} from '@/features/machines/health'
 import {LatencyDialog} from '@/features/machines/Latency'
@@ -42,13 +32,15 @@ export const ICON: Record<GraphNode['kind'], LucideIcon> = {
     server: Server,
     canary: Eye,
     upstream: Waypoints,
+    exit: Globe,
     cdn: Cloud,
 }
 
 type Tone = 'warn' | 'bad' | 'info'
 /** A figure in the 2×2: a value with its muted unit, coloured only when it is wrong; a muted dash when unknown. */
 type Fig = {label: string; value?: ReactNode; unit?: string; tone?: Tone; tip?: ReactNode}
-type Section = {title?: string; count?: number; body: ReactNode}
+/** A section: its title, a count or a word beside it, an action at its right, then its body. */
+type Section = {title?: string; count?: number; meta?: ReactNode; action?: ReactNode; body: ReactNode}
 /** The sections drawn: an empty one is left out. */
 const keep = (...xs: (Section | false | null | undefined | '')[]) => xs.filter((x): x is Section => !!x)
 
@@ -152,6 +144,8 @@ export function Inspector({node, topology, machines, drawn, group, onGroup, onSe
                             <h3 className='tp-sec__title'>
                                 {s.title}
                                 {s.count != null && <span>{s.count}</span>}
+                                {s.meta && <span>{s.meta}</span>}
+                                {s.action && <span className='tp-sec__action'>{s.action}</span>}
                             </h3>
                         )}
                         {s.body}
@@ -347,27 +341,13 @@ function watchedBy(names: string[], target: string, machines: Machines, row: Row
     return {title: t.sections.watchedBy, count: names.length, body: <div className='k-rows'>{rows}</div>}
 }
 
-/** The exit's own page on CleanIP, which reads its address's network, type and reputation. */
-const cleanIp = (exit: string) => (
-    <a
-        className='k-link'
-        href={reportUrl(exit)}
-        target='_blank'
-        rel='noreferrer'
-    >
-        {t.cleanIp}
-        <ExternalLink className='k-icon k-icon--sm' />
-    </a>
-)
-
-/** What CleanIP said of the exit, with the operator's key: its line, then what it finds it to be, amber. */
-const Checked = ({check}: {check?: IpCheck | null}) =>
-    check ? (
-        <span className='k-t-meta block'>
-            {checkLine(check)}
-            {checkFlags(check) && <span className='k-status--warn block'>{checkFlags(check)}</span>}
-        </span>
-    ) : null
+/** The figure the exit gives a panel: CleanIP's purity score, else proxycheck's risk, in its tone. */
+function exitFig(s: Schemas['ServerNode'], label?: string): Fig {
+    const f = figure(s)
+    return f
+        ? {label: label ?? f.label, value: f.value, unit: t.units.of100, tip: f.tip, ...(f.tone ? {tone: f.tone} : {})}
+        : {label: label ?? en.exit.purity}
+}
 
 type Ctx = Omit<Props, 'onClose'> & {onBreak: (at: At) => void}
 
@@ -583,7 +563,11 @@ function describe(ctx: Ctx): View {
         const carriers = topology.relays.flatMap((r) =>
             r.links.filter((l) => l.group === s.group).map((link) => ({relay: r, link})),
         )
-        const risk = s.exit_score?.risk
+        const line = exitLine(s)
+        const shared = s.exit_ip
+            ? topology.servers.filter((x) => x.exit_ip === s.exit_ip && x.name !== s.name).map((x) => x.name)
+            : []
+        const brief = [facts(s).looks, facts(s).origin, owner(s).name].filter(Boolean).join(' · ')
         return {
             status: s.burnt
                 ? {tone: 'bad', text: t.status.burnt}
@@ -600,13 +584,7 @@ function describe(ctx: Ctx): View {
                 msFig(t.figs.fastestUpstream, delays.length ? Math.min(...delays) : null),
                 {label: t.figs.relays, value: carriers.length},
                 certFig(m?.cert_days),
-                {
-                    label: t.figs.exitRisk,
-                    value: risk,
-                    unit: t.units.of100,
-                    tone: risk == null ? undefined : risk > 50 ? 'bad' : risk > 25 ? 'warn' : undefined,
-                    tip: s.exit_score && <span className='whitespace-pre-line'>{scoreTitle(s.exit_score)}</span>,
-                },
+                exitFig(s, figure(s)?.label === en.exit.purity ? en.exit.exitPurity : undefined),
             ],
             sections: keep(
                 ups.length > 0 && {
@@ -616,7 +594,7 @@ function describe(ctx: Ctx): View {
                         <div className='k-rows'>
                             {ups.map(([tag, u]) =>
                                 row({
-                                    id: `upstream:${s.name}/${tag}`,
+                                    id: tag === line && s.exit_ip ? `exit:${s.exit_ip}` : `upstream:${s.name}/${tag}`,
                                     icon: Waypoints,
                                     title: tag,
                                     end: !u.alive ? (
@@ -656,7 +634,7 @@ function describe(ctx: Ctx): View {
                         </div>
                     ),
                 },
-                (s.domain || !!s.serves?.length || s.exit) && {
+                (s.domain || !!s.serves?.length) && {
                     title: t.sections.serves,
                     body: (
                         <div className='tp-sec__body'>
@@ -675,20 +653,45 @@ function describe(ctx: Ctx): View {
                                         <dd className='k-dim text-[13px]'>{s.serves.join(' · ')}</dd>
                                     </>
                                 )}
-                                {s.exit && (
-                                    <>
-                                        <dt>{t.rows.exit}</dt>
-                                        <dd>
-                                            <Code value={s.exit} />
-                                            {s.exit_score && listing(s.exit_score) && (
-                                                <span className='k-t-meta block'>{listing(s.exit_score)}</span>
-                                            )}
-                                            <Checked check={s.exit_check} />
-                                            {cleanIp(s.exit)}
-                                        </dd>
-                                    </>
-                                )}
                             </dl>
+                        </div>
+                    ),
+                },
+                !!s.exit && {
+                    title: en.exit.title,
+                    meta: line ? en.exit.via(line) : undefined,
+                    action: <CleanIpLink exit={s.exit} />,
+                    body: (
+                        <div className='tp-sec__body'>
+                            <Code value={s.exit} />
+                            {brief && <span className='k-t-meta'>{brief}</span>}
+                            {seenLine(s) && <span className='k-t-meta k-status--warn'>{seenLine(s)}</span>}
+                            <Abuse
+                                server={s}
+                                compact
+                            />
+                            {!s.exit_check && !s.exit_ipapi && <NoKeys compact />}
+                            {shared.length > 0 && (
+                                <span className='k-t-meta'>
+                                    {en.exit.alsoUses}:{' '}
+                                    {shared.map((name, i) => (
+                                        <span key={name}>
+                                            {i > 0 && ', '}
+                                            {drawn.has(`server:${name}`) ? (
+                                                <button
+                                                    type='button'
+                                                    className='k-link'
+                                                    onClick={() => onSelect(`server:${name}`)}
+                                                >
+                                                    {name}
+                                                </button>
+                                            ) : (
+                                                name
+                                            )}
+                                        </span>
+                                    ))}
+                                </span>
+                            )}
                         </div>
                     ),
                 },
@@ -891,10 +894,94 @@ function describe(ctx: Ctx): View {
         }
     }
 
+    if (node.kind === 'exit') {
+        const s = node.servers[0]
+        if (!s?.exit) return {status: {text: ''}, figs: [], sections: []}
+        const f = facts(s)
+        const who = owner(s)
+        const names = node.servers.map((x) => x.name)
+        return {
+            status: {
+                text: en.exit.leaves(
+                    names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''),
+                ),
+            },
+            figs: [exitFig(s), {label: en.exit.servers, value: node.servers.length}],
+            sections: keep(
+                {
+                    title: en.exit.whatSitesSee,
+                    meta: exitMeta(s),
+                    action: <CleanIpLink exit={s.exit} />,
+                    body: (
+                        <div className='tp-sec__body'>
+                            {(who.name || who.hostname) && (
+                                <span className='k-t-meta'>{[who.name, who.hostname].filter(Boolean).join(' · ')}</span>
+                            )}
+                            {(f.looks || f.origin || f.network) && (
+                                <dl className='k-kv'>
+                                    {f.looks && (
+                                        <>
+                                            <dt>
+                                                <Tip content={en.exit.looksTip}>{en.exit.looks}</Tip>
+                                            </dt>
+                                            <dd className={f.looksWarn ? 'ex-warn' : undefined}>{f.looks}</dd>
+                                        </>
+                                    )}
+                                    {f.origin && (
+                                        <>
+                                            <dt>
+                                                <Tip content={en.exit.originTip}>{en.exit.origin}</Tip>
+                                            </dt>
+                                            <dd>{f.origin}</dd>
+                                        </>
+                                    )}
+                                    {f.network && (
+                                        <>
+                                            <dt>
+                                                <Tip content={en.exit.networkTip}>{en.exit.network}</Tip>
+                                            </dt>
+                                            <dd>{f.network}</dd>
+                                        </>
+                                    )}
+                                </dl>
+                            )}
+                            <SeenAs
+                                server={s}
+                                compact
+                            />
+                            <Abuse
+                                server={s}
+                                compact
+                            />
+                            {!s.exit_check && !s.exit_ipapi && <NoKeys compact />}
+                        </div>
+                    ),
+                },
+                {
+                    title: en.exit.linesInto,
+                    count: node.servers.length,
+                    body: (
+                        <div className='k-rows'>
+                            {node.servers.map((x) => {
+                                const line = exitLine(x)
+                                const u = line ? x.upstreams?.[line] : undefined
+                                return row({
+                                    id: `server:${x.name}`,
+                                    icon: Server,
+                                    title: x.name,
+                                    meta: line && u ? en.exit.lineMeta(line, u.alive) : undefined,
+                                    end: u?.alive && u.delay_ms != null ? <Ms ms={u.delay_ms} /> : null,
+                                })
+                            })}
+                        </div>
+                    ),
+                },
+            ),
+            foot: node.servers.length === 1 ? open(s.name) : undefined,
+        }
+    }
+
     const u = node.upstream
-    const s = topology.servers.find((x) => x.name === node.server)
-    const score = s?.exit_score
-    const lines = Object.keys(s?.upstreams ?? {}).length
     return {
         status: u.alive ? {text: t.status.upstreamUp} : {tone: 'bad', text: t.status.upstreamDown},
         figs: [
@@ -902,44 +989,10 @@ function describe(ctx: Ctx): View {
             {label: t.figs.server, value: node.server},
         ],
         sections: keep(
-            !!s?.exit && {
-                title: t.sections.exit,
+            node.aside && {
                 body: (
                     <div className='tp-sec__body'>
-                        <dl className='k-kv'>
-                            <dt>{t.rows.address}</dt>
-                            <dd>
-                                <Code value={s.exit} />
-                                {cleanIp(s.exit)}
-                            </dd>
-                            {score?.risk != null && (
-                                <>
-                                    <dt>{t.rows.risk}</dt>
-                                    <dd>{t.ofHundred(score.risk)}</dd>
-                                </>
-                            )}
-                            {score?.type && (
-                                <>
-                                    <dt>{t.rows.network}</dt>
-                                    <dd>{score.type}</dd>
-                                </>
-                            )}
-                            {score && listing(score) && (
-                                <>
-                                    <dt>{t.rows.listed}</dt>
-                                    <dd>{listing(score)}</dd>
-                                </>
-                            )}
-                            {s.exit_check && (
-                                <>
-                                    <dt>{en.cleanip.rowLabel}</dt>
-                                    <dd>
-                                        <Checked check={s.exit_check} />
-                                    </dd>
-                                </>
-                            )}
-                        </dl>
-                        <span className='k-t-meta'>{lines > 1 ? t.exitOfPicked : t.exitOfLine}</span>
+                        <p className='k-t-meta'>{en.exit.noExitLine}</p>
                     </div>
                 ),
             },
@@ -984,21 +1037,4 @@ function Latencies({reading, canary, target}: {reading: Schemas['Reading']; cana
             ))}
         </>
     )
-}
-
-type ExitScore = Schemas['ExitScore']
-
-/** What the exit is listed as, when its score says. */
-function listing(score: ExitScore): string | null {
-    const known = (['proxy', 'vpn', 'hosting'] as const).filter((k) => typeof score[k] === 'boolean')
-    if (!known.length) return null
-    const listed = known.filter((k) => score[k]).map((k) => t.flags[k])
-    return listed.length ? t.listed(listed.join(', ')) : t.unlisted
-}
-
-/** The score's tooltip: where it comes from, its risk, the network's type, and what the exit is listed as. */
-export function scoreTitle(score: ExitScore): string {
-    return [t.scoreHint, score.risk != null && t.risk(score.risk), score.type && t.network(score.type), listing(score)]
-        .filter(Boolean)
-        .join('\n')
 }

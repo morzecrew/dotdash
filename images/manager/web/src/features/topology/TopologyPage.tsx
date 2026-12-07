@@ -132,6 +132,7 @@ function Pill({data}: NodeProps<PillNode>) {
                     data.kind === 'group' && 'tp-node--group',
                     data.kind === 'cdn' && 'tp-node--cdn',
                     data.kind === 'cdn' && data.paused && 'is-muted',
+                    data.kind === 'upstream' && data.aside && 'tp-node--aside',
                     fig?.tone && `tp-node--${fig.tone}`,
                     data.selected && 'is-selected',
                     data.match && 'is-match',
@@ -242,6 +243,7 @@ const WORD: Record<string, string> = {
     absent: 'absent',
     blocked: 'blocked',
     up: 'up',
+    aside: 'up',
     gone: 'gone',
 }
 /** A legend word's tone: its state's (LINK_TONE), a waiting leg's muted. */
@@ -532,7 +534,9 @@ function Graph({topology, machines}: GraphProps) {
                         ? {label: t.blockedLabel(e.cause), tone: 'bad'}
                         : e.state === 'refused'
                           ? {label: t.states.refused, tone: 'bad'}
-                          : {}),
+                          : e.label
+                            ? {label: e.label}
+                            : {}),
             },
         }
     }

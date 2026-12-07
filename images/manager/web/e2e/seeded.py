@@ -50,6 +50,7 @@ from dotdash_manager.api.app import HOST, create_app  # noqa: E402
 from dotdash_manager.app import acme, apply, draft  # noqa: E402
 from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Registration, Settings  # noqa: E402
 from dotdash_manager.app.cleanip import IpCheck  # noqa: E402
+from dotdash_manager.app.ipapi import IpapiCheck  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
 from dotdash_manager.core.roster import App, loads  # noqa: E402
 from test_alerts import row  # noqa: E402
@@ -128,8 +129,9 @@ if cover:
     # The halves an install script carries: a ticket for one.
     seed.authority = seed.authority.model_copy(update={"public": "RWpub", "recipient": "age1pub"})
 if latency:
-    seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8})
-    read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96}},
+    seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8, "ipapi_key": "e2e" * 8})
+    read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96},
+                                 "upstream-b1": {"alive": True, "delay_ms": 140}},
                    "exit": {"ipv4": "203.0.113.7", "score": {"risk": 0, "type": "Business", "proxy": False,
                                                              "vpn": False, "hosting": False}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
@@ -176,7 +178,14 @@ if latency or cover:
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.29.0"} for n in read}
     app.state.ips.read = lambda ip, key, at: (IpCheck(ip=ip, at=at, score=71, grade="B", usage="datacenter",
                                                       usage_label="Datacenter IP", origin="broadcast",
-                                                      origin_label="Broadcast IP", proxy=False, vpn=False), 17)
+                                                      origin_label="Broadcast IP", asn=64511,
+                                                      as_name="Example Hosting", as_type_label="Hosting",
+                                                      proxy=False, vpn=False), 17)
+    app.state.ipapi.read = lambda ip, key, at: (IpapiCheck(ip=ip, at=at, hostname="vps7.example.com", datacenter=True,
+                                                           vpn=True, vpn_service="Example VPN", proxy=False,
+                                                           tor=False, abuser=False, company="Example Hosting",
+                                                           company_type="hosting", abuser_score=0.0117,
+                                                           abuser_level="Elevated"), None)
 if cover:
     app.state.observer.morzer.rows_["r1-vaultwarden"] = {**row(), "version": "0.4.0"}
 if utility:

@@ -58,6 +58,8 @@ class IpCheck(BaseModel):
     country_code: str | None = None
     asn: int | None = None
     as_name: str | None = None
+    # isp, hosting, business, …, and its label: "Hosting".
+    as_type_label: str | None = None
     proxy: bool | None = None
     vpn: bool | None = None
     tor: bool | None = None
@@ -84,7 +86,8 @@ def parse(ip: str, body: dict, at: int) -> IpCheck:
                    grade=text(score, "grade"), usage=text(kind, "usage"), usage_label=text(kind, "usage_label"),
                    origin=text(kind, "origin"), origin_label=text(kind, "origin_label"),
                    country_code=text(loc, "country_code"), asn=asn.get("number") if isinstance(asn.get("number"), int)
-                   else None, as_name=text(asn, "name"), proxy=flag("proxy"), vpn=flag("vpn"), tor=flag("tor"))
+                   else None, as_name=text(asn, "name"), as_type_label=text(asn, "type_label"), proxy=flag("proxy"),
+                   vpn=flag("vpn"), tor=flag("tor"))
 
 
 def lookup(ip: str, key: str, at: int, transport: httpx.BaseTransport | None = None) -> tuple[IpCheck, int | None]:
@@ -108,11 +111,14 @@ def lookup(ip: str, key: str, at: int, transport: httpx.BaseTransport | None = N
     return parse(ip, body, at), int(left) if left and left.isdigit() else None
 
 
-class Ips:
-    def __init__(self, read: Callable[[str, str, int], tuple[IpCheck, int | None]] | None = None,
-                 clock: Callable[[], float] = time.time):
-        self.read, self.clock = read or lookup, clock
-        self.checks: dict[str, IpCheck] = {}
+class Ips[C: BaseModel]:
+    """Each exit as a source last said it, read by read (CleanIP's lookup by
+    default; app.ipapi's for ipapi.is), named name in logs."""
+
+    def __init__(self, read: Callable[[str, str, int], tuple[C, int | None]] = lookup,  # type: ignore[assignment]
+                 clock: Callable[[], float] = time.time, name: str = "cleanip"):
+        self.read, self.clock, self.name = read, clock, name
+        self.checks: dict[str, C] = {}
         # When each new address was first read, for NEW a day.
         self.new: list[float] = []
         self.state, self.why, self.read_at, self.remaining = "unread", None, None, None
@@ -127,9 +133,9 @@ class Ips:
 
     def kick(self, ips: list[str], key: str | None) -> None:
         """A round in the background, unless one runs: the observe loop's
-        round never waits on CleanIP."""
+        round never waits on the source."""
         if key and (self.task is None or self.task.done()):
-            self.task = asyncio.create_task(self.refresh(ips, key), name="cleanip")
+            self.task = asyncio.create_task(self.refresh(ips, key), name=self.name)
 
     async def refresh(self, ips: list[str], key: str) -> None:
         """Each exit due, read; a new one only within the quota; never raises."""
@@ -148,7 +154,7 @@ class Ips:
                 check, left = await asyncio.to_thread(self.read, ip, key, int(now))
             except Exception as e:
                 if not isinstance(e, Failed):
-                    log.exception("cleanip: %s not read", ip)
+                    log.exception("%s: %s not read", self.name, ip)
                 self.state, self.why = "failed", str(e) if isinstance(e, Failed) else f"not read: {type(e).__name__}"
                 if isinstance(e, Failed) and e.key:
                     self.refused = key

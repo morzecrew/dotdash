@@ -74,15 +74,41 @@ hour. To turn it off, set `exit_score_url=none`.
 
 The manager can also look each server's exit up on CleanIP. Add your API key
 from cleanip.io, under **Account**, **API**, at Settings, **Advanced**,
-**CleanIP**. The exit then shows CleanIP's score and grade, such as `71 · B`,
-whether the address is residential or a datacenter's, whether it's native or
-broadcast, and whether CleanIP finds it to be a proxy, a VPN or Tor.
+**CleanIP**. The exit then shows CleanIP's purity score, 0 to 100, whether
+the address looks residential, mobile or a datacenter's, whether it's native
+or broadcast, and whether CleanIP finds it to be a proxy, a VPN or Tor. The
+score is plain from grade B up, amber at C and red at D and F; the grade is in
+its tooltip.
 
 The manager asks about each exit every 6 hours. Looking an address up again
 within 30 days is free. A new address counts against the key's daily quota,
 20 on the free plan. The manager looks up at most 20 a day, and none while
 the quota is spent. Each exit links to its report on cleanip.io, with or
 without a key.
+
+### ipapi.is
+
+For a second opinion, add an ipapi.is API key at Settings, **Advanced**,
+**ipapi.is**. The manager then reads whether ipapi.is detects the exit as a
+VPN, and which, a proxy, Tor or an abuser, who owns the address and its
+hostname, and how much of the owner's network was seen in abuse lately. It
+asks on the same 6-hour round as CleanIP, well within the free plan's 1,000
+lookups a day. The key goes in the request's body, never in a URL.
+
+### In the manager
+
+A server's page has an **Exit** card: the address, who owns it, one figure,
+CleanIP's purity score or, without a CleanIP key, proxycheck.io's proxy risk,
+and what the address looks like. **Seen as** says in one line that no source
+flags it, or lays out each source's word on VPN, proxy, Tor and abuser, a dash
+where a source doesn't check. An owner's network seen in abuse from
+"elevated" up shows in amber.
+
+With **Upstreams** shown, Topology draws each exit as a node of its own, one
+per address however many servers leave there, and each server's line into it
+with its tag and delay. Selecting it lists what sites see and the lines into
+it. A server reports the exit of the line it uses now, so its other lines stay
+dashed beside it.
 
 ## Pin the exit IP
 

@@ -14,6 +14,7 @@
 @import '../features/cdns/cdns.css' layer(kit);
 @import '../features/topology/topology.css' layer(kit);
 @import '../features/checks/checks.css' layer(kit);
+@import '../features/cleanip/exit.css' layer(kit);
 @import '@xyflow/react/dist/style.css' layer(xyflow);
 
 @theme inline {

@@ -29,7 +29,7 @@ from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
 from ..app import acme, activity, apply, checks, diagnostics, draft, hint, views
-from ..app.aggregate import CHAT, CLEANIP_KEY, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
+from ..app.aggregate import CHAT, CLEANIP_KEY, IPAPI_KEY, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
 from ..core import join, keys
 from ..core.roster import device
 from ..app.apply import Preview, Sent
@@ -146,7 +146,7 @@ def machine_views(request: Request, shares: views.Shares | None = None) -> list[
     """Every machine, with its staged release's rollback safety and its update
     ticket; and its share through (views.through), given shares."""
     return views.machines(network_of(request), request.app.state.releases.known, request.app.state.tickets.updates(),
-                          shares, request.app.state.ips.checks)
+                          shares, request.app.state.ips.checks, request.app.state.ipapi.checks)
 
 
 @router.get("/machines")
@@ -293,7 +293,7 @@ def get_activity(request: Request) -> list[Activity]:
 
 @router.get("/topology")
 def get_topology(request: Request) -> views.Topology:
-    return views.topology(network_of(request), request.app.state.ips.checks)
+    return views.topology(network_of(request), request.app.state.ips.checks, request.app.state.ipapi.checks)
 
 
 def network_view(request: Request) -> views.NetworkView:
@@ -837,6 +837,30 @@ async def set_cleanip(body: CleanIpKey, request: Request) -> IpsView:
     ips = request.app.state.ips
     ips.kick(views.exits(net), net.settings.cleanip_key)
     return ips.view(net.settings.cleanip_key)
+
+
+class IpapiKey(BaseModel):
+    # The key: "" drops it, which stops the lookups. Never shown.
+    key: Annotated[str, Field(pattern=f"^$|{IPAPI_KEY}")]
+
+
+@router.get("/ipapi")
+def get_ipapi(request: Request) -> IpsView:
+    return request.app.state.ipapi.view(network_of(request).settings.ipapi_key)
+
+
+@router.put("/ipapi", dependencies=recent)
+async def set_ipapi(body: IpapiKey, request: Request) -> IpsView:
+    """The ipapi.is key the servers' exits are looked up with."""
+    def change(net: Aggregate) -> bool:
+        s = net.settings
+        net.settings = s.model_copy(update={"ipapi_key": body.key or None})
+        return net.settings != s
+
+    net = await edit(request, change)
+    ipapi = request.app.state.ipapi
+    ipapi.kick(views.exits(net), net.settings.ipapi_key)
+    return ipapi.view(net.settings.ipapi_key)
 
 
 @router.post("/alerts/test")

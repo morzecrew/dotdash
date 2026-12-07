@@ -9,19 +9,45 @@ import {SecretField} from '@/shared/ui/SecretField'
 import {StatusText} from '@/shared/ui/StatusText'
 import {toast} from '@/shared/ui/Toast'
 
-import {cleanIpQuery, setCleanIp} from './api'
+import {cleanIpQuery, ipapiQuery, setCleanIp, setIpapi} from './api'
 
-const t = en.cleanip
+type Source = {
+    query: typeof cleanIpQuery
+    set: typeof setCleanIp
+    t: Pick<
+        typeof en.cleanip,
+        'title' | 'line' | 'key' | 'keyHint' | 'drop' | 'on' | 'off' | 'read' | 'checked' | 'remaining' | 'notRead'
+    >
+    placeholder?: string
+}
 
 /** Settings › Advanced: the CleanIP key, write-only, that the servers' exits are looked up with; the last round. */
-export function CleanIpKey() {
-    const view = useQuery(cleanIpQuery).data
+export const CleanIpKey = () => (
+    <SourceKey
+        query={cleanIpQuery}
+        set={setCleanIp}
+        t={en.cleanip}
+        placeholder='cip_…'
+    />
+)
+
+/** Settings › Advanced: ipapi.is's key, for a second word on each exit, as CleanIP's. */
+export const IpapiKey = () => (
+    <SourceKey
+        query={ipapiQuery}
+        set={setIpapi}
+        t={{...en.cleanip, ...en.ipapi}}
+    />
+)
+
+function SourceKey({query, set, t, placeholder}: Source) {
+    const view = useQuery(query).data
     const queryClient = useQueryClient()
     const stepUp = useStepUp()
     const save = useMutation({
-        mutationFn: (key: string) => stepUp(() => setCleanIp(key)),
+        mutationFn: (key: string) => stepUp(() => set(key)),
         onSuccess: (v) => {
-            queryClient.setQueryData(cleanIpQuery.queryKey, v)
+            queryClient.setQueryData(query.queryKey, v)
             void queryClient.invalidateQueries({queryKey: ['machines']})
             void queryClient.invalidateQueries({queryKey: ['topology']})
             toast({title: v.key ? t.on : t.off, tone: 'success'})
@@ -63,7 +89,7 @@ export function CleanIpKey() {
                     <SecretField
                         label={t.key}
                         hint={t.keyHint}
-                        placeholder='cip_…'
+                        placeholder={placeholder}
                         kept={view.key}
                         onSave={(key) => save.mutateAsync(key.trim())}
                         onDrop={() => save.mutate('', {onError: notifyError})}

@@ -35,7 +35,7 @@ def test_an_answer_reads_as_its_score_type_network_and_flags():
     assert left == 17
     assert check == IpCheck(ip="8.8.8.8", at=1, score=71, grade="B", usage="datacenter", usage_label="Datacenter IP",
                             origin="dns", origin_label="Public DNS", country_code="US", asn=15169, as_name="Google LLC",
-                            proxy=False, vpn=False, tor=None)
+                            as_type_label="Hosting", proxy=False, vpn=False, tor=None)
 
 
 @pytest.mark.parametrize(("status", "code", "quota", "key"), [
