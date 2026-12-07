@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Add machine** picks the kind first, on a bar at its top, and checks the name as it is typed: a name another machine has, one removed in the draft but still live included, is said at once and Add waits for a free one. The manager refuses a name still live, as rename does.
+
 ## [0.31.0] - 2026-12-07
 
 ### Added

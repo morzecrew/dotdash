@@ -29,6 +29,7 @@ import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {FormField} from '@/shared/ui/FormField'
 import {SecretField} from '@/shared/ui/SecretField'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {toast, ToastUndo} from '@/shared/ui/Toast'
 
 import {
@@ -105,6 +106,8 @@ export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () 
         },
     })
     const kind = like && (f.kinds[like.kind] ?? like.kind).toLowerCase()
+    const check = checkName(name.trim(), settings.kind, names)
+    const invalid = name.trim() !== '' && !check.ok
     return (
         <Dialog
             open={open}
@@ -134,38 +137,31 @@ export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () 
                         add.mutate()
                     }}
                 >
-                    <div className='grid gap-4 sm:grid-cols-2'>
-                        <Field>
-                            <Label htmlFor={`${id}-name`}>{f.name}</Label>
-                            <Input
-                                id={`${id}-name`}
-                                value={name}
-                                pattern='[a-z0-9][a-z0-9\-]{0,31}'
-                                required
-                                autoFocus
-                                onChange={(e) => setName(e.target.value)}
-                            />
-                            <FieldHint>{f.nameHint}</FieldHint>
-                        </Field>
-                        <Field>
-                            <Label htmlFor={`${id}-kind`}>{f.kind}</Label>
-                            <select
-                                id={`${id}-kind`}
-                                className='mz-input'
-                                value={settings.kind}
-                                onChange={(e) => setSettings(blank(e.target.value as Kind, choices.watchable[0]))}
-                            >
-                                {KINDS.map((k) => (
-                                    <option
-                                        key={k}
-                                        value={k}
-                                    >
-                                        {f.choices[k] ?? f.kinds[k]}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                    </div>
+                    <SegmentedControl
+                        aria-label={f.kind}
+                        className='k-seg--full'
+                        value={settings.kind as Kind}
+                        onChange={(k) => setSettings(blank(k, choices.watchable[0]))}
+                        options={KINDS.map((k) => ({value: k, label: f.choices[k] ?? f.kinds[k]}))}
+                    />
+                    <Field>
+                        <Label htmlFor={`${id}-name`}>{f.name}</Label>
+                        <Input
+                            id={`${id}-name`}
+                            value={name}
+                            required
+                            autoFocus
+                            aria-invalid={invalid || undefined}
+                            aria-describedby={`${id}-name-hint`}
+                            onChange={(e) => setName(e.target.value)}
+                        />
+                        <FieldHint
+                            id={`${id}-name-hint`}
+                            className={invalid ? 'k-error' : undefined}
+                        >
+                            {invalid ? check.hint : m.renaming.rules(settings.kind === 'relay' ? 24 : 32)}
+                        </FieldHint>
+                    </Field>
                     <MachineForm
                         value={settings}
                         onChange={setSettings}
@@ -183,6 +179,7 @@ export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () 
                     <DialogFooter>
                         <Button
                             type='submit'
+                            disabled={!check.ok}
                             loading={add.isPending}
                         >
                             {m.add}
@@ -431,8 +428,16 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/
 
 /** Whether a machine may take a name, and the line under the field that says why, checked as it is typed. */
 export function checkRename(name: string, machine: Machine, names: string[]): {ok: boolean; hint: string} {
-    const most = machine.kind === 'relay' ? 24 : 32
     if (name === machine.name) return {ok: false, hint: m.renaming.same}
+    return checkName(name, machine.kind, names)
+}
+
+/**
+ * A new name, as it is typed: its pattern, its length (a relay's at most 24, its id on the servers), and free of every
+ * machine either copy has, one removed in the draft too, as the service refuses it.
+ */
+export function checkName(name: string, kind: string, names: string[]): {ok: boolean; hint: string} {
+    const most = kind === 'relay' ? 24 : 32
     if (!NAME.test(name)) return {ok: false, hint: m.renaming.pattern}
     if (name.length > most) return {ok: false, hint: m.renaming.long(most)}
     if (names.includes(name)) return {ok: false, hint: m.renaming.taken(name)}
