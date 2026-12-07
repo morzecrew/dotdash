@@ -723,6 +723,18 @@
     flex-direction: column;
     gap: 2px;
 }
+/* A heading between a modal's choices: Serving now, Swap to, No app. */
+.sp-group {
+    display: block;
+    margin: 16px 0 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--mz-text-muted);
+}
+.sp-group:first-child {
+    margin-top: 0;
+}
 .sp-choice__meta {
     font-size: 12px;
     line-height: 16px;

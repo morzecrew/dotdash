@@ -1,6 +1,7 @@
+import {cn} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {getRouteApi, Link, useNavigate} from '@tanstack/react-router'
-import {ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
+import {AppWindow, ChevronRight, CircleArrowUp, LoaderCircle, Server} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {pct} from '@/features/cdns/model'
@@ -17,7 +18,7 @@ import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {ThroughFigure} from '@/shared/ui/ThroughFigure'
 import {Hint, Tip} from '@/shared/ui/Tip'
 
-import {kindLabel, machinesQuery, type Machine} from './api'
+import {channelOf, kindLabel, machinesQuery, type Machine} from './api'
 import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
@@ -27,7 +28,7 @@ import {TakeOverDialog, UpdateDialog} from './Tickets'
 const t = en.machines
 const c = t.columns
 
-const KINDS = ['all', 'server', 'relay', 'canary', 'utility'] as const
+const KINDS = ['all', 'server', 'relay', 'canary', 'utility', 'app'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
@@ -47,7 +48,8 @@ export function readSearch(s: Record<string, unknown>): MachinesSearch {
 
 const route = getRouteApi('/_app/machines/')
 
-type Row = {machine: Machine; offer: Offer | null}
+/** A machine's row, with a server's or relay's cover apps, shown as slim rows under it. */
+type Row = {machine: Machine; offer: Offer | null; apps?: Row[]}
 
 type Column = {
     id: string
@@ -64,12 +66,40 @@ const KIND_ORDER: Record<string, number> = {server: 0, relay: 1, canary: 2, clie
 const HEALTH_RANK = {bad: 0, warn: 1, info: 2, unknown: 3, ok: 4}
 const muted = <span className='k-muted'>{t.none}</span>
 
+/**
+ * What a server's or relay's site lacks, beside its name: no cover app (the bundled page), or one installed by hand
+ * the manager doesn't follow. Its followed apps are the rows under it.
+ */
+function coverMark({machine: m, apps}: Row) {
+    const s = m.site
+    if (s?.serves === 'pages' && !apps?.length)
+        return (
+            <Tip content={c.noCoverTip}>
+                <StatusText
+                    tone='warn'
+                    icon
+                    className='mp-mark'
+                >
+                    {c.noCover}
+                </StatusText>
+            </Tip>
+        )
+    if (s?.serves === 'app' && s.app && !apps?.some((a) => a.machine.product === s.app))
+        return (
+            <Tip content={c.notFollowedTip}>
+                <span className='mp-mark k-muted'>{c.notFollowed(s.app)}</span>
+            </Tip>
+        )
+    return null
+}
+
 const NAME: Column = {
     id: 'name',
     label: c.name,
     left: true,
-    sort: ({machine: m}) => m.name,
-    cell: ({machine: m}) => {
+    sort: ({machine: m}) => (m.kind === 'app' ? kindLabel(m) : m.name),
+    cell: (r) => {
+        const m = r.machine
         const Icon = KIND_ICON[m.kind] ?? Server
         return (
             <span className='mp-name'>
@@ -79,12 +109,34 @@ const NAME: Column = {
                     params={{name: m.name}}
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {m.name}
+                    {m.kind === 'app' ? kindLabel(m) : m.name}
                 </Link>
                 {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
+                {coverMark(r)}
             </span>
         )
     },
+}
+
+/** A cover app's host, in the Cover apps tab. */
+const HOST: Column = {
+    id: 'host',
+    label: c.host,
+    left: true,
+    sort: ({machine: m}) => m.host ?? '',
+    cell: ({machine: m}) =>
+        m.host ? (
+            <Link
+                to='/machines/$name'
+                params={{name: m.host}}
+                className='k-dim'
+                onClick={(e) => e.stopPropagation()}
+            >
+                {m.host}
+            </Link>
+        ) : (
+            muted
+        ),
 }
 
 const KIND: Column = {
@@ -101,35 +153,6 @@ const GROUPS: Column = {
     left: true,
     sort: ({machine: m}) => m.groups.join(),
     cell: ({machine: m}) => (m.groups.length ? <span className='k-dim'>{m.groups.join(', ')}</span> : muted),
-}
-
-/** What a server's or relay's site serves: a cover app by name, your own (its URL in a tooltip), or the bundled page. */
-const COVER: Column = {
-    id: 'cover',
-    label: c.cover,
-    left: true,
-    sort: ({machine: m}) => (m.site ? (m.site.serves === 'pages' ? '0' : (m.site.app ?? '~')) : '~~'),
-    cell: ({machine: m}) => {
-        const s = m.site
-        if (!s) return muted
-        if (s.serves === 'app') return s.app
-        if (s.serves === 'own')
-            return (
-                <Tip content={s.cover}>
-                    <span className='k-dim'>{c.ownApp}</span>
-                </Tip>
-            )
-        return (
-            <Tip content={c.bundledPageTip}>
-                <StatusText
-                    tone='warn'
-                    icon
-                >
-                    {c.bundledPage}
-                </StatusText>
-            </Tip>
-        )
-    },
 }
 
 const HEALTH: Column = {
@@ -230,6 +253,35 @@ const BY_KIND: Record<Kind, Column[]> = {
     ],
     // Each utility's own kind, as more than one bundle takes it: Acme DNS.
     utility: [KIND],
+    app: [HOST],
+}
+
+/**
+ * A cover app's slim row under its host, by column: only what differs from its host. Its name on the host's tree,
+ * "Cover app", its health when it isn't healthy, its release with Update; its groups, through and last seen are the
+ * host's, so they stay blank.
+ */
+const SUB: Record<string, (r: Row, col: Column) => ReactNode> = {
+    name: ({machine: m}) => (
+        <span className='mp-tree'>
+            <span
+                className='mp-elbow'
+                aria-hidden='true'
+            />
+            <AppWindow className='k-icon k-icon--sm' />
+            <Link
+                to='/machines/$name'
+                params={{name: m.name}}
+                onClick={(e) => e.stopPropagation()}
+            >
+                {kindLabel(m)}
+            </Link>
+            {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
+        </span>
+    ),
+    kind: () => <span className='k-muted'>{c.coverApp}</span>,
+    health: (r, col) => (healthOf(r.machine).tone === 'ok' ? null : col.cell(r)),
+    release: (r, col) => col.cell(r),
 }
 
 type Sort = {id: string; desc: boolean} | null
@@ -251,13 +303,16 @@ export function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
 }
 
 export function MachinesPage() {
-    // A cover app is its host's: its Cover column and card show it (appsOf).
-    const machines = useSuspenseQuery(machinesQuery).data.filter((m) => m.kind !== 'app')
+    const all = useSuspenseQuery(machinesQuery).data
+    // A cover app is its host's: a slim row under it, and its own in the Cover apps tab.
+    const machines = all.filter((m) => m.kind !== 'app')
     const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
-    const rows = machines.map((m) => ({machine: m, offer: updateOffer(m, channels?.[m.kind])}))
-    const attention = machines.filter(needsAttention).length
-    const offers = rows.flatMap((r) => (r.offer ? [r.offer.version] : []))
+    const row = (m: Machine): Row => ({machine: m, offer: updateOffer(m, channels?.[channelOf(m)])})
+    const apps = all.filter((m) => m.kind === 'app').map(row)
+    const rows = machines.map((m) => ({...row(m), apps: apps.filter((a) => a.machine.host === m.name)}))
+    const attention = all.filter(needsAttention).length
+    const offers = [...rows, ...apps].flatMap((r) => (r.offer ? [r.offer.version] : []))
     const sep = <span className='k-sep'>·</span>
     return (
         <div>
@@ -308,13 +363,16 @@ export function MachinesPage() {
                     </EmptyState>
                 </Card>
             ) : (
-                <MachinesList rows={rows} />
+                <MachinesList
+                    rows={rows}
+                    apps={apps}
+                />
             )}
         </div>
     )
 }
 
-function MachinesList({rows}: {rows: Row[]}) {
+function MachinesList({rows, apps}: {rows: Row[]; apps: Row[]}) {
     const search = route.useSearch()
     const navigate = route.useNavigate()
     const go = useNavigate()
@@ -328,26 +386,33 @@ function MachinesList({rows}: {rows: Row[]}) {
     const asked = search.group?.split(',').filter((g) => groups.includes(g)) ?? []
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
-    const ofKind = (k: Kind) => rows.filter((r) => k === 'all' || r.machine.kind === k)
-    // Servers and relays serve a site, so their cover shows; canaries and utilities serve none. Utilities carry no
-    // paths, so nothing reads them through.
-    const sites = kind === 'all' || kind === 'server' || kind === 'relay'
+    const ofKind = (k: Kind) => (k === 'app' ? apps : rows.filter((r) => k === 'all' || r.machine.kind === k))
+    // Utilities and cover apps carry no paths, so nothing reads them through.
     const columns = [
         NAME,
         ...BY_KIND[kind],
         HEALTH,
-        ...(sites ? [COVER] : []),
-        ...(kind === 'utility' ? [] : [through(kind)]),
+        ...(kind === 'utility' || kind === 'app' ? [] : [through(kind)]),
         release(setUpdating),
         SEEN,
     ]
     const q = search.q?.toLowerCase()
-    const inState = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
+    // A host shows for its own match or one of its apps'; an app by its product's name or its host's.
+    const own = (r: Row, s: State) => s === 'any' || (s === 'attention' ? needsAttention(r.machine) : !!r.offer)
+    const inState = (r: Row, s: State) => own(r, s) || !!r.apps?.some((a) => own(a, s))
+    const named = (r: Row) =>
+        [
+            r.machine.name,
+            r.machine.kind === 'app' && kindLabel(r.machine),
+            ...(r.apps ?? []).map((a) => kindLabel(a.machine)),
+        ]
+            .filter((n): n is string => !!n)
+            .some((n) => n.toLowerCase().includes(q ?? ''))
     const shown = sorted(
         ofKind(kind).filter(
             (r) =>
-                (!q || r.machine.name.includes(q)) &&
-                (!chosen || r.machine.groups.some((g) => chosen.includes(g))) &&
+                (!q || named(r)) &&
+                (!chosen || (r.machine.kind === 'app' ? true : r.machine.groups.some((g) => chosen.includes(g)))) &&
                 inState(r, state),
         ),
         columns,
@@ -437,25 +502,51 @@ function MachinesList({rows}: {rows: Row[]}) {
                             </tr>
                         </thead>
                         <tbody>
-                            {shown.map((r) => (
-                                <tr
-                                    key={r.machine.name}
-                                    className='k-row--link'
-                                    onClick={() => void go({to: '/machines/$name', params: {name: r.machine.name}})}
-                                >
-                                    {columns.map((col) => (
-                                        <td
-                                            key={col.id}
-                                            className={col.left ? 'is-left' : undefined}
-                                        >
-                                            {col.cell(r)}
+                            {shown.flatMap((r) => {
+                                const under = kind === 'app' ? [] : (r.apps ?? [])
+                                const open = (name: string) => () => void go({to: '/machines/$name', params: {name}})
+                                return [
+                                    <tr
+                                        key={r.machine.name}
+                                        className={cn('k-row--link', under.length > 0 && 'mp-host')}
+                                        onClick={open(r.machine.name)}
+                                    >
+                                        {columns.map((col) => (
+                                            <td
+                                                key={col.id}
+                                                className={col.left ? 'is-left' : undefined}
+                                            >
+                                                {col.cell(r)}
+                                            </td>
+                                        ))}
+                                        <td className='k-muted'>
+                                            <ChevronRight className='k-icon k-icon--sm' />
                                         </td>
-                                    ))}
-                                    <td className='k-muted'>
-                                        <ChevronRight className='k-icon k-icon--sm' />
-                                    </td>
-                                </tr>
-                            ))}
+                                    </tr>,
+                                    ...under.map((a, i) => (
+                                        <tr
+                                            key={a.machine.name}
+                                            className={cn(
+                                                'k-row--link mp-sub',
+                                                i === under.length - 1 && 'mp-sub--last',
+                                            )}
+                                            onClick={open(a.machine.name)}
+                                        >
+                                            {columns.map((col) => (
+                                                <td
+                                                    key={col.id}
+                                                    className={col.left ? 'is-left' : undefined}
+                                                >
+                                                    {SUB[col.id]?.(a, col)}
+                                                </td>
+                                            ))}
+                                            <td className='k-muted'>
+                                                <ChevronRight className='k-icon k-icon--sm' />
+                                            </td>
+                                        </tr>
+                                    )),
+                                ]
+                            })}
                         </tbody>
                     </table>
                 ) : (

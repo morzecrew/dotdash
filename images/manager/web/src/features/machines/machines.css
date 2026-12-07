@@ -899,3 +899,34 @@ button.li-insp-row__main {
 .li-out__text span {
     color: var(--mz-text-dim);
 }
+
+/* A cover app's slim row under its host: joined to it (no line between), shorter, its text smaller and dimmer, its
+   name on a tree elbow from the host's icon. */
+.mp-table tr.mp-sub td {
+    height: 34px;
+    border-top: 0;
+    font-size: 13px;
+    color: var(--mz-text-dim);
+}
+.mp-table tr.mp-sub--last td {
+    height: 40px;
+    padding-bottom: 6px;
+}
+.mp-tree {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 7px;
+}
+.mp-elbow {
+    width: 14px;
+    height: 12px;
+    margin-top: -10px;
+    border-left: 1px solid var(--mz-border-strong);
+    border-bottom: 1px solid var(--mz-border-strong);
+    border-bottom-left-radius: 4px;
+}
+.mp-mark {
+    margin-left: 4px;
+    font-size: 12px;
+}

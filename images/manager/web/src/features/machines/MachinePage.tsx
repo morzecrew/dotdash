@@ -1,5 +1,5 @@
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
-import {CircleArrowUp, Copy, LoaderCircle, Server} from 'lucide-react'
+import {CircleArrowUp, Copy, LoaderCircle, Server, Trash2} from 'lucide-react'
 import {useState, type ReactNode} from 'react'
 
 import {networkQuery} from '@/features/network/api'
@@ -8,6 +8,7 @@ import {useSlow} from '@/shared/slow'
 import {KpiTile} from '@/shared/ui/KpiTile'
 import {PageHeader} from '@/shared/ui/PageHeader'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
+import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {Tabs} from '@/shared/ui/Tabs'
 import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
@@ -17,9 +18,18 @@ import {channelOf, kindLabel, machineQuery, machinesQuery, shownName, ticketQuer
 import {DocumentTab} from './Document'
 import {agoParts, agoText, CERT_WARN, healthOf, pollsEvery} from './health'
 import {MachineHistory} from './History'
-import {CanaryOverview, offCount, PathsTab, RelayOverview, ServerOverview, UtilityOverview} from './Overview'
+import {ChangeCover, useCover} from './AddCover'
+import {
+    AppOverview,
+    CanaryOverview,
+    offCount,
+    PathsTab,
+    RelayOverview,
+    ServerOverview,
+    UtilityOverview,
+} from './Overview'
 import {updateOffer, type Channel, type Offer} from './release'
-import {MachineActions, UpdateDialog} from './Tickets'
+import {MachineActions, TicketDialog, UpdateDialog} from './Tickets'
 
 const t = en.machines
 const p = t.page
@@ -49,6 +59,11 @@ export function sentence(m: Machine, all: Machine[]): string {
         const links = m.relay.links
         const devices = links.some((l) => l.devices != null) ? links.reduce((n, l) => n + (l.devices ?? 0), 0) : null
         return s.relay(and(links.map((l) => l.group)), devices)
+    }
+    if (m.kind === 'app') {
+        const host = all.find((x) => x.name === m.host)
+        const serves = host?.site?.serves === 'app' && host.site.app === m.product
+        return serves ? s.appServes(m.host ?? '') : s.appIdle(m.host ?? '')
     }
     if (m.kind === 'canary') {
         const targets = Object.keys(m.readings ?? {})
@@ -146,17 +161,23 @@ export function MachinePage({name}: {name: string}) {
     const m = useSuspenseQuery(machineQuery(name)).data
     const all = useQuery(machinesQuery).data ?? []
     const channel = useQuery(networkQuery).data?.channels?.[channelOf(m)]
-    // A client and a cover app publish no facts: their page is their document.
+    // A client and a cover app publish no facts: a client's page is its document; a cover app's Overview is its host's.
     const reads = m.kind !== 'client' && m.kind !== 'app'
-    const [tab, setTab] = useState<Tab>(reads ? 'overview' : 'document')
+    const app = m.kind === 'app'
+    const [tab, setTab] = useState<Tab>(reads || app ? 'overview' : 'document')
     const [settings, setSettings] = useState(false)
+    const [changing, setChanging] = useState(false)
+    const [dropping, setDropping] = useState(false)
+    const cover = useCover(m.host ?? '')
+    const host = all.find((x) => x.name === m.host)
+    const served = host?.site?.serves === 'app' && host.site.app === m.product
     const offer = updateOffer(m, channel)
     const slow = useSlow()
     const off = reads ? offCount(m, all, slow) : 0
     // A canary's paths are its Overview's table: only a server or relay has a Paths tab, or a History.
     const target = m.kind === 'server' || m.kind === 'relay'
     const tabs = [
-        ...(reads ? [{value: 'overview' as const, label: t.pageTabs.overview}] : []),
+        ...(reads || app ? [{value: 'overview' as const, label: t.pageTabs.overview}] : []),
         ...(target ? [{value: 'paths' as const, label: t.pageTabs.paths, count: off || undefined, warn: off > 0}] : []),
         ...(reads && m.kind !== 'utility' ? [{value: 'history' as const, label: t.pageTabs.history}] : []),
         {value: 'document' as const, label: t.pageTabs.document},
@@ -187,6 +208,8 @@ export function MachinePage({name}: {name: string}) {
                         offer={offer}
                         settings={settings}
                         onSettings={setSettings}
+                        onCover={app && host?.joined && served ? () => setChanging(true) : undefined}
+                        onUninstall={app ? () => setDropping(true) : undefined}
                     />
                 }
             />
@@ -242,6 +265,12 @@ export function MachinePage({name}: {name: string}) {
                     />
                 )}
                 {shown === 'overview' && m.kind === 'utility' && <UtilityOverview machine={m} />}
+                {shown === 'overview' && app && (
+                    <AppOverview
+                        machine={m}
+                        all={all}
+                    />
+                )}
                 {shown === 'paths' && (
                     <PathsTab
                         machine={m}
@@ -257,6 +286,34 @@ export function MachinePage({name}: {name: string}) {
                     />
                 )}
             </div>
+            {app && changing && host && (
+                <ChangeCover
+                    host={host.name}
+                    serving={m}
+                    all={all}
+                    open
+                    onOpenChange={setChanging}
+                    onInstall={(product) => cover.onHost('install', product, () => setChanging(false))}
+                    onUninstall={(a) => cover.uninstall(a, () => setChanging(false))}
+                    pending={cover.make.isPending}
+                />
+            )}
+            {app && (
+                <ConfirmDialog
+                    open={dropping}
+                    onOpenChange={setDropping}
+                    title={en.machines.overview.cover.uninstallTitle(kindLabel(m), m.host ?? '')}
+                    description={en.machines.overview.cover.uninstallLine(kindLabel(m), m.host ?? '', served)}
+                    confirm={en.machine.makeTicket}
+                    icon={Trash2}
+                    danger
+                    onConfirm={() => cover.uninstall(m, () => setDropping(false))}
+                />
+            )}
+            <TicketDialog
+                issued={cover.issued}
+                onClose={cover.close}
+            />
         </div>
     )
 }
