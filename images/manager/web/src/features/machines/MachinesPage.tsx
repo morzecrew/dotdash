@@ -28,7 +28,7 @@ import {TakeOverDialog, UpdateDialog} from './Tickets'
 const t = en.machines
 const c = t.columns
 
-const KINDS = ['all', 'server', 'relay', 'canary', 'utility', 'app'] as const
+const KINDS = ['all', 'server', 'relay', 'canary', 'app', 'utility'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
@@ -251,7 +251,7 @@ const BY_KIND: Record<Kind, Column[]> = {
             cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
         },
     ],
-    // Each utility's own kind, as more than one bundle takes it: Acme DNS.
+    // Each utility's own kind, as more than one bundle takes it: Acme.
     utility: [KIND],
     app: [HOST],
 }

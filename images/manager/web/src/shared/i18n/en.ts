@@ -344,9 +344,9 @@ export const en = {
             app: 'Cover app',
         } as Record<string, string>,
         // A utility's kind, by the bundle it runs: Machines lists every one under Utilities.
-        products: {'acme-dns': 'Acme DNS'} as Record<string, string>,
+        products: {'acme-dns': 'Acme'} as Record<string, string>,
         // In a kind picker: what a kind runs, where it isn't plain. acme-dns is the one utility the manager follows yet.
-        choices: {utility: 'Acme DNS'} as Record<string, string>,
+        choices: {utility: 'Acme'} as Record<string, string>,
         provider: 'Provider',
         addressSince: 'Address since',
         group: 'Server group',
@@ -837,8 +837,8 @@ export const en = {
             server: 'Servers',
             relay: 'Relays',
             canary: 'Canaries',
-            utility: 'Acme DNS',
             app: 'Cover apps',
+            utility: 'Acme',
         },
         ifNothing: 'If you do nothing',
         ifNothingMeta: 'what each kind does when a new release comes out',
@@ -978,6 +978,7 @@ export const en = {
         anyPoolItem: 'Any pool',
         noPools: 'In no pool',
         columns: {device: 'Device', group: 'Group', pools: 'Pools', pool: 'Pool', links: 'Links', actions: 'Actions'},
+        selectMode: 'Select',
         selectAll: 'Select every device shown',
         select: (name: string, group: string) => `Select ${name} in ${group}`,
         states: {
@@ -1023,7 +1024,7 @@ export const en = {
             join: 'Add to pool…',
             leave: 'Remove from pool…',
             revoke: 'Revoke…',
-            clear: 'Clear the selection',
+            done: 'Done',
         },
         editTitle: (name: string) => `Edit ${name}`,
         edit: {
