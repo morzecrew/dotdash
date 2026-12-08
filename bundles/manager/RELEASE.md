@@ -1,4 +1,10 @@
-# dotdash-manager 0.33.0
+# dotdash-manager 0.33.1
+
+**Fixed:** a machine reads **Updating** only until it runs the new release with every service up, no longer for up to five minutes more; Apply's rollout says **updating to** it meanwhile, not applied. During a rollout in waves, each line in **Next** names its own wave.
+
+Nothing needs doing before updating from 0.33.0. Going back from it is a restore, not `morzer rollback`, as for 0.33.0.
+
+## What 0.33.0 brought
 
 **Nothing needs doing before updating from 0.28 or later, but going back is a restore, not `morzer rollback`:** 0.33 keeps a field 0.32 refuses (a line's one-off update from **Update now**), so the pre-update backup takes it back. It needs morzer 0.20.0 or later on its own machine, as 0.32 did; its image carries morzer 0.23.0.
 
@@ -11,7 +17,7 @@
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.33.0
+sudo morzer update --to 0.33.1
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
