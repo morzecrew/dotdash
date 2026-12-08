@@ -122,9 +122,10 @@ function blockOf(machines: Machines | undefined, canary: string, target: string)
 }
 
 /**
- * The network left to right: canaries when asked, relays (a relay through another before it), the server groups
- * each carries devices to, the servers of each group, their upstream lines when asked. Laid out by dagre in ranks,
- * so a chain reads in order. Some groups narrow it to their chains.
+ * The network left to right: canaries when asked, a column of their own, then relays (a relay through another before
+ * it, a CDN when asked before the machine it fronts), the server groups each carries devices to, the servers of each
+ * group, their upstream lines when asked. Laid out by dagre in ranks, so a chain reads in order. Some groups narrow it
+ * to their chains.
  */
 export function buildGraph(
     t: Topology,
@@ -286,15 +287,46 @@ export function buildGraph(
         return g
     }
     // CDNs make room beside their machines, never reshuffle them: each column's machines keep the order the graph
-    // without CDNs gives them, one after the next.
-    const plain = nodes.filter((n) => n.kind !== 'cdn')
-    const base = plain.length < nodes.length ? layout(plain) : null
+    // without CDNs gives them, one after the next. Canaries stay out of it: they get the first column below.
+    const laid = nodes.filter((n) => n.kind !== 'canary')
+    const plain = laid.filter((n) => n.kind !== 'cdn')
+    const base = plain.length < laid.length ? layout(plain) : null
     const placed = base && plain.map((n) => ({id: n.id, ...base.node(n.id)})).sort((a, b) => a.x - b.x || a.y - b.y)
     const g = layout(
-        nodes,
+        laid,
         placed?.slice(1).flatMap((n, i) => (placed[i]?.x === n.x ? [{left: placed[i].id, right: n.id}] : [])),
     )
-    const size = g.graph()
+    const size = {width: g.graph().width ?? 0, height: g.graph().height ?? 0}
+    // The canaries' column, first and theirs alone, a rank before the rest (a CDN in front of a first relay next), so
+    // every line of theirs runs left to right: stacked in the order of the mean height of what each watches, centred
+    // on theirs. The machines stay where they were.
+    const column = nodes
+        .filter((n) => n.kind === 'canary')
+        .map((n) => {
+            const ys = edges.filter((e) => e.source === n.id).map((e) => g.node(e.target).y)
+            return {id: n.id, width: width(n), y: ys.reduce((a, b) => a + b, 0) / ys.length}
+        })
+        .sort((a, b) => a.y - b.y)
+    const canaries = new Map<string, {x: number; y: number; width: number; height: number}>()
+    let dx = 0
+    let dy = 0
+    if (column.length) {
+        const wide = Math.max(...column.map((c) => c.width))
+        const tall = column.length * (HEIGHT + NODESEP) - NODESEP
+        const top = column.reduce((sum, c) => sum + c.y, 0) / column.length - tall / 2
+        dx = wide + ranksep
+        dy = Math.max(0, -top)
+        column.forEach((c, i) =>
+            canaries.set(c.id, {
+                x: (wide - c.width) / 2,
+                y: top + dy + i * (HEIGHT + NODESEP),
+                width: c.width,
+                height: HEIGHT,
+            }),
+        )
+        size.width += dx
+        size.height = Math.max(size.height, top + tall) + dy
+    }
     // A canary reading a CDN: its line to the CDN, blocked where a reading of one of its hosts failed. Left out of the
     // layout, which keeps each CDN beside its machine.
     const reads = nodes.flatMap((n): GraphEdge[] => {
@@ -317,13 +349,15 @@ export function buildGraph(
 
     return {
         nodes: nodes.map((n) => {
+            const canary = canaries.get(n.id)
+            if (canary) return {...n, ...canary}
             const {x, y, width, height} = g.node(n.id)
             // dagre places centres; xyflow wants the top left corner.
-            return {...n, x: x - width / 2, y: y - height / 2, width, height}
+            return {...n, x: x - width / 2 + dx, y: y - height / 2 + dy, width, height}
         }),
         edges: [...edges, ...reads],
-        width: size.width ?? 0,
-        height: size.height ?? 0,
+        width: size.width,
+        height: size.height,
     }
 }
 

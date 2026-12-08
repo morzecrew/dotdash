@@ -13,6 +13,7 @@ import {
     type GraphNode,
     HEIGHT,
     type Machines,
+    ranksOf,
 } from './graph'
 
 const relay = (name: string, over: object = {}) => ({
@@ -120,6 +121,17 @@ describe('buildGraph', () => {
             source: 'server:a1',
             state: 'up',
         })
+    })
+
+    it('puts the canaries in a first column of their own, no gap after it, and leaves the machines where they were', () => {
+        const layered = buildGraph(topology, {canaries: true})
+        const c1 = layered.nodes.find((n) => n.id === 'canary:c1')
+        const rest = layered.nodes.filter((n) => n.kind !== 'canary')
+        expect(rest.every((n) => c1 && c1.x + c1.width < n.x)).toBe(true)
+        expect(ranksOf(layered.nodes)).toBe(ranksOf(nodes) + 1)
+        const dx = x('relay:r1') - (rest.find((n) => n.id === 'relay:r1')?.x ?? NaN)
+        const dy = (nodes[0]?.y ?? NaN) - (rest[0]?.y ?? NaN)
+        expect(rest.map((n) => [n.id, n.x + dx, n.y + dy])).toEqual(nodes.map((n) => [n.id, n.x, n.y]))
     })
 
     it('narrows to some groups: their relays and the relays in front of them, their servers', () => {
@@ -325,6 +337,18 @@ describe('CDNs', () => {
             {id: 'watch:c1>cdn:cdn_b', source: 'canary:c1', target: 'cdn:cdn_b', state: 'watch'},
         ])
         expect(buildGraph(fronted, {cdns: true}, {cdns: read}).edges.some((e) => e.state === 'watch')).toBe(false)
+    })
+
+    it('stands after the canaries’ column, before its first relay, so a canary’s line to it runs left to right', () => {
+        const first = {...fronted, relays: fronted.relays.map((r) => ({...r, via: [], via_link: ''}))}
+        const g = buildGraph(first, {cdns: true, canaries: true}, {cdns})
+        const mid = (id: string) => {
+            const n = g.nodes.find((n) => n.id === id)
+            return n ? n.x + n.width / 2 : NaN
+        }
+        expect(mid('canary:c1')).toBeLessThan(mid('cdn:cdn_a'))
+        expect(mid('cdn:cdn_a')).toBeLessThan(mid('relay:r2'))
+        expect(ranksOf(g.nodes)).toBe(ranksOf(buildGraph(first, {cdns: true}, {cdns}).nodes) + 1)
     })
 
     it('follows a CDN on to its relay’s groups, and a relay back to its CDNs', () => {
