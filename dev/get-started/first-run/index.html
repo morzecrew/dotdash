@@ -2348,6 +2348,10 @@ one-liner for your terminal:</p>
 <td>Installs a new machine. Asks for its domain, and a server's upstreams.</td>
 </tr>
 <tr>
+<td><strong>Take over</strong></td>
+<td>In place of <strong>Install</strong>, for one set up by hand already: reads it and joins it.</td>
+</tr>
+<tr>
 <td><strong>Take over again</strong></td>
 <td>Reads the machine anew and joins it again.</td>
 </tr>
@@ -2394,6 +2398,9 @@ first document.</p>
   its group.</li>
 <li><strong>A canary</strong> needs what it watches named in its ticket. Its first <code>targets</code>
   id is kept. A device line with that id becomes <code>canary-&lt;name&gt;</code>.</li>
+<li><strong>acme-dns</strong> (kind <strong>Acme</strong>) keeps its <code>register_token</code>. What the servers
+  and relays taken over hold as <code>acme_dns</code> becomes their parents'
+  registrations (<a href="../../guides/certificates/#following-it-from-the-manager">Certificates</a>).</li>
 <li><strong>Client machines</strong> stay run by hand.</li>
 </ul>
 <p>Then open <strong>Apply</strong> and aim for an empty diff. Publish waits for the facts of
