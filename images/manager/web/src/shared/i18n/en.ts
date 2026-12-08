@@ -978,6 +978,7 @@ export const en = {
         anyPoolItem: 'Any pool',
         noPools: 'In no pool',
         columns: {device: 'Device', group: 'Group', pools: 'Pools', pool: 'Pool', links: 'Links', actions: 'Actions'},
+        selectMode: 'Select',
         selectAll: 'Select every device shown',
         select: (name: string, group: string) => `Select ${name} in ${group}`,
         states: {
@@ -1023,7 +1024,7 @@ export const en = {
             join: 'Add to pool…',
             leave: 'Remove from pool…',
             revoke: 'Revoke…',
-            clear: 'Clear the selection',
+            done: 'Done',
         },
         editTitle: (name: string) => `Edit ${name}`,
         edit: {
