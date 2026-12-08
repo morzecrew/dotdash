@@ -31,6 +31,12 @@ def test_a_machine_updates_from_the_document_naming_its_release_until_its_row_ru
     assert by() == "0.30.0", "on it, its services not up yet"
     net.observed.rows[name] = row("0.30.0")
     assert by() is None
+    stamp = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    update = lambda outcome: {"kind": "update", "outcome": outcome, "at": stamp(now - 120)}
+    net.observed.rows[name] = row("0.30.0", operation=update("running"), published_at=stamp(now))
+    assert by() == "0.30.0", "on it, its update still running"
+    net.observed.rows[name] = row("0.30.0", operation=update("succeeded"), published_at=stamp(now))
+    assert by() is None, "its update over: the minutes a wave waits for it to settle aren't an update"
     net.observed.rows[name] = row("0.29.0")
     net.observed.published[name] = sent(now - 30 * 60 - 900 - 1, {"version": "0.30.0"})
     assert by() is None, "past its update's time and a fetch: its document waiting shows instead"

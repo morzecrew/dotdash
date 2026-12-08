@@ -1266,6 +1266,7 @@ export const en = {
             applied: 'applied',
             refused: (why: string | null) => (why ? `refused: ${why}` : 'refused'),
             waiting: (polls: string) => `waiting · ${polls}`,
+            updating: (version: string) => `updating to ${version}`,
             superseded: 'took a later document first',
             failed: (why: string | null) => `not sent: ${why ?? 'no serial'}`,
         },

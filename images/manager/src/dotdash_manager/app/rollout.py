@@ -50,12 +50,13 @@ def held(r: Rollout | None) -> set[str]:
     return {n for w in r.waves[r.wave + 1:] for n in w} if r else set()
 
 
-def done(row: dict | None, version: str, ceiling: int) -> bool:
+def done(row: dict | None, version: str, ceiling: int, settled: int = status.SETTLED) -> bool:
     """Whether a machine's fleet row says its update is over: not stale, on
     version, every service running and no operation under way or just over
-    (status.busy, within ceiling seconds of its start)."""
+    (status.busy, within ceiling seconds of its start, or settled seconds of
+    its success: a wave waits that out, a machine's own page doesn't)."""
     return (bool(row) and not row["stale"] and row.get("version") == version and row["services"] is not None
-            and row["running"] == row["services"] and not status.busy(row, ceiling))
+            and row["running"] == row["services"] and not status.busy(row, ceiling, settled))
 
 
 def failed(name: str, row: dict | None, since: int, serial: int | None) -> str | None:

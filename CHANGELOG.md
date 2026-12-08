@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A machine reads **Updating** only until its row runs the new release with every service up, no longer for up to five minutes more. In Apply's rollout, a machine that took its document but still installs the release says **updating to** it, not applied.
+
 - During a rollout in waves, Settings, **Updates**' Next gives each line its own wave, and the wave its machines still wait for: "Wave 2 of 3 · r1 after wave 1", where every line read the rollout's "Wave 1 of 3".
 
 ## [0.33.0] - 2026-12-08

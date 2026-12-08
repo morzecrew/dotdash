@@ -30,7 +30,8 @@ To publish:
 Each machine pulls its document within its sync interval, 2 minutes or 5 for a
 canary. No document changes the interval. To fetch at once, run
 `sudo morzer sync now` on the machine. Apply tracks the rollout for 10
-minutes.
+minutes. A machine that took a document naming a new release reads
+**updating to** it there until it runs it.
 
 ### What the manager does by itself
 

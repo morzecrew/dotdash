@@ -106,12 +106,13 @@ def epoch(at: str | None) -> int | None:
         return None
 
 
-def busy(row: dict, ceiling: int = RUNNING) -> str | None:
+def busy(row: dict, ceiling: int = RUNNING, settled: int = SETTLED) -> str | None:
     """The operation in RECREATE its row was written during (within ceiling
-    seconds of its start), or just after (SETTLED): its kind, or None."""
+    seconds of its start), or just after (within settled seconds of it, 0
+    for none): its kind, or None."""
     op = row.get("operation") or {}
     at, written = epoch(op.get("at")), epoch(row.get("published_at"))
-    within = {"running": ceiling, "succeeded": SETTLED}.get(op.get("outcome") or "")
+    within = {"running": ceiling, "succeeded": settled}.get(op.get("outcome") or "")
     if op.get("kind") in RECREATE and within and at is not None and written is not None and written - at <= within:
         return op["kind"]
     return None

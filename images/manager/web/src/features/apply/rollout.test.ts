@@ -64,6 +64,18 @@ describe('rollout', () => {
         expect(refusedLater.rows.find((x) => x.name === 'r1')?.step).toBe('superseded')
     })
 
+    it('a machine that took it and installs the release it names: updating, not done, until its page says so', () => {
+        const a1 = {...machine('a1', {applied: {serial: 10, at: at + 5}}), updating: '0.33.0'}
+        const c1 = {...machine('c1', {}), updating: '0.33.0'}
+        const r = rollout(deployment, [a1, c1], at + 10)
+        expect(r.rows.find((x) => x.name === 'a1')).toMatchObject({step: 'updating', why: '0.33.0'})
+        // The log had it applied already: the same.
+        expect(r.rows.find((x) => x.name === 'c1')?.step).toBe('updating')
+        expect([r.done, r.of]).toEqual([0, 4])
+        const over = rollout(deployment, [{...a1, updating: null}], at + 10)
+        expect(over.rows.find((x) => x.name === 'a1')?.step).toBe('applied')
+    })
+
     it('stays on top for LINGER after the last machine took it, then folds', () => {
         const all = [10, 20, 30].map((serial, i) =>
             machine(['a1', 'a2', 'r1'][i] ?? '', {applied: {serial, at: at + 100}}),
