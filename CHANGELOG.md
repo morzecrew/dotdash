@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Add machine** has **Take over instead**, for a machine set up by hand already: it closes and opens **Take over** with the name and kind typed, both still editable.
 
+- The manager's Devices, **Groups** tab lists the groups as rows in one card: each reads its route and device count, and its direct links only where they differ from the network's. A row opens the group in a dialog, with its servers and devices, **Edit…** and **Remove group…**.
+
 ### Fixed
 
 - A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.

@@ -43,10 +43,11 @@ with a copy button and a QR code. All serve the same subscription. With subscrip
 
 ## Groups
 
-**Groups** shows a card per server group: its relays, devices, servers and
-**Direct links**. A group follows the network's setting (Settings,
-**General**) unless **Edit…** in its card's menu sets its own. The same menu
-removes a group with no devices.
+**Groups** shows a row per server group: its relays and servers, and how many
+devices it has. A group follows the network's **Direct links** setting
+(Settings, **General**); its row says so only when it has its own. Open a row
+to see the group: **Edit…** sets its own **Direct links**, and **Remove
+group…** removes a group with no devices.
 
 To make a relay **Standby** in some groups only, set it in the relay's
 settings on Machines.
