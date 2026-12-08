@@ -254,6 +254,8 @@ export const en = {
         onVersion: (n: number, version: string) =>
             n === 1 ? `1 machine on ${version}` : `${n} machines on ${version}`,
         holds: (name: string, version: string) => `${name} holds ${version}`,
+        appsOn: (n: number, version: string) =>
+            n === 1 ? `1 cover app on ${version}` : `${n} cover apps on ${version}`,
         noneRunning: 'No machine reports a release yet',
         heldAll: 'Held: no machine installs anything until you turn it off and publish.',
         tonight: (at: Record<'server' | 'relay' | 'canary', string>) =>
@@ -897,7 +899,14 @@ export const en = {
             aKind: 'A kind',
             chosenMachines: 'Chosen machines',
             everyKind: 'Every kind',
-            kinds: {server: ['server', 'servers'], relay: ['relay', 'relays'], canary: ['canary', 'canaries']},
+            kinds: {
+                server: ['server', 'servers'],
+                relay: ['relay', 'relays'],
+                canary: ['canary', 'canaries'],
+                app: ['cover app', 'cover apps'],
+            },
+            // The release lines Release lists apart, once the manager follows a cover app: their versions differ.
+            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: cover apps'},
             machinesWord: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
             on: (versions: string) => `on ${versions}`,
             keeps: (names: string, n: number) => `${names} ${n === 1 ? 'holds by its' : 'hold by their'} own release`,

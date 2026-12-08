@@ -84,3 +84,61 @@ test('each site shows what it serves: its apps under it on Machines, its card, o
         await service.dispose()
     }
 })
+
+// The seed's dotdash-utils channels offer 0.5.0; r1's vaultwarden runs 0.4.0 under a morzer that takes a release.
+test('a newer cover-app release shows on Updates and the Overview, and Update now sends it through the document', async ({
+    page,
+}) => {
+    const service = new Service(true, 'cover')
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+
+        // Settings › Updates: its product's channel and what runs, a bar of their own.
+        await page.goto(`${service.url}/settings/updates`)
+        await expect(page.getByText(/^0\.5\.0 · released .* · can be rolled back · installs unattended$/)).toHaveCount(
+            1,
+        )
+        await expect(page.locator('.up-kind', {hasText: 'Cover apps'})).toContainText('0.4.0vaultwarden on r1')
+
+        // Update now: Release lists dotdash-utils' apart; one of theirs leaves the cover apps' line alone.
+        await page.getByRole('button', {name: 'Update now…'}).click()
+        const dialog = page.getByRole('dialog', {name: 'Update now'})
+        await expect(dialog.getByRole('radio', {name: /^Servers/})).toBeChecked()
+        await dialog.getByLabel('Release', {exact: true}).selectOption('true:0.5.0')
+        await expect(dialog.getByRole('radio')).toHaveCount(1)
+        await expect(dialog.getByRole('radio', {name: /^Cover apps/})).toBeChecked()
+        await expect(dialog.getByText('vaultwarden on r1 · on 0.4.0')).toBeVisible()
+        await dialog.getByRole('button', {name: 'Continue'}).click()
+        const confirm = page.getByRole('dialog', {name: 'Update 1 cover app to 0.5.0?'})
+        await expect(confirm.getByText('vaultwarden on r1', {exact: true})).toBeVisible()
+        await expect(confirm.getByText('0.4.0 to 0.5.0', {exact: true})).toBeVisible()
+        await expect(confirm.getByRole('button', {name: 'Make ticket'})).toHaveCount(0)
+        await expect(confirm.getByText('Can be rolled back.')).toBeVisible()
+        await confirm.getByRole('button', {name: 'Add to draft', exact: true}).click()
+        await expect(confirm).toBeHidden()
+        await expect(page.locator('.mz-toast').getByText('Cover apps update to 0.5.0 after Publish')).toBeVisible()
+        await expect(page.getByText('Install 0.5.0, then stay · from Update now')).toBeVisible()
+
+        // Publish sends vaultwarden's document naming it.
+        await page.goto(`${service.url}/apply`)
+        await expect(page.getByText('vaultwarden on r1').first()).toBeVisible()
+        await page.getByRole('button', {name: 'Publish'}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
+        await expect(page.getByRole('alertdialog')).toBeHidden()
+
+        // The Overview's Updates: a row of their own, apart from dotdash's release, until it runs there.
+        await page.goto(service.url)
+        const apps = page.getByRole('region', {name: 'Updates'}).locator('.k-row', {hasText: 'Cover apps'})
+        await expect(apps.getByText('Cover apps · 0.5.0 available')).toBeVisible()
+        await expect(apps.getByText('1 cover app on 0.4.0')).toBeVisible()
+        await apps.getByRole('button', {name: 'Update…'}).click()
+        await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('true:0.5.0')
+        await expect(dialog.getByRole('radio', {name: /^Cover apps/})).toBeChecked()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})

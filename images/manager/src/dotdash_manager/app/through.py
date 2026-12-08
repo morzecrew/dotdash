@@ -45,12 +45,16 @@ def _v(text: str | None) -> tuple[int, int, int]:
     return (int(m[1]), int(m[2]), int(m[3])) if m else NONE
 
 
-def newest(kind: str, channels: dict[str, Channel]) -> ReleaseInfo | None:
-    """The newest release a kind's channel offers: the cover apps' of every
-    product, as dotdash-utils releases them all under one version."""
-    got = [c.newest for k in (COVER_APPS if kind == "app" else (kind,)) if (c := channels.get(k)) and c.newest
+def newest(kind: str, channels: dict[str, Channel],
+           products: tuple[str, ...] | list[str] = COVER_APPS) -> ReleaseInfo | None:
+    """The newest release a kind's channel offers: the cover apps' of the
+    products given, as dotdash-utils releases them all under one version,
+    which needs you where any of them does (uptime-kuma's, while
+    vaultwarden's installs unattended), so none is sent to a gate that
+    refuses it."""
+    got = [c.newest for k in (products if kind == "app" else (kind,)) if (c := channels.get(k)) and c.newest
            and _v(c.newest.version) > NONE]
-    return max(got, key=lambda r: _v(r.version), default=None)
+    return max(got, key=lambda r: (_v(r.version), not r.unattended), default=None)
 
 
 def hour(kind: str, now: int) -> int:
@@ -70,7 +74,7 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) ->
     if live.hold_updates:
         return out
     for kind in live.through:
-        if not getattr(live, kind) or (info := newest(kind, channels)) is None:
+        if not getattr(live, kind) or (info := newest(kind, channels, [a.product for a in live.app])) is None:
             continue
         v, key = info.version, f"{kind}_release"
         sends = net.settings.auto_apply and info.unattended

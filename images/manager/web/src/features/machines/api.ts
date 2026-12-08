@@ -17,6 +17,15 @@ export const shownName = (m: Pick<Machine, 'kind' | 'name' | 'product' | 'host'>
 /** The cover apps the manager follows on a server or relay, shown inside it alone. */
 export const appsOf = (all: Machine[], host: string) => all.filter((m) => m.kind === 'app' && m.host === host)
 
+/** dotdash-utils' cover apps, in the order the UI lists them: each its own channel, all on one release. */
+export const COVER_APPS: NonNullable<Schemas['TicketRequest']['product']>[] = [
+    'vaultwarden',
+    'uptime-kuma',
+    'beszel',
+    'gotify',
+    'registry',
+]
+
 /** A machine's channel, as the network's channels key it: its kind's, a cover app's product's. */
 export const channelOf = (m: Pick<Machine, 'kind' | 'product'>) => (m.kind === 'app' ? (m.product ?? m.kind) : m.kind)
 

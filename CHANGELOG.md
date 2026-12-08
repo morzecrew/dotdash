@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A newer dotdash-utils release for the cover apps you follow shows on the Overview and under Settings, **Updates**, and **Update now** sends it through their documents. An app whose document can't take it, such as uptime-kuma or one on an older morzer, says so and offers its update ticket.
+
 ## [0.32.1] - 2026-12-07
 
 ### Fixed

@@ -87,9 +87,14 @@ export async function nameRelease(machines: Machine[], version: string | null) {
 }
 
 /** The hour its update timer installs releases by itself, in UTC, by kind (core/join.py SCHEDULES). */
-export const TIMER: Record<string, string> = {server: '02:00', relay: '04:00', utility: '05:00', canary: '06:00'}
+export const TIMER: Record<string, string> = {
+    server: '02:00',
+    relay: '04:00',
+    utility: '05:00',
+    canary: '06:00',
+    app: '06:30',
+}
 
-/** The release's page, its notes. */
-/** A release's notes: acme-dns's are dotdash-utils'. */
+/** A release's notes: acme-dns's and the cover apps' are dotdash-utils'. */
 export const releaseNotes = (version: string, kind?: string) =>
-    `https://github.com/morzecrew/${kind === 'utility' ? 'dotdash-utils' : 'dotdash'}/releases/tag/v${version}`
+    `https://github.com/morzecrew/${kind === 'utility' || kind === 'app' ? 'dotdash-utils' : 'dotdash'}/releases/tag/v${version}`
