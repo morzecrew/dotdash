@@ -2162,7 +2162,7 @@
     color: var(--mz-text-muted);
     white-space: nowrap;
 }
-/* GroupChain: relay to group to servers */
+/* The Overview's GroupChain: relay to group to servers */
 .k-chain {
     display: flex;
     align-items: center;
@@ -2235,19 +2235,7 @@
     border-right: 1px solid var(--mz-border-strong);
     transform: rotate(45deg);
 }
-.k-chain__link--warn .k-chain__label {
-    color: var(--mz-warning-text);
-}
-.k-chain__link--warn .k-chain__line {
-    background: var(--mz-warning);
-}
-.k-chain__link--bad .k-chain__label {
-    color: var(--mz-danger-text);
-}
-.k-chain__link--bad .k-chain__line {
-    background: repeating-linear-gradient(90deg, var(--mz-danger) 0 4px, transparent 4px 8px);
-}
-/* VersionBar: who runs what */
+/* Bar: segments in a row, the done ones in the accent (Getting started) */
 .k-bar {
     display: flex;
     gap: 2px;
@@ -2261,9 +2249,6 @@
 }
 .k-bar__seg--accent {
     background: var(--mz-primary);
-}
-.k-bar__seg--warn {
-    background: var(--mz-warning);
 }
 /* SaveBar */
 .k-savebar {
