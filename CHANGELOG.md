@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- During a rollout in waves, Settings, **Updates**' Next gives each line its own wave, and the wave its machines still wait for: "Wave 2 of 3 · r1 after wave 1", where every line read the rollout's "Wave 1 of 3".
+
 ## [0.33.0] - 2026-12-08
 
 ### Added

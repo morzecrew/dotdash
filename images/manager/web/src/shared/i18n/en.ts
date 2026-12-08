@@ -840,9 +840,10 @@ export const en = {
             installing: (version: string) => `Installing ${version}`,
             installingDraft: (version: string) => `Installing ${version}, then back to Nightly at the next Publish`,
             installingPin: (version: string) => `Installing ${version}, then stay`,
-            wave: (i: number, n: number, paused: boolean) => `Wave ${i} of ${n}${paused ? ', paused' : ''}`,
+            wave: (first: number, last: number, n: number, paused: boolean) =>
+                `${first === last ? `Wave ${first}` : `Waves ${first}–${last}`} of ${n}${paused ? ', paused' : ''}`,
             waveOn: (names: string, version: string) => `${names} on ${version}`,
-            waveNext: (names: string) => `${names} next`,
+            waveAfter: (names: string, wave: number) => `${names} after wave ${wave}`,
             needsYou: (name: string) => `Needs you · ${name}`,
             byTicket: (version: string) => `${version} can’t be rolled back, so it installs by ticket`,
             byTicketShort: (version: string) => `${version} installs by ticket`,
