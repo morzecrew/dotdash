@@ -17,13 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities, and Settings, **Updates** puts the cover apps' line before Acme's.
 
-### Fixed
-
-- A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.
-
 - **Add machine** has **Take over instead**, for a machine set up by hand already: it closes and opens **Take over** with the name and kind typed, both still editable.
 
 ### Fixed
+
+- A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.
 
 - In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
 
