@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's Devices, **Groups** tab lists the groups as rows in one card: each reads its route and device count, and its direct links only where they differ from the network's. A row opens the group in a dialog, with its servers and devices, **Edit…** and **Remove group…**.
 
+- Settings, **Updates** opens on **Next**: what each line installs tonight and at what hour, in time order, then what waits for you with **Make ticket**, and the quiet lines in one foot. **Lines** groups the kinds by the release they follow; each opens to choose who moves it, said for that line.
+
+- The Overview's **Updates** shows the first rows of the same Next, or one row for **Up to date** or **Held**, with **Release hold…**. **Update now…** is the main button only while a line is behind; **Hold every update…** moved to Next's menu. Acme counts as a line everywhere, Update now included.
+
+- **Update now** with the channel's newest on a Nightly line is a one-off: the line keeps reading Nightly, and once each machine runs it the manager hands the line back to its update timer, in the draft when auto-apply is off. An older release still stays; a line through the manager stays so.
+
 ### Fixed
 
 - A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.

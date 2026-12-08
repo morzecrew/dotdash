@@ -258,22 +258,28 @@ test('settings: the slow lines move the latency tile, Update now asks first, the
         await page.getByRole('link', {name: 'Overview'}).click()
         await expect(latency).not.toHaveClass(/k-kpi--warn/)
 
-        // Relays through the manager: a third choice on their line, which says what the manager does, to the draft.
+        // Relays through the manager: their line's dialog says what the manager does, to the draft.
         await page.goto(`${service.url}/settings/updates`)
-        const relays = page.getByRole('group', {name: 'Relays'})
-        await relays.getByRole('button', {name: 'Through the manager'}).click()
-        await expect(page.getByText(/^The manager (sends|drafts) each new release/)).toBeVisible()
-        await page.getByRole('button', {name: 'Save to draft'}).click()
-        await expect(page.getByText('Saved', {exact: true}).first()).toBeVisible()
+        const lines = page.getByRole('region', {name: 'Lines'})
+        await lines.getByRole('button', {name: /^Relays/}).click()
+        const relays = page.getByRole('dialog', {name: 'Relays'})
+        await relays.getByRole('radio', {name: /^Through the manager/}).check()
+        await expect(
+            relays.getByText(/^Auto-apply is off, so the manager puts each new release in your draft/),
+        ).toBeVisible()
+        await relays.getByRole('button', {name: 'Save'}).click()
+        await expect(relays).toBeHidden()
         await page.reload()
-        await expect(relays.getByRole('button', {name: 'Through the manager'})).toHaveAttribute('aria-pressed', 'true')
+        await expect(lines.getByRole('button', {name: /^Relays/})).toContainText('Through the manager')
 
-        // Update now: the release and the kind, then a confirm that says when each installs and that the kind stays.
-        await page.getByRole('button', {name: 'Update now…'}).click()
+        // Update now, from Next's menu while no line is behind: the release and the kind, then a confirm that says
+        // the servers go back to Nightly once each runs it, the channel's newest.
+        await page.getByRole('region', {name: 'Next'}).getByRole('button', {name: 'More'}).click()
+        await page.getByRole('menuitem', {name: 'Update now…'}).click()
         await page.getByRole('dialog', {name: 'Update now'}).getByRole('button', {name: 'Continue'}).click()
         const confirm = page.getByRole('dialog', {name: 'Update 1 server to 0.27.0?'})
         await expect(confirm.getByText('Can be rolled back.')).toBeVisible()
-        await expect(confirm.getByText('Then they stay on 0.27.0.')).toBeVisible()
+        await expect(confirm.getByText('Then back to Nightly.')).toBeVisible()
         // Added to the draft, it stays on Settings › Updates: the toast says so.
         await confirm.getByRole('button', {name: 'Add to draft', exact: true}).click()
         await expect(confirm).toBeHidden()

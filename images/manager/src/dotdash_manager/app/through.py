@@ -18,7 +18,13 @@ a newest release newer than the one it names:
 
 A kind's release only moves forward: an older one named by hand gives way to
 the channel's newest, a machine's own release is never touched, and Hold
-every update holds this too. Pure, but for the copies it replaces.
+every update holds this too.
+
+Update now's newest on a Nightly line is a one-off (Network.once): once every
+machine of the kind runs it, the kind's release goes back to None, each
+machine's update timer, as above: in live with auto-apply on, so the next
+release installs at the kind's hour; else in the draft, for Publish (settle).
+Pure, but for the copies it replaces.
 """
 
 import re
@@ -62,8 +68,10 @@ def hour(kind: str, now: int) -> int:
     return (now - HOURS[kind]) // DAY * DAY + HOURS[kind]
 
 
-def _named(c: Copy, kind: str, version: str) -> Copy:
-    roster = Network.model_validate({**c.roster.model_dump(), f"{kind}_release": version})
+def _named(c: Copy, kind: str, version: str | None) -> Copy:
+    """c with kind's release named version, and no longer a one-off."""
+    roster = Network.model_validate({**c.roster.model_dump(), f"{kind}_release": version,
+                                     "once": [k for k in c.roster.once if k != kind]})
     return Copy(roster=roster, keys=c.keys, ids=c.ids, passwords=c.passwords, rotation=c.rotation)
 
 
@@ -105,4 +113,37 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) ->
                                 said=f"Release {v} for {NAMES[kind]}: drafted by the manager, " +
                                 ("for Publish" if info.unattended else
                                  "for Publish; it needs you: then each machine's Update to on its page")))
+    return out
+
+
+def settle(net: Aggregate, o: Observed, now: int) -> list[Activity]:
+    """Each one-off of live's (Network.once) back to Nightly once every
+    machine of its kind following it (no release of its own) whose morzer
+    takes a release from its document runs it, as above: in live, and in the
+    draft where the draft's was live's, with auto-apply on, so this round's
+    documents say it; else in the draft alone. Not while every update is
+    held or a rollout runs. Returns the activity it makes."""
+    live, out = net.live.roster, []
+    if live.hold_updates or o.rollout:
+        return out
+    for kind in live.once:
+        key = f"{kind}_release"
+        if kind in live.through or _v(v := getattr(live, key)) == NONE:
+            continue
+        mine = [m for m in getattr(live, kind)
+                if getattr(m, "release", None) is None and apply.takes_release(o.rows.get(m.name))]
+        if any(o.rows[m.name].get("version") != v for m in mine):
+            continue
+        sends, drafted = net.settings.auto_apply, getattr(net.draft.roster, key) == v
+        if sends:
+            net.live = _named(net.live, kind, None)
+        elif not drafted or kind not in net.draft.roster.once:
+            continue
+        if drafted:
+            net.draft = _named(net.draft, kind, None)
+        net.revision += 1
+        out.append(Activity(at=now, kind="rollout", what="sent" if sends else "drafted", outcome="ok",
+                            machines=[m.name for m in mine],
+                            said=f"Release {v} for {NAMES[kind]}: each runs it, so back to Nightly"
+                            + ("" if sends else " at the next Publish")))
     return out

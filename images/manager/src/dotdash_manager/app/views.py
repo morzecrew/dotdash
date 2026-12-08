@@ -738,6 +738,9 @@ class Shared(BaseModel):
     app_release: Release | None = None
     # The kinds whose release the manager names itself (app.through).
     through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
+    # The kinds whose release Update now named once, back to None once each
+    # of their machines runs it (app.through.settle).
+    once: list[Literal["server", "relay", "canary", "utility", "app"]] = []
 
 
 class NetworkEdit(Shared):
@@ -789,7 +792,7 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
                        canary_release=r.canary_release, utility_release=r.utility_release, app_release=r.app_release,
-                       through=r.through, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       through=r.through, once=r.once, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)

@@ -667,6 +667,19 @@
 .k-row--link {
     cursor: pointer;
 }
+.k-row--button {
+    width: 100%;
+    border-width: 1px 0 0;
+    border-style: solid;
+    border-color: var(--k-divider);
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+.k-rows > .k-row--button:first-child {
+    border-top-width: 0;
+}
 .k-row--link:hover,
 .k-row.is-hover {
     background: var(--k-hover);
@@ -2222,15 +2235,7 @@
     border-right: 1px solid var(--mz-border-strong);
     transform: rotate(45deg);
 }
-/* UpdateFact: a release out, with its action */
-.k-update__icon {
-    color: var(--mz-primary-text);
-}
-/* Up to date: nothing to do, so quiet */
-.k-update__icon--done {
-    color: var(--mz-text-dim);
-}
-/* VersionBar: who runs what */
+/* Bar: segments in a row, the done ones in the accent (Getting started) */
 .k-bar {
     display: flex;
     gap: 2px;
@@ -2244,9 +2249,6 @@
 }
 .k-bar__seg--accent {
     background: var(--mz-primary);
-}
-.k-bar__seg--warn {
-    background: var(--mz-warning);
 }
 /* SaveBar */
 .k-savebar {

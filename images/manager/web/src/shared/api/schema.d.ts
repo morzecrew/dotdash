@@ -3107,6 +3107,11 @@ export interface components {
              * @default []
              */
             through?: ("server" | "relay" | "canary" | "utility" | "app")[];
+            /**
+             * Once
+             * @default []
+             */
+            once?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */
@@ -3165,6 +3170,11 @@ export interface components {
              * @default []
              */
             through?: ("server" | "relay" | "canary" | "utility" | "app")[];
+            /**
+             * Once
+             * @default []
+             */
+            once?: ("server" | "relay" | "canary" | "utility" | "app")[];
             /** Auto Apply */
             auto_apply: boolean;
             /** Valid Days */

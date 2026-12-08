@@ -3,7 +3,7 @@ import {Link, Outlet} from '@tanstack/react-router'
 
 import {machinesQuery} from '@/features/machines/api'
 import {networkQuery} from '@/features/network/api'
-import {outRelease} from '@/features/overview/overview'
+import {behindOf} from '@/features/network/updates'
 import {en} from '@/shared/i18n/en'
 import {PageHeader} from '@/shared/ui/PageHeader'
 
@@ -22,7 +22,8 @@ const SECTIONS = [
 export function SettingsLayout() {
     const network = useQuery(networkQuery).data
     const machines = useQuery(machinesQuery).data
-    const out = network && machines ? outRelease(network, machines) : null
+    // The release out that a line moving by itself is behind on, dotdash's first.
+    const out = network && machines ? behindOf(network, machines)[0] : undefined
     return (
         <>
             <PageHeader title={t.title} />
@@ -39,12 +40,12 @@ export function SettingsLayout() {
                             activeProps={{className: 'is-active'}}
                         >
                             {section.label}
-                            {section.to === '/settings/updates' && out?.behind ? (
+                            {section.to === '/settings/updates' && out ? (
                                 <span
                                     className='st-nav__new'
-                                    title={t.out(out.version)}
+                                    title={t.out(out)}
                                 >
-                                    {out.version}
+                                    {out}
                                 </span>
                             ) : null}
                         </Link>

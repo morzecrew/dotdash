@@ -1,29 +1,35 @@
-import {cn} from '@morze/ui'
+import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {CircleArrowUp, CircleCheck, Info, Server} from 'lucide-react'
-import {useId, useState, type ReactNode} from 'react'
+import {Link} from '@tanstack/react-router'
+import {CircleArrowUp, Ellipsis, Lock} from 'lucide-react'
+import {Fragment, useId, useState, type ReactNode} from 'react'
 
+import {useRollout} from '@/features/apply/Waves'
 import {notifyError} from '@/features/auth/StepUp'
-import {channelOf, kindLabel, machinesQuery, shownName, type Machine} from '@/features/machines/api'
-import {HOURS, KIND_ICON, KINDS, outRelease, ownRelease, type Kind} from '@/features/overview/overview'
-import {VersionBar} from '@/features/overview/VersionBar'
+import {CleanIpKey, IpapiKey} from '@/features/cleanip/CleanIpKey'
+import {channelOf, machinesQuery, shownName, type Machine} from '@/features/machines/api'
+import {and} from '@/features/machines/MachinePage'
+import {HOURS, KIND_ICON} from '@/features/overview/overview'
 import {SaveBar, SettingsSection} from '@/features/settings/Section'
 import {errorText} from '@/shared/api/client'
 import {en} from '@/shared/i18n/en'
 import {CDN_THROUGH, SLOW_MS} from '@/shared/slow'
 import {Button} from '@/shared/ui/Button'
-import {Card, RowList, RowLink} from '@/shared/ui/Card'
+import {Card, RowButton, RowList} from '@/shared/ui/Card'
 import {Code} from '@/shared/ui/Code'
+import {DialogFrame} from '@/shared/ui/Dialog'
 import {FormField} from '@/shared/ui/FormField'
 import {KeyValueList} from '@/shared/ui/KeyValueList'
+import {MenuContent, MenuItem} from '@/shared/ui/Menu'
 import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {StatusText} from '@/shared/ui/StatusText'
 import {Switch} from '@/shared/ui/Switch'
 import {toast} from '@/shared/ui/Toast'
 
 import {asEdit, draftChanged, networkQuery, saveNetwork, type NetworkEdit, type NetworkView} from './api'
+import {HeldRow, HoldDialog, NextRows, UpToDateRow} from './Next'
+import {DOTDASH, footOf, lineMeta, lineOf, newest, nextOf, UTILS, type UpdateLine, type Way} from './updates'
 import {SyncHint} from './SyncHint'
-import {CleanIpKey, IpapiKey} from '@/features/cleanip/CleanIpKey'
 import {UpdateDialog} from './UpdateDialog'
 
 const t = en.network
@@ -43,6 +49,7 @@ const form = (n: NetworkView): Form => ({
     utility_release: n.utility_release,
     app_release: n.app_release,
     through: n.through,
+    once: n.once,
     cdn_extra: n.cdn_extra ? JSON.stringify(n.cdn_extra, null, 2) : '',
     auto_apply: n.auto_apply,
     valid_days: n.valid_days,
@@ -359,31 +366,8 @@ function OwnNumber({
     )
 }
 
-type Line = Kind | 'utility' | 'app'
-const releaseKey = (kind: Line) => `${kind}_release` as const
-
-/**
- * Whether version, on kind's channel (the cover apps', any of the products they run: app.through), needs you: an
- * update ticket installs it.
- */
-const needsYou = (network: NetworkView, kind: Line, version: string, products: string[]) =>
-    (kind === 'app' ? products : [kind]).some((k) => {
-        const newest = network.channels?.[k]?.newest
-        return newest?.version === version && !newest.unattended
-    })
-
-/** Settings › Updates: what is out, what runs where, what happens if you do nothing, and who goes their own way. */
+/** Settings › Updates: what happens next on each line, then the lines, each opening who moves it. */
 export function UpdatesSettings() {
-    const n = useNetworkForm()
-    const {f, set, network} = n
-    const machines = useSuspenseQuery(machinesQuery).data
-    const own = machines.filter((m) => ownRelease(m) !== null)
-    const kinds = KINDS.filter((k) => machines.some((m) => m.kind === k))
-    // acme-dns's and the cover apps' lines, once the manager follows one.
-    const lines: Line[] = [...KINDS, ...(['app', 'utility'] as const).filter((k) => machines.some((m) => m.kind === k))]
-    const apps = machines.filter((m) => m.kind === 'app')
-    const products = [...new Set(apps.map(channelOf))]
-    const [updating, setUpdating] = useState(false)
     return (
         <SettingsSection
             title={en.settings.updates}
@@ -396,262 +380,276 @@ export function UpdatesSettings() {
             }
             publish
         >
-            <ReleaseOut
-                network={network}
-                machines={machines}
-                onUpdate={() => setUpdating(true)}
-            />
-            <UpdateDialog
-                open={updating}
-                onOpenChange={setUpdating}
-            />
-            {kinds.length > 0 && (
-                <Card
-                    title={t.whatRuns}
-                    meta={t.machinesN(machines.filter((m) => kinds.includes(m.kind as Kind)).length)}
-                >
-                    {/* The cover apps last, on dotdash-utils' releases: a bar of their own. */}
-                    {[...kinds, ...(apps.length ? (['app'] as const) : [])].map((kind) => {
-                        const mine = machines.filter((m) => m.kind === kind)
-                        return (
-                            <div
-                                key={kind}
-                                className='up-kind'
-                            >
-                                <div className='up-kind__name'>
-                                    <b>{t.kindRelease[kind]}</b>
-                                    <span>{t.machinesN(mine.length)}</span>
-                                </div>
-                                <VersionBar
-                                    machines={mine}
-                                    network={network}
-                                    names
-                                    kinds={[kind]}
-                                />
-                            </div>
-                        )
-                    })}
-                </Card>
-            )}
-            <NetworkFormBar form={n}>
-                <Card
-                    title={t.ifNothing}
-                    meta={t.ifNothingMeta}
-                    foot={
-                        <>
-                            <Info className='k-icon k-icon--sm' />
-                            {t.scheduleFoot}
-                        </>
-                    }
-                >
-                    <div className='k-card__body st-rows'>
-                        <FormField
-                            row
-                            label={t.holdEvery}
-                            info={t.holdUpdatesHint}
-                            htmlFor='hold-updates'
-                            changed={n.edited('hold_updates')}
-                            line={f.hold_updates ? <span className='k-status--warn'>{t.holdOn}</span> : t.holdOff}
-                        >
-                            <Switch
-                                id='hold-updates'
-                                checked={!!f.hold_updates}
-                                onCheckedChange={(hold_updates) => set({hold_updates})}
-                            />
-                        </FormField>
-                        {lines.map((kind) => {
-                            const key = releaseKey(kind)
-                            const value = f[key] ?? null
-                            const through = f.through?.includes(kind) ?? false
-                            // The release the manager names, on a line through it: no pin of yours.
-                            const named = value && value !== 'hold' ? value : null
-                            const pinned = through ? null : named
-                            const dim = f.hold_updates ? 'k-disabled' : undefined
-                            const line = pinned ? (
-                                t.pinned(pinned)
-                            ) : f.hold_updates ? (
-                                t.heldWould(HOURS[kind])
-                            ) : through && named && needsYou(network, kind, named, products) ? (
-                                <span className='k-status--warn'>{t.throughNeedsYou(named)}</span>
-                            ) : through ? (
-                                f.auto_apply ? (
-                                    t.throughSends(HOURS[kind], named)
-                                ) : (
-                                    t.throughDrafts(named)
-                                )
-                            ) : value === 'hold' ? (
-                                t.stayLine
-                            ) : (
-                                t.nightlyAt(HOURS[kind])
-                            )
-                            const rest = (f.through ?? []).filter((k) => k !== kind)
-                            return (
-                                <FormField
-                                    key={kind}
-                                    row
-                                    label={<span className={dim}>{t.kindRelease[kind]}</span>}
-                                    changed={
-                                        n.edited(key) ||
-                                        (n.edited('through') && through !== n.base.through?.includes(kind))
-                                    }
-                                    line={<span className={dim}>{line}</span>}
-                                >
-                                    {pinned ? (
-                                        <Button
-                                            variant='ghost'
-                                            size='sm'
-                                            onClick={() => set({[key]: null} as Partial<Form>)}
-                                        >
-                                            {t.backToNightly}
-                                        </Button>
-                                    ) : (
-                                        <SegmentedControl
-                                            aria-label={t.kindRelease[kind]}
-                                            className={f.hold_updates ? 'opacity-50' : undefined}
-                                            value={through ? 'through' : value === 'hold' ? 'stay' : 'nightly'}
-                                            onChange={(v) =>
-                                                set({
-                                                    through: v === 'through' ? [...rest, kind] : rest,
-                                                    [key]: v === 'stay' ? 'hold' : v === 'through' ? named : null,
-                                                } as Partial<Form>)
-                                            }
-                                            options={[
-                                                {value: 'nightly', label: t.nightly},
-                                                {value: 'through', label: t.through},
-                                                {value: 'stay', label: t.stay},
-                                            ]}
-                                        />
-                                    )}
-                                </FormField>
-                            )
-                        })}
-                    </div>
-                </Card>
-            </NetworkFormBar>
-            {own.length > 0 && (
-                <Card
-                    title={t.own}
-                    meta={t.ownMeta}
-                >
-                    <RowList>
-                        {own.map((m) => {
-                            const release = ownRelease(m) ?? ''
-                            return (
-                                <RowLink
-                                    key={m.name}
-                                    to='/machines/$name'
-                                    params={{name: m.name}}
-                                    icon={KIND_ICON[m.kind] ?? Server}
-                                    title={shownName(m)}
-                                    meta={
-                                        release === 'hold' ? t.ownHold(m.release ?? t.notRead) : t.ownVersion(release)
-                                    }
-                                    end={t.changeOnPage}
-                                />
-                            )
-                        })}
-                    </RowList>
-                </Card>
-            )}
+            <NextCard />
+            <LinesCard />
         </SettingsSection>
     )
 }
 
-/** The channel's tag, "stable" of oci://…/server:stable, for the kind whose newest this is. */
-const channelName = (network: NetworkView, version?: string) =>
-    network.channels?.[KINDS.find((k) => network.channels?.[k]?.newest?.version === version) ?? 'server']?.channel
-        .split(':')
-        .at(-1) ?? ''
+/**
+ * Next: tonight in time order, then what waits for you; the lines with nothing to do in its foot. Update now is its
+ * main button while some line is behind, else in its menu, for going back to an older release, with Hold every update.
+ */
+function NextCard() {
+    const network = useSuspenseQuery(networkQuery).data
+    const machines = useSuspenseQuery(machinesQuery).data
+    const next = nextOf(network, machines, useRollout())
+    const [updating, setUpdating] = useState(false)
+    const [holding, setHolding] = useState(false)
+    const primary = next.behind.length > 0 && !next.held
+    return (
+        <Card
+            title={t.next.title}
+            meta={t.next.meta}
+            actions={
+                <>
+                    {primary && (
+                        <Button
+                            variant='primary'
+                            size='sm'
+                            onClick={() => setUpdating(true)}
+                        >
+                            {t.updateNow}
+                        </Button>
+                    )}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant='ghost'
+                                size='sm'
+                                icon
+                                aria-label={t.next.menu}
+                            >
+                                <Ellipsis className='k-icon k-icon--sm' />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <MenuContent>
+                            {!primary && (
+                                <MenuItem
+                                    icon={CircleArrowUp}
+                                    onSelect={() => setUpdating(true)}
+                                >
+                                    {t.updateNow}
+                                </MenuItem>
+                            )}
+                            {!next.held && (
+                                <MenuItem
+                                    icon={Lock}
+                                    onSelect={() => setHolding(true)}
+                                >
+                                    {t.hold.menu}
+                                </MenuItem>
+                            )}
+                        </MenuContent>
+                    </DropdownMenu>
+                </>
+            }
+            foot={footOf(next)}
+        >
+            {next.held ? <HeldRow next={next} /> : next.rows.length ? <NextRows rows={next.rows} /> : <UpToDateRow />}
+            <UpdateDialog
+                open={updating}
+                onOpenChange={setUpdating}
+                kind={next.rows[0]?.line}
+            />
+            <HoldDialog
+                open={holding}
+                onOpenChange={setHolding}
+                hold
+            />
+        </Card>
+    )
+}
 
 const day = (at: number) => new Date(at * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})
 
-/** What is out and can I install it now: the newest, its facts, what happens if nothing is done; a row per kind. */
-export function ReleaseOut({
-    network,
-    machines,
-    onUpdate,
-}: {
-    network: NetworkView
-    machines: Machine[]
-    onUpdate: () => void
-}) {
-    const out = outRelease(network, machines)
-    const info = KINDS.map((k) => network.channels?.[k]?.newest).find((r) => r?.version === out?.version)
-    const current = !!out && !out.behind && machines.some((m) => m.release)
-    const title = !out ? t.noneOut : current ? t.current(out.version) : t.out(out.version)
-    const meta = info && [
-        info.released_at && t.onChannel(channelName(network, out?.version), day(info.released_at)),
-        info.rollback_safe && info.unattended ? t.rollbackSafe : t.needsYou,
-        out?.behind ? t.behind(out.behind) : null,
-    ]
+/** The channels lines read: a cover app's, each product the manager follows. */
+const channelsOf = (machines: Machine[], lines: readonly UpdateLine[]) =>
+    lines.flatMap((line) =>
+        line === 'app' ? [...new Set(machines.filter((m) => m.kind === 'app').map(channelOf))] : [line],
+    )
+
+/** The release lines follow, said once over them, with when it came out: Next says what of it needs you. */
+function ReleaseHead({product, lines}: {product: string; lines: readonly UpdateLine[]}) {
+    const network = useSuspenseQuery(networkQuery).data
+    const machines = useSuspenseQuery(machinesQuery).data
+    const version = newest(network, machines, lines)
+    const channels = channelsOf(machines, lines).map((k) => [k, network.channels?.[k]] as const)
+    const at = channels.map(([, c]) => c?.newest).find((r) => r?.version === version)?.released_at
+    const stale = channels.find(([, c]) => c?.state === 'stale')?.[1]
+    const unread = channels.find(([, c]) => !c || c.state === 'unknown')
     return (
-        <section
-            className='k-card'
-            aria-labelledby='up-out'
+        <div className='up-sub'>
+            <b>{version ? `${product} ${version}` : product}</b>
+            {version ? at && t.lines.outSince(day(at)) : t.lines.noRelease}
+            {stale ? (
+                <StatusText tone='warn'>{t.stale(stale.why ?? t.notRead)}</StatusText>
+            ) : unread ? (
+                <StatusText tone='unknown'>{t.unknown(unread[1]?.why ?? t.notRead)}</StatusText>
+            ) : null}
+        </div>
+    )
+}
+
+/** Lines, grouped by the release they follow: each reads who moves it and what runs, and opens to change who. */
+function LinesCard() {
+    const network = useSuspenseQuery(networkQuery).data
+    const machines = useSuspenseQuery(machinesQuery).data
+    const [open, setOpen] = useState<UpdateLine | null>(null)
+    const groups = (
+        [
+            ['dotdash', DOTDASH],
+            ['dotdash-utils', UTILS],
+        ] as const
+    )
+        .map(([product, lines]) => [product, lines.filter((l) => machines.some((m) => m.kind === l))] as const)
+        .filter(([, lines]) => lines.length > 0)
+    if (!groups.length) return null
+    return (
+        <Card
+            title={t.lines.title}
+            meta={t.lines.meta}
         >
-            <div className='up-out'>
-                <span className={cn('up-out__icon', current && 'up-out__icon--done')}>
-                    {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
-                </span>
-                <div className='up-out__main'>
-                    <h3
-                        id='up-out'
-                        className='up-out__title'
+            {groups.map(([product, lines]) => (
+                <Fragment key={product}>
+                    <ReleaseHead
+                        product={product}
+                        lines={lines}
+                    />
+                    <RowList>
+                        {lines.map((line) => (
+                            <RowButton
+                                key={line}
+                                icon={KIND_ICON[line]}
+                                title={t.kindRelease[line]}
+                                meta={lineMeta(network, machines, line)}
+                                onClick={() => setOpen(line)}
+                            />
+                        ))}
+                    </RowList>
+                </Fragment>
+            ))}
+            {open && (
+                <LineDialog
+                    line={open}
+                    onClose={() => setOpen(null)}
+                />
+            )}
+        </Card>
+    )
+}
+
+/** Who moves a line, each way said for this line now; into the draft, out with the next Publish. */
+function LineDialog({line, onClose}: {line: UpdateLine; onClose: () => void}) {
+    const id = useId()
+    const l = t.line
+    const network = useSuspenseQuery(networkQuery).data
+    const machines = useSuspenseQuery(machinesQuery).data
+    const {follow, own, way, named} = lineOf(network, machines, line)
+    const [pick, setPick] = useState<Way>(way)
+    const hour = HOURS[line]
+    const runs = [...new Set(follow.map((m) => m.release).filter(Boolean))].join(', ')
+    const choices: [Way, string, string][] = [
+        ...(way === 'pin' && named ? [['pin', t.pinned(named), l.pin(named)] as [Way, string, string]] : []),
+        ['nightly', way === 'pin' ? t.backToNightly : t.nightly, l.nightly(t.lineNoun[line], line === 'utility', hour)],
+        [
+            'through',
+            t.through,
+            network.auto_apply ? l.throughOn(hour, line === 'server' || line === 'relay') : l.throughOff,
+        ],
+        ['stay', t.stay, l.stay(runs)],
+    ]
+    const queryClient = useQueryClient()
+    const save = useMutation({
+        mutationFn: () => {
+            const through = (network.through ?? []).filter((k) => k !== line)
+            return saveNetwork({
+                ...asEdit(network),
+                through: pick === 'through' ? [...through, line] : through,
+                once: (network.once ?? []).filter((k) => k !== line),
+                [`${line}_release`]: pick === 'stay' ? 'hold' : pick === 'through' ? named : null,
+            })
+        },
+        onSuccess: async () => {
+            await draftChanged(queryClient)
+            toast({title: en.machine.saved, tone: 'success'})
+            onClose()
+        },
+        onError: notifyError,
+    })
+    const who = follow.length > 3 ? t.next.many(follow.length, t.lineWord[line]) : and(follow.map(shownName))
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(o) => !o && onClose()}
+            title={t.kindRelease[line]}
+            description={
+                <>
+                    {l.who(who ?? l.itsMachines)}
+                    {own.length > 0 && (
+                        <>
+                            {' '}
+                            {own.map((m, i) => (
+                                <Fragment key={m.name}>
+                                    {i > 0 && (i === own.length - 1 ? ' and ' : ', ')}
+                                    <Link
+                                        to='/machines/$name'
+                                        params={{name: m.name}}
+                                        className='k-link'
+                                    >
+                                        {shownName(m)}
+                                    </Link>
+                                </Fragment>
+                            ))}
+                            {l.own(own.length === 1)}
+                        </>
+                    )}
+                </>
+            }
+            footer={
+                <>
+                    <span className='k-dialog__note'>{l.note}</span>
+                    <Button
+                        variant='ghost'
+                        onClick={onClose}
                     >
-                        {title}
-                    </h3>
-                    {meta && <p className='up-out__meta'>{meta.filter(Boolean).join(' · ')}</p>}
-                    <p className='up-out__meta k-muted'>
-                        {network.hold_updates ? t.heldAll : current ? t.scheduleNightly : t.schedule}
-                    </p>
-                </div>
-                <Button
-                    variant={out?.behind ? 'primary' : 'secondary'}
-                    onClick={onUpdate}
-                >
-                    {t.updateNow}
-                </Button>
+                        {en.common.cancel}
+                    </Button>
+                    <Button
+                        variant='primary'
+                        disabled={pick === way}
+                        loading={save.isPending}
+                        onClick={() => save.mutate()}
+                    >
+                        {l.save}
+                    </Button>
+                </>
+            }
+        >
+            <div
+                role='radiogroup'
+                aria-label={t.kindRelease[line]}
+            >
+                {choices.map(([value, label, meta]) => (
+                    <label
+                        key={value}
+                        className='sp-choice'
+                    >
+                        <input
+                            type='radio'
+                            name={`${id}-way`}
+                            className='k-check'
+                            checked={pick === value}
+                            onChange={() => setPick(value)}
+                        />
+                        <span className='sp-choice__main'>
+                            <span>{label}</span>
+                            <span className='sp-choice__meta'>{meta}</span>
+                        </span>
+                    </label>
+                ))}
             </div>
-            <RowList>
-                {/* Then each cover app the manager follows, on its own channel of dotdash-utils' releases. */}
-                {[...KINDS, ...new Set(machines.filter((m) => m.kind === 'app').map(channelOf))].map((kind) => {
-                    const c = network.channels?.[kind]
-                    const r = c?.newest
-                    const Icon = KIND_ICON[kind] ?? KIND_ICON.app ?? Server
-                    return (
-                        <div
-                            key={kind}
-                            className='k-row'
-                        >
-                            <span className='k-row__lead'>
-                                <Icon className='k-icon' />
-                            </span>
-                            <span className='k-row__main'>
-                                <span className='k-row__title'>
-                                    {t.kindRelease[kind as Kind] ?? kindLabel({kind: 'app', product: kind})}
-                                </span>
-                                <span className='k-row__meta'>
-                                    {r
-                                        ? [
-                                              r.version,
-                                              r.released_at && t.released(day(r.released_at)),
-                                              r.rollback_safe ? t.rollbackSafe : t.notRollbackSafe,
-                                              r.unattended ? t.unattended : t.needsYou,
-                                          ]
-                                              .filter(Boolean)
-                                              .join(' · ')
-                                        : t.noRelease}
-                                </span>
-                            </span>
-                            {c?.state === 'stale' && <StatusText tone='warn'>{t.stale(c.why ?? t.notRead)}</StatusText>}
-                            {(!c || c.state === 'unknown') && (
-                                <StatusText tone='unknown'>{t.unknown(c?.why ?? t.notRead)}</StatusText>
-                            )}
-                        </div>
-                    )
-                })}
-            </RowList>
-        </section>
+        </DialogFrame>
     )
 }
 

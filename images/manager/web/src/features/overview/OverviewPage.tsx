@@ -1,14 +1,10 @@
-import {cn} from '@morze/ui'
 import {useQuery, useSuspenseQuery} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {
     Archive,
     ArrowRight,
     Check,
-    CircleArrowUp,
-    CircleCheck,
     CircleX,
-    Clock,
     Info,
     Layers,
     Pencil,
@@ -33,13 +29,15 @@ import {machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {CERT_WARN} from '@/features/machines/health'
 import {bytes} from '@/features/machines/MetricDetail'
 import {networkQuery} from '@/features/network/api'
+import {HeldRow, NextRows, UpToDateRow} from '@/features/network/Next'
 import {UpdateDialog} from '@/features/network/UpdateDialog'
+import {firstOf, nextOf} from '@/features/network/updates'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {useSlow} from '@/shared/slow'
 import {ActivityRow} from '@/shared/ui/ActivityRow'
 import {buttonClass} from '@/shared/ui/Button'
-import {Card, CardBody, RowList, SectionHeader} from '@/shared/ui/Card'
+import {Card, CardBody, SectionHeader} from '@/shared/ui/Card'
 import {Quiet} from '@/shared/ui/EmptyState'
 import {HealthLine} from '@/shared/ui/HealthLine'
 import {IssueRow} from '@/shared/ui/IssueRow'
@@ -49,20 +47,7 @@ import {StatusText} from '@/shared/ui/StatusText'
 
 import {activityQuery, fleetHistoryQuery, type Activity, type FleetSpan} from './api'
 import {GroupChain} from './GroupChain'
-import {
-    attention,
-    byRelease,
-    devicePaths,
-    fleet,
-    held,
-    indirect,
-    KIND_ICON,
-    lastPublish,
-    outRelease,
-    overSlow,
-    SCHEDULE,
-} from './overview'
-import {VersionBar} from './VersionBar'
+import {attention, devicePaths, fleet, indirect, KIND_ICON, lastPublish, overSlow} from './overview'
 
 const t = en.overview
 
@@ -607,48 +592,41 @@ function ActivityCard({activity}: {activity: Activity[]}) {
     )
 }
 
+/**
+ * Updates: the first rows of Settings' Next, so both pages say the same; up to date, one row; held, one row with
+ * Release hold. A release going out in waves shows its WavesRow in place of its lines' rows.
+ */
 function UpdatesCard({machines}: {machines: Machine[]}) {
     const network = useSuspenseQuery(networkQuery).data
     const waves = useRollout()
     const [updating, setUpdating] = useState(false)
-    const [updatingApps, setUpdatingApps] = useState(false)
-    const out = outRelease(network, machines)
-    const groups = byRelease(machines)
-    // The cover apps, on dotdash-utils' releases: a row of their own, but while a rollout moves them (the waves' row).
-    const apps = machines.filter((m) => m.kind === 'app')
-    const appsOut = outRelease(network, machines, ['app'])
-    const appsCurrent = !!appsOut && !appsOut.behind
-    const appsShown = apps.length > 0 && !apps.some((m) => waves && m.name in waves.to)
-    const [main, ...others] = groups
-    const facts = [
-        main && t.onVersion(main[1].length, main[0]),
-        ...others.map(([v, ms]) => {
-            const h = ms.filter((m) => held(m, network))
-            return ms.length === 1 && h.length === 1 ? t.holds(ms[0]?.name ?? '', v) : t.onVersion(ms.length, v)
-        }),
-    ]
-    // Every machine on the newest: nothing to update, so no button, and a bar of one release says nothing.
-    const current = !!out && !out.behind && groups.length > 0
+    const next = nextOf(network, machines, waves, {compact: true})
+    const {shown, foot} = firstOf(next, !!waves)
     return (
         <Card
             title={t.updates}
             actions={
-                <Link
-                    to='/settings/updates'
-                    className={buttonClass({variant: 'ghost', size: 'sm'})}
-                >
-                    {en.nav.settings}
-                </Link>
-            }
-            foot={
                 <>
-                    <Clock className='k-icon k-icon--sm' />
-                    {network.hold_updates ? t.heldAll : out?.behind ? t.tonight(SCHEDULE) : t.nightly(SCHEDULE)}
+                    {next.behind.length > 0 && !next.held && (
+                        <button
+                            type='button'
+                            className={buttonClass({variant: 'primary', size: 'sm'})}
+                            onClick={() => setUpdating(true)}
+                        >
+                            {en.network.updateNow}
+                        </button>
+                    )}
+                    <Link
+                        to='/settings/updates'
+                        className={buttonClass({variant: 'ghost', size: 'sm'})}
+                    >
+                        {en.nav.settings}
+                    </Link>
                 </>
             }
+            foot={foot}
         >
-            {/* A release going out in waves, in place of what is available: the same release. */}
-            {waves && (
+            {waves && !next.held && (
                 <ul className='k-rows'>
                     <WavesRow
                         rollout={waves}
@@ -656,75 +634,11 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
                     />
                 </ul>
             )}
-            <RowList>
-                {!waves && (
-                    <div className='k-row'>
-                        <span className={cn('k-row__lead k-update__icon', current && 'k-update__icon--done')}>
-                            {current ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
-                        </span>
-                        <div className='k-row__main'>
-                            <span className='k-row__title'>
-                                {!out ? t.noneRead : current ? t.upToDate : t.available(out.version)}
-                            </span>
-                            <span className='k-row__meta'>{facts.filter(Boolean).join(' · ') || t.noneRunning}</span>
-                        </div>
-                        {!current && (
-                            <button
-                                type='button'
-                                className={buttonClass({size: 'sm'})}
-                                onClick={() => setUpdating(true)}
-                            >
-                                {t.update}
-                            </button>
-                        )}
-                    </div>
-                )}
-                {appsShown && (
-                    <div className='k-row'>
-                        <span className={cn('k-row__lead k-update__icon', appsCurrent && 'k-update__icon--done')}>
-                            {appsCurrent ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
-                        </span>
-                        <div className='k-row__main'>
-                            <span className='k-row__title'>
-                                {[
-                                    en.network.kindRelease.app,
-                                    !appsOut ? t.noneRead : appsCurrent ? t.upToDate : t.available(appsOut.version),
-                                ].join(' · ')}
-                            </span>
-                            <span className='k-row__meta'>
-                                {byRelease(apps, ['app'])
-                                    .map(([v, ms]) => t.appsOn(ms.length, v))
-                                    .join(' · ') || t.noneRunning}
-                            </span>
-                        </div>
-                        {!appsCurrent && (
-                            <button
-                                type='button'
-                                className={buttonClass({size: 'sm'})}
-                                onClick={() => setUpdatingApps(true)}
-                            >
-                                {t.update}
-                            </button>
-                        )}
-                    </div>
-                )}
-                {groups.length > (current ? 1 : 0) && (
-                    <div className='k-row flex-col items-stretch gap-2 py-3.5'>
-                        <VersionBar
-                            machines={machines}
-                            network={network}
-                        />
-                    </div>
-                )}
-            </RowList>
+            {next.held ? <HeldRow next={next} /> : shown.length ? <NextRows rows={shown} /> : !waves && <UpToDateRow />}
             <UpdateDialog
                 open={updating}
                 onOpenChange={setUpdating}
-            />
-            <UpdateDialog
-                open={updatingApps}
-                onOpenChange={setUpdatingApps}
-                kind='app'
+                kind={next.rows[0]?.line}
             />
         </Card>
     )

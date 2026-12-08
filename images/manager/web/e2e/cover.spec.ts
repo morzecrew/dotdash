@@ -96,17 +96,17 @@ test('a newer cover-app release shows on Updates and the Overview, and Update no
         await virtualAuthenticator(page)
         await setUp(page, service)
 
-        // Settings › Updates: its product's channel and what runs, a bar of their own.
+        // Settings › Updates: Next says the cover apps install it tonight; Lines, dotdash-utils' release apart.
         await page.goto(`${service.url}/settings/updates`)
-        await expect(page.getByText(/^0\.5\.0 · released .* · can be rolled back · installs unattended$/)).toHaveCount(
-            1,
-        )
-        await expect(page.locator('.up-kind', {hasText: 'Cover apps'})).toContainText('0.4.0vaultwarden on r1')
+        await expect(page.getByRole('region', {name: 'Next'})).toContainText('vaultwarden on r1 installs 0.5.0')
+        const lines = page.getByRole('region', {name: 'Lines'})
+        await expect(lines.getByText('dotdash-utils 0.5.0')).toBeVisible()
+        await expect(lines.getByRole('button', {name: /^Cover apps/})).toContainText('Nightly · 1 on 0.4.0')
 
-        // Update now: Release lists dotdash-utils' apart; one of theirs leaves the cover apps' line alone.
+        // Update now, on Next's first line: Release lists dotdash-utils' apart; one of theirs leaves dotdash's kinds out.
         await page.getByRole('button', {name: 'Update now…'}).click()
         const dialog = page.getByRole('dialog', {name: 'Update now'})
-        await expect(dialog.getByRole('radio', {name: /^Servers/})).toBeChecked()
+        await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('true:0.5.0')
         await dialog.getByLabel('Release', {exact: true}).selectOption('true:0.5.0')
         await expect(dialog.getByRole('radio')).toHaveCount(1)
         await expect(dialog.getByRole('radio', {name: /^Cover apps/})).toBeChecked()
@@ -120,7 +120,9 @@ test('a newer cover-app release shows on Updates and the Overview, and Update no
         await confirm.getByRole('button', {name: 'Add to draft', exact: true}).click()
         await expect(confirm).toBeHidden()
         await expect(page.locator('.mz-toast').getByText('Cover apps update to 0.5.0 after Publish')).toBeVisible()
-        await expect(page.getByText('Install 0.5.0, then stay · from Update now')).toBeVisible()
+        // A one-off: the line still reads Nightly, Next says it installs, then the line goes back.
+        await expect(page.getByText('Installing 0.5.0, then back to Nightly at the next Publish')).toBeVisible()
+        await expect(lines.getByRole('button', {name: /^Cover apps/})).toContainText('Nightly')
 
         // Publish sends vaultwarden's document naming it.
         await page.goto(`${service.url}/apply`)
@@ -129,12 +131,11 @@ test('a newer cover-app release shows on Updates and the Overview, and Update no
         await page.getByRole('alertdialog').getByRole('button', {name: 'Publish'}).click()
         await expect(page.getByRole('alertdialog')).toBeHidden()
 
-        // The Overview's Updates: a row of their own, apart from dotdash's release, until it runs there.
+        // The Overview's Updates: the same first rows as Next, until it runs there; Update now on their line.
         await page.goto(service.url)
-        const apps = page.getByRole('region', {name: 'Updates'}).locator('.k-row', {hasText: 'Cover apps'})
-        await expect(apps.getByText('Cover apps · 0.5.0 available')).toBeVisible()
-        await expect(apps.getByText('1 cover app on 0.4.0')).toBeVisible()
-        await apps.getByRole('button', {name: 'Update…'}).click()
+        const updates = page.getByRole('region', {name: 'Updates'})
+        await expect(updates.locator('.k-row', {hasText: 'Cover apps'})).toContainText('Installing 0.5.0')
+        await updates.getByRole('button', {name: 'Update now…'}).click()
         await expect(dialog.getByLabel('Release', {exact: true})).toHaveValue('true:0.5.0')
         await expect(dialog.getByRole('radio', {name: /^Cover apps/})).toBeChecked()
         expect(refused).toEqual([])
