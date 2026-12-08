@@ -25,8 +25,16 @@ pin=$(cat /rig/hy2-pin)
 three='{reality: X, mkcp: X, hysteria2: X}'
 each() { sed "s/X/$1/g" <<<"${three}"; } # rig@s1's transports, each $1
 
-# A round begun now, with each target's burst in.
-got=$(fresh "$(date +%s)" '[.targets[].burst] | all(. != null)')
+# A round begun now, with each target's burst in, and rig@s1's transports
+# with their UDP, and rig@s2's REALITY, through. Each crosses the runner's
+# internet: the stand-in's REALITY dials www.gstatic.com, whose handshake it
+# borrows, for every connection, and the UDP checks ask udp_target, 1.1.1.1.
+# A round can read a path down for the moment the internet dropped, as a
+# real canary would, and the next one reads it again; one that never comes
+# within the 10 minutes is a path broken.
+through=".targets[\"rig@s1\"].paths == $(each true) and .targets[\"rig@s1\"].udp == $(each true)
+  and .targets[\"rig@s2\"].paths == {reality: true}"
+got=$(fresh "$(date +%s)" "([.targets[].burst] | all(. != null)) and ${through}")
 jq -e --arg pin "${pin}" ". as \$f | (.targets | keys) == [\"rig@s1\", \"rig@s2\"] and (.checked_at | type == \"number\")
   and .internet == null and .direct_ms == null
   and ([.targets[] | .server == \"www.gstatic.com\" and (.address | length > 0) and (.public_key | length > 0)

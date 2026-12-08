@@ -15,7 +15,7 @@ import {
 } from '@morze/ui'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from '@tanstack/react-router'
-import {Info, Pencil, Plus} from 'lucide-react'
+import {Download, Info, Pencil, Plus} from 'lucide-react'
 import {useId, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -80,9 +80,18 @@ const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
 /**
  * A new machine for the draft, by kind, then its page, where its install ticket is. like: a server or relay to start
  * from (likeSettings), under the next free name, open from the start, mounted while open; its line says what came from
- * it and what to fill in.
+ * it and what to fill in. onTakeOver: Take over instead, for one set up by hand already, which closes it and hands
+ * the name and kind typed to the page's Take over dialog (useTakeOverInstead).
  */
-export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () => void}) {
+export function AddMachineDialog({
+    like,
+    onClose,
+    onTakeOver,
+}: {
+    like?: Machine
+    onClose?: () => void
+    onTakeOver?: (name: string, kind: Kind) => void
+}) {
     const id = useId()
     const names = (useQuery(machinesQuery).data ?? []).map((x) => x.name)
     const [open, setOpen] = useState(!!like)
@@ -177,6 +186,19 @@ export function AddMachineDialog({like, onClose}: {like?: Machine; onClose?: () 
                     />
                     <FormError error={add.error} />
                     <DialogFooter>
+                        {onTakeOver && (
+                            <Button
+                                type='button'
+                                variant='secondary'
+                                onClick={() => {
+                                    shut(false)
+                                    onTakeOver(name.trim(), settings.kind as Kind)
+                                }}
+                            >
+                                <Download />
+                                {m.takeOverInstead}…
+                            </Button>
+                        )}
                         <Button
                             type='submit'
                             disabled={!check.ok}

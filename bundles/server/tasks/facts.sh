@@ -71,9 +71,10 @@ fi
 # group's name and a place, never a line's address or login. delay_ms is the
 # last probe's time while the line answers, null while it doesn't; a line
 # not probed since the gate started is left out. As the observatory service
-# last read them from the gate (observatory.sh), every minute; left out,
-# with a word on stderr, when it has not for 5 minutes, or what it wrote is
-# not that shape, so the rest still goes out.
+# last read them from the gate (observatory.sh), every minute, never from
+# before the lines last changed; left out, with a word on stderr, until it
+# has read them since, when it has not for 5 minutes, or what it wrote is not
+# that shape, so the rest still goes out.
 # How the lines share the traffic (upstream_mode): failover, fastest or
 # balance, for every group, as the gate's balancers have it.
 printf ', "upstream_mode": %s' "$(str "${UPSTREAM_MODE:-failover}")"

@@ -21,7 +21,7 @@ import {KitMaker} from '@/features/backups/BackupsSettings'
 import {devicesQuery} from '@/features/devices/api'
 import {machinesQuery} from '@/features/machines/api'
 import {AddMachineDialog, useChoices} from '@/features/machines/MachineEdit'
-import {TakeOverDialog} from '@/features/machines/Tickets'
+import {TakeOverDialog, useTakeOverInstead} from '@/features/machines/Tickets'
 import {errorText} from '@/shared/api/client'
 import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
@@ -277,6 +277,7 @@ export function SetupChecklist() {
     const machines = useSuspenseQuery(machinesQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
     const choices = useChoices()
+    const {from, instead} = useTakeOverInstead()
     const id = useId()
     const ready = !!authority.public_key && !!authority.recipient
     const joined = machines.filter((m) => m.joined)
@@ -339,14 +340,20 @@ export function SetupChecklist() {
                         title={t.takeOver}
                         line={t.takeOverDescription}
                     >
-                        {ready && <TakeOverDialog choices={choices} />}
+                        {ready && (
+                            <TakeOverDialog
+                                key={from?.n}
+                                choices={choices}
+                                from={from}
+                            />
+                        )}
                     </Choice>
                     <Choice
                         icon={Plus}
                         title={t.fresh}
                         line={t.freshDescription}
                     >
-                        {ready && <AddMachineDialog />}
+                        {ready && <AddMachineDialog onTakeOver={instead} />}
                     </Choice>
                     <Choice
                         icon={Archive}

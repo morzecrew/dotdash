@@ -23,7 +23,7 @@ import {agoText, healthOf, needsAttention} from './health'
 import {AddMachineDialog, useChoices} from './MachineEdit'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 import {updateOffer, type Offer} from './release'
-import {TakeOverDialog, UpdateDialog} from './Tickets'
+import {TakeOverDialog, UpdateDialog, useTakeOverInstead} from './Tickets'
 
 const t = en.machines
 const c = t.columns
@@ -308,6 +308,7 @@ export function MachinesPage() {
     const machines = all.filter((m) => m.kind !== 'app')
     const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
+    const {from, instead} = useTakeOverInstead()
     const row = (m: Machine): Row => ({machine: m, offer: updateOffer(m, channels?.[channelOf(m)])})
     const apps = all.filter((m) => m.kind === 'app').map(row)
     const rows = machines.map((m) => ({...row(m), apps: apps.filter((a) => a.machine.host === m.name)}))
@@ -348,8 +349,12 @@ export function MachinesPage() {
                 }
                 actions={
                     <>
-                        <TakeOverDialog choices={choices} />
-                        <AddMachineDialog />
+                        <TakeOverDialog
+                            key={from?.n}
+                            choices={choices}
+                            from={from}
+                        />
+                        <AddMachineDialog onTakeOver={instead} />
                     </>
                 }
             />
