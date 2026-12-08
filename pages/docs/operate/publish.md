@@ -149,10 +149,10 @@ from Publish:
 
 - **Hold every update** (Settings, **Updates**) keeps every machine on what it
   runs. A bad release caught on the servers at 02:00 never reaches the relays.
-- **Servers**, **Relays**, **Canaries**, **Acme DNS** and **Cover apps**
+- **Servers**, **Relays**, **Canaries**, **Cover apps** and **Acme**
   (Settings, **Updates**) take **Nightly**, **Through the manager**, **Stay
   where they are**, or **Install 1.2.3, then stay**. **Back to nightly**
-  clears it. Acme DNS and Cover apps show once the manager follows one.
+  clears it. Cover apps and Acme show once the manager follows one.
 - **Release**, in a machine's settings, takes **Hold where it is** or
   **Install 1.2.3, then stay on it**. **As its kind** clears it.
 

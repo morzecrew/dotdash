@@ -380,7 +380,7 @@ export function UpdatesSettings() {
     const own = machines.filter((m) => ownRelease(m) !== null)
     const kinds = KINDS.filter((k) => machines.some((m) => m.kind === k))
     // acme-dns's and the cover apps' lines, once the manager follows one.
-    const lines: Line[] = [...KINDS, ...(['utility', 'app'] as const).filter((k) => machines.some((m) => m.kind === k))]
+    const lines: Line[] = [...KINDS, ...(['app', 'utility'] as const).filter((k) => machines.some((m) => m.kind === k))]
     const apps = machines.filter((m) => m.kind === 'app')
     const products = [...new Set(apps.map(channelOf))]
     const [updating, setUpdating] = useState(false)
