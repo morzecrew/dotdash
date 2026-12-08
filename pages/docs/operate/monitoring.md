@@ -22,8 +22,8 @@ were read. Below it:
   **Nearest certificate** each open their page.
 - **Groups** shows each group as a chain: relays and their legs, the server,
   its upstream lines and the exit.
-- **[Activity](#activity)** and **Updates** show recent events and who runs
-  which release.
+- **[Activity](#activity)** shows recent events; **Updates**, what installs
+  next and what waits for you ([Update now](publish.md#update-now)).
 
 A machine whose row was written during an update, a document's change or a
 restart, or up to 5 minutes after one, reads **Updating**, **Applying** or

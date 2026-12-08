@@ -77,6 +77,66 @@ def test_one_machine_goes_at_once_a_hold_holds_it_and_cover_apps_take_their_newe
     assert through.step(net, net.observed, {"server": channel("0.31.1")}, NOW) == []
 
 
+def once(auto: bool, edit=lambda r: None, **more):
+    """The test network with Update now's 0.31.0 for relays published as a one-off."""
+    net = fleet([], auto)
+    draft.set_shared(net, {"relay_release": "0.31.0", "once": ["relay"], **more})
+    draft.change(net, edit)
+    net.live = net.draft.model_copy(deep=True)
+    return net
+
+
+def test_a_one_off_goes_back_to_nightly_once_every_relay_runs_it_and_auto_apply_sends_that():
+    net = once(auto=True)
+    net.observed.rows["r1"] = row("0.31.0", morzer="0.23.0")
+    assert through.settle(net, net.observed, NOW) == [], "r2 is still on 0.30.0"
+    net.observed.rows["r2"] = row("0.31.0", morzer="0.23.0")
+    revision = net.revision
+    [line] = through.settle(net, net.observed, NOW)
+    for c in (net.live, net.draft):
+        assert (c.roster.relay_release, c.roster.once) == (None, [])
+    assert net.revision == revision + 1 and line.what == "sent" and line.machines == ["r1", "r2"]
+    assert line.said == "Release 0.31.0 for relays: each runs it, so back to Nightly"
+    assert through.settle(net, net.observed, NOW) == []
+
+
+def test_without_auto_apply_it_goes_back_in_the_draft_and_an_edit_since_or_a_pin_stays():
+    net = once(auto=False)
+    for n in ("r1", "r2"):
+        net.observed.rows[n] = row("0.31.0", morzer="0.23.0")
+    [line] = through.settle(net, net.observed, NOW)
+    assert (net.draft.roster.relay_release, net.live.roster.relay_release) == (None, "0.31.0")
+    assert line.said.endswith("back to Nightly at the next Publish") and line.what == "drafted"
+    assert through.settle(net, net.observed, NOW) == [], "once, not every round"
+
+    net = once(auto=False)
+    draft.set_shared(net, {"relay_release": "hold"})
+    for n in ("r1", "r2"):
+        net.observed.rows[n] = row("0.31.0", morzer="0.23.0")
+    assert through.settle(net, net.observed, NOW) == [] and net.draft.roster.relay_release == "hold"
+
+    net = once(auto=True, once=[])
+    for n in ("r1", "r2"):
+        net.observed.rows[n] = row("0.31.0", morzer="0.23.0")
+    assert through.settle(net, net.observed, NOW) == [] and net.live.roster.relay_release == "0.31.0", \
+        "a release named to stay on: going back to an older one"
+
+
+def test_a_machine_of_its_own_release_or_an_older_morzer_is_not_waited_for_and_a_hold_waits():
+    net = once(auto=True)
+    net.observed.rows["r1"] = row("0.31.0", morzer="0.23.0")
+    net.observed.rows["r2"] = row("0.30.0", morzer="0.20.0")
+    assert [x.machines for x in through.settle(net, net.observed, NOW)] == [["r1"]], \
+        "r2's morzer takes no release from its document: its update timer decides anyway"
+    net = once(auto=True, edit=lambda r: next(m for m in r["relay"] if m["name"] == "r2").update(release="hold"))
+    net.observed.rows["r1"] = row("0.31.0", morzer="0.23.0")
+    assert [x.machines for x in through.settle(net, net.observed, NOW)] == [["r1"]], "r2 holds by its own"
+    net = once(auto=True, hold_updates=True)
+    for n in ("r1", "r2"):
+        net.observed.rows[n] = row("0.31.0", morzer="0.23.0")
+    assert through.settle(net, net.observed, NOW) == [], "every update held"
+
+
 def test_a_round_sends_the_first_wave_at_the_relays_hour(tmp_path):
     net = network()
     net.settings.auto_apply = True
@@ -100,5 +160,21 @@ def test_a_round_sends_the_first_wave_at_the_relays_hour(tmp_path):
         assert net.live.roster.relay_release == "0.31.0" and net.observed.rollout.waves == [["r1"], ["r2"]]
         assert [(n, d["release"]) for n, d, *_ in mz.sent[-2:]] == [
             ("r1", {"version": "0.31.0"}), ("r2", {"hold": True})], "r2 waits for its wave"
+
+    asyncio.run(main())
+
+
+def test_a_round_hands_the_relays_back_to_their_timers_once_they_run_update_nows_one_off(tmp_path):
+    net = once(auto=True)
+    t, mz = [NOW], Fake(facts(net))
+    mz.rows_ = {n: row("0.31.0" if n[0] == "r" else "0.30.0", morzer="0.23.0") for n in ("a1", "r1", "r2", "c1")}
+    releases = Releases()
+    releases.tried = dict.fromkeys(releases.channels, float("inf"))
+
+    async def main():
+        ob = Observer(await unlocked(tmp_path, net), mz, lambda: t[0], releases=releases)
+        await ob.observe()
+        assert (net.live.roster.relay_release, net.live.roster.once) == (None, [])
+        assert {n: d.get("release") for n, d, *_ in mz.sent if n[0] == "r"} == {"r1": None, "r2": None}
 
     asyncio.run(main())

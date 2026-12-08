@@ -7,7 +7,8 @@ import {notifyError} from '@/features/auth/StepUp'
 import {channelOf, machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {canOwn, nameRelease, ticketWhy, within, type Offer} from '@/features/machines/release'
 import {TicketDialog, useTickets} from '@/features/machines/Tickets'
-import {byVersion, HOURS, KIND_ICON, KINDS, newestOf, ownRelease, type Line} from '@/features/overview/overview'
+import {and} from '@/features/machines/MachinePage'
+import {byVersion, HOURS, KIND_ICON, newestOf, ownRelease} from '@/features/overview/overview'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {DialogFrame} from '@/shared/ui/Dialog'
@@ -15,6 +16,7 @@ import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {toast} from '@/shared/ui/Toast'
 
 import {asEdit, draftChanged, networkQuery, saveNetwork} from './api'
+import {DOTDASH, UTILS, wayOf, type UpdateLine as Line} from './updates'
 
 const t = en.network.update
 const because = en.machine.updating.because
@@ -25,10 +27,12 @@ type Props = {open: boolean; onOpenChange: (open: boolean) => void; kind?: Line}
 /**
  * Update now, in three steps: choose the release and a kind or machines; confirm when each installs it (or, for a
  * release that needs you first, a ticket per machine); then it waits in the draft for Publish, the dialog closing on
- * the saved-to-draft toast where it was opened. It means "install it, then stay": the kind or the machine stays on it
- * until set back to Nightly. The cover apps, on dotdash-utils' releases, are a line of their own: Release lists theirs
- * apart, and picking one leaves dotdash's kinds out. A machine whose document can't take the release (one that needs
- * you, an older morzer, its sync off) says why, with its ticket.
+ * the saved-to-draft toast where it was opened. On a kind, the channel's newest is a one-off where the line is Nightly
+ * (the manager sets it back once each runs it, Network.once), a line through the manager stays so, and anything else
+ * means "install it, then stay" until set back to Nightly, as on chosen machines. acme-dns and the cover apps, on
+ * dotdash-utils' releases, are a line of their own: Release lists theirs apart, and picking one leaves dotdash's kinds
+ * out. A machine whose document can't take the release (one that needs you, an older morzer, its sync off) says why,
+ * with its ticket.
  */
 export function UpdateDialog({open, onOpenChange, kind}: Props) {
     return open ? (
@@ -44,19 +48,19 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const network = useSuspenseQuery(networkQuery).data
     const machines = useSuspenseQuery(machinesQuery).data
     const preview = useQuery(applyQuery).data
-    const apps = machines.some((m) => m.kind === 'app')
-    // dotdash's kinds, or the cover apps (utils): each line's kinds here and the releases its channels offer.
+    // dotdash's kinds, or acme-dns and the cover apps (utils): each line's kinds here and the releases its channels offer.
     const kindsOf = (utils: boolean): Line[] =>
-        utils ? (apps ? ['app'] : []) : KINDS.filter((k) => machines.some((m) => m.kind === k))
+        (utils ? UTILS : DOTDASH).filter((k) => machines.some((m) => m.kind === k))
+    const utilsHere = kindsOf(true).length > 0
     const versionsOf = (utils: boolean) =>
         [
             ...new Set(
-                (utils ? ['app'] : KINDS)
+                kindsOf(utils)
                     .flatMap((k) => [newestOf(network, k), ...(network.offered?.[k] ?? [])])
                     .filter((v): v is string => !!v),
             ),
         ].sort((a, b) => byVersion(b, a))
-    const [utils, setUtils] = useState(kind === 'app')
+    const [utils, setUtils] = useState(kind === 'app' || kind === 'utility')
     const kinds = kindsOf(utils)
     const [version, setVersion] = useState(versionsOf(utils)[0] ?? '')
     const [mode, setMode] = useState<'kind' | 'machines'>('kind')
@@ -96,13 +100,28 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
             .filter((m) => m.state === 'first' || m.state === 'changed')
             .reduce((n, m) => n + (m.changes?.length ?? 0), 0) ?? 0
     const [one, many] = mode === 'kind' && pick !== 'all' ? t.kinds[pick] : []
+    const picks: Line[] = mode === 'kind' ? (pick === 'all' ? kinds : [pick]) : []
+    // What the line does after: still through the manager; back to Nightly once each runs the channel's newest (a
+    // one-off, Network.once); else it stays on the release, until set back.
+    const after = (k: Line) => {
+        const {way} = wayOf(network, k)
+        return way === 'through' ? 'through' : way !== 'stay' && version === newestOf(network, k) ? 'once' : 'pin'
+    }
+    const ways = [...new Set(picks.map(after))].map((w) => {
+        const words = and(picks.filter((k) => after(k) === w).map((k) => en.network.lineWord[k])) ?? ''
+        return [w, words.charAt(0).toUpperCase() + words.slice(1), words] as const
+    })
     const who = one && many ? `${targets.length} ${targets.length === 1 ? one : many}` : t.machinesWord(targets.length)
 
     const add = useMutation({
         mutationFn: async () => {
             if (mode === 'kind') {
-                const set = Object.fromEntries((pick === 'all' ? kinds : [pick]).map((k) => [`${k}_release`, version]))
-                await saveNetwork({...asEdit(network), ...set})
+                const set = Object.fromEntries(picks.map((k) => [`${k}_release`, version]))
+                const once = [
+                    ...(network.once ?? []).filter((k) => !picks.includes(k)),
+                    ...picks.filter((k) => after(k) === 'once'),
+                ]
+                await saveNetwork({...asEdit(network), ...set, once})
                 await nameRelease(
                     targets.filter((m) => ownRelease(m) !== null),
                     null,
@@ -111,7 +130,7 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
         },
         onSuccess: async () => {
             await Promise.all([draftChanged(queryClient), queryClient.invalidateQueries({queryKey: ['machines']})])
-            const after =
+            const said =
                 mode === 'machines'
                     ? t.after(
                           targets.length === 1 && targets[0] ? shownName(targets[0]) : who,
@@ -121,7 +140,7 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
                     : t.after(pick === 'all' ? t.allMachines : (en.network.kindRelease[pick] ?? who), false, version)
             toast({
                 title: en.machine.saved,
-                description: drafted ? `${after}. ${t.withOthers(drafted)}` : after,
+                description: drafted ? `${said}. ${t.withOthers(drafted)}` : said,
                 tone: 'success',
             })
             onOpenChange(false)
@@ -276,15 +295,38 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
                                 </span>
                             </p>
                         )}
-                        <p className='k-callout'>
-                            <Info className='k-icon' />
-                            <span>
-                                <strong>{t.stayTitle(version)}</strong>{' '}
-                                {mode === 'kind'
-                                    ? t.stayKind(pick === 'all' ? t.everyKind : en.network.kindRelease[pick])
-                                    : t.stayMachines}
-                            </span>
-                        </p>
+                        {mode === 'machines' ? (
+                            <p className='k-callout'>
+                                <Info className='k-icon' />
+                                <span>
+                                    <strong>{t.stayTitle(version)}</strong> {t.stayMachines}
+                                </span>
+                            </p>
+                        ) : (
+                            ways.map(([w, Words, words]) => (
+                                <p
+                                    key={w}
+                                    className='k-callout'
+                                >
+                                    <Info className='k-icon' />
+                                    <span>
+                                        {w === 'once' ? (
+                                            <>
+                                                <strong>{t.onceTitle}</strong> {t.onceLine(words, !network.auto_apply)}
+                                            </>
+                                        ) : w === 'through' ? (
+                                            <>
+                                                <strong>{t.throughTitle(Words)}</strong> {t.throughLine}
+                                            </>
+                                        ) : (
+                                            <>
+                                                <strong>{t.stayTitle(version)}</strong> {t.stayKind(Words)}
+                                            </>
+                                        )}
+                                    </span>
+                                </p>
+                            ))
+                        )}
                     </div>
                 </DialogFrame>
                 <TicketDialog
@@ -344,7 +386,7 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
                                 setVersion(v)
                             }}
                         >
-                            {apps
+                            {utilsHere
                                 ? [false, true].map((u) => (
                                       <optgroup
                                           key={String(u)}

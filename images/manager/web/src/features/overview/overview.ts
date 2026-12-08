@@ -1,7 +1,7 @@
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
 import type {Group} from '@/features/devices/api'
-import {channelOf, COVER_APPS, shownName, type Machine} from '@/features/machines/api'
+import {COVER_APPS, shownName, type Machine} from '@/features/machines/api'
 import {healthOf, verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
 
@@ -118,22 +118,8 @@ export function pickedUp(d: Deployment) {
     return {applied: sent.filter((m) => m.state === 'applied').length, of: sent.length}
 }
 
-export const KINDS = ['server', 'relay', 'canary'] as const
-export type Kind = (typeof KINDS)[number]
-/** A line of Settings › Updates that Update now moves: dotdash's kinds, and the cover apps, on dotdash-utils' releases. */
-export type Line = Kind | 'app'
-
-/**
- * The machines of kinds, dotdash's by default: the cover apps' releases are dotdash-utils', counted apart; acme-dns
- * follows dotdash-utils' own, which its page offers.
- */
-const released = (machines: Machine[], kinds: readonly string[] = KINDS) =>
-    machines.filter((m) => kinds.includes(m.kind))
-
-/** Each kind's hour, fixed in its update timer: nothing in the API says it. */
-export const SCHEDULE: Record<Kind, string> = {server: '02:00', relay: '04:00', canary: '06:00'}
-// acme-dns's and the cover apps' hours, before and after the canaries' (core.join.SCHEDULES): dotdash-utils' releases.
-export const HOURS = {...SCHEDULE, utility: '05:00', app: '06:30'}
+/** Each kind's hour, fixed in its update timer (core.join.SCHEDULES): nothing in the API says it. */
+export const HOURS = {server: '02:00', relay: '04:00', utility: '05:00', canary: '06:00', app: '06:30'}
 export {KIND_ICON} from '@/shared/ui/MachineTag'
 
 /** Releases in their order: "0.9.0" before "0.10.0". */
@@ -150,51 +136,3 @@ export const newestOf = (network: NetworkReleases, kind: string) =>
         .filter((v): v is string => !!v)
         .sort(byVersion)
         .at(-1) ?? null
-
-/**
- * Each release's shade in a VersionBar, its segment's and its swatch's alike: the newest the machines' channels offer
- * in the accent, older ones in neutral steps (old1 to old3), the nearer the newest the stronger.
- */
-export function shades(all: Machine[], network: NetworkReleases, kinds: readonly string[] = KINDS) {
-    const machines = released(all, kinds)
-    const newest = machines
-        .map((m) => newestOf(network, m.kind))
-        .filter((v): v is string => !!v)
-        .sort(byVersion)
-        .at(-1)
-    const older = [...new Set(machines.flatMap((m) => (m.release && m.release !== newest ? [m.release] : [])))].sort(
-        (a, b) => byVersion(b, a),
-    )
-    return (version: string) => (version === newest ? 'accent' : `old${Math.min(older.indexOf(version) + 1, 3)}`)
-}
-
-/**
- * What is out: the newest release any of kinds' channels offers (dotdash's, or the cover apps'), and how many joined
- * machines of those kinds run something older than their own channel's. Null before a channel was read.
- */
-export function outRelease(network: NetworkReleases, all: Machine[], kinds: readonly string[] = KINDS) {
-    const machines = released(all, kinds)
-    const versions = kinds.map((k) => newestOf(network, k)).filter((v): v is string => !!v)
-    const version = versions.sort(byVersion).at(-1)
-    if (!version) return null
-    const behind = machines.filter((m) => {
-        const newest = newestOf(network, channelOf(m))
-        return m.joined && !!m.release && !!newest && byVersion(m.release, newest) < 0
-    }).length
-    return {version, behind}
-}
-
-type HoldReleases = {hold_updates?: boolean | null} & Partial<Record<`${Line}_release`, string | null>>
-
-/** Whether a machine stays where it is: by its own release, its line's, or every update held. */
-export const held = (m: Machine, network: HoldReleases) =>
-    !!network.hold_updates ||
-    ownRelease(m) === 'hold' ||
-    ([...KINDS, 'app'].includes(m.kind) && network[`${m.kind as Line}_release`] === 'hold')
-
-/** Machines of kinds (dotdash's) by the release they run, most first, then newest: each version with its machines. */
-export function byRelease(machines: Machine[], kinds: readonly string[] = KINDS): [string, Machine[]][] {
-    const out = new Map<string, Machine[]>()
-    for (const m of released(machines, kinds)) if (m.release) out.set(m.release, [...(out.get(m.release) ?? []), m])
-    return [...out].sort((a, b) => b[1].length - a[1].length || byVersion(b[0], a[0]))
-}

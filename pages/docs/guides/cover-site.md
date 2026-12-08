@@ -178,9 +178,10 @@ see and names its host, and **Document & sync** holds its document, release
 and sync.
 
 - **Updates:** the app takes dotdash-utils' releases on its own channel, at
-  06:30 UTC, after the canaries. A newer one shows on the Overview's
-  **Updates** and under Settings, **Updates**, apart from dotdash's. **Cover
-  apps** there sets nightly, through the manager or stay for all of them;
+  06:30 UTC, after the canaries. A newer one shows in **Next**, on the
+  Overview's **Updates** and under Settings, **Updates**, whose **Lines**
+  lists dotdash-utils' release apart from dotdash's. Its **Cover apps** line
+  sets Nightly, Through the manager or Stay for all of them;
   [Update now](../operate/publish.md#update-now) sends one through their
   documents, and **Edit** on its **Sync** card sets its own.
   An app whose morzer is older than 0.21, or that has no fleet row yet, takes

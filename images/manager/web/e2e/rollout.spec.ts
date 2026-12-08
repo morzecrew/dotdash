@@ -26,11 +26,11 @@ test('a release to many machines goes out in waves, pauses at a failure, goes on
         await expect(waves.getByText(/^wave 1 of 4 · sent/)).toBeVisible()
         await expect(waves.getByText('Then r1 · r2 · c1')).toBeVisible()
 
-        // The Overview shows it in place of the release available.
+        // The Overview shows it in place of its lines' rows.
         await nav.getByRole('link', {name: 'Overview'}).click()
         const updates = page.getByRole('region', {name: 'Updates'})
         await expect(updates.getByText('Updating to 0.29.0')).toBeVisible()
-        await expect(updates.getByText('0.29.0 available')).toHaveCount(0)
+        await expect(updates.getByText('Installing 0.29.0, then stay')).toHaveCount(0)
 
         // a1 runs it: a round to settle, then r1's wave, whose update fails at the next round.
         await nav.getByRole('link', {name: /^Apply/}).click()
@@ -57,7 +57,8 @@ test('a release to many machines goes out in waves, pauses at a failure, goes on
         const stop = page.getByRole('alertdialog', {name: 'Stop the rollout?'})
         await expect(stop.getByText('holds, off its update timer')).toBeVisible()
         await stop.getByRole('button', {name: 'Stop'}).click()
-        await expect(updates.getByText('0.29.0 available')).toBeVisible()
+        await expect(updates.getByText('Updating to 0.29.0')).toHaveCount(0)
+        await expect(updates.getByText('Installing 0.29.0, then stay').first()).toBeVisible()
         await expect(page.getByText('Rollout of 0.29.0 stopped')).toBeVisible()
         expect(refused).toEqual([])
     } finally {

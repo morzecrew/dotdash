@@ -667,6 +667,19 @@
 .k-row--link {
     cursor: pointer;
 }
+.k-row--button {
+    width: 100%;
+    border-width: 1px 0 0;
+    border-style: solid;
+    border-color: var(--k-divider);
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+.k-rows > .k-row--button:first-child {
+    border-top-width: 0;
+}
 .k-row--link:hover,
 .k-row.is-hover {
     background: var(--k-hover);
@@ -2233,14 +2246,6 @@
 }
 .k-chain__link--bad .k-chain__line {
     background: repeating-linear-gradient(90deg, var(--mz-danger) 0 4px, transparent 4px 8px);
-}
-/* UpdateFact: a release out, with its action */
-.k-update__icon {
-    color: var(--mz-primary-text);
-}
-/* Up to date: nothing to do, so quiet */
-.k-update__icon--done {
-    color: var(--mz-text-dim);
 }
 /* VersionBar: who runs what */
 .k-bar {

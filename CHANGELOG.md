@@ -15,9 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The manager's device table only reads: its rows carry no boxes until **Select**, beside the filters, shows them with the bar of bulk actions. **Done** or Esc leaves and clears the selection, as does a bulk action that leaves nothing ticked.
 
-- The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities, and Settings, **Updates** puts the cover apps' line before Acme's.
+- The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities.
 
 - **Add machine** has **Take over instead**, for a machine set up by hand already: it closes and opens **Take over** with the name and kind typed, both still editable.
+
+- Settings, **Updates** opens on **Next**: what each line installs tonight and at what hour, in time order, then what waits for you with **Make ticket**, and the quiet lines in one foot. **Lines** groups the kinds by the release they follow; each opens to choose who moves it, said for that line.
+
+- The Overview's **Updates** shows the first rows of the same Next, or one row for **Up to date** or **Held**, with **Release hold…**. **Update now…** is the main button only while a line is behind; **Hold every update…** moved to Next's menu. Acme counts as a line everywhere, Update now included.
+
+- **Update now** with the channel's newest on a Nightly line is a one-off: the line keeps reading Nightly, and once each machine runs it the manager hands the line back to its update timer, in the draft when auto-apply is off. An older release still stays; a line through the manager stays so.
 
 ### Fixed
 

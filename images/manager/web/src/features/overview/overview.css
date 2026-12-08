@@ -180,39 +180,6 @@
     border-color: transparent;
 }
 
-/* VersionBar extras: the newest release in the accent, older ones in neutral steps, the nearer the stronger; a held
-   machine is hatched. A swatch matches its segment. */
-.k-bar__seg--held {
-    background: repeating-linear-gradient(135deg, var(--mz-border-strong) 0 2px, transparent 2px 5px);
-    box-shadow: inset 0 0 0 1px var(--mz-border);
-}
-.k-swatch {
-    width: 10px;
-    height: 10px;
-    flex: none;
-    border-radius: 3px;
-    background: var(--mz-border-strong);
-}
-.k-swatch--held {
-    background: repeating-linear-gradient(135deg, var(--mz-border-strong) 0 2px, transparent 2px 4px);
-    box-shadow: inset 0 0 0 1px var(--mz-border-strong);
-}
-.k-swatch--accent {
-    background: var(--mz-primary);
-}
-.k-bar__seg--old1,
-.k-swatch--old1 {
-    background: color-mix(in srgb, var(--mz-text) 60%, transparent);
-}
-.k-bar__seg--old2,
-.k-swatch--old2 {
-    background: color-mix(in srgb, var(--mz-text) 34%, transparent);
-}
-.k-bar__seg--old3,
-.k-swatch--old3 {
-    background: color-mix(in srgb, var(--mz-text) 18%, transparent);
-}
-
 /* SetupChecklist */
 .fr-page {
     max-width: 880px;
@@ -511,90 +478,31 @@
     }
 }
 
-/* Updates */
-.up-out {
+/* Updates: a Next row's hour, in mono; the Lines card's release over its lines */
+.up-time {
+    font-family: var(--k-mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--mz-text-muted);
+}
+.up-sub {
     display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 20px;
-}
-.up-out__icon {
-    width: 40px;
-    height: 40px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--k-primary-wash);
-    color: var(--mz-primary-text);
-}
-.up-out__icon--done {
-    background: var(--k-hover);
-    color: var(--mz-text-dim);
-}
-.up-out__icon .k-icon {
-    width: 20px;
-    height: 20px;
-}
-.up-out__main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-.up-out__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
-    font-size: 15px;
-    line-height: 20px;
-    font-weight: 600;
-}
-.up-out__meta {
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--mz-text-dim);
-}
-.up-kind {
-    display: grid;
-    grid-template-columns: 120px minmax(120px, 1fr) minmax(0, 300px);
-    align-items: center;
-    gap: 8px 24px;
-    min-height: 56px;
-    padding: 12px 20px;
+    padding: 10px 20px 8px;
     border-top: 1px solid var(--k-divider);
-}
-.up-kind__name {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.up-kind__name b {
-    font-weight: 500;
-}
-.up-kind__name span {
+    background: var(--k-well);
     font-size: 12px;
     line-height: 16px;
     color: var(--mz-text-muted);
 }
-.up-kind__legend {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+.up-sub b {
+    font-weight: 600;
     font-size: 13px;
-    color: var(--mz-text-dim);
-}
-.up-kind__legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-}
-.up-kind__legend b {
-    font-weight: 500;
     color: var(--mz-text);
+}
+.up-sub .k-status {
+    margin-left: auto;
 }
 
 /* Backups */

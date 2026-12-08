@@ -345,8 +345,10 @@ class Observer:
             live, valid = net.live.roster, net.settings.valid_days * DAY
             more, events = judge(net, o, facts, now)
             ceiling = net.settings.update_minutes * 60
-            # A kind through the manager moved to its channel's newest (app.through), so auto-apply sends it.
-            for line in through.step(net, o, self.releases.channels if self.releases else {}, now):
+            # A kind through the manager moved to its channel's newest, and Update now's one-offs back to Nightly
+            # once their machines run them (app.through), so auto-apply sends either.
+            for line in [*through.step(net, o, self.releases.channels if self.releases else {}, now),
+                         *through.settle(net, o, now)]:
                 activity.add(o, line)
             live = net.live.roster
             # A rollout's next wave first, so what auto-apply renders holds back only the waves after it.

@@ -164,3 +164,24 @@ function RowAnchor({
 
 /** A Row that goes somewhere, with a chevron at its end: `<RowLink to='/machines/$name' params={{name}} … />`. */
 export const RowLink = createLink(RowAnchor)
+
+/** A Row that opens a dialog, with a chevron at its end, as a RowLink looks. */
+export function RowButton({
+    icon,
+    title,
+    meta,
+    end,
+    endMeta,
+    className,
+    ...props
+}: RowParts & Omit<ComponentProps<'button'>, 'title'>) {
+    return (
+        <button
+            type='button'
+            className={cn('k-row k-row--link k-row--button', className)}
+            {...props}
+        >
+            {parts({icon, title, meta, end, endMeta}, true)}
+        </button>
+    )
+}

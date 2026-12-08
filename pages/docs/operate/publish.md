@@ -68,9 +68,12 @@ at its kind's hour, plus up to 30 minutes:
 Update the manager itself by hand, before the night after a release. Every
 start leaves it locked.
 
-Settings, **Updates** and the Overview show each kind's newest release, its
-date and whether it installs unattended. The manager reads the registry about
-hourly.
+Settings, **Updates** says what happens next. **Next** lists, in time order,
+each line's hour and what it installs, what waits in the draft or for a
+ticket, and in its foot the lines with nothing to do. **Lines** groups the
+kinds by the release they follow, with its date and whether it needs you. The
+Overview's **Updates** shows Next's first rows. The manager reads the registry
+about hourly.
 
 ### Updating one machine
 
@@ -90,19 +93,29 @@ dialog links the release notes and installs it one of two ways:
 
 ### Update now
 
-**Update now…** under Settings, **Updates**, or **Update…** on the Overview,
-updates many machines at once:
+**Update now…** on Next or the Overview's **Updates** updates many machines
+at once. It is the card's main button while a line is behind, else under
+Next's **⋯**, for going back to an older release:
 
 1. Choose the release: the newest patch of each recent minor. Then choose
    **A kind**, **Every kind** or **Chosen machines**. A kind's machines with
    a release of their own go back to the kind's. Only one that holds stays.
-   Cover apps take dotdash-utils' releases, listed apart: choosing one of
-   them offers the **Cover apps** alone.
+   acme-dns and the cover apps take dotdash-utils' releases, listed apart:
+   choosing one of them offers **Acme** and **Cover apps** alone.
 2. **Continue**, check each machine's release from and to, then **Add to
    draft**.
 3. Publish. Each machine reads **Updating** until it runs the release, which
-   it installs at its next fetch. It stays on that release until set back to
-   **Nightly**.
+   it installs at its next fetch.
+
+What the line does after:
+
+- **Nightly**, given the channel's newest: a one-off. The line still reads
+  Nightly, and once each of its machines runs the release the manager sets it
+  back, so the next one installs at the kind's hour. With auto-apply off,
+  that waits in the draft for your next Publish, and Next says so.
+- **Through the manager**: it stays so. Update now only names the release.
+- **An older release, or chosen machines**: they stay on it until set back
+  to **Nightly**.
 
 A release that needs you first offers each machine's update ticket instead.
 So does a machine whose document can't name a release: its morzer is older
@@ -147,12 +160,14 @@ Publish refuses another change of release.
 Machines with morzer 0.21 or later and `sync.allow_release=gated` take these
 from Publish:
 
-- **Hold every update** (Settings, **Updates**) keeps every machine on what it
-  runs. A bad release caught on the servers at 02:00 never reaches the relays.
-- **Servers**, **Relays**, **Canaries**, **Cover apps** and **Acme**
-  (Settings, **Updates**) take **Nightly**, **Through the manager**, **Stay
-  where they are**, or **Install 1.2.3, then stay**. **Back to nightly**
-  clears it. Cover apps and Acme show once the manager follows one.
+- **Hold every update** (Settings, **Updates**, under Next's **⋯**) keeps
+  every machine on what it runs. A bad release caught on the servers at 02:00
+  never reaches the relays. **Release hold…** ends it.
+- **Servers**, **Relays**, **Canaries**, **Acme** and **Cover apps**
+  (Settings, **Updates**, **Lines**) each open to **Nightly**, **Through the
+  manager** or **Stay**, each said for that line, or **1.2.3, then stay**
+  from Update now. **Back to nightly** clears it. Acme and Cover apps show
+  once the manager follows one.
 - **Release**, in a machine's settings, takes **Hold where it is** or
   **Install 1.2.3, then stay on it**. **As its kind** clears it.
 
@@ -173,8 +188,9 @@ release its channel offers, in place of each machine's update timer:
   night's kinds go in that order.
 - **With auto-apply off**, it waits in the draft for Publish. A newer release
   replaces it there.
-- **A release that needs you** waits in the draft either way. The line says
-  so. After Publish, run **Update to** on each machine's page.
+- **A release that needs you** waits in the draft either way. Next says so:
+  after Publish, **Make ticket** on each machine's row, or **Update to** on
+  its page.
 
 The kind's release only moves forward. A machine's own release and **Hold
 every update** still win. Nightly keeps working while the manager is down;

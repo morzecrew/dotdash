@@ -329,6 +329,10 @@ class Network(Strict):
     # The kinds whose release goes through the manager (app.through): it
     # names each new release their channel offers as the kind's release.
     through: list[Literal["server", "relay", "canary", "utility", "app"]] = []
+    # The kinds whose release Update now named once, the channel's newest on
+    # a Nightly line: the manager sets it back to None once every machine
+    # of the kind runs it (app.through.settle). Any other named release stays.
+    once: list[Literal["server", "relay", "canary", "utility", "app"]] = []
     group: list[Group] = []
     # Devices that get no CDN link: "desktop" after their names in vless_clients.
     desktops: list[str] = []

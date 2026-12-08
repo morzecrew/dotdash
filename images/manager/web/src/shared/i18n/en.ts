@@ -247,26 +247,6 @@ export const en = {
         verifyFailed: 'Verify failed',
         openApply: 'Open in Apply',
         updates: 'Updates',
-        update: 'Update…',
-        noneRead: 'No channel read yet',
-        available: (version: string) => `${version} available`,
-        upToDate: 'Up to date',
-        onVersion: (n: number, version: string) =>
-            n === 1 ? `1 machine on ${version}` : `${n} machines on ${version}`,
-        holds: (name: string, version: string) => `${name} holds ${version}`,
-        appsOn: (n: number, version: string) =>
-            n === 1 ? `1 cover app on ${version}` : `${n} cover apps on ${version}`,
-        noneRunning: 'No machine reports a release yet',
-        heldAll: 'Held: no machine installs anything until you turn it off and publish.',
-        tonight: (at: Record<'server' | 'relay' | 'canary', string>) =>
-            `Not held: servers install it tonight at ${at.server} UTC, relays at ${at.relay}, canaries at ${at.canary}.`,
-        nightly: (at: Record<'server' | 'relay' | 'canary', string>) =>
-            `Servers install new releases nightly at ${at.server} UTC, relays at ${at.relay}, canaries at ${at.canary}.`,
-        onRelease: (n: number, version: string, held: number) =>
-            held === n ? `${n} held on ${version}` : held ? `${n} on ${version}, ${held} held` : `${n} on ${version}`,
-        legendCount: (version: string, n: number, held: number) =>
-            held === n ? `${version} · ${n} held` : held ? `${version} · ${n}, ${held} held` : `${version} · ${n}`,
-        heldWord: 'held',
         stepsStay: 'Steps stay changeable after they are done. Settings holds the same forms once the network is live.',
     },
 
@@ -825,26 +805,10 @@ export const en = {
         cdnThroughSaved: (pct: number) => `A CDN through below ${pct} % reads failing`,
         pct: '%',
         ms: 'ms',
-        noneOut: 'No release read yet',
-        out: (version: string) => `${version} is out`,
-        current: (version: string) => `Up to date: every machine runs ${version}`,
-        onChannel: (channel: string, day: string) => `On the ${channel} channel since ${day}`,
-        released: (day: string) => `released ${day}`,
-        rollbackSafe: 'can be rolled back',
-        notRollbackSafe: 'cannot be rolled back',
-        unattended: 'installs unattended',
-        needsYou: 'needs you first',
-        behind: (n: number) => (n === 1 ? '1 machine is behind' : `${n} machines are behind`),
-        schedule: 'If you do nothing, servers install it tonight at 02:00 UTC, relays at 04:00, canaries at 06:00.',
-        scheduleNightly: 'Servers install new releases nightly at 02:00 UTC, relays at 04:00, canaries at 06:00.',
-        heldAll: 'Held: no machine installs anything until you turn Hold off and publish.',
-        updateNow: 'Update now…',
-        noRelease: 'Nothing read from its channel yet',
         notRead: 'not read',
         stale: (why: string) => `Stale: ${why}`,
         unknown: (why: string) => `Not read: ${why}`,
-        whatRuns: 'What runs',
-        machinesN: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
+        updateNow: 'Update now…',
         kindRelease: {
             server: 'Servers',
             relay: 'Relays',
@@ -852,34 +816,89 @@ export const en = {
             app: 'Cover apps',
             utility: 'Acme',
         },
-        ifNothing: 'If you do nothing',
-        ifNothingMeta: 'what each kind does when a new release comes out',
-        scheduleFoot:
-            'Each machine waits up to 30 minutes past its hour. A release that needs you first waits, staged, for Update now.',
-        holdEvery: 'Hold every update',
-        holdUpdatesHint:
-            'For machines whose ticket let the manager decide (morzer 0.21 and later), until you turn it off and publish.',
-        holdOn: 'On: no machine installs anything until you turn it off and publish',
-        holdOff: 'Off: each kind follows its line below',
+        // A line mid-sentence ("and 1 more tonight · canaries stay"), and one machine of it ("Each server installs it").
+        lineWord: {server: 'servers', relay: 'relays', canary: 'canaries', utility: 'Acme', app: 'cover apps'},
+        lineNoun: {server: 'server', relay: 'relay', canary: 'canary', utility: 'Acme', app: 'cover app'},
         nightly: 'Nightly',
-        stay: 'Stay where they are',
+        stay: 'Stay',
         through: 'Through the manager',
-        nightlyAt: (hour: string) => `Install new releases nightly at ${hour} UTC`,
-        throughSends: (hour: string, on: string | null) =>
-            `The manager sends each new release at ${hour} UTC, in waves${on ? ` · names ${on}` : ''}`,
-        throughDrafts: (on: string | null) =>
-            `The manager drafts each new release for Publish${on ? ` · names ${on}` : ''}`,
-        throughNeedsYou: (version: string) =>
-            `${version} waits in the draft: it needs you, so after Publish run Update to on each machine’s page`,
-        heldWould: (hour: string) => `Held: would install nightly at ${hour} UTC`,
-        stayLine: 'Stay on what they run until set back to Nightly',
-        pinned: (version: string) => `Install ${version}, then stay · from Update now`,
         backToNightly: 'Back to nightly',
-        own: 'Machines with their own release',
-        ownMeta: 'it wins over their kind’s line',
-        ownHold: (version: string) => `Stays on ${version} · set on its page`,
-        ownVersion: (version: string) => `Installs ${version}, then stays · set on its page`,
-        changeOnPage: 'Change on its page',
+        pinned: (version: string) => `${version}, then stay`,
+        next: {
+            title: 'Next',
+            meta: 'tonight, and what waits for you',
+            menu: 'More',
+            utc: (hour: string) => `${hour} UTC`,
+            hourTip: 'Each machine starts within 30 minutes of its hour.',
+            install: (names: string, one: boolean, version: string) =>
+                `${names} ${one ? 'installs' : 'install'} ${version}`,
+            sends: (version: string, names: string, waves: number) =>
+                `The manager sends ${version} to ${names}${waves > 1 ? ` in ${waves} waves` : ''}`,
+            sendsShort: (version: string, waves: number) =>
+                `The manager sends ${version}${waves > 1 ? `, ${waves} waves` : ''}`,
+            drafted: (version: string) => `${version} is in your draft · Publish sends it`,
+            installing: (version: string) => `Installing ${version}`,
+            installingDraft: (version: string) => `Installing ${version}, then back to Nightly at the next Publish`,
+            installingPin: (version: string) => `Installing ${version}, then stay`,
+            wave: (i: number, n: number, paused: boolean) => `Wave ${i} of ${n}${paused ? ', paused' : ''}`,
+            waveOn: (names: string, version: string) => `${names} on ${version}`,
+            waveNext: (names: string) => `${names} next`,
+            needsYou: (name: string) => `Needs you · ${name}`,
+            byTicket: (version: string) => `${version} can’t be rolled back, so it installs by ticket`,
+            byTicketShort: (version: string) => `${version} installs by ticket`,
+            afterPublish: (version: string) => `${version} can’t be rolled back: Publish, then its ticket`,
+            afterPublishShort: (version: string) => `${version} installs by ticket, after Publish`,
+            makeTicket: 'Make ticket',
+            upToDate: 'Up to date',
+            noneRead: 'No channel read yet',
+            release: (product: string, version: string) => `${product} ${version}`,
+            held: 'Held',
+            heldMeta: (out: string[]) =>
+                out.length
+                    ? `Nothing installs · ${out.join(', ')} ${out.length === 1 ? 'is' : 'are'} out`
+                    : 'Nothing installs',
+            more: (n: number, tonight: boolean) => `and ${n} more${tonight ? ' tonight' : ''}`,
+            current: (line: string, one: boolean) => `${line} ${one ? 'is' : 'are'} up to date`,
+            stays: (line: string, one: boolean, on: string) =>
+                `${line} ${one ? 'stays' : 'stay'}${on ? ` on ${on}` : ''}`,
+            currentShort: (line: string) => `${line} up to date`,
+            staysShort: (line: string, one: boolean) => `${line} ${one ? 'stays' : 'stay'}`,
+            many: (n: number, line: string) => `${n} ${line}`,
+        },
+        lines: {
+            title: 'Lines',
+            meta: 'who moves each kind’s release',
+            outSince: (day: string) => `out since ${day}`,
+            noRelease: 'nothing read from its channel yet',
+            on: (n: number, version: string) => `${n} on ${version}`,
+            keeps: (names: string, one: boolean) => `${names} ${one ? 'keeps its' : 'keep their'} own`,
+        },
+        line: {
+            who: (names: string) => `Who moves ${names} to a new release.`,
+            itsMachines: 'its machines',
+            own: (one: boolean) =>
+                one ? ' keeps its own: change it on its page.' : ' keep their own: change it on their pages.',
+            nightly: (noun: string, one: boolean, hour: string) =>
+                `${one ? noun : `Each ${noun}`} installs it by itself at ${hour} UTC`,
+            throughOn: (hour: string, waves: boolean) =>
+                `The manager sends it at ${hour} UTC${waves ? ', in waves,' : ','} and Activity says so. With auto-apply off it waits in your draft`,
+            throughOff:
+                'Auto-apply is off, so the manager puts each new release in your draft for Publish, and Activity says so',
+            stay: (on: string) => `They stay ${on ? `on ${on}` : 'where they are'} until you change this`,
+            pin: (version: string) => `From Update now: they install ${version}, then stay on it`,
+            note: 'Goes out with the next Publish',
+            save: 'Save',
+        },
+        hold: {
+            menu: 'Hold every update…',
+            title: 'Hold every update?',
+            line: 'No machine installs a release, whatever its line says, until you release the hold. It goes out with the next Publish.',
+            confirm: 'Hold every update',
+            release: 'Release hold…',
+            releaseTitle: 'Release the hold?',
+            releaseLine: 'Each line moves as it is set again, from the next Publish.',
+            releaseConfirm: 'Release hold',
+        },
         theManager: 'The manager',
         everyServer: 'Every server',
         cdnExtra: 'CDN extra',
@@ -913,10 +932,11 @@ export const en = {
                 server: ['server', 'servers'],
                 relay: ['relay', 'relays'],
                 canary: ['canary', 'canaries'],
+                utility: ['Acme machine', 'Acme machines'],
                 app: ['cover app', 'cover apps'],
             },
-            // The release lines Release lists apart, once the manager follows a cover app: their versions differ.
-            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: cover apps'},
+            // The release lines Release lists apart, once the manager follows acme-dns or a cover app: their versions differ.
+            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: Acme, cover apps'},
             machinesWord: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
             on: (versions: string) => `on ${versions}`,
             keeps: (names: string, n: number) => `${names} ${n === 1 ? 'holds by its' : 'hold by their'} own release`,
@@ -937,6 +957,13 @@ export const en = {
             stayKind: (kinds: string) =>
                 `${kinds} go back to nightly installs when you set them to Nightly under Updates.`,
             stayMachines: 'Each goes back to its kind’s line when you set that on its page.',
+            onceTitle: 'Then back to Nightly.',
+            onceLine: (lines: string, draft: boolean) =>
+                draft
+                    ? `Once each runs it, the manager drafts ${lines} back to Nightly for your next Publish.`
+                    : `Once each runs it, ${lines} install the next release at their hour again.`,
+            throughTitle: (lines: string) => `${lines} stay through the manager.`,
+            throughLine: 'It names each newer release as it comes out.',
             joins: (n: number) => `Joins ${n} ${n === 1 ? 'change' : 'changes'} in the draft`,
             back: 'Back',
             add: 'Add to draft',
