@@ -87,9 +87,10 @@ certificates keep about 30 days of slack, so fix it then, not when they
 expire.
 
 To follow one installed already, **Take over** on Machines, with the kind
-**Acme**. One added with **Add machine** already has **Take over** under
-**Actions** on its page, in place of **Install**. For a new one, **Add
-machine** with that kind, then **Install** with its zone, address and
+**Acme**, or **Take over instead** in **Add machine**, which carries over the
+name and kind typed there. One added with **Add machine** already has **Take
+over** under **Actions** on its page, in place of **Install**. For a new one,
+**Add machine** with that kind, then **Install** with its zone, address and
 nameserver. Machines lists it under **Utilities**.
 
 A takeover keeps the `register_token` acme-dns holds, so its first document

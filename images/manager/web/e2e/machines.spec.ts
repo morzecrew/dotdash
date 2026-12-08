@@ -131,3 +131,29 @@ test('Add a relay like it copies its groups, links, spare, standby and release, 
         })
     })
 })
+
+test('Add machine’s Take over instead opens Take over with the name and kind typed, both still editable', async ({
+    page,
+}) => {
+    await seeded(page, async (service) => {
+        await page.goto(`${service.url}/machines`)
+        await page.getByRole('button', {name: 'Add machine'}).click()
+        const add = page.getByRole('dialog', {name: 'Add machine'})
+        await expect(add.getByText('To the draft, to install with its ticket.', {exact: true})).toBeVisible()
+        await add.getByRole('group', {name: 'Kind'}).getByRole('button', {name: 'Acme'}).click()
+        await add.getByLabel('Name', {exact: true}).fill('ns')
+        await add.getByRole('button', {name: 'Take over instead…'}).click()
+        await expect(add).toBeHidden()
+        const ask = page.getByRole('dialog', {name: 'Take over'})
+        await expect(ask.getByLabel('Name')).toHaveValue('ns')
+        await expect(ask.getByLabel('Kind')).toHaveValue('utility')
+        await expect(ask.getByText(/^acme-dns keeps its register token\./)).toBeVisible()
+        await ask.getByLabel('Kind').selectOption('relay')
+        await ask.getByLabel('Name').fill('r9')
+        await expect(ask.getByText(/^acme-dns keeps/)).toHaveCount(0)
+        // Nothing went to the draft.
+        await page.keyboard.press('Escape')
+        await expect(ask).toBeHidden()
+        await expect(page.getByRole('link', {name: 'ns', exact: true})).toHaveCount(0)
+    })
+})
