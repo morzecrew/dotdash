@@ -80,3 +80,53 @@ test('each parent shows its machines and registration, and Register makes one an
         await service.dispose()
     }
 })
+
+// ns set up by hand, taken over from Machines: its kind's line, a ticket whose script reads its register_token, and
+// the dialog done once the output it posts is in; r3, added and not installed, offers Take over beside Install.
+test('acme-dns set up by hand is taken over: its ticket reads it and joins it as it is', async ({page, request}) => {
+    const service = new Service(true, 'utility')
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+
+        await page.goto(`${service.url}/machines`)
+        await page.getByRole('button', {name: 'Take over', exact: true}).click()
+        const ask = page.getByRole('dialog', {name: 'Take over'})
+        await ask.getByLabel('Name').fill('ns')
+        await ask.getByLabel('Kind').selectOption('utility')
+        await expect(ask.getByText(/^acme-dns keeps its register token\./)).toBeVisible()
+        await ask.getByRole('button', {name: 'Make the ticket'}).click()
+        const ticket = page.getByRole('dialog', {name: 'Take over: ns'})
+        const command = (await ticket.getByTestId('ticket-command').textContent()) ?? ''
+        const script = command.split(' ')[2] ?? ''
+        const read = await (await request.get(script)).text()
+        expect(read).toContain('# dotdash-manager takeover ns')
+        expect(read).toContain('/run/dotdash-acme-dns/secrets/$n')
+        // ns is joined, its facts in, already: the dialog waits for this run's output all the same.
+        await expect(ticket.getByText('Waiting for its output')).toBeVisible()
+        await expect(ticket.getByRole('link', {name: 'See its diff in Apply'})).toHaveCount(0)
+        const token = btoa('h'.repeat(40))
+        const posted = await request.post(script.replace(/\/script$/, ''), {
+            data: `dotdash-read utility\nsecret register_token ${token}\ndotdash-read-end\ndotdash-joined ns inst_NS RWn\n`,
+        })
+        expect(await posted.text()).toMatch(/^ns: taken over as inst_NS, a utility kept as it is\n/)
+        await expect(ticket.getByText('Joined, its facts in')).toBeVisible()
+        await expect(ticket.getByRole('link', {name: 'See its diff in Apply'})).toBeVisible()
+        await ticket.getByRole('button', {name: 'Close'}).first().click()
+
+        // One added to the draft and not installed: Take over, in place of Install, from its page.
+        await page.goto(`${service.url}/machines/r3`)
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await expect(page.getByRole('menuitem', {name: /^Install…/})).toBeVisible()
+        await page.getByRole('menuitem', {name: /^Take over…/}).click()
+        const confirm = page.getByRole('alertdialog', {name: 'Take over r3?'})
+        await expect(confirm.getByText(/in place of Install: the script reads it as it is/)).toBeVisible()
+        await confirm.getByRole('button', {name: 'Make the ticket'}).click()
+        await expect(page.getByRole('dialog', {name: 'Take over: r3'})).toBeVisible()
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})

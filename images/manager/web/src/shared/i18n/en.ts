@@ -396,7 +396,8 @@ export const en = {
 
     machine: {
         add: 'Add machine',
-        addDescription: 'To the draft, to install with its ticket.',
+        addDescription:
+            'To the draft, to install with its ticket. For one set up by hand already, use Take over: it reads what it holds.',
         addLike: (kind: string, name: string) => `Add a ${kind} like ${name}`,
         addLikeDesc: (kind: string) =>
             kind === 'server'
@@ -449,7 +450,7 @@ export const en = {
         installDescription:
             'For a machine not installed yet: the script installs dotdash, runs its init with these values, points it at the manager and applies.',
         installWarning:
-            'On a machine installed already, it only joins: the installation and its init stay as they are, and these values go unused. To read a running machine again, use Take over again.',
+            'On a machine installed already, it only joins: the installation and its init stay as they are, and these values go unused. To read what a running machine holds, use Take over, under Actions, instead.',
         changeCover: 'Change cover',
         changeCoverDesc: 'Keep, swap or remove what its host’s site serves',
         uninstallApp: (app: string) => `Uninstall ${app}`,
@@ -498,6 +499,14 @@ export const en = {
         syncNowDesc: 'fetch and apply its newest document',
         takeOverAgainDesc: 'read it as it is and join it again',
         takeOverAgainTitle: (name: string) => `Take over ${name} again?`,
+        // A machine in the draft not joined yet, set up by hand already: taken over in place of an install.
+        takeOverDesc: 'set up by hand already: read it as it is and join it',
+        takeOverTitle: (name: string) => `Take over ${name}?`,
+        takeOverFirstDescription:
+            'For a machine set up by hand already, in place of Install: the script reads it as it is and joins it, and the draft takes what it holds, so its first document ideally changes nothing. Safe to run twice.',
+        // What a takeover of acme-dns brings, beside what every takeover does.
+        takeOverUtility:
+            'acme-dns keeps its register token. Its zone, nameserver and address come with its facts, and what its servers and relays held as acme_dns when taken over becomes their parents’ registrations.',
         // A cover app, as the UI names it: its product on its host.
         appOn: (app: string, host: string) => `${app} on ${host}`,
         releaseItem: 'Release from the manager',

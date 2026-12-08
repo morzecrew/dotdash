@@ -176,7 +176,8 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
     }).data
     // An update is done once its script says so: the row shows the release at the manager's next round.
     // An uninstalled cover app is gone from the draft once its script says so: its 404 says nothing earlier.
-    const done = update || uninstall ? state === 'done' : settled(issued.action, machine)
+    // Its own output in first: a machine taken over again is joined, its facts in, before its script runs.
+    const done = state === 'done' && (update || uninstall || settled(issued.action, machine))
     const told = useRef(false)
     useEffect(() => {
         if (done) void draftChanged(queryClient)
@@ -440,6 +441,7 @@ export function TakeOverDialog({choices}: {choices: Choices}) {
                                 </select>
                             </Field>
                         </div>
+                        {kind === 'utility' && <p className='k-hint'>{m.takeOverUtility}</p>}
                         {kind === 'server' && choices.groups.length > 0 && (
                             <Field>
                                 <Label htmlFor={`${id}-group`}>{f.group}</Label>
@@ -543,9 +545,10 @@ const pageKey = (e: KeyboardEvent) =>
     )
 
 /**
- * Its header's actions: Install, the one primary, while it is not joined; Edit, its name among its settings; and the
- * menu, in two groups: what changes in the manager (settings), then what runs on the machine through a command (update,
- * sync, take over again), with release and remove last, in red. E opens Edit while the page has focus.
+ * Its header's actions: Install, the one primary, while it is not joined, with Take over beside it in the menu for one
+ * set up by hand; Edit, its name among its settings; and the menu, in two groups: what changes in the manager
+ * (settings), then what runs on the machine through a command (update, sync, take over again), with release and remove
+ * last, in red. E opens Edit while the page has focus.
  */
 export function MachineActions({
     machine,
@@ -694,12 +697,21 @@ export function MachineActions({
                         </>
                     )}
                     {installs && (
-                        <MenuItem
-                            icon={Terminal}
-                            onSelect={() => setOpen('install')}
-                        >
-                            {m.install}…
-                        </MenuItem>
+                        <>
+                            <MenuItem
+                                icon={Terminal}
+                                onSelect={() => setOpen('install')}
+                            >
+                                {m.install}…
+                            </MenuItem>
+                            <MenuItem
+                                icon={Download}
+                                desc={m.takeOverDesc}
+                                onSelect={() => setOpen('takeover')}
+                            >
+                                {m.takeOver}…
+                            </MenuItem>
+                        </>
                     )}
                     <MenuSeparator />
                     {onUninstall && machine.joined && (
@@ -744,8 +756,14 @@ export function MachineActions({
             <ConfirmDialog
                 open={open === 'takeover'}
                 onOpenChange={shut}
-                title={m.takeOverAgainTitle(label)}
-                description={`${m.takeOverAgainDescription} ${m.ticketNote}`}
+                title={joined ? m.takeOverAgainTitle(label) : m.takeOverTitle(label)}
+                description={[
+                    joined ? m.takeOverAgainDescription : m.takeOverFirstDescription,
+                    machine.kind === 'utility' && m.takeOverUtility,
+                    m.ticketNote,
+                ]
+                    .filter(Boolean)
+                    .join(' ')}
                 confirm={m.makeTicket}
                 icon={Terminal}
                 onConfirm={() => ticket({action: 'takeover'})}
