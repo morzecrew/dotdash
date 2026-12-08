@@ -2495,9 +2495,12 @@ at its kind's hour, plus up to 30 minutes:</p>
 </table>
 <p>Update the manager itself by hand, before the night after a release. Every
 start leaves it locked.</p>
-<p>Settings, <strong>Updates</strong> and the Overview show each kind's newest release, its
-date and whether it installs unattended. The manager reads the registry about
-hourly.</p>
+<p>Settings, <strong>Updates</strong> says what happens next. <strong>Next</strong> lists, in time order,
+each line's hour and what it installs, what waits in the draft or for a
+ticket, and in its foot the lines with nothing to do. <strong>Lines</strong> groups the
+kinds by the release they follow, with its date and whether it needs you. The
+Overview's <strong>Updates</strong> shows Next's first rows. The manager reads the registry
+about hourly.</p>
 <h3 id="updating-one-machine">Updating one machine<a class="headerlink" href="#updating-one-machine" title="Permanent link">&para;</a></h3>
 <p>A release that needs you first waits staged. The machine's <strong>Release</strong> tile,
 its row on Machines and its <strong>Actions</strong> then offer <strong>Update to …</strong>. The
@@ -2515,20 +2518,30 @@ dialog links the release notes and installs it one of two ways:</p>
 <p>Do what a release's notes ask before you run its update command.</p>
 </div>
 <h3 id="update-now">Update now<a class="headerlink" href="#update-now" title="Permanent link">&para;</a></h3>
-<p><strong>Update now…</strong> under Settings, <strong>Updates</strong>, or <strong>Update…</strong> on the Overview,
-updates many machines at once:</p>
+<p><strong>Update now…</strong> on Next or the Overview's <strong>Updates</strong> updates many machines
+at once. It is the card's main button while a line is behind, else under
+Next's <strong>⋯</strong>, for going back to an older release:</p>
 <ol>
 <li>Choose the release: the newest patch of each recent minor. Then choose
    <strong>A kind</strong>, <strong>Every kind</strong> or <strong>Chosen machines</strong>. A kind's machines with
    a release of their own go back to the kind's. Only one that holds stays.
-   Cover apps take dotdash-utils' releases, listed apart: choosing one of
-   them offers the <strong>Cover apps</strong> alone.</li>
+   The cover apps and acme-dns take dotdash-utils' releases, listed apart:
+   choosing one of them offers <strong>Cover apps</strong> and <strong>Acme</strong> alone.</li>
 <li><strong>Continue</strong>, check each machine's release from and to, then <strong>Add to
    draft</strong>.</li>
 <li>Publish. Each machine reads <strong>Updating</strong> until it runs the release, which
-   it installs at its next fetch. It stays on that release until set back to
-   <strong>Nightly</strong>.</li>
+   it installs at its next fetch.</li>
 </ol>
+<p>What the line does after:</p>
+<ul>
+<li><strong>Nightly</strong>, given the channel's newest: a one-off. The line still reads
+  Nightly, and once each of its machines runs the release the manager sets it
+  back, so the next one installs at the kind's hour. With auto-apply off,
+  that waits in the draft for your next Publish, and Next says so.</li>
+<li><strong>Through the manager</strong>: it stays so. Update now only names the release.</li>
+<li><strong>An older release, or chosen machines</strong>: they stay on it until set back
+  to <strong>Nightly</strong>.</li>
+</ul>
 <p>A release that needs you first offers each machine's update ticket instead.
 So does a machine whose document can't name a release: its morzer is older
 than 0.21 or has no fleet row yet, or its sync is off. The check before
@@ -2582,12 +2595,14 @@ Publish refuses another change of release.</p>
 <p>Machines with morzer 0.21 or later and <code>sync.allow_release=gated</code> take these
 from Publish:</p>
 <ul>
-<li><strong>Hold every update</strong> (Settings, <strong>Updates</strong>) keeps every machine on what it
-  runs. A bad release caught on the servers at 02:00 never reaches the relays.</li>
+<li><strong>Hold every update</strong> (Settings, <strong>Updates</strong>, under Next's <strong>⋯</strong>) keeps
+  every machine on what it runs. A bad release caught on the servers at 02:00
+  never reaches the relays. <strong>Release hold…</strong> ends it.</li>
 <li><strong>Servers</strong>, <strong>Relays</strong>, <strong>Canaries</strong>, <strong>Cover apps</strong> and <strong>Acme</strong>
-  (Settings, <strong>Updates</strong>) take <strong>Nightly</strong>, <strong>Through the manager</strong>, <strong>Stay
-  where they are</strong>, or <strong>Install 1.2.3, then stay</strong>. <strong>Back to nightly</strong>
-  clears it. Cover apps and Acme show once the manager follows one.</li>
+  (Settings, <strong>Updates</strong>, <strong>Lines</strong>) each open to <strong>Nightly</strong>, <strong>Through the
+  manager</strong> or <strong>Stay</strong>, each said for that line, or <strong>1.2.3, then stay</strong>
+  from Update now. <strong>Back to nightly</strong> clears it. Cover apps and Acme show
+  once the manager follows one.</li>
 <li><strong>Release</strong>, in a machine's settings, takes <strong>Hold where it is</strong> or
   <strong>Install 1.2.3, then stay on it</strong>. <strong>As its kind</strong> clears it.</li>
 </ul>
@@ -2605,8 +2620,9 @@ release its channel offers, in place of each machine's update timer:</p>
   night's kinds go in that order.</li>
 <li><strong>With auto-apply off</strong>, it waits in the draft for Publish. A newer release
   replaces it there.</li>
-<li><strong>A release that needs you</strong> waits in the draft either way. The line says
-  so. After Publish, run <strong>Update to</strong> on each machine's page.</li>
+<li><strong>A release that needs you</strong> waits in the draft either way. Next says so:
+  after Publish, <strong>Make ticket</strong> on each machine's row, or <strong>Update to</strong> on
+  its page.</li>
 </ul>
 <p>The kind's release only moves forward. A machine's own release and <strong>Hold
 every update</strong> still win. Nightly keeps working while the manager is down;
