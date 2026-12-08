@@ -33,8 +33,9 @@ makes without asking acme-dns. r3, a relay not installed yet, whose install
 looks its domain up: a name under example.net resolves, any other doesn't.
 Tickets can be made: ns taken over again, r3 taken over or installed.
 
-With cover, what each site serves: a1 uptime-kuma (by hand), r1 vaultwarden (followed, on 0.4.0), r2 the
-bundled page.
+With cover, what each site serves: a1 uptime-kuma (by hand), r1 vaultwarden (followed, on 0.4.0 under
+morzer 0.29, which takes a release from its document), r2 the bundled page; dotdash-utils' channels offer
+0.5.0, which vaultwarden installs unattended.
 
 Usage: seeded.py <data> <port> <web> [cdns|latency|updating|rollout|utility|cover]
 """
@@ -189,7 +190,7 @@ if latency or cover:
                                                            company_type="hosting", abuser_score=0.0117,
                                                            abuser_level="Elevated"), None)
 if cover:
-    app.state.observer.morzer.rows_["r1-vaultwarden"] = {**row(), "version": "0.4.0"}
+    app.state.observer.morzer.rows_["r1-vaultwarden"] = {**row(), "version": "0.4.0", "morzer": "0.29.0"}
 if utility:
     # acme-dns on dotdash-utils' release, the rest on dotdash's.
     app.state.observer.morzer.rows_ = {n: {**row(), "version": "0.4.0" if n == "ns" else "0.30.0"} for n in read}
@@ -221,9 +222,10 @@ if rollout:
     fake.rows = rollout_rows
 # Each channel's newest and tags, as the registry would answer: nothing leaves for ghcr.io. acme-dns's and the
 # cover apps' are dotdash-utils'.
-app.state.releases.tags = lambda repo: (["0.4.0"] if "dotdash-utils" in repo else
+utils = "0.5.0" if cover else "0.4.0"
+app.state.releases.tags = lambda repo: (["0.4.0", utils] if "dotdash-utils" in repo else
                                         ["0.26.0", "0.26.1", "0.29.0" if rollout else "0.27.0"])
-app.state.releases.read = lambda repo, seen: ReleaseInfo(version="0.4.0" if "dotdash-utils" in repo else
+app.state.releases.read = lambda repo, seen: ReleaseInfo(version=utils if "dotdash-utils" in repo else
                                                          "0.29.0" if rollout else "0.27.0",
                                                          released_at=1796292000, rollback_safe=True, unattended=True)
 print(f"Set up with this one-time code: {vault.code}", file=sys.stderr, flush=True)

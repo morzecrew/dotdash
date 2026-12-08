@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A newer dotdash-utils release for the cover apps you follow shows on the Overview and under Settings, **Updates**, and **Update now** sends it through their documents. An app whose document can't take it, such as uptime-kuma or one on an older morzer, says so and offers its update ticket.
+
 ### Changed
 
 - The manager's device table only reads: its rows carry no boxes until **Select**, beside the filters, shows them with the bar of bulk actions. **Done** or Esc leaves and clears the selection, as does a bulk action that leaves nothing ticked.

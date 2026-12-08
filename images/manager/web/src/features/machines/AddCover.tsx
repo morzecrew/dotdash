@@ -6,14 +6,12 @@ import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {DialogFrame} from '@/shared/ui/Dialog'
 
-import {kindLabel, type Machine, type TicketRequest} from './api'
+import {COVER_APPS, kindLabel, type Machine, type TicketRequest} from './api'
 import {useTickets} from './Tickets'
 
 const c = en.machines.overview.cover
 
 type Product = NonNullable<TicketRequest['product']>
-/** dotdash-utils' cover apps, in the order the dialog lists them: each its own channel. */
-export const COVER_APPS: Product[] = ['vaultwarden', 'uptime-kuma', 'beszel', 'gotify', 'registry']
 
 /**
  * A host's cover tickets, for its Cover card and its apps' pages: an app installed on it (beside the one it serves, for

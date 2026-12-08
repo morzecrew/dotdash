@@ -96,6 +96,8 @@ updates many machines at once:
 1. Choose the release: the newest patch of each recent minor. Then choose
    **A kind**, **Every kind** or **Chosen machines**. A kind's machines with
    a release of their own go back to the kind's. Only one that holds stays.
+   Cover apps take dotdash-utils' releases, listed apart: choosing one of
+   them offers the **Cover apps** alone.
 2. **Continue**, check each machine's release from and to, then **Add to
    draft**.
 3. Publish. Each machine reads **Updating** until it runs the release, which
@@ -103,6 +105,9 @@ updates many machines at once:
    **Nightly**.
 
 A release that needs you first offers each machine's update ticket instead.
+So does a machine whose document can't name a release: its morzer is older
+than 0.21 or has no fleet row yet, or its sync is off. The check before
+**Add to draft** says why beside it.
 
 #### Waves
 
@@ -113,7 +118,7 @@ before you Publish.
 | --- | --- |
 | Servers | One of each group per wave, the groups side by side |
 | Relays | Half of them per wave, after every server |
-| Canaries, clients and acme-dns | One last wave |
+| Canaries, clients, acme-dns and cover apps | One last wave |
 
 Until its wave, a machine keeps the release it had. One its update timer
 decided holds meanwhile, so a rollout paused overnight doesn't become every

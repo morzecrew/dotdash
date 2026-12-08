@@ -175,9 +175,10 @@ def test_a_document_holds_or_names_a_release_only_where_morzer_takes_one():
     net = network(SUB.replace('key = "RWa"\n', 'key = "RWa"\nrelease = "0.26.0"\n'))
     doc = lambda: apply.documents(net.draft, apply.facts(net), net.observed)
     docs, _, said = doc()
-    assert "release" not in docs["a1"] and any("a1: its morzer takes no release" in s for s in said)
+    assert "release" not in docs["a1"] and any("a1: no fleet row of it read yet" in s for s in said)
     net.observed.rows["a1"] = {"morzer": "0.20.0"}
-    assert "release" not in doc()[0]["a1"]
+    docs, _, said = doc()
+    assert "release" not in docs["a1"] and any("a1: its morzer takes no release" in s for s in said)
     net.observed.rows["a1"] = {"morzer": "0.21.0"}
     docs, _, said = doc()
     assert docs["a1"]["release"] == {"version": "0.26.0"} and not any(s.startswith("a1:") for s in said)

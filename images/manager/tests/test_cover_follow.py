@@ -7,10 +7,12 @@ import re
 
 import pytest
 from test_api import started
+from test_rollout import row
+from test_through import channel
 from test_tickets import curl, ready, urls
 
 from dotdash_manager import Refused
-from dotdash_manager.app import apply, checks, draft
+from dotdash_manager.app import apply, checks, draft, through
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Published
 from dotdash_manager.core import alerts, cover, join, takeover
 from dotdash_manager.core.render import render
@@ -216,3 +218,31 @@ def test_checks_say_a_site_on_the_bundled_page_and_one_app_on_most_sites():
     assert [c.state for c in checks.covers(net)] == ["warning", "pass"]
     net.observed.facts = {}
     assert checks.covers(net) == [], "no site says what it serves: before 0.31"
+
+
+def test_its_release_goes_by_its_own_row_and_the_line_moves_every_app_in_the_last_wave():
+    """An app publishes a fleet row of its own, beside its host's under the
+    host's folder: its morzer there decides whether its document names a
+    release, and the verdict says so by the app's name. Update now on the
+    cover apps' line moves every app, in one wave after the rest; through the
+    manager, one product that needs you holds the line's release for all."""
+    two = ROSTER + '\n[[app]]\nname = "a1-registry"\nproduct = "registry"\nhost = "a1"\nfolder = "a1"\nid = "inst_R"\n' \
+        'key = "RWr"\n'
+    named = lambda: Copy(roster=loads('app_release = "0.5.0"\n' + two))
+    docs, _, said = apply.documents(named(), {}, Observed())
+    assert "release" not in docs["r1-vaultwarden"]
+    assert any(s.startswith("vaultwarden on r1: no fleet row of it read yet") for s in said)
+    said = apply.documents(named(), {}, Observed(rows={"r1-vaultwarden": row("0.4.0", morzer="0.20.0")}))[2]
+    assert any(s.startswith("vaultwarden on r1: its morzer takes no release") for s in said)
+
+    net = Aggregate(live=Copy(roster=loads(two)), draft=named())
+    for n, i in (("r1-vaultwarden", "inst_V"), ("a1-registry", "inst_R")):
+        net.observed.rows[n] = row("0.4.0", morzer="0.23.0")
+        net.observed.published[n] = Published(id=i, serial=1, at=0, expires_at=1, digest="d", document={})
+    p, send = apply.preview(net)
+    assert p.waves == [["r1-vaultwarden", "a1-registry"]]
+    assert send["a1-registry"] == {"release": {"version": "0.5.0"}}, "the first wave's"
+
+    kuma = {"vaultwarden": channel("0.5.0"), "uptime-kuma": channel("0.5.0", unattended=False)}
+    assert through.newest("app", kuma, ["vaultwarden"]).unattended
+    assert not through.newest("app", kuma, ["vaultwarden", "uptime-kuma"]).unattended
