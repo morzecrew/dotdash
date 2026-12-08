@@ -49,11 +49,12 @@ const STEP_ICON: Record<Step, LucideIcon> = {
     refused: CircleX,
     failed: TriangleAlert,
     waiting: Clock,
+    updating: LoaderCircle,
     superseded: CircleDashed,
     applied: Check,
 }
-/** A refusal first, then who is still to fetch, then who applied. */
-const ORDER: Step[] = ['refused', 'failed', 'waiting', 'superseded', 'applied']
+/** A refusal first, then who is still to fetch, then who installs its release, then who applied. */
+const ORDER: Step[] = ['refused', 'failed', 'waiting', 'updating', 'superseded', 'applied']
 
 /**
  * The latest deployment as each machine picks its document up, on top of Apply until every one has (and LINGER
@@ -178,7 +179,7 @@ export function Rollout() {
                     ))}
                 </div>
             )}
-            {waiting > 0 && (
+            {r.rows.some((row) => row.step === 'waiting') && (
                 <div className='k-rollout__foot'>
                     <span className='k-hint'>{t.pickupNow}</span>
                     <Code
@@ -197,6 +198,7 @@ function RolloutRow({row, polls}: {row: Row; polls: string}) {
         applied: s.applied,
         refused: s.refused(row.why),
         waiting: s.waiting(polls),
+        updating: s.updating(row.why ?? ''),
         superseded: s.superseded,
         failed: s.failed(row.why),
     }[row.step]
@@ -205,7 +207,7 @@ function RolloutRow({row, polls}: {row: Row; polls: string}) {
     return (
         <div className={cn('k-row', bad && 'k-step--bad', row.step === 'waiting' && 'k-step--wait')}>
             <span className='k-step__icon'>
-                <Icon className='k-icon' />
+                <Icon className={cn('k-icon', row.step === 'updating' && 'k-icon--spin')} />
             </span>
             <div className='k-row__main'>
                 <span className='k-row__title'>

@@ -2,8 +2,11 @@ import type {Machine} from '@/features/machines/api'
 
 import type {Deployment} from './api'
 
-/** A machine's part of a rollout: took its document, refused it, still to, a later one first, or never sent it. */
-export type Step = 'applied' | 'refused' | 'waiting' | 'superseded' | 'failed'
+/**
+ * A machine's part of a rollout: took its document, refused it, still to, a later one first, or never sent it; or took
+ * it and installs the release it names (its MachineView.updating), as its own page says.
+ */
+export type Step = 'applied' | 'updating' | 'refused' | 'waiting' | 'superseded' | 'failed'
 
 export type Row = {
     name: string
@@ -33,7 +36,7 @@ export const LINGER = 600
  */
 export function rollout(d: Deployment, machines: Machine[], now: number): Rollout {
     const by = new Map(machines.map((m) => [m.name, m]))
-    const rows = d.machines.map((s): Row => {
+    const settled = d.machines.map((s): Row => {
         const row: Row = {
             name: s.name,
             kind: s.kind,
@@ -60,8 +63,13 @@ export function rollout(d: Deployment, machines: Machine[], now: number): Rollou
         if (refused > row.serial) return {...row, step: 'superseded', at: sync.refused?.at ?? null}
         return row
     })
+    // Taken, but the release it names still installing: not done until its page says so.
+    const rows = settled.map((r): Row => {
+        const updating = r.step === 'applied' ? by.get(r.name)?.updating : null
+        return updating ? {...r, step: 'updating', why: updating} : r
+    })
     const sent = rows.filter((r) => r.step !== 'failed')
-    const done = sent.filter((r) => r.step !== 'waiting').length
+    const done = sent.filter((r) => r.step !== 'waiting' && r.step !== 'updating').length
     const last = Math.max(d.at, ...rows.map((r) => r.at ?? 0))
     return {
         rows,

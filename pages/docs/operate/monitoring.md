@@ -34,7 +34,7 @@ how long under Settings, **Advanced**, **Updating for at most** (10 to 60
 minutes).
 
 A machine sent a release also reads **Updating**, from Publish until its row
-runs that release, rather than **Document waiting**. Past **Updating for at
+runs that release with every service up, rather than **Document waiting**. Past **Updating for at
 most** and one fetch, what holds it shows instead.
 
 ## Activity

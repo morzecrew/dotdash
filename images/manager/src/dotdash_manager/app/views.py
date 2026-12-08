@@ -418,7 +418,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
         share, trend = shares.get((ROLE.get(m.kind, ""), m.name), (None, []))
         want = (last.document.get("release") or {}).get("version") if last else None
         polls = ((s := sync(row.get("sync")) if row else None) and s.interval) or POLLS
-        updating = want if (want and row and m.joined and not rollout.done(row, want, ceiling)
+        # Over once its row runs it with every service up: the settle a wave waits out isn't an update.
+        updating = want if (want and row and m.joined and not rollout.done(row, want, ceiling, settled=0)
                             and now - last.at <= ceiling + polls) else None
         row = row or {}
         op, backup = row.get("operation"), row.get("backup")
