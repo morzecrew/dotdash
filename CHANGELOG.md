@@ -9,11 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The manager's device table only reads: its rows carry no boxes until **Select**, beside the filters, shows them with the bar of bulk actions. **Done** or Esc leaves and clears the selection, as does a bulk action that leaves nothing ticked.
+
 - The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities, and Settings, **Updates** puts the cover apps' line before Acme's.
 
 ### Fixed
 
 - In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
+
+- Taking over an acme-dns set up by hand keeps its register token, so its first document changes nothing, and brings in the registrations its servers and relays hold, in either order. A machine added and not installed offers **Take over** beside **Install**, and a ticket reads done only once its output is in.
 
 ## [0.32.1] - 2026-12-07
 

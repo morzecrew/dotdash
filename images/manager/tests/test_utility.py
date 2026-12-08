@@ -2,6 +2,7 @@
 token, its document and install, the manager's own look at it, and the
 parents' registrations."""
 
+import base64
 import json
 from types import SimpleNamespace
 
@@ -10,7 +11,7 @@ import httpx
 import pytest
 
 from dotdash_manager import Refused
-from dotdash_manager.app import acme, apply, checks, draft
+from dotdash_manager.app import acme, apply, checks, tickets
 from dotdash_manager.app.aggregate import Aggregate, Copy, Kept, Observed, Probe
 from dotdash_manager.app.views import machines
 from dotdash_manager.core import alerts, join, takeover
@@ -58,14 +59,68 @@ def test_its_release_goes_in_its_document_as_any_machines():
     assert apply.documents(c, {"ns": FACTS}, o)[0]["ns"]["release"] == {"hold": True}
 
 
-def test_an_acme_dns_taken_over_joins_and_gets_a_token_of_the_managers():
+HELD = "h" * 40
+
+
+def taken(net: Aggregate, token: str | None) -> list[str]:
+    """acme-dns ns taken over by its ticket, holding token (None: a release
+    before 0.4.0, which renders none): what its result says."""
+    line = "" if token is None else f"secret register_token {base64.b64encode(token.encode()).decode()}\n"
+    out = f"dotdash-read utility\n{line}dotdash-read-end\ndotdash-joined ns inst_NS RWn\n"
+    return tickets.settle(net, tickets.Ticket("ns", "takeover", "utility", None, {}, 0), out, 100)
+
+
+def test_an_acme_dns_taken_over_keeps_its_register_token_so_its_first_document_changes_nothing():
     net = Aggregate()
     net.live = net.draft = Copy(roster=loads(ROSTER.split("[[utility]]")[0]))
     script = takeover.command("utility")
     assert "/run/dotdash-acme-dns/secrets/$n" in script and "register_token" in script
-    got = takeover.read("dotdash-read utility\ndotdash-read-end\n", "utility")
-    assert draft.take_over(net, "ns", "utility", got, ("inst_NS", "RWn"), None, None, None) == []
-    assert net.draft.roster.find("ns").joined and len(net.draft.passwords["ns"]) == 43
+    said = taken(net, HELD + "\n")
+    assert said[0] == "ns: taken over as inst_NS, a utility kept as it is" and len(said) == 2
+    assert net.draft.roster.find("ns").joined and net.draft.passwords["ns"] == HELD
+    net.observed.facts = {"ns": Kept(id="inst_NS", at=100, facts=FACTS)}
+    ns = next(m for m in apply.preview(net)[0].machines if m.name == "ns")
+    assert (ns.state, ns.against, ns.changes) == ("first", "reported", [])
+    # Taken over again, it is read again, and keeps its place.
+    assert taken(net, HELD) == said and net.draft.passwords["ns"] == HELD
+
+    # Unset, the manager's own goes in its first document; one too short too, said.
+    short = "- its register_token is shorter than 32 characters or more than one word: its first document brings the "
+    for token, more in ("", []), ("short", [short + "manager's own"]):
+        net.live = net.draft = Copy(roster=loads(ROSTER.split("[[utility]]")[0]))
+        assert taken(net, token)[1:-1] == more and len(net.draft.passwords["ns"]) == 43
+    # A release before 0.4.0 joins, and is told to update.
+    net.live = net.draft = Copy(roster=loads(ROSTER.split("[[utility]]")[0]))
+    assert "before 0.4.0, which publishes no facts" in taken(net, None)[1]
+
+
+def test_acme_dns_taken_over_brings_in_what_its_servers_held_as_acme_dns_whichever_came_first():
+    from dotdash_manager.app.aggregate import Published, Reported
+
+    a1 = ROSTER.split("[[utility]]")[0].replace('name = "a1"', 'name = "a1"\nid = "inst_A1"\nkey = "RWa"')
+    held = Reported(id="inst_A1", at=1, document={"secrets": {"acme_dns": json.dumps(REG)}})
+    # The servers first, their facts in: acme-dns's takeover brings their acme_dns in.
+    net = Aggregate()
+    net.live = net.draft = Copy(roster=loads(a1))
+    net.observed = Observed(facts={"a1": Kept(id="inst_A1", at=1, facts={"domain": "x7.s.example.net"})},
+                            reported={"a1": held})
+    assert "- a1: its acme_dns is s.example.net's registration from now on" in taken(net, HELD)[1]
+    assert net.settings.registrations["s.example.net"].fulldomain == FULL
+    assert tickets.gather(net) == [], "one held stays"
+
+    # acme-dns first: a server taken over before its facts are in brings it once they are, at a round.
+    net = Aggregate()
+    net.live = net.draft = Copy(roster=loads(a1 + '\n[[utility]]\nname = "ns"\nid = "inst_NS"\nkey = "RWn"\n'))
+    net.observed = Observed(reported={"a1": held})
+    waits = "a1: its acme_dns comes in as its parent's registration once its facts, which name its parent, are in"
+    assert tickets.gather(net) == [waits] and not net.settings.registrations
+    net.observed.facts = {"a1": Kept(id="inst_A1", at=1, facts={"domain": "x7.s.example.net"})}
+    tickets.gather(net)
+    assert net.settings.registrations["s.example.net"].fulldomain == FULL
+    # Once a document went to it, what it held then is no longer what it holds: nothing more from it.
+    net.settings = net.settings.model_copy(update={"registrations": {}})
+    net.observed.published = {"a1": Published(id="inst_A1", serial=1, at=2, expires_at=3, digest="d", document={})}
+    assert tickets.gather(net) == [] and not net.settings.registrations
 
 
 def test_a_fresh_acme_dns_is_installed_with_its_zone_address_and_nameserver():
@@ -202,7 +257,7 @@ def test_a_machine_taken_over_again_brings_its_parents_registration_where_the_ma
     net = Aggregate()
     net.live = net.draft = Copy(roster=loads(ROSTER))
     # Before its facts are in, it says so; before a release that names its cert_issuer, its domain gives its parent.
-    assert "waits for its facts" in tickets.adopt(net, "a1", "server", json.dumps(REG))[0]
+    assert "once its facts, which name its parent, are in" in tickets.adopt(net, "a1", "server", json.dumps(REG))[0]
     net.observed = Observed(facts={"a1": Kept(id="i", at=1, facts={"domain": "x7.s.example.net"})})
     said = tickets.adopt(net, "a1", "server", json.dumps(REG))
     assert net.settings.registrations["s.example.net"].fulldomain == FULL and "s.example.net's registration" in said[0]

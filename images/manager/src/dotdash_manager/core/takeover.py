@@ -21,7 +21,10 @@ and canary() fill the draft's roster from it:
   none, so a document of 0.28 and later sets what it has. Its own keys,
   name and nonce stay where they are, so its relay/1 line does;
 - a canary: its id, which the servers let it in by, in its one target's
-  group (it watches what its ticket names).
+  group (it watches what its ticket names);
+- acme-dns: its register_token, the manager's from then on. Its zone,
+  nameserver, address and api_tls, which its bundle doesn't let a document
+  manage, come with its facts.
 
 Relays first, then servers: a server's relays come from its relays' facts,
 and its relay_flags pin relays already in the draft.
@@ -407,3 +410,21 @@ def canary(r: dict, ids: dict, name: str, got: dict, watches: str | list[str] | 
                         f"canary-{name} from Publish on")
     ids[f"canary-{name}"] = i
     return {"name": name, "watches": watches}, said
+
+
+def utility(passwords: dict, name: str, got: dict) -> tuple[dict, list[str]]:
+    """acme-dns's [[utility]], and what to say: the register_token it holds
+    into passwords, the manager's from then on, so its first document changes
+    nothing and whatever registers with it goes on; one unset, or shorter
+    than the 32 characters its bundle asks of one set by hand, gives way to
+    the manager's own (keys.fill). A release before dotdash-utils 0.4.0
+    renders no register_token, and publishes no facts."""
+    if "register_token" not in got["secrets"]:
+        return {"name": name}, [("it runs a dotdash-utils release before 0.4.0, which publishes no facts and takes no "
+                                 "token: update it, and the manager follows it from then on")]
+    held = got["secrets"]["register_token"].strip()
+    if re.fullmatch(r"\S{32,}", held):
+        passwords[name] = held
+        return {"name": name}, []
+    return {"name": name}, [("its register_token is shorter than 32 characters or more than one word: its first "
+                             "document brings the manager's own")] if held else []
