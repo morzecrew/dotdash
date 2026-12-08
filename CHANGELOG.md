@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities, and Settings, **Updates** puts the cover apps' line before Acme's.
+
 ### Fixed
 
-- In Topology, canaries stand in a first column of their own and CDNs in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
+- In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
 
 ## [0.32.1] - 2026-12-07
 
