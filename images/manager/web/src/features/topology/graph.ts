@@ -122,9 +122,9 @@ function blockOf(machines: Machines | undefined, canary: string, target: string)
 }
 
 /**
- * The network left to right: canaries when asked, a column of their own, then relays (a relay through another before
- * it, a CDN when asked before the machine it fronts), the server groups each carries devices to, the servers of each
- * group, their upstream lines when asked. Laid out by dagre in ranks, so a chain reads in order. Some groups narrow it
+ * The network left to right: canaries when asked, then CDNs when asked, each a column of their own, then relays (a
+ * relay through another before it), the server groups each carries devices to, the servers of each group, their
+ * upstream lines when asked. The machines laid out by dagre in ranks, so a chain reads in order. Some groups narrow it
  * to their chains.
  */
 export function buildGraph(
@@ -276,59 +276,58 @@ export function buildGraph(
         ),
     ].filter((e) => ids.has(e.source) && ids.has(e.target))
 
-    const layout = (ns: GraphNode[], constraints?: {left: string; right: string}[]) => {
+    // rank: each node's rank as dagre counts them, two to a column; dagre picks them itself without.
+    const layout = (
+        ns: GraphNode[],
+        rank?: (n: GraphNode) => number,
+        constraints?: {left: string; right: string}[],
+    ) => {
         const g = new dagre.graphlib.Graph()
-        g.setGraph({rankdir: 'LR', nodesep: NODESEP, ranksep, marginx: 0, marginy: 0})
+        g.setGraph({rankdir: 'LR', nodesep: NODESEP, ranksep, marginx: 0, marginy: 0, ...(rank && {ranker: 'none'})})
         g.setDefaultEdgeLabel(() => ({}))
         // A label each: dagre writes its x and y into the one it is given.
-        for (const n of ns) g.setNode(n.id, {width: width(n), height: n.kind === 'cdn' ? CDN_HEIGHT : HEIGHT})
+        for (const n of ns)
+            g.setNode(n.id, {
+                width: width(n),
+                height: n.kind === 'cdn' ? CDN_HEIGHT : HEIGHT,
+                ...(rank && {rank: rank(n)}),
+            })
         for (const e of edges) if (g.hasNode(e.source) && g.hasNode(e.target)) g.setEdge(e.source, e.target)
         dagre.layout(g, {constraints})
         return g
     }
-    // CDNs make room beside their machines, never reshuffle them: each column's machines keep the order the graph
-    // without CDNs gives them, one after the next. Canaries stay out of it: they get the first column below.
-    const laid = nodes.filter((n) => n.kind !== 'canary')
-    const plain = laid.filter((n) => n.kind !== 'cdn')
-    const base = plain.length < laid.length ? layout(plain) : null
-    const placed = base && plain.map((n) => ({id: n.id, ...base.node(n.id)})).sort((a, b) => a.x - b.x || a.y - b.y)
-    const g = layout(
-        laid,
-        placed?.slice(1).flatMap((n, i) => (placed[i]?.x === n.x ? [{left: placed[i].id, right: n.id}] : [])),
-    )
-    const size = {width: g.graph().width ?? 0, height: g.graph().height ?? 0}
-    // The canaries' column, first and theirs alone, a rank before the rest (a CDN in front of a first relay next), so
-    // every line of theirs runs left to right: stacked in the order of the mean height of what each watches, centred
-    // on theirs. The machines stay where they were.
+    // The machines first, alone. Every CDN, a relay's or a server's (devices reach both directly), then goes in a
+    // column before them all, and the machines a rank on, keeping their ranks and each column's order: dagre keeps a
+    // lane free for a line that crosses columns.
+    const plain = nodes.filter((n) => n.kind !== 'canary' && n.kind !== 'cdn')
+    const base = layout(plain)
+    const placed = plain.map((n) => ({id: n.id, ...base.node(n.id)})).sort((a, b) => a.x - b.x || a.y - b.y)
+    const g = nodes.some((n) => n.kind === 'cdn')
+        ? layout(
+              nodes.filter((n) => n.kind !== 'canary'),
+              (n) => (n.kind === 'cdn' ? 0 : (base.node(n.id).rank ?? 0) + 2),
+              placed.slice(1).flatMap((n, i) => (placed[i]?.x === n.x ? [{left: placed[i].id, right: n.id}] : [])),
+          )
+        : base
+
+    // The canaries' column, first and theirs alone, a rank before the rest, so every line of theirs runs left to
+    // right: each as near as the others leave it to the mean height of what it watches. The rest stays where it was.
     const column = nodes
         .filter((n) => n.kind === 'canary')
-        .map((n) => {
-            const ys = edges.filter((e) => e.source === n.id).map((e) => g.node(e.target).y)
-            return {id: n.id, width: width(n), y: ys.reduce((a, b) => a + b, 0) / ys.length}
-        })
-        .sort((a, b) => a.y - b.y)
-    const canaries = new Map<string, {x: number; y: number; width: number; height: number}>()
-    let dx = 0
-    let dy = 0
-    if (column.length) {
-        const wide = Math.max(...column.map((c) => c.width))
-        const tall = column.length * (HEIGHT + NODESEP) - NODESEP
-        const top = column.reduce((sum, c) => sum + c.y, 0) / column.length - tall / 2
-        dx = wide + ranksep
-        dy = Math.max(0, -top)
-        column.forEach((c, i) =>
-            canaries.set(c.id, {
-                x: (wide - c.width) / 2,
-                y: top + dy + i * (HEIGHT + NODESEP),
-                width: c.width,
-                height: HEIGHT,
-            }),
-        )
-        size.width += dx
-        size.height = Math.max(size.height, top + tall) + dy
-    }
-    // A canary reading a CDN: its line to the CDN, blocked where a reading of one of its hosts failed. Left out of the
-    // layout, which keeps each CDN beside its machine.
+        .map((n) => ({
+            id: n.id,
+            width: width(n),
+            height: HEIGHT,
+            y: mean(edges.filter((e) => e.source === n.id).map((e) => g.node(e.target).y)),
+        }))
+    const wide = Math.max(0, ...column.map((c) => c.width))
+    const left = column.length ? wide + ranksep : 0
+    const tops = stack(column)
+    const boxes = new Map(column.map((c, i) => [c.id, {...c, x: (wide - c.width) / 2, y: tops[i] ?? 0}]))
+    const {width: across = 0, height: down = 0} = g.graph()
+    const top = Math.min(0, ...tops)
+    const bottom = Math.max(down, ...tops.map((t) => t + HEIGHT))
+    // A canary reading a CDN: its line to the CDN, blocked where a reading of one of its hosts failed.
     const reads = nodes.flatMap((n): GraphEdge[] => {
         if (n.kind !== 'cdn' || !n.view) return []
         const by = new Map<string, NonNullable<Cdn['seen']>>()
@@ -349,16 +348,35 @@ export function buildGraph(
 
     return {
         nodes: nodes.map((n) => {
-            const canary = canaries.get(n.id)
-            if (canary) return {...n, ...canary}
+            const box = boxes.get(n.id)
+            if (box) return {...n, ...box, y: box.y - top}
             const {x, y, width, height} = g.node(n.id)
             // dagre places centres; xyflow wants the top left corner.
-            return {...n, x: x - width / 2 + dx, y: y - height / 2 + dy, width, height}
+            return {...n, x: x - width / 2 + left, y: y - height / 2 - top, width, height}
         }),
         edges: [...edges, ...reads],
-        width: size.width,
-        height: size.height,
+        width: across + left,
+        height: bottom - top,
     }
+}
+
+const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length
+
+/**
+ * A column's tops: each pill at the centre it wants, in that order, pushed down clear of the one above, then the whole
+ * moved back by the mean push so it sits centred on what they want.
+ */
+function stack(column: {y: number; height: number}[]): number[] {
+    const order = column.map((c, i) => ({...c, i})).sort((a, b) => a.y - b.y)
+    const tops: number[] = []
+    let floor = -Infinity
+    for (const c of order) {
+        floor = Math.max(c.y - c.height / 2, floor)
+        tops[c.i] = floor
+        floor += c.height + NODESEP
+    }
+    const back = mean(order.map((c) => (tops[c.i] ?? 0) - (c.y - c.height / 2)))
+    return tops.map((t) => t - back)
 }
 
 /** The exit nodes: one per address the kept servers' facts name, with every server that leaves there. */

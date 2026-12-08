@@ -306,11 +306,15 @@ describe('CDNs', () => {
         ])
     })
 
-    it('stacks a machine’s CDNs in one column without overlap, and leaves the machines in their order', () => {
-        const stack = ['cdn:cdn_a', 'cdn:cdn_g', 'cdn:cdn_b'].map(at).sort((a, b) => a.y - b.y)
+    it('stacks every CDN, a server’s too, in one column before the machines, and leaves them in their order', () => {
+        const stack = shown.nodes.filter((n) => n.kind === 'cdn').sort((a, b) => a.y - b.y)
+        expect(stack.map((n) => n.id)).toContain('cdn:cdn_s')
         expect(new Set(stack.map((n) => n.x + n.width / 2)).size).toBe(1)
         for (let i = 1; i < stack.length; i++)
             expect(stack[i]?.y).toBeGreaterThanOrEqual((stack[i - 1]?.y ?? 0) + CDN_HEIGHT)
+        const edge = Math.max(...stack.map((n) => n.x + n.width))
+        expect(shown.nodes.filter((n) => n.kind !== 'cdn').every((n) => n.x > edge)).toBe(true)
+        expect(ranksOf(shown.nodes)).toBe(ranksOf(plain.nodes) + 1)
         const order = (g: typeof shown) =>
             g.nodes
                 .filter((n) => n.kind !== 'cdn')
@@ -339,16 +343,22 @@ describe('CDNs', () => {
         expect(buildGraph(fronted, {cdns: true}, {cdns: read}).edges.some((e) => e.state === 'watch')).toBe(false)
     })
 
-    it('stands after the canaries’ column, before its first relay, so a canary’s line to it runs left to right', () => {
-        const first = {...fronted, relays: fronted.relays.map((r) => ({...r, via: [], via_link: ''}))}
-        const g = buildGraph(first, {cdns: true, canaries: true}, {cdns})
-        const mid = (id: string) => {
-            const n = g.nodes.find((n) => n.id === id)
-            return n ? n.x + n.width / 2 : NaN
-        }
-        expect(mid('canary:c1')).toBeLessThan(mid('cdn:cdn_a'))
-        expect(mid('cdn:cdn_a')).toBeLessThan(mid('relay:r2'))
-        expect(ranksOf(g.nodes)).toBe(ranksOf(buildGraph(first, {cdns: true}, {cdns}).nodes) + 1)
+    it('stand after the canaries’ column, so a canary’s line to one runs left to right', () => {
+        const g = buildGraph(fronted, {cdns: true, canaries: true}, {cdns})
+        const c1 = g.nodes.find((n) => n.id === 'canary:c1')
+        expect(g.nodes.filter((n) => n.kind === 'cdn').every((n) => c1 && c1.x + c1.width < n.x)).toBe(true)
+        expect(ranksOf(g.nodes)).toBe(ranksOf(shown.nodes) + 1)
+    })
+
+    it('make a column for a server’s alone, and none where there are none', () => {
+        const lone = {...topology, servers: fronted.servers}
+        const g = buildGraph(lone, {cdns: true}, {cdns})
+        const s = g.nodes.find((n) => n.id === 'cdn:cdn_s')
+        expect(g.nodes.filter((n) => n.kind === 'relay').every((n) => s && s.x + s.width < n.x)).toBe(true)
+        expect(ranksOf(g.nodes)).toBe(ranksOf(buildGraph(lone).nodes) + 1)
+        expect(buildGraph(topology, {cdns: true, canaries: true}, {cdns})).toEqual(
+            buildGraph(topology, {canaries: true}),
+        )
     })
 
     it('follows a CDN on to its relay’s groups, and a relay back to its CDNs', () => {
