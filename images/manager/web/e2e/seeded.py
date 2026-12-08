@@ -31,6 +31,7 @@ their certificates from it: a1's parent, example.net, has its registration,
 whose CNAME points at it; r1's, edge.example.org, none yet, which Register
 makes without asking acme-dns. r3, a relay not installed yet, whose install
 looks its domain up: a name under example.net resolves, any other doesn't.
+Tickets can be made: ns taken over again, r3 taken over or installed.
 
 With cover, what each site serves: a1 uptime-kuma (by hand), r1 vaultwarden (followed, on 0.4.0), r2 the
 bundled page.
@@ -126,7 +127,8 @@ if cover:
     read["a1"] |= {"cover": "http://uptime-kuma:3001"}
     read["r1"] |= {"cover": "http://vaultwarden:8080"}
     read["r2"] |= {"cover": "pages", "site": "r2.example.org"}
-    # The halves an install script carries: a ticket for one.
+if cover or utility:
+    # The halves a ticket's script carries: a ticket for one.
     seed.authority = seed.authority.model_copy(update={"public": "RWpub", "recipient": "age1pub"})
 if latency:
     seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8, "ipapi_key": "e2e" * 8})

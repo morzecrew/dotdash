@@ -72,6 +72,7 @@ A machine's tickets are under **Actions**, **On the machine**:
 | Item | What it does |
 |---|---|
 | **Install** | Installs a new machine. Asks for its domain, and a server's upstreams. |
+| **Take over** | In place of **Install**, for one set up by hand already: reads it and joins it. |
 | **Take over again** | Reads the machine anew and joins it again. |
 | **Sync now** | Fetches and applies its newest document. |
 | **Release from the manager** | Turns its sync off ([Leaving the manager](../operate/machines.md#leaving-the-manager)). |
@@ -109,6 +110,9 @@ first document.
   its group.
 - **A canary** needs what it watches named in its ticket. Its first `targets`
   id is kept. A device line with that id becomes `canary-<name>`.
+- **acme-dns** (kind **Acme**) keeps its `register_token`. What the servers
+  and relays taken over hold as `acme_dns` becomes their parents'
+  registrations ([Certificates](../guides/certificates.md#following-it-from-the-manager)).
 - **Client machines** stay run by hand.
 
 Then open **Apply** and aim for an empty diff. Publish waits for the facts of
