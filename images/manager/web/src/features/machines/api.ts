@@ -6,7 +6,7 @@ import {en} from '@/shared/i18n/en'
 export type Machine = Schemas['MachineView']
 export type Reading = Schemas['Reading']
 
-/** A machine's kind as a tag says it: a utility's is the bundle it runs, Acme DNS. */
+/** A machine's kind as a tag says it: a utility's is the bundle it runs, Acme. */
 export const kindLabel = (m: Pick<Machine, 'kind' | 'product'>) =>
     m.product ? (en.forms.products[m.product] ?? m.product) : (en.forms.kinds[m.kind] ?? m.kind)
 
