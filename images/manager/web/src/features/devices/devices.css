@@ -159,6 +159,15 @@
     .k-chip .k-seg__count {
         margin-left: -2px;
     }
+    /* Select: at the toolbar's end, raised while rows take ticks */
+    .k-select-toggle {
+        margin-left: auto;
+    }
+    .k-select-toggle[aria-pressed='true'] {
+        background: var(--k-raised, var(--mz-elevated));
+        box-shadow: 0 0 0 1px var(--mz-border-strong);
+        color: var(--mz-text);
+    }
     .k-chip[aria-pressed='true'] {
         border-color: var(--k-primary-line);
         background: var(--k-primary-wash);
@@ -198,7 +207,7 @@
         margin: 0 6px;
         background: var(--mz-border);
     }
-    .k-bulkbar .k-btn--danger-text {
+    .k-bulkbar .k-btn--danger-text:not([disabled]) {
         color: var(--mz-danger-text);
     }
 
