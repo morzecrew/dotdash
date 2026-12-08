@@ -93,8 +93,9 @@ A machine's tickets are under **Actions**, **On the machine**:
 ## Take over a running network
 
 Take each machine over by its ticket (**Take over**, on Machines): relays
-first, then servers, then canaries. Nothing changes on a machine until its
-first document.
+first, then servers, then canaries. **Take over instead**, in **Add machine**,
+opens it with the name and kind typed there. Nothing changes on a machine until
+its first document.
 
 - **A relay** keeps its `name`, keys and nonce, so its line stays the same.
   The manager reads its groups, `server_link`, `ipv6`, `tunnel_group`, `via`,
