@@ -25,9 +25,9 @@ Roster = dict[str, Any]
 
 
 def change(net: Aggregate, edit: Callable[[Roster], None], ids: dict[str, str] | None = None,
-           group_keys: dict[str, dict[str, str]] | None = None) -> bool:
-    """Applies edit to the draft's roster, as a dict, and the draft's ids and
-    keys where given; returns whether the draft changed. What a CDN's hosts
+           group_keys: dict[str, dict[str, str]] | None = None, passwords: dict[str, str] | None = None) -> bool:
+    """Applies edit to the draft's roster, as a dict, and the draft's ids,
+    keys and passwords where given; returns whether the draft changed. What a CDN's hosts
     held goes to it (cdns.normalize): a host named as a CDN keeps its extra,
     its pools and its pause."""
     c = net.draft
@@ -36,7 +36,8 @@ def change(net: Aggregate, edit: Callable[[Roster], None], ids: dict[str, str] |
     cdns.normalize(roster)
     try:
         draft = Copy(roster=Network.model_validate(roster), keys=c.keys if group_keys is None else group_keys,
-                     ids=c.ids if ids is None else ids, passwords=c.passwords, rotation=c.rotation)
+                     ids=c.ids if ids is None else ids, passwords=c.passwords if passwords is None else passwords,
+                     rotation=c.rotation)
     except ValidationError as e:
         raise exc.validation("; ".join(_say(err) for err in e.errors()), code="manager.invalid") from None
     if draft == c:
@@ -410,11 +411,11 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
               watches: str | list[str] | None, credentials: str | None, app: tuple[str, str] | None = None) -> list[str]:
     """A machine set up by hand into the draft, as its takeover read it
     (core.takeover), joined: a server's group, keys and devices, a relay's
-    fields, a canary's id; a cover app (app: its host and product), in its
-    host's folder. One in the draft already keeps its place, its provider
+    fields, a canary's id, acme-dns's register_token; a cover app (app: its
+    host and product), in its host's folder. One in the draft already keeps its place, its provider
     and credential, and a relay its pins; taken over again, it is read
     again. Returns what to say."""
-    keys_, ids, said = copy.deepcopy(net.draft.keys), dict(net.draft.ids), []
+    keys_, ids, passwords, said = copy.deepcopy(net.draft.keys), dict(net.draft.ids), dict(net.draft.passwords), []
     live = {g.name: net.live.keys[g.name] for g in net.live.roster.group}
 
     def edit(r: Roster) -> None:
@@ -432,8 +433,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             _, host = _found(r, app[0])
             entry, more = {"name": name, "host": app[0], "product": app[1], "folder": host["folder"] or app[0]}, []
         else:
-            # Its token is the manager's own, which its first document brings.
-            entry, more = {"name": name}, []
+            entry, more = takeover.utility(passwords, name, got)
         kept = {k: v for k, v in (was[1] if was else {}).items()
                 if k in ("provider", "address_since", "credentials", "spare", "standby", "off", "split", "sync_tunnel",
                          "release", "folder", "link_name", "cdn_only")}
@@ -444,7 +444,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
             r[kind].append(new)
         said.extend(more)
 
-    change(net, edit, ids=ids, group_keys=keys_)
+    change(net, edit, ids=ids, group_keys=keys_, passwords=passwords)
     return said
 
 

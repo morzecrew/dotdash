@@ -72,6 +72,7 @@ A machine's tickets are under **Actions**, **On the machine**:
 | Item | What it does |
 |---|---|
 | **Install** | Installs a new machine. Asks for its domain, and a server's upstreams. |
+| **Take over** | In place of **Install**, for one set up by hand already: reads it and joins it. |
 | **Take over again** | Reads the machine anew and joins it again. |
 | **Sync now** | Fetches and applies its newest document. |
 | **Release from the manager** | Turns its sync off ([Leaving the manager](../operate/machines.md#leaving-the-manager)). |
@@ -92,8 +93,9 @@ A machine's tickets are under **Actions**, **On the machine**:
 ## Take over a running network
 
 Take each machine over by its ticket (**Take over**, on Machines): relays
-first, then servers, then canaries. Nothing changes on a machine until its
-first document.
+first, then servers, then canaries. **Take over instead**, in **Add machine**,
+opens it with the name and kind typed there. Nothing changes on a machine until
+its first document.
 
 - **A relay** keeps its `name`, keys and nonce, so its line stays the same.
   The manager reads its groups, `server_link`, `ipv6`, `tunnel_group`, `via`,
@@ -109,6 +111,9 @@ first document.
   its group.
 - **A canary** needs what it watches named in its ticket. Its first `targets`
   id is kept. A device line with that id becomes `canary-<name>`.
+- **acme-dns** (kind **Acme**) keeps its `register_token`. What the servers
+  and relays taken over hold as `acme_dns` becomes their parents'
+  registrations ([Certificates](../guides/certificates.md#following-it-from-the-manager)).
 - **Client machines** stay run by hand.
 
 Then open **Apply** and aim for an empty diff. Publish waits for the facts of

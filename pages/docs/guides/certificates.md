@@ -87,12 +87,19 @@ certificates keep about 30 days of slack, so fix it then, not when they
 expire.
 
 To follow one installed already, **Take over** on Machines, with the kind
-**Acme**. For a new one, **Add machine** with that kind, then
-**Install** with its zone, address and nameserver. Machines lists it under
-**Utilities**.
+**Acme**, or **Take over instead** in **Add machine**, which carries over the
+name and kind typed there. One added with **Add machine** already has **Take
+over** under **Actions** on its page, in place of **Install**. For a new one,
+**Add machine** with that kind, then **Install** with its zone, address and
+nameserver. Machines lists it under **Utilities**.
 
-Its first document brings `register_token`, which the manager registers
-parents with. A network has one acme-dns.
+A takeover keeps the `register_token` acme-dns holds, so its first document
+changes nothing, and the manager registers parents with it. With none, or one
+shorter than 32 characters, the first document brings the manager's own. Its
+zone, nameserver and address come with its facts, which acme-dns publishes
+from dotdash-utils 0.4.0 on. An older release joins too, and the manager
+follows it once it is updated. Taking it over again is safe. A network has
+one acme-dns.
 
 ### Parents from the manager
 
@@ -114,11 +121,12 @@ get the registration in their next document once its CNAME points at it.
 Until then a machine keeps the `acme_dns` it has. The manager holds no DNS
 host's credential, so the records stay yours to add.
 
-**Take over again** on a machine set up by hand brings its `acme_dns` in as
-its parent's registration, when the manager has none for that parent. It
-needs the machine's facts in, which name its domain, but not a dotdash release
-that publishes `cert_issuer`: take machines over again before or after
-updating them.
+A server or relay taken over brings its `acme_dns` in as its parent's
+registration, when the manager has none for that parent. Take it and acme-dns
+over in either order. It needs the machine's facts in, which name its domain,
+but not a dotdash release that publishes `cert_issuer`. A machine sent a
+document since its takeover brings its `acme_dns` with **Take over again**,
+before or after updating it.
 
 Install shows what a machine's domain resolves to once you leave the field. If
 the manager holds a registration for the domain's parent, it also shows

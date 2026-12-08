@@ -4,8 +4,7 @@ import {CircleArrowUp, CircleCheck, Info, Server} from 'lucide-react'
 import {useId, useState, type ReactNode} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
-import {COVER_APPS} from '@/features/machines/AddCover'
-import {machinesQuery, type Machine} from '@/features/machines/api'
+import {channelOf, kindLabel, machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {HOURS, KIND_ICON, KINDS, outRelease, ownRelease, type Kind} from '@/features/overview/overview'
 import {VersionBar} from '@/features/overview/VersionBar'
 import {SaveBar, SettingsSection} from '@/features/settings/Section'
@@ -363,9 +362,12 @@ function OwnNumber({
 type Line = Kind | 'utility' | 'app'
 const releaseKey = (kind: Line) => `${kind}_release` as const
 
-/** Whether version, on kind's channel (a cover app's, any product's), needs you: an update ticket installs it. */
-const needsYou = (network: NetworkView, kind: Line, version: string) =>
-    (kind === 'app' ? COVER_APPS : [kind]).some((k) => {
+/**
+ * Whether version, on kind's channel (the cover apps', any of the products they run: app.through), needs you: an
+ * update ticket installs it.
+ */
+const needsYou = (network: NetworkView, kind: Line, version: string, products: string[]) =>
+    (kind === 'app' ? products : [kind]).some((k) => {
         const newest = network.channels?.[k]?.newest
         return newest?.version === version && !newest.unattended
     })
@@ -379,6 +381,8 @@ export function UpdatesSettings() {
     const kinds = KINDS.filter((k) => machines.some((m) => m.kind === k))
     // acme-dns's and the cover apps' lines, once the manager follows one.
     const lines: Line[] = [...KINDS, ...(['app', 'utility'] as const).filter((k) => machines.some((m) => m.kind === k))]
+    const apps = machines.filter((m) => m.kind === 'app')
+    const products = [...new Set(apps.map(channelOf))]
     const [updating, setUpdating] = useState(false)
     return (
         <SettingsSection
@@ -406,7 +410,8 @@ export function UpdatesSettings() {
                     title={t.whatRuns}
                     meta={t.machinesN(machines.filter((m) => kinds.includes(m.kind as Kind)).length)}
                 >
-                    {kinds.map((kind) => {
+                    {/* The cover apps last, on dotdash-utils' releases: a bar of their own. */}
+                    {[...kinds, ...(apps.length ? (['app'] as const) : [])].map((kind) => {
                         const mine = machines.filter((m) => m.kind === kind)
                         return (
                             <div
@@ -421,6 +426,7 @@ export function UpdatesSettings() {
                                     machines={mine}
                                     network={network}
                                     names
+                                    kinds={[kind]}
                                 />
                             </div>
                         )
@@ -465,7 +471,7 @@ export function UpdatesSettings() {
                                 t.pinned(pinned)
                             ) : f.hold_updates ? (
                                 t.heldWould(HOURS[kind])
-                            ) : through && named && needsYou(network, kind, named) ? (
+                            ) : through && named && needsYou(network, kind, named, products) ? (
                                 <span className='k-status--warn'>{t.throughNeedsYou(named)}</span>
                             ) : through ? (
                                 f.auto_apply ? (
@@ -536,7 +542,7 @@ export function UpdatesSettings() {
                                     to='/machines/$name'
                                     params={{name: m.name}}
                                     icon={KIND_ICON[m.kind] ?? Server}
-                                    title={m.name}
+                                    title={shownName(m)}
                                     meta={
                                         release === 'hold' ? t.ownHold(m.release ?? t.notRead) : t.ownVersion(release)
                                     }
@@ -607,10 +613,11 @@ export function ReleaseOut({
                 </Button>
             </div>
             <RowList>
-                {KINDS.map((kind) => {
+                {/* Then each cover app the manager follows, on its own channel of dotdash-utils' releases. */}
+                {[...KINDS, ...new Set(machines.filter((m) => m.kind === 'app').map(channelOf))].map((kind) => {
                     const c = network.channels?.[kind]
                     const r = c?.newest
-                    const Icon = KIND_ICON[kind] ?? Server
+                    const Icon = KIND_ICON[kind] ?? KIND_ICON.app ?? Server
                     return (
                         <div
                             key={kind}
@@ -620,7 +627,9 @@ export function ReleaseOut({
                                 <Icon className='k-icon' />
                             </span>
                             <span className='k-row__main'>
-                                <span className='k-row__title'>{t.kindRelease[kind]}</span>
+                                <span className='k-row__title'>
+                                    {t.kindRelease[kind as Kind] ?? kindLabel({kind: 'app', product: kind})}
+                                </span>
                                 <span className='k-row__meta'>
                                     {r
                                         ? [

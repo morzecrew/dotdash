@@ -1,4 +1,4 @@
-import type {Machine} from '@/features/machines/api'
+import {shownName, type Machine} from '@/features/machines/api'
 import type {NetworkView} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 
@@ -8,12 +8,22 @@ const t = en.overview
 
 /**
  * What runs where, as one bar: a segment per release, hatched where its machines are held, and a legend under it with
- * each release's count, or with names its machines.
+ * each release's count, or with names its machines; of kinds, dotdash's unless given (the cover apps').
  */
-export function VersionBar({machines, network, names}: {machines: Machine[]; network: NetworkView; names?: boolean}) {
-    const groups = byRelease(machines)
+export function VersionBar({
+    machines,
+    network,
+    names,
+    kinds,
+}: {
+    machines: Machine[]
+    network: NetworkView
+    names?: boolean
+    kinds?: readonly string[]
+}) {
+    const groups = byRelease(machines, kinds)
     if (!groups.length) return null
-    const shade = shades(machines, network)
+    const shade = shades(machines, network, kinds)
     const parts = groups.map(([version, ms]) => ({
         version,
         ms,
@@ -58,7 +68,7 @@ export function VersionBar({machines, network, names}: {machines: Machine[]; net
                             <span key={p.version}>
                                 <span className={swatch(p)} />
                                 <b>{p.version}</b>
-                                {p.ms.map((m) => m.name).join(', ')}
+                                {p.ms.map(shownName).join(', ')}
                                 {all && `, ${t.heldWord}`}
                             </span>
                         )

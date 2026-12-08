@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A newer dotdash-utils release for the cover apps you follow shows on the Overview and under Settings, **Updates**, and **Update now** sends it through their documents. An app whose document can't take it, such as uptime-kuma or one on an older morzer, says so and offers its update ticket.
+
 ### Changed
 
 - The manager's device table only reads: its rows carry no boxes until **Select**, beside the filters, shows them with the bar of bulk actions. **Done** or Esc leaves and clears the selection, as does a bulk action that leaves nothing ticked.
@@ -16,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.
+
+- **Add machine** has **Take over instead**, for a machine set up by hand already: it closes and opens **Take over** with the name and kind typed, both still editable.
+
+### Fixed
+
+- In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
+
+- Taking over an acme-dns set up by hand keeps its register token, so its first document changes nothing, and brings in the registrations its servers and relays hold, in either order. A machine added and not installed offers **Take over** beside **Install**, and a ticket reads done only once its output is in.
 
 ## [0.32.1] - 2026-12-07
 

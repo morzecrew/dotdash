@@ -254,6 +254,8 @@ export const en = {
         onVersion: (n: number, version: string) =>
             n === 1 ? `1 machine on ${version}` : `${n} machines on ${version}`,
         holds: (name: string, version: string) => `${name} holds ${version}`,
+        appsOn: (n: number, version: string) =>
+            n === 1 ? `1 cover app on ${version}` : `${n} cover apps on ${version}`,
         noneRunning: 'No machine reports a release yet',
         heldAll: 'Held: no machine installs anything until you turn it off and publish.',
         tonight: (at: Record<'server' | 'relay' | 'canary', string>) =>
@@ -407,6 +409,8 @@ export const en = {
                 ? `From ${name}: its group${release ? ' and release' : ''}. Fill in its provider and address date here, its domain and upstreams in its install ticket.`
                 : `From ${name}: its groups, tunnel groups, server link, spare and standby${release ? ', and release' : ''}. Fill in its provider and address date here, its domain in its install ticket.`,
         added: (name: string) => `${name} added to the draft`,
+        // Add machine's secondary action, for one set up by hand already: Take over, with the name and kind typed.
+        takeOverInstead: 'Take over instead',
         takeOver: 'Take over',
         takeOverDescription:
             'A machine set up by hand, read and joined as it is: its keys, devices and settings come into the draft. Its kind, unless the draft has it already.',
@@ -449,7 +453,7 @@ export const en = {
         installDescription:
             'For a machine not installed yet: the script installs dotdash, runs its init with these values, points it at the manager and applies.',
         installWarning:
-            'On a machine installed already, it only joins: the installation and its init stay as they are, and these values go unused. To read a running machine again, use Take over again.',
+            'On a machine installed already, it only joins: the installation and its init stay as they are, and these values go unused. To read what a running machine holds, use Take over, under Actions, instead.',
         changeCover: 'Change cover',
         changeCoverDesc: 'Keep, swap or remove what its host’s site serves',
         uninstallApp: (app: string) => `Uninstall ${app}`,
@@ -498,6 +502,14 @@ export const en = {
         syncNowDesc: 'fetch and apply its newest document',
         takeOverAgainDesc: 'read it as it is and join it again',
         takeOverAgainTitle: (name: string) => `Take over ${name} again?`,
+        // A machine in the draft not joined yet, set up by hand already: taken over in place of an install.
+        takeOverDesc: 'set up by hand already: read it as it is and join it',
+        takeOverTitle: (name: string) => `Take over ${name}?`,
+        takeOverFirstDescription:
+            'For a machine set up by hand already, in place of Install: the script reads it as it is and joins it, and the draft takes what it holds, so its first document ideally changes nothing. Safe to run twice.',
+        // What a takeover of acme-dns brings, beside what every takeover does.
+        takeOverUtility:
+            'acme-dns keeps its register token. Its zone, nameserver and address come with its facts, and what its servers and relays held as acme_dns when taken over becomes their parents’ registrations.',
         // A cover app, as the UI names it: its product on its host.
         appOn: (app: string, host: string) => `${app} on ${host}`,
         releaseItem: 'Release from the manager',
@@ -897,7 +909,14 @@ export const en = {
             aKind: 'A kind',
             chosenMachines: 'Chosen machines',
             everyKind: 'Every kind',
-            kinds: {server: ['server', 'servers'], relay: ['relay', 'relays'], canary: ['canary', 'canaries']},
+            kinds: {
+                server: ['server', 'servers'],
+                relay: ['relay', 'relays'],
+                canary: ['canary', 'canaries'],
+                app: ['cover app', 'cover apps'],
+            },
+            // The release lines Release lists apart, once the manager follows a cover app: their versions differ.
+            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: cover apps'},
             machinesWord: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
             on: (versions: string) => `on ${versions}`,
             keeps: (names: string, n: number) => `${names} ${n === 1 ? 'holds by its' : 'hold by their'} own release`,
