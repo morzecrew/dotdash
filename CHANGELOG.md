@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Update now** with the channel's newest on a Nightly line is a one-off: the line keeps reading Nightly, and once each machine runs it the manager hands the line back to its update timer, in the draft when auto-apply is off. An older release still stays; a line through the manager stays so.
 
+- The Overview's three trends take their span, 24 h or 7 d, from one **Range** control above them. Path success's "24 h" was the only switch, and it didn't look like one.
+
 ### Fixed
 
 - A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.

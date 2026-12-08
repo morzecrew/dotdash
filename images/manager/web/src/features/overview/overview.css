@@ -31,6 +31,13 @@
     grid-template-columns: repeat(30, minmax(0, 1fr));
     gap: 16px;
 }
+/* The trends' Range, over the row at its right: 12 px above the tiles, as drawn, under the grid's 16 px gap. */
+.ov-range {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -4px;
+}
 .ov-kpis .k-kpi {
     grid-column: span 6;
 }

@@ -27,6 +27,7 @@ import {published} from '@/features/firstrun/api'
 import {SetupChecklist} from '@/features/firstrun/GettingStarted'
 import {machinesQuery, shownName, type Machine} from '@/features/machines/api'
 import {CERT_WARN} from '@/features/machines/health'
+import {Control} from '@/features/machines/History'
 import {bytes} from '@/features/machines/MetricDetail'
 import {networkQuery} from '@/features/network/api'
 import {HeldRow, NextRows, UpToDateRow} from '@/features/network/Next'
@@ -42,6 +43,7 @@ import {Quiet} from '@/shared/ui/EmptyState'
 import {HealthLine} from '@/shared/ui/HealthLine'
 import {IssueRow} from '@/shared/ui/IssueRow'
 import {KpiTile, KpiTileLink} from '@/shared/ui/KpiTile'
+import {SegmentedControl} from '@/shared/ui/SegmentedControl'
 import {Sparkline} from '@/shared/ui/Sparkline'
 import {StatusText} from '@/shared/ui/StatusText'
 
@@ -231,16 +233,6 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
         nowSuccess != null && nowSuccess < 0.98 ? (failing || nowSuccess < 0.9 ? 'bad' : 'warn') : undefined
     // Amber while any path's last reading is over its own line: the median has no one line to compare against.
     const slowNow = over > 0
-    const spanToggle = (
-        <button
-            type='button'
-            className='k-link'
-            aria-label={t.spanSwitch(t.spans[span], t.spans[span === 'day' ? 'week' : 'day'])}
-            onClick={() => setSpan(span === 'day' ? 'week' : 'day')}
-        >
-            {t.spans[span]}
-        </button>
-    )
     const trend = (values: (number | null)[], tone: 'warn' | 'bad' | undefined, label: string, bars = false) => {
         const known = values.filter((v) => v != null).length
         return known < TREND_FROM ? (
@@ -283,11 +275,21 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
             className='ov-kpis'
             aria-label={t.glance}
         >
+            {/* One span for the three trends, said once: their heads carry only their names. */}
+            <div className='ov-range'>
+                <Control label={t.range}>
+                    <SegmentedControl
+                        aria-label={t.range}
+                        value={span}
+                        onChange={setSpan}
+                        options={(['day', 'week'] as const).map((s) => ({value: s, label: t.spans[s]}))}
+                    />
+                </Control>
+            </div>
             <KpiTile
                 wide
                 loading={history.isPending}
                 label={t.success}
-                meta={spanToggle}
                 tone={successTone}
                 value={nowSuccess != null ? (nowSuccess * 100).toFixed(1) : en.common.none}
                 unit={nowSuccess != null && '%'}
@@ -310,7 +312,6 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
                 wide
                 loading={history.isPending}
                 label={t.latency}
-                meta={t.spans[span]}
                 tone={slowNow ? 'warn' : undefined}
                 value={nowMs != null ? Math.round(nowMs) : en.common.none}
                 unit={nowMs != null && 'ms'}
@@ -324,7 +325,6 @@ function Kpis({machines, items}: {machines: Machine[]; items: ReturnType<typeof 
                 wide
                 loading={history.isPending}
                 label={t.traffic}
-                meta={t.spans[span]}
                 value={movedValue ?? en.common.none}
                 unit={movedValue != null && movedUnit}
                 delta={
