@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The acme-dns kind reads as **Acme** in the manager. Machines lists its tabs as All, Servers, Relays, Canaries, Cover apps and Utilities, and Settings, **Updates** puts the cover apps' line before Acme's.
 
+- The manager's Devices, **Groups** tab lists the groups as rows in one card: each reads its route and device count, and its direct links only where they differ from the network's. A row opens the group in a dialog, with its servers and devices, **Edit…** and **Remove group…**.
+
 ## [0.32.1] - 2026-12-07
 
 ### Fixed

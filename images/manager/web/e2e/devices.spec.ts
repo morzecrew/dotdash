@@ -62,21 +62,62 @@ test('devices: links, rename, a group edited, a move, a revoke kept and a name t
         await expect(mobile.getByText('was phone')).toBeVisible()
         await expect(mobile.getByText('Renamed')).toBeVisible()
 
-        // Groups read only: a's direct links set from its card's Edit… dialog, the card says it changed.
+        // Groups read only, a row each: its route on its line, its devices or that no server carries it at its end;
+        // direct links only where they differ from the network's.
         await page.getByRole('tab', {name: /^Groups/}).click()
         await page.getByRole('button', {name: 'Add group'}).click()
         await page.getByRole('dialog').getByLabel('Name', {exact: true}).fill('b')
         await page.getByRole('button', {name: 'Add to draft'}).click()
-        const a = page.getByRole('region', {name: 'a', exact: true})
-        await expect(a.getByText('As the network · on')).toBeVisible()
-        await a.getByRole('button', {name: 'More for a'}).click()
-        await page.getByRole('menuitem', {name: 'Edit…'}).click()
+        const groups = page.getByRole('region', {name: 'Groups'})
+        const a = groups.getByRole('link', {name: /^a /})
+        await expect(a).toContainText('r1, r2 → a1')
+        await expect(a).toContainText('1 device')
+        await expect(a.getByText(/direct links/)).toBeHidden()
+        const b = groups.getByRole('link', {name: /^b /})
+        await expect(b.getByText('Added')).toBeVisible()
+        await expect(b.getByText('no server carries it yet')).toBeVisible()
+        await expect(b.getByText('no server', {exact: true})).toBeVisible()
+
+        // The row opens the group in a modal: Remove waits for its device to go, Edit… sets its direct links and comes
+        // back to it saying they changed; closed, its row tags them.
+        await a.click()
+        const group = page.getByRole('dialog', {name: 'a', exact: true})
+        await expect(group.getByText('As the network · on')).toBeVisible()
+        await expect(group.getByRole('button', {name: 'Remove group…'})).toBeDisabled()
+        await expect(group.getByText('Move or revoke its device first')).toBeVisible()
+        await group.getByRole('button', {name: 'Edit…'}).click()
         const edit = page.getByRole('dialog', {name: 'Edit a'})
         await edit.getByRole('radio', {name: 'Off', exact: true}).check()
         await edit.getByRole('button', {name: 'Save to draft'}).click()
         await expect(edit).toBeHidden()
-        await expect(a.getByText('Off', {exact: true})).toBeVisible()
-        await expect(a.getByText('changed', {exact: true})).toBeVisible()
+        await expect(group.getByText('Off', {exact: true})).toBeVisible()
+        await expect(group.getByText('changed', {exact: true})).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(group).toBeHidden()
+        await expect(a.getByText('direct links off')).toBeVisible()
+
+        // A draft group with no devices removes from its modal, asked once more; Cancel goes back to it.
+        await page.getByRole('button', {name: 'Add group'}).click()
+        await page.getByRole('dialog').getByLabel('Name', {exact: true}).fill('c')
+        await page.getByRole('button', {name: 'Add to draft'}).click()
+        const c = groups.getByRole('link', {name: /^c /})
+        await c.click()
+        const cModal = page.getByRole('dialog', {name: 'c', exact: true})
+        await cModal.getByRole('button', {name: 'Remove group…'}).click()
+        const confirm = page.getByRole('alertdialog', {name: 'Remove c?'})
+        await confirm.getByRole('button', {name: 'Cancel'}).click()
+        await cModal.getByRole('button', {name: 'Remove group…'}).click()
+        await confirm.getByRole('button', {name: 'Remove group'}).click()
+        await expect(page.getByText('c removed in the draft', {exact: true})).toBeVisible()
+        await expect(c).toBeHidden()
+        await expect(page.getByRole('dialog')).toBeHidden()
+
+        // Its devices from its modal: Devices, shown for that group.
+        await a.click()
+        await group.getByRole('link', {name: '1 device'}).click()
+        await expect(page).toHaveURL(/group=a/)
+        await expect(page.getByRole('tab', {name: /^Devices/})).toHaveAttribute('aria-selected', 'true')
+        await expect(mobile).toBeVisible()
 
         // Moved from its Edit: Move… opens the move, and Edit comes back after it. The row says where from.
         await page.getByRole('tab', {name: /^Devices/}).click()

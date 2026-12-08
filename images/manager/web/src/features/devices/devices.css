@@ -1,5 +1,5 @@
 /* The Devices and Apply canvases' own components (their _dvcss), in the kit's layer: the device table, its toolbar and
-   bulk bar, the choice lists, links, pool and group cards; Apply's machine cards, preflight line and rollout. Imported by
+   bulk bar, the choice lists, links, pool cards; Apply's machine cards, preflight line and rollout. Imported by
    DevicesPage and ApplyPage. */
 @layer kit {
     /* DataTable: left-aligned rows on the kit's dividers (DeviceTable builds on it) */
@@ -371,16 +371,13 @@
         color: var(--mz-text-muted);
     }
 
-    /* PoolCard and GroupCard rows */
+    /* PoolCard rows */
     .k-cards {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
         gap: 16px;
         align-items: start;
         margin-top: 24px;
-    }
-    .k-cards--wide {
-        grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
     }
     .k-members {
         display: flex;
@@ -437,35 +434,15 @@
     .k-card .k-quiet--foot {
         border-top: 1px solid var(--k-divider);
     }
-    .k-group-chain {
-        padding: 4px 20px 20px;
-    }
-    .k-group-count {
-        font-size: 13px;
+    /* A group row's direct links, on its line after the route */
+    .k-row__meta .k-tag {
+        margin-left: 6px;
     }
     .k-row__lead--warn {
         color: var(--mz-warning);
     }
     .k-pool-of {
         font-size: 13px;
-    }
-    .k-group-direct {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 12px;
-        align-items: center;
-        padding: 12px 20px;
-        border-top: 1px solid var(--k-divider);
-    }
-    .k-group-direct .k-field-row__label {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .k-group-direct__value {
-        font-size: 14px;
-        color: var(--mz-text);
-        white-space: nowrap;
     }
     .k-pool-cols {
         display: grid;

@@ -1,20 +1,18 @@
-import {DropdownMenu, DropdownMenuTrigger} from '@morze/ui'
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Link, useNavigate} from '@tanstack/react-router'
-import {Boxes, Ellipsis, Network, Pencil, RadioTower, Server, Smartphone, Trash2} from 'lucide-react'
-import {Fragment, useId, useState} from 'react'
+import {getRouteApi, Link} from '@tanstack/react-router'
+import {Boxes, Network, Pencil, Trash2} from 'lucide-react'
+import {Fragment, useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
+import {MachineLink} from '@/features/machines/Overview'
 import {draftChanged, networkQuery} from '@/features/network/api'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
-import {Card} from '@/shared/ui/Card'
-import {ConfirmDialog} from '@/shared/ui/Dialog'
-import {EmptyState, Quiet} from '@/shared/ui/EmptyState'
-import {GroupChain} from '@/shared/ui/GroupChain'
-import {MenuContent, MenuItem, MenuSeparator} from '@/shared/ui/Menu'
-import {Tag} from '@/shared/ui/StatusText'
-import {Tip} from '@/shared/ui/Tip'
+import {Card, RowLink, RowList} from '@/shared/ui/Card'
+import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
+import {EmptyState} from '@/shared/ui/EmptyState'
+import {KeyValueList} from '@/shared/ui/KeyValueList'
+import {StatusText, Tag} from '@/shared/ui/StatusText'
 import {toast} from '@/shared/ui/Toast'
 
 import {editGroup, groupsQuery, removeGroup, type Group} from './api'
@@ -23,10 +21,27 @@ import {FormDialog} from './DeviceDialogs'
 
 const t = en.devices
 
-/** The server groups, a card each: the chain that serves it, its devices, and whether it gets direct links. */
+const route = getRouteApi('/_app/devices')
+
+/** A group's route as its row's line, relays then servers: "r1 → a1, a2", "no relay → c1", or that none carries it. */
+export const routeLine = (g: Group) =>
+    g.servers.length ? `${g.relays.length ? g.relays.join(', ') : t.noRelay} → ${g.servers.join(', ')}` : t.noServerLine
+
+/** Its own direct links where they differ from the network's, which it follows unset; undefined where they do not. */
+export const ownDirect = (g: Group, networkDirect: boolean) =>
+    g.servers.length > 0 && g.direct != null && g.direct !== networkDirect ? g.direct : undefined
+
+/**
+ * The server groups, a row each in one card: its route, a direct links that differs, its devices. The row opens the
+ * group in a modal, by the URL (`group`), where Edit and Remove live: the tab itself only reads.
+ */
 export function GroupsTab() {
     const groups = useSuspenseQuery(groupsQuery).data
     const network = useSuspenseQuery(networkQuery).data
+    const open = route.useSearch().group
+    const navigate = route.useNavigate()
+    // The network's own direct, which a group without its own follows.
+    const networkDirect = network.direct !== false
     if (!groups.length)
         return (
             <Card className='mt-6'>
@@ -38,27 +53,83 @@ export function GroupsTab() {
                 </EmptyState>
             </Card>
         )
+    const shown = groups.find((g) => g.name === open)
     return (
-        <div className='k-cards k-cards--wide'>
-            {groups.map((g) => (
-                <GroupCard
-                    key={g.name}
-                    group={g}
-                    // The network's own direct, which a group without its own follows.
-                    networkDirect={network.direct !== false}
+        <>
+            <Card
+                className='mt-6'
+                title={t.tabs.groups}
+                meta={groups.length}
+            >
+                <RowList>
+                    {groups.map((g) => {
+                        const own = ownDirect(g, networkDirect)
+                        return (
+                            <RowLink
+                                key={g.name}
+                                to='/devices'
+                                search={{tab: 'groups', group: g.name}}
+                                icon={Network}
+                                title={
+                                    <>
+                                        {g.name}
+                                        {!g.live && <Tag tone='draft'>{t.states.added}</Tag>}
+                                    </>
+                                }
+                                meta={
+                                    <>
+                                        {routeLine(g)}
+                                        {own != null && <Tag tone='info'>{t.direct.tag(own)}</Tag>}
+                                    </>
+                                }
+                                end={
+                                    !g.servers.length ? (
+                                        <StatusText
+                                            tone='warn'
+                                            icon
+                                        >
+                                            {t.noServerShort}
+                                        </StatusText>
+                                    ) : g.devices.length ? (
+                                        t.deviceCount(g.devices.length)
+                                    ) : (
+                                        t.noDevicesShort
+                                    )
+                                }
+                            />
+                        )
+                    })}
+                </RowList>
+            </Card>
+            {shown && (
+                <GroupDialog
+                    key={shown.name}
+                    group={shown}
+                    networkDirect={networkDirect}
+                    onClose={() => void navigate({search: {tab: 'groups'}})}
                 />
-            ))}
-        </div>
+            )}
+        </>
     )
 }
 
 const directWord = (direct: boolean | null | undefined, network: boolean) =>
     direct == null ? t.direct.network(network) : direct ? t.direct.on : t.direct.off
 
-function GroupCard({group: g, networkDirect}: {group: Group; networkDirect: boolean}) {
-    const id = useId()
+const machines = (names: string[]) =>
+    names.map((name, i) => (
+        <Fragment key={name}>
+            {i > 0 && ', '}
+            <MachineLink name={name} />
+        </Fragment>
+    ))
+
+/**
+ * A group read whole: its relays and servers, its direct links and why, its devices. Edit… and Remove group… each open
+ * their dialog in its place, Edit coming back to it; Remove waits until it has no devices.
+ */
+function GroupDialog({group: g, networkDirect, onClose}: {group: Group; networkDirect: boolean; onClose: () => void}) {
     const [asked, setAsked] = useState<'edit' | 'remove' | null>(null)
-    const navigate = useNavigate()
     const queryClient = useQueryClient()
     const remove = useMutation({
         mutationFn: () => removeGroup(g.name),
@@ -68,148 +139,102 @@ function GroupCard({group: g, networkDirect}: {group: Group; networkDirect: bool
         },
         onError: notifyError,
     })
-    const on = g.direct ?? networkDirect
-    const removeItem = (
-        <MenuItem
-            icon={Trash2}
-            danger={!g.devices.length}
-            disabled={g.devices.length > 0}
-            desc={g.devices.length > 0 ? t.removeFirst(g.devices.length) : undefined}
-            onSelect={() => setAsked('remove')}
-        >
-            {t.removeGroup}
-        </MenuItem>
-    )
-    return (
-        <section
-            className='k-card'
-            aria-labelledby={id}
-        >
-            <div className='k-card__head'>
-                <h3
-                    id={id}
-                    className='k-section-title'
-                >
-                    {g.name}
-                </h3>
-                {!g.live && <Tag tone='draft'>{t.states.added}</Tag>}
-                {g.devices.length > 0 ? (
-                    <Link
-                        to='/devices'
-                        search={{group: g.name}}
-                        className='k-link k-group-count'
-                    >
-                        {t.deviceCount(g.devices.length)}
-                    </Link>
-                ) : (
-                    <span className='k-section__meta'>{t.noDevicesShort}</span>
-                )}
-                <div className='k-section__actions'>
-                    {!g.live && !g.devices.length ? (
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            onClick={() => setAsked('remove')}
-                        >
-                            {t.remove}
-                        </Button>
-                    ) : (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                    variant='ghost'
-                                    size='sm'
-                                    icon
-                                    aria-label={t.moreFor(g.name)}
-                                >
-                                    <Ellipsis className='k-icon' />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <MenuContent className='w-60'>
-                                <MenuItem
-                                    icon={Pencil}
-                                    onSelect={() => setAsked('edit')}
-                                >
-                                    {t.editGroup}
-                                </MenuItem>
-                                {g.devices.length > 0 && (
-                                    <MenuItem
-                                        icon={Smartphone}
-                                        onSelect={() => void navigate({to: '/devices', search: {group: g.name}})}
-                                    >
-                                        {t.showDevices}
-                                    </MenuItem>
-                                )}
-                                <MenuSeparator />
-                                {removeItem}
-                            </MenuContent>
-                        </DropdownMenu>
-                    )}
-                </div>
-            </div>
-            {g.servers.length ? (
-                <GroupChain
-                    className='k-group-chain'
-                    nodes={[
-                        g.relays.length
-                            ? {icon: RadioTower, name: g.relays.join(', '), fig: t.relayCount(g.relays.length)}
-                            : {icon: RadioTower, name: t.noRelay, fig: t.goDirect},
-                        {icon: Network, name: g.name, fig: t.deviceCount(g.devices.length)},
-                        {
-                            icon: Server,
-                            name: g.servers.map((s, i) => (
-                                <Fragment key={s}>
-                                    {i > 0 && ', '}
-                                    <Link
-                                        to='/machines/$name'
-                                        params={{name: s}}
-                                    >
-                                        {s}
-                                    </Link>
-                                </Fragment>
-                            )),
-                            fig: t.serverCount(g.servers.length),
-                        },
-                    ]}
-                    links={[{label: t.carry}, {label: t.reaches}]}
-                />
-            ) : (
-                <Quiet
-                    icon={Server}
-                    className='k-quiet--foot'
-                >
-                    {t.noServer(g.name)}
-                </Quiet>
-            )}
-            {g.servers.length > 0 && (
-                <div className='k-group-direct'>
-                    <div className='k-field-row__text'>
-                        <span className='k-field-row__label'>
-                            <Tip content={t.direct.about}>{t.direct.label}</Tip>
-                            {g.direct_changed && <Tag tone='draft'>{t.changed}</Tag>}
-                        </span>
-                        <span className='k-hint'>{on ? t.direct.onHint : t.direct.offHint(g.servers)}</span>
-                    </div>
-                    <span className='k-group-direct__value'>{directWord(g.direct, networkDirect)}</span>
-                </div>
-            )}
-            {asked === 'edit' && (
-                <EditGroup
-                    group={g}
-                    networkDirect={networkDirect}
-                    onClose={() => setAsked(null)}
-                />
-            )}
+    if (asked === 'edit')
+        return (
+            <EditGroup
+                group={g}
+                networkDirect={networkDirect}
+                onClose={() => setAsked(null)}
+            />
+        )
+    if (asked === 'remove')
+        return (
             <ConfirmDialog
-                open={asked === 'remove'}
+                open
                 onOpenChange={(open) => !open && setAsked(null)}
                 title={t.removeGroupTitle(g.name)}
                 description={t.removeGroupDescription}
                 confirm={t.removeGroup}
                 danger
-                onConfirm={() => remove.mutate()}
+                onConfirm={() => {
+                    remove.mutate()
+                    onClose()
+                }}
             />
-        </section>
+        )
+    const on = g.direct ?? networkDirect
+    const held = g.devices.length
+    return (
+        <DialogFrame
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={g.name}
+            note={held > 0 ? t.removeFirst(held) : undefined}
+            footer={
+                <>
+                    <Button
+                        variant='danger'
+                        className={held > 0 ? undefined : 'ml-auto'}
+                        disabled={held > 0}
+                        onClick={() => setAsked('remove')}
+                    >
+                        <Trash2 className='k-icon' />
+                        {t.removeGroup}…
+                    </Button>
+                    <Button onClick={() => setAsked('edit')}>
+                        <Pencil className='k-icon' />
+                        {t.editGroup}
+                    </Button>
+                </>
+            }
+        >
+            <KeyValueList
+                items={[
+                    g.relays.length > 0 && {label: t.groupFacts.relays, value: machines(g.relays)},
+                    !g.relays.length &&
+                        g.servers.length > 0 && {
+                            label: t.groupFacts.relays,
+                            value: <span className='k-muted'>{t.noRelays}</span>,
+                        },
+                    {
+                        label: t.groupFacts.servers,
+                        value: g.servers.length ? (
+                            machines(g.servers)
+                        ) : (
+                            <span className='k-status--warn'>{t.noServer(g.name)}</span>
+                        ),
+                    },
+                    g.servers.length > 0 && {
+                        label: t.direct.label,
+                        value: (
+                            <>
+                                <span className='flex items-center gap-2'>
+                                    <span>{directWord(g.direct, networkDirect)}</span>
+                                    {g.direct_changed && <Tag tone='draft'>{t.changed}</Tag>}
+                                </span>
+                                <span className='k-hint block'>
+                                    {on ? t.direct.onHint : t.direct.offHint(g.servers)}
+                                </span>
+                            </>
+                        ),
+                    },
+                    {
+                        label: t.groupFacts.devices,
+                        value: held ? (
+                            <Link
+                                to='/devices'
+                                search={{group: g.name}}
+                                className='k-link'
+                            >
+                                {t.deviceCount(held)}
+                            </Link>
+                        ) : (
+                            <span className='k-muted'>{t.noDevicesShort}</span>
+                        ),
+                    },
+                ]}
+            />
+        </DialogFrame>
     )
 }
 

@@ -109,7 +109,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await page.getByRole('button', {name: 'Add group'}).click()
         await page.getByRole('dialog').getByLabel('Name', {exact: true}).fill('b')
         await page.getByRole('button', {name: 'Add to draft'}).click()
-        await expect(page.getByRole('region', {name: 'b', exact: true})).toBeVisible()
+        await expect(page.getByRole('region', {name: 'Groups'}).getByRole('link', {name: /^b /})).toBeVisible()
         await page.goBack()
         await page.getByRole('checkbox', {name: 'Select phone'}).check()
         await page

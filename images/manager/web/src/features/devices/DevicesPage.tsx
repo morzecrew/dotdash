@@ -44,7 +44,8 @@ import {PoolsTab} from './PoolsTab'
 const t = en.devices
 
 type Tab = 'devices' | 'pools' | 'groups'
-/** `group`: the groups shown, comma-separated (a group's name has no comma); none for every group. */
+/** `group`: on Devices, the groups shown, comma-separated (a group's name has no comma), none for every group; on
+ * Groups, the one open in its modal. */
 type DevicesSearch = {tab?: Exclude<Tab, 'devices'>; group?: string}
 
 /** The tab and the groups shown, in the URL so a link or Back lands on them; devices, the first, by default. */

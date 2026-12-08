@@ -2149,7 +2149,7 @@
     color: var(--mz-text-muted);
     white-space: nowrap;
 }
-/* GroupChain: relay to group to servers */
+/* The Overview's GroupChain: relay to group to servers */
 .k-chain {
     display: flex;
     align-items: center;
@@ -2221,18 +2221,6 @@
     border-top: 1px solid var(--mz-border-strong);
     border-right: 1px solid var(--mz-border-strong);
     transform: rotate(45deg);
-}
-.k-chain__link--warn .k-chain__label {
-    color: var(--mz-warning-text);
-}
-.k-chain__link--warn .k-chain__line {
-    background: var(--mz-warning);
-}
-.k-chain__link--bad .k-chain__label {
-    color: var(--mz-danger-text);
-}
-.k-chain__link--bad .k-chain__line {
-    background: repeating-linear-gradient(90deg, var(--mz-danger) 0 4px, transparent 4px 8px);
 }
 /* UpdateFact: a release out, with its action */
 .k-update__icon {
