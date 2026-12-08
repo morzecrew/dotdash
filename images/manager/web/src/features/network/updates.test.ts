@@ -174,12 +174,32 @@ describe('Next, every case of the model board', () => {
         expect(lineMeta({...NETWORK, ...pin}, FLEET, 'relay')).toBe('0.32.0, then stay · 2 on 0.32.1')
     })
 
-    it('going out in waves: the wave, who is on it and who is next', () => {
+    it('going out in waves: the line’s own waves, who is on it and what the rest wait for', () => {
         const rollout = {waves: [['a1'], ['a2']], wave: 0, to: {a1: '0.33.0', a2: '0.33.0'}} as unknown as Rollout
         const n = next({server_release: '0.33.0'}, on('0.33.0', 'a1'), rollout)
-        expect(said(n)[0]).toBe('Servers: Wave 1 of 2 · a1 on 0.33.0, a2 next')
+        expect(said(n)[0]).toBe('Servers: Waves 1–2 of 2 · a1 on 0.33.0, a2 after wave 1')
         expect(n.rows[0]?.wave).toBe(true)
         expect(firstOf(n, true).shown.map((r) => r.title)).not.toContain('Servers')
+    })
+
+    it('one rollout over every kind: each line its own wave, never the rollout’s on each', () => {
+        const to = {a1: '0.33.0', a2: '0.33.0', r1: '0.33.0', r2: '0.33.0', c1: '0.33.0'}
+        const rollout = {waves: [['a1', 'a2'], ['r1', 'r2'], ['c1']], wave: 0, to} as unknown as Rollout
+        const lines = {server_release: '0.33.0', relay_release: '0.33.0', canary_release: '0.33.0'}
+        expect(said(next(lines, on('0.33.0', 'a1'), rollout))).toEqual(
+            expect.arrayContaining([
+                'Servers: Wave 1 of 3 · a1, a2 on 0.33.0',
+                'Relays: Wave 2 of 3 · r1, r2 after wave 1',
+                'Canaries: Wave 3 of 3 · c1 after wave 2',
+            ]),
+        )
+        const paused = {...rollout, wave: 1, paused: true} as unknown as Rollout
+        expect(said(next(lines, on('0.33.0', 'a1', 'a2'), paused))).toEqual(
+            expect.arrayContaining([
+                'Relays: Wave 2 of 3 · r1, r2 on 0.33.0',
+                'Canaries: Wave 3 of 3, paused · c1 after wave 2',
+            ]),
+        )
     })
 
     it('a machine with its own release: left out of its line, said in the line’s row', () => {

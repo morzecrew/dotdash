@@ -155,11 +155,25 @@ export function nextOf(
             rows.push({key: `${line}:${when}`, line, when, title: n.kindRelease[line], meta, ...extra})
         const waving = rollout && known.filter((m) => m.name in rollout.to)
         if (rollout && waving?.length) {
-            const sent = rollout.waves.slice(0, rollout.wave + 1).flat()
-            const on = waving.filter((m) => sent.includes(m.name)).map(shownName)
-            const rest = waving.filter((m) => !sent.includes(m.name)).map(shownName)
-            const head = t.wave(rollout.wave + 1, rollout.waves.length, !!rollout.paused)
-            const parts = [on.length && t.waveOn(on.join(', '), target), rest.length && t.waveNext(rest.join(', '))]
+            // One rollout carries every kind, a wave after another: each line names its own waves, and its machines
+            // still to come the wave they wait for, not the rollout's wave on every line.
+            const now = rollout.wave + 1
+            const waveOf = (m: Machine) => rollout.waves.findIndex((w) => w.includes(m.name)) + 1
+            const mine = waving.map(waveOf).sort((a, b) => a - b)
+            const on = waving.filter((m) => waveOf(m) <= now).map(shownName)
+            const rest = waving.filter((m) => waveOf(m) > now)
+            const after = Math.min(...rest.map(waveOf)) - 1
+            // Paused holds back the waves still to come: said only on a line with machines in them.
+            const head = t.wave(
+                mine[0] || now,
+                mine.at(-1) || now,
+                rollout.waves.length,
+                !!rollout.paused && rest.length > 0,
+            )
+            const parts = [
+                on.length && t.waveOn(on.join(', '), target),
+                rest.length && t.waveAfter(rest.map(shownName).join(', '), after),
+            ]
             row('now', `${head} · ${parts.filter(Boolean).join(', ')}`, {wave: true})
         } else if (movers.length && way === 'nightly' && !once)
             row('at', t.install(names, movers.length === 1, target), {at: HOURS[line]})
