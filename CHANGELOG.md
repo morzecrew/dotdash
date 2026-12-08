@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
+
 - Taking over an acme-dns set up by hand keeps its register token, so its first document changes nothing, and brings in the registrations its servers and relays hold, in either order. A machine added and not installed offers **Take over** beside **Install**, and a ticket reads done only once its output is in.
 
 ## [0.32.1] - 2026-12-07
