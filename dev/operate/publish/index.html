@@ -2520,14 +2520,19 @@ updates many machines at once:</p>
 <ol>
 <li>Choose the release: the newest patch of each recent minor. Then choose
    <strong>A kind</strong>, <strong>Every kind</strong> or <strong>Chosen machines</strong>. A kind's machines with
-   a release of their own go back to the kind's. Only one that holds stays.</li>
+   a release of their own go back to the kind's. Only one that holds stays.
+   Cover apps take dotdash-utils' releases, listed apart: choosing one of
+   them offers the <strong>Cover apps</strong> alone.</li>
 <li><strong>Continue</strong>, check each machine's release from and to, then <strong>Add to
    draft</strong>.</li>
 <li>Publish. Each machine reads <strong>Updating</strong> until it runs the release, which
    it installs at its next fetch. It stays on that release until set back to
    <strong>Nightly</strong>.</li>
 </ol>
-<p>A release that needs you first offers each machine's update ticket instead.</p>
+<p>A release that needs you first offers each machine's update ticket instead.
+So does a machine whose document can't name a release: its morzer is older
+than 0.21 or has no fleet row yet, or its sync is off. The check before
+<strong>Add to draft</strong> says why beside it.</p>
 <h4 id="waves">Waves<a class="headerlink" href="#waves" title="Permanent link">&para;</a></h4>
 <p>A named release for more than one machine goes out in waves. Apply lists them
 before you Publish.</p>
@@ -2548,7 +2553,7 @@ before you Publish.</p>
 <td>Half of them per wave, after every server</td>
 </tr>
 <tr>
-<td>Canaries, clients and acme-dns</td>
+<td>Canaries, clients, acme-dns and cover apps</td>
 <td>One last wave</td>
 </tr>
 </tbody>

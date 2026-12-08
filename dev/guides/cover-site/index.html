@@ -2518,10 +2518,15 @@ see and names its host, and <strong>Document &amp; sync</strong> holds its docum
 and sync.</p>
 <ul>
 <li><strong>Updates:</strong> the app takes dotdash-utils' releases on its own channel, at
-  06:30 UTC, after the canaries. <strong>Cover apps</strong> under Settings, <strong>Updates</strong>,
-  sets nightly or stay for all of them, and <strong>Edit</strong> on its <strong>Sync</strong> card
-  sets its own.
-  A release that needs you waits, staged, for <strong>Update to</strong> on its page.</li>
+  06:30 UTC, after the canaries. A newer one shows on the Overview's
+  <strong>Updates</strong> and under Settings, <strong>Updates</strong>, apart from dotdash's. <strong>Cover
+  apps</strong> there sets nightly, through the manager or stay for all of them;
+  <a href="../../operate/publish/#update-now">Update now</a> sends one through their
+  documents, and <strong>Edit</strong> on its <strong>Sync</strong> card sets its own.
+  An app whose morzer is older than 0.21, or that has no fleet row yet, takes
+  no release from its document; neither does one that needs you
+  (uptime-kuma, beszel and gotify roll back by hand). Update now and
+  <strong>Update to</strong> on its page say so and give its update ticket instead.</li>
 <li><strong>Its folder and credential:</strong> it uses its host's, under the host's folder
   on the bucket.</li>
 <li><strong>Alerts:</strong> a down app alerts as <code>cover app vaultwarden on r1: services
