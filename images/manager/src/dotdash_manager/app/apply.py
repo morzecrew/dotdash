@@ -199,11 +199,15 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING,
     for m in releasing(c.roster):
         if (d := docs.get(m.name)) is None or not (want := release_now(c.roster, o, m)):
             continue
-        # A morzer before 0.21 refuses a document carrying release whole.
-        if takes_release(o.rows.get(m.name)):
+        # A morzer before 0.21 refuses a document carrying release whole; with
+        # no row read, the manager can't tell which it has.
+        if takes_release(row := o.rows.get(m.name)):
             d["release"] = want
         else:
-            said.append(f"{m.name}: its morzer takes no release from the manager (0.21 and later do), so its own "
+            who = f"{m.product} on {m.host}" if m.kind == "app" else m.name
+            said.append(f"{who}: no fleet row of it read yet, so its release isn't sent: its own update timer decides "
+                        "until one says its morzer is 0.21 or later" if row is None else
+                        f"{who}: its morzer takes no release from the manager (0.21 and later do), so its own "
                         "update timer still decides: update morzer there")
     return docs, waiting, said
 

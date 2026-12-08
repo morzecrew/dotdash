@@ -333,13 +333,13 @@ def settle(net: Aggregate, t: Ticket, output: str, now: int) -> list[str]:
     if app:
         return [f"{app[1]} on {app[0]}: taken over as {joined[0]}, kept as it is",
                 "Its first document names its release alone: Publish sends it"]
-    said += adopt(net, name, t.kind, got["secrets"].get("acme_dns", ""))
+    said += adopt(net, name, t.kind, got["secrets"].get("acme_dns", "")) if t.kind != "utility" else gather(net)
     return [f"{name}: taken over as {joined[0]}, a {t.kind} kept as it is", *(f"- {s}" for s in said),
             "Apply shows its first document against what it holds once its facts are in: ideally it changes nothing"]
 
 
 def adopt(net: Aggregate, name: str, kind: str, text: str) -> list[str]:
-    """The acme_dns a server or relay taken over again holds, as its
+    """The acme_dns a server or relay taken over holds, as its
     parent's registration where the manager follows acme-dns and has none:
     the one its CNAME points at, if it renews. Its parent from the domain
     in the facts it last sent: holding acme_dns says it is under acme-dns,
@@ -347,8 +347,7 @@ def adopt(net: Aggregate, name: str, kind: str, text: str) -> list[str]:
     if not text.strip() or not (net.live.roster.utility or net.draft.roster.utility):
         return []
     if (kept := net.observed.facts.get(name)) is None:
-        return ["its acme_dns waits for its facts, which name its parent: Take over again once they are in, or "
-                "paste it on acme-dns's page"]
+        return ["its acme_dns comes in as its parent's registration once its facts, which name its parent, are in"]
     if not (parent := acme.parent(str(kept.facts.get("domain" if kind == "server" else "site") or ""))):
         return []
     if parent in net.settings.registrations:
@@ -360,3 +359,15 @@ def adopt(net: Aggregate, name: str, kind: str, text: str) -> list[str]:
     net.settings = net.settings.model_copy(update={"registrations": {**net.settings.registrations, parent: r}})
     return [(f"its acme_dns is {parent}'s registration from now on: its machines get it once the manager sees "
              f"_acme-challenge.{parent} point at {r.fulldomain}")]
+
+
+def gather(net: Aggregate) -> list[str]:
+    """adopt for each server and relay sent no document since it was taken
+    over (apply.held), from the acme_dns it held then: so it comes in once
+    its facts and acme-dns are both in, whichever was taken over first. At
+    each observe round, and acme-dns's takeover. Returns what to say."""
+    said = []
+    for m in [*net.draft.roster.server, *net.draft.roster.relay]:
+        if text := ((apply.held(net.observed, m) or {}).get("secrets") or {}).get("acme_dns"):
+            said += [f"{m.name}: {s}" for s in adopt(net, m.name, m.kind, text)]
+    return said

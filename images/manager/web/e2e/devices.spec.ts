@@ -13,6 +13,29 @@ test('devices: links, rename, a group edited, a move, a revoke kept and a name t
         await setUp(page, service)
         await page.getByRole('link', {name: 'Devices'}).click()
 
+        // The table only reads: no boxes and no bar until Select, which shows both; Done, or Esc, leaves and clears.
+        const select = page.getByRole('button', {name: 'Select', exact: true})
+        const bar = page.getByRole('toolbar', {name: 'The devices selected'})
+        await expect(select).toHaveAttribute('aria-pressed', 'false')
+        await expect(page.getByRole('checkbox')).toHaveCount(0)
+        await expect(bar).toBeHidden()
+        await select.click()
+        await expect(select).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByRole('checkbox', {name: 'Select every device shown'})).toBeVisible()
+        await expect(bar.getByText('0 selected')).toBeVisible()
+        await expect(bar.getByRole('button', {name: 'Revoke…'})).toBeDisabled()
+        await page.getByRole('checkbox', {name: 'Select phone in a'}).check()
+        await expect(bar.getByText('1 selected')).toBeVisible()
+        await bar.getByRole('button', {name: 'Done'}).click()
+        await expect(page.getByRole('checkbox')).toHaveCount(0)
+        await expect(bar).toBeHidden()
+        await expect(select).toBeFocused()
+        await select.click()
+        await expect(page.getByRole('checkbox', {name: 'Select phone in a'})).not.toBeChecked()
+        await page.keyboard.press('Escape')
+        await expect(select).toHaveAttribute('aria-pressed', 'false')
+        await expect(page.getByRole('checkbox')).toHaveCount(0)
+
         // Asked to confirm it is you first: one dialog at a time, Links hidden behind the step-up until it closes.
         const phone = page.getByRole('row', {name: /phone/})
         await page.route('**/api/devices/*/links', (route) =>
@@ -174,11 +197,9 @@ test('devices: links, rename, a group edited, a move, a revoke kept and a name t
         await add.getByRole('radio', {name: 'b', exact: true}).check()
         await add.getByRole('button', {name: 'Add to draft'}).click()
         await expect(add).toBeHidden()
+        await select.click()
         await page.getByRole('checkbox', {name: 'Select phone in a'}).check()
-        await page
-            .getByRole('toolbar', {name: 'The devices selected'})
-            .getByRole('button', {name: 'Move to group…'})
-            .click()
+        await bar.getByRole('button', {name: 'Move to group…'}).click()
         const taken = page.getByRole('dialog', {name: 'Move phone'})
         await expect(taken.getByRole('radio', {name: 'b', exact: true})).toBeDisabled()
         await expect(taken.getByText('phone is taken here')).toBeVisible()

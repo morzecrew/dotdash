@@ -12,7 +12,8 @@ Each row shows a device's group, pools and link state: **Live**, **Kept**,
 **Add device** asks for a name, a group, pools and **Desktop**. A desktop gets
 no CDN links. The row's menu has **Show links…**, **Edit…**, **Renew
 link…** and **Revoke…**. **Edit…** holds its name, group, pools and
-**Desktop**. Tick several devices to act on them together.
+**Desktop**. To act on several devices together, press **Select** beside the
+filters, tick them and pick an action in the bar; **Done** goes back.
 
 ## A device's id
 

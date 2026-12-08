@@ -8,6 +8,7 @@ import {
     ChevronDown,
     Ellipsis,
     Layers,
+    ListChecks,
     LogOut,
     Monitor,
     Pencil,
@@ -18,9 +19,8 @@ import {
     Smartphone,
     Trash2,
     TriangleAlert,
-    X,
 } from 'lucide-react'
-import {Fragment, useEffect, useState, type ReactNode} from 'react'
+import {Fragment, useEffect, useRef, useState, type ReactNode} from 'react'
 
 import {draftChanged} from '@/features/network/api'
 import {errorText, isCode} from '@/shared/api/client'
@@ -223,7 +223,10 @@ function DeviceCell({device: d}: {device: Device}) {
 const Pools = ({device: d}: {device: Device}) =>
     d.pools.length ? <>{d.pools.join(', ')}</> : <span className='k-muted'>{t.noPools}</span>
 
-/** Every group's devices in one table, filtered by name, group, pool or the draft; every edit behind an action. */
+/**
+ * Every group's devices in one table, filtered by name, group, pool or the draft; every edit behind an action. It only
+ * reads until Select: then each row has a box, and the bar acts on those ticked until Done.
+ */
 function DevicesTab() {
     const groups = useSuspenseQuery(groupsQuery).data
     const devices = useSuspenseQuery(devicesQuery).data
@@ -241,8 +244,10 @@ function DevicesTab() {
     // A pool's name, '' for in none, or null for any.
     const [pool, setPool] = useState<string | null>(null)
     const [draftOnly, setDraftOnly] = useState(false)
-    const [selected, setSelected] = useState<string[]>([])
+    // null: reading, no boxes; a list, even empty: selecting.
+    const [selected, setSelected] = useState<string[] | null>(null)
     const [action, setAction] = useState<Action | null>(null)
+    const toggle = useRef<HTMLButtonElement>(null)
     const queryClient = useQueryClient()
     const keep = useMutation({
         mutationFn: (d: Device) => keepDevice(d.id),
@@ -262,15 +267,24 @@ function DevicesTab() {
         },
     })
 
-    // Esc clears the selection, as the bar's × does.
+    const selecting = selected !== null
+    // Back to reading, the selection gone, and focus on Select, where the keyboard left it.
+    const done = () => {
+        setSelected(null)
+        toggle.current?.focus()
+    }
+
+    // Esc leaves selecting, as the bar's Done does.
     useEffect(() => {
-        if (!selected.length || action) return
+        if (!selecting || action) return
         const esc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !e.defaultPrevented) setSelected([])
+            if (e.key !== 'Escape' || e.defaultPrevented) return
+            setSelected(null)
+            toggle.current?.focus()
         }
         window.addEventListener('keydown', esc)
         return () => window.removeEventListener('keydown', esc)
-    }, [selected.length, action])
+    }, [selecting, action])
 
     if (!groups.length)
         return (
@@ -297,7 +311,7 @@ function DevicesTab() {
     const staying = shown.filter((d) => d.state !== 'revoked')
     const leaving = shown.filter((d) => d.state === 'revoked')
     const selectable = staying.map((d) => d.id)
-    const mine = selected.filter((id) => selectable.includes(id))
+    const mine = (selected ?? []).filter((id) => selectable.includes(id))
     const all = mine.length > 0 && mine.length === selectable.length
     const picked = devices.filter((d) => mine.includes(d.id))
     const theirPools = Object.keys(pools).filter((p) => picked.some((d) => d.pools.includes(p)))
@@ -355,12 +369,25 @@ function DevicesTab() {
                         {t.inDraft} <span className='k-seg__count'>{drafted}</span>
                     </button>
                 )}
+                {devices.some((d) => d.state !== 'revoked') && (
+                    <Button
+                        ref={toggle}
+                        variant='ghost'
+                        size='sm'
+                        className='k-select-toggle'
+                        aria-pressed={selecting}
+                        onClick={() => setSelected(selecting ? null : [])}
+                    >
+                        <ListChecks className='k-icon' />
+                        {t.selectMode}
+                    </Button>
+                )}
             </div>
             <Card>
                 <div className='k-table-wrap'>
                     <table className='k-table'>
                         <colgroup>
-                            <col className='k-table__check' />
+                            {selecting && <col className='k-table__check' />}
                             <col />
                             <col style={{width: 120}} />
                             <col style={{width: 180}} />
@@ -369,19 +396,21 @@ function DevicesTab() {
                         </colgroup>
                         <thead>
                             <tr>
-                                <th scope='col'>
-                                    <input
-                                        type='checkbox'
-                                        className='k-check'
-                                        aria-label={t.selectAll}
-                                        disabled={!selectable.length}
-                                        checked={all}
-                                        ref={(el) => {
-                                            if (el) el.indeterminate = mine.length > 0 && !all
-                                        }}
-                                        onChange={() => setSelected(all ? [] : selectable)}
-                                    />
-                                </th>
+                                {selecting && (
+                                    <th scope='col'>
+                                        <input
+                                            type='checkbox'
+                                            className='k-check'
+                                            aria-label={t.selectAll}
+                                            disabled={!selectable.length}
+                                            checked={all}
+                                            ref={(el) => {
+                                                if (el) el.indeterminate = mine.length > 0 && !all
+                                            }}
+                                            onChange={() => setSelected(all ? [] : selectable)}
+                                        />
+                                    </th>
+                                )}
                                 <th scope='col'>{t.columns.device}</th>
                                 <th scope='col'>{t.columns.group}</th>
                                 <th scope='col'>{t.columns.pools}</th>
@@ -397,19 +426,23 @@ function DevicesTab() {
                                     key={d.id}
                                     className={cn(mine.includes(d.id) && 'is-selected')}
                                 >
-                                    <td>
-                                        <input
-                                            type='checkbox'
-                                            className='k-check'
-                                            aria-label={t.select(d.name, d.group)}
-                                            checked={mine.includes(d.id)}
-                                            onChange={(e) =>
-                                                setSelected(
-                                                    e.target.checked ? [...mine, d.id] : mine.filter((n) => n !== d.id),
-                                                )
-                                            }
-                                        />
-                                    </td>
+                                    {selecting && (
+                                        <td>
+                                            <input
+                                                type='checkbox'
+                                                className='k-check'
+                                                aria-label={t.select(d.name, d.group)}
+                                                checked={mine.includes(d.id)}
+                                                onChange={(e) =>
+                                                    setSelected(
+                                                        e.target.checked
+                                                            ? [...mine, d.id]
+                                                            : mine.filter((n) => n !== d.id),
+                                                    )
+                                                }
+                                            />
+                                        </td>
+                                    )}
                                     <td>
                                         <DeviceCell device={d} />
                                     </td>
@@ -430,7 +463,7 @@ function DevicesTab() {
                             ))}
                             {shown.length === 0 && (
                                 <tr className='k-table__empty'>
-                                    <td />
+                                    {selecting && <td />}
                                     <td colSpan={5}>
                                         {filtered ? (
                                             <span className='flex items-center gap-3'>
@@ -451,7 +484,7 @@ function DevicesTab() {
                             )}
                             {leaving.length > 0 && (
                                 <tr className='k-table__sub'>
-                                    <td />
+                                    {selecting && <td />}
                                     <td colSpan={5}>
                                         <LogOut className='k-icon' />
                                         {t.leaving(leaving.length)}
@@ -460,7 +493,7 @@ function DevicesTab() {
                             )}
                             {leaving.map((d) => (
                                 <tr key={d.id}>
-                                    <td />
+                                    {selecting && <td />}
                                     <td>
                                         <DeviceCell device={d} />
                                     </td>
@@ -490,7 +523,7 @@ function DevicesTab() {
                     </table>
                 </div>
             </Card>
-            {mine.length > 0 && (
+            {selecting && (
                 <div className='k-bulk'>
                     <div
                         className='k-bulkbar'
@@ -501,7 +534,7 @@ function DevicesTab() {
                         <Button
                             variant='ghost'
                             size='sm'
-                            disabled={groups.length < 2}
+                            disabled={!mine.length || groups.length < 2}
                             onClick={() =>
                                 setAction({
                                     kind: 'move',
@@ -516,7 +549,7 @@ function DevicesTab() {
                         <Button
                             variant='ghost'
                             size='sm'
-                            disabled={!Object.keys(pools).length}
+                            disabled={!mine.length || !Object.keys(pools).length}
                             onClick={() => setAction({kind: 'join', ids: mine})}
                         >
                             <Layers className='k-icon' />
@@ -538,6 +571,7 @@ function DevicesTab() {
                             variant='ghost'
                             size='sm'
                             className='k-btn--danger-text'
+                            disabled={!mine.length}
                             onClick={() => setAction({kind: 'revoke', ids: mine})}
                         >
                             <Trash2 className='k-icon' />
@@ -550,11 +584,9 @@ function DevicesTab() {
                         <Button
                             variant='ghost'
                             size='sm'
-                            icon
-                            aria-label={t.bulk.clear}
-                            onClick={() => setSelected([])}
+                            onClick={done}
                         >
-                            <X className='k-icon' />
+                            {t.bulk.done}
                         </Button>
                     </div>
                 </div>
@@ -565,7 +597,13 @@ function DevicesTab() {
                 devices={devices}
                 action={action}
                 onAction={setAction}
-                onDone={(ids) => setSelected((was) => was.filter((n) => !ids.includes(n)))}
+                // A bulk action done with nothing left ticked ends selecting; a row's own action leaves it be.
+                onDone={(ids) =>
+                    setSelected((was) => {
+                        const rest = was?.filter((n) => !ids.includes(n)) ?? null
+                        return rest?.length || !ids.some((n) => was?.includes(n)) ? rest : null
+                    })
+                }
             />
         </>
     )

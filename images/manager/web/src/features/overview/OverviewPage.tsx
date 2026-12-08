@@ -611,8 +611,14 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
     const network = useSuspenseQuery(networkQuery).data
     const waves = useRollout()
     const [updating, setUpdating] = useState(false)
+    const [updatingApps, setUpdatingApps] = useState(false)
     const out = outRelease(network, machines)
     const groups = byRelease(machines)
+    // The cover apps, on dotdash-utils' releases: a row of their own, but while a rollout moves them (the waves' row).
+    const apps = machines.filter((m) => m.kind === 'app')
+    const appsOut = outRelease(network, machines, ['app'])
+    const appsCurrent = !!appsOut && !appsOut.behind
+    const appsShown = apps.length > 0 && !apps.some((m) => waves && m.name in waves.to)
     const [main, ...others] = groups
     const facts = [
         main && t.onVersion(main[1].length, main[0]),
@@ -673,6 +679,35 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
                         )}
                     </div>
                 )}
+                {appsShown && (
+                    <div className='k-row'>
+                        <span className={cn('k-row__lead k-update__icon', appsCurrent && 'k-update__icon--done')}>
+                            {appsCurrent ? <CircleCheck className='k-icon' /> : <CircleArrowUp className='k-icon' />}
+                        </span>
+                        <div className='k-row__main'>
+                            <span className='k-row__title'>
+                                {[
+                                    en.network.kindRelease.app,
+                                    !appsOut ? t.noneRead : appsCurrent ? t.upToDate : t.available(appsOut.version),
+                                ].join(' · ')}
+                            </span>
+                            <span className='k-row__meta'>
+                                {byRelease(apps, ['app'])
+                                    .map(([v, ms]) => t.appsOn(ms.length, v))
+                                    .join(' · ') || t.noneRunning}
+                            </span>
+                        </div>
+                        {!appsCurrent && (
+                            <button
+                                type='button'
+                                className={buttonClass({size: 'sm'})}
+                                onClick={() => setUpdatingApps(true)}
+                            >
+                                {t.update}
+                            </button>
+                        )}
+                    </div>
+                )}
                 {groups.length > (current ? 1 : 0) && (
                     <div className='k-row flex-col items-stretch gap-2 py-3.5'>
                         <VersionBar
@@ -685,6 +720,11 @@ function UpdatesCard({machines}: {machines: Machine[]}) {
             <UpdateDialog
                 open={updating}
                 onOpenChange={setUpdating}
+            />
+            <UpdateDialog
+                open={updatingApps}
+                onOpenChange={setUpdatingApps}
+                kind='app'
             />
         </Card>
     )

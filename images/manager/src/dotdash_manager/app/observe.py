@@ -71,6 +71,7 @@ from .apply import Sent, digest
 from .backups import Backups, Outcome
 from .cleanip import Ips
 from .releases import Releases
+from .tickets import gather
 from .vault import Vault
 from .views import _typed, counted, exits
 
@@ -362,6 +363,8 @@ class Observer:
             due = alerting(net, o, facts, now)
             kept = points(net, facts, net.observed.facts, problems, rows)
             net.observed = o
+            # What a server or relay taken over held as acme_dns, once its facts name its parent.
+            gather(net)
             await self.vault.save()
             try:
                 await self.vault.history.append(now, kept)

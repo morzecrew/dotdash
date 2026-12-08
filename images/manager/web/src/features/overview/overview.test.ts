@@ -9,9 +9,13 @@ import {slowOf} from '@/shared/slow'
 
 import {
     attention,
+    byRelease,
     fleet,
+    held,
     indirect,
     lastPublish,
+    newestOf,
+    outRelease,
     overSlow,
     ownRelease,
     percent,
@@ -155,6 +159,33 @@ describe('shades', () => {
         expect(shades([on('0.26.0', 'relay'), on('0.25.0', 'relay')], network)('0.26.0')).toBe('accent')
         // Before a channel was read, every release is a step.
         expect(shades([on('0.26.0'), on('0.25.0')], {})('0.26.0')).toBe('old1')
+    })
+})
+
+describe('the cover apps’ line', () => {
+    it('counts them apart, by each product’s channel of dotdash-utils’ one release, and holds by app_release', () => {
+        const app = (name: string, product: string, release: string) =>
+            ({...server, name, kind: 'app', product, host: 'a1', release, settings: {kind: 'app'}}) as Machine
+        const vw = app('r1-vaultwarden', 'vaultwarden', '0.4.0')
+        const kuma = app('a1-uptime-kuma', 'uptime-kuma', '0.5.0')
+        const network = {
+            channels: {
+                server: {newest: {version: '0.32.0'}},
+                vaultwarden: {newest: {version: '0.5.0'}},
+                'uptime-kuma': {newest: {version: '0.5.0'}},
+            },
+        }
+        expect(newestOf(network, 'app')).toBe('0.5.0')
+        // dotdash's figures leave them out; theirs leave the servers out.
+        expect(outRelease(network, [server, vw, kuma])).toEqual({version: '0.32.0', behind: 1})
+        expect(outRelease(network, [server, vw, kuma], ['app'])).toEqual({version: '0.5.0', behind: 1})
+        expect(byRelease([server, vw, kuma], ['app']).map(([v, ms]) => [v, ms.length])).toEqual([
+            ['0.5.0', 1],
+            ['0.4.0', 1],
+        ])
+        expect(byRelease([server, vw])).toEqual([['0.25.0', [server]]])
+        expect(held(vw, {app_release: 'hold'})).toBe(true)
+        expect(held(server, {app_release: 'hold'})).toBe(false)
     })
 })
 
