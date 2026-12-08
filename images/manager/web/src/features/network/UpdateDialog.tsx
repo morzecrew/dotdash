@@ -29,7 +29,7 @@ type Props = {open: boolean; onOpenChange: (open: boolean) => void; kind?: Line}
  * release that needs you first, a ticket per machine); then it waits in the draft for Publish, the dialog closing on
  * the saved-to-draft toast where it was opened. On a kind, the channel's newest is a one-off where the line is Nightly
  * (the manager sets it back once each runs it, Network.once), a line through the manager stays so, and anything else
- * means "install it, then stay" until set back to Nightly, as on chosen machines. acme-dns and the cover apps, on
+ * means "install it, then stay" until set back to Nightly, as on chosen machines. The cover apps and acme-dns, on
  * dotdash-utils' releases, are a line of their own: Release lists theirs apart, and picking one leaves dotdash's kinds
  * out. A machine whose document can't take the release (one that needs you, an older morzer, its sync off) says why,
  * with its ticket.
@@ -48,7 +48,7 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const network = useSuspenseQuery(networkQuery).data
     const machines = useSuspenseQuery(machinesQuery).data
     const preview = useQuery(applyQuery).data
-    // dotdash's kinds, or acme-dns and the cover apps (utils): each line's kinds here and the releases its channels offer.
+    // dotdash's kinds, or the cover apps and acme-dns (utils): each line's kinds here and the releases its channels offer.
     const kindsOf = (utils: boolean): Line[] =>
         (utils ? UTILS : DOTDASH).filter((k) => machines.some((m) => m.kind === k))
     const utilsHere = kindsOf(true).length > 0

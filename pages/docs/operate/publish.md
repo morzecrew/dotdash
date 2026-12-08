@@ -100,8 +100,8 @@ Next's **⋯**, for going back to an older release:
 1. Choose the release: the newest patch of each recent minor. Then choose
    **A kind**, **Every kind** or **Chosen machines**. A kind's machines with
    a release of their own go back to the kind's. Only one that holds stays.
-   acme-dns and the cover apps take dotdash-utils' releases, listed apart:
-   choosing one of them offers **Acme** and **Cover apps** alone.
+   The cover apps and acme-dns take dotdash-utils' releases, listed apart:
+   choosing one of them offers **Cover apps** and **Acme** alone.
 2. **Continue**, check each machine's release from and to, then **Add to
    draft**.
 3. Publish. Each machine reads **Updating** until it runs the release, which
@@ -163,10 +163,10 @@ from Publish:
 - **Hold every update** (Settings, **Updates**, under Next's **⋯**) keeps
   every machine on what it runs. A bad release caught on the servers at 02:00
   never reaches the relays. **Release hold…** ends it.
-- **Servers**, **Relays**, **Canaries**, **Acme** and **Cover apps**
+- **Servers**, **Relays**, **Canaries**, **Cover apps** and **Acme**
   (Settings, **Updates**, **Lines**) each open to **Nightly**, **Through the
   manager** or **Stay**, each said for that line, or **1.2.3, then stay**
-  from Update now. **Back to nightly** clears it. Acme and Cover apps show
+  from Update now. **Back to nightly** clears it. Cover apps and Acme show
   once the manager follows one.
 - **Release**, in a machine's settings, takes **Hold where it is** or
   **Install 1.2.3, then stay on it**. **As its kind** clears it.

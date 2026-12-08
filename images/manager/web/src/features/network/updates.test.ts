@@ -110,6 +110,9 @@ describe('Next, every case of the model board', () => {
             'Needs you · uptime-kuma on r1: 0.5.0 can’t be rolled back, so it installs by ticket',
         ])
         expect(behindOf({...NETWORK, ...current}, fleet)).toEqual(['0.5.0'])
+        // dotdash-utils' lines in their order, the cover apps before Acme.
+        const apps = fleet.map((m) => (m.kind === 'app' ? {...m, release: '0.5.0'} : m))
+        expect(next(current, apps).quiet[0]?.text).toBe('Servers, relays, canaries, cover apps and Acme are up to date')
         // No row: the card's Up to date says it, and the foot only who stays.
         const done = next(
             current,

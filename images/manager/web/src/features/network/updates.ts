@@ -10,9 +10,9 @@ import type {NetworkView} from './api'
 const n = en.network
 const t = n.next
 
-/** Settings › Updates' lines: dotdash's kinds, then acme-dns's and the cover apps', on dotdash-utils' releases. */
+/** Settings › Updates' lines: dotdash's kinds, then the cover apps' and acme-dns's, on dotdash-utils' releases. */
 export const DOTDASH = ['server', 'relay', 'canary'] as const
-export const UTILS = ['utility', 'app'] as const
+export const UTILS = ['app', 'utility'] as const
 export const LINES = [...DOTDASH, ...UTILS]
 export type UpdateLine = (typeof LINES)[number]
 

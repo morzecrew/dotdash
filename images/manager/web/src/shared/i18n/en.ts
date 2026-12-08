@@ -936,7 +936,7 @@ export const en = {
                 app: ['cover app', 'cover apps'],
             },
             // The release lines Release lists apart, once the manager follows acme-dns or a cover app: their versions differ.
-            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: Acme, cover apps'},
+            lines: {dotdash: 'dotdash: servers, relays, canaries', utils: 'dotdash-utils: cover apps, Acme'},
             machinesWord: (n: number) => (n === 1 ? '1 machine' : `${n} machines`),
             on: (versions: string) => `on ${versions}`,
             keeps: (names: string, n: number) => `${names} ${n === 1 ? 'holds by its' : 'hold by their'} own release`,
