@@ -36,5 +36,5 @@ fresh() {
     fi
     sleep 5
   done
-  die "no round of the probe's checks began since ${since} within 10 minutes: ${out}"
+  die "no round of the probe's checks began since ${since}${2:+ with ${filter}} within 10 minutes; the last facts: ${out}"
 }

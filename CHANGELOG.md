@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A server's facts no longer give the old lines' verdicts after its upstreams change: an edit of `upstreams`, `upstream_pin` or `ipv6` restarts the observatory service with the gate. For up to a minute, the publish after the change carried them under tags that by then named other lines.
+
 - In Topology, canaries stand in a first column of their own and every CDN, a relay's or a server's, in the next, so a canary no longer sits on a CDN with its lines running through the CDN's. Turning canaries on no longer reorders the machines.
 
 - Taking over an acme-dns set up by hand keeps its register token, so its first document changes nothing, and brings in the registrations its servers and relays hold, in either order. A machine added and not installed offers **Take over** beside **Install**, and a ticket reads done only once its output is in.
