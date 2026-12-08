@@ -1,23 +1,17 @@
-# dotdash-manager 0.32.1
+# dotdash-manager 0.33.0
 
-**Fixed:** Apply no longer fails with an error 500 once a followed cover app has joined while the cover apps' line leaves its release to its update timer. Its document is empty then, and Apply shows it like any other. If you set **Cover apps** to stay or a version to get past it, set it back after updating.
+**Nothing needs doing before updating from 0.28 or later, but going back is a restore, not `morzer rollback`:** 0.33 keeps a field 0.32 refuses (a line's one-off update from **Update now**), so the pre-update backup takes it back. It needs morzer 0.20.0 or later on its own machine, as 0.32 did; its image carries morzer 0.23.0.
 
-Nothing needs doing before updating from 0.32.0. Going back from it is a restore, not `morzer rollback`, as for 0.32.0.
-
-## What 0.32.0 brought
-
-**Nothing needs doing before updating from 0.28 or later, but going back is a restore, not `morzer rollback`:** 0.32 keeps no field 0.31 refuses, yet a manager updating from 0.30 or before would go back past ones those refuse, so `morzer rollback` stays refused and the pre-update backup takes it back. It needs morzer 0.20.0 or later on its own machine, as 0.31 did; its image carries morzer 0.23.0.
-
-- **Cover apps on Machines:** each followed app is a slim row under its host, and the **Cover apps** tab lists them; a host serving the bundled page says **no cover app** by its name. The **Cover** card only reads, with one button: **Change…** keeps, swaps or uninstalls the app in one modal.
-- **A cover app's page** matches a machine's: **Overview** says what visitors see and names its host, beside **Document & sync**. **Change cover** and **Uninstall** sit under **Actions**.
-- **Traffic** on the Overview: what devices moved through the servers over 24 hours or 7 days, as bars, against the span before.
-- **Add machine** picks the kind on a bar at its top and checks the name as it is typed; a name still live is refused.
-- **Exits** take their flag from CleanIP or ipapi.is; Topology gives a server's line into its exit its delay alone.
-- **Fixed:** a Publish that starts a rollout reads as its first wave in the deployment log; a change line names a field once.
+- **Updates** in Settings opens on **Next**: what each line installs tonight and at what hour, what waits for you with **Make ticket**, then the quiet lines. **Lines** groups the kinds by the release they follow. The Overview's **Updates** shows Next's first rows, or **Up to date** or **Held**.
+- **Update now** to the channel's newest on a Nightly line is a one-off: once every machine runs it, the line goes back to its update timer.
+- **Cover apps' updates:** a newer dotdash-utils release for the cover apps you follow shows on the Overview and in Settings, and **Update now** sends it. An app that can't take it offers its update ticket.
+- **Taking over acme-dns** set up by hand keeps its register token and brings in the registrations its servers and relays hold. **Add machine** has **Take over instead** for a machine set up by hand.
+- **Devices** only reads until **Select** shows the boxes and bulk actions. **Groups** lists the groups as rows, each opening in a dialog.
+- **Topology** puts canaries in a first column and every CDN in the next. The Overview's trends take their span from one **Range** control. acme-dns reads as **Acme**.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.32.1
+sudo morzer update --to 0.33.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).

@@ -49,7 +49,9 @@ compatibility:
   # 0.30 or 0.29 is a restore too; from before 0.28 it never was, which
   # upgrade_from keeps out of reach: such a manager goes to 0.28 first.
   # 0.32.0 and 0.32.1 keep no field 0.31 refuses, but one updated from 0.30
-  # or before would go back past those, so it stays a restore.
+  # or before would go back past those, so it stays a restore. 0.33.0 keeps
+  # a field 0.32 refuses (a line's one-off update from Update now, `once`),
+  # so going back to 0.32 is a restore as well.
   rollback_safe: false
   upgrade_from: ">=0.28.0-0"
   # Its data is its sealed files and their backups, in the data volume.
