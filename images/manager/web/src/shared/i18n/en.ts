@@ -180,7 +180,7 @@ export const en = {
         glance: 'The network at a glance',
         spans: {day: '24 h', week: '7 d'},
         before: {day: 'the day before', week: 'the week before'},
-        spanSwitch: (span: string, other: string) => `Over ${span}: show ${other}`,
+        range: 'Range',
         success: 'Path success',
         successTrend: (span: string) => `Path success over ${span}`,
         vsBefore: (delta: string, before: string) => `${delta} vs ${before}`,
