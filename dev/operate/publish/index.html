@@ -2445,7 +2445,8 @@ by device, and <code>relays</code>, <code>servers</code> and <code>via</code> by
 <p>Each machine pulls its document within its sync interval, 2 minutes or 5 for a
 canary. No document changes the interval. To fetch at once, run
 <code>sudo morzer sync now</code> on the machine. Apply tracks the rollout for 10
-minutes.</p>
+minutes. A machine that took a document naming a new release reads
+<strong>updating to</strong> it there until it runs it.</p>
 <h3 id="what-the-manager-does-by-itself">What the manager does by itself<a class="headerlink" href="#what-the-manager-does-by-itself" title="Permanent link">&para;</a></h3>
 <p>While unlocked, the manager reads every machine's facts and row each minute
 (<strong>Read machines every</strong>, under Settings, <strong>Advanced</strong>). Each read costs a few
