@@ -15,6 +15,12 @@ picked='.observatory // {}
   | with_entries(select((.key | test("^[a-z][a-z0-9]{0,15}-(0|b[0-9]{1,3})$")) and (.value | type) == "object")
     | .value |= {alive: (.alive == true), delay_ms: (if .alive == true then .delay // 0 else null end)})'
 said=
+# A tag is a line's place, so after the lines change (the upstreams secret,
+# upstream_pin, ipv6), the last fetch's verdicts sit under tags that now name
+# other lines. morzer restarts this service with the gate on those changes
+# (manifest.yaml, secrets.schema.yaml), and it drops them first: the facts
+# leave the lines out until the fetch below.
+rm -f /observatory/upstreams.json
 # A first fetch once the gate has probed each line, every 10 s.
 sleep 15
 while :; do

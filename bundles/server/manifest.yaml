@@ -123,7 +123,7 @@ parameters:
     type: string
     default: none
     description: "The name= of an upstreams line that goes first whatever its place, with the others behind it as upstream_mode has them, or none; under ipv6=separate a second name, comma-separated, pins the IPv6 group"
-    services: [gate]
+    services: [gate, observatory]
   upstream_udp:
     type: bool
     default: false
@@ -211,7 +211,7 @@ parameters:
     values: [allow, block, separate]
     default: allow
     description: "IPv6 destinations. allow: they leave through the upstreams like any other, which suits lines that all have IPv6. separate: through the lines marked group=ipv6, with upstream_mode applying to them alone, and never through the others. block: none leaves; names resolve to IPv4 addresses only and the upstreams are dialled over IPv4, so dual-stack sites still work; with resolve=upstream the upstream resolves names itself"
-    services: [xray, gate]
+    services: [xray, gate, observatory]
   dns_resolver:
     type: string
     default: https://1.1.1.1/dns-query
