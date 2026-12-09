@@ -2741,7 +2741,8 @@ flags a device at three or more, or on two relays at once: a leaked link.</p>
 <li>Only counts leave the relay, by <code>&lt;pseudonym&gt;@&lt;group&gt;</code>
   (<a href="../../guides/relay-groups/#pseudonyms">Pseudonyms</a>). No address is written to disk.</li>
 <li>An IPv6 /64 counts once.</li>
-<li>The facts refresh hourly. A device counts only if connected then.</li>
+<li>The facts refresh with the fleet publish: hourly by default, every 15
+  minutes under the manager. A device counts only if connected then.</li>
 <li>A phone may show two addresses while it switches networks, or uses REALITY
   and XHTTP.</li>
 <li>XHTTP and CDN links all count as one address, the site's.</li>

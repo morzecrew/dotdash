@@ -5851,7 +5851,15 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A server's Overview opens its side column on <strong>Exit</strong>, the address sites see and how clean it reads, above <strong>Address</strong> and <strong>Cover</strong>.</li>
+<li>
+<p>Servers, relays and canaries need morzer 0.24.0: run <code>sudo morzer self-update</code> on each before updating. A fleet publish runs the facts task only once the facts are 5 minutes old, 15 on a relay, so a machine reporting each minute runs a few hundred task operations a day, not 1,440.</p>
+</li>
+<li>
+<p>Joining or taking over a machine has it keep 500 attestations, here and on each backup target. The manager's check warns about a machine that keeps every one in either place, as morzer 0.24 reports both.</p>
+</li>
+<li>
+<p>A server's Overview opens its side column on <strong>Exit</strong>, the address sites see and how clean it reads, above <strong>Address</strong> and <strong>Cover</strong>.</p>
+</li>
 </ul>
 <h2 id="0331-2026-12-08">[0.33.1] - 2026-12-08<a class="headerlink" href="#0331-2026-12-08" title="Permanent link">&para;</a></h2>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
