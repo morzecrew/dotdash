@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A server's Overview opens its side column on **Exit**, the address sites see and how clean it reads, above **Address** and **Cover**.
+
 ## [0.33.1] - 2026-12-08
 
 ### Fixed
