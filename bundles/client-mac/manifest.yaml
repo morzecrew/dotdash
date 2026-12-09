@@ -126,7 +126,7 @@ parameters:
 images:
   # Its darwin/arm64 manifest, marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # Mac's subscription and the password of its proxy port. Neither reaches a
