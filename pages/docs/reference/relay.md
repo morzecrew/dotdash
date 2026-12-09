@@ -85,8 +85,8 @@ Set them in `installation.profile`, comma-separated. Any combine.
 | `hysteria2` | [Hysteria2](../guides/transports/hysteria2.md) on UDP `hysteria2_port`; devices get a `r1 · hy2` link ([below](#hysteria2)) |
 | `http-origin` | a plain-HTTP door for a [CDN that fetches in plain HTTP](../guides/cdn.md#a-cdn-that-fetches-in-plain-http) ([below](#http-origin)) |
 | `metrics` | the relay's [metrics](../operate/relay.md#metrics) |
-| `device-traffic` | bytes per device, by [pseudonym](../guides/relay-groups.md#pseudonyms), in the facts hourly, for the [manager](../get-started/devices.md#leaked-links); servers see the relay as one client |
-| `device-addresses` | addresses per device, counts only, in the facts hourly ([Devices at several addresses](../operate/relay.md#devices-at-several-addresses)) |
+| `device-traffic` | bytes per device, by [pseudonym](../guides/relay-groups.md#pseudonyms), in the facts, for the [manager](../get-started/devices.md#leaked-links); servers see the relay as one client |
+| `device-addresses` | addresses per device, counts only, in the facts ([Devices at several addresses](../operate/relay.md#devices-at-several-addresses)) |
 | `own-site` | deprecated, does nothing; keep it while you may [roll back to 0.28](../operate/relay.md#roll-back-to-028) |
 
 After turning on `mkcp` or `hysteria2`, open the UDP port in the provider's
