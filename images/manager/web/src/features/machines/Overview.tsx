@@ -387,6 +387,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                 />
             </div>
             <div className='mp-stack'>
+                <ExitCard server={s} />
                 <Address
                     title={o.address}
                     host={s.domain}
@@ -397,7 +398,6 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                     all={all}
                 />
                 <CdnsCard refs={s.cdns ?? []} />
-                <ExitCard server={s} />
             </div>
         </div>
     )
