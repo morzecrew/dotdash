@@ -191,13 +191,16 @@ def test_rows_keeps_verified_rows_of_joined_machines():
     r1 = mz.rows()["r1"]
     assert r1["morzer"] == "0.21.0" and r1["sync"]["release"] == {
         "version": "0.26.0", "hold": False, "state": "refused", "why": "gate", "at": "2026-12-03T02:10:00Z"}
-    # How many attestations it keeps where its morzer says: None for every one, absent where it doesn't say.
+    # How many attestations it keeps, here and on each target, where its morzer says (0.24, row schema 8):
+    # None for every one, absent where it doesn't say.
     out["data"]["rows"][0]["row"]["backup"] = {"targets": 1}
     assert "attestations_kept" not in mz.rows()["r1"]["backup"]
-    out["data"]["rows"][0]["row"]["backup"] |= {"attestations_kept": None}
-    assert mz.rows()["r1"]["backup"]["attestations_kept"] is None
-    out["data"]["rows"][0]["row"]["backup"] |= {"attestations_kept": 500}
-    assert mz.rows()["r1"]["backup"]["attestations_kept"] == 500
+    out["data"]["rows"][0]["row"]["backup"] |= {"attestations": {"kept": None, "kept_remote": None}}
+    b = mz.rows()["r1"]["backup"]
+    assert (b["attestations_kept"], b["attestations_kept_remote"]) == (None, None)
+    out["data"]["rows"][0]["row"]["backup"] |= {"attestations": {"kept": 500, "kept_remote": "x"}}
+    b = mz.rows()["r1"]["backup"]
+    assert (b["attestations_kept"], b["attestations_kept_remote"]) == (500, None), "only a number is a count"
     mz.run = lambda *args, stdin=None: subprocess.CompletedProcess(args, 1, "", "no target")
     assert (mz.rows(), mz.unread) == ({}, {"r1", "r2"}), "no answer: unread, which observe keeps the last row for"
 
