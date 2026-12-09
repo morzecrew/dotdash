@@ -204,10 +204,12 @@ def test_diagnostics_marks_a_dismissed_check(tmp_path):
 def test_a_machine_keeping_every_attestation_is_warned_where_its_row_says():
     net = healthy()
     assert "attestations" not in run(net), "no row says: no verdict"
-    keeps = lambda n: {**row()["backup"], "attestations_kept": n}
-    net.observed.rows |= {"a1": row(backup=keeps(500)), "r1": row(backup=keeps(None))}
+    keeps = lambda n, remote=500: {**row()["backup"], "attestations_kept": n, "attestations_kept_remote": remote}
+    net.observed.rows |= {"a1": row(backup=keeps(500)), "r1": row(backup=keeps(None)),
+                          "r2": row(backup=keeps(500, None))}
     got = run(net)["attestations"]
-    assert (got.state, got.machines, got.fix) == ("warning", ["r1"], "On each: `sudo morzer config set retention.attestations=500`")
-    net.observed.rows["r1"] = row(backup=keeps(300))
+    fix = "On each: `sudo morzer config set retention.attestations=500 retention.attestations_remote=500`"
+    assert (got.state, got.machines, got.fix) == ("warning", ["r1", "r2"], fix)
+    net.observed.rows |= {"r1": row(backup=keeps(300)), "r2": row(backup=keeps(300, 300))}
     assert (run(net)["attestations"].state, run(net)["attestations"].said) == (
-        "pass", "All 2 machines that say keep a bounded number")
+        "pass", "All 3 machines that say keep a bounded number")

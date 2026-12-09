@@ -560,10 +560,12 @@ class Morzer:
                         "backup": {"targets": count(backup.get("targets")), "last_at": word(backup.get("last_at")),
                                    "pushed_at": word(backup.get("pushed_at")),
                                    "problem": word(backup.get("problem")),
-                                   # How many attestations it keeps, None for every one; absent from a
-                                   # morzer that doesn't say.
-                                   **({"attestations_kept": count(backup["attestations_kept"])}
-                                      if "attestations_kept" in backup else {})} if backup else None}
+                                   # How many attestations it keeps here and on each target, None for
+                                   # every one; absent from a morzer before 0.24, whose row doesn't say.
+                                   **({"attestations_kept": count(kept.get("kept")),
+                                       "attestations_kept_remote": count(kept.get("kept_remote"))}
+                                      if isinstance(kept := backup.get("attestations"), dict) else {})}
+                        if backup else None}
         return None
 
     def reach(self) -> tuple[bool, str]:

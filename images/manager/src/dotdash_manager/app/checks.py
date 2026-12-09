@@ -215,17 +215,19 @@ def recovery(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirr
                          or f"All {len(joined)} machines backed up within {BACKUP_AGE // DAY} days",
                          fix="Its page shows the backup's problem; `sudo morzer backup status` there says more"
                          if by["fail"] or by["warning"] else None))
-    # A machine that keeps every attestation (retention.attestations unset) piles them up for good: judged
-    # only where its row says, which a morzer from before that never does.
-    told = {m.name: b["attestations_kept"] for m in net.machines() if m.joined
+    # A machine that keeps every attestation, here (retention.attestations unset) or on its backup targets
+    # (retention.attestations_remote unset), piles them up for good: judged only where its row says, which a
+    # morzer before 0.24 never does.
+    told = {m.name: (b["attestations_kept"], b["attestations_kept_remote"]) for m in net.machines() if m.joined
             and isinstance(b := (o.rows.get(m.name) or {}).get("backup"), dict) and "attestations_kept" in b}
     if told:
-        every = sorted(n for n, kept in told.items() if kept is None)
+        every = sorted(n for n, kept in told.items() if None in kept)
         out.append(Check(key="attestations", area="recovery", state="warning" if every else "pass",
                          title="Machines keep a bounded number of attestations", machines=every, at=o.at or None,
-                         said=f"Keep every one, which piles up for good: {_named(every)}" if every
-                         else f"All {len(told)} machines that say keep a bounded number",
-                         fix="On each: `sudo morzer config set retention.attestations=500`" if every else None))
+                         said=f"Keep every one, here or on a backup target, which piles up for good: {_named(every)}"
+                         if every else f"All {len(told)} machines that say keep a bounded number",
+                         fix="On each: `sudo morzer config set retention.attestations=500 "
+                         "retention.attestations_remote=500`" if every else None))
     return out
 
 

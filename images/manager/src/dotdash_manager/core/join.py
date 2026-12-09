@@ -132,6 +132,19 @@ def _cadence(kind: str, mz: str) -> list[str]:
     return [f"{mz} config set fleet.schedule={shlex.quote(schedule)} sync.interval={interval} || echo {shlex.quote(off)}"]
 
 
+# How many attestations a machine keeps, here and on each backup target: each
+# operation writes one, a facts refresh included, and unset keeps every one.
+KEEP_ATTESTATIONS = 500
+
+
+def _retention(mz: str) -> list[str]:
+    """Attestations kept, each bound on its own: a morzer before 0.23 has
+    neither, and one before 0.24 no remote bound, and refuses it."""
+    return [f"{mz} config set retention.{key}={KEEP_ATTESTATIONS} || echo "
+            + shlex.quote(f"join: morzer kept every attestation{where}: it bounds them once it is updated")
+            for key, where in (("attestations", ""), ("attestations_remote", " on the backup targets"))]
+
+
 # A relay's tunnel inbound on its own loopback (bundles/relay/compose).
 TUNNEL = "http://127.0.0.1:10811"
 
@@ -292,6 +305,7 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
         *_follow(m.name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials, m.folder),
         *_updates(bundle(m), mz),
         *_cadence(bundle(m), mz),
+        *_retention(mz),
         *_hint(hint, mz),
         *_tunnel(tunnel, m.name, mz, target, credentials, mirror, mirror_credentials, resolver, m.folder),
         # Sync on before the first apply, so its facts go out with the first row.
@@ -324,6 +338,7 @@ def takeover(name: str, kind: str, read: str, target: str, authority: str, recip
         *_follow(name, mz, target, authority, recipient, recovery, credentials, mirror, mirror_credentials, folder),
         *_updates(kind, mz),
         *_cadence(kind, mz),
+        *_retention(mz),
         *_hint(hint, mz),
         *_tunnel(tunnel, name, mz, target, credentials, mirror, mirror_credentials, resolver, folder),
         *_tail(name, mz),

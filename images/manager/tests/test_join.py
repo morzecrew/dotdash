@@ -94,6 +94,7 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     assert "config set update.check=true update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable " \
            "update.schedule=*-*-* 04:00:00 UTC" in calls and "config set update.auto_apply=true" in calls
     assert "config set fleet.schedule=*-*-* *:*:00 sync.interval=2m" in calls, "it reports each minute"
+    assert {"config set retention.attestations=500", "config set retention.attestations_remote=500"} <= set(calls)
 
 
 def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(tmp_path):
