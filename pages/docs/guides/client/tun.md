@@ -33,7 +33,8 @@ The kill switch keeps routing rules, and an nftables table that sends DNS
 into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
 
 - Its rules stay when it stops, so a stopped client leaves only the LAN.
-- Leaving the profile, or a reboot, takes them out ([From boot](#from-boot)).
+- Leaving the profile takes them out. After a reboot they are back before
+  the network comes up ([From boot](#from-boot)).
 - `doctor` checks they are in place.
 
 !!! warning
@@ -42,55 +43,25 @@ into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
 
 ### From boot
 
-After a boot the machine gets out directly until Docker starts the client.
-This unit closes that gap. It needs `nft`. Keep the table word for word:
+Under `tun`, morzer runs the kill switch's rules at every boot, before the
+network comes up, and the client keeps them from when Docker starts it.
 
-```text title="/etc/dotdash-killswitch.nft"
-table inet dotdash {
-	chain output {
-		type nat hook output priority dstnat; policy accept;
-		meta skgid 65531 return
-		fib daddr type local return
-		meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
-		meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
-	}
-	chain prerouting {
-		type nat hook prerouting priority dstnat; policy accept;
-		fib daddr type local return
-		meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
-		meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
-	}
-}
-```
+- The step first runs at the next boot, not during the update that adds it.
+- It writes `/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf`,
+  so systemd-networkd keeps the rules when it starts. The file stays after
+  you leave the profile.
+- Without `nft` on the host, DNS reaches the LAN's resolvers until the client
+  starts.
+- Where the initrd brings the network up, as Ubuntu 26.04's cloud images do,
+  the step runs after it. `morzer doctor` warns, and
+  [morzer's guide](https://morzecrew.github.io/morzer/authoring/hooks/#the-gap-before-network-cannot-close)
+  has the opt-out.
 
-```ini title="/etc/systemd/system/dotdash-killswitch.service"
-[Unit]
-Description=dotdash kill switch rules, before the network
-DefaultDependencies=no
-Wants=network-pre.target
-Before=network-pre.target shutdown.target
-Conflicts=shutdown.target
-
-[Service]
-Type=oneshot
-# The kill switch's rules, IPv4's and IPv6's ($$ is systemd's $).
-ExecStart=-/bin/sh -c 'for f in -4 -6; do ip $$f rule add pref 9001 lookup main suppress_prefixlength 0; ip $$f route replace unreachable default table 9002; ip $$f rule add pref 9002 lookup 9002; done'
-ExecStart=-/usr/sbin/nft -f /etc/dotdash-killswitch.nft
-
-[Install]
-WantedBy=sysinit.target
-```
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable dotdash-killswitch.service
-```
-
-Xray, and `inbound_ports` replies, get out seconds after Docker starts the
-client. Disable the unit before removing dotdash-client:
+A unit you added by hand for this before is no longer needed:
 
 ```sh
 sudo systemctl disable dotdash-killswitch.service
+sudo rm /etc/systemd/system/dotdash-killswitch.service /etc/dotdash-killswitch.nft
 ```
 
 ## A service the router forwards

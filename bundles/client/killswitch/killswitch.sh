@@ -48,7 +48,9 @@
 # (another network, a reconnect). The rules stay when the service stops, so
 # an update, a restart or `morzer stop` never opens the machine: `clean`,
 # which the base files run as this service (compose/compose.yaml), takes them
-# out once the tun profile is left. By hand, as root: ip rule del pref 9001;
+# out once the tun profile is left. From a reboot, `boot`, a boot step on the
+# host itself (manifest `boot`), puts them back before the network comes up,
+# and the service keeps them once Docker starts it. By hand, as root: ip rule del pref 9001;
 # ip rule del pref 9002 (and the same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
 # rule del pref 8994; ip rule del pref 8995; ip route flush table 9005.
@@ -190,6 +192,21 @@ clean)
 		wait $! || true
 	done
 	;;
+boot)
+	# On the host, before its network: systemd-networkd deletes the routing
+	# rules it did not add when it starts (ManageForeignRoutingPolicyRules),
+	# so this drop-in keeps them, read by the networkd this boot starts. Then
+	# the rules, and the DNS table where the host has nft; inbound_ports waits
+	# for the service, as it needs the uplinks.
+	keep=/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf
+	[ -e "$keep" ] || { mkdir -p "${keep%/*}" && printf '[Network]\nManageForeignRoutingPolicyRules=no\n' >"$keep"; } ||
+		echo "killswitch: could not write $keep: systemd-networkd may delete the rules when it starts" >&2
+	command -v nft >/dev/null ||
+		echo "killswitch: no nft on this host: DNS reaches the LAN's resolvers until the service starts" >&2
+	ports=
+	on
+	echo "killswitch: on from boot, until the service keeps it"
+	;;
 run)
 	echo "killswitch: on; nothing leaves around TUN but Xray's own connections"
 	del 8996 8997 8998 8999 # as in off
@@ -204,5 +221,5 @@ run)
 		wait $! || true
 	done
 	;;
-*) echo "killswitch.sh [run|clean]" >&2; exit 2 ;;
+*) echo "killswitch.sh [run|clean|boot]" >&2; exit 2 ;;
 esac
