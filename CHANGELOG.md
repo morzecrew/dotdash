@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **dotdash-client-mac**, a client for Apple silicon Macs that runs natively under launchd with morzer 0.24: a TUN sends every connection through dotdash, and a pf kill switch drops what would leave around it. Its proxy port takes the Linux client's rules.
+
 ### Changed
 
 - A server's Overview opens its side column on **Exit**, the address sites see and how clean it reads, above **Address** and **Cover**.

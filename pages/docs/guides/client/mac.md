@@ -1,18 +1,15 @@
 # On a Mac
 
-On a Mac, dotdash-client runs as a proxy port, with the same
-[rules](rules.md) as on Linux. Only apps set to use it go through dotdash.
+On a Mac, dotdash-client-mac runs natively under launchd, with no Docker. A
+TUN sends every connection of the Mac through dotdash, and a kill switch
+stops anything leaving around it. A proxy port takes the same
+[rules](rules.md) as on Linux.
 
 ## What the Mac needs
 
 - **Apple silicon.** Intel Macs are not supported.
-- **Docker Desktop**, set to:
-    - allow the default Docker socket (Advanced);
-    - share `/opt` (Resources, File sharing);
-    - start when you sign in (General). The proxy runs only while Docker
-      Desktop does.
 - **FileVault on.** `init` refuses without it.
-- **morzer 0.18.0 or later and `sops` in `/usr/local/bin`.** Not from
+- **morzer 0.24.0 or later and `sops` in `/usr/local/bin`.** Not from
   Homebrew: root runs tools only from a directory only root can change. See
   [Installing morzer on a Mac](https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac):
 
@@ -22,6 +19,9 @@ On a Mac, dotdash-client runs as a proxy port, with the same
       | sudo sh -s -- --dir /usr/local/bin
     ```
 
+- **No other VPN or TUN app running.** Two of them fight over the routes and
+  the resolver.
+
 ## Install
 
 1. [Add a device on the server](../../get-started/client.md) and print its URL.
@@ -29,80 +29,86 @@ On a Mac, dotdash-client runs as a proxy port, with the same
 
     ```sh
     morzer secret recipients generate-recovery-key ~/client-recovery.key   # keep it off the Mac
-    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/client:stable \
+    sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/client-mac:stable \
       --recovery-recipient age1…
     sudo morzer secret set subscription_url    # the URLs, one a line
     sudo morzer apply
     sudo morzer doctor
     ```
 
-3. Check the port on `127.0.0.1:7890`, as in step 3 of
-   [Install](../../get-started/client.md#install).
+3. Check the way out: `curl -sI https://www.example.com` answers, and
+   `scutil --dns | head` lists `169.254.10.1` as resolver #1.
 
-`doctor` warns about `secrets.ephemeral-storage` and `secrets.owner` on every
-Mac. Both are expected.
+`doctor` warns about `secrets.ephemeral-storage` on every Mac. It is
+expected.
 
-## What runs on a Mac
+## What runs
 
-| | On a Mac |
-| --- | --- |
-| **Proxy port**, the default | yes, on `127.0.0.1`, or [shared with the LAN](network.md) |
-| [`openflux`](openflux.md) profile | yes |
-| [`tun`](tun.md) profile | no: refused |
-| [`gateway=true`](tun.md#a-gateway-for-the-lan) | no: it needs `tun` |
+Two launchd services, as root:
 
-`dns_listen`, `dns_server` and `inbound_ports` do nothing on a Mac. The
-`killswitch` container runs but idles.
+- **The kill switch**, loaded at boot before anything else.
+- **Xray**, started once the secrets are rendered. Its TUN, `utun99`, takes
+  every IPv4 connection of the Mac. While it runs, the Mac's resolver is the
+  TUN: names get fake addresses, and the server resolves them. Xray's own
+  lookups, of dotdash's servers and of what [direct rules](rules.md) send
+  around it, go straight to `dns_server`.
 
-To [share the port](network.md), find the Mac's address with
-`ipconfig getifaddr en0` (Wi-Fi). If the macOS firewall asks, allow Docker's
-incoming connections.
+IPv6 does not go through dotdash. AAAA lookups get no answer, so apps use
+IPv4, and the kill switch drops the rest.
 
-## Point the Mac at the port
+## The kill switch
 
-**For the whole Mac:**
+pf rules in the anchor `com.apple/dotdash-client-mac`, which macOS's own
+`/etc/pf.conf` evaluates. Out of the Mac they let through:
 
-1. Open System Settings, Network, your network, Details, Proxies.
-2. Turn on **Web proxy (HTTP)** and **Secure web proxy (HTTPS)**, both
-   `127.0.0.1` port `7890`.
-3. Keep the default bypass list.
+- the TUN and the loopback;
+- Xray's own connections, by its group `_dotdash`;
+- DHCP and the LAN: the private ranges, link-local and multicast.
 
-Or in Terminal:
+Everything else is dropped, DNS to any server included. So while Xray
+restarts, on a new subscription or after a crash, nothing leaves around
+dotdash. `doctor` checks the rules are in place.
 
-```sh
-networksetup -listallnetworkservices                 # Wi-Fi, Ethernet, …
-sudo networksetup -setwebproxy Wi-Fi 127.0.0.1 7890
-sudo networksetup -setsecurewebproxy Wi-Fi 127.0.0.1 7890
-# and off again
-sudo networksetup -setwebproxystate Wi-Fi off
-sudo networksetup -setsecurewebproxystate Wi-Fi off
-```
+## The proxy port
 
-Set it on each network the Mac uses, such as Wi-Fi and Ethernet.
-
-**For one app**, set its proxy to SOCKS5 or HTTP, `127.0.0.1`, port `7890`.
-Terminal tools read variables:
+`127.0.0.1:7890`, SOCKS5 and HTTP, for apps that want a proxy anyway. To
+[share it with the LAN](network.md):
 
 ```sh
-export http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890
-export all_proxy=socks5h://127.0.0.1:7890
+sudo morzer config set listen=0.0.0.0
+sudo morzer task run proxy-config "$(ipconfig getifaddr en0)"
 ```
 
-No PAC file is needed. Xray already sends the [direct rules](rules.md) around
-dotdash.
+If the macOS firewall asks, allow Xray's incoming connections.
 
-## What is weaker than on Linux
+The Linux client's `gateway`, `dns_listen`, `inbound_ports` and
+[`openflux`](openflux.md) are not on a Mac.
 
-- **Only apps set to the proxy go through dotdash.** There is no kill
-  switch.
-- **Nothing runs before a login**, as Docker Desktop starts at sign-in.
-- **Secrets are on disk**, readable by root and the Docker Desktop user.
+## Stop and remove
 
-More in morzer's [Platforms](https://morzecrew.github.io/morzer/latest/explanation/platforms/).
+`sudo morzer stop` stops Xray and leaves the kill switch's rules, as on Linux:
+the Mac reaches the LAN and nothing else. A reboot clears them, and a stopped
+installation doesn't load them again. `sudo morzer start` brings both back.
+
+To remove dotdash-client-mac, take the rules out first:
+
+```sh
+sudo morzer task run killswitch-off
+sudo morzer installation remove --force --confirm <installation id>   # sudo morzer status shows it
+```
+
+Removed without that, the Mac stays cut off until a reboot, or until:
+
+```sh
+sudo pfctl -a com.apple/dotdash-client-mac -F all
+```
 
 ## Troubleshooting
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
-  `sudo morzer config set port=7891`.
+  `sudo morzer config set port=7893`; Xray keeps 7891 and 7892 for itself.
 - **`doctor` fails `secrets.disk-encryption`:** turn FileVault on.
-- **`doctor` fails `runtime.file-sharing`:** share `/opt` in Docker Desktop.
+- **`doctor` fails `killswitch`:** run `sudo morzer start`, or check
+  `sudo pfctl -a com.apple/dotdash-client-mac -s rules`.
+- **Nothing resolves:** `scutil --dns` shows another resolver first, such as
+  another VPN's. Quit it, then `sudo morzer restart`.

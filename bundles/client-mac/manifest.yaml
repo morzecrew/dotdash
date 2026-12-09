@@ -1,0 +1,163 @@
+# yaml-language-server: $schema=https://morzecrew.github.io/morzer/schemas/selfhost-v1alpha1-manifest.json
+api_version: selfhost/v1alpha1
+kind: application-release
+
+metadata:
+  name: dotdash-client-mac
+  # Stamped by `morzer release build --version X`, together with VERSION.
+  version: 0.0.0
+  description: "A dotdash client for a Mac, natively under launchd: every connection through dotdash by a TUN, with a kill switch, and a SOCKS and HTTP proxy port, from one subscription URL"
+  vendor: morzecrew
+  release_notes: RELEASE.md
+
+# Native programs that macOS's launchd runs, no container (morzer 0.24): the
+# kill switch, and Xray from the darwin/arm64 payload of the xray image.
+runtimes:
+  launchd:
+    files:
+      - native/services.yaml
+
+configuration:
+  # Xray's config directory (XRAY_SOURCE_DIR, native/services.yaml): every
+  # *.json in it, and nothing else.
+  - template: templates/config.json.tmpl
+    target: /etc/dotdash-client-mac/xray/10-client.json
+    mode: "0644"
+  - template: templates/subscription.json.tmpl
+    target: /etc/dotdash-client-mac/xray/20-subscription.json
+    mode: "0644"
+
+secrets:
+  source: /etc/dotdash-client-mac/secrets.sops.yaml
+  render_to: /var/run/dotdash-client-mac/secrets
+  schema: secrets.schema.yaml
+
+compatibility:
+  # The first manager that runs launchd.
+  min_manager_version: "0.24.0"
+  rollback_safe: true
+  # No database, which an unattended update needs declared.
+  database: none
+
+# Nothing to back up: the subscription's cached links and fetched geodata,
+# kept in the data directory, come back from the subscription URL.
+backup:
+  data: none
+
+requirements:
+  platforms: [darwin]
+  architectures: [arm64]
+  memory: 256MiB
+  disk: 256MiB
+  ports: ["{{ .Parameters.port }}"]
+
+parameters:
+  listen:
+    type: string
+    default: 127.0.0.1
+    description: "The address the proxy port listens on: 127.0.0.1 for this Mac alone; anything else, such as 0.0.0.0 for the network, and devices need proxy_user and the proxy_password secret"
+    services: [xray]
+  port:
+    type: port
+    default: 7890
+    description: The SOCKS5 and HTTP proxy port, both on one
+    services: [xray]
+  proxy_user:
+    type: string
+    default: dotdash
+    description: The username devices give, with the proxy_password secret, when listen is not 127.0.0.1
+    services: [xray]
+  subscription_interval:
+    type: int
+    default: 3600
+    description: Seconds between fetches of the subscription, through dotdash where it gets through and directly otherwise
+    services: [xray]
+  dns_server:
+    type: string
+    default: 1.1.1.1
+    description: "The DNS server, by IPv4 address, asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't. Every other name goes to dotdash, which the server resolves"
+    services: [xray]
+  # morzer wants a default for every parameter it doesn't ask for at init:
+  # a comment, which the templates skip, showing a rule's form.
+  block_rules:
+    type: text
+    default: "# One rule per line, without its target, such as DOMAIN-SUFFIX,ads.example"
+    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
+    services: [xray]
+  proxy_rules:
+    type: text
+    default: "# One rule per line, without its target, such as GEOSITE,github"
+    description: "Destinations sent through dotdash even when a direct rule matches them too, one rule per line without its target, of the types block_rules takes; block rules still come first; \"#\" starts a comment"
+    services: [xray]
+  direct_rules:
+    type: text
+    default: "# One rule per line, without its target, such as IP-CIDR,192.168.0.0/16"
+    description: "Destinations reached directly, not through dotdash, one rule per line without its target, such as IP-CIDR,192.168.0.0/16, of the types block_rules takes; \"#\" starts a comment"
+    services: [xray]
+  # Empty for Xray's own: the entrypoint fetches a pinned one only when set.
+  geoip:
+    type: string
+    default: ""
+    description: "A geoip.dat in place of Xray's own, as \"<url> <sha256>\": fetched through dotdash once the client runs, within a minute, and kept, so later starts need no fetch. Set it first, and rules naming its lists once the log says it was fetched; empty for Xray's own"
+    services: [xray]
+  geosite:
+    type: string
+    default: ""
+    description: "A geosite.dat in place of Xray's own, as \"<url> <sha256>\", fetched and kept as geoip's is; empty for Xray's own"
+    services: [xray]
+  ipv6:
+    type: enum
+    values: [allow, block]
+    default: allow
+    description: "IPv6 destinations given to the proxy port. allow: through dotdash like the rest. block: refused before any other rule. The TUN carries IPv4 alone, and the kill switch drops IPv6 leaving this Mac but for its link"
+    services: [xray]
+  probe_url:
+    type: string
+    default: https://www.gstatic.com/generate_204
+    description: What picking the fastest link and the health check fetch through dotdash; any 2xx is healthy
+    services: [xray]
+  cdn:
+    type: enum
+    values: [use, skip]
+    default: use
+    description: "Links through a CDN. use: like any other link. skip: never picked nor probed. Only a subscription with nothing else still sends traffic to one: what the balancer can't place goes to the first link, and servers list CDN links last"
+    services: [xray]
+
+images:
+  # Its darwin/arm64 manifest, marked a native payload (platform-images,
+  # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+
+# What an authority's desired-state document may set here (morzer 0.16): the
+# Mac's subscription and the password of its proxy port. Neither reaches a
+# command line or a hook.
+managed:
+  secrets: [subscription_url, proxy_password]
+
+tasks:
+  proxy-config:
+    description: "Print the SOCKS5 and HTTP proxy settings devices need, with proxy_user and proxy_password once listen is not 127.0.0.1; argument: the address devices reach this Mac at (output is a credential)"
+    service: proxy-config
+    # Under launchd the program is the service's own, and the command its
+    # first arguments, the task's after them.
+    command: ["print"]
+    args: true
+    timeout: 1m
+  killswitch-off:
+    description: "Take the kill switch's pf rules out until the next boot or start, so this Mac reaches the internet around dotdash: run it before installation remove"
+    service: killswitch
+    command: ["off"]
+    timeout: 1m
+
+health:
+  checks:
+    # Fetches probe_url through dotdash, up to three tries. `doctor` runs it
+    # too, and fails, so a notify target hears when this Mac cannot get out
+    # through dotdash.
+    - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m}
+    # pf is on and the kill switch's anchor holds its rules.
+    - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s}
+
+retention:
+  releases: 3
+  backups: 3

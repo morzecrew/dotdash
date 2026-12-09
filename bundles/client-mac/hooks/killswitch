@@ -1,0 +1,13 @@
+#!/bin/sh
+# Healthy when pf is on, its main ruleset evaluates com.apple/*, and the kill
+# switch's anchor holds its last rule (killswitch/killswitch.sh).
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+ANCHOR=com.apple/dotdash-client-mac
+
+pfctl -s info 2>/dev/null | grep -q '^Status: Enabled' \
+  || { echo "pf is off: the kill switch blocks nothing" >&2; exit 1; }
+pfctl -s rules 2>/dev/null | grep -qF 'anchor "com.apple/*"' \
+  || { echo "pf's main ruleset does not evaluate com.apple/*, where the kill switch is" >&2; exit 1; }
+pfctl -a "$ANCHOR" -s rules 2>/dev/null | grep -qx 'block drop out quick all' \
+  || { echo "the kill switch's rules are not in pf's anchor $ANCHOR" >&2; exit 1; }
