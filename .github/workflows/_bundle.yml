@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       bundle:
-        description: "The bundle: server, relay, client, canary or manager"
+        description: "The bundle: server, relay, client, client-mac, canary or manager"
         type: string
         required: true
       version:
@@ -93,12 +93,15 @@ jobs:
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
       components: ""
       probe-paths: ""
+      # The Mac's bundle installs on a Mac, natively, with no rig.
+      smoke-platform: ${{ inputs.bundle == 'client-mac' && 'darwin' || 'linux' }}
       # Folded: each line one space in the JSON.
       operator-secrets: >-
         ${{ fromJSON('{
         "server": "upstreams",
         "relay": "",
         "client": "subscription_url",
+        "client-mac": "subscription_url",
         "canary": "",
         "manager": ""
         }')[inputs.bundle] }}
@@ -107,6 +110,7 @@ jobs:
         "server": "--domain dotdash.test --set probe_url=http://11.99.0.10:8000/ --set upstream_probe_url=http://11.99.0.10:8000/ --set cert_issuer=internal --profile xdns",
         "relay": "--domain relay.test --set cert_issuer=internal --profile own-site --set name=r1 --set gateway_interval=5 --set dotdash_servers=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
         "client": "",
+        "client-mac": "",
         "canary": "--set dotdash_server=www.gstatic.com --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig",
         "manager": ""
         }')[inputs.bundle] }}

@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       bundle:
-        description: "The bundle: server, relay, client, canary or manager"
+        description: "The bundle: server, relay, client, client-mac, canary or manager"
         type: string
         required: true
     secrets:

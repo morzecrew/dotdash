@@ -43,13 +43,13 @@ jobs:
       - id: changes
         run: |
           set -euo pipefail
-          all="server relay client canary manager"
+          all="server relay client client-mac canary manager"
           # The merge commit's first parent is the base branch.
           names=$(git diff --name-only HEAD^1 HEAD | while read -r f; do
             case ${f} in
             bundles/*/*) f=${f#bundles/} && echo "${f%%/*}" ;;
             .github/smoke.d/* | .github/tests/* | .github/workflows/release.yml) echo server ;;
-            .github/client-smoke.d/pre-apply/server.txt) echo server client ;;
+            .github/client-smoke.d/pre-apply/server.txt) echo server client client-mac ;;
             .github/*-smoke.d/*) f=${f#.github/} && echo "${f%%-smoke.d/*}" ;;
             .github/workflows/*-release.yml) f=${f#.github/workflows/} && echo "${f%-release.yml}" ;;
             .github/workflows/pr.yml | .github/workflows/main.yml | .github/workflows/_bundle.yml | .github/workflows/_main.yml) echo "${all}" ;;

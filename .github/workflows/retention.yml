@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [dotdash/server, dotdash/canary, dotdash/relay, dotdash/client, dotdash/manager]
+        package: [dotdash/server, dotdash/canary, dotdash/relay, dotdash/client, dotdash/client-mac, dotdash/manager]
     # The package API is reached with GH_PAT, not GITHUB_TOKEN.
     permissions: {}
     uses: morzecrew/bundle-ci/.github/workflows/retention.yml@ddb37351dbcb7bdc18eb101a6722a2935d6e2d51 # v0.14.1

@@ -1,8 +1,8 @@
 # bundles/client-mac on a Mac: morzer's release verify, which reads the
 # native payload of each image a launchd service runs, and the kill switch's
-# pf rules on a disposable runner, which allows sudo. bundle-ci builds,
-# smoke-tests and publishes a bundle by installing it on Linux, so it takes
-# no darwin-only bundle yet; until it does, this is the Mac bundle's CI.
+# pf rules on a disposable runner, which allows sudo. bundle-ci builds the
+# bundle and installs it on a Mac (pr.yml, main.yml and client-mac-release.yml,
+# with smoke-platform darwin); these are the checks it does not make.
 name: client-mac
 
 on:
