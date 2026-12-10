@@ -34,7 +34,7 @@ services:
     environment:
       XRAY_SOURCE_DIR: /etc/dotdash-client-mac/xray
       # Beside the secrets: the resolved config holds them.
-      XRAY_RUNTIME_DIR: /var/run/dotdash-client-mac/xray
+      XRAY_RUNTIME_DIR: /var/db/dotdash-client-mac/xray
       # While Xray runs, the system resolver is the TUN's gateway, whose
       # questions config.json.tmpl sends to the dns outbound.
       XRAY_TUN_SYSTEM_DNS: "1"
@@ -71,4 +71,4 @@ services:
       LISTEN: ${DOTDASH_CLIENT_MAC_PARAM_LISTEN:-127.0.0.1}
       PORT: ${DOTDASH_CLIENT_MAC_PARAM_PORT:-7890}
       PROXY_USER: ${DOTDASH_CLIENT_MAC_PARAM_PROXY_USER:-dotdash}
-      PROXY_PASSWORD_FILE: /var/run/dotdash-client-mac/secrets/proxy_password
+      PROXY_PASSWORD_FILE: /var/db/dotdash-client-mac/secrets/proxy_password

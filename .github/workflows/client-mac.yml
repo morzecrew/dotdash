@@ -111,7 +111,7 @@ jobs:
       - name: off takes the rules out
         run: |
           set -euo pipefail
-          token=$(cat "${KILLSWITCH_TOKEN}")
+          token=$(sudo cat "${KILLSWITCH_TOKEN}")
           sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" bundles/client-mac/killswitch/killswitch.sh off
           ! sudo bundles/client-mac/hooks/killswitch 2>/dev/null || { echo "the health check passes with the rules out"; exit 1; }
           ! sudo pfctl -s References 2>/dev/null | grep -qw "${token}" || { echo "pf still holds the token"; exit 1; }
