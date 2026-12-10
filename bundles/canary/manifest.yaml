@@ -38,8 +38,9 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The manager this bundle is verified and rehearsed with.
-  min_manager_version: "0.17.0"
+  # The manager this bundle is verified and rehearsed with, and the first that
+  # reads published.refresh_every.
+  min_manager_version: "0.24.0"
   # 0.24.0 dropped every dotdash_* value the releases before it require for
   # the targets secret, so a canary before it takes 0.24.0 by hand, targets
   # set first, and going back past it is a restore of the pre-update backup.
@@ -125,7 +126,7 @@ images:
   # The probe's and the tasks' shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #208 on: $canary.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # targets this canary checks, from those machines' facts. It reaches no
@@ -135,11 +136,13 @@ managed:
   secrets: [targets]
 
 # What this machine tells the authority it follows when sync.recipient is set:
-# the facts task's JSON, run again before every fleet publish (morzer 0.17),
-# so it gives the probe's latest reading of each target.
+# the facts task's JSON, run again before a fleet publish once it is 5
+# minutes old, a probe round (check_interval), so it gives the probe's latest
+# reading of each target while the rows go out on every publish.
 published:
   task: facts
   refresh: publish
+  refresh_every: 5m
 
 tasks:
   facts:

@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Servers, relays and canaries need morzer 0.24.0: run `sudo morzer self-update` on each before updating. A fleet publish runs the facts task only once the facts are 5 minutes old, 15 on a relay, so a machine reporting each minute runs a few hundred task operations a day, not 1,440.
+
+- Joining or taking over a machine has it keep 500 attestations, here and on each backup target. The manager's check warns about a machine that keeps every one in either place, as morzer 0.24 reports both.
+
+- Under the client's `tun` profile, morzer puts the kill switch's rules in at every boot, before the network, and systemd-networkd no longer deletes them; the client needs morzer 0.23.0. A unit added by hand from **From boot** is no longer needed: disable it and delete its two files.
+
 - A server's Overview opens its side column on **Exit**, the address sites see and how clean it reads, above **Address** and **Cover**.
 
 ## [0.33.1] - 2026-12-08

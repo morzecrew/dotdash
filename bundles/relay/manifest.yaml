@@ -38,11 +38,11 @@ runtimes:
       # Traffic per inbound and outbound, and the verdicts on the servers,
       # into the node exporter's textfile directory.
       metrics: [compose/metrics.yaml]
-      # The bytes each device moves, in the facts the manager reads hourly,
+      # The bytes each device moves, in the facts the manager reads,
       # which flags a device moving far more than usual: a leaked link.
       device-traffic: [compose/device-traffic.yaml]
       # How many addresses each device is connected from right now, in the
-      # facts the manager reads hourly, which flags a device at several at
+      # facts the manager reads, which flags a device at several at
       # once, or on two relays at once: a leaked link. Counts only, never an
       # address.
       device-addresses: [compose/device-addresses.yaml]
@@ -73,9 +73,8 @@ secrets:
 
 compatibility:
   # The manager this bundle is verified and rehearsed with, and the first that
-  # checks requirements.ports by address, protocol and profile, and lets
-  # listen default to empty.
-  min_manager_version: "0.18.0"
+  # reads published.refresh_every.
+  min_manager_version: "0.24.0"
   # 0.19.0 dropped values the releases before it require (dotdash_servers,
   # dotdash_public_key, vless_clients and dotdash_id among them), so going
   # back past it is a restore of the pre-update backup, which upgrade_from
@@ -286,7 +285,7 @@ images:
   # The relay-entry task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
   # The relay's own site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
@@ -314,13 +313,14 @@ managed:
 # sync.recipient is set: the facts task's JSON.
 published:
   task: facts
-  # Run again before every fleet publish, hourly, so the device-traffic
-  # profile's counts are an hour old at most, and the device-addresses
-  # profile's are read then, within 15 minutes past the hour on every
-  # machine (the fleet timer's spread); without it the facts are the same
-  # each time and stay as they are. One task operation an hour in the
-  # journal and the attestations (retention.attestations).
+  # Run again before a fleet publish once the facts are 15 minutes old, so
+  # the device-traffic profile's counts and the device-addresses profile's
+  # addresses are a quarter of an hour old at most, while the rows still go
+  # out on every publish, each minute under a manager's fleet.schedule. Each
+  # run is a task operation in the journal and the attestations
+  # (retention.attestations, retention.attestations_remote).
   refresh: publish
+  refresh_every: 15m
 
 tasks:
   relay-entry:

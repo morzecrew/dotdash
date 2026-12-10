@@ -55,8 +55,8 @@ secrets:
 
 compatibility:
   # The manager this bundle is verified and rehearsed with, and the first
-  # that reads platforms.
-  min_manager_version: "0.18.0"
+  # that runs boot steps.
+  min_manager_version: "0.23.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
@@ -168,7 +168,7 @@ images:
   killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
   # The proxy-config task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 
@@ -185,6 +185,19 @@ tasks:
     command: ["sh", "/task/proxy-config.sh"]
     args: true
     timeout: 1m
+
+# Under the tun profile, at every boot, before the host's network comes up:
+# the kill switch's rules, which the killswitch service keeps from when
+# Docker starts it (killswitch/killswitch.sh boot). No undo: `morzer stop`
+# keeps them, as stopping the service does, and the base files' killswitch
+# service takes them out once the profile is left.
+boot:
+  - name: killswitch
+    stage: before-network
+    command: [killswitch/killswitch.sh, boot]
+    profiles: [tun]
+    platforms: [linux]
+    timeout: 10s
 
 health:
   checks:

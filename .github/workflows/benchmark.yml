@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: morzecrew/bundle-ci
-          ref: ddb37351dbcb7bdc18eb101a6722a2935d6e2d51 # v0.14.1
+          ref: b8af22d91b1ae8eda70a4b866cff3ff63c71bbbd # v0.15.0
           path: .bundle-ci
           persist-credentials: false
 
@@ -75,7 +75,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REHEARSE_PUBKEY: ${{ vars.MINISIGN_DEV_PUBKEY }}
-          REHEARSE_MORZER_VERSION: "0.23.0"
+          REHEARSE_MORZER_VERSION: "0.24.0"
           REHEARSE_BUNDLE_DIR: bundles/server
           # The smoke hooks' pre-apply alone, for the rig's stand-in upstream
           # and target: the hooks themselves would run against the published

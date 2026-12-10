@@ -43,7 +43,7 @@ runtimes:
       # Traffic per inbound and outbound, and the gate's verdicts on its
       # upstreams, into the node exporter's textfile directory.
       metrics: [compose/metrics.yaml]
-      # The bytes each device moves, in the facts the manager reads hourly,
+      # The bytes each device moves, in the facts the manager reads,
       # which flags a device moving far more than usual: a leaked link.
       device-traffic: [compose/device-traffic.yaml]
       # An OpenFlux exit per device listed in openflux_channels, which that
@@ -60,9 +60,8 @@ runtimes:
 
 compatibility:
   # The manager this bundle is verified and rehearsed with, and the first that
-  # checks requirements.ports by address, protocol and profile, and lets
-  # listen default to empty.
-  min_manager_version: "0.18.0"
+  # reads published.refresh_every.
+  min_manager_version: "0.24.0"
   # 0.7.0 alone declared false (0.4.0 before it): it renamed healthcheck_* to
   # probe_* and replaced the upstream settings with the upstreams secret, and
   # an update retires the old values, so 0.6.x would come back without them.
@@ -370,7 +369,7 @@ images:
   # hooks/policy reads the rendered config with it, run with no network, so
   # the host needs no jq of its own.
   jq: ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:22d387ad9c7916eeeddb9052d0fd090c7dd2e1ef4aa21d2d9212369aca73a223
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
@@ -436,11 +435,14 @@ managed:
 # sync.recipient is set: the facts task's JSON.
 published:
   task: facts
-  # Run again before every fleet publish, hourly, so the device-traffic
-  # profile's counts are an hour old at most; without it the facts are
-  # the same each time and stay as they are. One task operation an hour
-  # in the journal and the attestations (retention.attestations).
+  # Run again before a fleet publish once the facts are 5 minutes old, so the
+  # upstreams lines' verdicts, the exit and the device-traffic profile's
+  # counts reach the authority within minutes, while the rows still go out
+  # on every publish, each minute under a manager's fleet.schedule. Each run
+  # is a task operation in the journal and the attestations
+  # (retention.attestations, retention.attestations_remote).
   refresh: publish
+  refresh_every: 5m
 
 tasks:
   client-config:
