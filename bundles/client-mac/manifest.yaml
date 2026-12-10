@@ -29,9 +29,7 @@ configuration:
 
 secrets:
   source: /etc/dotdash-client-mac/secrets.sops.yaml
-  # Not /var/run, which group daemon can write: morzer 0.24.0 misreads that
-  # group's members on a Mac and refuses it. /var/db only root can write.
-  render_to: /var/db/dotdash-client-mac/secrets
+  render_to: /var/run/dotdash-client-mac/secrets
   schema: secrets.schema.yaml
 
 compatibility:
