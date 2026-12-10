@@ -17,7 +17,8 @@ your own server outside it. It ships as five
 | --- | --- | --- |
 | **[dotdash](get-started/server.md)** | outside the restricted network | Xray REALITY on 443 behind a cover site |
 | **[dotdash-relay](get-started/relay.md)** | inside it | carries devices to their servers when only some addresses get through |
-| **[dotdash-client](get-started/client.md)** | on Linux or a Mac | sends a proxy port, the machine or a LAN through dotdash |
+| **[dotdash-client](get-started/client.md)** | on Linux | sends a proxy port, the machine or a LAN through dotdash |
+| **[dotdash-client-mac](guides/client/mac.md)** | on an Apple silicon Mac | sends the Mac through dotdash, natively |
 | **[dotdash-canary](get-started/canary.md)** | inside it | connects like a device and alerts when blocked |
 | **[dotdash-manager](get-started/manager.md)** | on your machine, a server or a VM | runs the network from a web UI |
 

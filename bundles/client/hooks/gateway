@@ -8,9 +8,6 @@
 set -euo pipefail
 
 [ "${DOTDASH_CLIENT_PARAM_GATEWAY:-false}" = true ] || { echo "not this LAN's gateway (gateway=false)"; exit 0; }
-# A Mac refuses the tun profile, so the hint below would send it in circles.
-[ "$(uname -s)" != Darwin ] \
-  || { echo "gateway is on, but a Mac is no LAN's gateway: the tun profile is Linux-only. sudo morzer config set gateway=false" >&2; exit 1; }
 ip link show Meta >/dev/null 2>&1 \
   || { echo "gateway is on, but there is no TUN interface: sudo morzer config set installation.profile=tun" >&2; exit 1; }
 [ "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 ] \

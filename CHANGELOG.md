@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **dotdash-client runs on Linux only.** A Mac uses dotdash-client-mac, which runs natively and adds a TUN with a kill switch. `morzer update` refuses the new release on a Mac that ran dotdash-client in Docker Desktop: remove it with `sudo morzer uninstall` and install dotdash-client-mac.
+
 - Servers, relays and canaries need morzer 0.24.0: run `sudo morzer self-update` on each before updating. A fleet publish runs the facts task only once the facts are 5 minutes old, 15 on a relay, so a machine reporting each minute runs a few hundred task operations a day, not 1,440.
 
 - Joining or taking over a machine has it keep 500 attestations, here and on each backup target. The manager's check warns about a machine that keeps every one in either place, as morzer 0.24 reports both.
