@@ -5858,6 +5858,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Joining or taking over a machine has it keep 500 attestations, here and on each backup target. The manager's check warns about a machine that keeps every one in either place, as morzer 0.24 reports both.</p>
 </li>
 <li>
+<p>Under the client's <code>tun</code> profile, morzer puts the kill switch's rules in at every boot, before the network, and systemd-networkd no longer deletes them; the client needs morzer 0.23.0. A unit added by hand from <strong>From boot</strong> is no longer needed: disable it and delete its two files.</p>
+</li>
+<li>
 <p>A server's Overview opens its side column on <strong>Exit</strong>, the address sites see and how clean it reads, above <strong>Address</strong> and <strong>Cover</strong>.</p>
 </li>
 </ul>

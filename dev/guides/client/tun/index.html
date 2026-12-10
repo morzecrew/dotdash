@@ -2379,7 +2379,8 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 into TUN. It runs as root with <code>NET_ADMIN</code> alone, on the host's network.</p>
 <ul>
 <li>Its rules stay when it stops, so a stopped client leaves only the LAN.</li>
-<li>Leaving the profile, or a reboot, takes them out (<a href="#from-boot">From boot</a>).</li>
+<li>Leaving the profile takes them out. After a reboot they are back before
+  the network comes up (<a href="#from-boot">From boot</a>).</li>
 <li><code>doctor</code> checks they are in place.</li>
 </ul>
 <div class="admonition warning">
@@ -2388,46 +2389,23 @@ into TUN. It runs as root with <code>NET_ADMIN</code> alone, on the host's netwo
 reaches nothing but its LAN.</p>
 </div>
 <h3 id="from-boot">From boot<a class="headerlink" href="#from-boot" title="Permanent link">&para;</a></h3>
-<p>After a boot the machine gets out directly until Docker starts the client.
-This unit closes that gap. It needs <code>nft</code>. Keep the table word for word:</p>
-<div class="highlight"><span class="filename">/etc/dotdash-killswitch.nft</span><pre><span></span><code>table inet dotdash {
-    chain output {
-        type nat hook output priority dstnat; policy accept;
-        meta skgid 65531 return
-        fib daddr type local return
-        meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
-        meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
-    }
-    chain prerouting {
-        type nat hook prerouting priority dstnat; policy accept;
-        fib daddr type local return
-        meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
-        meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
-    }
-}
-</code></pre></div>
-<div class="highlight"><span class="filename">/etc/systemd/system/dotdash-killswitch.service</span><pre><span></span><code><span class="k">[Unit]</span>
-<span class="na">Description</span><span class="o">=</span><span class="s">dotdash kill switch rules, before the network</span>
-<span class="na">DefaultDependencies</span><span class="o">=</span><span class="s">no</span>
-<span class="na">Wants</span><span class="o">=</span><span class="s">network-pre.target</span>
-<span class="na">Before</span><span class="o">=</span><span class="s">network-pre.target shutdown.target</span>
-<span class="na">Conflicts</span><span class="o">=</span><span class="s">shutdown.target</span>
-
-<span class="k">[Service]</span>
-<span class="na">Type</span><span class="o">=</span><span class="s">oneshot</span>
-<span class="c1"># The kill switch's rules, IPv4's and IPv6's ($$ is systemd's $).</span>
-<span class="na">ExecStart</span><span class="o">=</span><span class="s">-/bin/sh -c 'for f in -4 -6</span><span class="c1">; do ip $$f rule add pref 9001 lookup main suppress_prefixlength 0; ip $$f route replace unreachable default table 9002; ip $$f rule add pref 9002 lookup 9002; done'</span>
-<span class="na">ExecStart</span><span class="o">=</span><span class="s">-/usr/sbin/nft -f /etc/dotdash-killswitch.nft</span>
-
-<span class="k">[Install]</span>
-<span class="na">WantedBy</span><span class="o">=</span><span class="s">sysinit.target</span>
-</code></pre></div>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>daemon-reload
-sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>dotdash-killswitch.service
-</code></pre></div>
-<p>Xray, and <code>inbound_ports</code> replies, get out seconds after Docker starts the
-client. Disable the unit before removing dotdash-client:</p>
+<p>Under <code>tun</code>, morzer runs the kill switch's rules at every boot, before the
+network comes up, and the client keeps them from when Docker starts it.</p>
+<ul>
+<li>The step first runs at the next boot, not during the update that adds it.</li>
+<li>It writes <code>/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf</code>,
+  so systemd-networkd keeps the rules when it starts. The file stays after
+  you leave the profile.</li>
+<li>Without <code>nft</code> on the host, DNS reaches the LAN's resolvers until the client
+  starts.</li>
+<li>Where the initrd brings the network up, as Ubuntu 26.04's cloud images do,
+  the step runs after it. <code>morzer doctor</code> warns, and
+  <a href="https://morzecrew.github.io/morzer/authoring/hooks/#the-gap-before-network-cannot-close">morzer's guide</a>
+  has the opt-out.</li>
+</ul>
+<p>A unit you added by hand for this before is no longer needed:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>disable<span class="w"> </span>dotdash-killswitch.service
+sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/system/dotdash-killswitch.service<span class="w"> </span>/etc/dotdash-killswitch.nft
 </code></pre></div>
 <h2 id="a-service-the-router-forwards">A service the router forwards<a class="headerlink" href="#a-service-the-router-forwards" title="Permanent link">&para;</a></h2>
 <p>Under <code>tun</code>, a forwarded service such as SSH can't answer peers outside the
