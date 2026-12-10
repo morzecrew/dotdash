@@ -55,8 +55,8 @@ secrets:
 
 compatibility:
   # The manager this bundle is verified and rehearsed with, and the first
-  # that reads platforms.
-  min_manager_version: "0.18.0"
+  # that runs boot steps.
+  min_manager_version: "0.23.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
@@ -185,6 +185,19 @@ tasks:
     command: ["sh", "/task/proxy-config.sh"]
     args: true
     timeout: 1m
+
+# Under the tun profile, at every boot, before the host's network comes up:
+# the kill switch's rules, which the killswitch service keeps from when
+# Docker starts it (killswitch/killswitch.sh boot). No undo: `morzer stop`
+# keeps them, as stopping the service does, and the base files' killswitch
+# service takes them out once the profile is left.
+boot:
+  - name: killswitch
+    stage: before-network
+    command: [killswitch/killswitch.sh, boot]
+    profiles: [tun]
+    platforms: [linux]
+    timeout: 10s
 
 health:
   checks:
