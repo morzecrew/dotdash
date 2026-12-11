@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Security:** on Linux under `tun`, a mesh VPN's own traffic, such as Tailscale's to its relays, no longer leaves directly while Xray is down. It goes through dotdash, as it already did while Xray was up, and stops with Xray.
+
+- On Linux under `tun`, DNS to a mesh VPN's resolver, `100.100.100.100`, is no longer sent into TUN, so its names, such as those under `ts.net`, resolve.
+
 - The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.
 
 ## [0.35.0] - 2026-12-11
