@@ -20,8 +20,9 @@ test('each site shows what it serves: its apps under it on Machines, its card, o
         await expect(page.getByRole('row', {name: /^vaultwarden Cover app/})).toBeVisible()
         await expect(page.getByRole('row', {name: /^r2 /})).toContainText('no cover app')
         await expect(page.getByRole('columnheader', {name: 'Cover'})).toHaveCount(0)
-        await page.goto(`${service.url}/machines?kind=app`)
-        await expect(page.getByRole('row', {name: /^vaultwarden r1/})).toBeVisible()
+        await page.goto(`${service.url}/machines?kind=utility`)
+        await expect(page.getByRole('row', {name: /^vaultwarden Cover app r1/})).toBeVisible()
+        await expect(page.getByRole('group', {name: 'Kind'}).getByRole('button', {name: /^Cover apps/})).toHaveCount(0)
         await page.goto(`${service.url}/machines?kind=canary`)
         await expect(page.getByRole('row', {name: /Cover app/})).toHaveCount(0)
 

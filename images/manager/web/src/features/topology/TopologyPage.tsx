@@ -357,6 +357,16 @@ const LAYERS: {layer: Layer; icon: LucideIcon; label: string}[] = [
     {layer: 'upstreams', icon: Waypoints, label: en.topology.upstreamLines},
     {layer: 'cdns', icon: Cloud, label: en.topology.cdns},
 ]
+/** The layers Show had on, kept in this browser for the next visit. */
+const SHOWN = 'dotdash-topology-layers'
+const storedLayers = (): Layer[] => {
+    try {
+        const v: unknown = JSON.parse(localStorage.getItem(SHOWN) ?? '[]')
+        return Array.isArray(v) ? LAYERS.map((l) => l.layer).filter((l) => v.includes(l)) : []
+    } catch {
+        return []
+    }
+}
 
 export function TopologyPage() {
     const topology = useSuspenseQuery(topologyQuery).data
@@ -424,7 +434,7 @@ type GraphProps = {topology: Topology; machines: Machines}
 function Graph({topology, machines}: GraphProps) {
     // The groups shown, or null for every group.
     const [shown, setShown] = useState<string[] | null>(null)
-    const [layers, setLayers] = useState<Layer[]>([])
+    const [layers, setLayers] = useState<Layer[]>(storedLayers)
     const cdns = useQuery({...cdnsQuery, enabled: layers.includes('cdns')}).data
     const [q, setQ] = useState('')
     const [picked, setPicked] = useState<string | null>(null)
@@ -482,8 +492,15 @@ function Graph({topology, machines}: GraphProps) {
     const lit = chain?.nodes ?? (matches ? matched : null)
     const drawn = useMemo(() => new Set(graph.nodes.map((n) => n.id)), [graph])
     const select = (id: string) => setPicked(drawn.has(id) ? id : null)
-    const toggle = (layer: Layer) =>
-        setLayers((on) => (on.includes(layer) ? on.filter((l) => l !== layer) : [...on, layer]))
+    const toggle = (layer: Layer) => {
+        const next = layers.includes(layer) ? layers.filter((l) => l !== layer) : [...layers, layer]
+        setLayers(next)
+        try {
+            localStorage.setItem(SHOWN, JSON.stringify(next))
+        } catch {
+            // Site data blocked: it holds for this visit.
+        }
+    }
 
     const nodes = graph.nodes.map((n): PillNode => ({
         id: n.id,

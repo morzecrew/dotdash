@@ -28,7 +28,7 @@ import {TakeOverDialog, UpdateDialog, useTakeOverInstead} from './Tickets'
 const t = en.machines
 const c = t.columns
 
-const KINDS = ['all', 'server', 'relay', 'canary', 'app', 'utility'] as const
+const KINDS = ['all', 'server', 'relay', 'canary', 'utility'] as const
 type Kind = (typeof KINDS)[number]
 type State = 'any' | 'attention' | 'update'
 
@@ -118,7 +118,7 @@ const NAME: Column = {
     },
 }
 
-/** A cover app's host, in the Cover apps tab. */
+/** A cover app's host, in the Utilities tab. */
 const HOST: Column = {
     id: 'host',
     label: c.host,
@@ -251,9 +251,16 @@ const BY_KIND: Record<Kind, Column[]> = {
             cell: ({machine: m}) => (m.watches?.length ? <span className='k-dim'>{m.watches.join(', ')}</span> : muted),
         },
     ],
-    // Each utility's own kind, as more than one bundle takes it: Acme.
-    utility: [KIND],
-    app: [HOST],
+    // Each utility's own kind, as more than one bundle takes it: Acme; a cover app, beside its host.
+    utility: [
+        {
+            ...KIND,
+            cell: ({machine: m}) => (
+                <span className='k-dim'>{m.kind === 'app' ? en.forms.kinds.app : kindLabel(m)}</span>
+            ),
+        },
+        HOST,
+    ],
 }
 
 /**
@@ -304,7 +311,7 @@ export function sorted(rows: Row[], columns: Column[], sort: Sort): Row[] {
 
 export function MachinesPage() {
     const all = useSuspenseQuery(machinesQuery).data
-    // A cover app is its host's: a slim row under it, and its own in the Cover apps tab.
+    // A cover app is its host's: a slim row under it, and its own in the Utilities tab.
     const machines = all.filter((m) => m.kind !== 'app')
     const channels = useQuery(networkQuery).data?.channels
     const choices = useChoices()
@@ -391,13 +398,16 @@ function MachinesList({rows, apps}: {rows: Row[]; apps: Row[]}) {
     const asked = search.group?.split(',').filter((g) => groups.includes(g)) ?? []
     // Every group unless the URL names some that exist; a machine shows if it carries any of them.
     const chosen = asked.length && groups.length > 1 ? asked : null
-    const ofKind = (k: Kind) => (k === 'app' ? apps : rows.filter((r) => k === 'all' || r.machine.kind === k))
+    const ofKind = (k: Kind) => [
+        ...rows.filter((r) => k === 'all' || r.machine.kind === k),
+        ...(k === 'utility' ? apps : []),
+    ]
     // Utilities and cover apps carry no paths, so nothing reads them through.
     const columns = [
         NAME,
         ...BY_KIND[kind],
         HEALTH,
-        ...(kind === 'utility' || kind === 'app' ? [] : [through(kind)]),
+        ...(kind === 'utility' ? [] : [through(kind)]),
         release(setUpdating),
         SEEN,
     ]
@@ -508,7 +518,7 @@ function MachinesList({rows, apps}: {rows: Row[]; apps: Row[]}) {
                         </thead>
                         <tbody>
                             {shown.flatMap((r) => {
-                                const under = kind === 'app' ? [] : (r.apps ?? [])
+                                const under = kind === 'utility' ? [] : (r.apps ?? [])
                                 const open = (name: string) => () => void go({to: '/machines/$name', params: {name}})
                                 return [
                                     <tr

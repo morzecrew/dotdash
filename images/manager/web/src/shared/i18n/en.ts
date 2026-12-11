@@ -68,9 +68,6 @@ export const en = {
         slow: (ms: number, over: number) => `${ms} ms · slow, over ${over} ms`,
         // A canary's latency is a round trip on a connection kept open; its first fetch set the connection up.
         first: (ms: number) => `A round trip on a kept connection · the first request, on a new one, took ${ms} ms`,
-        // An upstream's delay is the server's balancer probe: a new connection each time.
-        upstreamDelay:
-            'The gate’s probe through the line, on a new connection: plain HTTP from 0.29, about one round trip; HTTPS before, about two',
         /** An ⓘ's name: "About subscription URLs", "About IPv6 on the relays". */
         about: (label: string) =>
             `About ${/^.[A-Z]/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)}`,
@@ -1710,7 +1707,6 @@ export const en = {
             relay: 'Relays',
             canary: 'Canaries',
             utility: 'Utilities',
-            app: 'Cover apps',
         } as Record<string, string>,
         state: 'State',
         states: {any: 'Any state', attention: 'Needs you', update: 'Update available'},
@@ -1815,6 +1811,7 @@ export const en = {
                 `Reads ${targets === 1 ? '1 target' : `${targets} targets`} on ${machines === 1 ? '1 machine' : `${machines} machines`}`,
             appServes: (host: string) => `Serves ${host}’s site`,
             appIdle: (host: string) => `On ${host}, not what its site serves`,
+            acme: (zone: string) => `Answers ACME challenges under ${zone}`,
         },
         page: {
             label: 'Machine',

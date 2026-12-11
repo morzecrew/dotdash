@@ -70,7 +70,8 @@ export function sentence(m: Machine, all: Machine[]): string {
         if (!targets.length) return s.canaryNone
         return s.canary(targets.length, new Set(targets.map((k) => k.split('@')[0])).size)
     }
-    return m.document
+    // acme-dns, by the zone its facts name; nothing else yet, so the line falls to when its row was written.
+    return m.acme_dns ? s.acme(m.acme_dns.zone) : ''
 }
 
 export type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}

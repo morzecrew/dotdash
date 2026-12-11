@@ -96,6 +96,10 @@ describe('sentence', () => {
         const r = all[1] as Machine
         expect(sentence(r, all)).toBe('Carries a')
         expect(sentence(canary('c1', {}), all)).toBe('No reading yet')
+        const ns = {...r, kind: 'utility', relay: null, document: 'applied 1797024802980'}
+        expect(sentence(ns, all)).toBe('')
+        const acme_dns = {zone: 'acme.example.org', nameserver: 'ns.example.org', address: '', api: '', token: true}
+        expect(sentence({...ns, acme_dns}, all)).toBe('Answers ACME challenges under acme.example.org')
         expect(sentence(canary('c1', {'a1@a': reading, 'r1@a': reading, 'r1@b': reading}), all)).toBe(
             'Reads 3 targets on 2 machines',
         )
