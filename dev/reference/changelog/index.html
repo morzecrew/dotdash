@@ -5861,6 +5861,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Under the client's <code>tun</code> profile, morzer puts the kill switch's rules in at every boot, before the network, and systemd-networkd no longer deletes them; the client needs morzer 0.23.0. A unit added by hand from <strong>From boot</strong> is no longer needed: disable it and delete its two files.</p>
 </li>
 <li>
+<p>The manager runs morzer 0.25.0, which still reads every machine on 0.24. A machine still on 0.24.0 updates to 0.25.0 first, with <code>sudo morzer self-update --to 0.25.0</code>, as later morzer releases carry a signature 0.24.0 refuses.</p>
+</li>
+<li>
 <p>A server's Overview opens its side column on <strong>Exit</strong>, the address sites see and how clean it reads, above <strong>Address</strong> and <strong>Cover</strong>.</p>
 </li>
 </ul>
