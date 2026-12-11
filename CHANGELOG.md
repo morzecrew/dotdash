@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-11
+
 ### Added
 
 - **`killswitch=off` turns the kill switch off under `tun`**, on Linux and on a Mac, and `killswitch=on` turns it back on ([kill switch](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#the-kill-switch)). The `killswitch-off` task takes the rules out on Linux too, after `morzer stop`.
@@ -17,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In the manager, Machines lists cover apps under Utilities, beside acme-dns, and no longer has a Cover apps tab. The topology's Show menu remembers its layers in the browser.
 
-- **On a Mac, the TUN and the kill switch are under the `tun` profile**, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with `sudo morzer config set installation.profile=tun`.
+- **Breaking for Macs:** the TUN and the kill switch are under the `tun` profile, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with `sudo morzer config set installation.profile=tun`.
 
 ### Fixed
 
@@ -1457,7 +1459,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/morzecrew/dotdash/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/morzecrew/dotdash/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/morzecrew/dotdash/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/morzecrew/dotdash/compare/v0.32.1...v0.33.0
