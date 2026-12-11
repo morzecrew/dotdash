@@ -1,9 +1,9 @@
 # On a Mac
 
-On a Mac, dotdash-client runs natively under launchd, with no Docker. A
-TUN sends every connection of the Mac through dotdash, and a kill switch
-stops anything leaving around it. A proxy port takes the same
-[rules](rules.md) as on Linux.
+On a Mac, dotdash-client runs natively under launchd, with no Docker. As on
+Linux, a proxy port takes the same [rules](rules.md), and under the `tun`
+profile a TUN sends every connection of the Mac through dotdash, with a kill
+switch that stops anything leaving around it.
 
 ## What the Mac needs
 
@@ -19,8 +19,9 @@ stops anything leaving around it. A proxy port takes the same
       | sudo sh -s -- --dir /usr/local/bin
     ```
 
-- **No other VPN or TUN app running.** Two of them fight over the routes and
-  the resolver.
+- **Under `tun`, no other VPN or TUN app running.** Two of them fight over
+  the routes and the resolver. A mesh VPN can stay: see
+  [A mesh VPN](#a-mesh-vpn).
 
 ## From Docker Desktop
 
@@ -47,8 +48,15 @@ sudo morzer installation remove --force --confirm <installation id>   # sudo mor
     sudo morzer doctor
     ```
 
-3. Check the way out: `curl -sI https://www.example.com` answers, and
-   `scutil --dns | head` lists `169.254.10.1` as resolver #1.
+3. For every connection of the Mac, not just the proxy port's:
+
+    ```sh
+    sudo morzer config set installation.profile=tun
+    sudo morzer config unset installation.profile     # back to the proxy port alone
+    ```
+
+4. Check the way out: `curl -sI https://www.example.com` answers, and under
+   `tun`, `scutil --dns | head` lists `169.254.10.1` as resolver #1.
 
 `doctor` warns about `secrets.ephemeral-storage` on every Mac. It is
 expected.
@@ -57,28 +65,50 @@ expected.
 
 Two launchd services, as root:
 
-- **The kill switch**, loaded at boot before anything else.
-- **Xray**, started once the secrets are rendered. Its TUN, `utun99`, takes
-  every IPv4 connection of the Mac. While it runs, the Mac's resolver is the
-  TUN: names get fake addresses, and the server resolves them. Xray's own
-  lookups, of dotdash's servers and of what [direct rules](rules.md) send
-  around it, go straight to `dns_server`.
+- **The kill switch**, loaded at boot before anything else. It holds its
+  rules under `tun`, and takes them out otherwise.
+- **Xray**, started once the secrets are rendered. Under `tun`, its TUN,
+  `utun99`, takes every IPv4 connection of the Mac. While it runs, the Mac's
+  resolver is the TUN: names get fake addresses, and the server resolves
+  them. Xray's own lookups, of dotdash's servers and of what
+  [direct rules](rules.md) send around it, go straight to `dns_server`.
 
 IPv6 does not go through dotdash. AAAA lookups get no answer, so apps use
 IPv4, and the kill switch drops the rest.
 
 ## The kill switch
 
-pf rules in the anchor `com.apple/dotdash-client`, which macOS's own
-`/etc/pf.conf` evaluates. Out of the Mac they let through:
+Under `tun`: pf rules in the anchor `com.apple/dotdash-client`, which
+macOS's own `/etc/pf.conf` evaluates. Out of the Mac they let through:
 
 - the TUN and the loopback;
 - Xray's own connections, by its group `_dotdash`;
+- DNS to `100.100.100.100`, a [mesh VPN](#a-mesh-vpn)'s resolver;
 - DHCP and the LAN: the private ranges, link-local and multicast.
 
-Everything else is dropped, DNS to any server included. So while Xray
+Everything else is dropped, DNS to any other server included. So while Xray
 restarts, on a new subscription or after a crash, nothing leaves around
 dotdash. `doctor` checks the rules are in place.
+
+To turn it off and on, as on Linux:
+
+```sh
+sudo morzer config set killswitch=off    # traffic leaves directly while Xray is down
+sudo morzer config set killswitch=on
+```
+
+## A mesh VPN
+
+A mesh VPN that answers DNS at `100.100.100.100`, for names under `ts.net`,
+can run beside dotdash-client under `tun`:
+
+- **dotdash's resolver comes first**, even beside the VPN's own resolver for
+  every name, so apps' lookups go through dotdash.
+- **Names under `ts.net` go to the VPN's resolver**, through the VPN's own
+  interface.
+- **The VPN's peers beyond the LAN stay unreachable** while the kill switch is
+  on, as its own traffic would leave around dotdash. With `killswitch=off`
+  the VPN works fully, and its traffic leaves the Mac directly.
 
 ## The proxy port
 
@@ -121,5 +151,6 @@ sudo pfctl -a com.apple/dotdash-client -F all
 - **`doctor` fails `secrets.disk-encryption`:** turn FileVault on.
 - **`doctor` fails `killswitch`:** run `sudo morzer start`, or check
   `sudo pfctl -a com.apple/dotdash-client -s rules`.
-- **Nothing resolves:** `scutil --dns` shows another resolver first, such as
-  another VPN's. Quit it, then `sudo morzer restart`.
+- **`doctor` fails `through-dotdash` with "apps' lookups don't reach
+  dotdash":** `scutil --dns` shows another resolver first, such as another
+  VPN's. Quit it, then `sudo morzer restart`.

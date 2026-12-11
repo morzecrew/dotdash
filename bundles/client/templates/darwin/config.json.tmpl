@@ -1,13 +1,14 @@
 {{- /* dotdash-client's Xray config, beside the subscription's outbounds
-(subscription.json.tmpl): a TUN that takes every IPv4 connection of the Mac, a
-SOCKS5 and HTTP proxy port, and the probe and sub ports for the health check
-and the subscription's refresh. Traffic goes to whichever dotdash- outbound
+(subscription.json.tmpl): under the tun profile, a TUN that takes every IPv4
+connection of the Mac; a SOCKS5 and HTTP proxy port, and the probe and sub
+ports for the health check and the subscription's refresh. Traffic goes to whichever dotdash- outbound
 answers fastest, except what the rule parameters refuse or send directly.
 Listening beyond this Mac, the proxy asks for proxy_user and proxy_password.
-The Linux client's (bundles/client) under its tun profile, as a Mac has it.
+The Linux client's (bundles/client), as a Mac has it.
 
-DNS: the entrypoint makes the TUN's gateway, 169.254.10.1, the system
-resolver while Xray runs (XRAY_TUN_SYSTEM_DNS, native/services.yaml), and
+DNS, under the tun profile: the entrypoint makes the TUN's gateway,
+169.254.10.1, the system resolver while Xray runs (XRAY_TUN_SYSTEM_DNS,
+native/tun.yaml), but for the names it leaves to their own resolver, and
 names asked there get a fake address from 198.18.0.0/15; a connection to it
 goes to dotdash with the name, which the server resolves. Xray's own lookups,
 of dotdash's servers and of what direct rules send around it, must get real
@@ -69,6 +70,7 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- $lan := ne $listen "127.0.0.1" -}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}
 {{- $resolver := required "set dns_server" .Parameters.dns_server -}}
+{{- $tun := has "tun" .Profiles -}}
 {{- /* cdn=skip: the balancer and its probes take every link but those
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
 (dotdash-relay-*). Xray picks outbounds by tag prefix alone. */ -}}
@@ -91,12 +93,14 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
        "accounts": [{"user": "{{ required "set proxy_user" .Parameters.proxy_user }}", "pass": {"$file": "{{ secretFile .Secrets "proxy_password" }}"}}]{{ end }}}},
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}},
     {{- /* The subscription's and pinned geodata's fetches. */}}
-    {"tag": "sub", "listen": "127.0.0.1", "port": 7892, "protocol": "socks"},
+    {"tag": "sub", "listen": "127.0.0.1", "port": 7892, "protocol": "socks"}
     {{- /* utun99, by name, as the kill switch's rules name it. Xray's own
     sockets are bound to the Mac's interface, outside TUN. */}}
+    {{- if $tun }},
     {"tag": "tun", "protocol": "tun",
      "settings": {"name": "utun99", "MTU": 1500, "autoSystemRoutingTable": ["0.0.0.0/0"], "autoOutboundsInterface": "auto"},
      "sniffing": {"enabled": true, "destOverride": ["fakedns", "http", "tls", "quic"]}}
+    {{- end }}
   ],
   {{- /* The subscription's outbounds go before these, so what the balancer
   can't place, as when every link failed its last probe, takes the first
@@ -125,8 +129,10 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
     ],
     "rules": [
       {"type": "field", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
+      {{- if $tun }}
       {"type": "field", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
       {"type": "field", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
+      {{- end }}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
       included. */}}
       {{- if eq .Parameters.ipv6 "block" }}

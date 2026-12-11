@@ -4,10 +4,12 @@
 # (DOTDASH_CLIENT_*); every other field is taken as written.
 services:
   # The kill switch: pf rules that let nothing leave this Mac around Xray's
-  # TUN but Xray's own connections and the LAN (native/killswitch.sh).
-  # Root, as pf needs. It reads no secret and depends on nothing, so launchd
-  # loads it by itself at boot, before morzer starts Xray, and it outlives
-  # every restart of Xray. The killswitch-off task runs it with `off`.
+  # TUN but Xray's own connections and the LAN (native/killswitch.sh), under
+  # the tun profile with killswitch on (native/tun.yaml); otherwise it takes
+  # them out and holds. Root, as pf needs. It reads no secret and depends on
+  # nothing, so launchd loads it by itself at boot, before morzer starts
+  # Xray, and it outlives every restart of Xray. The killswitch-off task runs
+  # it with `off`.
   killswitch:
     program: {release: native/killswitch.sh}
     args: [run]
@@ -17,11 +19,13 @@ services:
     environment:
       # pf's enable token, which `off` gives back.
       KILLSWITCH_TOKEN: ${DOTDASH_CLIENT_DATA_DIR}/killswitch.token
+      # No TUN, nothing to hold traffic to: the rules out.
+      KILLSWITCH: "off"
 
   # Xray, through the image's entrypoint, which resolves the config's file
   # references, keeps the subscription current and restarts Xray on it. Root,
-  # as the TUN and the system resolver need; in group _dotdash, which apply
-  # creates and the kill switch lets out by.
+  # as the tun profile's TUN and system resolver need; in group _dotdash,
+  # which apply creates and the kill switch lets out by.
   xray:
     program: {image: xray, path: usr/local/bin/xray-entrypoint}
     args: [run]
@@ -35,9 +39,9 @@ services:
       XRAY_SOURCE_DIR: /etc/dotdash-client/xray
       # Beside the secrets: the resolved config holds them.
       XRAY_RUNTIME_DIR: /var/run/dotdash-client/xray
-      # While Xray runs, the system resolver is the TUN's gateway, whose
-      # questions config.json.tmpl sends to the dns outbound.
-      XRAY_TUN_SYSTEM_DNS: "1"
+      # The system resolver as it is: the tun profile points it at the TUN
+      # (native/tun.yaml).
+      XRAY_TUN_SYSTEM_DNS: "0"
       # Xray's own lookups, of dotdash's servers, sent from its own process,
       # which config.json.tmpl tells apart: the C library's would go through
       # mDNSResponder, like any app's, and come back fake.

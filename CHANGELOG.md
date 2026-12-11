@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`killswitch=off` turns the kill switch off under `tun`**, on Linux and on a Mac, and `killswitch=on` turns it back on ([kill switch](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#the-kill-switch)). The `killswitch-off` task takes the rules out on Linux too, after `morzer stop`.
+
+- Under `tun`, `doctor` checks that the machine's resolver gives names Xray's fake addresses, so the client is no longer healthy while apps' lookups go to another resolver, such as another VPN's.
+
+### Changed
+
+- **On a Mac, the TUN and the kill switch are under the `tun` profile**, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with `sudo morzer config set installation.profile=tun`.
+
+### Fixed
+
+- On a Mac, a mesh VPN's resolver for every name, such as one at `100.100.100.100`, no longer comes before dotdash's, which stopped Xray from starting or left nothing resolving. Names under `ts.net` go to that resolver, which the kill switch lets DNS through to.
+
 ## [0.34.0] - 2026-12-11
 
 ### Changed

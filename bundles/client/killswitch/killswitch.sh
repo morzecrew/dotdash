@@ -48,9 +48,14 @@
 # (another network, a reconnect). The rules stay when the service stops, so
 # an update, a restart or `morzer stop` never opens the machine: `clean`,
 # which the base files run as this service (compose/compose.yaml), takes them
-# out once the tun profile is left. From a reboot, `boot`, a boot step on the
-# host itself (manifest `boot`), puts them back before the network comes up,
-# and the service keeps them once Docker starts it. By hand, as root: ip rule del pref 9001;
+# out once the tun profile is left, and `run` does with KILLSWITCH=off
+# (killswitch=off), as `boot` does then, keeping only the DNS table, and that
+# only while TUN is up. From a reboot, `boot`, a boot step
+# on the host itself (manifest `boot`), puts them back before the network
+# comes up, and the service keeps them once Docker starts it. `off`, the
+# killswitch-off task, takes them out until the service runs again, which
+# puts them back within 5 s unless `morzer stop` stopped it first. By hand,
+# as root: ip rule del pref 9001;
 # ip rule del pref 9002 (and the same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
 # rule del pref 8994; ip rule del pref 8995; ip route flush table 9005.
@@ -193,6 +198,11 @@ clean)
 	done
 	;;
 boot)
+	if [ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = off ]; then
+		off
+		echo "killswitch: off from boot (killswitch=off)"
+		exit 0
+	fi
 	# On the host, before its network: systemd-networkd deletes the routing
 	# rules it did not add when it starts (ManageForeignRoutingPolicyRules),
 	# so this drop-in keeps them, read by the networkd this boot starts. Then
@@ -208,6 +218,21 @@ boot)
 	echo "killswitch: on from boot, until the service keeps it"
 	;;
 run)
+	if [ "${KILLSWITCH:-on}" = off ]; then
+		# The routing rules out; DNS still into TUN while it is up, and to
+		# the network's resolvers while it is down, as a Mac's is.
+		off
+		echo "killswitch: off (killswitch=off); with Xray gone, traffic and DNS leave around dotdash"
+		while :; do
+			if ip link show Meta >/dev/null 2>&1; then
+				nft list table inet dotdash >/dev/null 2>&1 || printf '%s\n' "${dns}" | nft -f - || true
+			else
+				nft delete table inet dotdash 2>/dev/null || true
+			fi
+			sleep 5 &
+			wait $! || true
+		done
+	fi
 	echo "killswitch: on; nothing leaves around TUN but Xray's own connections"
 	del 8996 8997 8998 8999 # as in off
 	if [ -n "$ports" ]; then
@@ -222,10 +247,10 @@ run)
 	done
 	;;
 off)
-	# The killswitch-off task, a Mac's (native/killswitch.sh): here the rules
-	# go with the tun profile, and the running service would put them back.
-	echo "killswitch: on Linux, leaving the tun profile takes the kill switch out: sudo morzer config set installation.profile=" >&2
-	exit 2
+	# The killswitch-off task: the way out when Xray can't start and so no
+	# apply can finish, after `morzer stop`.
+	off
+	echo "killswitch: off until the killswitch service runs again, which puts it back within 5 s unless sudo morzer stop stopped it; to keep it off: sudo morzer config set killswitch=off"
 	;;
-*) echo "killswitch.sh [run|clean|boot]" >&2; exit 2 ;;
+*) echo "killswitch.sh [run|clean|boot|off]" >&2; exit 2 ;;
 esac

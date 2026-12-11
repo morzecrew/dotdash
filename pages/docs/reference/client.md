@@ -24,6 +24,7 @@ with `sudo morzer config edit <name>`.
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)) |
 | `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
 | `dns_listen` | `none` | under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
+| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)) |
 | `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
 
 Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only, and
@@ -42,14 +43,16 @@ Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only,
 | Task | |
 | --- | --- |
 | `proxy-config --output [-- <address>]` | the proxy URLs and credentials devices need; the address only with `listen=0.0.0.0` |
-| `killswitch-off` | on a Mac, takes the [kill switch](../guides/client/mac.md#the-kill-switch)'s pf rules out until the next boot or start, before removing the client |
+| `killswitch-off` | takes the [kill switch](../guides/client/tun.md#the-kill-switch)'s rules out until the client starts again: when Xray can't start (on Linux, after `morzer stop`), and before removing the client. `killswitch=off` keeps it off |
 
 ## Health
 
 `doctor` and each `apply` check:
 
-- `through-dotdash`: `probe_url` through dotdash, in up to three tries;
-- `killswitch`, under `tun`: the [kill switch](../guides/client/tun.md#the-kill-switch)'s
+- `through-dotdash`: `probe_url` through dotdash, in up to three tries, and
+  under `tun`, that the machine's resolver gives a name a fake address, so
+  apps' lookups reach dotdash;
+- `killswitch`, under `tun` with `killswitch=on`: the [kill switch](../guides/client/tun.md#the-kill-switch)'s
   rules, and with `inbound_ports` the [rp_filter](../guides/client/tun.md#rp_filter);
   on a Mac, [pf's](../guides/client/mac.md#the-kill-switch);
 - `gateway`, with `gateway=true`: the host forwards LAN traffic into TUN.

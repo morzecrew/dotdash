@@ -37,9 +37,28 @@ into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
   the network comes up ([From boot](#from-boot)).
 - `doctor` checks they are in place.
 
+To turn it off and on, as on a Mac:
+
+```sh
+sudo morzer config set killswitch=off    # traffic leaves directly while Xray is down
+sudo morzer config set killswitch=on
+```
+
+With it off, DNS still goes into TUN while TUN is up, and to the network's
+resolvers while it is down.
+
+When Xray can't start, so no `apply` finishes, stop the client first, as the
+running kill switch puts its rules back within 5 seconds:
+
+```sh
+sudo morzer stop
+sudo morzer task run killswitch-off    # until the client starts again
+```
+
 !!! warning
-    Leave the profile before removing dotdash-client. Otherwise the machine
-    reaches nothing but its LAN.
+    Leave the profile, or run `killswitch-off` after `morzer stop`, before
+    removing dotdash-client. Otherwise the machine reaches nothing but its
+    LAN.
 
 ### From boot
 
