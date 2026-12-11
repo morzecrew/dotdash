@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: morzecrew/bundle-ci
-          ref: b8af22d91b1ae8eda70a4b866cff3ff63c71bbbd # v0.15.0
+          ref: 2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
           path: .bundle-ci
           persist-credentials: false
 
