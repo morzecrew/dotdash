@@ -1,6 +1,6 @@
 #!/bin/sh
-# The kill switch check: under the tun profile (its TUN interface is up), the
-# killswitch service's rules are in place, IPv6's too where the host has it,
+# The kill switch check: under the tun profile (its TUN interface is up) with
+# killswitch on, the killswitch service's rules are in place, IPv6's too where the host has it,
 # and its nft table, which sends DNS into TUN, so nothing goes around dotdash
 # while Xray restarts (killswitch/killswitch.sh). The table is read through
 # the service's own nft, which the host may lack. With inbound_ports, its
@@ -17,6 +17,8 @@ for p in $ports; do
     || { echo "inbound_ports takes ports from 1 to 65535, by spaces or commas, not: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS}" >&2; exit 1; }
 done
 ip link show Meta >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
+[ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = on ] \
+  || { echo "the kill switch is off (killswitch=off): with Xray gone, traffic leaves around dotdash"; exit 0; }
 fams=-4
 [ ! -e /proc/net/if_inet6 ] || fams="-4 -6"
 for fam in $fams; do

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Healthy when Xray fetches probe_url through dotdash, in up to three tries
-# so one lost request is not an alert. It probes live, so `doctor` reports the
-# way out as it is now. `doctor` gives health checks 30s in all: a try times
+# so one lost request is not an alert, and, under the tun profile, whose
+# killswitch service's nft table sends the machine's DNS into TUN, when the
+# machine's resolver gives a fresh name under probe_url's host a fake address:
+# fresh, so no cache answers it, and Xray's fake DNS answers any name. It probes live, so
+# `doctor` reports the way out as it is now. `doctor` gives health checks 30s in all: a try times
 # out after 7s (XRAY_HEALTHCHECK_TIMEOUT), so three fit with the pauses.
 set -euo pipefail
 # On a Mac, Xray is a native program, probed by its own port.
@@ -12,11 +15,20 @@ project=${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}
 # pipefail, by a SIGPIPE to compose.
 services=$(docker compose -p "$project" ps --format '{{.Service}}')
 grep -qx xray <<<"${services}" || { echo "xray is not running" >&2; exit 1; }
+ok=
 for try in 1 2 3; do
   if out=$(docker compose -p "$project" exec -T xray /usr/local/bin/xray-entrypoint healthcheck 2>&1); then
-    exit 0
+    ok=1 && break
   fi
   [ "$try" = 3 ] || sleep 2
 done
-echo "this machine cannot reach the internet through dotdash: $out" >&2
-exit 1
+[ -n "$ok" ] || { echo "this machine cannot reach the internet through dotdash: $out" >&2; exit 1; }
+
+ip link show Meta >/dev/null 2>&1 || exit 0
+url=${DOTDASH_CLIENT_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
+host=${url#*://}; host=${host%%/*}; host=${host%%:*}
+[[ $host == *[!0-9.]* ]] || exit 0
+name=check-$(date +%s)-$$.$host
+addr=$(getent ahostsv4 "$name" | awk 'NR == 1 { print $1 }' || true)
+[[ $addr == 198.1[89].* ]] \
+  || { echo "this machine's lookups don't reach dotdash: its resolver gives $name ${addr:-no address}, not a fake one" >&2; exit 1; }

@@ -1,0 +1,21 @@
+# The tun profile on a Mac, as on Linux (compose/tun.yaml): Xray takes every
+# IPv4 connection of the Mac through its TUN, utun99
+# (templates/darwin/config.json.tmpl), so apps need no proxy settings, and
+# the kill switch's pf rules let nothing leave around it while Xray restarts
+# or is down, unless killswitch is off (native/killswitch.sh). Layered over
+# native/services.yaml: environment by key.
+services:
+  killswitch:
+    environment:
+      KILLSWITCH: ${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}
+
+  xray:
+    environment:
+      # While Xray runs, the system resolver is the TUN's gateway, first even
+      # beside a mesh VPN's that matches every name, and its questions go to
+      # the dns outbound (config.json.tmpl).
+      XRAY_TUN_SYSTEM_DNS: "1"
+      # But a mesh VPN's own names, under ts.net, go to its resolver,
+      # 100.100.100.100, which its own interface reaches and the kill switch
+      # lets DNS to: Xray's sockets, bound to the Mac's interface, can't.
+      XRAY_TUN_SYSTEM_DNS_SPLIT: ts.net=100.100.100.100

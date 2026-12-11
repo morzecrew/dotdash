@@ -53,10 +53,11 @@ jobs:
 
   # native/killswitch.sh as launchd runs it, and native/hooks/killswitch: the
   # rules load, block a connection from outside Xray's group and pass one
-  # from inside it, outlive a kill -9 of the service, and `off` takes them
-  # out and gives pf's token back. The runner's own connections, and their
-  # lookups, pass by an anchor of this job's, evaluated before the kill
-  # switch's.
+  # from inside it, outlive a kill -9 of the service, `off` takes them out and
+  # gives pf's token back, and so does `run` with KILLSWITCH=off. The runner's
+  # own connections, and their lookups, pass by an anchor of this job's,
+  # evaluated before the kill switch's. A stand-in utun99, as Xray's TUN under
+  # the tun profile, which the check looks for.
   killswitch:
     runs-on: macos-15
     timeout-minutes: 10
@@ -79,6 +80,16 @@ jobs:
             "pass out quick proto udp all user { $(id -un) _mdnsresponder }" \
             | sudo pfctl -q -a com.apple/000-ci -f -
           sudo dseditgroup -o create _dotdash
+      - name: A stand-in utun99
+        run: |
+          set -euo pipefail
+          # utun<n> is unit n+1 of Apple's utun control; it lasts while the socket is open.
+          sudo python3 -c 'import socket, time
+          s = socket.socket(socket.PF_SYSTEM, socket.SOCK_DGRAM, socket.SYSPROTO_CONTROL)
+          s.connect(("com.apple.net.utun_control", 100))
+          time.sleep(3600)' &
+          for _ in $(seq 20); do ifconfig utun99 >/dev/null 2>&1 && break; sleep 0.5; done
+          ifconfig utun99
       - name: run, and the rules hold
         run: |
           set -euo pipefail
@@ -120,6 +131,26 @@ jobs:
           code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://1.1.1.1/ || true)
           [ "${code}" != 000 ] || { echo "nobody is still blocked after off"; exit 1; }
           echo "ok: off took the rules and the token out"
+      - name: With KILLSWITCH=off, run takes the rules out and holds
+        run: |
+          set -euo pipefail
+          ks=bundles/client/native/killswitch.sh
+          # shellcheck disable=SC2024
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" "${ks}" run >>"${RUNNER_TEMP}/killswitch.log" 2>&1 &
+          for _ in $(seq 20); do sudo bundles/client/native/hooks/killswitch >/dev/null 2>&1 && break; sleep 0.5; done
+          sudo bundles/client/native/hooks/killswitch
+          sudo pkill -9 -f 'sleep 2147483647'
+          # shellcheck disable=SC2024
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" KILLSWITCH=off "${ks}" run >>"${RUNNER_TEMP}/killswitch.log" 2>&1 &
+          for _ in $(seq 20); do [ ! -e "${KILLSWITCH_TOKEN}" ] && break; sleep 0.5; done
+          sleep 1
+          ! sudo pfctl -a com.apple/dotdash-client -s rules 2>/dev/null | grep -q . || { echo "the rules are still in the anchor"; exit 1; }
+          [ ! -e "${KILLSWITCH_TOKEN}" ] || { echo "the token file is still there"; exit 1; }
+          pgrep -f 'sleep 2147483647' >/dev/null || { echo "run did not hold"; exit 1; }
+          sudo env DOTDASH_CLIENT_PARAM_KILLSWITCH=off bundles/client/native/hooks/killswitch
+          ! sudo bundles/client/native/hooks/killswitch 2>/dev/null || { echo "the check passes with killswitch on and no rules"; exit 1; }
+          sudo pkill -9 -f 'sleep 2147483647'
+          echo "ok: KILLSWITCH=off took the rules out, held, and the check says off"
       - name: The rules, the pf state and the log
         if: failure()
         run: |
@@ -131,5 +162,7 @@ jobs:
         if: always()
         run: |
           sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" bundles/client/native/killswitch.sh off >/dev/null 2>&1 || true
+          sudo pkill -9 -f 'sleep 2147483647' || true
+          sudo pkill -f com.apple.net.utun_control || true
           sudo pfctl -q -a com.apple/000-ci -F all || true
           sudo dseditgroup -o delete _dotdash || true

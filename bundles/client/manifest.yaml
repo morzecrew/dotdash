@@ -31,12 +31,16 @@ runtimes:
       openflux: [compose/openflux.yaml]
     options:
       project: dotdash-client
-  # The kill switch and Xray, from the darwin/arm64 payload of the xray image,
-  # always with the TUN. Nothing to back up: the subscription's cached links
-  # and fetched geodata come back from the subscription URL.
+  # The kill switch and Xray, from the darwin/arm64 payload of the xray image.
+  # Nothing to back up: the subscription's cached links and fetched geodata
+  # come back from the subscription URL.
   launchd:
     files:
       - native/services.yaml
+    profiles:
+      # As on Linux: every connection of the Mac through dotdash, by Xray's
+      # TUN and the system resolver on it, behind the pf kill switch.
+      tun: [native/tun.yaml]
     backup:
       data: none
 
@@ -125,6 +129,12 @@ parameters:
     default: 1.1.1.1
     description: "Under the tun profile, and on a Mac, the DNS server asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't"
     services: [xray]
+  killswitch:
+    type: enum
+    values: ["on", "off"]
+    default: "on"
+    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN"
+    services: [killswitch]
   inbound_ports:
     type: string
     default: ""
@@ -206,7 +216,7 @@ tasks:
     args: true
     timeout: 1m
   killswitch-off:
-    description: "On a Mac, take the kill switch's pf rules out until the next boot or start, so it reaches the internet around dotdash: run it before installation remove. On Linux, leaving the tun profile does that"
+    description: "Take the kill switch's rules out until its service runs again (on Linux, run sudo morzer stop first): the way out when Xray can't start, and before installation remove"
     service: killswitch
     command: ["off"]
     timeout: 1m
@@ -233,7 +243,8 @@ health:
     # With gateway on: TUN is up, the host forwards, and nothing in its
     # firewall drops LAN traffic on the way into TUN.
     - {name: gateway, type: command, command: ["hooks/gateway"], timeout: 10s}
-    # Under the tun profile, the kill switch's rules are in place.
+    # Under the tun profile with killswitch on, the kill switch's rules are
+    # in place.
     - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s}
 
 backup:

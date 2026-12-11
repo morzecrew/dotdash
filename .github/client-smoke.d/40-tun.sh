@@ -6,7 +6,8 @@
 # gone, with Xray itself gone, and with the kill switch stopped too, nothing
 # gets out directly instead, DNS included; with inbound_ports, a service the
 # router forwards answers a peer off the machine's networks, Xray down too,
-# and nothing else gets out that way; and back on the base files, the
+# and nothing else gets out that way; killswitch=off takes its rules out and
+# killswitch back on puts them back; and back on the base files, the
 # machine's own routes and DNS are as before, and nothing of inbound_ports is
 # left.
 #
@@ -381,6 +382,12 @@ sudo ip link del wan0 2>/dev/null || true
 # shellcheck disable=SC2086 # name=value pairs
 sudo sysctl -qw ${sysctls}
 through 15 || { routes; die "with inbound_ports, back on eth0's default route, a plain request did not go through TUN and dotdash"; }
+
+sudo morzer config set killswitch=off >/dev/null
+ip rule | grep -qE '^900[12]:' && { routes; die "with killswitch=off, the kill switch's rules are still there"; }
+through 15 || { routes; die "with killswitch=off, a plain request did not go through TUN and dotdash"; }
+sudo morzer config unset killswitch >/dev/null
+ip rule | grep -qE '^9002:' || { routes; die "with killswitch back on, its rules are not back"; }
 
 sudo morzer config unset installation.profile >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "back on the base files, the TUN interface is still there"
