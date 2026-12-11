@@ -5960,11 +5960,21 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>On a Mac, the TUN and the kill switch are under the <code>tun</code> profile</strong>, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with <code>sudo morzer config set installation.profile=tun</code>.</li>
+<li>
+<p>In the manager, Machines lists cover apps under Utilities, beside acme-dns, and no longer has a Cover apps tab. The topology's Show menu remembers its layers in the browser.</p>
+</li>
+<li>
+<p><strong>On a Mac, the TUN and the kill switch are under the <code>tun</code> profile</strong>, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with <code>sudo morzer config set installation.profile=tun</code>.</p>
+</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>On a Mac, a mesh VPN's resolver for every name, such as one at <code>100.100.100.100</code>, no longer comes before dotdash's, which stopped Xray from starting or left nothing resolving. Names under <code>ts.net</code> go to that resolver, which the kill switch lets DNS through to.</li>
+<li>
+<p>In the manager, an acme-dns machine's page says which zone it answers ACME challenges under, not its document's serial. An upstream's latency no longer has a tooltip about 0.29's probe.</p>
+</li>
+<li>
+<p>On a Mac, a mesh VPN's resolver for every name, such as one at <code>100.100.100.100</code>, no longer comes before dotdash's, which stopped Xray from starting or left nothing resolving. Names under <code>ts.net</code> go to that resolver, which the kill switch lets DNS through to.</p>
+</li>
 </ul>
 <h2 id="0340-2026-12-11"><a href="https://github.com/morzecrew/dotdash/compare/v0.33.1...v0.34.0">0.34.0</a> - 2026-12-11<a class="headerlink" href="#0340-2026-12-11" title="Permanent link">&para;</a></h2>
 <h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
