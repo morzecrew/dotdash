@@ -1,8 +1,17 @@
-# dotdash-canary 0.33.1
+# dotdash-canary 0.34.0
 
-Released with dotdash 0.33.1, with no changes of its own: the release fixes the manager. Nothing needs doing before updating from 0.33.0 or 0.32, and `morzer rollback` back to either works. It needs morzer 0.17.0 or later, as 0.33.0 did; `sudo morzer self-update` to 0.23.0 makes its hourly fleet publish lighter:
+**It needs morzer 0.24.0 or later: run `sudo morzer self-update` first**, which brings 0.25.0. Its fleet publish then runs the facts task only once the facts are 5 minutes old, so a canary reporting each minute runs a few hundred task operations a day, not 1,440. Nothing else needs doing before updating from 0.33, and `morzer rollback` back to it works.
+
+A machine joined before this release keeps every attestation, here and on its backup targets, and the manager's check says so. Bound both, as joining now does:
 
 ```sh
-sudo morzer update --stage
-sudo morzer update --to 0.33.1
+sudo morzer config set retention.attestations=500 retention.attestations_remote=500
 ```
+
+```sh
+sudo morzer self-update
+sudo morzer update --stage
+sudo morzer update --to 0.34.0
+```
+
+Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).

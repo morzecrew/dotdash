@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-11
+
 ### Changed
 
 - **dotdash-client runs natively on a Mac**, under launchd: a TUN sends the whole Mac through dotdash, with a pf kill switch and the proxy port ([On a Mac](https://morzecrew.github.io/dotdash/latest/guides/client/mac/)). It needs morzer 0.25.0. A Mac running it in Docker Desktop can't update: remove it and install again.
