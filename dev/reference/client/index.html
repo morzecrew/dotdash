@@ -2296,6 +2296,11 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td>under <code>tun</code>, the address and port answering the LAN's DNS, such as <code>192.168.1.10:53</code></td>
 </tr>
 <tr>
+<td><code>killswitch</code></td>
+<td><code>on</code></td>
+<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>)</td>
+</tr>
+<tr>
 <td><code>inbound_ports</code></td>
 <td>empty</td>
 <td>under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose forwarded connections are answered around TUN; IPv4 (<a href="../../guides/client/tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
@@ -2346,15 +2351,17 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 </tr>
 <tr>
 <td><code>killswitch-off</code></td>
-<td>on a Mac, takes the <a href="../../guides/client/mac/#the-kill-switch">kill switch</a>'s pf rules out until the next boot or start, before removing the client</td>
+<td>takes the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s rules out until the client starts again: when Xray can't start (on Linux, after <code>morzer stop</code>), and before removing the client. <code>killswitch=off</code> keeps it off</td>
 </tr>
 </tbody>
 </table>
 <h2 id="health">Health<a class="headerlink" href="#health" title="Permanent link">&para;</a></h2>
 <p><code>doctor</code> and each <code>apply</code> check:</p>
 <ul>
-<li><code>through-dotdash</code>: <code>probe_url</code> through dotdash, in up to three tries;</li>
-<li><code>killswitch</code>, under <code>tun</code>: the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s
+<li><code>through-dotdash</code>: <code>probe_url</code> through dotdash, in up to three tries, and
+  under <code>tun</code>, that the machine's resolver gives a name a fake address, so
+  apps' lookups reach dotdash;</li>
+<li><code>killswitch</code>, under <code>tun</code> with <code>killswitch=on</code>: the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s
   rules, and with <code>inbound_ports</code> the <a href="../../guides/client/tun/#rp_filter">rp_filter</a>;
   on a Mac, <a href="../../guides/client/mac/#the-kill-switch">pf's</a>;</li>
 <li><code>gateway</code>, with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
