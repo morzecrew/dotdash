@@ -2434,16 +2434,22 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 </code></pre></div>
 <h2 id="a-mesh-vpn">A mesh VPN<a class="headerlink" href="#a-mesh-vpn" title="Permanent link">&para;</a></h2>
 <p>A mesh VPN that answers DNS at <code>100.100.100.100</code>, for names under <code>ts.net</code>,
-can run beside dotdash-client under <code>tun</code>:</p>
+can run beside dotdash-client under <code>tun</code>, with the kill switch off:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>off
+</code></pre></div>
 <ul>
+<li><strong>With the kill switch on, the VPN can't connect.</strong> Its own connections, to
+  its coordination server, its relays and its peers, go out the network
+  interface around the TUN, so the kill switch drops them.</li>
+<li><strong>With it off, the VPN works</strong>, and its traffic leaves the Mac directly, not
+  through dotdash. Everything else still goes through the TUN.</li>
 <li><strong>dotdash's resolver comes first</strong>, even beside the VPN's own resolver for
   every name, so apps' lookups go through dotdash.</li>
 <li><strong>Names under <code>ts.net</code> go to the VPN's resolver</strong>, through the VPN's own
   interface.</li>
-<li><strong>The VPN's peers beyond the LAN stay unreachable</strong> while the kill switch is
-  on, as its own traffic would leave around dotdash. With <code>killswitch=off</code>
-  the VPN works fully, and its traffic leaves the Mac directly.</li>
 </ul>
+<p>If the VPN was up while dotdash-client installed or started, and nothing
+resolves, quit the VPN, run <code>sudo morzer restart</code>, then open it again.</p>
 <h2 id="the-proxy-port">The proxy port<a class="headerlink" href="#the-proxy-port" title="Permanent link">&para;</a></h2>
 <p><code>127.0.0.1:7890</code>, SOCKS5 and HTTP, for apps that want a proxy anyway. To
 <a href="../network/">share it with the LAN</a>:</p>
