@@ -331,7 +331,7 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
                                                 </StatusText>
                                             </Tip>
                                         ) : (
-                                            <Tip content={en.kit.upstreamDelay}>{ms(u.delay_ms)}</Tip>
+                                            ms(u.delay_ms)
                                         )
                                     }
                                 />

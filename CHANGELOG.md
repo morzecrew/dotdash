@@ -15,9 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- In the manager, Machines lists cover apps under Utilities, beside acme-dns, and no longer has a Cover apps tab. The topology's Show menu remembers its layers in the browser.
+
 - **On a Mac, the TUN and the kill switch are under the `tun` profile**, as on Linux: without it, dotdash-client is the proxy port alone. A Mac updated from 0.34.0 keeps its TUN with `sudo morzer config set installation.profile=tun`.
 
 ### Fixed
+
+- In the manager, an acme-dns machine's page says which zone it answers ACME challenges under, not its document's serial. An upstream's latency no longer has a tooltip about 0.29's probe.
 
 - On a Mac, a mesh VPN's resolver for every name, such as one at `100.100.100.100`, no longer comes before dotdash's, which stopped Xray from starting or left nothing resolving. Names under `ts.net` go to that resolver, which the kill switch lets DNS through to.
 
