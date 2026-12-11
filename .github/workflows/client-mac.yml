@@ -28,7 +28,7 @@ env:
 
 jobs:
   verify:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     permissions:
       contents: read
@@ -58,7 +58,7 @@ jobs:
   # lookups, pass by an anchor of this job's, evaluated before the kill
   # switch's.
   killswitch:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     permissions:
       contents: read
