@@ -45,6 +45,10 @@ jobs:
       version-paths: bundles/client
       package: dotdash/client
       smoke-hooks: .github/client-smoke.d
+      # Compose on Linux and launchd on a Mac: it installs on both, the Mac
+      # with hooks of its own, as a rig's reach for Docker.
+      smoke-platform: linux darwin
+      smoke-hooks-darwin: .github/client-mac-smoke.d
       components: ""
       probe-paths: ""
       # .github/client-smoke.d/pre-apply sets the stand-in's subscription URL.

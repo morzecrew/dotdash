@@ -4,7 +4,9 @@
 # and its nft table, which sends DNS into TUN, so nothing goes around dotdash
 # while Xray restarts (killswitch/killswitch.sh). The table is read through
 # the service's own nft, which the host may lack. With inbound_ports, its
-# rules and table too, and an rp_filter that lets its connections in.
+# rules and table too, and an rp_filter that lets its connections in. On a
+# Mac, pf's rules instead.
+[ "$(uname -s)" != Darwin ] || exec "$(dirname "$0")/../native/hooks/killswitch"
 
 # inbound_ports is ports alone, checked first, so a wrong one fails
 # `config set` under any profile.

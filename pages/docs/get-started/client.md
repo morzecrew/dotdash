@@ -3,8 +3,9 @@
 The `dotdash-client` bundle (`ghcr.io/morzecrew/dotdash/client`) runs Xray
 from one device's subscription URL. It sends traffic through dotdash over the
 fastest of that device's links. It runs on a Linux machine, such as a home
-server, a Raspberry Pi or an office VM, or [on a Mac](../guides/client/mac.md)
-as a proxy port.
+server, a Raspberry Pi or an office VM, in Docker, or natively
+[on a Mac](../guides/client/mac.md), where it sends the whole Mac through
+dotdash.
 
 ![Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it](../assets/diagrams/client.light.svg#only-light)
 ![Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it](../assets/diagrams/client.dark.svg#only-dark)

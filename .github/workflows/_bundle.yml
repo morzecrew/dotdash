@@ -91,6 +91,10 @@ jobs:
       # nothing from another wave's and leave the installation as they found
       # it, as rehearse.sh runs every wave in one rig.
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
+      # The client runs Compose on Linux and launchd on a Mac: it installs on
+      # both, the Mac with hooks of its own, as a rig's reach for Docker.
+      smoke-platform: ${{ inputs.bundle == 'client' && 'linux darwin' || 'linux' }}
+      smoke-hooks-darwin: ${{ inputs.bundle == 'client' && '.github/client-mac-smoke.d' || '' }}
       components: ""
       probe-paths: ""
       # Folded: each line one space in the JSON.

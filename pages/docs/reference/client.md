@@ -42,6 +42,7 @@ Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only,
 | Task | |
 | --- | --- |
 | `proxy-config --output [-- <address>]` | the proxy URLs and credentials devices need; the address only with `listen=0.0.0.0` |
+| `killswitch-off` | on a Mac, takes the [kill switch](../guides/client/mac.md#the-kill-switch)'s pf rules out until the next boot or start, before removing the client |
 
 ## Health
 
@@ -50,4 +51,5 @@ Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only,
 - `through-dotdash`: `probe_url` through dotdash, in up to three tries;
 - `killswitch`, under `tun`: the [kill switch](../guides/client/tun.md#the-kill-switch)'s
   rules, and with `inbound_ports` the [rp_filter](../guides/client/tun.md#rp_filter);
+  on a Mac, [pf's](../guides/client/mac.md#the-kill-switch);
 - `gateway`, with `gateway=true`: the host forwards LAN traffic into TUN.

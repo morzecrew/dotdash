@@ -50,6 +50,7 @@ jobs:
             bundles/*/*) f=${f#bundles/} && echo "${f%%/*}" ;;
             .github/smoke.d/* | .github/tests/* | .github/workflows/release.yml) echo server ;;
             .github/client-smoke.d/pre-apply/server.txt) echo server client ;;
+            .github/client-mac-smoke.d/*) echo client ;;
             .github/*-smoke.d/*) f=${f#.github/} && echo "${f%%-smoke.d/*}" ;;
             .github/workflows/*-release.yml) f=${f#.github/workflows/} && echo "${f%-release.yml}" ;;
             .github/workflows/pr.yml | .github/workflows/main.yml | .github/workflows/_bundle.yml | .github/workflows/_main.yml) echo "${all}" ;;

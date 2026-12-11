@@ -51,6 +51,7 @@ jobs:
               case ${f} in
               bundles/*/*) f=${f#bundles/} && echo "${f%%/*}" ;;
               .github/smoke.d/*) echo server ;;
+              .github/client-mac-smoke.d/*) echo client ;;
               .github/*-smoke.d/*) f=${f#.github/} && echo "${f%%-smoke.d/*}" ;;
               esac
             done <<<"${files}")
