@@ -22,7 +22,7 @@ jobs:
   guard:
     permissions:
       contents: read
-    uses: morzecrew/bundle-ci/.github/workflows/guard.yml@2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
+    uses: morzecrew/bundle-ci/.github/workflows/guard.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       runs-on: ${{ vars.RUNS_ON || 'ubuntu-24.04' }}
 
@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
+    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       morzer-version: "0.25.0"
       ref: ${{ github.sha }}
@@ -67,7 +67,7 @@ jobs:
       # The provenance publish.yml attests for the bundle.
       id-token: write
       attestations: write
-    uses: morzecrew/bundle-ci/.github/workflows/publish.yml@2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
+    uses: morzecrew/bundle-ci/.github/workflows/publish.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}
@@ -79,7 +79,7 @@ jobs:
     needs: [bundle, publish]
     permissions:
       contents: write
-    uses: morzecrew/bundle-ci/.github/workflows/github-release.yml@2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
+    uses: morzecrew/bundle-ci/.github/workflows/github-release.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       version: ${{ needs.bundle.outputs.version }}
       archive: ${{ needs.bundle.outputs.archive }}

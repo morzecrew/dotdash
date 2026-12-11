@@ -66,7 +66,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@2d7a98863cd1d872248113bf97545a5e033a9aca # v0.16.0
+    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       morzer-version: "0.25.0"
       ref: ${{ github.sha }}
