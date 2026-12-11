@@ -2344,6 +2344,10 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td><code>proxy-config --output [-- &lt;address&gt;]</code></td>
 <td>the proxy URLs and credentials devices need; the address only with <code>listen=0.0.0.0</code></td>
 </tr>
+<tr>
+<td><code>killswitch-off</code></td>
+<td>on a Mac, takes the <a href="../../guides/client/mac/#the-kill-switch">kill switch</a>'s pf rules out until the next boot or start, before removing the client</td>
+</tr>
 </tbody>
 </table>
 <h2 id="health">Health<a class="headerlink" href="#health" title="Permanent link">&para;</a></h2>
@@ -2351,7 +2355,8 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <ul>
 <li><code>through-dotdash</code>: <code>probe_url</code> through dotdash, in up to three tries;</li>
 <li><code>killswitch</code>, under <code>tun</code>: the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s
-  rules, and with <code>inbound_ports</code> the <a href="../../guides/client/tun/#rp_filter">rp_filter</a>;</li>
+  rules, and with <code>inbound_ports</code> the <a href="../../guides/client/tun/#rp_filter">rp_filter</a>;
+  on a Mac, <a href="../../guides/client/mac/#the-kill-switch">pf's</a>;</li>
 <li><code>gateway</code>, with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
 </ul>
 

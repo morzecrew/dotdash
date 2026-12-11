@@ -5852,6 +5852,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><strong>dotdash-client runs natively on a Mac</strong>, under launchd: a TUN sends the whole Mac through dotdash, with a pf kill switch and the proxy port (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/mac/">On a Mac</a>). It needs morzer 0.25.0. A Mac running it in Docker Desktop can't update: remove it and install again.</p>
+</li>
+<li>
 <p>Servers, relays and canaries need morzer 0.24.0: run <code>sudo morzer self-update</code> on each before updating. A fleet publish runs the facts task only once the facts are 5 minutes old, 15 on a relay, so a machine reporting each minute runs a few hundred task operations a day, not 1,440.</p>
 </li>
 <li>

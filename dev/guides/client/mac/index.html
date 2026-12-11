@@ -1341,6 +1341,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-docker-desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From Docker Desktop
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1352,10 +1363,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-runs-on-a-mac" class="md-nav__link">
+  <a href="#what-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What runs on a Mac
+        What runs
       </span>
     </span>
   </a>
@@ -1363,10 +1374,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#point-the-mac-at-the-port" class="md-nav__link">
+  <a href="#the-kill-switch" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Point the Mac at the port
+        The kill switch
       </span>
     </span>
   </a>
@@ -1374,10 +1385,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-is-weaker-than-on-linux" class="md-nav__link">
+  <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What is weaker than on Linux
+        The proxy port
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-and-remove" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stop and remove
       </span>
     </span>
   </a>
@@ -2131,6 +2153,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-docker-desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From Docker Desktop
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2142,10 +2175,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-runs-on-a-mac" class="md-nav__link">
+  <a href="#what-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What runs on a Mac
+        What runs
       </span>
     </span>
   </a>
@@ -2153,10 +2186,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#point-the-mac-at-the-port" class="md-nav__link">
+  <a href="#the-kill-switch" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Point the Mac at the port
+        The kill switch
       </span>
     </span>
   </a>
@@ -2164,10 +2197,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-is-weaker-than-on-linux" class="md-nav__link">
+  <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What is weaker than on Linux
+        The proxy port
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-and-remove" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stop and remove
       </span>
     </span>
   </a>
@@ -2281,21 +2325,16 @@
 
 
 <h1 id="on-a-mac">On a Mac<a class="headerlink" href="#on-a-mac" title="Permanent link">&para;</a></h1>
-<p>On a Mac, dotdash-client runs as a proxy port, with the same
-<a href="../rules/">rules</a> as on Linux. Only apps set to use it go through dotdash.</p>
+<p>On a Mac, dotdash-client runs natively under launchd, with no Docker. A
+TUN sends every connection of the Mac through dotdash, and a kill switch
+stops anything leaving around it. A proxy port takes the same
+<a href="../rules/">rules</a> as on Linux.</p>
 <h2 id="what-the-mac-needs">What the Mac needs<a class="headerlink" href="#what-the-mac-needs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Apple silicon.</strong> Intel Macs are not supported.</li>
-<li><strong>Docker Desktop</strong>, set to:<ul>
-<li>allow the default Docker socket (Advanced);</li>
-<li>share <code>/opt</code> (Resources, File sharing);</li>
-<li>start when you sign in (General). The proxy runs only while Docker
-  Desktop does.</li>
-</ul>
-</li>
 <li><strong>FileVault on.</strong> <code>init</code> refuses without it.</li>
 <li>
-<p><strong>morzer 0.18.0 or later and <code>sops</code> in <code>/usr/local/bin</code>.</strong> Not from
+<p><strong>morzer 0.25.0 or later and <code>sops</code> in <code>/usr/local/bin</code>.</strong> Not from
   Homebrew: root runs tools only from a directory only root can change. See
   <a href="https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac">Installing morzer on a Mac</a>:</p>
 <div class="highlight"><pre><span></span><code>brew<span class="w"> </span>install<span class="w"> </span>zstd<span class="w">     </span><span class="c1"># install.sh unpacks with it</span>
@@ -2303,7 +2342,18 @@ curl<span class="w"> </span>-fsSL<span class="w"> </span>https://morzecrew.githu
 <span class="w">  </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>sh<span class="w"> </span>-s<span class="w"> </span>--<span class="w"> </span>--dir<span class="w"> </span>/usr/local/bin
 </code></pre></div>
 </li>
+<li>
+<p><strong>No other VPN or TUN app running.</strong> Two of them fight over the routes and
+  the resolver.</p>
+</li>
 </ul>
+<h2 id="from-docker-desktop">From Docker Desktop<a class="headerlink" href="#from-docker-desktop" title="Permanent link">&para;</a></h2>
+<p>Earlier releases ran dotdash-client on a Mac in Docker Desktop, as a proxy
+port alone. That installation can't take a release that runs natively:
+<code>morzer update</code> refuses it, since its runtime is Compose, which such a release
+runs on Linux alone. Remove it, then install as below:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span class="w"> </span>remove<span class="w"> </span>--force<span class="w"> </span>--confirm<span class="w"> </span>&lt;installation<span class="w"> </span>id&gt;<span class="w">   </span><span class="c1"># sudo morzer status shows it</span>
+</code></pre></div>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="../../../get-started/client/">Add a device on the server</a> and print its URL.</li>
@@ -2318,82 +2368,64 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>doctor
 </code></pre></div>
 </li>
 <li>
-<p>Check the port on <code>127.0.0.1:7890</code>, as in step 3 of
-   <a href="../../../get-started/client/#install">Install</a>.</p>
+<p>Check the way out: <code>curl -sI https://www.example.com</code> answers, and
+   <code>scutil --dns | head</code> lists <code>169.254.10.1</code> as resolver #1.</p>
 </li>
 </ol>
-<p><code>doctor</code> warns about <code>secrets.ephemeral-storage</code> and <code>secrets.owner</code> on every
-Mac. Both are expected.</p>
-<h2 id="what-runs-on-a-mac">What runs on a Mac<a class="headerlink" href="#what-runs-on-a-mac" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th></th>
-<th>On a Mac</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Proxy port</strong>, the default</td>
-<td>yes, on <code>127.0.0.1</code>, or <a href="../network/">shared with the LAN</a></td>
-</tr>
-<tr>
-<td><a href="../openflux/"><code>openflux</code></a> profile</td>
-<td>yes</td>
-</tr>
-<tr>
-<td><a href="../tun/"><code>tun</code></a> profile</td>
-<td>no: refused</td>
-</tr>
-<tr>
-<td><a href="../tun/#a-gateway-for-the-lan"><code>gateway=true</code></a></td>
-<td>no: it needs <code>tun</code></td>
-</tr>
-</tbody>
-</table>
-<p><code>dns_listen</code>, <code>dns_server</code> and <code>inbound_ports</code> do nothing on a Mac. The
-<code>killswitch</code> container runs but idles.</p>
-<p>To <a href="../network/">share the port</a>, find the Mac's address with
-<code>ipconfig getifaddr en0</code> (Wi-Fi). If the macOS firewall asks, allow Docker's
-incoming connections.</p>
-<h2 id="point-the-mac-at-the-port">Point the Mac at the port<a class="headerlink" href="#point-the-mac-at-the-port" title="Permanent link">&para;</a></h2>
-<p><strong>For the whole Mac:</strong></p>
-<ol>
-<li>Open System Settings, Network, your network, Details, Proxies.</li>
-<li>Turn on <strong>Web proxy (HTTP)</strong> and <strong>Secure web proxy (HTTPS)</strong>, both
-   <code>127.0.0.1</code> port <code>7890</code>.</li>
-<li>Keep the default bypass list.</li>
-</ol>
-<p>Or in Terminal:</p>
-<div class="highlight"><pre><span></span><code>networksetup<span class="w"> </span>-listallnetworkservices<span class="w">                 </span><span class="c1"># Wi-Fi, Ethernet, …</span>
-sudo<span class="w"> </span>networksetup<span class="w"> </span>-setwebproxy<span class="w"> </span>Wi-Fi<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="m">7890</span>
-sudo<span class="w"> </span>networksetup<span class="w"> </span>-setsecurewebproxy<span class="w"> </span>Wi-Fi<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="m">7890</span>
-<span class="c1"># and off again</span>
-sudo<span class="w"> </span>networksetup<span class="w"> </span>-setwebproxystate<span class="w"> </span>Wi-Fi<span class="w"> </span>off
-sudo<span class="w"> </span>networksetup<span class="w"> </span>-setsecurewebproxystate<span class="w"> </span>Wi-Fi<span class="w"> </span>off
-</code></pre></div>
-<p>Set it on each network the Mac uses, such as Wi-Fi and Ethernet.</p>
-<p><strong>For one app</strong>, set its proxy to SOCKS5 or HTTP, <code>127.0.0.1</code>, port <code>7890</code>.
-Terminal tools read variables:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">http_proxy</span><span class="o">=</span>http://127.0.0.1:7890<span class="w"> </span><span class="nv">https_proxy</span><span class="o">=</span>http://127.0.0.1:7890
-<span class="nb">export</span><span class="w"> </span><span class="nv">all_proxy</span><span class="o">=</span>socks5h://127.0.0.1:7890
-</code></pre></div>
-<p>No PAC file is needed. Xray already sends the <a href="../rules/">direct rules</a> around
-dotdash.</p>
-<h2 id="what-is-weaker-than-on-linux">What is weaker than on Linux<a class="headerlink" href="#what-is-weaker-than-on-linux" title="Permanent link">&para;</a></h2>
+<p><code>doctor</code> warns about <code>secrets.ephemeral-storage</code> on every Mac. It is
+expected.</p>
+<h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
+<p>Two launchd services, as root:</p>
 <ul>
-<li><strong>Only apps set to the proxy go through dotdash.</strong> There is no kill
-  switch.</li>
-<li><strong>Nothing runs before a login</strong>, as Docker Desktop starts at sign-in.</li>
-<li><strong>Secrets are on disk</strong>, readable by root and the Docker Desktop user.</li>
+<li><strong>The kill switch</strong>, loaded at boot before anything else.</li>
+<li><strong>Xray</strong>, started once the secrets are rendered. Its TUN, <code>utun99</code>, takes
+  every IPv4 connection of the Mac. While it runs, the Mac's resolver is the
+  TUN: names get fake addresses, and the server resolves them. Xray's own
+  lookups, of dotdash's servers and of what <a href="../rules/">direct rules</a> send
+  around it, go straight to <code>dns_server</code>.</li>
 </ul>
-<p>More in morzer's <a href="https://morzecrew.github.io/morzer/latest/explanation/platforms/">Platforms</a>.</p>
+<p>IPv6 does not go through dotdash. AAAA lookups get no answer, so apps use
+IPv4, and the kill switch drops the rest.</p>
+<h2 id="the-kill-switch">The kill switch<a class="headerlink" href="#the-kill-switch" title="Permanent link">&para;</a></h2>
+<p>pf rules in the anchor <code>com.apple/dotdash-client</code>, which macOS's own
+<code>/etc/pf.conf</code> evaluates. Out of the Mac they let through:</p>
+<ul>
+<li>the TUN and the loopback;</li>
+<li>Xray's own connections, by its group <code>_dotdash</code>;</li>
+<li>DHCP and the LAN: the private ranges, link-local and multicast.</li>
+</ul>
+<p>Everything else is dropped, DNS to any server included. So while Xray
+restarts, on a new subscription or after a crash, nothing leaves around
+dotdash. <code>doctor</code> checks the rules are in place.</p>
+<h2 id="the-proxy-port">The proxy port<a class="headerlink" href="#the-proxy-port" title="Permanent link">&para;</a></h2>
+<p><code>127.0.0.1:7890</code>, SOCKS5 and HTTP, for apps that want a proxy anyway. To
+<a href="../network/">share it with the LAN</a>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">listen</span><span class="o">=</span><span class="m">0</span>.0.0.0
+sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>proxy-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>ipconfig<span class="w"> </span>getifaddr<span class="w"> </span>en0<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>If the macOS firewall asks, allow Xray's incoming connections.</p>
+<p>The Linux client's <code>gateway</code>, <code>dns_listen</code>, <code>inbound_ports</code> and
+<a href="../openflux/"><code>openflux</code></a> are not on a Mac.</p>
+<h2 id="stop-and-remove">Stop and remove<a class="headerlink" href="#stop-and-remove" title="Permanent link">&para;</a></h2>
+<p><code>sudo morzer stop</code> stops Xray and leaves the kill switch's rules, as on Linux:
+the Mac reaches the LAN and nothing else. A reboot clears them, and a stopped
+installation doesn't load them again. <code>sudo morzer start</code> brings both back.</p>
+<p>To remove dotdash-client, take the rules out first:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>killswitch-off
+sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span class="w"> </span>remove<span class="w"> </span>--force<span class="w"> </span>--confirm<span class="w"> </span>&lt;installation<span class="w"> </span>id&gt;<span class="w">   </span><span class="c1"># sudo morzer status shows it</span>
+</code></pre></div>
+<p>Removed without that, the Mac stays cut off until a reboot, or until:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>pfctl<span class="w"> </span>-a<span class="w"> </span>com.apple/dotdash-client<span class="w"> </span>-F<span class="w"> </span>all
+</code></pre></div>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
-  <code>sudo morzer config set port=7891</code>.</li>
+  <code>sudo morzer config set port=7893</code>; Xray keeps 7891 and 7892 for itself.</li>
 <li><strong><code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> turn FileVault on.</li>
-<li><strong><code>doctor</code> fails <code>runtime.file-sharing</code>:</strong> share <code>/opt</code> in Docker Desktop.</li>
+<li><strong><code>doctor</code> fails <code>killswitch</code>:</strong> run <code>sudo morzer start</code>, or check
+  <code>sudo pfctl -a com.apple/dotdash-client -s rules</code>.</li>
+<li><strong>Nothing resolves:</strong> <code>scutil --dns</code> shows another resolver first, such as
+  another VPN's. Quit it, then <code>sudo morzer restart</code>.</li>
 </ul>
 
 
