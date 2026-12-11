@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# What bundle-ci's diagnose shows of the Mac beside morzer's status and logs:
+# the stand-in's logs (pre-apply/10-server.sh), the routes, the resolver and
+# the kill switch's rules.
+work=${RUNNER_TEMP:?}/client-mac-rig
+for f in server.log sub.log; do
+  echo "--- ${f}"
+  tail -n 100 "${work}/${f}" 2>&1
+done
+echo "--- routes"
+netstat -rn -f inet | head -30
+echo "--- resolver"
+scutil --dns | head -20
+echo "--- pf"
+sudo pfctl -s rules 2>&1 | head -20
+sudo pfctl -a com.apple/dotdash-client -s rules 2>&1

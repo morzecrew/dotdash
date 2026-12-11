@@ -66,7 +66,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@b8af22d91b1ae8eda70a4b866cff3ff63c71bbbd # v0.15.0
+    uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
     with:
       morzer-version: "0.25.0"
       ref: ${{ github.sha }}
@@ -91,6 +91,10 @@ jobs:
       # nothing from another wave's and leave the installation as they found
       # it, as rehearse.sh runs every wave in one rig.
       smoke-hooks: ${{ inputs.bundle == 'server' && '.github/smoke.d' || format('.github/{0}-smoke.d', inputs.bundle) }}
+      # The client runs Compose on Linux and launchd on a Mac: it installs on
+      # both, the Mac with hooks of its own, as a rig's reach for Docker.
+      smoke-platform: ${{ inputs.bundle == 'client' && 'linux darwin' || 'linux' }}
+      smoke-hooks-darwin: ${{ inputs.bundle == 'client' && '.github/client-mac-smoke.d' || '' }}
       components: ""
       probe-paths: ""
       # Folded: each line one space in the JSON.

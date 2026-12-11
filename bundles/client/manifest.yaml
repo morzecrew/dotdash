@@ -6,17 +6,19 @@ metadata:
   name: dotdash-client
   # Stamped by `morzer release build --version X`, together with VERSION.
   version: 0.0.0
-  description: A dotdash client for a machine or a network, a SOCKS and HTTP proxy that goes through dotdash, from one subscription URL
+  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and every connection through it by a TUN with a kill switch, on Linux under the tun profile and always on a Mac"
   vendor: morzecrew
   release_notes: RELEASE.md
 
 providers:
-  runtime: {name: compose}
   secrets: {name: sops-age}
   health: {name: http}
 
+# Compose on Linux; on a Mac, launchd runs native programs, with no container
+# (morzer 0.25: each platform takes its one runtime, with no --runtime).
 runtimes:
   compose:
+    runs_on: [linux]
     files:
       - compose/compose.yaml
     profiles:
@@ -27,26 +29,42 @@ runtimes:
       # traffic to this device's OpenFlux exit on a dotdash server, over a
       # service the network still lets through (openflux_link). Not with tun.
       openflux: [compose/openflux.yaml]
-    # On a Mac, containers run in Docker Desktop's Linux VM, whose host
-    # network and /dev/net/tun are the VM's: TUN there would route the VM,
-    # never the Mac, and look like success. morzer refuses it on a Mac.
-    platforms:
-      tun: [linux]
     options:
       project: dotdash-client
+  # The kill switch and Xray, from the darwin/arm64 payload of the xray image,
+  # always with the TUN. Nothing to back up: the subscription's cached links
+  # and fetched geodata come back from the subscription URL.
+  launchd:
+    files:
+      - native/services.yaml
+    backup:
+      data: none
 
 configuration:
   - template: templates/config.json.tmpl
     target: /etc/dotdash-client/config.json
     mode: "0644"
+    platforms: [linux]
   - template: templates/subscription.json.tmpl
     target: /etc/dotdash-client/subscription.json
     mode: "0644"
+    platforms: [linux]
   # Rendered under every profile, as the base files are; only the tun
   # profile mounts it.
   - template: templates/resolv.conf.tmpl
     target: /etc/dotdash-client/resolv.conf
     mode: "0644"
+    platforms: [linux]
+  # Xray's config directory on a Mac (XRAY_SOURCE_DIR, native/services.yaml):
+  # every *.json in it, and nothing else.
+  - template: templates/darwin/config.json.tmpl
+    target: /etc/dotdash-client/xray/10-client.json
+    mode: "0644"
+    platforms: [darwin]
+  - template: templates/darwin/subscription.json.tmpl
+    target: /etc/dotdash-client/xray/20-subscription.json
+    mode: "0644"
+    platforms: [darwin]
 
 secrets:
   source: /etc/dotdash-client/secrets.sops.yaml
@@ -54,21 +72,19 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The manager this bundle is verified and rehearsed with, and the first
-  # that runs boot steps.
-  min_manager_version: "0.23.0"
+  # The first manager that gives each platform its one runtime (runs_on) and
+  # lets launchd keep no data beside Compose's volume.
+  min_manager_version: "0.25.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
 
 requirements:
-  # A Mac, Apple silicon with Docker Desktop, runs it as a proxy port alone
-  # (pages/docs/guides/client/mac.md).
+  # A Mac natively, under launchd (pages/docs/guides/client/mac.md).
   platforms: [linux, darwin]
   architectures: [amd64, arm64]
-  tools:
-    docker: ">=28.0.0"
-    compose: ">=2.35.0"
+  # No docker or compose here: morzer checks requirements.tools on every
+  # platform, and a Mac runs neither. Compose's own floors still hold them.
   memory: 256MiB
   disk: 512MiB
   ports: ["{{ .Parameters.port }}"]
@@ -107,7 +123,7 @@ parameters:
   dns_server:
     type: string
     default: 1.1.1.1
-    description: "Under the tun profile, the DNS server asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't"
+    description: "Under the tun profile, and on a Mac, the DNS server asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't"
     services: [xray]
   inbound_ports:
     type: string
@@ -146,7 +162,7 @@ parameters:
     type: enum
     values: [allow, block]
     default: allow
-    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash"
+    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link"
     services: [xray]
   probe_url:
     type: string
@@ -168,6 +184,8 @@ images:
   killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
   # The proxy-config task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+  # Its darwin/arm64 manifest is marked a native payload (platform-images,
+  # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:ed1c58a63da563b043165a2b7f974ce5f26c47a1880d2e0a687a38a27941ed0d
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
@@ -182,8 +200,15 @@ tasks:
   proxy-config:
     description: "Print the SOCKS5 and HTTP proxy settings devices need, with proxy_user and proxy_password once listen is not 127.0.0.1; argument: the address devices reach this machine at (output is a credential)"
     service: proxy-config
-    command: ["sh", "/task/proxy-config.sh"]
+    # The script is the service's entrypoint under Compose and its program
+    # under launchd, so either takes this as its first argument.
+    command: ["print"]
     args: true
+    timeout: 1m
+  killswitch-off:
+    description: "On a Mac, take the kill switch's pf rules out until the next boot or start, so it reaches the internet around dotdash: run it before installation remove. On Linux, leaving the tun profile does that"
+    service: killswitch
+    command: ["off"]
     timeout: 1m
 
 # Under the tun profile, at every boot, before the host's network comes up:

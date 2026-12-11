@@ -78,9 +78,7 @@ services:
   # idles: leaving tun leaves none behind, a stop or a kill in between
   # included (killswitch/killswitch.sh). Root with NET_ADMIN on the host's
   # network, which deleting a routing rule needs, and nothing else; it serves
-  # nothing. On a Mac that network is Docker Desktop's VM, where it finds
-  # nothing to take out, as a Mac refuses the tun profile; it stays, as morzer
-  # gives a Compose file no platform to leave it out by.
+  # nothing.
   killswitch:
     image: ${DOTDASH_CLIENT_IMAGE_KILLSWITCH:?set by morzer}
     restart: unless-stopped
@@ -111,6 +109,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 64
+    # The task's command, print, is the script's first argument.
+    entrypoint: ["sh", "/task/proxy-config.sh"]
     environment:
       LISTEN: ${DOTDASH_CLIENT_PARAM_LISTEN:-127.0.0.1}
       PORT: ${DOTDASH_CLIENT_PARAM_PORT:-7890}

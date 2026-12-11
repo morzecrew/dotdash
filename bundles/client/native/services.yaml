@@ -1,0 +1,82 @@
+# dotdash-client's services: native programs that launchd runs as
+# LaunchDaemons, dev.morzer.<installation>.<service>, with no container. Each
+# value under args and environment is interpolated from morzer's variables
+# (DOTDASH_CLIENT_*); every other field is taken as written.
+services:
+  # The kill switch: pf rules that let nothing leave this Mac around Xray's
+  # TUN but Xray's own connections and the LAN (native/killswitch.sh).
+  # Root, as pf needs. It reads no secret and depends on nothing, so launchd
+  # loads it by itself at boot, before morzer starts Xray, and it outlives
+  # every restart of Xray. The killswitch-off task runs it with `off`.
+  killswitch:
+    program: {release: native/killswitch.sh}
+    args: [run]
+    user: root
+    restart: always
+    stop_timeout: 10s
+    environment:
+      # pf's enable token, which `off` gives back.
+      KILLSWITCH_TOKEN: ${DOTDASH_CLIENT_DATA_DIR}/killswitch.token
+
+  # Xray, through the image's entrypoint, which resolves the config's file
+  # references, keeps the subscription current and restarts Xray on it. Root,
+  # as the TUN and the system resolver need; in group _dotdash, which apply
+  # creates and the kill switch lets out by.
+  xray:
+    program: {image: xray, path: usr/local/bin/xray-entrypoint}
+    args: [run]
+    user: root
+    group: _dotdash
+    depends_on: [killswitch]
+    restart: always
+    # Room for Xray to take its TUN and routes down.
+    stop_timeout: 15s
+    environment:
+      XRAY_SOURCE_DIR: /etc/dotdash-client/xray
+      # Beside the secrets: the resolved config holds them.
+      XRAY_RUNTIME_DIR: /var/run/dotdash-client/xray
+      # While Xray runs, the system resolver is the TUN's gateway, whose
+      # questions config.json.tmpl sends to the dns outbound.
+      XRAY_TUN_SYSTEM_DNS: "1"
+      # Xray's own lookups, of dotdash's servers, sent from its own process,
+      # which config.json.tmpl tells apart: the C library's would go through
+      # mDNSResponder, like any app's, and come back fake.
+      GODEBUG: netdns=go
+      XRAY_HEALTHCHECK_PROXY: http://127.0.0.1:7891
+      XRAY_HEALTHCHECK_URL: ${DOTDASH_CLIENT_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
+      XRAY_HEALTHCHECK_TIMEOUT: 7s
+      XRAY_SUBSCRIPTION_INTERVAL: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_INTERVAL:-3600}s
+      # The sub port (config.json.tmpl): through dotdash where a link
+      # answers, and directly from Xray while none does, the one way out a
+      # fresh install has.
+      XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7892
+      # The subscription's outbounds as Xray last accepted them, and the
+      # fetched geodata: kept, so a start while the URL can't be reached
+      # starts on them.
+      XRAY_SUBSCRIPTION_CACHE: ${DOTDASH_CLIENT_DATA_DIR}
+      XRAY_GEOIP: ${DOTDASH_CLIENT_PARAM_GEOIP:-}
+      XRAY_GEOSITE: ${DOTDASH_CLIENT_PARAM_GEOSITE:-}
+      XRAY_GEODATA_DIR: ${DOTDASH_CLIENT_DATA_DIR}
+      GOMEMLIMIT: 230MiB
+    health:
+      # The probe port, which Xray opens once its config is in.
+      - {type: tcp, address: "127.0.0.1:7891"}
+
+  # The proxy-config task's program, which apply never starts.
+  proxy-config:
+    program: {release: tasks/proxy-config.sh}
+    user: root
+    oneshot: true
+    environment:
+      LISTEN: ${DOTDASH_CLIENT_PARAM_LISTEN:-127.0.0.1}
+      PORT: ${DOTDASH_CLIENT_PARAM_PORT:-7890}
+      PROXY_USER: ${DOTDASH_CLIENT_PARAM_PROXY_USER:-dotdash}
+      PROXY_PASSWORD_FILE: /var/run/dotdash-client/secrets/proxy_password
+
+  # OpenFlux runs on Linux alone, under the openflux profile. It is named here
+  # only because its secret, openflux_link, names it, and morzer wants a
+  # secret's services in every runtime: a task nothing runs.
+  openflux:
+    program: {release: native/linux-only.sh}
+    user: root
+    oneshot: true

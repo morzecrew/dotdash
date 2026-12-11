@@ -1,0 +1,158 @@
+{{- /* dotdash-client's Xray config, beside the subscription's outbounds
+(subscription.json.tmpl): a TUN that takes every IPv4 connection of the Mac, a
+SOCKS5 and HTTP proxy port, and the probe and sub ports for the health check
+and the subscription's refresh. Traffic goes to whichever dotdash- outbound
+answers fastest, except what the rule parameters refuse or send directly.
+Listening beyond this Mac, the proxy asks for proxy_user and proxy_password.
+The Linux client's (bundles/client) under its tun profile, as a Mac has it.
+
+DNS: the entrypoint makes the TUN's gateway, 169.254.10.1, the system
+resolver while Xray runs (XRAY_TUN_SYSTEM_DNS, native/services.yaml), and
+names asked there get a fake address from 198.18.0.0/15; a connection to it
+goes to dotdash with the name, which the server resolves. Xray's own lookups,
+of dotdash's servers and of what direct rules send around it, must get real
+addresses: Go's own resolver (GODEBUG=netdns=go) sends them from Xray's own
+process, which the process rule "self/" tells from mDNSResponder's, and the
+resolver outbound sends them directly, from Xray's socket outside TUN, to
+dns_server, as the Linux client's resolver inbound does.
+
+IPv4 only: the TUN routes 0.0.0.0/0, which Xray splits into halves of its
+own, and never 0/1 and 128/1, which would take the route a socket bound to
+the Mac's interface falls back to. AAAA questions get no answer, so apps use
+IPv4, and the kill switch drops the rest of IPv6 (native/killswitch.sh).
+
+The rule parameters are the Linux client's: a line is a classical rule
+without its target ("DOMAIN-SUFFIX,example.com"), or the apps' AND of
+several ("AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443))"), one Xray rule,
+whose fields Xray already ANDs. An IP rule matches an address the app gave,
+never one looked up for a name (routing's domainStrategy AsIs). */ -}}
+{{- define "match" -}}
+{{- $f := split "," . -}}
+{{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " .) "" }}{{ end -}}
+{{- $t := upper (index $f 0) -}}{{- $v := index $f 1 -}}
+{{- if eq $t "DOMAIN" }}"domain": [{{ quote (print "full:" $v) }}]
+{{- else if eq $t "DOMAIN-SUFFIX" }}"domain": [{{ quote (print "domain:" $v) }}]
+{{- else if eq $t "DOMAIN-KEYWORD" }}"domain": [{{ quote (print "keyword:" $v) }}]
+{{- /* The whole rest of the line, commas included, as in {2,3}; another
+type's later fields, such as no-resolve, are dropped. */}}
+{{- else if eq $t "DOMAIN-REGEX" }}"domain": [{{ quote (print "regexp:" (trim (slice (trim (slice . (len (index $f 0)))) 1))) }}]
+{{- else if eq $t "GEOSITE" }}"domain": [{{ quote (print "geosite:" (lower $v)) }}]
+{{- else if or (eq $t "IP-CIDR") (eq $t "IP-CIDR6") }}"ip": [{{ quote $v }}]
+{{- else if eq $t "GEOIP" }}"ip": [{{ quote (print "geoip:" (lower $v)) }}]
+{{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
+{{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " .) "" }}
+{{- end -}}
+{{- end -}}
+{{- define "rule" -}}
+{{- if not (and (ge (len .) 4) (eq (upper (slice . 0 4)) "AND,")) }}{{ template "match" . }}
+{{- else -}}
+{{- $in := replace (trim (slice . 4)) "), (" "),(" -}}
+{{- $form := print "an AND rule is AND,((TYPE,value),(TYPE,value)): " . -}}
+{{- if lt (len $in) 4 }}{{ required $form "" }}{{ end -}}
+{{- /* len of all but the first two: where the last two start. */ -}}
+{{- $end := len (slice $in 2) -}}
+{{- if or (ne (slice $in 0 2) "((") (ne (slice $in $end) "))") }}{{ required $form "" }}{{ end -}}
+{{- $seen := "," -}}
+{{- range $i, $c := split "),(" (slice $in 2 $end) -}}
+{{- if $i }}, {{ end }}{{ template "match" $c -}}
+{{- $t := upper (index (split "," $c) 0) -}}
+{{- $k := "port" -}}
+{{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
+{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}{{ end -}}
+{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP and one port condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- $seen = print $seen $k "," -}}
+{{- end -}}
+{{- if eq $seen "," }}{{ required $form "" }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- $listen := default "127.0.0.1" .Parameters.listen -}}
+{{- $lan := ne $listen "127.0.0.1" -}}
+{{- $probe := required "set probe_url" .Parameters.probe_url -}}
+{{- $resolver := required "set dns_server" .Parameters.dns_server -}}
+{{- /* cdn=skip: the balancer and its probes take every link but those
+through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
+(dotdash-relay-*). Xray picks outbounds by tag prefix alone. */ -}}
+{{- $links := `"dotdash-"` }}{{ if eq .Parameters.cdn "skip" }}{{ $links = `"dotdash-1", "dotdash-2", "dotdash-3", "dotdash-4", "dotdash-5", "dotdash-6", "dotdash-7", "dotdash-8", "dotdash-9", "dotdash-relay-"` }}{{ end -}}
+{
+  "log": {"loglevel": "warning"},
+  {{- /* The LAN's own names are asked of dns_server, as is. */}}
+  "dns": {
+    "tag": "dns-internal",
+    "queryStrategy": "UseIPv4",
+    "servers": [
+      {"address": "{{ $resolver }}", "domains": ["domain:lan", "domain:local", "domain:home.arpa"], "skipFallback": true},
+      "fakedns"
+    ]
+  },
+  "fakedns": [{"ipPool": "198.18.0.0/15", "poolSize": 65535}],
+  "inbounds": [
+    {"tag": "proxy", "listen": "{{ $listen }}", "port": {{ .Parameters.port }}, "protocol": "socks",
+     "settings": {"udp": true{{ if $lan }}, "auth": "password",
+       "accounts": [{"user": "{{ required "set proxy_user" .Parameters.proxy_user }}", "pass": {"$file": "{{ secretFile .Secrets "proxy_password" }}"}}]{{ end }}}},
+    {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}},
+    {{- /* The subscription's and pinned geodata's fetches. */}}
+    {"tag": "sub", "listen": "127.0.0.1", "port": 7892, "protocol": "socks"},
+    {{- /* utun99, by name, as the kill switch's rules name it. Xray's own
+    sockets are bound to the Mac's interface, outside TUN. */}}
+    {"tag": "tun", "protocol": "tun",
+     "settings": {"name": "utun99", "MTU": 1500, "autoSystemRoutingTable": ["0.0.0.0/0"], "autoOutboundsInterface": "auto"},
+     "sniffing": {"enabled": true, "destOverride": ["fakedns", "http", "tls", "quic"]}}
+  ],
+  {{- /* The subscription's outbounds go before these, so what the balancer
+  can't place, as when every link failed its last probe, takes the first
+  link. While the subscription has given no links yet, block takes it: so
+  nothing leaves around dotdash. */}}
+  "outbounds": [
+    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "direct", "protocol": "freedom"},
+    {"tag": "dns", "protocol": "dns"},
+    {"tag": "resolver", "protocol": "freedom", "settings": {"redirect": "{{ $resolver }}:53"}}
+  ],
+  {{- /* Each link is probed once a minute at a moment of its own:
+  burstObservatory, which leastPing reads. The health hook reads this line's
+  destination. */}}
+  "burstObservatory": {"subjectSelector": [{{ $links }}], "pingConfig": {"destination": "{{ $probe }}", "interval": "1m", "sampling": 1}},
+  "routing": {
+    "domainStrategy": "AsIs",
+    {{- /* sub: a fresh install, or a cache whose server is gone, has no link
+    that answers, and the entrypoint's own direct fetch, its fallback,
+    enters TUN and goes where the dotdash balancer sends it. Through the sub
+    port, the fetch leaves directly from Xray's own socket outside TUN, then
+    and only then. */}}
+    "balancers": [
+      {"tag": "dotdash", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}},
+      {"tag": "sub", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}, "fallbackTag": "direct"}
+    ],
+    "rules": [
+      {"type": "field", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
+      {"type": "field", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
+      {"type": "field", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
+      {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
+      included. */}}
+      {{- if eq .Parameters.ipv6 "block" }}
+      {"type": "field", "ip": ["::/0"], "outboundTag": "block"},
+      {{- end }}
+      {{- /* The health check and the subscription's refresh go to dotdash
+      whatever the rules say. */}}
+      {"type": "field", "inboundTag": ["probe"], "balancerTag": "dotdash"},
+      {{- /* Only the entrypoint, which fetches, gets the sub balancer; any
+      other process on this Mac goes to dotdash as through the probe port. */}}
+      {"type": "field", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
+      {"type": "field", "inboundTag": ["sub"], "balancerTag": "dotdash"},
+      {{- /* Each kept line of the rule parameters, blank and "#" lines
+      skipped; backslashes doubled before quote, which escapes only quotes. */}}
+      {{- range lines .Parameters.block_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", {{ template "rule" $l }}, "outboundTag": "block"},
+      {{- end }}{{ end }}
+      {{- /* Proxy rules after block rules and before direct rules: what both a
+      proxy and a direct rule match goes through dotdash. */}}
+      {{- range lines .Parameters.proxy_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", {{ template "rule" $l }}, "balancerTag": "dotdash"},
+      {{- end }}{{ end }}
+      {{- range lines .Parameters.direct_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {{- end }}{{ end }}
+      {"type": "field", "network": "tcp,udp", "balancerTag": "dotdash"}
+    ]
+  }
+}

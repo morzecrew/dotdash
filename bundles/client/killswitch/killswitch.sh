@@ -221,5 +221,11 @@ run)
 		wait $! || true
 	done
 	;;
+off)
+	# The killswitch-off task, a Mac's (native/killswitch.sh): here the rules
+	# go with the tun profile, and the running service would put them back.
+	echo "killswitch: on Linux, leaving the tun profile takes the kill switch out: sudo morzer config set installation.profile=" >&2
+	exit 2
+	;;
 *) echo "killswitch.sh [run|clean|boot]" >&2; exit 2 ;;
 esac

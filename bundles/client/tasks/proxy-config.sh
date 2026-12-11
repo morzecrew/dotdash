@@ -1,10 +1,14 @@
 #!/bin/sh
 # Prints what a device needs to use this machine's proxy port: its SOCKS5 and
 # HTTP proxy URLs, with proxy_user and proxy_password once the port is
-# published beyond 127.0.0.1. $1 is the address devices reach this machine at.
-# Then the output is a credential: anyone holding it can use the port.
+# published beyond 127.0.0.1. Run as `proxy-config.sh print [address]`, the
+# address devices reach this machine at: a container's entrypoint on Linux, a
+# launchd job's program on a Mac. Then the output is a credential: anyone
+# holding it can use the port.
 set -eu
 : "${LISTEN:?}" "${PORT:?}" "${PROXY_USER:?}"
+[ "${1:-}" = print ] || { echo "usage: proxy-config.sh print [address]" >&2; exit 2; }
+shift
 
 if [ "$LISTEN" = 127.0.0.1 ]; then
   cat <<EOF
@@ -23,7 +27,7 @@ case $LISTEN in
   0.0.0.0) host=${1:-"<this machine's address>"} ;;
   *) host=${1:-$LISTEN} ;;
 esac
-pass=$(cat /run/secrets/proxy_password)
+pass=$(cat "${PROXY_PASSWORD_FILE:-/run/secrets/proxy_password}")
 cat <<EOF
 For devices on the network (as secret as a password):
 socks5h://${PROXY_USER}:${pass}@${host}:${PORT}

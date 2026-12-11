@@ -4,6 +4,8 @@
 # way out as it is now. `doctor` gives health checks 30s in all: a try times
 # out after 7s (XRAY_HEALTHCHECK_TIMEOUT), so three fit with the pauses.
 set -euo pipefail
+# On a Mac, Xray is a native program, probed by its own port.
+[ "$(uname -s)" != Darwin ] || exec "$(dirname "$0")/../native/hooks/healthy"
 
 project=${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}
 # Read whole, then searched: grep -q at a pipe's end can fail the pipe under

@@ -1,0 +1,135 @@
+# bundles/client's launchd runtime on a Mac: morzer's release verify, which
+# reads the native payload of each image a launchd service runs, and the kill
+# switch's pf rules on a disposable runner, which allows sudo. bundle-ci
+# builds the bundle and installs it on a Mac too (pr.yml, main.yml and
+# client-release.yml, with smoke-platform linux darwin); these are the checks
+# it does not make.
+name: client-mac
+
+on:
+  pull_request:
+    paths:
+      - bundles/client/**
+      - .github/workflows/client-mac.yml
+  push:
+    branches: [main]
+    paths:
+      - bundles/client/**
+      - .github/workflows/client-mac.yml
+
+permissions: {}
+
+concurrency:
+  group: client-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MORZER_VERSION: "0.25.0"
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install morzer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          archive="morzer_${MORZER_VERSION}_darwin_arm64.tar.zst"
+          gh release download "v${MORZER_VERSION}" -R morzecrew/morzer -p "${archive}" -p SHA256SUMS
+          grep " ${archive}\$" SHA256SUMS | shasum -a 256 -c -
+          tar -xf "${archive}" morzer
+          sudo install -m 0755 morzer /usr/local/bin/morzer
+          morzer version
+      - name: release verify
+        run: morzer release verify --render-check bundles/client
+
+  # native/killswitch.sh as launchd runs it, and native/hooks/killswitch: the
+  # rules load, block a connection from outside Xray's group and pass one
+  # from inside it, outlive a kill -9 of the service, and `off` takes them
+  # out and gives pf's token back. The runner's own connections, and their
+  # lookups, pass by an anchor of this job's, evaluated before the kill
+  # switch's.
+  killswitch:
+    runs-on: macos-15
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      KILLSWITCH_TOKEN: /tmp/dotdash-client-killswitch.token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The runner's own way out, and group _dotdash
+        run: |
+          set -euo pipefail
+          # Apple's main ruleset first, which evaluates com.apple/*, so the
+          # kill switch finds it in place and loads nothing over this anchor.
+          sudo pfctl -s rules 2>/dev/null | grep -qF 'anchor "com.apple/*"' || sudo pfctl -q -f /etc/pf.conf
+          printf '%s\n' \
+            "pass out quick proto tcp all user { $(id -un) _mdnsresponder } flags any" \
+            "pass out quick proto udp all user { $(id -un) _mdnsresponder }" \
+            | sudo pfctl -q -a com.apple/000-ci -f -
+          sudo dseditgroup -o create _dotdash
+      - name: run, and the rules hold
+        run: |
+          set -euo pipefail
+          ks=bundles/client/native/killswitch.sh
+          # The runner's log, written by the runner.
+          # shellcheck disable=SC2024
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" "${ks}" run >"${RUNNER_TEMP}/killswitch.log" 2>&1 &
+          for _ in $(seq 20); do
+            sudo bundles/client/native/hooks/killswitch 2>/dev/null && break
+            sleep 0.5
+          done
+          sudo bundles/client/native/hooks/killswitch || { cat "${RUNNER_TEMP}/killswitch.log"; exit 1; }
+          echo "ok: pf is on, with the kill switch's rules"
+      - name: Outside group _dotdash, blocked; inside it, out
+        run: |
+          set -euo pipefail
+          out() { # <how> curl's status for a fetch by address, 000 when nothing came
+            "$@" curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://1.1.1.1/ || true
+          }
+          ingroup() {
+            sudo python3 -c 'import grp, os, sys; os.setgid(grp.getgrnam("_dotdash").gr_gid); os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+          }
+          [ "$(out sudo -u nobody)" = 000 ] || { echo "nobody got out around the kill switch"; exit 1; }
+          [ "$(out sudo)" = 000 ] || { echo "root, in group wheel, got out around the kill switch"; exit 1; }
+          [ "$(out ingroup)" != 000 ] || { echo "group _dotdash did not get out"; exit 1; }
+          sudo pkill -9 -f 'sleep 2147483647'
+          sleep 1
+          sudo bundles/client/native/hooks/killswitch
+          [ "$(out sudo -u nobody)" = 000 ] || { echo "the rules went with the service"; exit 1; }
+          echo "ok: blocked outside group _dotdash, out inside it, and through a kill -9"
+      - name: off takes the rules out
+        run: |
+          set -euo pipefail
+          token=$(sudo cat "${KILLSWITCH_TOKEN}")
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" bundles/client/native/killswitch.sh off
+          ! sudo bundles/client/native/hooks/killswitch 2>/dev/null || { echo "the health check passes with the rules out"; exit 1; }
+          ! sudo pfctl -s References 2>/dev/null | grep -qw "${token}" || { echo "pf still holds the token"; exit 1; }
+          [ ! -e "${KILLSWITCH_TOKEN}" ] || { echo "the token file is still there"; exit 1; }
+          code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://1.1.1.1/ || true)
+          [ "${code}" != 000 ] || { echo "nobody is still blocked after off"; exit 1; }
+          echo "ok: off took the rules and the token out"
+      - name: The rules, the pf state and the log
+        if: failure()
+        run: |
+          sudo pfctl -s info | head -5 || true
+          sudo pfctl -a com.apple/dotdash-client -s rules || true
+          sudo pfctl -s References || true
+          cat "${RUNNER_TEMP}/killswitch.log" || true
+      - name: Clean up
+        if: always()
+        run: |
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" bundles/client/native/killswitch.sh off >/dev/null 2>&1 || true
+          sudo pfctl -q -a com.apple/000-ci -F all || true
+          sudo dseditgroup -o delete _dotdash || true
