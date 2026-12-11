@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.
+
 ## [0.35.0] - 2026-12-11
 
 ### Added

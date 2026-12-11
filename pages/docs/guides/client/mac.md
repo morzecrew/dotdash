@@ -100,15 +100,24 @@ sudo morzer config set killswitch=on
 ## A mesh VPN
 
 A mesh VPN that answers DNS at `100.100.100.100`, for names under `ts.net`,
-can run beside dotdash-client under `tun`:
+can run beside dotdash-client under `tun`, with the kill switch off:
 
+```sh
+sudo morzer config set killswitch=off
+```
+
+- **With the kill switch on, the VPN can't connect.** Its own connections, to
+  its coordination server, its relays and its peers, go out the network
+  interface around the TUN, so the kill switch drops them.
+- **With it off, the VPN works**, and its traffic leaves the Mac directly, not
+  through dotdash. Everything else still goes through the TUN.
 - **dotdash's resolver comes first**, even beside the VPN's own resolver for
   every name, so apps' lookups go through dotdash.
 - **Names under `ts.net` go to the VPN's resolver**, through the VPN's own
   interface.
-- **The VPN's peers beyond the LAN stay unreachable** while the kill switch is
-  on, as its own traffic would leave around dotdash. With `killswitch=off`
-  the VPN works fully, and its traffic leaves the Mac directly.
+
+If the VPN was up while dotdash-client installed or started, and nothing
+resolves, quit the VPN, run `sudo morzer restart`, then open it again.
 
 ## The proxy port
 
