@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Under the client's `tun` profile, morzer puts the kill switch's rules in at every boot, before the network, and systemd-networkd no longer deletes them; the client needs morzer 0.23.0. A unit added by hand from **From boot** is no longer needed: disable it and delete its two files.
 
+- The manager runs morzer 0.25.0, which still reads every machine on 0.24. A machine still on 0.24.0 updates to 0.25.0 first, with `sudo morzer self-update --to 0.25.0`, as later morzer releases carry a signature 0.24.0 refuses.
+
 - A server's Overview opens its side column on **Exit**, the address sites see and how clean it reads, above **Address** and **Cover**.
 
 ## [0.33.1] - 2026-12-08
