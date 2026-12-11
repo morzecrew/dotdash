@@ -19,9 +19,11 @@ sudo morzer config set installation.profile=tun >/dev/null
 ifconfig utun99 >/dev/null 2>&1 || die "under the tun profile there is no utun99"
 addr=$(fake "tun-check-$$.example.com")
 [[ ${addr} == 198.1[89].* ]] || die "the system resolver gave ${addr:-nothing}, not a fake address: $(scutil --dns | head -20)"
-code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://cp.cloudflare.com/generate_204 || true)
-[ "${code}" = 204 ] || die "a plain request answered ${code}, not 204, through the TUN"
-sudo morzer logs --tail 300 2>&1 | grep -q 'cp.cloudflare.com:443 \[tun -> dotdash-' \
+# Xray's access log names a connection by the fake address it went to.
+out=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 15 https://cp.cloudflare.com/generate_204 || true)
+[ "${out% *}" = 204 ] || die "a plain request answered ${out}, not 204, through the TUN"
+[[ ${out#* } == 198.1[89].* ]] || die "a plain request went to ${out#* }, not a fake address"
+sudo morzer logs --tail 300 2>&1 | grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" \
   || die "the plain request did not go from the TUN to a dotdash link: $(sudo morzer logs --tail 40 2>&1)"
 [ "$(rules)" -gt 0 ] || die "the kill switch's rules are not in ${ANCHOR}"
 echo "ok: under the tun profile, utun99 is up, lookups are Xray's and a plain request goes through dotdash, behind the kill switch"

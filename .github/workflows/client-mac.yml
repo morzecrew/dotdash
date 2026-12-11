@@ -83,10 +83,12 @@ jobs:
       - name: A stand-in utun99
         run: |
           set -euo pipefail
-          # utun<n> is unit n+1 of Apple's utun control; it lasts while the socket is open.
-          sudo python3 -c 'import socket, time
+          # utun<n> is unit n+1 of Apple's utun control, whose id CTLIOCGINFO
+          # gives; it lasts while the socket is open.
+          sudo python3 -c 'import fcntl, socket, struct, time
           s = socket.socket(socket.PF_SYSTEM, socket.SOCK_DGRAM, socket.SYSPROTO_CONTROL)
-          s.connect(("com.apple.net.utun_control", 100))
+          ctl = struct.unpack("I96s", fcntl.ioctl(s, 0xc0644e03, struct.pack("I96s", 0, b"com.apple.net.utun_control")))[0]
+          s.connect((ctl, 100))
           time.sleep(3600)' &
           for _ in $(seq 20); do ifconfig utun99 >/dev/null 2>&1 && break; sleep 0.5; done
           ifconfig utun99
