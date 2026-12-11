@@ -8,7 +8,10 @@
 # and VLESS Encryption from a seed. Its traffic leaves bound to the runner's
 # own interface, outside the client's TUN, which would loop it back, and
 # resolves names by its own DNS, as the TUN's answers are fake; loopback, the
-# subscription's address, leaves unbound. A Python server serves the
+# subscription's address, leaves unbound. REALITY dials its target with
+# neither, so the target is www.gstatic.com's address, looked up before the
+# client runs, with a host route to it by the runner's gateway, which the
+# TUN's routes don't cover. A Python server serves the
 # subscription of its one link on 127.0.0.1:8088, and its Xray config to a
 # request with Accept: application/json, as a dotdash server does. The client
 # reaches both on loopback, which Xray dials outside its TUN's interface.
@@ -56,16 +59,19 @@ sid=$(openssl rand -hex 8)
 openssl rand -hex 64 >"${work}/secrets/vless_seed"
 enc=$("${bin}/xray-entrypoint" vless-encryption "${work}/secrets/vless_seed")
 iface=$(route -n get default | awk '/interface:/ { print $2 }')
-[ -n "${iface}" ] || die "the runner has no default route"
+gw=$(route -n get default | awk '/gateway:/ { print $2 }')
+[ -n "${iface}" ] && [ -n "${gw}" ] || die "the runner has no default route"
+target=$(dig +short www.gstatic.com A | grep -m1 -E '^[0-9.]+$') || die "www.gstatic.com has no IPv4 address"
+sudo route -q -n add -host "${target}" "${gw}"
 
 jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg seed "${work}/secrets/vless_seed" \
-  --arg iface "${iface}" '
+  --arg iface "${iface}" --arg target "${target}:443" '
   {log: {loglevel: "warning", access: ""},
    dns: {servers: ["1.1.1.1"]},
    inbounds: [{listen: "127.0.0.1", port: 9443, protocol: "vless",
      settings: {clients: [{id: $id, flow: "xtls-rprx-vision"}], decryption: {"$vlessDecryption": $seed}},
      streamSettings: {network: "raw", security: "reality", realitySettings:
-       {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]}}}],
+       {target: $target, serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]}}}],
    outbounds: [
      {tag: "out", protocol: "freedom", settings: {domainStrategy: "UseIPv4"},
       streamSettings: {sockopt: {interface: $iface}}},
