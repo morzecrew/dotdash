@@ -1,17 +1,19 @@
-# dotdash-client 0.35.0
+# dotdash-client 0.36.0
 
-**Breaking for a Mac: its TUN and kill switch are under the `tun` profile**, as on Linux. Without it, dotdash-client is the proxy port alone. A Mac on 0.34.0 keeps its TUN by setting the profile once the update is in:
+**Security, on Linux under `tun`: a mesh VPN's own traffic no longer leaves directly while Xray is down.** Tailscale's connections to its relays and peers go through dotdash, as they already did while Xray was up, and stop with Xray. Its names under `ts.net` now resolve.
+
+**`bypass` sends named traffic around dotdash under `tun`**, with Xray up or down:
+
+- **On Linux:** `tailscale`, a socket mark, a user or a network. The uplink needs `src_valid_mark=1` where `rp_filter` is on; `doctor` names it. See [around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash).
+- **On a Mac:** `tailscale`, for the open-source `tailscaled` run in group `_tailscale`, which keeps Tailscale working with the kill switch on, and `group:<name>` for another daemon. The Tailscale app can't be let out this way: move to `tailscaled` as [a mesh VPN](https://morzecrew.github.io/dotdash/latest/guides/client/mac/#a-mesh-vpn) shows, or keep the app with `killswitch=off`.
+
+A client also fetches its subscription through its own Xray as soon as Xray listens, so a Mac under `tun` no longer starts without links for up to a minute.
+
+Nothing needs doing before updating from 0.35, and `morzer rollback` back to it works once `bypass` is unset: `sudo morzer config unset bypass`.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.35.0
-sudo morzer config set installation.profile=tun
+sudo morzer update --to 0.36.0
 ```
 
-- **`killswitch=off` turns the kill switch off under `tun`**, on Linux and on a Mac, and `killswitch=on` turns it back on. It holds across restarts, updates and reboots. The `killswitch-off` task now takes the rules out on Linux too, after `sudo morzer stop`, for when Xray can't start.
-- **`through-dotdash` checks the machine's resolver under `tun`**: the client is no longer healthy while apps' lookups go to another resolver, such as another VPN's.
-- **On a Mac, dotdash's resolver comes first beside a mesh VPN's.** Names under `ts.net` go to the VPN's resolver at `100.100.100.100`. Its peers beyond the LAN stay unreachable while the kill switch is on.
-
-On Linux nothing needs doing before updating from 0.34, and `morzer rollback` back to it works. On a Mac, run `sudo morzer config unset installation.profile` before going back to 0.34, which has no such profile there.
-
-See [On a Mac](https://morzecrew.github.io/dotdash/latest/guides/client/mac/) and [TUN](https://morzecrew.github.io/dotdash/latest/guides/client/tun/). Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
+Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).

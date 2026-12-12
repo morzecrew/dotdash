@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-12
+
 ### Added
 
 - **`bypass` sends traffic around dotdash under `tun` on Linux**, Xray down too: `tailscale`, a mark, a user or a network ([around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash)). Names still resolve through dotdash. The uplink needs `src_valid_mark=1` where `rp_filter` is on.
@@ -24,8 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Linux under `tun`, DNS to a mesh VPN's resolver, `100.100.100.100`, is no longer sent into TUN, so its names, such as those under `ts.net`, resolve.
 
 - A client fetches its subscription through its own Xray as soon as Xray listens, instead of first through the system resolver, so a Mac under `tun` no longer starts without links for up to a minute.
-
-- The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.
 
 ## [0.35.0] - 2026-12-11
 
@@ -1479,7 +1479,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/morzecrew/dotdash/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/morzecrew/dotdash/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/morzecrew/dotdash/compare/v0.33.0...v0.33.1
