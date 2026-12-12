@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`bypass` sends named traffic around dotdash under `tun` on Linux**, with Xray up or down: `tailscale`, a socket mark, a user's processes or a destination network ([around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash)). Names they look up still go through dotdash.
+- **`bypass` sends named traffic around dotdash under `tun` on Linux**, with Xray up or down: `tailscale`, a socket mark, a user's processes or a destination network ([around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash)). Names they look up still go through dotdash, and the uplink needs `src_valid_mark=1` where `rp_filter` is on.
 
 ### Changed
 

@@ -110,6 +110,7 @@ machine's own network, with Xray up or down. A mesh VPN keeps its direct
 connections to peers, and keeps working while Xray is down:
 
 ```sh
+sudo sysctl -w net.ipv4.conf.eth0.src_valid_mark=1   # the uplink; see below
 printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
 sudo morzer config edit                    # or edit it with the rest
 sudo morzer config unset bypass            # nothing around dotdash again
@@ -131,6 +132,13 @@ What stays inside:
   by address go around.
 - **Everything else.** Root's other processes, and unmarked sockets, still
   go through dotdash and stop while Xray is down.
+
+**The uplink needs `src_valid_mark=1`** where `rp_filter` is on, as most
+distributions set it. With Xray down, `rp_filter` otherwise finds no way back
+to a reply's sender and drops it; the kill switch marks those replies, and
+`src_valid_mark` lets `rp_filter` read the mark. Keep it in
+`/etc/sysctl.d/`. Until it is set, `config set bypass` is undone and doctor
+names the interface.
 
 What it reveals: the mesh's control server, relays and peers see this
 machine's own address, and its network sees the mesh's traffic. A mark or a

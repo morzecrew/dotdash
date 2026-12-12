@@ -48,7 +48,14 @@
 #   91    so does DNS, sent to 192.0.2.53 (2001:db8::53) by the table below:
 #         a bypassed service's names still resolve through dotdash;
 #   92    each entry looks up 9006, main's routes but TUN's;
+#   93    a reply to a connection that left outside TUN looks up 9006 too;
 #   97    and finding none there, it is unreachable, never into TUN.
+#
+# 93 is for the reverse-path filter: with TUN gone, rp_filter (loose too)
+# finds no way back to a reply's sender and drops it. nft's table inet
+# dotdash_bypass marks each connection that leaves other than by TUN (ct
+# mark bit 0x20000000), and its replies get the bit in their packet mark,
+# which rp_filter reads where the uplink has src_valid_mark=1.
 #
 # And, with inbound_ports, replies to TCP connections from off the machine's
 # networks, such as SSH its router forwards, which 9001 would send into TUN:
@@ -88,7 +95,8 @@
 # same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
 # rule del pref 8994; ip rule del pref 8995; ip route flush table 9005; and
-# with bypass, every rule at 90, 91, 92 and 97, and ip route flush table 9006.
+# with bypass, every rule at 90, 91, 92, 93 and 97, nft delete table inet
+# dotdash_bypass, and ip route flush table 9006.
 set -eu
 
 # IPv6's rules too where the kernel has IPv6.
@@ -179,6 +187,16 @@ entries() { # <text>: its entries' rule lines, or fail naming the first wrong on
 bypass=$(entries "${BYPASS-${DOTDASH_CLIENT_PARAM_BYPASS:-}}") || bypass=-
 # The rules around() last placed, per family: the container's root is read-only.
 placed4= placed6=
+replies='table inet dotdash_bypass {
+	chain postrouting {
+		type filter hook postrouting priority mangle; policy accept;
+		ct state new oifname != "Meta" ct mark set ct mark | 0x20000000
+	}
+	chain prerouting {
+		type filter hook prerouting priority mangle; policy accept;
+		ct direction reply ct mark & 0x20000000 == 0x20000000 meta mark set meta mark | 0x20000000
+	}
+}'
 
 inbound() { # <uplink...>: the inbound table, marking connections in on those
 	up=
@@ -216,8 +234,9 @@ del() { # <pref...>: every rule at each pref, both families
 off() {
 	noinbound
 	# 8996 to 8999: DNS rules a build before nft's table added.
-	del 90 91 92 97 98 99 8996 8997 8998 8999 9000 9001 9002
+	del 90 91 92 93 97 98 99 8996 8997 8998 8999 9000 9001 9002
 	placed4= placed6=
+	nft delete table inet dotdash_bypass 2>/dev/null || true
 	for fam in $fams; do
 		for table in 9002 9003 9004 9006; do
 			ip "$fam" route flush table "$table" 2>/dev/null || true
@@ -245,6 +264,7 @@ sync() { # the interface rules, one per interface that holds a default route
 }
 
 around() { # bypass: 9006, and the rules that look it up, as they were placed
+	nft list table inet dotdash_bypass >/dev/null 2>&1 || printf '%s\n' "${replies}" | nft -f - || true
 	for fam in $fams; do
 		routes=$(ip "$fam" route show table main | grep -v ' dev Meta\( \|$\)' | sed 's/ linkdown//' || true)
 		if [ "$routes" != "$(ip "$fam" route show table 9006 2>/dev/null)" ]; then
@@ -257,6 +277,7 @@ around() { # bypass: 9006, and the rules that look it up, as they were placed
 		if [ "$fam" = -4 ]; then
 			rule 90 to 198.18.0.0/15 goto 9001
 			rule 91 to 192.0.2.53 goto 9001
+			rule 93 fwmark 0x20000000/0x20000000 lookup 9006
 		else
 			rule 91 to 2001:db8::53 goto 9001
 		fi
@@ -368,7 +389,8 @@ run)
 	printf 'table inet dotdash {}\ndelete table inet dotdash\n%s\n' "${dns}" | nft -f - || true
 	del 8996 8997 8998 8999 # as in off
 	# bypass as it is now, what it was before taken out.
-	del 90 91 92 97
+	del 90 91 92 93 97
+	nft delete table inet dotdash_bypass 2>/dev/null || true
 	if [ "$bypass" = - ]; then
 		echo "killswitch: bypass has a wrong entry, so nothing goes around dotdash" >&2
 		bypass=

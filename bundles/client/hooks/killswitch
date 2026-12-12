@@ -29,7 +29,7 @@ for fam in $fams; do
       || { echo "TUN is up, but the kill switch's rules are not (no ip $fam rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
   done
   printf '%s\n' "$around" | grep -q -- "^$fam " || continue
-  for pref in 91 92 97; do
+  for pref in 91 92 97 $([ "$fam" = -6 ] || echo 93); do
     ip "$fam" rule show pref "$pref" | grep -q . \
       || { echo "TUN is up, but bypass's rules are not (no ip $fam rule $pref): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
   done
@@ -49,9 +49,22 @@ err=$(nftable inet dotdash) \
 # TUN, unless src_valid_mark has it look with the connection's mark. While
 # Xray is down, a loose one drops it too, finding no way back at all, and a
 # reply finds no route without tcp_fwmark_accept (killswitch/killswitch.sh).
+c=/proc/sys/net/ipv4/conf
+# bypass: its replies' table, and on each uplink an rp_filter that reads
+# their mark: with Xray down, any rp_filter but 0 finds no way back without it.
+if [ -n "$around" ]; then
+  err=$(nftable inet dotdash_bypass) \
+    || { echo "TUN is up, but bypass's table is not (nft table inet dotdash_bypass): ${err:-no reason given}" >&2; exit 1; }
+  for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
+    rp=$(cat "$c/all/rp_filter" "$c/$dev/rp_filter" | sort -n | tail -1)
+    mark=$(cat "$c/all/src_valid_mark" "$c/$dev/src_valid_mark" | sort -n | tail -1)
+    [ "$rp" = 0 ] || [ "$mark" = 1 ] \
+      || { echo "rp_filter on $dev drops the replies to what bypass sends around dotdash while Xray is down: sudo sysctl -w net.ipv4.conf.$dev.src_valid_mark=1, kept in /etc/sysctl.d" >&2; exit 1; }
+  done
+fi
 # shellcheck disable=SC2086 # a list
 set -- $ports
-[ $# = 0 ] && { echo "the kill switch is on: with Xray gone, nothing leaves around dotdash"; exit 0; }
+[ $# = 0 ] && { echo "the kill switch is on: with Xray gone, nothing leaves around dotdash${around:+ but what bypass names}"; exit 0; }
 for pref in 8994 8995; do
   ip -4 rule show pref "$pref" | grep -q . \
     || { echo "TUN is up, but inbound_ports' rules are not (no ip rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
@@ -59,7 +72,6 @@ done
 err=$(nftable ip dotdash_inbound) \
   || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): ${err:-no reason given}; sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
 down=
-c=/proc/sys/net/ipv4/conf
 for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
   rp=$(cat "$c/all/rp_filter" "$c/$dev/rp_filter" | sort -n | tail -1)
   mark=$(cat "$c/all/src_valid_mark" "$c/$dev/src_valid_mark" | sort -n | tail -1)

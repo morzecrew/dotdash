@@ -55,7 +55,8 @@ through() { # <tries>: poll, 2 s apart, for a plain request reaching tun-target.
 }
 routes() { # what decides where a plain request goes, for a failure's message
   { echo "--- ip rule"; ip rule; echo "--- ip route"; ip route; echo "--- ip -6 route"; ip -6 route
-    echo "--- table 9005"; ip route show table 9005 2>&1
+    echo "--- table 9005"; ip route show table 9005 2>&1 || true
+    echo "--- table 9006"; ip route show table 9006 2>&1 || true
     echo "--- nft"; sudo docker exec "$(service_container killswitch)" nft list ruleset 2>&1 || true
     echo "--- resolv.conf"; cat /etc/resolv.conf; echo "--- tun-target.test"; getent hosts tun-target.test || true; } >&2
 }
@@ -282,6 +283,11 @@ rc=0
 printf 'uid:0\n' | sudo timeout 300 morzer config set --set-file bypass=- >/dev/null 2>&1 || rc=$?
 [ "${rc}" != 124 ] || die "bypass=uid:0 was neither taken nor refused within 5 minutes"
 [ "${rc}" != 0 ] || die "bypass took uid:0, every root process"
+# Replies with Xray down need rp_filter to read their mark (src_valid_mark),
+# put back after, as inbound_ports' stage below checks doctor without it.
+up=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+svm=$(cat "/proc/sys/net/ipv4/conf/${up}/src_valid_mark")
+sudo sysctl -qw "net.ipv4.conf.${up}.src_valid_mark=1"
 printf 'mark:0x4000/0xff00\nuid:65534\n' | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass was refused"
 out=$(sudo morzer doctor 2>&1) || die "doctor fails with bypass: ${out}"
 got=$(leak nobody)
@@ -296,9 +302,10 @@ code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with bypass and Xray back, a plain request did not go through TUN and dotdash"; }
 sudo morzer config unset bypass >/dev/null || die "unsetting bypass failed"
-for pref in 90 91 92 97; do
+for pref in 90 91 92 93 97; do
   ! ip rule show pref "${pref}" | grep -q . || { routes; die "with bypass unset, its rule ${pref} is still there"; }
 done
+sudo sysctl -qw "net.ipv4.conf.${up}.src_valid_mark=${svm}"
 
 # inbound_ports: a service on this machine that its router forwards, reached
 # from off the machine's networks. The router, a network namespace behind a
