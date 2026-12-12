@@ -4,8 +4,8 @@
 # and its nft table, which sends DNS into TUN, so nothing goes around dotdash
 # while Xray restarts (killswitch/killswitch.sh). The table is read through
 # the service's own nft, which the host may lack. With inbound_ports, its
-# rules and table too, and an rp_filter that lets its connections in. On a
-# Mac, pf's rules instead.
+# rules and table too, and an rp_filter that lets its connections in; with
+# bypass, its rules. On a Mac, pf's rules instead.
 [ "$(uname -s)" != Darwin ] || exec "$(dirname "$0")/../native/hooks/killswitch"
 
 # inbound_ports is ports alone, checked first, so a wrong one fails
@@ -16,6 +16,8 @@ for p in $ports; do
   [ "$p" -ge 1 ] && [ "$p" -le 65535 ] \
     || { echo "inbound_ports takes ports from 1 to 65535, by spaces or commas, not: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS}" >&2; exit 1; }
 done
+# bypass too, by the kill switch's own reading of it, which names a wrong entry.
+around=$(sh "$(dirname "$0")/../killswitch/killswitch.sh" bypass) || exit 1
 ip link show Meta >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
 [ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = on ] \
   || { echo "the kill switch is off (killswitch=off): with Xray gone, traffic leaves around dotdash"; exit 0; }
@@ -25,6 +27,11 @@ for fam in $fams; do
   for pref in 98 99 9001 9002; do
     ip "$fam" rule show pref "$pref" | grep -q . \
       || { echo "TUN is up, but the kill switch's rules are not (no ip $fam rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
+  done
+  printf '%s\n' "$around" | grep -q -- "^$fam " || continue
+  for pref in 91 92 97; do
+    ip "$fam" rule show pref "$pref" | grep -q . \
+      || { echo "TUN is up, but bypass's rules are not (no ip $fam rule $pref): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
   done
 done
 docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table inet dotdash >/dev/null 2>&1 \

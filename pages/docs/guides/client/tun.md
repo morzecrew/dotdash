@@ -103,6 +103,42 @@ Tailscale beside dotdash-client under `tun`, with the kill switch on:
 ZeroTier binds its sockets to the network interface itself, so its traffic
 already leaves around dotdash, kill switch or not.
 
+## Around dotdash
+
+On Linux, `bypass` names traffic that goes around dotdash, out of the
+machine's own network, with Xray up or down. A mesh VPN keeps its direct
+connections to peers, and keeps working while Xray is down:
+
+```sh
+printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
+sudo morzer config edit                    # or edit it with the rest
+sudo morzer config unset bypass            # nothing around dotdash again
+```
+
+One entry per line; `#` starts a comment:
+
+| Entry | Goes around dotdash |
+|---|---|
+| `tailscale` | Tailscale's own traffic: its relays, its peers, its control server by address |
+| `mark:<value>[/<mask>]` | Sockets with that mark, such as `mark:0x1bd00` for a NetBird peer |
+| `uid:<n>[-<m>]` | Processes of that user, or range of users; not root's |
+| `net:<address>[/<bits>] [port <p>,<p>]` | Connections to that network, on those ports if named |
+
+What stays inside:
+
+- **Names.** A bypassed service's DNS still goes to dotdash, and a
+  connection to a name it looked up goes through dotdash. Only connections
+  by address go around.
+- **Everything else.** Root's other processes, and unmarked sockets, still
+  go through dotdash and stop while Xray is down.
+
+What it reveals: the mesh's control server, relays and peers see this
+machine's own address, and its network sees the mesh's traffic. A mark or a
+user is only as narrow as the service that owns it; `net:` lets any process
+reach that network directly.
+
+On a Mac, `bypass` is refused for now.
+
 ## A service the router forwards
 
 Under `tun`, a forwarded service such as SSH can't answer peers outside the

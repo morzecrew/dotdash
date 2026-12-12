@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`bypass` sends named traffic around dotdash under `tun` on Linux**, with Xray up or down: `tailscale`, a socket mark, a user's processes or a destination network ([around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash)). Names they look up still go through dotdash.
+
 ### Changed
 
 - The manager's join has a server or relay report every 3 minutes, and a canary, acme-dns or cover app every 5, not every minute. Machines already joined keep their schedule until you change it with `config set fleet.schedule`.

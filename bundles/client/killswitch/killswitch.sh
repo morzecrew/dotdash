@@ -38,6 +38,18 @@
 # So the VPN goes through dotdash, its peers relayed, and stops while Xray is
 # down; going around dotdash is a bypass of its own.
 #
+# With bypass, what it names goes around dotdash, out of the machine's own
+# network, with Xray up or down: a socket mark (Tailscale's, for tailscale),
+# a user's processes, or a destination. Before every mesh VPN's own rules
+# (Tailscale's from 5210, NetBird's from 105):
+#
+#   90    a connection to a fake address (198.18.0.0/15), which a name looked
+#         up through Xray's DNS gets, goes on at 9001, into TUN;
+#   91    so does DNS, sent to 192.0.2.53 (2001:db8::53) by the table below:
+#         a bypassed service's names still resolve through dotdash;
+#   92    each entry looks up 9006, main's routes but TUN's;
+#   97    and finding none there, it is unreachable, never into TUN.
+#
 # And, with inbound_ports, replies to TCP connections from off the machine's
 # networks, such as SSH its router forwards, which 9001 would send into TUN:
 # nft's table ip dotdash_inbound marks a connection (ct mark bit 0x10000000)
@@ -75,7 +87,8 @@
 # ip rule del pref 9002; ip rule del pref 98; ip rule del pref 99 (and the
 # same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
-# rule del pref 8994; ip rule del pref 8995; ip route flush table 9005.
+# rule del pref 8994; ip rule del pref 8995; ip route flush table 9005; and
+# with bypass, every rule at 90, 91, 92 and 97, and ip route flush table 9006.
 set -eu
 
 # IPv6's rules too where the kernel has IPv6.
@@ -114,6 +127,57 @@ done
 ports=$(printf '%s\n' $ports | sort -un | paste -sd , -)
 m=0x10000000
 
+# bypass (compose/tun.yaml) as "<family> <selector>" lines for ip rule, or -
+# when an entry is wrong, which the health hook refuses at config set and
+# which turns it all off here: nothing then goes around dotdash.
+num() { # <word>: whether it is a number below 2^32, decimal or 0x hex
+	case $1 in
+	0x*) case ${1#0x} in '' | *[!0-9a-fA-F]* | ?????????*) return 1 ;; esac ;;
+	'' | 0?* | *[!0-9]* | ???????????*) return 1 ;;
+	esac
+	[ $(($1)) -le 4294967295 ]
+}
+entries() { # <text>: its entries' rule lines, or fail naming the first wrong one
+	bad() { echo "bypass: not an entry: ${kind}${rest:+ ${rest}}${1:+ ($1)}" >&2; exit 1; }
+	printf '%s\n' "$1" | sed 's/#.*//' | while read -r kind rest; do
+		case $kind in
+		'') ;;
+		tailscale)
+			[ -z "$rest" ] || bad
+			echo "-4 fwmark 0x80000/0xff0000" && echo "-6 fwmark 0x80000/0xff0000" ;;
+		mark:*)
+			v=${kind#mark:} mask=0xffffffff
+			case $v in */*) mask=${v#*/} v=${v%%/*} ;; esac
+			{ [ -z "$rest" ] && num "$v" && num "$mask"; } || bad
+			{ [ $((v)) -ne 0 ] && [ $((v & mask)) -eq $((v)) ]; } || bad "a mark of 0, or outside its mask, matches unmarked traffic"
+			echo "-4 fwmark $v/$mask" && echo "-6 fwmark $v/$mask" ;;
+		uid:*)
+			u=${kind#uid:}
+			from=${u%-*} to=${u#*-}
+			{ [ -z "$rest" ] && num "$from" && num "$to" && [ "$from" = "${from#0x}" ] && [ "$to" = "${to#0x}" ] &&
+				[ "$from" -le "$to" ] && [ "$to" -le 4294967294 ]; } || bad
+			[ "$from" -ge 1 ] || bad "uid 0 is every root process: name the service's own user"
+			echo "-4 uidrange $from-$to" && echo "-6 uidrange $from-$to" ;;
+		net:*)
+			c=${kind#net:} fam=-4
+			case $c in *:*) fam=-6 ;; esac
+			case $c in '' | */ | */0 | */*/* | *[!0-9a-fA-F.:/]*) bad ;; esac
+			case $rest in
+			'') echo "$fam to $c" ;;
+			port\ *)
+				for p in $(echo "${rest#port }" | tr , ' '); do
+					case $p in '' | 0* | *[!0-9]* | ??????*) bad ;; esac
+					[ "$p" -le 65535 ] || bad
+					echo "$fam to $c dport $p"
+				done ;;
+			*) bad ;;
+			esac ;;
+		*) bad ;;
+		esac
+	done
+}
+bypass=$(entries "${BYPASS-${DOTDASH_CLIENT_PARAM_BYPASS:-}}") || bypass=-
+
 inbound() { # <uplink...>: the inbound table, marking connections in on those
 	up=
 	[ $# = 0 ] || up="elements = { $(printf '"%s"\n' "$@" | paste -sd , -) }; "
@@ -150,9 +214,10 @@ del() { # <pref...>: every rule at each pref, both families
 off() {
 	noinbound
 	# 8996 to 8999: DNS rules a build before nft's table added.
-	del 98 99 8996 8997 8998 8999 9000 9001 9002
+	del 90 91 92 97 98 99 8996 8997 8998 8999 9000 9001 9002
+	rm -f /tmp/bypass-4 /tmp/bypass-6
 	for fam in $fams; do
-		for table in 9002 9003 9004; do
+		for table in 9002 9003 9004 9006; do
 			ip "$fam" route flush table "$table" 2>/dev/null || true
 		done
 	done
@@ -177,6 +242,39 @@ sync() { # the interface rules, one per interface that holds a default route
 	done
 }
 
+around() { # bypass: 9006, and the rules that look it up, as they were placed
+	for fam in $fams; do
+		routes=$(ip "$fam" route show table main | grep -v ' dev Meta\( \|$\)' | sed 's/ linkdown//' || true)
+		if [ "$routes" != "$(ip "$fam" route show table 9006 2>/dev/null)" ]; then
+			ip "$fam" route flush table 9006 2>/dev/null || true
+			# shellcheck disable=SC2086 # a route's words
+			echo "$routes" | while read -r route; do
+				[ -z "$route" ] || ip "$fam" route replace $route table 9006 || true
+			done
+		fi
+		if [ "$fam" = -4 ]; then
+			rule 90 to 198.18.0.0/15 goto 9001
+			rule 91 to 192.0.2.53 goto 9001
+		else
+			rule 91 to 2001:db8::53 goto 9001
+		fi
+		want=$(printf '%s\n' "$bypass" | sed -n "s/^$fam //p")
+		[ -n "$want" ] || continue
+		# Placed again when one is gone, not when ip refused one.
+		have=$(ip "$fam" rule show pref 92; ip "$fam" rule show pref 97)
+		[ -z "$have" ] || [ "$have" != "$(cat "/tmp/bypass$fam" 2>/dev/null)" ] || continue
+		for pref in 92 97; do
+			while ip "$fam" rule del pref "$pref" 2>/dev/null; do :; done
+		done
+		# shellcheck disable=SC2086 # a selector's words
+		echo "$want" | while read -r sel; do
+			ip "$fam" rule add pref 97 $sel unreachable || true
+			ip "$fam" rule add pref 92 $sel lookup 9006 || true
+		done
+		{ ip "$fam" rule show pref 92; ip "$fam" rule show pref 97; } >"/tmp/bypass$fam"
+	done
+}
+
 on() { # what is missing, in the order that leaves Xray's own connections working
 	sync
 	for fam in $fams; do
@@ -186,6 +284,7 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 		rule 98 fwmark 0x80000/0xff0000 lookup main suppress_prefixlength 0
 		rule 99 fwmark 0x80000/0xff0000 lookup 9002
 	done
+	[ -z "$bypass" ] || around
 	# A table nft refuses leaves the rules in place, and the health check says so.
 	nft list table inet dotdash >/dev/null 2>&1 || printf '%s\n' "${dns}" | nft -f - || true
 	[ -n "$ports" ] || return 0
@@ -236,7 +335,7 @@ boot)
 		echo "killswitch: could not write $keep: systemd-networkd may delete the rules when it starts" >&2
 	command -v nft >/dev/null ||
 		echo "killswitch: no nft on this host: DNS reaches the LAN's resolvers until the service starts" >&2
-	ports=
+	ports= bypass=
 	on
 	echo "killswitch: on from boot, until the service keeps it"
 	;;
@@ -263,6 +362,15 @@ run)
 	# An older build's table, left by its service, replaced in one go.
 	printf 'table inet dotdash {}\ndelete table inet dotdash\n%s\n' "${dns}" | nft -f - || true
 	del 8996 8997 8998 8999 # as in off
+	# bypass as it is now, what it was before taken out.
+	del 90 91 92 97
+	rm -f /tmp/bypass-4 /tmp/bypass-6
+	if [ "$bypass" = - ]; then
+		echo "killswitch: bypass has a wrong entry, so nothing goes around dotdash" >&2
+		bypass=
+	elif [ -n "$bypass" ]; then
+		echo "killswitch: around dotdash: $(printf '%s\n' "$bypass" | sed -n 's/^-4 //p' | paste -sd ';' - | sed 's/;/; /g')"
+	fi
 	if [ -n "$ports" ]; then
 		echo "killswitch: replies to TCP connections in on ports $ports leave by the uplink"
 	else
@@ -280,5 +388,10 @@ off)
 	off
 	echo "killswitch: off until the killswitch service runs again, which puts it back within 5 s unless sudo morzer stop stopped it; to keep it off: sudo morzer config set killswitch=off"
 	;;
-*) echo "killswitch.sh [run|clean|boot|off]" >&2; exit 2 ;;
+bypass)
+	# The health hook's check of the value, on the host: its rule lines.
+	[ "$bypass" != - ] || exit 1
+	[ -z "$bypass" ] || printf '%s\n' "$bypass"
+	;;
+*) echo "killswitch.sh [run|clean|boot|off|bypass]" >&2; exit 2 ;;
 esac
