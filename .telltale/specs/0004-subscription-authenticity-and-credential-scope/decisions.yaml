@@ -19,7 +19,15 @@ decisions:
 - id: 2
   grade: ASSUMED
   text: |-
-    The refusal message is: subscription: <url>: outbound <n> (<tag>) is <protocol>, which a dotdash subscription never serves; kept the running config
+    The refusal reads: subscription: <file>[: line <n>]: outbound <n> ("<tag>") is "<protocol>", which a dotdash subscription never serves; Xray keeps what it has. <file> is the file of URLs, never the URL; the tag and protocol are quoted; an untagged outbound drops the parenthesis; at start the line ends with the start falling back to its cache.
+  history:
+  - at: "2026-12-12T21:14:00Z"
+    field: text
+    was: |-
+      The refusal message is: subscription: <url>: outbound <n> (<tag>) is <protocol>, which a dotdash subscription never serves; kept the running config
+    why: |-
+      The fetcher never prints a URL, whose path is the credential, and a tampered body's tag and protocol can hold a newline; the owner accepted the message as built on 2026-12-13.
+    from: p1#4
 - id: 3
   grade: ASSUMED
   text: |-
@@ -66,11 +74,51 @@ decisions:
   - bundles/server/tasks/subscription.sh
   - bundles/server/tasks/client-config.sh
 - id: 10
-  grade: OPEN
-  text: Whether the subscription fetcher keeps accepting http:// URLs.
-  options:
-  - |-
-    A: http:// only when a signing key is pinned or the host is a loopback or private address; the rig's http URL keeps working
-  - |-
-    B: keep accepting http:// unconditionally; the allowlist still bounds what a tampered body can do
-  lean: A
+  grade: ASSUMED
+  text: |-
+    The subscription fetcher accepts an http:// URL only when its host is a loopback or private IP literal, IPv4 or IPv6; a name, localhost included, is refused, since through socks5h it resolves at the proxy where its address can't be checked. https is accepted for any host.
+  history:
+  - at: "2026-12-12T21:14:00Z"
+    field: text
+    was: Whether the subscription fetcher keeps accepting http:// URLs.
+    why: |-
+      P1 built lean A with IP literals only; the owner settled it as built on 2026-12-13.
+  - at: "2026-12-12T21:14:00Z"
+    field: grade
+    was: OPEN
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, IP literals only, as P1 built it.
+  - at: "2026-12-12T21:14:00Z"
+    field: options
+    was:
+    - |-
+      A: http:// only when a signing key is pinned or the host is a loopback or private address; the rig's http URL keeps working
+    - |-
+      B: keep accepting http:// unconditionally; the allowlist still bounds what a tampered body can do
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, IP literals only, as P1 built it.
+  - at: "2026-12-12T21:14:00Z"
+    field: lean
+    was: A
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, IP literals only, as P1 built it.
+- id: 11
+  grade: ASSUMED
+  text: |-
+    The xray image's subscription fetcher holds the allowlist itself (vless, hysteria, and dns tagged dns-out); no environment variable widens or narrows it.
+  from: p1#3
+- id: 12
+  grade: ASSUMED
+  text: |-
+    A file of subscription URLs with a line the fetcher refuses, an http URL to a name or a public address included, is refused whole: the client does not start on it, and a refresh skips it, keeping what Xray has.
+  from: p1#8
+- id: 13
+  grade: ASSUMED
+  text: |-
+    A body the fetcher refuses for what it holds (its outbounds, and from P2 its signature) is not fetched again directly: only a fetch that got no body through XRAY_SUBSCRIPTION_PROXY falls back to a direct one. The next URL is still tried.
+  from: p1#9
+- id: 14
+  grade: ASSUMED
+  text: |-
+    A cached copy is held to the same allowlist as a fetched body; one that fails it is not used, and Xray starts with no outbounds until a fetch succeeds. The message reads: subscription: <file>: the copy in XRAY_SUBSCRIPTION_CACHE is not used: <reason>.
+  from: p1#10

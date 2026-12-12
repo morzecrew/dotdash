@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`subscription_url` takes `http` only to a loopback or private IP address**; use `https` anywhere else. A client with another `http` URL doesn't start until it's changed.
 
+- **A subscription refused through dotdash isn't fetched again directly**: the client tries its next URL instead, so its subscription host isn't shown outside the tunnel. A fetch through dotdash that gets nothing still falls back to a direct one.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added
