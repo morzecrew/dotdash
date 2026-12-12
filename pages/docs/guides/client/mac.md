@@ -150,8 +150,17 @@ Then:
   Tailscale's resolver.
 - **Everything else goes through dotdash**, and stops while Xray is down.
 
-After `brew upgrade tailscale`, run step 3 again: `install-system-daemon`
-writes the plist without the group, and `doctor` says so.
+`brew upgrade tailscale` breaks nothing: the daemon runs its own copy,
+`/usr/local/bin/tailscaled`, and keeps running the old version. To move it to
+the new one, copy it over and restart it; the plist, and its group, stay:
+
+```sh
+sudo install -m 0755 "$(brew --prefix)/bin/tailscaled" /usr/local/bin/tailscaled
+sudo launchctl kickstart -k system/com.tailscale.tailscaled
+```
+
+Don't run `install-system-daemon` again: it writes the plist without the
+group, so the kill switch drops Tailscale, and `doctor` says so.
 
 What it reveals: Tailscale's control server, relays and peers see the Mac's
 own address, and its network sees Tailscale's traffic.
