@@ -714,6 +714,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#which-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which link
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2089,6 +2100,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#which-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which link
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2241,6 +2263,18 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
   start without a fetch.</li>
 <li>Relays in the subscription are outbounds like the others.</li>
 </ul>
+<h2 id="which-link">Which link<a class="headerlink" href="#which-link" title="Permanent link">&para;</a></h2>
+<p>Each link is probed through <code>probe_url</code> about once a minute, and each new
+connection takes the link that answered fastest last time. Open connections
+stay on their link until they close, so a change of link breaks nothing that
+runs.</p>
+<p>To send everything through one link, name it as <code>sudo morzer logs</code> shows it
+after <code>-&gt;</code>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">link</span><span class="o">=</span>dotdash-relay-1-hy2
+</code></pre></div>
+<p>The pin is strict: while that link is down, or once the subscription drops
+it, nothing gets through dotdash. <code>sudo morzer config unset link</code> hands back
+to the fastest.</p>
 <p>Next: <a href="../../guides/client/network/">share the port with the LAN</a>, or send the
 <a href="../../guides/client/tun/">whole machine</a> through dotdash.</p>
 
