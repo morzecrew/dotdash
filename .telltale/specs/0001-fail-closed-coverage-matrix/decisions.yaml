@@ -1,0 +1,77 @@
+# telltale: the graded decision rows of spec 0001. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 1
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    A leak is shown by a sink recording a packet's source address, never by a request failing: a sink reachable only directly logs the source of every TCP connection (ports 80, 443), UDP datagram and DNS query (port 53) it gets, and a scenario passes only if nothing in the log since it began came from the client's own address.
+  paths:
+  - ".github/client-smoke.d/**"
+  - ".github/client-mac-smoke.d/**"
+- id: 2
+  grade: ASSUMED
+  text: |-
+    Each fail-closed scenario sends its probes by address (one TCP connection, one UDP datagram, one DNS query to the sink), so a DNS failure alone cannot pass it.
+  paths:
+  - ".github/client-smoke.d/**"
+  - ".github/client-mac-smoke.d/**"
+- id: 3
+  grade: ASSUMED
+  text: |-
+    Before any leak scenario, the stage asserts one request through dotdash reaches the sink from the server's address, so the oracle is shown to tell the two apart.
+  paths:
+  - ".github/client-smoke.d/**"
+  - ".github/client-mac-smoke.d/**"
+- id: 4
+  grade: ASSUMED
+  text: |-
+    Linux tun covers, under the oracle: Xray stopped, Xray killed with SIGKILL, no links in the subscription, kill switch and Xray both stopped, a LAN device under gateway with Xray down, and a bypass net: entry letting only the sink through.
+  paths:
+  - ".github/client-smoke.d/40-tun.sh"
+- id: 5
+  grade: ASSUMED
+  text: |-
+    Mac probes run as nobody, since the rig's com.apple/000-ci anchor passes the runner user and _mdnsresponder ahead of the kill switch.
+  paths:
+  - ".github/client-mac-smoke.d/**"
+- id: 6
+  grade: ASSUMED
+  text: |-
+    The Mac full install covers, under the oracle: Xray stopped, Xray killed, no links, UDP and port 53 with Xray up, and an update to the same release while a loop probes the sink every 0.2 s.
+  paths:
+  - ".github/client-mac-smoke.d/40-tun.sh"
+- id: 7
+  grade: ASSUMED
+  text: |-
+    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's rule removed; Mac: the block drop out rule removed) before it is kept; that run is not committed.
+- id: 8
+  grade: ASSUMED
+  text: |-
+    pages/docs/guides/client/tun.md carries a What the kill switch guarantees table, one row per scenario and one column per platform and profile, each cell tested or designed, with no phase labels.
+  paths:
+  - pages/docs/guides/client/tun.md
+- id: 9
+  grade: OPEN
+  text: |-
+    Whether a scheduled leak workflow runs the client smokes against main on a timer, beside runs on client changes and releases.
+  paths:
+  - ".github/workflows/**"
+  options:
+  - |-
+    A: weekly scheduled run of the Linux and Mac tun stages; catches drift in runner images and Xray pins
+  - "B: none; the smokes already run on every client change and release"
+  lean: A
+- id: 10
+  grade: OPEN
+  text: How the boot step is exercised in the rig without a reboot.
+  paths:
+  - ".github/client-smoke.d/**"
+  options:
+  - |-
+    A: run the command the manifest's boot: section declares, with Xray's container or program absent; no reboot, does not test the unit ordering
+  - |-
+    B: a VM-based job that reboots; tests ordering, needs nested virtualisation on the runner
+  lean: A
