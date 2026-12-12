@@ -2278,7 +2278,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>link</code></td>
 <td>empty</td>
-<td>one link all traffic through dotdash takes, by name, such as <code>dotdash-relay-1-hy2</code>; strict, with no fallback (<a href="../../get-started/client/#which-link">which link</a>)</td>
+<td>one link all traffic through dotdash takes, by name as the <code>links</code> task shows it, such as <code>dotdash-relay-1-hy2</code>; strict, with no fallback (<a href="../../get-started/client/#which-link">which link</a>)</td>
 </tr>
 <tr>
 <td><code>ipv6</code></td>
@@ -2358,6 +2358,10 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>proxy-config --output [-- &lt;address&gt;]</code></td>
 <td>the proxy URLs and credentials devices need; the address only with <code>listen=0.0.0.0</code></td>
+</tr>
+<tr>
+<td><code>links --output</code></td>
+<td>each link's state and last probe's time, fastest first (<a href="../../get-started/client/#which-link">which link</a>)</td>
 </tr>
 <tr>
 <td><code>killswitch-off</code></td>
