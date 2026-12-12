@@ -195,7 +195,7 @@ parameters:
   link:
     type: string
     default: ""
-    description: "One link that all traffic through dotdash takes, by its name as `morzer logs` shows it after `->`, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
+    description: "One link that all traffic through dotdash takes, by its name as the links task shows it, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
     services: [xray]
 
 images:
@@ -226,6 +226,11 @@ tasks:
     # under launchd, so either takes this as its first argument.
     command: ["print"]
     args: true
+    timeout: 1m
+  links:
+    description: "Print each link's state and its last probe's time, fastest first: the link each new connection takes, unless link pins one"
+    service: links
+    command: ["links"]
     timeout: 1m
   killswitch-off:
     description: "Take the kill switch's rules out until its service runs again (on Linux, run sudo morzer stop first): the way out when Xray can't start, and before installation remove"

@@ -98,6 +98,21 @@ services:
     volumes:
       - ${DOTDASH_CLIENT_RELEASE_DIR:?set by morzer}/killswitch:/killswitch:ro
 
+  # One-shot behind a profile, started only by `morzer task run links`: each
+  # link's last probe, from Xray's metrics port (templates/config.json.tmpl).
+  links:
+    image: ${DOTDASH_CLIENT_IMAGE_XRAY:?set by morzer}
+    restart: "no"
+    profiles: [tasks]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    entrypoint: ["/usr/local/bin/xray-entrypoint"]
+    environment:
+      XRAY_METRICS_URL: http://xray:7893
+
   # One-shot behind a profile, started only by `morzer task run proxy-config`.
   proxy-config:
     image: ${DOTDASH_CLIENT_IMAGE_BUSYBOX:?set by morzer}

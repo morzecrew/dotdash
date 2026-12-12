@@ -126,6 +126,9 @@ subscription is still fetched through the fastest. */}}
   {{- /* Each link is probed once a minute at a moment of its own:
   burstObservatory, which leastPing reads. The health hook reads this line's
   destination. */}}
+  {{- /* The links task reads the probes' results here
+  (native/services.yaml): read-only, beside Go's profiler, on loopback. */}}
+  "metrics": {"tag": "metrics", "listen": "127.0.0.1:7893"},
   "burstObservatory": {"subjectSelector": [{{ $links }}], "pingConfig": {"destination": "{{ $probe }}", "interval": "1m", "sampling": 1}},
   "routing": {
     "domainStrategy": "AsIs",

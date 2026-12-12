@@ -72,8 +72,21 @@ connection takes the link that answered fastest last time. Open connections
 stay on their link until they close, so a change of link breaks nothing that
 runs.
 
-To send everything through one link, name it as `sudo morzer logs` shows it
-after `->`:
+To see each link's last probe:
+
+```sh
+sudo morzer task run links --output
+```
+
+```text
+LINK                   STATE  PROBE
+dotdash-relay-1-hy2    up     142 ms  fastest
+dotdash-relay-1        up     155 ms
+dotdash-relay-1-xhttp  down   -
+```
+
+`PROBE` is one request through the link, its connection included, so more
+than a round trip. To send everything through one link, name it:
 
 ```sh
 sudo morzer config set link=dotdash-relay-1-hy2
