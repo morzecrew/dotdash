@@ -2450,7 +2450,8 @@ minutes. A machine that took a document naming a new release reads
 <h3 id="what-the-manager-does-by-itself">What the manager does by itself<a class="headerlink" href="#what-the-manager-does-by-itself" title="Permanent link">&para;</a></h3>
 <p>While unlocked, the manager reads every machine's facts and row each minute
 (<strong>Read machines every</strong>, under Settings, <strong>Advanced</strong>). Each read costs a few
-bucket requests per machine. A block shows a minute or two after it starts. It
+bucket requests per machine. Servers and relays report every 3 minutes, so a
+block shows within about 5 minutes of starting. It
 also:</p>
 <ul>
 <li><strong>renews</strong> each document every 3 days. Documents are valid for 30

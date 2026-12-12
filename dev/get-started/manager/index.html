@@ -2339,7 +2339,7 @@ machine follows it through morzer's
 <a href="https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/">desired state</a>.
 It pulls a signed, encrypted document from a bucket every 2 minutes (5 for a
 canary). It publishes its <a href="../../operate/server/#managed-from-elsewhere">facts</a>
-there each minute.</p>
+there every 3 minutes (5 for a canary, acme-dns or a cover app).</p>
 <div class="highlight"><pre><span></span><code>the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine
 http://localhost:8470     ▲                                          │
                           └──────── servers' and relays' facts ◀─────┘
