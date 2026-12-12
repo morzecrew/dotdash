@@ -78,6 +78,11 @@ the first link. Never probed: it is the way left, not one to pick. */ -}}
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
 (dotdash-relay-*). Xray picks outbounds by tag prefix alone. */ -}}
 {{- $links := `"dotdash-"` }}{{ if eq .Parameters.cdn "skip" }}{{ $links = `"dotdash-1", "dotdash-2", "dotdash-3", "dotdash-4", "dotdash-5", "dotdash-6", "dotdash-7", "dotdash-8", "dotdash-9", "dotdash-relay-"` }}{{ end -}}
+{{- /* link pins one link: the rules send to it by name, not to the
+balancer, as a balancer's selector takes every tag that starts with what it
+names. Every link is still probed, so `morzer logs` names them all, and the
+subscription is still fetched through the fastest. */}}
+{{- $to := `"balancerTag": "dotdash"` }}{{ with trim .Parameters.link }}{{ $to = printf `"outboundTag": %q` . }}{{ end -}}
 {{- $resolver := "" }}{{ if $tun }}{{ $resolver = required "set dns_server" .Parameters.dns_server }}{{ end -}}
 {
   "log": {"loglevel": "warning"},
@@ -173,13 +178,13 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
       {{- end }}
       {{- /* The health check and the subscription's refresh go to dotdash
       whatever the rules say. */}}
-      {"type": "field", "inboundTag": ["probe"], "balancerTag": "dotdash"},
+      {"type": "field", "inboundTag": ["probe"], {{ $to }}},
       {{- if $tun }}
       {{- /* Only the image's entrypoint, which fetches, gets the sub
       balancer. The port is on the host's network, and any other process
       there goes to dotdash as through the probe port. */}}
       {"type": "field", "inboundTag": ["sub"], "process": ["/usr/local/bin/xray-entrypoint"], "balancerTag": "sub"},
-      {"type": "field", "inboundTag": ["sub"], "balancerTag": "dotdash"},
+      {"type": "field", "inboundTag": ["sub"], {{ $to }}},
       {{- end }}
       {{- /* Each kept line of the rule parameters, blank and "#" lines
       skipped; backslashes doubled before quote, which escapes only quotes. */}}
@@ -189,12 +194,12 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
       {{- range lines .Parameters.proxy_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "rule" $l }}, "balancerTag": "dotdash"},
+      {"type": "field", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
       {{- range lines .Parameters.direct_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
       {"type": "field", {{ template "rule" $l }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
-      {"type": "field", "network": "tcp,udp", "balancerTag": "dotdash"}
+      {"type": "field", "network": "tcp,udp", {{ $to }}}
     ]
   }
 }

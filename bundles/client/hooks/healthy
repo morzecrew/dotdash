@@ -22,7 +22,8 @@ for try in 1 2 3; do
   fi
   [ "$try" = 3 ] || sleep 2
 done
-[ -n "$ok" ] || { echo "this machine cannot reach the internet through dotdash: $out" >&2; exit 1; }
+pin=${DOTDASH_CLIENT_PARAM_LINK:-}
+[ -n "$ok" ] || { echo "this machine cannot reach the internet through dotdash: $out${pin:+; link=$pin sends it all through that one link: is that link up, and named as \`sudo morzer logs\` shows it after ->?}" >&2; exit 1; }
 
 ip link show Meta >/dev/null 2>&1 || exit 0
 url=${DOTDASH_CLIENT_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
