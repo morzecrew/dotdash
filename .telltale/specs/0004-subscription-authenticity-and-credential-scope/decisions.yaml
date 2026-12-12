@@ -1,0 +1,68 @@
+# telltale: the graded decision rows of spec 0004. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 4
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    The native client's subscription fetcher refuses a body, keeping the running config, when any outbound's protocol is not vless or hysteria2, or is dns with a tag other than dns-out. It applies whether or not a signing key is pinned.
+- id: 2
+  grade: ASSUMED
+  text: |-
+    The refusal message is: subscription: <url>: outbound <n> (<tag>) is <protocol>, which a dotdash subscription never serves; kept the running config
+- id: 3
+  grade: ASSUMED
+  text: |-
+    A new server secret subscription_signing_key holds an Ed25519 seed, the same on every server of a group, mounted only into the subscription service.
+  paths:
+  - bundles/server/secrets.schema.yaml
+  - "bundles/server/compose/**"
+- id: 4
+  grade: ASSUMED
+  text: |-
+    <token>.json is the envelope {"dotdash_subscription": 1, "issued": <unix seconds>, "body": <Xray config>, "sig": "<base64>"}, signed over dotdash-subscription-v1\n<token>\n<issued>\n followed by the JSON of body exactly as written.
+  paths:
+  - bundles/server/tasks/subscription.sh
+- id: 5
+  grade: ASSUMED
+  text: |-
+    A client with a pinned key accepts a body only if its signature verifies under a pinned key for this device's token and its issued is not older than the last accepted body's; otherwise it keeps the running config and logs why. A pinned client refuses an unsigned body.
+- id: 6
+  grade: ASSUMED
+  text: |-
+    A client with no pin accepts an unsigned body, and unwraps an envelope without checking it, so servers can sign before clients pin.
+- id: 7
+  grade: ASSUMED
+  text: |-
+    The pin is a list of public keys, so a signing key rotates by adding the new key to clients, switching servers, then removing the old key.
+- id: 8
+  grade: OPEN
+  text: "Where a native client's pinned subscription key comes from."
+  paths:
+  - bundles/client/manifest.yaml
+  options:
+  - |-
+    A: a new client parameter subscription_pin (a list of base64 keys) that client-config prints beside the URLs; explicit, one more value to copy
+  - |-
+    B: a #pin=<key> fragment on each native URL line in subscription_url; one value to copy, but the same URL handed to an app carries an odd fragment
+  - |-
+    C: trust on first use, pinning the key of the first signed body; nothing to copy, unprotected on first fetch
+  lean: A
+- id: 9
+  grade: ASSUMED
+  text: |-
+    Devices authenticate to relays with a UUID derived from sha256(<relay_seed>:device-at-relay:<device id>), computed by subscription.sh for device lists and by client-config for relay links; servers never admit it.
+  paths:
+  - bundles/server/tasks/subscription.sh
+  - bundles/server/tasks/client-config.sh
+- id: 10
+  grade: OPEN
+  text: Whether the subscription fetcher keeps accepting http:// URLs.
+  options:
+  - |-
+    A: http:// only when a signing key is pinned or the host is a loopback or private address; the rig's http URL keeps working
+  - |-
+    B: keep accepting http:// unconditionally; the allowlist still bounds what a tampered body can do
+  lean: A
