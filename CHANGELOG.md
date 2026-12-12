@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A client fetches its subscription through its own Xray as soon as Xray listens, instead of first through the system resolver, so a Mac under `tun` no longer starts without links for up to a minute.
+
 - The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.
 
 ## [0.35.0] - 2026-12-11
