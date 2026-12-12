@@ -1417,6 +1417,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#a-mesh-vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A mesh VPN
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2187,6 +2198,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#a-mesh-vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A mesh VPN
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2419,6 +2441,24 @@ network comes up, and the client keeps them from when Docker starts it.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>disable<span class="w"> </span>dotdash-killswitch.service
 sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/system/dotdash-killswitch.service<span class="w"> </span>/etc/dotdash-killswitch.nft
 </code></pre></div>
+<h3 id="a-mesh-vpn">A mesh VPN<a class="headerlink" href="#a-mesh-vpn" title="Permanent link">&para;</a></h3>
+<p>Tailscale beside dotdash-client under <code>tun</code>, with the kill switch on:</p>
+<ul>
+<li><strong>Its own traffic goes through dotdash.</strong> Its connections to its control
+  server, relays and peers enter TUN, so its peers beyond the LAN are reached
+  through Tailscale's relays, by way of dotdash, and peers on the LAN
+  directly.</li>
+<li><strong>It stops while Xray is down</strong>, as everything else does. Tailscale marks
+  its own sockets so they skip routing it sets up for itself; the kill
+  switch's rules 98 and 99 catch that mark before Tailscale's own rules can
+  send it out the uplink.</li>
+<li><strong>Its names resolve.</strong> DNS to its resolver, <code>100.100.100.100</code>, is left as
+  it is, so names under <code>ts.net</code> work. Where Tailscale holds all of the
+  machine's DNS, its own mode without systemd-resolved, every name gets a
+  real answer from it rather than one of dotdash's fake addresses.</li>
+</ul>
+<p>ZeroTier binds its sockets to the network interface itself, so its traffic
+already leaves around dotdash, kill switch or not.</p>
 <h2 id="a-service-the-router-forwards">A service the router forwards<a class="headerlink" href="#a-service-the-router-forwards" title="Permanent link">&para;</a></h2>
 <p>Under <code>tun</code>, a forwarded service such as SSH can't answer peers outside the
 LAN. List its local TCP ports in <code>inbound_ports</code> to answer them around TUN:</p>
@@ -2504,7 +2544,7 @@ to a unit after <code>docker.service</code>.</p>
 <li>
 <p><strong>No internet, or no names, with dotdash-client gone or Docker down:</strong> the
   kill switch's rules remain. Remove them (<code>nft</code> is in the nftables package):</p>
-<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">9001</span><span class="w"> </span><span class="m">9002</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>-6<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">98</span><span class="w"> </span><span class="m">99</span><span class="w"> </span><span class="m">9001</span><span class="w"> </span><span class="m">9002</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>-6<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 sudo<span class="w"> </span>nft<span class="w"> </span>delete<span class="w"> </span>table<span class="w"> </span>inet<span class="w"> </span>dotdash
 <span class="c1"># and with inbound_ports set</span>
 <span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">8994</span><span class="w"> </span><span class="m">8995</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>

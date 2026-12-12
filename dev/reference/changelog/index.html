@@ -6034,6 +6034,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><strong>Security:</strong> on Linux under <code>tun</code>, a mesh VPN's own traffic, such as Tailscale's to its relays, no longer leaves directly while Xray is down. It goes through dotdash, as it already did while Xray was up, and stops with Xray.</p>
+</li>
+<li>
+<p>On Linux under <code>tun</code>, DNS to a mesh VPN's resolver, <code>100.100.100.100</code>, is no longer sent into TUN, so its names, such as those under <code>ts.net</code>, resolve.</p>
+</li>
+<li>
 <p>A client fetches its subscription through its own Xray as soon as Xray listens, instead of first through the system resolver, so a Mac under <code>tun</code> no longer starts without links for up to a minute.</p>
 </li>
 <li>
