@@ -2254,7 +2254,9 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 <h2 id="the-subscription">The subscription<a class="headerlink" href="#the-subscription" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The client fetches it through dotdash every <code>subscription_interval</code>
-  seconds (an hour), and directly when that fails.</li>
+  seconds (an hour), and directly when that gets nothing or an error
+  answer. A subscription refused for what it holds isn't fetched again
+  directly.</li>
 <li>Under <a href="../../guides/client/tun/"><code>tun</code></a>, Xray fetches it directly while no
   link answers.</li>
 <li>It takes the outbounds of <code>client-config --full</code> and restarts Xray when

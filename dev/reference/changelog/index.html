@@ -6144,6 +6144,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p><strong><code>subscription_url</code> takes <code>http</code> only to a loopback or private IP address</strong>; use <code>https</code> anywhere else. A client with another <code>http</code> URL doesn't start until it's changed.</p>
 </li>
+<li>
+<p><strong>A subscription refused through dotdash isn't fetched again directly</strong>: the client tries its next URL instead. A fetch through dotdash that gets nothing or an error answer still falls back to a direct one.</p>
+</li>
 </ul>
 <h2 id="0360-2026-12-12"><a href="https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0">0.36.0</a> - 2026-12-12<a class="headerlink" href="#0360-2026-12-12" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
