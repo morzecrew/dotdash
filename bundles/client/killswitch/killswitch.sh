@@ -177,6 +177,8 @@ entries() { # <text>: its entries' rule lines, or fail naming the first wrong on
 	done
 }
 bypass=$(entries "${BYPASS-${DOTDASH_CLIENT_PARAM_BYPASS:-}}") || bypass=-
+# The rules around() last placed, per family: the container's root is read-only.
+placed4= placed6=
 
 inbound() { # <uplink...>: the inbound table, marking connections in on those
 	up=
@@ -215,7 +217,7 @@ off() {
 	noinbound
 	# 8996 to 8999: DNS rules a build before nft's table added.
 	del 90 91 92 97 98 99 8996 8997 8998 8999 9000 9001 9002
-	rm -f /tmp/bypass-4 /tmp/bypass-6
+	placed4= placed6=
 	for fam in $fams; do
 		for table in 9002 9003 9004 9006; do
 			ip "$fam" route flush table "$table" 2>/dev/null || true
@@ -262,7 +264,9 @@ around() { # bypass: 9006, and the rules that look it up, as they were placed
 		[ -n "$want" ] || continue
 		# Placed again when one is gone, not when ip refused one.
 		have=$(ip "$fam" rule show pref 92; ip "$fam" rule show pref 97)
-		[ -z "$have" ] || [ "$have" != "$(cat "/tmp/bypass$fam" 2>/dev/null)" ] || continue
+		last=$placed4
+		[ "$fam" = -4 ] || last=$placed6
+		[ -z "$have" ] || [ "$have" != "$last" ] || continue
 		for pref in 92 97; do
 			while ip "$fam" rule del pref "$pref" 2>/dev/null; do :; done
 		done
@@ -271,7 +275,8 @@ around() { # bypass: 9006, and the rules that look it up, as they were placed
 			ip "$fam" rule add pref 97 $sel unreachable || true
 			ip "$fam" rule add pref 92 $sel lookup 9006 || true
 		done
-		{ ip "$fam" rule show pref 92; ip "$fam" rule show pref 97; } >"/tmp/bypass$fam"
+		have=$(ip "$fam" rule show pref 92; ip "$fam" rule show pref 97)
+		if [ "$fam" = -4 ]; then placed4=$have; else placed6=$have; fi
 	done
 }
 
@@ -364,7 +369,6 @@ run)
 	del 8996 8997 8998 8999 # as in off
 	# bypass as it is now, what it was before taken out.
 	del 90 91 92 97
-	rm -f /tmp/bypass-4 /tmp/bypass-6
 	if [ "$bypass" = - ]; then
 		echo "killswitch: bypass has a wrong entry, so nothing goes around dotdash" >&2
 		bypass=

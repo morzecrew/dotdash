@@ -34,8 +34,16 @@ for fam in $fams; do
       || { echo "TUN is up, but bypass's rules are not (no ip $fam rule $pref): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
   done
 done
-docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table inet dotdash >/dev/null 2>&1 \
-  || { echo "TUN is up, but the kill switch's DNS table is not (nft table inet dotdash): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
+# The service's own nft, by its container's labels: compose exec would read
+# the whole project again.
+ks=$(docker ps -q -f "label=com.docker.compose.project=${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" \
+  -f label=com.docker.compose.service=killswitch | head -1)
+nftable() { # <family> <name>: nothing, or why the service's nft can't list that table
+  [ -n "$ks" ] || { echo "no running killswitch container"; return 1; }
+  { docker exec "$ks" nft list table "$1" "$2" >/dev/null; } 2>&1
+}
+err=$(nftable inet dotdash) \
+  || { echo "TUN is up, but the kill switch's DNS table is not (nft table inet dotdash): ${err:-no reason given}; is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
 # On each uplink, a strict rp_filter (1, the greater of all's and the
 # interface's) drops a SYN from off its networks, as the way back it finds is
 # TUN, unless src_valid_mark has it look with the connection's mark. While
@@ -48,8 +56,8 @@ for pref in 8994 8995; do
   ip -4 rule show pref "$pref" | grep -q . \
     || { echo "TUN is up, but inbound_ports' rules are not (no ip rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
 done
-docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table ip dotdash_inbound >/dev/null 2>&1 \
-  || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
+err=$(nftable ip dotdash_inbound) \
+  || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): ${err:-no reason given}; sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
 down=
 c=/proc/sys/net/ipv4/conf
 for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
