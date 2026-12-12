@@ -15,9 +15,10 @@ fetch() {
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
 refusal='("dotdash-x") is "freedom", which a dotdash subscription never serves'
 
+# The fetcher asks for JSON, which the rig's Caddy serves from <path>.json.
 jq '.outbounds += [{tag: "dotdash-x", protocol: "freedom"}]' /rig/client/www/sub.json >/rig/client/www/tampered.json
 since=$(date -u +%FT%TZ)
-printf 'http://%s:8088/tampered.json' "${host}" | sudo morzer secret set subscription_url >/dev/null
+printf 'http://%s:8088/tampered' "${host}" | sudo morzer secret set subscription_url >/dev/null
 sudo morzer config set subscription_interval=5 >/dev/null
 for _ in $(seq 30); do
   sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep -qF "${refusal}" && break

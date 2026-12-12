@@ -95,3 +95,65 @@ entries:
   at: "2026-12-12T19:30:43Z"
   note: |-
     Deliberately not applied: a check on what a vless or hysteria outbound may hold (its address, dialerProxy, proxySettings). Row 1 bounds protocols only; a tampered body can still name other servers, which P2's signing answers.
+- n: 8
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-12T20:42:29Z"
+  attempt: 2
+  claim: |-
+    Row 10 does not say what a refused http line does: the fetcher refuses the whole file, its https lines too, as it already did for a line that is not a URL; at start the client does not start, at a refresh the file is skipped and Xray keeps what it has
+  evidence: |-
+    `git -C ../platform-images show 7900b40 -- images/xray/entrypoint/subscription.go`: subscriptionURLs returns "line %d: an http URL whose host is not a loopback or private IP address; use https"
+  action: decided
+  proposal: |-
+    ASSUMED: A file of subscription URLs with a line the fetcher refuses, an http URL to a name or a public address included, is refused whole: the client does not start on it, and a refresh skips it, keeping what Xray has.
+  options:
+  - |-
+    skip only that line and use the rest: a typo or an http line goes unnoticed while the other URLs answer
+  lean: refuse the whole file
+- n: 9
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-12T20:42:30Z"
+  attempt: 2
+  claim: |-
+    A body refused for its outbounds counts as a failed URL: fetched through the proxy and refused, the same URL is fetched again directly, outside the tunnel, then the next URL is tried; the running config is kept only when every URL fails
+  evidence: |-
+    `sed -n 186,216p images/xray/entrypoint/subscription.go` in platform-images (main): get() tries each URL; getURL() falls back to a direct fetch on any error from the proxy fetch
+  action: decided
+  proposal: |-
+    ASSUMED: A body the fetcher refuses for what it holds (its outbounds, and from P2 its signature) is not fetched again directly: only a fetch that got no body through XRAY_SUBSCRIPTION_PROXY falls back to a direct one. The next URL is still tried.
+  options:
+  - |-
+    fix now in a platform-images follow-up before P2: one more image release and pin bump for a fallback that leaks only the URL's host
+  - |-
+    fix in P2, which adds the second kind of content refusal (a bad signature) to the same fallback
+  lean: fix in P2
+- n: 10
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-12T20:42:30Z"
+  attempt: 2
+  claim: |-
+    The cache read applies the allowlist too, so a cached copy holding another protocol is dropped at start and Xray starts with no outbounds; its message then reads 'is not used: it outbound 1 (...) is ...', the 'it' written for the older 'serves ...' errors
+  evidence: |-
+    `sed -n 339,354p images/xray/entrypoint/subscription.go` in platform-images (main): readCache passes the copy through outbounds() and prints "the copy in XRAY_SUBSCRIPTION_CACHE is not used: it %v"
+  action: decided
+  proposal: |-
+    ASSUMED: A cached copy is held to the same allowlist as a fetched body; one that fails it is not used, and Xray starts with no outbounds until a fetch succeeds. The message reads: subscription: <file>: the copy in XRAY_SUBSCRIPTION_CACHE is not used: <reason>.
+  options:
+  - |-
+    trust the cache, written only after a body passed: a copy written by an image before the allowlist could hold a tampered body
+  lean: |-
+    hold the cache to the allowlist; fix the message's wording with P2's fetcher change
+- n: 11
+  at: "2026-12-12T20:42:30Z"
+  note: |-
+    Test gap: no unit test drives refreshSubs with a body the allowlist refuses; the refusal takes the same error path as any failed fetch, which the existing refresh tests cover (Xray keeps what it has). The image smoke checks the refusal is logged and Xray keeps running, not that the probe still routes as before, since the running config there already has a dead outbound.
+- n: 12
+  at: "2026-12-12T20:42:35Z"
+  review: |-
+    15 findings: 3 fixed (smoke URL; relay docs: ids work on servers, cut-off step, third-party apps), 4 logged (p1#8-11), 8 already logged (p1#2-7: rows 1, 2, 10, the fixed allowlist, the protocol-only scope; 13-15 are the existing code those entries hold)
