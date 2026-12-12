@@ -1,0 +1,14 @@
+# telltale: the graded decision rows of spec 0011. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 11
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    The client changes no host setting but its network (TUN, routes, kill switch); it never sets the host's timezone, locale, language or clock.
+- id: 2
+  grade: ASSUMED
+  text: |-
+    Matching the host's timezone to the exit is the user's own one-time command, which spec 0010's location task prints and does not run.
