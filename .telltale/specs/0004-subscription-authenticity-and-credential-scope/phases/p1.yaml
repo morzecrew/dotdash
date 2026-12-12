@@ -157,3 +157,82 @@ entries:
   at: "2026-12-12T20:42:35Z"
   review: |-
     15 findings: 3 fixed (smoke URL; relay docs: ids work on servers, cut-off step, third-party apps), 4 logged (p1#8-11), 8 already logged (p1#2-7: rows 1, 2, 10, the fixed allowlist, the protocol-only scope; 13-15 are the existing code those entries hold)
+- n: 13
+  at: "2026-12-12T21:14:20Z"
+  plan: |-
+    Attempt 3, rows 13 and 14. platform-images images/xray/entrypoint/subscription.go: fetch marks a body it refuses for what it holds (over the size limit, or outbounds() refusing it) as a refusal, kept through the URL scrubbing; getURL returns a refusal from the proxy fetch without a direct fetch, so get() goes on to the next URL (row 13); readCache's message drops the stray 'it' (row 14). subscription_test.go: a refused body through the proxy is not fetched directly; a proxy that is down still falls back. Here: the xray pin bump once platform-images publishes, and a CHANGELOG line. Not settled by the spec: an answer that is not 200 through the proxy is not a refusal of the body, so it still falls back directly, as row 13's 'got no body' reads.
+- n: 14
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-12T21:15:11Z"
+  attempt: 3
+  claim: |-
+    A body refused through the proxy for what it holds (an outbound outside the allowlist, or over the size limit) is returned as is, with no direct fetch; a proxy fetch with no body still falls back
+  evidence: |-
+    `go test -run TestARefusedBodyIsNotFetchedDirectly -count=1 .` in platform-images images/xray/entrypoint (PR #249): ok
+  action: decided
+- n: 15
+  decision: 13
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T21:15:11Z"
+  attempt: 3
+  claim: |-
+    An answer other than 200 through the proxy is not a refusal of a body, so it still falls back to a direct fetch, as row 13's 'got no body' reads
+  evidence: |-
+    `grep -n "answered %d" images/xray/entrypoint/subscription.go` in platform-images: fetch returns "answered %d %s" as a plain error, not a refusal
+  action: departed
+  options:
+  - |-
+    count a non-200 answer through the proxy as a refusal too: a relay that answers 404 for a moved token would never be tried directly
+  lean: only a refused body skips the direct fetch
+- n: 16
+  decision: 14
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-12T21:15:16Z"
+  attempt: 3
+  claim: |-
+    The cache refusal message reads 'the copy in XRAY_SUBSCRIPTION_CACHE is not used: <reason>'; the stray 'it' is gone. No test asserts the wording.
+  evidence: |-
+    `git -C ../pi-refetch grep -n "is not used" images/xray/entrypoint/subscription.go`: subscription.go: fmt.Fprintf(os.Stderr, "subscription: %s: the copy in XRAY_SUBSCRIPTION_CACHE is not used: %v\n", name, err)
+  action: decided
+- n: 17
+  decision: 13
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-12T21:22:32Z"
+  attempt: 3
+  claim: |-
+    A 200 through the proxy with an empty body got no body, so it falls back to a direct fetch; a read that fails partway also falls back, since no whole body was refused
+  evidence: |-
+    `go test -run TestARefusedBodyIsNotFetchedDirectly -count=1 .` in platform-images images/xray/entrypoint (PR #249, 7e4eceb): ok
+  action: departed
+  options:
+  - |-
+    count a truncated read through the proxy as a refusal: closes nothing, since closing the connection before any byte forces the same fallback
+  lean: only a body read whole and refused skips the direct fetch
+- n: 18
+  decision: 13
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T21:42:53Z"
+  attempt: 3
+  claim: |-
+    Row 13 names outbounds and signatures as what a body is refused for; the build also counts a body that is not an Xray config (not JSON, no outbounds array, an outbound with no protocol) and one over the 4 MiB limit, which is refused before it is read whole
+  evidence: |-
+    `git -C ../platform-images show 75b5866 -- images/xray/entrypoint/subscription.go`: fetch returns refusal{} for len(b) > subMax and for any outbounds() error
+  action: departed
+  options:
+  - |-
+    only allowlist refusals skip the direct fetch: an HTML page or an oversized body through the tunnel would be fetched again directly, and come back the same
+  lean: every body refused for what it holds, its size included
+- n: 19
+  at: "2026-12-12T21:42:53Z"
+  note: |-
+    Left for P2, which changes the fetcher and its README again: platform-images images/xray/README.md still says a subscription is fetched directly 'when that fails' in the XRAY_SUBSCRIPTION_PROXY row and the 'At start, before Xray listens' bullet, and supervise's doc comment in subscription.go says the same. A refused body is not fetched directly since #249. dotdash's get-started/client.md is fixed here. Test gaps, also for P2: no test has get() go on to the next URL after a refusal through the proxy, or a non-200 through the proxy fall back; no test covers a cached copy the allowlist refuses (row 14).
+- n: 20
+  at: "2026-12-12T21:42:53Z"
+  review: |-
+    13 findings: 3 fixed (CHANGELOG and get-started no longer promise more than row 13 gives; row 2 corrected to what is built), 2 logged (p1#18 what counts as a refusal; p1#19 platform-images docs and tests left for P2), 8 already logged or held (p1#11, p1#15, p1#17; §5.1 prose stays as written)

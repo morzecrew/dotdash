@@ -56,7 +56,9 @@ The port listens on `127.0.0.1` only.
 ## The subscription
 
 - The client fetches it through dotdash every `subscription_interval`
-  seconds (an hour), and directly when that fails.
+  seconds (an hour), and directly when that gets nothing or an error
+  answer. A subscription refused for what it holds isn't fetched again
+  directly.
 - Under [`tun`](../guides/client/tun.md), Xray fetches it directly while no
   link answers.
 - It takes the outbounds of `client-config --full` and restarts Xray when
