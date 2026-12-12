@@ -162,3 +162,22 @@ entries:
   evidence: |-
     `go -C ../pi-signing/images/xray/entrypoint test -run 'Signed|Issued|SubscriptionSign|Cached' -v .` --- PASS: TestSelfSignedMatchesTheVector (0.00s) --- PASS: TestSelfSignedIsDeterministic (0.00s) --- PASS: TestSelfSignedResolves (0.00s) --- PASS: TestSelfSignedRefusals (0.00s) --- PASS: TestSignedSubscriptions (0.00s) --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestIssuedIsKeptBesideTheCache (0.00s) --- PASS: TestSubscriptionSignRefusals (0.00s) --- PASS: TestACachedCopyIsHeldToTheAllowlist (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.015s
   action: decided
+- n: 12
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-12T23:28:29Z"
+  attempt: 1
+  claim: |-
+    Row 5's 'last accepted body' must survive a restart without drifting from the cached config: a separate mark file could advance when the cache write or start failed, and a pinned client could restore an unsigned legacy cache.
+  evidence: |-
+    `go -C ../pi-signing/images/xray/entrypoint test -run 'TheCacheKeeps|GoForward' -v .` --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestTheCacheKeepsWhenItsConfigWasIssued (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.008s
+  action: decided
+  proposal: |-
+    ASSUMED: A pinned client's cache keeps when its config was issued in the same file as the outbounds, {"issued": <unix seconds>, "outbounds": [...]}, written only once Xray runs on them; start takes its floor from that copy, and with a pin a copy without issued (an unpinned client's bare array) is not used.
+  options:
+  - |-
+    a separate <file name>.issued mark: drifts from the cache on a failed write or start
+  - |-
+    the raw envelope as the cache: needs the URL's token to verify again, and several URLs may differ
+  lean: issued inside the cache file
