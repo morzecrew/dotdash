@@ -36,7 +36,7 @@ Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only,
 
 | Name | Generated | |
 | --- | --- | --- |
-| `subscription_url` | no | the device's subscription URLs from `client-config`, one a line; each fetch takes the first that answers |
+| `subscription_url` | no | the device's subscription URLs from `client-config`, one a line; each fetch takes the first that answers. `https`, or `http` to a loopback or private IP address only. A subscription with an outbound other than VLESS, Hysteria2 and its DNS one is refused, and the client keeps the links it has |
 | `proxy_password` | yes | the password devices give beyond `127.0.0.1` |
 | `openflux_link` | no | under `openflux`, the line the server's `openflux-link` task prints |
 

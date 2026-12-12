@@ -88,6 +88,12 @@ sudo morzer task run device-pseudonyms --output -- 3f9a1c2b4d5e   # one, by pseu
 - the relay's keys;
 - while it runs, every group's device ids and pseudonyms, but not names;
 - the ids of relays that go through it (`via=`);
+- the subscription of every device that fetches it through the relay, with
+  the device's ids, which its servers accept directly, and its subscription
+  token, which fetches it again. The relay could serve a device other links.
+  A dotdash client refuses a subscription with any outbound but VLESS,
+  Hysteria2 and its DNS one, so not one that sends traffic straight out;
+  another app takes whatever the relay serves;
 - every SSH login's source address, unless you use a jump host
   ([What every machine needs](../get-started/index.md#what-every-machine-needs));
 - under `cert_issuer=acme-dns`, the wildcard key over its parent
@@ -98,6 +104,10 @@ To cut it off:
 1. Delete its line from each server's `relays`.
 2. Delete the lines of relays that went through it too, or give each a new
    `nonce` and line ([Keys](../operate/relay.md#keys)).
+3. For the devices that fetched through it, give each a new id
+   ([Revoking a device](devices.md#revoking-a-device), then add it again),
+   and run `sudo morzer secret rotate subscription_key` on their servers,
+   which moves every subscription URL.
 
 A new `relay_seed` on a group cuts off every relay of that group.
 

@@ -7,7 +7,15 @@ decisions:
 - id: 1
   grade: LOCKED
   text: |-
-    The native client's subscription fetcher refuses a body, keeping the running config, when any outbound's protocol is not vless or hysteria2, or is dns with a tag other than dns-out. It applies whether or not a signing key is pinned.
+    The native client's subscription fetcher refuses a body, keeping the running config, when any outbound's protocol is not vless or hysteria (Xray's name for its Hysteria2 outbound), or is dns with a tag other than dns-out. It applies whether or not a signing key is pinned.
+  history:
+  - at: "2026-12-12T19:24:40Z"
+    field: text
+    was: |-
+      The native client's subscription fetcher refuses a body, keeping the running config, when any outbound's protocol is not vless or hysteria2, or is dns with a tag other than dns-out. It applies whether or not a signing key is pinned.
+    why: |-
+      Every body dotdash serves names its Hysteria2 outbounds with Xray's protocol name hysteria; the owner chose Xray's name on 2026-12-12.
+    from: p1#2
 - id: 2
   grade: ASSUMED
   text: |-
