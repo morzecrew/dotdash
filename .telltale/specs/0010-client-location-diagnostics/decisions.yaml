@@ -1,0 +1,63 @@
+# telltale: the graded decision rows of spec 0010. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 10
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    A client task location (sudo morzer task run location --output) reports the exit per address family, the host's timezone and locale, and how the timezones compare; it changes no host setting, does not restart Xray, does not touch the kill switch, and is neither a health check nor part of doctor.
+  paths:
+  - bundles/client/manifest.yaml
+- id: 2
+  grade: LOCKED
+  text: |-
+    Every lookup goes through the probe inbound (socks5h://127.0.0.1:7891), which routes to dotdash whatever the rule parameters say; a lookup that fails is reported as unknown with its reason and is never retried directly.
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/compose/compose.yaml
+  - bundles/client/native/services.yaml
+- id: 3
+  grade: ASSUMED
+  text: |-
+    Client parameters location_url (default https://api.ipify.org, the IPv4 exit's address), location_url6 (default https://api6.ipify.org, the IPv6 exit's) and location_info_url (default https://ipinfo.io, asked <url>/<address>/json for ip, country, region, city and timezone); none skips that lookup. Each is https only, answers at most 64 KiB, and gets 10 seconds.
+  paths:
+  - bundles/client/manifest.yaml
+- id: 4
+  grade: ASSUMED
+  text: |-
+    The comparison per family: same clock when the host's and the exit's zones give the same UTC offset at every hour of the next 365 days, same now when they agree at the time of the run only, different otherwise, unknown without either; across families, mixed when the IPv4 and IPv6 exits' zones do not keep the same clock. No verdict on the locale.
+- id: 5
+  grade: ASSUMED
+  text: |-
+    The output names every exit's country, region, city and timezone as estimated, suggests the command that sets the host's timezone to the exit's (sudo timedatectl set-timezone <zone> on Linux, sudo systemsetup -settimezone <zone> on macOS) and runs none, and ends with Changed: nothing. --json prints the same as {"location": 1, ...}; the task exits 0 whenever it could report, unknown parts included.
+- id: 6
+  grade: ASSUMED
+  text: |-
+    The code is a location subcommand of platform-images' xray entrypoint, run under compose as a location service in the tasks profile with network_mode: service:xray (so 127.0.0.1:7891 is Xray's under both profiles), and natively as a oneshot program run as root, as links is.
+  paths:
+  - bundles/client/compose/compose.yaml
+  - bundles/client/native/services.yaml
+- id: 7
+  grade: ASSUMED
+  text: |-
+    The host's timezone is read from /etc/localtime's rules, named by its link target natively on macOS and on Linux by the file under /usr/share/zoneinfo with the same bytes when readable, unnamed otherwise. The locale is best effort: on macOS the console user's AppleLocale and AppleLanguages read as that user, unknown with no console user; on Linux the system default LANG, labelled as the system's, not a user's.
+- id: 8
+  grade: OPEN
+  text: |-
+    How the compose task reads the Linux host's files (localtime, zoneinfo, the locale file), given a bind mount of a missing file creates a directory on the host.
+  paths:
+  - bundles/client/compose/compose.yaml
+  options:
+  - |-
+    A: mount /etc/localtime and /usr/share/zoneinfo read-only, and /etc read-only at /host/etc for the locale file, which the task's uid 65532 reads only where world-readable
+  - |-
+    B: timezone only (/etc/localtime and /usr/share/zoneinfo), locale unknown on Linux
+  - |-
+    C: a hook on the host copies the three files into the task's directory before it runs
+  lean: A
+- id: 9
+  grade: ASSUMED
+  text: |-
+    Nothing the task observes leaves the machine but the lookups themselves: no upload to the manager or servers, and no subscription URL, device id or other identifier in a lookup or in the output.
