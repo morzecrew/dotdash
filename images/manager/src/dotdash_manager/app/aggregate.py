@@ -130,8 +130,8 @@ class Settings(Model):
     # signed again before they expire.
     auto_apply: bool = True
     # How often the observe loop reads every machine's row and facts, in
-    # seconds: machines publish theirs every minute (their tickets'
-    # fleet.schedule), so a block shows here a minute or two after it starts.
+    # seconds: servers and relays publish theirs every 3 minutes, the rest
+    # every 5 (their tickets' fleet.schedule, join.CADENCE).
     observe_every: int = Field(60, ge=30, le=3600)
     # Minutes a machine's update, sync or restart (status.RECREATE) may run
     # with the rows it writes meanwhile reading updating, not down: past it,

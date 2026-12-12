@@ -116,12 +116,15 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
 
 # How often each kind publishes its row and facts (fleet.schedule, an
 # OnCalendar expression, morzer 0.20 and later) and fetches its document
-# (sync.interval): every machine reports each minute, so the manager, which
-# reads each minute, sees a block a minute or two after it starts; servers and
-# relays fetch what that changes within two minutes, canaries and acme-dns,
-# and cover apps, whose documents change rarely, within five.
-CADENCE = {"server": ("*-*-* *:*:00", "2m"), "relay": ("*-*-* *:*:00", "2m"), "canary": ("*-*-* *:*:00", "5m"),
-           "utility": ("*-*-* *:*:00", "5m"), **{a: ("*-*-* *:*:00", "5m") for a in COVER_APPS}}
+# (sync.interval). Servers and relays report every 3 minutes: their facts
+# refresh at most every 5 (15 on a relay, published.refresh_every), so a
+# row each minute added only its services' word, at a morzer run each
+# minute, which a small machine feels. Canaries, which measure every 5
+# minutes, and acme-dns and cover apps, whose rows rarely change, report
+# every 5. Servers and relays fetch what a block changes within two minutes,
+# the others within five.
+CADENCE = {"server": ("*-*-* *:0/3:00", "2m"), "relay": ("*-*-* *:0/3:00", "2m"), "canary": ("*-*-* *:0/5:00", "5m"),
+           "utility": ("*-*-* *:0/5:00", "5m"), **{a: ("*-*-* *:0/5:00", "5m") for a in COVER_APPS}}
 
 
 def _cadence(kind: str, mz: str) -> list[str]:

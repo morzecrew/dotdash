@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The manager's join has a server or relay report every 3 minutes, and a canary, acme-dns or cover app every 5, not every minute. Machines already joined keep their schedule until you change it with `config set fleet.schedule`.
+
 ### Fixed
 
 - A client fetches its subscription through its own Xray as soon as Xray listens, instead of first through the system resolver, so a Mac under `tun` no longer starts without links for up to a minute.

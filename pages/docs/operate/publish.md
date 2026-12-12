@@ -37,7 +37,8 @@ minutes. A machine that took a document naming a new release reads
 
 While unlocked, the manager reads every machine's facts and row each minute
 (**Read machines every**, under Settings, **Advanced**). Each read costs a few
-bucket requests per machine. A block shows a minute or two after it starts. It
+bucket requests per machine. Servers and relays report every 3 minutes, so a
+block shows within about 5 minutes of starting. It
 also:
 
 - **renews** each document every 3 days. Documents are valid for 30
