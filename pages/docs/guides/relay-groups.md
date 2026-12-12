@@ -88,6 +88,11 @@ sudo morzer task run device-pseudonyms --output -- 3f9a1c2b4d5e   # one, by pseu
 - the relay's keys;
 - while it runs, every group's device ids and pseudonyms, but not names;
 - the ids of relays that go through it (`via=`);
+- the subscription of every device that fetches it through the relay, the
+  device's ids in it, and the device's subscription token, which fetches it
+  again. The relay could serve a device other links: a dotdash client
+  refuses a subscription with any outbound but VLESS, Hysteria2 and its DNS
+  one, so not one that sends traffic straight out;
 - every SSH login's source address, unless you use a jump host
   ([What every machine needs](../get-started/index.md#what-every-machine-needs));
 - under `cert_issuer=acme-dns`, the wildcard key over its parent

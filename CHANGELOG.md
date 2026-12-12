@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The client's `links` task** prints each link's state and last probe's time, fastest first: `sudo morzer task run links --output`.
 
+### Security
+
+- **The client refuses a subscription with an outbound dotdash never serves**: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.
+
+- **`subscription_url` takes `http` only to a loopback or private IP address**; use `https` anywhere else. A client with another `http` URL doesn't start until it's changed.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added

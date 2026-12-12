@@ -1,0 +1,97 @@
+# telltale: the log of phase 1 of spec 0004: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 4
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-12T18:09:40Z"
+  plan: |-
+    Files. platform-images images/xray/entrypoint/subscription.go: outbounds() refuses a body whose outbound protocol is outside the allowlist, with row 2's message, keeping the running config (rows 1, 2); fetch() refuses http:// unless the host is a loopback or private IP literal (row 10, lean A, no pin before P2). images/xray/entrypoint/subscription_test.go: freedom, blackhole, socks and a dns outbound tagged dotdash-x refused, vless, Xray's hysteria and dns-out accepted, http:// to a public host refused (§6). images/xray/README.md: what the fetcher accepts. Here: the xray pin bumped once platform-images publishes; a client smoke step whose rig body adds a freedom outbound tagged dotdash-x and must leave the client on its previous links (§6); pages relay-groups.md, What a seized relay gives away: bodies and tokens of devices fetching through it until P2, their device ids until P3 (§5.4); CHANGELOG. Not settled by the spec: (1) row 1 names hysteria2, while every served body carries Xray's protocol name hysteria (LOCKED, halting); (2) unlisted: whether the allowlist is fixed in the generic xray image or a knob the client sets, lean fixed; (3) row 10 under socks5h: the fetcher cannot see what a name resolves to, so lean A becomes IP literals only, the rig's URLs being docker0 and container addresses.
+- n: 2
+  decision: 1
+  grade: LOCKED
+  class: spec-gap
+  at: "2026-12-12T18:09:40Z"
+  attempt: 1
+  claim: |-
+    Row 1 allows the protocol hysteria2, but every body dotdash serves names its Hysteria2 outbounds with Xray's protocol name hysteria, so the row as written refuses every body that carries a Hysteria2 link
+  evidence: "../dotdash/bundles/server/tasks/client-config.sh:773"
+  action: halted
+  proposal: |-
+    LOCKED: The native client's subscription fetcher refuses a body, keeping the running config, when any outbound's protocol is not vless or hysteria (Xray's name for its Hysteria2 outbound), or is dns with a tag other than dns-out. It applies whether or not a signing key is pinned.
+  options:
+  - |-
+    allow hysteria, Xray's own name: matches every body servers and relays serve today, no change elsewhere
+  - |-
+    allow hysteria only when settings.version is 2: also refuses a Hysteria v1 outbound, which nothing serves, for one more check
+  lean: "allow hysteria, Xray's own name"
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-12T19:26:06Z"
+  attempt: 2
+  claim: |-
+    Rows 1 and 2 do not say whether the allowlist is fixed in the generic xray image or set by the client through an environment variable
+  evidence: |-
+    `grep -n "protocol" images/xray/entrypoint/subscription.go` in platform-images: 279: if p, _ := o["protocol"].(string); p == "" {
+  action: decided
+  proposal: |-
+    ASSUMED: The xray image's subscription fetcher holds the allowlist itself (vless, hysteria, and dns tagged dns-out); no environment variable widens or narrows it.
+  options:
+  - |-
+    fixed in the image: nothing the client or a compose file sets can widen it; a new protocol needs an image release
+  - |-
+    XRAY_SUBSCRIPTION_PROTOCOLS with that list as default: one more knob to document and test, and a compose file could widen it
+  lean: fixed in the image
+- n: 4
+  decision: 2
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T19:26:06Z"
+  attempt: 2
+  claim: |-
+    Row 2's message names the URL, but the fetcher never prints a URL, whose path is the credential: messages name the file of URLs and the line; and a tampered body's tag and protocol can hold anything, newlines included
+  evidence: |-
+    `sed -n 73,78p images/xray/entrypoint/subscription.go` in platform-images: "Its errors never show a URL: its path is the credential."
+  action: departed
+  proposal: |-
+    ASSUMED: The refusal reads: subscription: <file>[: line <n>]: outbound <n> ("<tag>") is "<protocol>", which a dotdash subscription never serves; Xray keeps what it has. <file> is the file of URLs, never the URL; the tag and protocol are quoted; an untagged outbound drops the parenthesis; at start the line ends with the start falling back to its cache.
+  options:
+  - "the URL as row 2 says: prints the credential to the logs"
+  - |-
+    tag and protocol unquoted: a tampered body could put a newline or a forged log line into them
+  lean: the file and line, quoted values
+- n: 5
+  decision: 10
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-12T19:26:11Z"
+  attempt: 2
+  claim: |-
+    Taking lean A: the fetcher refuses an http:// URL unless its host is a loopback or private IP literal, when it reads the file; a name is refused because through socks5h it resolves at the proxy, where the fetcher cannot see the address
+  evidence: |-
+    `grep -n "sub subscription_url" .github/client-smoke.d/pre-apply/10-server.sh .github/client-smoke.d/40-tun.sh`: the rig sets http://<docker0 address>:8088/sub and http://<eth0 address>:8089/sub
+  action: decided
+  options:
+  - |-
+    A with names: also accept http://localhost or a private name, which socks5h resolves at the proxy, so the check proves nothing
+  - |-
+    B: keep accepting http:// unconditionally; the allowlist still bounds a tampered body
+  lean: A, IP literals only
+- n: 6
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-12T19:30:43Z"
+  attempt: 2
+  claim: |-
+    The fetcher takes a body only when every outbound is vless, hysteria or dns tagged dns-out, and otherwise refuses it and Xray keeps what it has; nothing reads a signing key yet, so it applies with or without one
+  evidence: |-
+    `go test -run "TestFetchTakesWhatDotdashServes|TestFetchRefusesWithoutTheURL|TestSubscriptionURLAndSettings" -count=1 .` in platform-images images/xray/entrypoint (commit 6ba8340): ok
+  action: decided
+- n: 7
+  at: "2026-12-12T19:30:43Z"
+  note: |-
+    Deliberately not applied: a check on what a vless or hysteria outbound may hold (its address, dialerProxy, proxySettings). Row 1 bounds protocols only; a tampered body can still name other servers, which P2's signing answers.
