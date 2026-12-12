@@ -91,6 +91,12 @@ through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
     "queryStrategy": "UseIPv4",
     "servers": [
       {"address": "{{ $resolver }}", "domains": ["domain:lan", "domain:local", "domain:home.arpa"], "skipFallback": true},
+      {{- /* bypass's tailscale: Tailscale's own names get real addresses, as
+      tailscaled reaches them around dotdash from its own sockets, bound to
+      this machine's interface on a Mac, where a fake one leads nowhere. */}}
+      {{- range lines .Parameters.bypass }}{{ $l := trim . }}{{ if and $l (ne (slice $l 0 1) "#") }}{{ if eq (trim (index (split "#" $l) 0)) "tailscale" }}
+      {"address": "{{ $resolver }}", "domains": ["domain:tailscale.com", "domain:tailscale.io"], "skipFallback": true},
+      {{- end }}{{ end }}{{ end }}
       "fakedns"
     ]
   },

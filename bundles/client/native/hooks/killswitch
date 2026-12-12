@@ -1,14 +1,13 @@
 #!/bin/sh
 # Under the tun profile (its TUN is up) with killswitch on, healthy when pf
 # is on, its main ruleset evaluates com.apple/*, and the kill switch's anchor
-# holds its last rule (native/killswitch.sh).
+# holds its last rule and what bypass names (native/killswitch.sh).
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 ANCHOR=com.apple/dotdash-client
 
-# bypass is Linux's alone for now, refused here under any profile.
-! printf '%s\n' "${DOTDASH_CLIENT_PARAM_BYPASS:-}" | sed 's/#.*//' | grep -q '[^[:space:]]' \
-  || { echo "bypass works on Linux only for now: on a Mac, leave it empty (sudo morzer config unset bypass)" >&2; exit 1; }
+# bypass, by the kill switch's own reading of it, under any profile.
+around=$(BYPASS=${DOTDASH_CLIENT_PARAM_BYPASS:-} sh "$(dirname "$0")/../killswitch.sh" bypass) || exit 1
 ifconfig utun99 >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
 [ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = on ] \
   || { echo "the kill switch is off (killswitch=off): with Xray gone, traffic leaves around dotdash"; exit 0; }
@@ -17,5 +16,23 @@ pfctl -s info 2>/dev/null | grep -q '^Status: Enabled' \
   || { echo "pf is off: the kill switch blocks nothing" >&2; exit 1; }
 pfctl -s rules 2>/dev/null | grep -qF 'anchor "com.apple/*"' \
   || { echo "pf's main ruleset does not evaluate com.apple/*, where the kill switch is" >&2; exit 1; }
-pfctl -a "$ANCHOR" -s rules 2>/dev/null | grep -qx 'block drop out quick all' \
+rules=$(pfctl -a "$ANCHOR" -s rules 2>/dev/null)
+printf '%s\n' "$rules" | grep -qx 'block drop out quick all' \
   || { echo "the kill switch's rules are not in pf's anchor $ANCHOR" >&2; exit 1; }
+# pfctl prints a group by its number: "group = 520".
+for g in $(printf '%s\n' "$around" | sed -n 's/^group //p'); do
+  printf '%s\n' "$rules" | grep -Eq "group = $g( |\$)" \
+    || { echo "the kill switch's rules lack bypass's group $g: it has not loaded bypass as it is" >&2; exit 1; }
+done
+! printf '%s\n' "$around" | grep -qx tailnet || printf '%s\n' "$rules" | grep -qF 100.64.0.0/10 \
+  || { echo "the kill switch's rules lack the tailnet: it has not loaded bypass as it is" >&2; exit 1; }
+# tailscale: tailscaled in its group, or the rules drop it, as after
+# `tailscaled install-system-daemon` rewrites its plist.
+if printf '%s\n' "$around" | grep -qx tailnet; then
+  g=$(dscl . -read /Groups/_tailscale PrimaryGroupID | awk '{ print $2 }')
+  for pid in $(pgrep -x tailscaled || true); do
+    [ "$(ps -o rgid= -p "$pid" | tr -d ' ')" = "$g" ] \
+      || { echo "tailscaled runs outside group _tailscale, so the kill switch drops its traffic: put it back in, as the Mac guide's A mesh VPN shows" >&2; exit 1; }
+  done
+fi
+[ -z "$around" ] || echo "around dotdash: $(printf '%s\n' "$around" | paste -sd ';' - | sed 's/;/; /g')"

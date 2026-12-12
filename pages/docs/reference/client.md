@@ -26,7 +26,7 @@ with `sudo morzer config edit <name>`.
 | `dns_listen` | `none` | under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
 | `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)) |
 | `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
-| `bypass` | none | under `tun` on Linux, traffic that goes around dotdash, with Xray up or down: `tailscale`, `mark:`, `uid:` or `net:` entries, one per line ([around dotdash](../guides/client/tun.md#around-dotdash)) |
+| `bypass` | none | under `tun`, traffic that goes around dotdash, with Xray up or down, one entry per line: `tailscale`, and on Linux `mark:`, `uid:` or `net:` ([around dotdash](../guides/client/tun.md#around-dotdash)), on a Mac `group:` ([a mesh VPN](../guides/client/mac.md#a-mesh-vpn)) |
 
 Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only, and
 [`openflux`](../guides/client/openflux.md), not with `tun`.

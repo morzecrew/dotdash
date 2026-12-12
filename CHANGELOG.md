@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`bypass` sends traffic around dotdash under `tun` on Linux**, Xray down too: `tailscale`, a mark, a user or a network ([around dotdash](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash)). Names still resolve through dotdash. The uplink needs `src_valid_mark=1` where `rp_filter` is on.
 
+- **`bypass` on a Mac**: `tailscale` lets the open-source `tailscaled`, run in group `_tailscale`, out around dotdash with the kill switch on, and `group:<name>` another daemon ([a mesh VPN](https://morzecrew.github.io/dotdash/latest/guides/client/mac/#a-mesh-vpn)).
+
 ### Changed
 
 - The manager's join has a server or relay report every 3 minutes, and a canary, acme-dns or cover app every 5, not every minute. Machines already joined keep their schedule until you change it with `config set fleet.schedule`.

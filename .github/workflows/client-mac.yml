@@ -122,6 +122,62 @@ jobs:
           sudo bundles/client/native/hooks/killswitch
           [ "$(out sudo -u nobody)" = 000 ] || { echo "the rules went with the service"; exit 1; }
           echo "ok: blocked outside group _dotdash, out inside it, and through a kill -9"
+      # bypass: tailscale, as the Mac guide sets it up (Homebrew's tailscaled
+      # under launchd in group _tailscale), and a group of its own. tailscaled
+      # gets out, by its group, to Tailscale's control server: `up` without a
+      # key gets as far as the login link. The check refuses Linux's entries
+      # and a group every user is in.
+      - name: bypass lets a daemon's group out
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          ks=bundles/client/native/killswitch.sh
+          hook=bundles/client/native/hooks/killswitch
+          out() { # <how> curl's status for a fetch by address, 000 when nothing came
+            "$@" curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://1.1.1.1/ || true
+          }
+          ingroup() { # <group> <command>
+            sudo python3 -c 'import grp, os, sys; os.setgid(grp.getgrnam(sys.argv[1]).gr_gid); os.execvp(sys.argv[2], sys.argv[2:])' "$@"
+          }
+          for bad in uid:501 mark:0x80000 net:198.51.100.0/24 group:staff group:nosuchgroup tailscale; do
+            ! sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bad}" "${hook}" 2>/dev/null || { echo "the check took bypass=${bad}"; exit 1; }
+          done
+          brew install --quiet tailscale
+          sudo dseditgroup -o create _tailscale
+          sudo dseditgroup -o create ddtest
+          bypass=$(printf 'tailscale\ngroup:ddtest  # a comment\n')
+          # shellcheck disable=SC2024
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" BYPASS="${bypass}" "${ks}" run >>"${RUNNER_TEMP}/killswitch.log" 2>&1 &
+          for _ in $(seq 20); do sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" "${hook}" >/dev/null 2>&1 && break; sleep 0.5; done
+          sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" "${hook}"
+          [ "$(out ingroup ddtest)" != 000 ] || { echo "group ddtest did not get out"; exit 1; }
+          [ "$(out ingroup _tailscale)" != 000 ] || { echo "group _tailscale did not get out"; exit 1; }
+          [ "$(out sudo -u nobody)" = 000 ] || { echo "nobody got out with bypass"; exit 1; }
+          [ "$(out sudo)" = 000 ] || { echo "root got out with bypass"; exit 1; }
+          # The Mac guide's steps.
+          sudo "$(brew --prefix)/bin/tailscaled" install-system-daemon
+          plist=/Library/LaunchDaemons/com.tailscale.tailscaled.plist
+          sudo launchctl bootout system "${plist}"
+          sudo /usr/libexec/PlistBuddy -c 'Add :GroupName string _tailscale' "${plist}"
+          sudo launchctl bootstrap system "${plist}"
+          for _ in $(seq 20); do pid=$(pgrep -x tailscaled || true); [ -n "${pid}" ] && break; sleep 0.5; done
+          tsgid=$(dscl . -read /Groups/_tailscale PrimaryGroupID | awk '{ print $2 }')
+          [ "$(ps -o rgid= -p "${pid}" | tr -d ' ')" = "${tsgid}" ] \
+            || { ps -o user,rgid,args -p "${pid}"; echo "tailscaled is not in group _tailscale"; exit 1; }
+          up=$(sudo "$(brew --prefix)/bin/tailscale" up --timeout=60s 2>&1 || true)
+          printf '%s\n' "${up}" | grep -q 'https://login.tailscale.com/' \
+            || { printf '%s\n' "${up}"; echo "tailscaled did not reach its control server"; exit 1; }
+          # Without bypass, nothing of its gets out.
+          sudo pkill -9 -f 'sleep 2147483647'
+          # shellcheck disable=SC2024
+          sudo env KILLSWITCH_TOKEN="${KILLSWITCH_TOKEN}" "${ks}" run >>"${RUNNER_TEMP}/killswitch.log" 2>&1 &
+          for _ in $(seq 20); do ! sudo pfctl -a com.apple/dotdash-client -s rules | grep -Eq "group = ${tsgid}( |\$)" && break; sleep 0.5; done
+          [ "$(out ingroup _tailscale)" = 000 ] || { echo "group _tailscale got out without bypass"; exit 1; }
+          ! sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" "${hook}" 2>/dev/null || { echo "the check passes with bypass set and not loaded"; exit 1; }
+          sudo pkill -9 -f 'sleep 2147483647'
+          echo "ok: bypass let groups _tailscale and ddtest out, tailscaled reached its control server, and nothing else got out"
       - name: off takes the rules out
         run: |
           set -euo pipefail
@@ -159,6 +215,7 @@ jobs:
           sudo pfctl -s info | head -5 || true
           sudo pfctl -a com.apple/dotdash-client -s rules || true
           sudo pfctl -s References || true
+          sudo launchctl print system/com.tailscale.tailscaled 2>/dev/null | head -20 || true
           cat "${RUNNER_TEMP}/killswitch.log" || true
       - name: Clean up
         if: always()
@@ -167,4 +224,7 @@ jobs:
           sudo pkill -9 -f 'sleep 2147483647' || true
           sudo pkill -f com.apple.net.utun_control || true
           sudo pfctl -q -a com.apple/000-ci -F all || true
+          sudo launchctl bootout system/com.tailscale.tailscaled 2>/dev/null || true
           sudo dseditgroup -o delete _dotdash || true
+          sudo dseditgroup -o delete _tailscale || true
+          sudo dseditgroup -o delete ddtest || true
