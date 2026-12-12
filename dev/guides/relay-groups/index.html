@@ -2378,6 +2378,12 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <li>the relay's keys;</li>
 <li>while it runs, every group's device ids and pseudonyms, but not names;</li>
 <li>the ids of relays that go through it (<code>via=</code>);</li>
+<li>the subscription of every device that fetches it through the relay, with
+  the device's ids, which its servers accept directly, and its subscription
+  token, which fetches it again. The relay could serve a device other links.
+  A dotdash client refuses a subscription with any outbound but VLESS,
+  Hysteria2 and its DNS one, so not one that sends traffic straight out;
+  another app takes whatever the relay serves;</li>
 <li>every SSH login's source address, unless you use a jump host
   (<a href="../../get-started/#what-every-machine-needs">What every machine needs</a>);</li>
 <li>under <code>cert_issuer=acme-dns</code>, the wildcard key over its parent
@@ -2388,6 +2394,10 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <li>Delete its line from each server's <code>relays</code>.</li>
 <li>Delete the lines of relays that went through it too, or give each a new
    <code>nonce</code> and line (<a href="../../operate/relay/#keys">Keys</a>).</li>
+<li>For the devices that fetched through it, give each a new id
+   (<a href="../devices/#revoking-a-device">Revoking a device</a>, then add it again),
+   and run <code>sudo morzer secret rotate subscription_key</code> on their servers,
+   which moves every subscription URL.</li>
 </ol>
 <p>A new <code>relay_seed</code> on a group cuts off every relay of that group.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>

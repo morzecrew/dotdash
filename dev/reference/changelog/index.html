@@ -2009,6 +2009,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Security
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2694,7 +2705,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -2872,7 +2883,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -3083,7 +3094,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_2" class="md-nav__link">
+  <a href="#security_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -3935,7 +3946,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_3" class="md-nav__link">
+  <a href="#security_4" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -4058,6 +4069,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Security
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4743,7 +4765,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -4921,7 +4943,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_1" class="md-nav__link">
+  <a href="#security_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -5132,7 +5154,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_2" class="md-nav__link">
+  <a href="#security_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -5984,7 +6006,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#security_3" class="md-nav__link">
+  <a href="#security_4" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Security
@@ -6112,6 +6134,15 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </li>
 <li>
 <p><strong>The client's <code>links</code> task</strong> prints each link's state and last probe's time, fastest first: <code>sudo morzer task run links --output</code>.</p>
+</li>
+</ul>
+<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
+<ul>
+<li>
+<p><strong>The client refuses a subscription with an outbound dotdash never serves</strong>: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.</p>
+</li>
+<li>
+<p><strong><code>subscription_url</code> takes <code>http</code> only to a loopback or private IP address</strong>; use <code>https</code> anywhere else. A client with another <code>http</code> URL doesn't start until it's changed.</p>
 </li>
 </ul>
 <h2 id="0360-2026-12-12"><a href="https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0">0.36.0</a> - 2026-12-12<a class="headerlink" href="#0360-2026-12-12" title="Permanent link">&para;</a></h2>
@@ -6868,7 +6899,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>After a failed install, the next ticket took the leftover directories for an installation, skipped <code>morzer init</code>, and failed at its first secret. It now asks morzer whether the product is installed.</p>
 </li>
 </ul>
-<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
+<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>A stranger who reaches the manager can no longer lock you out. Failed sign-ins, unlocks, recovery codes and tickets lock only the address they come from (an IPv6 /64). Starting a recovery prints the live code again instead of replacing it, and passkey sign-ins others start push nobody's out.</p>
@@ -7046,7 +7077,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A relay's Xray logs at the <code>log_level</code> parameter's level, <code>error</code> unless set, as a server's does; it was fixed at <code>warning</code>, which writes more to the relay's disk.</p>
 </li>
 </ul>
-<h3 id="security_1">Security<a class="headerlink" href="#security_1" title="Permanent link">&para;</a></h3>
+<h3 id="security_2">Security<a class="headerlink" href="#security_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Hysteria2 logs each device in with a password derived from its id under a key of its servers', or its relay's, never the VLESS id, so a login read off Hysteria2 opens nothing else. Every Hysteria2 link changes on update: refresh subscriptions. Servers sharing keys by hand copy <code>hysteria2_key</code> and <code>hysteria2_seed</code> too.</p>
@@ -7409,7 +7440,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>The manager's <code>adopt</code> names each of the server's <code>subscription</code>, <code>cdn_hosts</code>, <code>pools</code> and <code>direct</code> that the first sync would change, and says to join the relays before the server. Left out of the roster, <code>subscription</code> stopped every device's subscription URL unannounced.</p>
 </li>
 </ul>
-<h3 id="security_2">Security<a class="headerlink" href="#security_2" title="Permanent link">&para;</a></h3>
+<h3 id="security_3">Security<a class="headerlink" href="#security_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>The manager refuses facts no bundle prints: whitespace, quotes, backslashes, braces or control characters in a value, or a field missing or of the wrong type. A tampered relay can no longer add lines to the servers' <code>relays</code>, crash every sync or write to the terminal, nor take another relay's address out of the pools.</p>
@@ -8102,7 +8133,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>A failed first apply, of dotdash or the canary, no longer leaves a directory where Xray's rendered configuration goes, which made every later apply fail to render it. A missing configuration file or Caddyfile now stops the container from starting instead.</p>
 </li>
 </ul>
-<h3 id="security_3">Security<a class="headerlink" href="#security_3" title="Permanent link">&para;</a></h3>
+<h3 id="security_4">Security<a class="headerlink" href="#security_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>The upstream no longer learns which hostnames clients visit: this server resolves them over DNS-over-HTTPS sent through the upstream (<code>resolve=gateway</code>, the default) and hands it addresses only. A name resolving to a private address is blocked; <code>resolve=upstream</code> restores the old behaviour.</p>

@@ -2332,7 +2332,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>subscription_url</code></td>
 <td>no</td>
-<td>the device's subscription URLs from <code>client-config</code>, one a line; each fetch takes the first that answers</td>
+<td>the device's subscription URLs from <code>client-config</code>, one a line; each fetch takes the first that answers. <code>https</code>, or <code>http</code> to a loopback or private IP address only. A subscription with an outbound other than VLESS, Hysteria2 and its DNS one is refused, and the client keeps the links it has</td>
 </tr>
 <tr>
 <td><code>proxy_password</code></td>
