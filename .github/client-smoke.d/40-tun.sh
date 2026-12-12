@@ -6,7 +6,8 @@
 # gone, with Xray itself gone, and with the kill switch stopped too, nothing
 # gets out directly instead, DNS included; with inbound_ports, a service the
 # router forwards answers a peer off the machine's networks, Xray down too,
-# and nothing else gets out that way; killswitch=off takes its rules out and
+# and nothing else gets out that way; bypass sends a socket mark and a user
+# around dotdash, Xray down too, and nothing else; killswitch=off takes its rules out and
 # killswitch back on puts them back; and back on the base files, the
 # machine's own routes and DNS are as before, and nothing of inbound_ports is
 # left.
@@ -54,19 +55,20 @@ through() { # <tries>: poll, 2 s apart, for a plain request reaching tun-target.
 }
 routes() { # what decides where a plain request goes, for a failure's message
   { echo "--- ip rule"; ip rule; echo "--- ip route"; ip route; echo "--- ip -6 route"; ip -6 route
-    echo "--- table 9005"; ip route show table 9005 2>&1
+    echo "--- table 9005"; ip route show table 9005 2>&1 || true
+    echo "--- table 9006"; ip route show table 9006 2>&1 || true
     echo "--- nft"; sudo docker exec "$(service_container killswitch)" nft list ruleset 2>&1 || true
     echo "--- resolv.conf"; cat /etc/resolv.conf; echo "--- tun-target.test"; getent hosts tun-target.test || true; } >&2
 }
 answer() { # the address in nslookup's answer on stdin, or nothing
   sed -n 's/^Address: *\([0-9.]*\)$/\1/p' | tail -1
 }
-marked() { # <host> <port>: whether root's TCP connection there opens, marked as a mesh VPN marks its own (0x80000)
+marked() { # <host> <port> [mark]: whether root's TCP connection there opens, marked (0x80000, as a mesh VPN marks its own)
   sudo python3 -c 'import socket, sys
 s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, 36, 0x80000)
+s.setsockopt(socket.SOL_SOCKET, 36, int(sys.argv[3], 0))
 s.settimeout(8)
-s.connect((sys.argv[1], int(sys.argv[2])))' "$1" "$2" 2>/dev/null
+s.connect((sys.argv[1], int(sys.argv[2])))' "$1" "$2" "${3:-0x80000}" 2>/dev/null
 }
 leak() { # [user]: what the rig's nslookup of leak.test at the resolver gets, as user (root)
   { sudo -u "${1:-root}" timeout 20 nslookup leak.test "${resolver}" 2>&1 || true; } | answer
@@ -271,6 +273,39 @@ sleep 2
 through 15 || { routes; die "with the kill switch and Xray back, a plain request did not go through TUN and dotdash"; }
 marked tun-target.test 8080 || { routes; die "with Xray back, a mesh VPN's marked connection did not go through TUN"; }
 sudo ip rule del pref 5210
+
+# bypass: a socket marked 0x4000 and user nobody's processes go around
+# dotdash, out of the machine's own network, with Xray down too, while root's
+# other traffic stays inside; their DNS still lands in Xray's. A wrong entry,
+# uid 0, is refused.
+# The check's start_period ends the wait on it after a minute.
+rc=0
+printf 'uid:0\n' | sudo timeout 300 morzer config set --set-file bypass=- >/dev/null 2>&1 || rc=$?
+[ "${rc}" != 124 ] || die "bypass=uid:0 was neither taken nor refused within 5 minutes"
+[ "${rc}" != 0 ] || die "bypass took uid:0, every root process"
+# Replies with Xray down need rp_filter to read their mark (src_valid_mark),
+# put back after, as inbound_ports' stage below checks doctor without it.
+up=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+svm=$(cat "/proc/sys/net/ipv4/conf/${up}/src_valid_mark")
+sudo sysctl -qw "net.ipv4.conf.${up}.src_valid_mark=1"
+printf 'mark:0x4000/0xff00\nuid:65534\n' | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass was refused"
+out=$(sudo morzer doctor 2>&1) || die "doctor fails with bypass: ${out}"
+got=$(leak nobody)
+[[ "${got}" == 198.1[89].* ]] || { routes; die "with bypass, user nobody's DNS went around Xray's: ${got:-no answer}"; }
+client=$(service_container xray)
+sudo docker stop "${client}" >/dev/null
+marked 1.1.1.1 443 0x4000 || { routes; die "with bypass and Xray stopped, a socket marked 0x4000 did not get out around dotdash"; }
+code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 https://1.1.1.1/ || true)
+[ "${code}" != 000 ] || { routes; die "with bypass and Xray stopped, user nobody did not get out around dotdash"; }
+[ "$(plain https://1.1.1.1/)" = 000 ] || { routes; die "with bypass and Xray stopped, root's plain request got out directly"; }
+! marked 1.1.1.1 443 || { routes; die "with bypass and Xray stopped, a mesh VPN's marked connection got out directly"; }
+sudo docker start "${client}" >/dev/null
+through 15 || { routes; die "with bypass and Xray back, a plain request did not go through TUN and dotdash"; }
+sudo morzer config unset bypass >/dev/null || die "unsetting bypass failed"
+for pref in 90 91 92 93 97; do
+  ! ip rule show pref "${pref}" | grep -q . || { routes; die "with bypass unset, its rule ${pref} is still there"; }
+done
+sudo sysctl -qw "net.ipv4.conf.${up}.src_valid_mark=${svm}"
 
 # inbound_ports: a service on this machine that its router forwards, reached
 # from off the machine's networks. The router, a network namespace behind a

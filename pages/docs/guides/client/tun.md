@@ -103,6 +103,77 @@ Tailscale beside dotdash-client under `tun`, with the kill switch on:
 ZeroTier binds its sockets to the network interface itself, so its traffic
 already leaves around dotdash, kill switch or not.
 
+## Around dotdash
+
+On Linux, `bypass` names traffic that goes around dotdash, out of the
+machine's own network, with Xray up or down. A mesh VPN keeps its direct
+connections to peers, and keeps working while Xray is down.
+
+### Turning it on
+
+1. Find the uplink, the default route's interface (`eth0` below):
+
+    ```sh
+    ip route show default
+    ```
+
+2. Let `rp_filter` read the mark the kill switch puts on replies, now and
+   after a reboot:
+
+    ```sh
+    echo net.ipv4.conf.eth0.src_valid_mark=1 | sudo tee /etc/sysctl.d/90-dotdash-bypass.conf
+    sudo sysctl --system
+    ```
+
+3. Name what goes around, one entry per line:
+
+    ```sh
+    printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
+    ```
+
+4. Check it:
+
+    ```sh
+    sudo morzer doctor
+    ```
+
+`sudo morzer config edit` changes it with the rest of the settings, and
+`sudo morzer config unset bypass` sends nothing around dotdash again.
+
+**Why step 2.** With Xray down, `rp_filter`, which most distributions turn
+on, finds no way back to a reply's sender and drops the reply, so a bypassed
+connection never opens. The kill switch marks those replies with a way back
+through the uplink, and `src_valid_mark` lets `rp_filter` read that mark.
+Skip it and `config set bypass` is undone, with doctor naming the interface.
+A machine with `rp_filter` off (`0`) needs nothing; one already set up for
+`inbound_ports` has it.
+
+### Entries
+
+`#` starts a comment.
+
+| Entry | Goes around dotdash |
+|---|---|
+| `tailscale` | Tailscale's own traffic: its relays, its peers, its control server by address |
+| `mark:<value>[/<mask>]` | Sockets with that mark, such as `mark:0x1bd00` for a NetBird peer |
+| `uid:<n>[-<m>]` | Processes of that user, or range of users; not root's |
+| `net:<address>[/<bits>] [port <p>,<p>]` | Connections to that network, on those ports if named |
+
+What stays inside:
+
+- **Names.** A bypassed service's DNS still goes to dotdash, and a
+  connection to a name it looked up goes through dotdash. Only connections
+  by address go around.
+- **Everything else.** Root's other processes, and unmarked sockets, still
+  go through dotdash and stop while Xray is down.
+
+What it reveals: the mesh's control server, relays and peers see this
+machine's own address, and its network sees the mesh's traffic. A mark or a
+user is only as narrow as the service that owns it; `net:` lets any process
+reach that network directly.
+
+On a Mac, `bypass` is refused for now.
+
 ## A service the router forwards
 
 Under `tun`, a forwarded service such as SSH can't answer peers outside the

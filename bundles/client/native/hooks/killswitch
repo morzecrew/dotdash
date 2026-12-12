@@ -6,6 +6,9 @@ set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 ANCHOR=com.apple/dotdash-client
 
+# bypass is Linux's alone for now, refused here under any profile.
+! printf '%s\n' "${DOTDASH_CLIENT_PARAM_BYPASS:-}" | sed 's/#.*//' | grep -q '[^[:space:]]' \
+  || { echo "bypass works on Linux only for now: on a Mac, leave it empty (sudo morzer config unset bypass)" >&2; exit 1; }
 ifconfig utun99 >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
 [ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = on ] \
   || { echo "the kill switch is off (killswitch=off): with Xray gone, traffic leaves around dotdash"; exit 0; }

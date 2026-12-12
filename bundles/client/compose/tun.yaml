@@ -45,4 +45,5 @@ services:
     command: ["run"]
     environment:
       INBOUND_PORTS: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}
+      BYPASS: ${DOTDASH_CLIENT_PARAM_BYPASS:-}
       KILLSWITCH: ${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}

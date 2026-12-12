@@ -4,8 +4,8 @@
 # and its nft table, which sends DNS into TUN, so nothing goes around dotdash
 # while Xray restarts (killswitch/killswitch.sh). The table is read through
 # the service's own nft, which the host may lack. With inbound_ports, its
-# rules and table too, and an rp_filter that lets its connections in. On a
-# Mac, pf's rules instead.
+# rules and table too, and an rp_filter that lets its connections in; with
+# bypass, its rules. On a Mac, pf's rules instead.
 [ "$(uname -s)" != Darwin ] || exec "$(dirname "$0")/../native/hooks/killswitch"
 
 # inbound_ports is ports alone, checked first, so a wrong one fails
@@ -16,6 +16,8 @@ for p in $ports; do
   [ "$p" -ge 1 ] && [ "$p" -le 65535 ] \
     || { echo "inbound_ports takes ports from 1 to 65535, by spaces or commas, not: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS}" >&2; exit 1; }
 done
+# bypass too, by the kill switch's own reading of it, which names a wrong entry.
+around=$(sh "$(dirname "$0")/../killswitch/killswitch.sh" bypass) || exit 1
 ip link show Meta >/dev/null 2>&1 || { echo "not under the tun profile (no TUN interface)"; exit 0; }
 [ "${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}" = on ] \
   || { echo "the kill switch is off (killswitch=off): with Xray gone, traffic leaves around dotdash"; exit 0; }
@@ -26,25 +28,50 @@ for fam in $fams; do
     ip "$fam" rule show pref "$pref" | grep -q . \
       || { echo "TUN is up, but the kill switch's rules are not (no ip $fam rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
   done
+  printf '%s\n' "$around" | grep -q -- "^$fam " || continue
+  for pref in 91 92 97 $([ "$fam" = -6 ] || echo 93); do
+    ip "$fam" rule show pref "$pref" | grep -q . \
+      || { echo "TUN is up, but bypass's rules are not (no ip $fam rule $pref): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
+  done
 done
-docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table inet dotdash >/dev/null 2>&1 \
-  || { echo "TUN is up, but the kill switch's DNS table is not (nft table inet dotdash): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
+# The service's own nft, by its container's labels: compose exec would read
+# the whole project again.
+ks=$(docker ps -q -f "label=com.docker.compose.project=${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" \
+  -f label=com.docker.compose.service=killswitch | head -1)
+nftable() { # <family> <name>: nothing, or why the service's nft can't list that table
+  [ -n "$ks" ] || { echo "no running killswitch container"; return 1; }
+  { docker exec "$ks" nft list table "$1" "$2" >/dev/null; } 2>&1
+}
+err=$(nftable inet dotdash) \
+  || { echo "TUN is up, but the kill switch's DNS table is not (nft table inet dotdash): ${err:-no reason given}; is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
 # On each uplink, a strict rp_filter (1, the greater of all's and the
 # interface's) drops a SYN from off its networks, as the way back it finds is
 # TUN, unless src_valid_mark has it look with the connection's mark. While
 # Xray is down, a loose one drops it too, finding no way back at all, and a
 # reply finds no route without tcp_fwmark_accept (killswitch/killswitch.sh).
+c=/proc/sys/net/ipv4/conf
+# bypass: its replies' table, and on each uplink an rp_filter that reads
+# their mark: with Xray down, any rp_filter but 0 finds no way back without it.
+if [ -n "$around" ]; then
+  err=$(nftable inet dotdash_bypass) \
+    || { echo "TUN is up, but bypass's table is not (nft table inet dotdash_bypass): ${err:-no reason given}" >&2; exit 1; }
+  for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
+    rp=$(cat "$c/all/rp_filter" "$c/$dev/rp_filter" | sort -n | tail -1)
+    mark=$(cat "$c/all/src_valid_mark" "$c/$dev/src_valid_mark" | sort -n | tail -1)
+    [ "$rp" = 0 ] || [ "$mark" = 1 ] \
+      || { echo "rp_filter on $dev drops the replies to what bypass sends around dotdash while Xray is down: sudo sysctl -w net.ipv4.conf.$dev.src_valid_mark=1, kept in /etc/sysctl.d" >&2; exit 1; }
+  done
+fi
 # shellcheck disable=SC2086 # a list
 set -- $ports
-[ $# = 0 ] && { echo "the kill switch is on: with Xray gone, nothing leaves around dotdash"; exit 0; }
+[ $# = 0 ] && { echo "the kill switch is on: with Xray gone, nothing leaves around dotdash${around:+ but what bypass names}"; exit 0; }
 for pref in 8994 8995; do
   ip -4 rule show pref "$pref" | grep -q . \
     || { echo "TUN is up, but inbound_ports' rules are not (no ip rule $pref): is the killswitch service running? sudo docker ps -f name=killswitch" >&2; exit 1; }
 done
-docker compose -p "${DOTDASH_CLIENT_COMPOSE_PROJECT:-dotdash-client}" exec -T killswitch nft list table ip dotdash_inbound >/dev/null 2>&1 \
-  || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
+err=$(nftable ip dotdash_inbound) \
+  || { echo "TUN is up, but inbound_ports' table is not (nft table ip dotdash_inbound): ${err:-no reason given}; sudo docker logs \$(sudo docker ps -qf name=killswitch)" >&2; exit 1; }
 down=
-c=/proc/sys/net/ipv4/conf
 for dev in $(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u); do
   rp=$(cat "$c/all/rp_filter" "$c/$dev/rp_filter" | sort -n | tail -1)
   mark=$(cat "$c/all/src_valid_mark" "$c/$dev/src_valid_mark" | sort -n | tail -1)
