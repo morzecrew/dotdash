@@ -26,6 +26,12 @@ out=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 15 https://
 sudo morzer logs --tail 300 2>&1 | grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" \
   || die "the plain request did not go from the TUN to a dotdash link: $(sudo morzer logs --tail 40 2>&1)"
 [ "$(rules)" -gt 0 ] || die "the kill switch's rules are not in ${ANCHOR}"
+# The links task reads Xray's metrics on loopback, as a launchd program.
+for _ in $(seq 40); do
+  out=$(sudo morzer task run links --output 2>&1) && grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" && break
+  sleep 3
+done
+grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" || die "on a Mac, the links task does not show dotdash-1-reality up: ${out}"
 echo "ok: under the tun profile, utun99 is up, lookups are Xray's and a plain request goes through dotdash, behind the kill switch"
 
 sudo morzer config set killswitch=off >/dev/null
