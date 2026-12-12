@@ -83,6 +83,8 @@ macOS's own `/etc/pf.conf` evaluates. Out of the Mac they let through:
 
 - the TUN and the loopback;
 - Xray's own connections, by its group `_dotdash`;
+- what [`bypass`](#a-mesh-vpn) names, by group, and with `tailscale` the
+  tailnet;
 - DNS to `100.100.100.100`, a [mesh VPN](#a-mesh-vpn)'s resolver;
 - DHCP and the LAN: the private ranges, link-local and multicast.
 
@@ -99,17 +101,78 @@ sudo morzer config set killswitch=on
 
 ## A mesh VPN
 
-A mesh VPN that answers DNS at `100.100.100.100`, for names under `ts.net`,
-can run beside dotdash-client under `tun`, with the kill switch off:
+Tailscale works beside dotdash-client under `tun`, with the kill switch on,
+when its open-source daemon, `tailscaled`, runs in a group of its own that
+`bypass` lets out. The Tailscale app can't be told apart that way: with it,
+turn the kill switch off (below).
+
+### Tailscale with the kill switch on
+
+1. Quit the Tailscale app and remove it: the open-source `tailscaled`
+   replaces it, and the two can't run side by side.
+2. Install `tailscaled`, and a group for it:
+
+    ```sh
+    brew install tailscale
+    sudo dseditgroup -o create _tailscale
+    ```
+
+3. Install it as a launchd daemon, in that group:
+
+    ```sh
+    sudo "$(brew --prefix)/bin/tailscaled" install-system-daemon
+    plist=/Library/LaunchDaemons/com.tailscale.tailscaled.plist
+    sudo launchctl bootout system "$plist"
+    sudo /usr/libexec/PlistBuddy -c 'Add :GroupName string _tailscale' "$plist"
+    sudo launchctl bootstrap system "$plist"
+    ```
+
+4. Let it out:
+
+    ```sh
+    printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
+    ```
+
+5. Log in, and check:
+
+    ```sh
+    sudo tailscale up
+    sudo morzer doctor
+    ```
+
+Then:
+
+- **Tailscale's own traffic leaves directly**, to its control server, relays
+  and peers, with Xray up or down. Its own names, under `tailscale.com` and
+  `tailscale.io`, get real addresses so it can reach them.
+- **The tailnet is reachable** from any app: `100.64.0.0/10` and
+  `fd7a:115c:a1e0::/48` pass the kill switch, and names under `ts.net` go to
+  Tailscale's resolver.
+- **Everything else goes through dotdash**, and stops while Xray is down.
+
+After `brew upgrade tailscale`, run step 3 again: `install-system-daemon`
+writes the plist without the group, and `doctor` says so.
+
+What it reveals: Tailscale's control server, relays and peers see the Mac's
+own address, and its network sees Tailscale's traffic.
+
+Another daemon that binds its sockets to the network interface itself goes
+out the same way: run it in a group of its own and name the group,
+`group:<name>`. A group every user is in, such as `staff`, is refused.
+
+### The app, with the kill switch off
+
+A mesh VPN app that answers DNS at `100.100.100.100`, for names under
+`ts.net`, runs beside dotdash-client under `tun` with the kill switch off:
 
 ```sh
 sudo morzer config set killswitch=off
 ```
 
-- **With the kill switch on, the VPN can't connect.** Its own connections, to
+- **With the kill switch on, the app can't connect.** Its own connections, to
   its coordination server, its relays and its peers, go out the network
   interface around the TUN, so the kill switch drops them.
-- **With it off, the VPN works**, and its traffic leaves the Mac directly, not
+- **With it off, the app works**, and its traffic leaves the Mac directly, not
   through dotdash. Everything else still goes through the TUN.
 - **dotdash's resolver comes first**, even beside the VPN's own resolver for
   every name, so apps' lookups go through dotdash.

@@ -180,6 +180,7 @@ entries() { # <text>: its entries' rule lines, or fail naming the first wrong on
 				done ;;
 			*) bad ;;
 			esac ;;
+		group:*) bad "a Mac's; on Linux, uid: or mark:" ;;
 		*) bad ;;
 		esac
 	done

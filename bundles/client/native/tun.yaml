@@ -8,6 +8,7 @@ services:
   killswitch:
     environment:
       KILLSWITCH: ${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}
+      BYPASS: ${DOTDASH_CLIENT_PARAM_BYPASS:-}
 
   xray:
     environment:

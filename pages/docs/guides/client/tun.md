@@ -163,7 +163,8 @@ What stays inside:
 
 - **Names.** A bypassed service's DNS still goes to dotdash, and a
   connection to a name it looked up goes through dotdash. Only connections
-  by address go around.
+  by address go around, and with `tailscale`, connections to Tailscale's own
+  names under `tailscale.com` and `tailscale.io`, which get real addresses.
 - **Everything else.** Root's other processes, and unmarked sockets, still
   go through dotdash and stop while Xray is down.
 
@@ -172,7 +173,8 @@ machine's own address, and its network sees the mesh's traffic. A mark or a
 user is only as narrow as the service that owns it; `net:` lets any process
 reach that network directly.
 
-On a Mac, `bypass` is refused for now.
+On a Mac, `bypass` takes `tailscale`, for the open-source `tailscaled` in
+group `_tailscale`, and `group:<name>`: see [a mesh VPN](mac.md#a-mesh-vpn).
 
 ## A service the router forwards
 
