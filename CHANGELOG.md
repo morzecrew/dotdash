@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The manager's join has a server or relay report every 3 minutes, and a canary, acme-dns or cover app every 5, not every minute. Machines already joined keep their schedule until you change it with `config set fleet.schedule`.
+
 ### Fixed
 
 - **Security:** on Linux under `tun`, a mesh VPN's own traffic, such as Tailscale's to its relays, no longer leaves directly while Xray is down. It goes through dotdash, as it already did while Xray was up, and stops with Xray.
 
 - On Linux under `tun`, DNS to a mesh VPN's resolver, `100.100.100.100`, is no longer sent into TUN, so its names, such as those under `ts.net`, resolve.
+
+- A client fetches its subscription through its own Xray as soon as Xray listens, instead of first through the system resolver, so a Mac under `tun` no longer starts without links for up to a minute.
 
 - The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.
 
