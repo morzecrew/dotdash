@@ -83,6 +83,26 @@ sudo systemctl disable dotdash-killswitch.service
 sudo rm /etc/systemd/system/dotdash-killswitch.service /etc/dotdash-killswitch.nft
 ```
 
+### A mesh VPN
+
+Tailscale beside dotdash-client under `tun`, with the kill switch on:
+
+- **Its own traffic goes through dotdash.** Its connections to its control
+  server, relays and peers enter TUN, so its peers beyond the LAN are reached
+  through Tailscale's relays, by way of dotdash, and peers on the LAN
+  directly.
+- **It stops while Xray is down**, as everything else does. Tailscale marks
+  its own sockets so they skip routing it sets up for itself; the kill
+  switch's rules 98 and 99 catch that mark before Tailscale's own rules can
+  send it out the uplink.
+- **Its names resolve.** DNS to its resolver, `100.100.100.100`, is left as
+  it is, so names under `ts.net` work. Where Tailscale holds all of the
+  machine's DNS, its own mode without systemd-resolved, every name gets a
+  real answer from it rather than one of dotdash's fake addresses.
+
+ZeroTier binds its sockets to the network interface itself, so its traffic
+already leaves around dotdash, kill switch or not.
+
 ## A service the router forwards
 
 Under `tun`, a forwarded service such as SSH can't answer peers outside the
@@ -188,7 +208,7 @@ instead.
   kill switch's rules remain. Remove them (`nft` is in the nftables package):
 
     ```sh
-    for p in 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
+    for p in 98 99 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
     sudo nft delete table inet dotdash
     # and with inbound_ports set
     for p in 8994 8995; do sudo ip rule del pref $p; done

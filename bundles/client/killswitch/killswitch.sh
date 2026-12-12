@@ -22,6 +22,22 @@
 # 65531 (compose/tun.yaml). A resolver on this machine (systemd-resolved's
 # stub, dns_listen) answers as it is, and what it asks in turn is redirected.
 #
+# A mesh VPN's own resolver, 100.100.100.100 (and fd7a:115c:a1e0::53), is
+# left as it is, so its names (ts.net) resolve: the VPN routes it to its own
+# interface. Where the VPN holds all of the machine's DNS, every name is then
+# answered by it, really, not with fake addresses.
+#
+# And a mesh VPN's own traffic, which Tailscale marks 0x80000 (mask 0xff0000)
+# and sends to main from its rule 5210, before 9000 to 9002, so that with TUN
+# gone its default route would carry it:
+#
+#   98    a packet with that mark looks up main without its default routes,
+#         so it takes TUN's half routes, and the networks this machine is on;
+#   99    and what that leaves is unreachable, as 9002.
+#
+# So the VPN goes through dotdash, its peers relayed, and stops while Xray is
+# down; going around dotdash is a bypass of its own.
+#
 # And, with inbound_ports, replies to TCP connections from off the machine's
 # networks, such as SSH its router forwards, which 9001 would send into TUN:
 # nft's table ip dotdash_inbound marks a connection (ct mark bit 0x10000000)
@@ -56,7 +72,8 @@
 # killswitch-off task, takes them out until the service runs again, which
 # puts them back within 5 s unless `morzer stop` stopped it first. By hand,
 # as root: ip rule del pref 9001;
-# ip rule del pref 9002 (and the same with ip -6); nft delete table inet
+# ip rule del pref 9002; ip rule del pref 98; ip rule del pref 99 (and the
+# same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
 # rule del pref 8994; ip rule del pref 8995; ip route flush table 9005.
 set -eu
@@ -70,12 +87,16 @@ dns='table inet dotdash {
 		type nat hook output priority dstnat; policy accept;
 		meta skgid 65531 return
 		fib daddr type local return
+		ip daddr 100.100.100.100 return
+		ip6 daddr fd7a:115c:a1e0::53 return
 		meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
 		meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
 	}
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
 		fib daddr type local return
+		ip daddr 100.100.100.100 return
+		ip6 daddr fd7a:115c:a1e0::53 return
 		meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
 		meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
 	}
@@ -129,7 +150,7 @@ del() { # <pref...>: every rule at each pref, both families
 off() {
 	noinbound
 	# 8996 to 8999: DNS rules a build before nft's table added.
-	del 8996 8997 8998 8999 9000 9001 9002
+	del 98 99 8996 8997 8998 8999 9000 9001 9002
 	for fam in $fams; do
 		for table in 9002 9003 9004; do
 			ip "$fam" route flush table "$table" 2>/dev/null || true
@@ -162,6 +183,8 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 		rule 9001 lookup main suppress_prefixlength 0
 		ip "$fam" route replace unreachable default table 9002
 		rule 9002 lookup 9002
+		rule 98 fwmark 0x80000/0xff0000 lookup main suppress_prefixlength 0
+		rule 99 fwmark 0x80000/0xff0000 lookup 9002
 	done
 	# A table nft refuses leaves the rules in place, and the health check says so.
 	nft list table inet dotdash >/dev/null 2>&1 || printf '%s\n' "${dns}" | nft -f - || true
@@ -223,6 +246,9 @@ run)
 		# the network's resolvers while it is down, as a Mac's is.
 		off
 		echo "killswitch: off (killswitch=off); with Xray gone, traffic and DNS leave around dotdash"
+		# An older build's table, left by its service, replaced in one go.
+		! ip link show Meta >/dev/null 2>&1 ||
+			printf 'table inet dotdash {}\ndelete table inet dotdash\n%s\n' "${dns}" | nft -f - || true
 		while :; do
 			if ip link show Meta >/dev/null 2>&1; then
 				nft list table inet dotdash >/dev/null 2>&1 || printf '%s\n' "${dns}" | nft -f - || true
@@ -234,6 +260,8 @@ run)
 		done
 	fi
 	echo "killswitch: on; nothing leaves around TUN but Xray's own connections"
+	# An older build's table, left by its service, replaced in one go.
+	printf 'table inet dotdash {}\ndelete table inet dotdash\n%s\n' "${dns}" | nft -f - || true
 	del 8996 8997 8998 8999 # as in off
 	if [ -n "$ports" ]; then
 		echo "killswitch: replies to TCP connections in on ports $ports leave by the uplink"

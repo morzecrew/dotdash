@@ -61,6 +61,13 @@ routes() { # what decides where a plain request goes, for a failure's message
 answer() { # the address in nslookup's answer on stdin, or nothing
   sed -n 's/^Address: *\([0-9.]*\)$/\1/p' | tail -1
 }
+marked() { # <host> <port>: whether root's TCP connection there opens, marked as a mesh VPN marks its own (0x80000)
+  sudo python3 -c 'import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, 36, 0x80000)
+s.settimeout(8)
+s.connect((sys.argv[1], int(sys.argv[2])))' "$1" "$2" 2>/dev/null
+}
 leak() { # [user]: what the rig's nslookup of leak.test at the resolver gets, as user (root)
   { sudo -u "${1:-root}" timeout 20 nslookup leak.test "${resolver}" 2>&1 || true; } | answer
 }
@@ -253,10 +260,17 @@ code=$(plain https://example.com/)
 [ "${code}" != 200 ] || { routes; die "with the kill switch and Xray stopped, a plain request got out directly"; }
 got=$(leak)
 [ -z "${got}" ] || { routes; die "with the kill switch and Xray stopped, DNS to a resolver on the LAN got an answer: ${got}"; }
+# A mesh VPN's own traffic, marked 0x80000, which Tailscale's rule 5210 sends
+# to main before the kill switch's rules: with Xray gone, it doesn't get out
+# either (rules 98 and 99), and with Xray back it goes through TUN.
+sudo ip rule add pref 5210 fwmark 0x80000/0xff0000 lookup main
+! marked 1.1.1.1 443 || { routes; die "with the kill switch and Xray stopped, a mesh VPN's marked connection got out directly"; }
 sudo docker start "${ks}" "${client}" >/dev/null
 sleep 2
 [ "$(ip rule show pref 9001 | grep -c .)" = 1 ] || { routes; die "the kill switch's start added its rules twice"; }
 through 15 || { routes; die "with the kill switch and Xray back, a plain request did not go through TUN and dotdash"; }
+marked tun-target.test 8080 || { routes; die "with Xray back, a mesh VPN's marked connection did not go through TUN"; }
+sudo ip rule del pref 5210
 
 # inbound_ports: a service on this machine that its router forwards, reached
 # from off the machine's networks. The router, a network namespace behind a
