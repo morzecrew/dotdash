@@ -1,0 +1,18 @@
+# telltale: the graded decision rows of spec 0008. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 8
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    Performance experiments run in dotdash-lab; a result reaches dotdash only as a change stating the decided value, with no lab captures, scores or spec numbers (AGENTS.md).
+- id: 2
+  grade: ASSUMED
+  text: |-
+    Servers and relays keep BBR (tcp_congestion default bbr), the server's DNS keeps serveStale true with serveExpiredTTL 86400, and warm upstream connections stay the opt-in warm profile; none is re-measured without a changed hypothesis.
+  paths:
+  - "bundles/server/compose/**"
+  - "bundles/relay/compose/**"
+  - bundles/server/templates/xray.json.tmpl

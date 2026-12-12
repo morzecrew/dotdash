@@ -1,0 +1,20 @@
+# telltale: the graded decision rows of spec 0006. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 6
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    A changed subscription is applied by restarting Xray, and an unchanged fetch (byte-equal outbounds) causes no restart, as platform-images' subscription.go does.
+- id: 2
+  grade: ASSUMED
+  text: |-
+    A relay restarts Xray only when a revoked device is still connected; adds, removes and routing changes go through the API with no restart (platform-images gateway_agent.go).
+- id: 3
+  grade: ASSUMED
+  text: |-
+    The client exposes no writable Xray API (no HandlerService or RoutingService on any listener): under tun a local process could add a rule to the direct outbound and send traffic around dotdash. Its only Xray listener besides the proxy (7890), probe (7891) and sub (7892) ports is the read-only metrics port 7893.
+  paths:
+  - "bundles/client/templates/**"

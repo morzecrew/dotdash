@@ -1,0 +1,61 @@
+# telltale: the graded decision rows of spec 0002. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 2
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature), each cell marked post-quantum, hybrid or classical, and inferred until the rig checks it.
+  paths:
+  - "pages/docs/reference/**"
+- id: 2
+  grade: ASSUMED
+  text: |-
+    A server smoke stage asserts the negotiated group X25519MLKEM768 for the XHTTP site on 443, the REALITY target reached through the REALITY inbound, and Hysteria2's QUIC; a mismatch fails the stage naming the leg and the group found.
+  paths:
+  - ".github/smoke.d/**"
+- id: 3
+  grade: OPEN
+  text: |-
+    Whether the manager's authority also signs desired state with ML-DSA-65, which morzer checks when sync.authority pins an ML-DSA key.
+  paths:
+  - images/manager/src/dotdash_manager/core/keys.py
+  - images/manager/src/dotdash_manager/adapters/morzer.py
+  options:
+  - |-
+    A: the manager generates an ML-DSA-65 key beside its minisign key and signs both; join pins it on new machines, a check tells existing ones the command
+  - "B: stay minisign only until morzer requires ML-DSA"
+  lean: A
+- id: 4
+  grade: OPEN
+  text: Whether dotdash releases carry an ML-DSA-65 signature beside minisign.
+  options:
+  - |-
+    A: bundle-ci signs with both; morzer verifies ML-DSA when the installation pins it
+  - "B: minisign only"
+  lean: A
+- id: 5
+  grade: OPEN
+  text: |-
+    Whether the manager's recovery kit and facts identity accept hybrid age recipients (age1pq), which adapters/age.py refuses today.
+  paths:
+  - images/manager/src/dotdash_manager/adapters/age.py
+  options:
+  - |-
+    A: accept and generate hybrid; older morzer installations that cannot decrypt hybrid would need checking first
+  - "B: stay X25519"
+  lean: A
+- id: 6
+  grade: OPEN
+  text: |-
+    Whether REALITY inbounds add ML-DSA-65 authentication (mldsa65Seed on the server, mldsa65Verify in links).
+  paths:
+  - bundles/server/templates/xray.json.tmpl
+  options:
+  - |-
+    A: add it, after checking that clients without mldsa65Verify still connect
+  - |-
+    B: leave REALITY's authentication classical; the inner VLESS Encryption is hybrid already
+  lean: B

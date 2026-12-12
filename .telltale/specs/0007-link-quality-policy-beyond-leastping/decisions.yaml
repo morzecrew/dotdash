@@ -1,0 +1,16 @@
+# telltale: the graded decision rows of spec 0007. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 7
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    The native client selects links with a leastPing balancer over a burstObservatory with "interval": "1m" and "sampling": 1; sampling stays 1 because a link counts as alive while any kept sample got through, which would slow failover to about interval x sampling.
+  paths:
+  - "bundles/client/templates/**"
+- id: 2
+  grade: ASSUMED
+  text: |-
+    A user who wants a fixed path pins it with the strict link parameter and reads the candidates from the links task; no tolerance or hysteresis policy is built, as Xray's leastPing takes the strict minimum delay.

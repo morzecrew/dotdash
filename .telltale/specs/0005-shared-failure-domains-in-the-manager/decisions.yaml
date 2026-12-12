@@ -1,0 +1,44 @@
+# telltale: the graded decision rows of spec 0005. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 5
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    The manager never resolves servers' domains or relays' sites to find their networks, and never sends a server's or relay's own entry address to CleanIP, ipapi.is or any other third-party service; only exit addresses are looked up, as today.
+  paths:
+  - "images/manager/src/dotdash_manager/app/**"
+- id: 2
+  grade: ASSUMED
+  text: |-
+    Check one-exit (area machines): shown with at least two servers having exit facts; warning when all report the same exit IPv4, with said: Every server leaves through one exit, <ipv4>: when it fails or is blocked, every link fails with it. Otherwise ok.
+  paths:
+  - images/manager/src/dotdash_manager/app/checks.py
+- id: 3
+  grade: ASSUMED
+  text: |-
+    Check one-exit-network (area machines): shown when at least two distinct exit IPv4s have an ASN from CleanIP or ipapi.is; warning when all share one ASN, naming its AS name; absent (not ok) without lookup results.
+  paths:
+  - images/manager/src/dotdash_manager/app/checks.py
+- id: 4
+  grade: ASSUMED
+  text: |-
+    checks() takes the in-memory CleanIP and ipapi.is results as a new argument, passed at both call sites (GET /checks in api/network.py and observe.watch()).
+  paths:
+  - images/manager/src/dotdash_manager/app/checks.py
+  - images/manager/src/dotdash_manager/api/network.py
+  - images/manager/src/dotdash_manager/app/observe.py
+- id: 5
+  grade: ASSUMED
+  text: |-
+    Check one-provider (area machines) compares provider labels trimmed and case-folded, ignoring empty ones: a warning when at least two servers are labelled and all match, and one per relay group when at least two of its relays are labelled and all match; unlabelled machines are named in said as not compared.
+  paths:
+  - images/manager/src/dotdash_manager/app/checks.py
+- id: 6
+  grade: ASSUMED
+  text: |-
+    The new checks export only key, area, state, dismissed, pseudonymized machines and fix in diagnostics, as existing checks do.
+  paths:
+  - images/manager/src/dotdash_manager/app/diagnostics.py

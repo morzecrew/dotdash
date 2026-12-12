@@ -1,0 +1,21 @@
+# telltale: the graded decision rows of spec 0009. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 9
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    dotdash builds no storage replication or second writer for desired state; failover of the bucket holding morzer's signed desired state and facts is morzer's design, which the manager would adopt as configuration.
+- id: 2
+  grade: ASSUMED
+  text: |-
+    A storage outage pauses publishing and fresh facts in the manager; machines keep forwarding on the state they last applied.
+  history:
+  - at: "2026-12-12T16:00:17Z"
+    field: text
+    was: |-
+      A storage outage pauses publishing and fresh facts in the manager; machines keep forwarding on the state they last applied, and the manager shows its facts as stale rather than as machines down.
+    why: |-
+      The clause on how the manager shows stale facts was not verified against core/health.py when written.

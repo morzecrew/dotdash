@@ -1,0 +1,85 @@
+# telltale: the graded decision rows of spec 0003. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 3
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    The benchmark never fails on a performance number: the job fails only on functional errors (no scenarios, warm-up never answering); deltas against main stay informational.
+  paths:
+  - ".github/workflows/benchmark.yml"
+- id: 2
+  grade: ASSUMED
+  text: |-
+    Each fetch is recorded with outcome ok, http_error (code other than 200), timeout (code 000 at curl's --max-time), failed (code 000 before it) or short (200 with the wrong size); aggregates gain failed, timed_out, http_error and short counts beside of and ok.
+  paths:
+  - ".github/bench/**"
+- id: 3
+  grade: ASSUMED
+  text: |-
+    A percentile is emitted only with enough ok samples, otherwise null: p50 from 5, p95 from 20, p99 from 100. The summary prints n=<ok> in place of a null.
+  paths:
+  - ".github/bench/**"
+- id: 4
+  grade: ASSUMED
+  text: |-
+    Raw per-fetch records go to raw.jsonl beside benchmark.json in the benchmark artifact, and benchmark.json carries "schema": 2.
+  paths:
+  - ".github/bench/**"
+  - ".github/workflows/benchmark.yml"
+- id: 5
+  grade: ASSUMED
+  text: |-
+    benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), cpu (the runner's model), beside xray, release and kernel.
+  paths:
+  - ".github/bench/bench.sh"
+- id: 6
+  grade: ASSUMED
+  text: |-
+    A reconnect that hits the 60 s cap records null in reconnect_after_restart_s and names the transport in reconnect_timed_out, instead of about 60.
+  paths:
+  - ".github/bench/bench.sh"
+- id: 7
+  grade: ASSUMED
+  text: |-
+    Upload workload: the rig target gains POST /upload answering the byte count read; 3 uploads of 1 MiB per scenario and transport, aggregated as uploads with the fields of transfers.
+  paths:
+  - ".github/bench/**"
+  - ".github/smoke.d/pre-apply/10-rig.sh"
+- id: 8
+  grade: ASSUMED
+  text: |-
+    Under-load workload: during one 8 MiB download of /blob8, 10 sequential GETs of / on the same transport, aggregated as under_load (TTFB and total).
+  paths:
+  - ".github/bench/**"
+  - ".github/smoke.d/pre-apply/10-rig.sh"
+- id: 9
+  grade: ASSUMED
+  text: |-
+    Each scenario's netem delay and loss apply to both directions, the downlink on the host-side peer of each client's veth found through its eth0 iflink; benchmark.json records "netem_directions": "both", and the summary shows no deltas against a baseline from before this change.
+  paths:
+  - ".github/bench/bench.sh"
+  - ".github/bench/summary.sh"
+- id: 10
+  grade: OPEN
+  text: Whether Hysteria2 joins the benchmark matrix, and in which runs.
+  paths:
+  - ".github/bench/bench.sh"
+  options:
+  - |-
+    A: dispatch and scheduled runs only; needs a hy2 client config in the rig, PR runs stay short
+  - "B: every run, PRs included; adds a transport's minutes to each PR run"
+  lean: A
+- id: 11
+  grade: OPEN
+  text: How the scheduled run measures its own noise.
+  paths:
+  - ".github/workflows/benchmark.yml"
+  options:
+  - |-
+    A: 3 passes per scheduled run, reporting the median of per-pass p50 and the spread; triples the scheduled run's time
+  - |-
+    B: one pass, with variance read across weekly artifacts; no extra time, a slower read
+  lean: A
