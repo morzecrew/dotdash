@@ -2607,7 +2607,8 @@ A machine with <code>rp_filter</code> off (<code>0</code>) needs nothing; one al
 <ul>
 <li><strong>Names.</strong> A bypassed service's DNS still goes to dotdash, and a
   connection to a name it looked up goes through dotdash. Only connections
-  by address go around.</li>
+  by address go around, and with <code>tailscale</code>, connections to Tailscale's own
+  names under <code>tailscale.com</code> and <code>tailscale.io</code>, which get real addresses.</li>
 <li><strong>Everything else.</strong> Root's other processes, and unmarked sockets, still
   go through dotdash and stop while Xray is down.</li>
 </ul>
@@ -2615,7 +2616,8 @@ A machine with <code>rp_filter</code> off (<code>0</code>) needs nothing; one al
 machine's own address, and its network sees the mesh's traffic. A mark or a
 user is only as narrow as the service that owns it; <code>net:</code> lets any process
 reach that network directly.</p>
-<p>On a Mac, <code>bypass</code> is refused for now.</p>
+<p>On a Mac, <code>bypass</code> takes <code>tailscale</code>, for the open-source <code>tailscaled</code> in
+group <code>_tailscale</code>, and <code>group:&lt;name&gt;</code>: see <a href="../mac/#a-mesh-vpn">a mesh VPN</a>.</p>
 <h2 id="a-service-the-router-forwards">A service the router forwards<a class="headerlink" href="#a-service-the-router-forwards" title="Permanent link">&para;</a></h2>
 <p>Under <code>tun</code>, a forwarded service such as SSH can't answer peers outside the
 LAN. List its local TCP ports in <code>inbound_ports</code> to answer them around TUN:</p>

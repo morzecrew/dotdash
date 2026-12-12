@@ -1393,6 +1393,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A mesh VPN">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tailscale-with-the-kill-switch-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tailscale with the kill switch on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-app-with-the-kill-switch-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The app, with the kill switch off
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2216,6 +2244,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A mesh VPN">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tailscale-with-the-kill-switch-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tailscale with the kill switch on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-app-with-the-kill-switch-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The app, with the kill switch off
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2422,6 +2478,8 @@ macOS's own <code>/etc/pf.conf</code> evaluates. Out of the Mac they let through
 <ul>
 <li>the TUN and the loopback;</li>
 <li>Xray's own connections, by its group <code>_dotdash</code>;</li>
+<li>what <a href="#a-mesh-vpn"><code>bypass</code></a> names, by group, and with <code>tailscale</code> the
+  tailnet;</li>
 <li>DNS to <code>100.100.100.100</code>, a <a href="#a-mesh-vpn">mesh VPN</a>'s resolver;</li>
 <li>DHCP and the LAN: the private ranges, link-local and multicast.</li>
 </ul>
@@ -2433,15 +2491,68 @@ dotdash. <code>doctor</code> checks the rules are in place.</p>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>on
 </code></pre></div>
 <h2 id="a-mesh-vpn">A mesh VPN<a class="headerlink" href="#a-mesh-vpn" title="Permanent link">&para;</a></h2>
-<p>A mesh VPN that answers DNS at <code>100.100.100.100</code>, for names under <code>ts.net</code>,
-can run beside dotdash-client under <code>tun</code>, with the kill switch off:</p>
+<p>Tailscale works beside dotdash-client under <code>tun</code>, with the kill switch on,
+when its open-source daemon, <code>tailscaled</code>, runs in a group of its own that
+<code>bypass</code> lets out. The Tailscale app can't be told apart that way: with it,
+turn the kill switch off (below).</p>
+<h3 id="tailscale-with-the-kill-switch-on">Tailscale with the kill switch on<a class="headerlink" href="#tailscale-with-the-kill-switch-on" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Quit the Tailscale app and remove it: the open-source <code>tailscaled</code>
+   replaces it, and the two can't run side by side.</li>
+<li>
+<p>Install <code>tailscaled</code>, and a group for it:</p>
+<div class="highlight"><pre><span></span><code>brew<span class="w"> </span>install<span class="w"> </span>tailscale
+sudo<span class="w"> </span>dseditgroup<span class="w"> </span>-o<span class="w"> </span>create<span class="w"> </span>_tailscale
+</code></pre></div>
+</li>
+<li>
+<p>Install it as a launchd daemon, in that group:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="k">)</span><span class="s2">/bin/tailscaled"</span><span class="w"> </span>install-system-daemon
+<span class="nv">plist</span><span class="o">=</span>/Library/LaunchDaemons/com.tailscale.tailscaled.plist
+sudo<span class="w"> </span>launchctl<span class="w"> </span>bootout<span class="w"> </span>system<span class="w"> </span><span class="s2">"</span><span class="nv">$plist</span><span class="s2">"</span>
+sudo<span class="w"> </span>/usr/libexec/PlistBuddy<span class="w"> </span>-c<span class="w"> </span><span class="s1">'Add :GroupName string _tailscale'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$plist</span><span class="s2">"</span>
+sudo<span class="w"> </span>launchctl<span class="w"> </span>bootstrap<span class="w"> </span>system<span class="w"> </span><span class="s2">"</span><span class="nv">$plist</span><span class="s2">"</span>
+</code></pre></div>
+</li>
+<li>
+<p>Let it out:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'tailscale\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">bypass</span><span class="o">=</span>-
+</code></pre></div>
+</li>
+<li>
+<p>Log in, and check:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>tailscale<span class="w"> </span>up
+sudo<span class="w"> </span>morzer<span class="w"> </span>doctor
+</code></pre></div>
+</li>
+</ol>
+<p>Then:</p>
+<ul>
+<li><strong>Tailscale's own traffic leaves directly</strong>, to its control server, relays
+  and peers, with Xray up or down. Its own names, under <code>tailscale.com</code> and
+  <code>tailscale.io</code>, get real addresses so it can reach them.</li>
+<li><strong>The tailnet is reachable</strong> from any app: <code>100.64.0.0/10</code> and
+  <code>fd7a:115c:a1e0::/48</code> pass the kill switch, and names under <code>ts.net</code> go to
+  Tailscale's resolver.</li>
+<li><strong>Everything else goes through dotdash</strong>, and stops while Xray is down.</li>
+</ul>
+<p>After <code>brew upgrade tailscale</code>, run step 3 again: <code>install-system-daemon</code>
+writes the plist without the group, and <code>doctor</code> says so.</p>
+<p>What it reveals: Tailscale's control server, relays and peers see the Mac's
+own address, and its network sees Tailscale's traffic.</p>
+<p>Another daemon that binds its sockets to the network interface itself goes
+out the same way: run it in a group of its own and name the group,
+<code>group:&lt;name&gt;</code>. A group every user is in, such as <code>staff</code>, is refused.</p>
+<h3 id="the-app-with-the-kill-switch-off">The app, with the kill switch off<a class="headerlink" href="#the-app-with-the-kill-switch-off" title="Permanent link">&para;</a></h3>
+<p>A mesh VPN app that answers DNS at <code>100.100.100.100</code>, for names under
+<code>ts.net</code>, runs beside dotdash-client under <code>tun</code> with the kill switch off:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>off
 </code></pre></div>
 <ul>
-<li><strong>With the kill switch on, the VPN can't connect.</strong> Its own connections, to
+<li><strong>With the kill switch on, the app can't connect.</strong> Its own connections, to
   its coordination server, its relays and its peers, go out the network
   interface around the TUN, so the kill switch drops them.</li>
-<li><strong>With it off, the VPN works</strong>, and its traffic leaves the Mac directly, not
+<li><strong>With it off, the app works</strong>, and its traffic leaves the Mac directly, not
   through dotdash. Everything else still goes through the TUN.</li>
 <li><strong>dotdash's resolver comes first</strong>, even beside the VPN's own resolver for
   every name, so apps' lookups go through dotdash.</li>

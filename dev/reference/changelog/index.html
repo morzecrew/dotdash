@@ -6051,7 +6051,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased"><a href="https://github.com/morzecrew/dotdash/compare/v0.35.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>bypass</code> sends traffic around dotdash under <code>tun</code> on Linux</strong>, Xray down too: <code>tailscale</code>, a mark, a user or a network (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash">around dotdash</a>). Names still resolve through dotdash. The uplink needs <code>src_valid_mark=1</code> where <code>rp_filter</code> is on.</li>
+<li>
+<p><strong><code>bypass</code> sends traffic around dotdash under <code>tun</code> on Linux</strong>, Xray down too: <code>tailscale</code>, a mark, a user or a network (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/tun/#around-dotdash">around dotdash</a>). Names still resolve through dotdash. The uplink needs <code>src_valid_mark=1</code> where <code>rp_filter</code> is on.</p>
+</li>
+<li>
+<p><strong><code>bypass</code> on a Mac</strong>: <code>tailscale</code> lets the open-source <code>tailscaled</code>, run in group <code>_tailscale</code>, out around dotdash with the kill switch on, and <code>group:&lt;name&gt;</code> another daemon (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/mac/#a-mesh-vpn">a mesh VPN</a>).</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
