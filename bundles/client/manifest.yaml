@@ -192,6 +192,11 @@ parameters:
     default: use
     description: "Links through a CDN. use: like any other link. skip: never picked nor probed. A relay's CDN links are told apart from 0.13.0 dotdash servers on. Only a subscription with nothing else still sends traffic to one: what the balancer can't place goes to the first link, and servers list CDN links last"
     services: [xray]
+  link:
+    type: string
+    default: ""
+    description: "One link that all traffic through dotdash takes, by its name as `morzer logs` shows it after `->`, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
+    services: [xray]
 
 images:
   # The tun profile's kill switch, and its cleanup under the base files

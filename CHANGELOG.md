@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The client's `link` pins one link**: `sudo morzer config set link=<name>` sends everything through dotdash by that link, named as `morzer logs` shows it. The pin is strict, with no fallback while the link is down. Unset, each new connection takes the fastest link, as before.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added

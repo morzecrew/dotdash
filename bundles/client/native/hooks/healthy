@@ -18,8 +18,9 @@ for try in 1 2 3; do
   case $code in 2??) break ;; esac
   [ "$try" = 3 ] || sleep 2
 done
+pin=${DOTDASH_CLIENT_PARAM_LINK:-}
 case $code in 2??) ;; *)
-  echo "this Mac cannot reach the internet through dotdash: probe_url answered ${code:-nothing}" >&2
+  echo "this Mac cannot reach the internet through dotdash: probe_url answered ${code:-nothing}${pin:+; link=$pin sends it all through that one link: is that link up, and named as \`sudo morzer logs\` shows it after ->?}" >&2
   exit 1 ;;
 esac
 

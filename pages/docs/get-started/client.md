@@ -65,5 +65,23 @@ The port listens on `127.0.0.1` only.
   start without a fetch.
 - Relays in the subscription are outbounds like the others.
 
+## Which link
+
+Each link is probed through `probe_url` about once a minute, and each new
+connection takes the link that answered fastest last time. Open connections
+stay on their link until they close, so a change of link breaks nothing that
+runs.
+
+To send everything through one link, name it as `sudo morzer logs` shows it
+after `->`:
+
+```sh
+sudo morzer config set link=dotdash-relay-1-hy2
+```
+
+The pin is strict: while that link is down, or once the subscription drops
+it, nothing gets through dotdash. `sudo morzer config unset link` hands back
+to the fastest.
+
 Next: [share the port with the LAN](../guides/client/network.md), or send the
 [whole machine](../guides/client/tun.md) through dotdash.
