@@ -107,16 +107,50 @@ already leaves around dotdash, kill switch or not.
 
 On Linux, `bypass` names traffic that goes around dotdash, out of the
 machine's own network, with Xray up or down. A mesh VPN keeps its direct
-connections to peers, and keeps working while Xray is down:
+connections to peers, and keeps working while Xray is down.
 
-```sh
-sudo sysctl -w net.ipv4.conf.eth0.src_valid_mark=1   # the uplink; see below
-printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
-sudo morzer config edit                    # or edit it with the rest
-sudo morzer config unset bypass            # nothing around dotdash again
-```
+### Turning it on
 
-One entry per line; `#` starts a comment:
+1. Find the uplink, the default route's interface (`eth0` below):
+
+    ```sh
+    ip route show default
+    ```
+
+2. Let `rp_filter` read the mark the kill switch puts on replies, now and
+   after a reboot:
+
+    ```sh
+    echo net.ipv4.conf.eth0.src_valid_mark=1 | sudo tee /etc/sysctl.d/90-dotdash-bypass.conf
+    sudo sysctl --system
+    ```
+
+3. Name what goes around, one entry per line:
+
+    ```sh
+    printf 'tailscale\n' | sudo morzer config set --set-file bypass=-
+    ```
+
+4. Check it:
+
+    ```sh
+    sudo morzer doctor
+    ```
+
+`sudo morzer config edit` changes it with the rest of the settings, and
+`sudo morzer config unset bypass` sends nothing around dotdash again.
+
+**Why step 2.** With Xray down, `rp_filter`, which most distributions turn
+on, finds no way back to a reply's sender and drops the reply, so a bypassed
+connection never opens. The kill switch marks those replies with a way back
+through the uplink, and `src_valid_mark` lets `rp_filter` read that mark.
+Skip it and `config set bypass` is undone, with doctor naming the interface.
+A machine with `rp_filter` off (`0`) needs nothing; one already set up for
+`inbound_ports` has it.
+
+### Entries
+
+`#` starts a comment.
 
 | Entry | Goes around dotdash |
 |---|---|
@@ -132,13 +166,6 @@ What stays inside:
   by address go around.
 - **Everything else.** Root's other processes, and unmarked sockets, still
   go through dotdash and stop while Xray is down.
-
-**The uplink needs `src_valid_mark=1`** where `rp_filter` is on, as most
-distributions set it. With Xray down, `rp_filter` otherwise finds no way back
-to a reply's sender and drops it; the kill switch marks those replies, and
-`src_valid_mark` lets `rp_filter` read the mark. Keep it in
-`/etc/sysctl.d/`. Until it is set, `config set bypass` is undone and doctor
-names the interface.
 
 What it reveals: the mesh's control server, relays and peers see this
 machine's own address, and its network sees the mesh's traffic. A mark or a
