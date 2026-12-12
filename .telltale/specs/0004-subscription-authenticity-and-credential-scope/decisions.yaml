@@ -19,7 +19,7 @@ decisions:
 - id: 2
   grade: ASSUMED
   text: |-
-    The refusal reads: subscription: <file>[: line <n>]: outbound <n> ("<tag>") is "<protocol>", which a dotdash subscription never serves; Xray keeps what it has. <file> is the file of URLs, never the URL; the tag and protocol are quoted; an untagged outbound drops the parenthesis; at start the line ends with the start falling back to its cache.
+    The refusal reads: subscription: <file>[: line <n>]: outbound <n> ("<tag>") is "<protocol>", which a dotdash subscription never serves. <file> is the file of URLs, never the URL; the tag and protocol are quoted; an untagged outbound drops the parenthesis. On a refresh with one URL the line ends "; Xray keeps what it has"; with several, each URL has its own line and a last one reads "none of its <n> URLs served a config; Xray keeps what it has". At start a fallback to the cache is told on a line of its own.
   history:
   - at: "2026-12-12T21:14:00Z"
     field: text
@@ -28,6 +28,12 @@ decisions:
     why: |-
       The fetcher never prints a URL, whose path is the credential, and a tampered body's tag and protocol can hold a newline; the owner accepted the message as built on 2026-12-13.
     from: p1#4
+  - at: "2026-12-12T21:42:58Z"
+    field: text
+    was: |-
+      The refusal reads: subscription: <file>[: line <n>]: outbound <n> ("<tag>") is "<protocol>", which a dotdash subscription never serves; Xray keeps what it has. <file> is the file of URLs, never the URL; the tag and protocol are quoted; an untagged outbound drops the parenthesis; at start the line ends with the start falling back to its cache.
+    why: |-
+      Corrected to what is built, which the owner accepted on 2026-12-13: the '; Xray keeps what it has' ending is on the line of a single-URL refresh, and at start the cache fallback is a line of its own. Found by P1's attempt 3 review (p1#20).
 - id: 3
   grade: ASSUMED
   text: |-

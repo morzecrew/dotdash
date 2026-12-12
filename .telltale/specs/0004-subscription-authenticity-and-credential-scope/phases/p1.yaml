@@ -213,3 +213,26 @@ entries:
   - |-
     count a truncated read through the proxy as a refusal: closes nothing, since closing the connection before any byte forces the same fallback
   lean: only a body read whole and refused skips the direct fetch
+- n: 18
+  decision: 13
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T21:42:53Z"
+  attempt: 3
+  claim: |-
+    Row 13 names outbounds and signatures as what a body is refused for; the build also counts a body that is not an Xray config (not JSON, no outbounds array, an outbound with no protocol) and one over the 4 MiB limit, which is refused before it is read whole
+  evidence: |-
+    `git -C ../platform-images show 75b5866 -- images/xray/entrypoint/subscription.go`: fetch returns refusal{} for len(b) > subMax and for any outbounds() error
+  action: departed
+  options:
+  - |-
+    only allowlist refusals skip the direct fetch: an HTML page or an oversized body through the tunnel would be fetched again directly, and come back the same
+  lean: every body refused for what it holds, its size included
+- n: 19
+  at: "2026-12-12T21:42:53Z"
+  note: |-
+    Left for P2, which changes the fetcher and its README again: platform-images images/xray/README.md still says a subscription is fetched directly 'when that fails' in the XRAY_SUBSCRIPTION_PROXY row and the 'At start, before Xray listens' bullet, and supervise's doc comment in subscription.go says the same. A refused body is not fetched directly since #249. dotdash's get-started/client.md is fixed here. Test gaps, also for P2: no test has get() go on to the next URL after a refusal through the proxy, or a non-200 through the proxy fall back; no test covers a cached copy the allowlist refuses (row 14).
+- n: 20
+  at: "2026-12-12T21:42:53Z"
+  review: |-
+    13 findings: 3 fixed (CHANGELOG and get-started no longer promise more than row 13 gives; row 2 corrected to what is built), 2 logged (p1#18 what counts as a refusal; p1#19 platform-images docs and tests left for P2), 8 already logged or held (p1#11, p1#15, p1#17; §5.1 prose stays as written)
