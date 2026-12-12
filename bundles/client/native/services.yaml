@@ -58,6 +58,7 @@ services:
       # fetched geodata: kept, so a start while the URL can't be reached
       # starts on them.
       XRAY_SUBSCRIPTION_CACHE: ${DOTDASH_CLIENT_DATA_DIR}
+      XRAY_SUBSCRIPTION_PIN: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_PIN:-}
       XRAY_GEOIP: ${DOTDASH_CLIENT_PARAM_GEOIP:-}
       XRAY_GEOSITE: ${DOTDASH_CLIENT_PARAM_GEOSITE:-}
       XRAY_GEODATA_DIR: ${DOTDASH_CLIENT_DATA_DIR}

@@ -1,0 +1,164 @@
+# telltale: the log of phase 2 of spec 0004: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 4
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-12T22:07:17Z"
+  plan: |-
+    Rows 3-8. platform-images (owner merges): xray-entrypoint gains 'subscription-sign <seed file> <token> <issued>' (body on stdin, envelope on stdout, row 4) and 'subscription-pin <seed file>' (the base64 public key); subscription.go reads XRAY_SUBSCRIPTION_PIN (base64 Ed25519 keys, rows 5 and 7), takes the token from the URL's last path segment, verifies the envelope over dotdash-subscription-v1\n<token>\n<issued>\n plus body's raw bytes, keeps the last accepted issued as <file name>.issued beside the cache (in memory without one), refuses an unsigned body when pinned (row 5) and unwraps without checking when not (row 6); a signature refusal is a refusal (row 13), not fetched again directly; unit tests for good, bad signature, other token, older issued, unsigned with and without a pin. Here: server secret subscription_signing_key (hex Ed25519 seed) mounted into subscription and client-config (row 3); subscription.sh wraps <token>.json with the image's subscription-sign; client-config prints the pin; client parameter subscription_pin, a list, passed as XRAY_SUBSCRIPTION_PIN (row 8 lean A); server smoke verifies <token>.json under the key; client smoke: a pin with an unsigned body keeps its links; docs: several-servers key list, server-secrets, client reference and guide, relay-groups; CHANGELOG. Not settled by the spec: (1) unlisted: the manager, which the spec never names, pushes the group's shared keys and every managed client's secrets; without it a managed group has no shared signing key and its clients no pin; in P2 or a later phase; (2) unlisted: whether subscription_signing_key is required with a generator (each server would make its own, breaking a group) or optional, unset meaning unsigned; lean optional; (3) unlisted: the server signs through a new xray-entrypoint subcommand, the caddy image having no Ed25519 tool; lean that; (4) unlisted: a body whose issued is far ahead of the client's clock raises the mark and holds later bodies off; lean no check, as a server with a wrong clock is the operator's to fix and fails closed.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-12T22:09:49Z"
+  attempt: 1
+  claim: |-
+    The spec never names the manager, which hands a managed group its shared keys and each managed client its secrets; the owner chose on 2026-12-13 to build signing as opt-in in P2 and the manager's part in a later phase
+  evidence: images/manager/src/dotdash_manager/core/keys.py:19-29
+  action: decided
+  proposal: |-
+    ASSUMED: In P2 signing is opt-in: an operator sets subscription_signing_key on every server of a group and subscription_pin on each client by hand. A later phase has the manager make each group's key, push it with the group's shared keys, and pin every client it manages whose release takes subscription_pin.
+  options:
+  - |-
+    manager in P2: one bigger phase, and clients on older releases need gating in the same change
+  - "opt-in only, no manager support planned: managed fleets stay unsigned"
+  lean: opt-in in P2, the manager in a later phase
+- n: 3
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T22:09:49Z"
+  attempt: 1
+  claim: |-
+    Row 3 does not say whether subscription_signing_key is required: required with a generator, each server would make its own key and a group's clients could verify only one server's bodies; optional, unset means the server serves unsigned bodies, as today
+  evidence: bundles/server/secrets.schema.yaml:126-132
+  action: departed
+  proposal: |-
+    ASSUMED: subscription_signing_key is optional and has no generator: unset, <token>.json is the bare Xray config as before; set, every server of the group holds the same 64-hex Ed25519 seed and signs.
+  options:
+  - |-
+    required with a generator: breaks every group of more than one server until the key is copied
+  lean: optional, no generator
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-12T22:09:49Z"
+  attempt: 1
+  claim: |-
+    The subscription service runs in the caddy image, which has no Ed25519 tool; it already mounts the xray image's binaries at /opt/xray
+  evidence: bundles/server/compose/compose.yaml:258-276
+  action: decided
+  proposal: |-
+    ASSUMED: The server signs with the xray image's 'xray-entrypoint subscription-sign <seed file> <token> <issued>', which reads the body on stdin and writes the envelope, and prints the pin with 'xray-entrypoint subscription-pin <seed file>'; signing and verifying are one Go implementation.
+  options:
+  - |-
+    openssl in the caddy image: a new tool in another image, and a second implementation to keep byte-for-byte with the client's
+  lean: an xray-entrypoint subcommand
+- n: 5
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T22:09:49Z"
+  attempt: 1
+  claim: |-
+    Row 5 compares issued only with the last accepted body's: a body from a server whose clock runs far ahead raises the mark, and the group's later bodies are refused until their clocks pass it
+  evidence: |-
+    .telltale/specs/0004-subscription-authenticity-and-credential-scope/design.md:131-136
+  action: departed
+  options:
+  - |-
+    refuse an issued more than an hour ahead of the client's clock: a client with a slow clock would refuse every body
+  lean: |-
+    no check: a server with a wrong clock fails closed, the running config kept, and is the operator's to fix
+- n: 6
+  decision: 8
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-12T22:09:49Z"
+  attempt: 1
+  claim: |-
+    Taking lean A: a client parameter subscription_pin, a list of base64 Ed25519 public keys, one a line or space-separated, which client-config prints beside the URLs
+  evidence: |-
+    .telltale/specs/0004-subscription-authenticity-and-credential-scope/decisions.yaml
+  action: decided
+  options:
+  - |-
+    B: a #pin= fragment on each URL line: one value to copy, but an app given the same URL carries an odd fragment
+  - "C: trust on first use: nothing to copy, unprotected on the first fetch"
+  lean: A
+- n: 7
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T22:22:55Z"
+  attempt: 1
+  claim: |-
+    Row 3 and §5.2 name an Ed25519 key alone; the owner chose on 2026-12-13 a hybrid Ed25519 plus ML-DSA-65 signature, both of which must verify, so a config stays unforgeable while either scheme holds, a quantum computer included.
+  evidence: |-
+    `go doc crypto/mldsa | head -3` package mldsa // import "crypto/mldsa" Package mldsa implements the post-quantum ML-DSA signature scheme specified in FIPS 204.
+  action: departed
+  proposal: |-
+    ASSUMED: subscription_signing_key holds 32 random bytes as 64 hex characters; HKDF-SHA256 makes an Ed25519 key (info 'dotdash-subscription-v1 ed25519') and an ML-DSA-65 key (info 'dotdash-subscription-v1 ml-dsa-65') from it. The envelope carries key (Ed25519 public key then ML-DSA-65's, base64) and sig (Ed25519 signature then ML-DSA-65's, base64); a pinned client takes a config only when both verify. The pin is base64 SHA-256 of key, 44 characters.
+  options:
+  - |-
+    Ed25519 alone: a 44-character pin of the key itself, smaller envelopes; a later move to post-quantum is a new envelope version and a pin rotation on every client
+  - |-
+    ML-DSA-65 alone: post-quantum, rests on one young scheme and a new implementation
+  lean: "hybrid Ed25519 + ML-DSA-65, the owner's choice"
+- n: 8
+  decision: 4
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T22:24:51Z"
+  attempt: 1
+  claim: |-
+    The envelope gains a key field, the two public keys, which the hybrid signature needs and the pin hashes; otherwise it is as row 4 reads.
+  evidence: |-
+    `go -C ../pi-signing/images/xray/entrypoint test -run 'Signed|Issued|SubscriptionSign|Cached' -v .` --- PASS: TestSelfSignedMatchesTheVector (0.00s) --- PASS: TestSelfSignedIsDeterministic (0.00s) --- PASS: TestSelfSignedResolves (0.00s) --- PASS: TestSelfSignedRefusals (0.00s) --- PASS: TestSignedSubscriptions (0.00s) --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestIssuedIsKeptBesideTheCache (0.00s) --- PASS: TestSubscriptionSignRefusals (0.00s) --- PASS: TestACachedCopyIsHeldToTheAllowlist (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.015s
+  action: departed
+  proposal: |-
+    ASSUMED: <token>.json is the envelope {"dotdash_subscription": 1, "issued": <unix seconds>, "body": <Xray config>, "key": "<base64>", "sig": "<base64>"}, signed over dotdash-subscription-v1\n<token>\n<issued>\n followed by the JSON of body exactly as written; key and sig are Ed25519's then ML-DSA-65's.
+  options:
+  - "keys only in the pin: a 2.6 KB pin per client"
+  lean: key in the envelope, a 44-character pin
+- n: 9
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-12T22:24:51Z"
+  attempt: 1
+  claim: |-
+    A pin is the SHA-256 of an envelope's two public keys, not a public key, so it stays 44 characters with ML-DSA-65's 1952-byte key; it is still a list, and rotation works as row 7 reads.
+  evidence: |-
+    `go -C ../pi-signing/images/xray/entrypoint test -run 'Signed|Issued|SubscriptionSign|Cached' -v .` --- PASS: TestSelfSignedMatchesTheVector (0.00s) --- PASS: TestSelfSignedIsDeterministic (0.00s) --- PASS: TestSelfSignedResolves (0.00s) --- PASS: TestSelfSignedRefusals (0.00s) --- PASS: TestSignedSubscriptions (0.00s) --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestIssuedIsKeptBesideTheCache (0.00s) --- PASS: TestSubscriptionSignRefusals (0.00s) --- PASS: TestACachedCopyIsHeldToTheAllowlist (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.015s
+  action: departed
+  proposal: |-
+    ASSUMED: The pin is a list of base64 SHA-256 hashes of the signing key's public keys, so a signing key rotates by adding the new pin to clients, switching servers, then removing the old pin.
+  options:
+  - "public keys as pins: 2.6 KB each with ML-DSA-65"
+  lean: hashes
+- n: 10
+  decision: 5
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-12T22:24:51Z"
+  attempt: 1
+  claim: |-
+    Built as row 5 reads; the tests that fail if it broke ran green, including a mutation that skips ML-DSA verification failing them.
+  evidence: |-
+    `go -C ../pi-signing/images/xray/entrypoint test -run 'Signed|Issued|SubscriptionSign|Cached' -v .` --- PASS: TestSelfSignedMatchesTheVector (0.00s) --- PASS: TestSelfSignedIsDeterministic (0.00s) --- PASS: TestSelfSignedResolves (0.00s) --- PASS: TestSelfSignedRefusals (0.00s) --- PASS: TestSignedSubscriptions (0.00s) --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestIssuedIsKeptBesideTheCache (0.00s) --- PASS: TestSubscriptionSignRefusals (0.00s) --- PASS: TestACachedCopyIsHeldToTheAllowlist (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.015s
+  action: decided
+- n: 11
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-12T22:24:51Z"
+  attempt: 1
+  claim: |-
+    Built as row 6 reads; the tests that fail if it broke ran green, including a mutation that skips ML-DSA verification failing them.
+  evidence: |-
+    `go -C ../pi-signing/images/xray/entrypoint test -run 'Signed|Issued|SubscriptionSign|Cached' -v .` --- PASS: TestSelfSignedMatchesTheVector (0.00s) --- PASS: TestSelfSignedIsDeterministic (0.00s) --- PASS: TestSelfSignedResolves (0.00s) --- PASS: TestSelfSignedRefusals (0.00s) --- PASS: TestSignedSubscriptions (0.00s) --- PASS: TestSignedSubscriptionsGoForward (0.00s) --- PASS: TestIssuedIsKeptBesideTheCache (0.00s) --- PASS: TestSubscriptionSignRefusals (0.00s) --- PASS: TestACachedCopyIsHeldToTheAllowlist (0.00s) ok  	github.com/morzecrew/platform-images/images/xray/entrypoint	0.015s
+  action: decided

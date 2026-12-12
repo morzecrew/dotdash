@@ -25,7 +25,7 @@ set -eu
 . /task/relays.sh
 out=/sub
 # What a run stopped short left behind.
-rm -f "$out/.ready" "$out/.full" "$out/.tokens" "$out/.keep" "$out/.routing.new" "$out"/*.new
+rm -f "$out/.ready" "$out/.full" "$out/.tokens" "$out/.keep" "$out/.signed" "$out/.routing.new" "$out"/*.new
 if [ "${SUBSCRIPTION:-false}" = true ]; then
   key=$(cat /run/secrets/subscription_key)
   while read -r id _ || [ -n "${id:-}" ]; do
@@ -40,6 +40,9 @@ if [ "${SUBSCRIPTION:-false}" = true ]; then
   { cut -c1-32 "$out/.tokens"; echo "$decoy" | cut -c1-32; } >"$out/.keep"
   # shellcheck disable=SC2010 # the names are ours: 32 hex characters and a suffix
   ls "$out" | grep -vFf "$out/.keep" | while read -r f; do rm -f "$out/$f"; done
+  # With subscription_signing_key, each config goes out in an envelope signed
+  # for its token, all issued now (the xray image's subscription-sign).
+  issued=$(date +%s)
   n=0
   while read -r token id; do
     sh /task/client-config.sh --full "$id" >"$out/.full"
@@ -51,6 +54,11 @@ if [ "${SUBSCRIPTION:-false}" = true ]; then
     # The config: the lines from its opening brace to its closing one, each
     # alone on its line, as client-config prints it.
     sed -n '/^{$/,/^}$/p' "$out/.full" >"$out/$token.json.new"
+    if [ -s /run/secrets/subscription_signing_key ]; then
+      /opt/xray/xray-entrypoint subscription-sign /run/secrets/subscription_signing_key "$token" "$issued" \
+        <"$out/$token.json.new" >"$out/.signed"
+      mv "$out/.signed" "$out/$token.json.new"
+    fi
     mv "$out/$token.new" "$out/$token"
     mv "$out/$token.apple.new" "$out/$token.apple"
     mv "$out/$token.json.new" "$out/$token.json"
@@ -58,7 +66,7 @@ if [ "${SUBSCRIPTION:-false}" = true ]; then
   done <"$out/.tokens"
   echo "$decoy" | cut -c33-64 >"$out/decoy.new"
   mv "$out/decoy.new" "$out/$(echo "$decoy" | cut -c1-32)"
-  rm -f "$out/.full" "$out/.tokens" "$out/.keep"
+  rm -f "$out/.full" "$out/.tokens" "$out/.keep" "$out/.signed"
   # happ_routing: Happ's routing profile, base64-encoded for its routing
   # header, which Caddy sends with every subscription while this file is
   # there (a dotfile, never served itself). Its lines are joined: JSON keeps

@@ -35,6 +35,12 @@ while :; do
 done
 [ "${SUBSCRIPTION:-false}" = true ] || full=true
 want=${1:-}
+# The pin of the group's subscription_signing_key, for a dotdash client's
+# subscription_pin; none while the configs go out unsigned.
+pin=
+if [ "${SUBSCRIPTION:-false}" = true ] && [ -s /run/secrets/subscription_signing_key ]; then
+  pin=$(/opt/xray/xray-entrypoint subscription-pin /run/secrets/subscription_signing_key)
+fi
 # name_ok <name>: a host name or an IPv4 address, nothing a link or JSON
 # would read past. port_ok <port>: a port, as JSON takes a number.
 name_ok() { case $1 in '' | .* | *. | *..* | *[!A-Za-z0-9.-]*) return 1 ;; esac; }
@@ -875,6 +881,7 @@ client() { # <id> <label>
       [ -z "$own" ] || echo "$own"
       sub_through "$token"
       echo
+      [ -z "$pin" ] || printf 'subscription_pin=%s\n\n' "$pin"
       return 0
     fi
     [ -z "$own$sub_relays" ] || cat <<EOF
@@ -885,6 +892,7 @@ EOF
     sub_through "$token"
     [ "$(printf '%s\n' "$own$sub_relays" | grep -c .)" -lt 2 ] ||
       echo "Each serves the same subscription. An app takes one, a client machine every one; inside the restricted network, one through a relay."
+    [ -z "$pin" ] || echo "A dotdash client takes only what these servers signed with: subscription_pin=$pin"
     echo
   fi
   if [ -n "$only_relay" ]; then

@@ -43,6 +43,7 @@ services:
       # The subscription's outbounds as Xray last accepted them, so a restart
       # while the URL can't be reached starts on them.
       XRAY_SUBSCRIPTION_CACHE: /var/lib/xray
+      XRAY_SUBSCRIPTION_PIN: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_PIN:-}
       # geoip and geosite: "<url> <sha256>" or empty for Xray's own, kept in
       # the home volume once fetched, through the probe port as the
       # subscription is.

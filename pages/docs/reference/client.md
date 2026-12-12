@@ -20,6 +20,7 @@ with `sudo morzer config edit <name>`.
 | `geoip` | empty | a `geoip.dat` in place of Xray's own, as `<url> <sha256>` ([other geodata](../guides/client/rules.md#other-geodata)) |
 | `geosite` | empty | a `geosite.dat` in place of Xray's own, as `<url> <sha256>` |
 | `cdn` | `use` | `skip`: CDN links are never picked or probed, unless the subscription has nothing else |
+| `subscription_pin` | empty | pin of the servers' signing key, from `client-config`, or several separated by spaces while the key changes; set, only a subscription they signed for this device, and no older one, is taken ([Signed subscriptions](../guides/devices.md#signed-subscriptions)) |
 | `link` | empty | one link all traffic through dotdash takes, by name as the `links` task shows it, such as `dotdash-relay-1-hy2`; strict, with no fallback ([which link](../get-started/client.md#which-link)) |
 | `ipv6` | `allow` | `block`: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4 |
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)) |

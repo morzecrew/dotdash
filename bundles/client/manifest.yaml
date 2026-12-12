@@ -197,6 +197,11 @@ parameters:
     default: ""
     description: "One link that all traffic through dotdash takes, by its name as the links task shows it, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
     services: [xray]
+  subscription_pin:
+    type: string
+    default: ""
+    description: "The pin of the servers' signing key, as client-config prints it (subscription_pin=...), or several separated by spaces while a key rotates. Set, the client takes only a subscription those servers signed for this device, never an older one, so a relay or CDN can't change it. Empty: any subscription is taken"
+    services: [xray]
 
 images:
   # The tun profile's kill switch, and its cleanup under the base files

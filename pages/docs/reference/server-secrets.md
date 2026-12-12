@@ -16,6 +16,7 @@ resend them or let subscriptions pick them up.
 | `xhttp_path` | yes | Secret path to Xray's XHTTP inbound. | Changes every link. |
 | `cdn_xhttp_path` | yes | Secret path the [CDNs](../guides/cdn.md) in front fetch XHTTP by, this server's own. | Changes the CDN links. |
 | `subscription_key` | yes | Key of the subscription URLs. | Moves every URL. |
+| `subscription_signing_key` | no | Key each device's Xray config is signed with, Ed25519 and ML-DSA-65 together, 64 hex characters ([Signed subscriptions](../guides/devices.md#signed-subscriptions)). Unset, configs go out unsigned. | Clients that pin the old key refuse the new configs until they pin both. |
 | `kcp_seed` | yes | Key of [mKCP](../guides/transports/mkcp.md)'s packets. | Changes the mKCP links. |
 | `hysteria2_key` | yes | Key of each device's [Hysteria2](../guides/transports/hysteria2.md) password. | Changes the Hysteria2 links. |
 | `hysteria2_seed` | yes | Seed of Hysteria2's [own certificate](../guides/transports/hysteria2.md#its-own-certificate). | Changes the Hysteria2 links under `hysteria2_cert=own`. |
