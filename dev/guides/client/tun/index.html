@@ -1434,6 +1434,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#around-dotdash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Around dotdash
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Around dotdash">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Entries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-service-the-router-forwards" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2215,6 +2254,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#around-dotdash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Around dotdash
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Around dotdash">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Entries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-service-the-router-forwards" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2459,6 +2537,85 @@ sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/system/dotdas
 </ul>
 <p>ZeroTier binds its sockets to the network interface itself, so its traffic
 already leaves around dotdash, kill switch or not.</p>
+<h2 id="around-dotdash">Around dotdash<a class="headerlink" href="#around-dotdash" title="Permanent link">&para;</a></h2>
+<p>On Linux, <code>bypass</code> names traffic that goes around dotdash, out of the
+machine's own network, with Xray up or down. A mesh VPN keeps its direct
+connections to peers, and keeps working while Xray is down.</p>
+<h3 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h3>
+<ol>
+<li>
+<p>Find the uplink, the default route's interface (<code>eth0</code> below):</p>
+<div class="highlight"><pre><span></span><code>ip<span class="w"> </span>route<span class="w"> </span>show<span class="w"> </span>default
+</code></pre></div>
+</li>
+<li>
+<p>Let <code>rp_filter</code> read the mark the kill switch puts on replies, now and
+   after a reboot:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span>net.ipv4.conf.eth0.src_valid_mark<span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/sysctl.d/90-dotdash-bypass.conf
+sudo<span class="w"> </span>sysctl<span class="w"> </span>--system
+</code></pre></div>
+</li>
+<li>
+<p>Name what goes around, one entry per line:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'tailscale\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--set-file<span class="w"> </span><span class="nv">bypass</span><span class="o">=</span>-
+</code></pre></div>
+</li>
+<li>
+<p>Check it:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>doctor
+</code></pre></div>
+</li>
+</ol>
+<p><code>sudo morzer config edit</code> changes it with the rest of the settings, and
+<code>sudo morzer config unset bypass</code> sends nothing around dotdash again.</p>
+<p><strong>Why step 2.</strong> With Xray down, <code>rp_filter</code>, which most distributions turn
+on, finds no way back to a reply's sender and drops the reply, so a bypassed
+connection never opens. The kill switch marks those replies with a way back
+through the uplink, and <code>src_valid_mark</code> lets <code>rp_filter</code> read that mark.
+Skip it and <code>config set bypass</code> is undone, with doctor naming the interface.
+A machine with <code>rp_filter</code> off (<code>0</code>) needs nothing; one already set up for
+<code>inbound_ports</code> has it.</p>
+<h3 id="entries">Entries<a class="headerlink" href="#entries" title="Permanent link">&para;</a></h3>
+<p><code>#</code> starts a comment.</p>
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>Goes around dotdash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tailscale</code></td>
+<td>Tailscale's own traffic: its relays, its peers, its control server by address</td>
+</tr>
+<tr>
+<td><code>mark:&lt;value&gt;[/&lt;mask&gt;]</code></td>
+<td>Sockets with that mark, such as <code>mark:0x1bd00</code> for a NetBird peer</td>
+</tr>
+<tr>
+<td><code>uid:&lt;n&gt;[-&lt;m&gt;]</code></td>
+<td>Processes of that user, or range of users; not root's</td>
+</tr>
+<tr>
+<td><code>net:&lt;address&gt;[/&lt;bits&gt;] [port &lt;p&gt;,&lt;p&gt;]</code></td>
+<td>Connections to that network, on those ports if named</td>
+</tr>
+</tbody>
+</table>
+<p>What stays inside:</p>
+<ul>
+<li><strong>Names.</strong> A bypassed service's DNS still goes to dotdash, and a
+  connection to a name it looked up goes through dotdash. Only connections
+  by address go around.</li>
+<li><strong>Everything else.</strong> Root's other processes, and unmarked sockets, still
+  go through dotdash and stop while Xray is down.</li>
+</ul>
+<p>What it reveals: the mesh's control server, relays and peers see this
+machine's own address, and its network sees the mesh's traffic. A mark or a
+user is only as narrow as the service that owns it; <code>net:</code> lets any process
+reach that network directly.</p>
+<p>On a Mac, <code>bypass</code> is refused for now.</p>
 <h2 id="a-service-the-router-forwards">A service the router forwards<a class="headerlink" href="#a-service-the-router-forwards" title="Permanent link">&para;</a></h2>
 <p>Under <code>tun</code>, a forwarded service such as SSH can't answer peers outside the
 LAN. List its local TCP ports in <code>inbound_ports</code> to answer them around TUN:</p>

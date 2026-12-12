@@ -2305,6 +2305,11 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td>empty</td>
 <td>under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose forwarded connections are answered around TUN; IPv4 (<a href="../../guides/client/tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
 </tr>
+<tr>
+<td><code>bypass</code></td>
+<td>none</td>
+<td>under <code>tun</code> on Linux, traffic that goes around dotdash, with Xray up or down: <code>tailscale</code>, <code>mark:</code>, <code>uid:</code> or <code>net:</code> entries, one per line (<a href="../../guides/client/tun/#around-dotdash">around dotdash</a>)</td>
+</tr>
 </tbody>
 </table>
 <p>Profiles (<code>installation.profile</code>): <a href="../../guides/client/tun/"><code>tun</code></a>, Linux only, and
