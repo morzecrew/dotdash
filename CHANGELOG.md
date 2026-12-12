@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The manager's join has a server or relay report every 3 minutes, and a canary, acme-dns or cover app every 5, not every minute. Machines already joined keep their schedule until you change it with `config set fleet.schedule`.
+
 ### Fixed
 
 - The Mac guide says a mesh VPN such as one answering at `100.100.100.100` can't connect while the kill switch is on, not only that its far peers are unreachable: run it with `killswitch=off`.

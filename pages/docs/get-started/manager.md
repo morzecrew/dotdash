@@ -12,7 +12,7 @@ machine follows it through morzer's
 [desired state](https://morzecrew.github.io/morzer/latest/operating/managing-from-elsewhere/).
 It pulls a signed, encrypted document from a bucket every 2 minutes (5 for a
 canary). It publishes its [facts](../operate/server.md#managed-from-elsewhere)
-there each minute.
+there every 3 minutes (5 for a canary, acme-dns or a cover app).
 
 ```text
 the browser ──▶ dotdash-manager ──▶ one document per machine ──▶ the bucket ──▶ each machine

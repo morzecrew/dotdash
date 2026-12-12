@@ -93,7 +93,7 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
     assert "config set update.check=true update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable " \
            "update.schedule=*-*-* 04:00:00 UTC" in calls and "config set update.auto_apply=true" in calls
-    assert "config set fleet.schedule=*-*-* *:*:00 sync.interval=2m" in calls, "it reports each minute"
+    assert "config set fleet.schedule=*-*-* *:0/3:00 sync.interval=2m" in calls, "a relay reports every 3 minutes"
     assert {"config set retention.attestations=500", "config set retention.attestations_remote=500"} <= set(calls)
 
 
