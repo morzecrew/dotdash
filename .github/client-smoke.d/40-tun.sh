@@ -277,7 +277,11 @@ sudo ip rule del pref 5210
 # dotdash, out of the machine's own network, with Xray down too, while root's
 # other traffic stays inside; their DNS still lands in Xray's. A wrong entry,
 # uid 0, is refused.
-! printf 'uid:0\n' | sudo morzer config set --set-file bypass=- >/dev/null 2>&1 || die "bypass took uid:0, every root process"
+# The check's start_period ends the wait on it after a minute.
+rc=0
+printf 'uid:0\n' | sudo timeout 300 morzer config set --set-file bypass=- >/dev/null 2>&1 || rc=$?
+[ "${rc}" != 124 ] || die "bypass=uid:0 was neither taken nor refused within 5 minutes"
+[ "${rc}" != 0 ] || die "bypass took uid:0, every root process"
 printf 'mark:0x4000/0xff00\nuid:65534\n' | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass was refused"
 out=$(sudo morzer doctor 2>&1) || die "doctor fails with bypass: ${out}"
 got=$(leak nobody)

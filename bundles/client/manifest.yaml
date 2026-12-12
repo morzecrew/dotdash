@@ -251,8 +251,10 @@ health:
     # firewall drops LAN traffic on the way into TUN.
     - {name: gateway, type: command, command: ["hooks/gateway"], timeout: 10s}
     # Under the tun profile with killswitch on, the kill switch's rules are
-    # in place.
-    - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s}
+    # in place. They are within seconds of its start, so a check still
+    # failing after a minute is a wrong value (inbound_ports, bypass), which
+    # config set then undoes, rather than waiting as long as it may.
+    - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s, start_period: 60s}
 
 backup:
   volumes:
