@@ -47,3 +47,9 @@ services:
       INBOUND_PORTS: ${DOTDASH_CLIENT_PARAM_INBOUND_PORTS:-}
       BYPASS: ${DOTDASH_CLIENT_PARAM_BYPASS:-}
       KILLSWITCH: ${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}
+
+  # Xray's metrics port is on the host's loopback here.
+  links:
+    network_mode: host
+    environment:
+      XRAY_METRICS_URL: http://127.0.0.1:7893

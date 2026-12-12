@@ -66,6 +66,15 @@ services:
       # The probe port, which Xray opens once its config is in.
       - {type: tcp, address: "127.0.0.1:7891"}
 
+  # The links task's program, which apply never starts: each link's last
+  # probe, from Xray's metrics port (templates/darwin/config.json.tmpl).
+  links:
+    program: {image: xray, path: usr/local/bin/xray-entrypoint}
+    user: root
+    oneshot: true
+    environment:
+      XRAY_METRICS_URL: http://127.0.0.1:7893
+
   # The proxy-config task's program, which apply never starts.
   proxy-config:
     program: {release: tasks/proxy-config.sh}

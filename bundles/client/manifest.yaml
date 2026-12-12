@@ -195,7 +195,7 @@ parameters:
   link:
     type: string
     default: ""
-    description: "One link that all traffic through dotdash takes, by its name as `morzer logs` shows it after `->`, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
+    description: "One link that all traffic through dotdash takes, by its name as the links task shows it, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
     services: [xray]
 
 images:
@@ -208,7 +208,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:6c914942734e6e341564a511ae713a979079de5e9e6a970c3ab9450435dd1ce5
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:d5e6eb3a298f77a56e323dd010b3c0ca5cf0ed09b83bc6f0930668abfce4aa62
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 
@@ -226,6 +226,11 @@ tasks:
     # under launchd, so either takes this as its first argument.
     command: ["print"]
     args: true
+    timeout: 1m
+  links:
+    description: "Print each link's state and its last probe's time, fastest first: the link each new connection takes, unless link pins one"
+    service: links
+    command: ["links"]
     timeout: 1m
   killswitch-off:
     description: "Take the kill switch's rules out until its service runs again (on Linux, run sudo morzer stop first): the way out when Xray can't start, and before installation remove"

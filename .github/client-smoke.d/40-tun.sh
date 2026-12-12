@@ -120,6 +120,12 @@ sudo morzer config set installation.profile=tun >/dev/null
 ip -o link show Meta >/dev/null 2>&1 || die "under the tun profile there is no TUN interface"
 
 through 15 || { routes; die "a plain request did not go through TUN and dotdash ($(plain http://tun-target.test:8080/sub))"; }
+# The links task reads Xray's metrics on the host's loopback, from the host's network.
+for _ in $(seq 40); do
+  out=$(sudo morzer task run links --output 2>&1) && grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" && break
+  sleep 3
+done
+grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" || die "under tun, the links task does not show dotdash-1-reality up: ${out}"
 
 # A fresh install, or a cache whose server is gone: no cached links, and a
 # subscription that fails at start (404 here), so Xray starts with none. Its

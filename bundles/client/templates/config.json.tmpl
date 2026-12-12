@@ -154,6 +154,10 @@ subscription is still fetched through the fastest. */}}
   them together, which would tie this device's links to each other for
   whoever watches several of them: burstObservatory, which leastPing reads
   as it read observatory. */}}
+  {{- /* The links task reads the probes' results here (compose/compose.yaml):
+  read-only, beside Go's profiler, on loopback under tun and on the project's
+  network otherwise. */}}
+  "metrics": {"tag": "metrics", "listen": "{{ if $tun }}127.0.0.1{{ else }}0.0.0.0{{ end }}:7893"},
   "burstObservatory": {"subjectSelector": [{{ $links }}], "pingConfig": {"destination": "{{ $probe }}", "interval": "1m", "sampling": 1}},
   "routing": {
     "domainStrategy": "AsIs",
