@@ -55,8 +55,10 @@ if [ "${SUBSCRIPTION:-false}" = true ]; then
     # alone on its line, as client-config prints it.
     sed -n '/^{$/,/^}$/p' "$out/.full" >"$out/$token.json.new"
     if [ -s /run/secrets/subscription_signing_key ]; then
+      # A key that signs nothing stops the service, rather than serve a
+      # config unsigned or empty; its error names the key's file, not a token.
       /opt/xray/xray-entrypoint subscription-sign /run/secrets/subscription_signing_key "$token" "$issued" \
-        <"$out/$token.json.new" >"$out/.signed"
+        <"$out/$token.json.new" >"$out/.signed" || exit 1
       mv "$out/.signed" "$out/$token.json.new"
     fi
     mv "$out/$token.new" "$out/$token"
