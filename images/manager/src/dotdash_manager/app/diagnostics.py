@@ -48,6 +48,12 @@ def _age(now: int, at: int | None) -> int | None:
     return now - at if at is not None else None
 
 
+def _key(key: str, alias: dict[str, str]) -> str:
+    """A check's key, the group a key names (one-provider:<group>) by its pseudonym."""
+    head, sep, group = key.partition(":")
+    return f"{head}:{alias.get(group, 'group-?')}" if sep else key
+
+
 def machine(m: MachineView, alias: dict[str, str], now: int) -> dict:
     s, b, op = m.sync, m.backup, m.operation
     paths = {p: v for p, v in m.paths.items() if p in PATHS}
@@ -101,7 +107,7 @@ def report(net: Aggregate, machines: list[MachineView], checks: list[Check], ver
             "alerts": bool(s.telegram_token and s.telegram_chat), "hint": s.hint is not None,
             "hint_resolver": s.hint_resolver is not None, "served_at_a_name": origin is not None,
             "verified": {w: {"ok": v.ok, "age": now - v.at} for w, v in net.verified.items()}},
-        "checks": [{"key": c.key, "area": c.area, "state": c.state, "dismissed": c.dismissed is not None,
+        "checks": [{"key": _key(c.key, alias), "area": c.area, "state": c.state, "dismissed": c.dismissed is not None,
                     "machines": sorted(alias.get(n, "?") for n in c.machines), "fix": c.fix} for c in checks],
         "machines": [machine(m, alias, now) for m in sorted(machines, key=lambda m: alias[m.name])],
         "deployments": [{"age": now - d.at, "cause": d.cause, "revision": d.revision,

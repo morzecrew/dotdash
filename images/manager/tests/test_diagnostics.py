@@ -4,7 +4,8 @@ nothing that names or reaches the fleet."""
 from dotdash_manager.app import deployments, diagnostics, views
 from dotdash_manager.app.aggregate import Kept
 from dotdash_manager.app.checks import checks
-from test_checks import NOW, healthy, row
+from dotdash_manager.app.cleanip import IpCheck
+from test_checks import NOW, healthy, row, spread
 
 
 def strings(value) -> list[str]:
@@ -46,6 +47,21 @@ def test_the_report_names_no_machine_group_address_or_credential():
                                                                               "server-1"]
     assert text.startswith("# dotdash-manager diagnostics") and "### relay-1" in text
     assert rep["deployments"] == [{"age": 60, "cause": "publish", "revision": 4, "machines": {"sent": 1}}]
+
+
+def test_the_shared_failure_checks_export_their_group_by_pseudonym_and_no_exit_or_provider():
+    net = spread({"a1": "192.0.2.10", "a2": "192.0.2.10", "b1": "192.0.2.20"}, cleanip_key="cip_" + "c" * 16)
+    word = {ip: IpCheck(ip=ip, at=NOW, asn=64500, as_name="Secret Net") for ip in ("192.0.2.10", "192.0.2.20")}
+    found = checks(net, None, None, None, None, None, NOW, None, word)
+    rep = diagnostics.report(net, views.machines(net), found, "0.25.0", None, NOW)
+    got = {c["key"]: c for c in rep["checks"] if c["key"].startswith("one-")}
+    assert set(got) == {"one-exit", "one-exit-network", "one-provider", "one-provider:group-1", "one-provider:group-2"}
+    assert got["one-provider:group-1"] == {"key": "one-provider:group-1", "area": "machines", "state": "warning",
+                                           "dismissed": False, "machines": ["relay-1", "relay-2", "relay-5"],
+                                           "fix": "Put one of the group's relays at another provider, and set its "
+                                                  "Provider in Edit"}
+    text = repr(rep) + diagnostics.markdown(rep)
+    assert not [s for s in ("192.0.2.", "Secret Net", "Example Host", "Other Host", "one-provider:a") if s in text]
 
 
 def test_pseudonyms_are_stable_by_kind_then_name():

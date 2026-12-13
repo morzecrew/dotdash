@@ -16,17 +16,20 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import BaseModel
 
 from ..core import cdns
 from ..core.health import CERT_DAYS
-from ..core.roster import App, Machine
+from ..core.roster import App, Machine, Target
 from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
 from .apply import takes_relay_cdns, takes_relay_fronts
-from .views import epoch, site
+from .cleanip import IpCheck
+from .ipapi import IpapiCheck
+from .views import epoch, exits_by, site
 
 State = Literal["pass", "warning", "fail", "unknown", "na"]
 Area = Literal["documents", "recovery", "machines", "manager"]
@@ -395,6 +398,65 @@ def _parents(net: Aggregate) -> Check:
                  if said else None, at=o.at or None)
 
 
+def _provider(key: str, title: str, of: Sequence[Target], many: str, fix: str) -> Check | None:
+    """Whether the labelled ones of `of` share a provider: their labels
+    trimmed and case-folded; none below two labelled."""
+    labelled = {m.name: p for m in of if (p := (m.provider or "").strip())}
+    if len(labelled) < 2:
+        return None
+    seen = {p.casefold() for p in labelled.values()}
+    shared = len(seen) == 1
+    bare = sorted(m.name for m in of if m.name not in labelled)
+    said = (f"All {len(labelled)} labelled {many} are at {next(iter(labelled.values()))}: when it fails, they fail "
+            "together" if shared else f"{len(labelled)} labelled {many} are at {len(seen)} providers")
+    return Check(key=key, area="machines", state="warning" if shared else "pass", title=title,
+                 said=said + (f"; not compared, with no provider: {_named(bare)}" if bare else ""),
+                 machines=sorted(labelled) if shared else [], fix=fix if shared else None)
+
+
+def domains(net: Aggregate, cleanip: dict[str, IpCheck], ipapi: dict[str, IpapiCheck]) -> list[Check]:
+    """What every server, or every relay of a group, shares, so that one
+    failure takes them all: an exit, an exit's network (as CleanIP or
+    ipapi.is read it, while its key is set), a provider (the operator's own
+    labels, as published). It looks nothing up: what app.cleanip read, it
+    reads."""
+    o, live, out = net.observed, net.live.roster, []
+    by = exits_by(net)
+    ips = set(by.values())
+    if len(by) >= 2:
+        one = len(ips) == 1
+        out.append(Check(key="one-exit", area="machines", state="warning" if one else "pass",
+                         title="Servers leave through more than one exit",
+                         said=f"Every server leaves through one exit, {next(iter(ips))}: when it fails or is blocked, "
+                         "every link fails with it" if one else f"{len(by)} servers leave through {len(ips)} exits",
+                         machines=sorted(by) if one else [], fix="Give at least one server another upstream"
+                         if one else None, at=o.at or None))
+    # CleanIP's word first, then ipapi.is's, each only while its key is set.
+    sources = [s for s, key in ((cleanip, net.settings.cleanip_key), (ipapi, net.settings.ipapi_key)) if key]
+    asns = {ip: found for ip in ips if (found := next(((c.asn, c.as_name) for s in sources
+                                                        if (c := s.get(ip)) and c.asn is not None), None))}
+    if len(asns) >= 2:
+        nets = {n for n, _ in asns.values()}
+        one = len(nets) == 1
+        name = next((x for _, x in asns.values() if x), None)
+        later = f"; not looked up yet: {n} of {len(ips)} exits" if (n := len(ips) - len(asns)) else ""
+        out.append(Check(key="one-exit-network", area="machines", state="warning" if one else "pass",
+                         title="Servers' exits are in more than one network",
+                         said=f"Every exit is in one network, AS{min(nets)}{f' {name}' if name else ''}: when it fails "
+                         f"or is blocked, every link fails with it{later}" if one
+                         else f"{len(asns)} exits are in {len(nets)} networks{later}",
+                         machines=sorted(s for s, ip in by.items() if ip in asns) if one else [],
+                         fix="Give at least one server an upstream in another network" if one else None,
+                         at=o.at or None))
+    found = [_provider("one-provider", "Servers are at more than one provider", live.server, "servers",
+                       "Put a server at another provider, and set its Provider in Edit"),
+             *(_provider(f"one-provider:{g.name}", f"Relays of {g.name} are at more than one provider",
+                         [r for r in live.relay if g.name in live.groups_of(r)], f"relays of {g.name}",
+                         "Put one of the group's relays at another provider, and set its Provider in Edit")
+               for g in live.group)]
+    return out + [c for c in found if c]
+
+
 def manager(net: Aggregate, origin: str | None) -> list[Check]:
     s, login = net.settings, net.login
     out = [Check(key="exposure", area="manager", state="unknown" if origin else "pass",
@@ -419,10 +481,13 @@ def manager(net: Aggregate, origin: str | None) -> list[Check]:
 
 
 def checks(net: Aggregate, local: Outcome | None, bucket: Outcome | None, mirror: Outcome | None,
-           newest: int | None, origin: str | None, now: int, unlisted: dict[str, str] | None = None) -> list[Check]:
-    """Every check, by area: documents, recovery, machines, the manager."""
+           newest: int | None, origin: str | None, now: int, unlisted: dict[str, str] | None = None,
+           cleanip: dict[str, IpCheck] | None = None, ipapi: dict[str, IpapiCheck] | None = None) -> list[Check]:
+    """Every check, by area: documents, recovery, machines, the manager.
+    cleanip and ipapi: what each said of the servers' exits, by IPv4
+    (app.cleanip.Ips.checks), kept in memory alone."""
     return [*documents(net, now), *recovery(net, local, bucket, mirror, newest, now, unlisted or {}), *machines(net),
-            *manager(net, origin)]
+            *domains(net, cleanip or {}, ipapi or {}), *manager(net, origin)]
 
 
 def fingerprint(c: Check) -> str:
