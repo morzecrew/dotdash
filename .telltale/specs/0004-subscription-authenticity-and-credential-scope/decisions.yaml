@@ -225,3 +225,33 @@ decisions:
   text: |-
     Servers sign only once every client of the group runs a release that reads signed configs; the client's rollback_safe stays true, since rolling a client back breaks it only while its servers sign.
   from: p2#19
+- id: 24
+  grade: ASSUMED
+  text: |-
+    a device's id at relays is the version 4 UUID made of the first 16 bytes of sha256("<relay_seed>:device-at-relay:<device id lowercase>"), byte 6 = (byte 6 & 0x0f) | 0x40, byte 8 = (byte 8 & 0x3f) | 0x80, written lowercase 8-4-4-4-12, as relay-id makes a relay's; .github/tests/relay-id.json holds its vectors
+  from: p3#2
+- id: 25
+  grade: ASSUMED
+  text: |-
+    a canary's canary/1 line for a relay carries the canary's id at relays (row 9's derivation of its id under the group's relay_seed), and its Hysteria2 password through the relay derives from that id; the manager renders it so, and a server's canary-config prints that id for relay-entry's <id>
+  from: p3#3
+- id: 26
+  grade: ASSUMED
+  text: |-
+    server facts report "ids_at_relays": true; the manager renders a canary's relay line with its id at the group's relays only while every server of the group with facts reports it, else with its own id; a manager from before this release checks relays by the canary's own id, so the release notes say to update the manager before the servers
+  from: p3#8
+- id: 27
+  grade: ASSUMED
+  text: |-
+    a canary taken over takes the own id its relay line's id derives from (a device's, or its servers' canary-<name> line); one that derives from none gets a new id, said, so no server ever admits an id relays held
+  from: p3#9
+- id: 28
+  grade: ASSUMED
+  text: |-
+    a relay list names every device: a named one by its pseudonym, an unnamed one by the first 8 hex characters of sha256(<its own id>), with subscriptions on or off
+  from: p3#10
+- id: 29
+  grade: ASSUMED
+  text: |-
+    the server bundle stays rollback_safe: true; a rollback loses no state, devices' relay links change back at their next subscription refresh, and the manager's canary lines follow the servers' facts
+  from: p3#11
