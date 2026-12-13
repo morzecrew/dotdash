@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
 
+### Fixed
+
+- **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.
+
 ### Security
 
 - **Recovery kits and authorities the manager makes use hybrid age keys** (`age1pq1…`, ML-KEM-768 and X25519), and machines it installs with such a kit keep their secrets on hybrid keys. Open a kit with age 1.3 or later ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#hybrid-age-keys)).
