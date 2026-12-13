@@ -35,7 +35,7 @@ def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
             "--kind recovery") in s
     # Its objects under its own prefix, documents, row and facts as its backups.
     assert ("config set sync.target=s3://b/net/backups/r1 sync.recipient=age1me sync.enabled=true "
-            "sync.authority=RWauth,mldsa65:pq 2>/dev/null || ") in s
+            "sync.authority=RWauth,mldsa65:pq || ") in s
     assert s.index("sync.enabled=true") < s.index("dotdash-relay apply") < s.index("printf 'dotdash-joined")
     # Its last line alone goes to stdout, to the manager; the rest to the terminal.
     assert "exec 3>&1 >&2\n" in s and s.rstrip().endswith(">&3")
@@ -123,7 +123,8 @@ def test_a_hybrid_recovery_key_inits_hybrid_and_a_machine_on_x25519_keys_keeps_i
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
                        check=True)
     assert f"secret recipients add {hybrid} --kind recovery" in (tmp_path / "calls").read_text().splitlines()
-    assert "r1 keeps the recovery key it had" in r.stderr and f"migrate --to hybrid --recovery {hybrid}" in r.stderr
+    assert "r1's secrets don't take this recovery key" in r.stderr and "with none they die with it" in r.stderr
+    assert f"migrate --to hybrid --recovery {hybrid}" in r.stderr
     assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n", "and joins all the same"
 
 

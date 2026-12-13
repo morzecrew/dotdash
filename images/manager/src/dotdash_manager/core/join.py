@@ -83,9 +83,9 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
             folder: str | None = None) -> list[str]:
     """Points the installation at the manager, under its own prefix (home),
     backs it up to the mirror too where there is one, and names the recovery
-    recipient. authority, the keys sync.authority pins (Authority.pinned): a
-    morzer before 0.25, which refuses the ML-DSA-65 one, pins the minisign
-    key alone."""
+    recipient. authority, the keys sync.authority pins (Authority.pinned):
+    where morzer refuses them (one before 0.25 refuses the ML-DSA-65 key), it
+    pins the minisign key alone and says so."""
     cred, lines = "", []
     backups = home(target, folder or name)
     if credentials is not None:
@@ -93,9 +93,10 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
         cred = " --credentials sync_target"
     pin = (f"{mz} config set sync.target={shlex.quote(backups)} sync.recipient={shlex.quote(recipient)} "
            "sync.enabled=true sync.authority=")
-    old = "join: this morzer pins the authority's minisign key alone (0.25 and later pin its ML-DSA-65 key too)"
+    old = ("join: morzer refused that, as it says above: it pins the authority's minisign key alone "
+           "(0.25 and later pin its ML-DSA-65 key too)")
     lines += [
-        f"{pin}{shlex.quote(authority)} 2>/dev/null || "
+        f"{pin}{shlex.quote(authority)} || "
         f"{{ echo {shlex.quote(old)}; {pin}{shlex.quote(authority.split(',')[0])}; }}",
         # One joined before kept its backups at the root: that target goes,
         # and the backups already there stay.
@@ -118,8 +119,9 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
         lines.append(f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(copy))} || "
                      f"{mz} backup target add {shlex.quote(copy)}{cred} || echo {shlex.quote(skipped)}")
     # One installed before on X25519 keys refuses a hybrid recovery key (and
-    # a hybrid one an X25519 key): it keeps the one it had, and the join goes on.
-    kept = f"join: {name} keeps the recovery key it had, as morzer says above"
+    # a hybrid one an X25519 key): the join goes on, and says what that leaves.
+    kept = (f"join: {name}'s secrets don't take this recovery key, as morzer says above: they keep any they had, "
+            "and with none they die with it")
     if recovery.startswith("age1pq1"):
         kept += (f"; where its keys are X25519, {mz} secret recipients migrate --to hybrid "
                  f"--recovery {recovery} --dry-run plans their move to hybrid ones")
