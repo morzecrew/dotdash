@@ -58,3 +58,18 @@ decisions:
   grade: ASSUMED
   text: |-
     The manager's docs say that hand-configured dotdash clients it doesn't run must run 0.37.0 or later before a group it manages signs, since it can't see their release.
+- id: 9
+  grade: ASSUMED
+  text: |-
+    subscription_issued is an int parameter, default 0; 0 means unset, and subscription.sh then signs with its start time.
+  from: p1#2
+- id: 10
+  grade: ASSUMED
+  text: |-
+    A subscription_signing_key that can't give a pin fails the facts task, so the manager keeps the server's last facts; facts never report an empty pin for a key that is set.
+  from: p1#3
+- id: 11
+  grade: ASSUMED
+  text: |-
+    Until the manager sets subscription_issued, the devices guide tells an operator to set the same value on every server of a group by hand, later whenever its devices or keys change, and never a time in the future, which would hold off every later config.
+  from: p1#8

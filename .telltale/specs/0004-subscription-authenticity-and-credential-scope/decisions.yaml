@@ -201,8 +201,15 @@ decisions:
 - id: 20
   grade: ASSUMED
   text: |-
-    issued is the signing server's subscription service start time, in seconds; a client failing over to another server of its group takes that server's configs only once it signs later than the newest it took.
+    issued is the signing server's subscription_issued parameter when above 0, else its subscription service's start time, in seconds; a client failing over to another server of its group takes that server's configs once it signs at or after the newest it took.
   from: p2#16
+  history:
+  - at: "2026-12-13T02:55:36Z"
+    field: text
+    was: |-
+      issued is the signing server's subscription service start time, in seconds; a client failing over to another server of its group takes that server's configs only once it signs later than the newest it took.
+    why: |-
+      Settled by the owner on 2026-12-13 from spec 0012 p1#7: spec 0012 P1 added subscription_issued, which the manager sets per group in spec 0012 P2.
 - id: 21
   grade: ASSUMED
   text: |-
