@@ -1407,6 +1407,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-the-kill-switch-guarantees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the kill switch guarantees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#from-boot" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2254,6 +2265,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-the-kill-switch-guarantees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the kill switch guarantees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#from-boot" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2531,6 +2553,94 @@ sudo<span class="w"> </span>/opt/dotdash-client/current/killswitch/killswitch.sh
 <p>Leave the profile, or run those two commands, before removing
 dotdash-client. Otherwise the machine reaches nothing but its LAN.</p>
 </div>
+<h3 id="what-the-kill-switch-guarantees">What the kill switch guarantees<a class="headerlink" href="#what-the-kill-switch-guarantees" title="Permanent link">&para;</a></h3>
+<p><strong>Tested</strong> means the client's tests check it on every change, by recording
+any packet that leaves around dotdash rather than by a request failing.
+<strong>Designed</strong> means the kill switch is built for it, but no test checks it.</p>
+<table>
+<thead>
+<tr>
+<th>Under <code>tun</code></th>
+<th>Linux</th>
+<th>Linux, as a gateway</th>
+<th>Mac</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Xray up: every connection and DNS query goes through Xray</td>
+<td>tested</td>
+<td>tested</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>Xray stopped</td>
+<td>tested</td>
+<td>tested</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>Xray killed</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>No links in the subscription</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>The kill switch and Xray both restarting, as in an update</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>From boot, before Xray starts</td>
+<td>designed</td>
+<td>—</td>
+<td>designed</td>
+</tr>
+<tr>
+<td>DNS to any resolver while Xray is down</td>
+<td>tested</td>
+<td>tested</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>IPv6</td>
+<td>designed</td>
+<td>designed</td>
+<td>designed</td>
+</tr>
+<tr>
+<td>A mesh VPN's own traffic while Xray is down</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td><code>bypass</code> lets around only what it names</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td><code>killswitch=off</code>, then on again</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>A program that binds its sockets to the network interface</td>
+<td>tested</td>
+<td>—</td>
+<td>tested</td>
+</tr>
+</tbody>
+</table>
 <h3 id="from-boot">From boot<a class="headerlink" href="#from-boot" title="Permanent link">&para;</a></h3>
 <p>Under <code>tun</code>, morzer runs the kill switch's rules at every boot, before the
 network comes up, and the client keeps them from when Docker starts it.</p>
