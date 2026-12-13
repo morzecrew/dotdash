@@ -386,7 +386,8 @@ lan_gets "resolving with dns_listen on the gateway, the LAN device did not get t
 # With Xray gone, the LAN device's probes by address get nowhere either, its
 # IPv6 too, which this machine forwards meanwhile, as a host with Docker's
 # IPv6 may. FORWARD accepts meanwhile, both families, so the kill switch
-# alone stands between the device and the uplink.
+# alone stands between the device and the uplink; with Xray back, they reach
+# the sink only through dotdash, and none over IPv6 under ipv6=block.
 sudo ip -6 addr add 2001:db8:99::1/64 dev lanbr nodad
 sudo ip netns exec lan ip -6 addr add 2001:db8:99::2/64 dev lanif nodad
 sudo ip netns exec lan ip -6 route add default via 2001:db8:99::1
@@ -402,10 +403,29 @@ ip -o link show Meta >/dev/null 2>&1 && die "as a gateway with Xray stopped, its
 probes lan
 sealed "as a gateway with Xray stopped, the LAN device's probes"
 sudo docker start "${client}" >/dev/null
+lan_gets "as a gateway with Xray back, the LAN device did not get through TUN and dotdash"
+began
+probes lan
+sealed "as a gateway with Xray up, the LAN device's probes"
+# ipv6=block: none of the LAN device's IPv6 reaches the sink, Xray up or down.
+sudo morzer config set ipv6=block >/dev/null
+lan_gets "as a gateway under ipv6=block, the LAN device did not get through TUN and dotdash"
+began
+probes lan
+sealed "as a gateway under ipv6=block with Xray up, the LAN device's probes"
+no6 "as a gateway under ipv6=block with Xray up, the LAN device's probes"
+client=$(service_container xray)
+sudo docker stop "${client}" >/dev/null
+probes lan
+sealed "as a gateway under ipv6=block with Xray stopped, the LAN device's probes"
+no6 "as a gateway under ipv6=block with Xray stopped, the LAN device's probes"
+sudo docker start "${client}" >/dev/null
+sudo morzer config unset ipv6 >/dev/null
+client=$(service_container xray) # re-created by the change
+lan_gets "as a gateway back on ipv6=allow, the LAN device did not get through TUN and dotdash"
 sudo iptables -P FORWARD DROP
 sudo ip6tables -P FORWARD "${policy6}"
 sudo sysctl -qw "net.ipv6.conf.all.forwarding=${forward6}"
-lan_gets "as a gateway with Xray back, the LAN device did not get through TUN and dotdash"
 sudo morzer config unset dns_listen >/dev/null
 sudo morzer config unset gateway >/dev/null
 sudo iptables -D DOCKER-USER -o Meta -j ACCEPT
@@ -682,8 +702,9 @@ through 15 || { routes; die "with inbound_ports, back on eth0's default route, a
 
 # Boot, before Xray exists. A reboot's slate: the client stopped and the kill
 # switch's rules out. Then the manifest's boot step, the release's
-# killswitch.sh boot, run on this machine as its unit runs it, with the
-# parameters its environment file holds: its rules hold with Xray absent,
+# killswitch.sh boot, run on this machine as its unit runs it, given bypass
+# as its environment file holds it and inbound_ports as the service's
+# environment names it: its rules hold with Xray absent,
 # both families, the DNS table and the dead end too, and bypass's and
 # inbound_ports' wait for the client, whose start adds them. No reboot here,
 # so that the step runs before the network comes up is the unit's to keep;
@@ -703,7 +724,7 @@ ip -o link show Meta >/dev/null 2>&1 && die "with the client stopped, its TUN in
 keep=/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf
 sudo rm -f "${keep}"
 began
-sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" DOTDASH_CLIENT_PARAM_INBOUND_PORTS=8022 "${release}/killswitch.sh" boot >/dev/null \
+sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" INBOUND_PORTS=8022 "${release}/killswitch.sh" boot >/dev/null \
   || die "the boot step failed"
 for fam in -4 -6; do
   for pref in 98 99 9001 9002; do

@@ -65,9 +65,10 @@ sudo morzer task run killswitch-off    # until the client starts again
 
 ### What the kill switch guarantees
 
-**Tested** means the client's tests check it on every change, by recording
-any packet that leaves around dotdash rather than by a request failing.
-**Designed** means the kill switch is built for it, but no test checks it.
+**Tested** means the client's tests check it on every change. On Linux, a
+check that nothing leaks records any packet that leaves around dotdash,
+rather than waiting for a request to fail. **Designed** means the kill switch
+is built for it, but no test checks it.
 
 | Under `tun` | Linux | Linux, as a gateway | Mac |
 |---|---|---|---|
@@ -89,6 +90,8 @@ any packet that leaves around dotdash rather than by a request failing.
 - From the network coming up at boot until the client starts, a program that
   binds its sockets to the network interface is not held. The kill switch
   holds it within 5 seconds of the client starting.
+- On Linux, `bypass`'s `mark:`, `uid:` and `net:` entries are tested, and
+  `tailscale` is designed: the tests have no Tailscale to let around.
 
 ### From boot
 
