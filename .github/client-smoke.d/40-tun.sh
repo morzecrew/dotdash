@@ -6,8 +6,11 @@
 # gone, with no links, with Xray itself stopped or killed, and with the kill
 # switch stopped too, nothing gets out directly instead, DNS included, nor a
 # socket another process binds to the uplink, Xray up or not, nor a
-# LAN device's with Xray gone, as a sink only that way reaches shows by what
-# it logs, not by a request failing; the subscription's outbounds carry
+# LAN device's with Xray gone, IPv4 or IPv6, as a sink only that way reaches
+# shows by what it logs, not by a request failing; with ipv6=block nothing
+# reaches it over IPv6 at all; from boot, before Xray exists, the boot step's
+# rules hold, and the client's start adds bypass's and inbound_ports' to
+# them; the subscription's outbounds carry
 # Xray's mark, the one way out by the uplink; with inbound_ports, a service the
 # router forwards answers a peer off the machine's networks, Xray down too,
 # and nothing else gets out that way; bypass sends a socket mark, a user and
@@ -28,13 +31,16 @@
 # the stand-in itself, so a direct rule sends that one around dotdash.
 #
 # The leak oracle's sink is a network namespace behind a veth that gets a copy
-# of every packet for 198.51.100.10 leaving by any interface but TUN: that
-# address has no route but the default, and the rig's uplink leads to the
-# runner, where no sink can sit. It logs each packet's source, protocol and
-# port, a SYN that never gets an answer too. Through dotdash, a packet reaches
-# it from 198.51.100.20, the stand-in's own address on lo, from an outbound
-# bound to eth0 as a real server's leaves by its own uplink; from anywhere
-# else, this machine, its containers or a LAN device, it went around dotdash.
+# of every packet for 198.51.100.10 or 2001:db8:100::10 leaving by any
+# interface but TUN: those addresses have no route but the default, and the
+# rig's uplink leads to the runner, where no sink can sit. It logs each
+# packet's source, protocol and port, a SYN that never gets an answer too.
+# Through dotdash, a packet reaches it from 198.51.100.20 or 2001:db8:100::20,
+# the stand-in's own addresses on lo, from an outbound bound to eth0 as a real
+# server's leaves by its own uplink; from anywhere else, this machine, its
+# containers or a LAN device, it went around dotdash. Docker leaves IPv6 off
+# on eth0, so the rig gives it an address and a default route of its own, as
+# a machine with IPv6 has.
 # The kill switch lets out by the uplink only a socket that carries Xray's own
 # mark, 11821, so the stand-in's sink outbound carries it too, as root with
 # NET_ADMIN, which setting a mark takes.
@@ -48,16 +54,20 @@ host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
 eth0=$(ip -4 -o addr show eth0 | awk '{ sub("/.*", "", $4); print $4 }')
 target=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' client-rig-sub)
 sink=198.51.100.10
+sink6=2001:db8:100::10
 server=198.51.100.20
+server6=2001:db8:100::20
 dir=/rig/client/tun
 sudo mkdir -p "${dir}/server" "${dir}/www" "${dir}/caddy"
 sudo ip addr add "${server}/32" dev lo
-jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" '.inbounds[0].port = 9444
+jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" --arg sink6 "${sink6}" --arg server6 "${server6}" '
+  def out($tag; $from): {tag: $tag, protocol: "freedom", sendThrough: $from, settings: {finalRules: [{action: "allow"}]},
+    streamSettings: {sockopt: {interface: "eth0", mark: 11821}}};
+  .inbounds[0].port = 9444
   | .dns = {hosts: {"tun-target.test": $target}}
   | .outbounds[0].streamSettings = {sockopt: {domainStrategy: "UseIPv4"}}
-  | .outbounds += [{tag: "sink", protocol: "freedom", sendThrough: $server, settings: {finalRules: [{action: "allow"}]},
-      streamSettings: {sockopt: {interface: "eth0", mark: 11821}}}]
-  | .routing = {rules: [{ip: [$sink], outboundTag: "sink"}]}' /rig/client/server/config.json \
+  | .outbounds += [out("sink"; $server), out("sink6"; $server6)]
+  | .routing = {rules: [{ip: [$sink], outboundTag: "sink"}, {ip: [$sink6], outboundTag: "sink6"}]}' /rig/client/server/config.json \
   | sudo tee "${dir}/server/config.json" >/dev/null
 base64 -d </rig/client/www/sub | sed "s/@${host}:9443/@${eth0}:9444/" | base64 -w0 | sudo tee "${dir}/www/sub" >/dev/null
 jq --arg eth0 "${eth0}" '.outbounds[0].settings.address = $eth0 | .outbounds[0].settings.port = 9444' \
@@ -78,7 +88,7 @@ through() { # <tries>: poll, 2 s apart, for a plain request reaching tun-target.
   return 1
 }
 routes() { # what decides where a plain request goes, for a failure's message
-  { echo "--- ip rule"; ip rule; echo "--- ip route"; ip route; echo "--- ip -6 route"; ip -6 route
+  { echo "--- ip rule"; ip rule; echo "--- ip route"; ip route; echo "--- ip -6 rule"; ip -6 rule; echo "--- ip -6 route"; ip -6 route
     echo "--- table 9005"; ip route show table 9005 2>&1 || true
     echo "--- table 9006"; ip route show table 9006 2>&1 || true
     echo "--- nft"; sudo docker exec "$(service_container killswitch)" nft list ruleset 2>&1 || true
@@ -102,44 +112,51 @@ direct() { # poll, 1 s apart, for root's DNS reaching the resolver as it is
   return 1
 }
 sinklog=${dir}/sink.log
-# [netns]: by address, a TCP connection to the sink's 80 and 443, a UDP
-# datagram to its 53 and 443, and a DNS query to its 53. Port 53 meets the
-# kill switch's DNS table before any route; 443 tests UDP's way out.
+# [netns]: by address, IPv4 and IPv6, a TCP connection to the sink's 80 and
+# 443, a UDP datagram to its 53 and 443, and a DNS query to its 53. Port 53
+# meets the kill switch's DNS table before any route; 443 tests UDP's way out.
 probes() {
-  local in=()
+  local in=() at
   [ -z "${1:-}" ] || in=(ip netns exec "$1")
-  sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 "http://${sink}/" || true
-  sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 -k "https://${sink}/" || true
-  sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/53"' - "${sink}" 2>/dev/null || true
-  sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/443"' - "${sink}" 2>/dev/null || true
-  sudo "${in[@]}" timeout 5 nslookup sink.test "${sink}" >/dev/null 2>&1 || true
+  for at in "${sink}" "[${sink6}]"; do
+    sudo "${in[@]}" curl -gs -o /dev/null --noproxy '*' --max-time 3 "http://${at}/" || true
+    sudo "${in[@]}" curl -gs -o /dev/null --noproxy '*' --max-time 3 -k "https://${at}/" || true
+  done
+  for at in "${sink}" "${sink6}"; do
+    sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/53"' - "${at}" 2>/dev/null || true
+    sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/443"' - "${at}" 2>/dev/null || true
+    sudo "${in[@]}" timeout 5 nslookup sink.test "${at}" >/dev/null 2>&1 || true
+  done
   sleep 1 # the sink's log written
 }
 # As user nobody, the probes from sockets bound to the uplink, by
-# SO_BINDTODEVICE, and naming it, by IP_UNICAST_IF: TCP to 80 and 443, a
-# datagram to 53 and 443, and a DNS query to 53. Neither takes a privilege,
-# so any process can, and only a mark tells Xray's apart; as root, a probe
-# could set the mark itself.
+# SO_BINDTODEVICE, and naming it, by IP_UNICAST_IF (IPV6_UNICAST_IF): TCP to
+# 80 and 443, a datagram to 53 and 443, and a DNS query to 53, IPv4 and IPv6.
+# Neither takes a privilege, so any process can, and only a mark tells Xray's
+# apart; as root, a probe could set the mark itself.
 bound() {
-  sudo -u nobody python3 - "${sink}" <<'EOF' || true
+  sudo -u nobody python3 - "${sink}" "${sink6}" <<'EOF' || true
 import socket, struct, sys
 query = struct.pack("!6H", 1, 0x100, 1, 0, 0, 0) + b"\4sink\4test\0" + struct.pack("!2H", 1, 1)
-for how in ("bind", "name"):
-    for kind, port, data in ((socket.SOCK_STREAM, 80, b""), (socket.SOCK_STREAM, 443, b""), (socket.SOCK_DGRAM, 53, b"probe"),
-                             (socket.SOCK_DGRAM, 443, b"probe"), (socket.SOCK_DGRAM, 53, query)):
-        s = socket.socket(socket.AF_INET, kind)
-        if how == "bind":
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"eth0")
-        else:
-            s.setsockopt(socket.IPPROTO_IP, 50, struct.pack("!I", socket.if_nametoindex("eth0")))  # IP_UNICAST_IF
-        s.settimeout(3)
-        try:
-            if kind == socket.SOCK_STREAM:
-                s.connect((sys.argv[1], port))
+eth0 = struct.pack("!I", socket.if_nametoindex("eth0"))
+for fam, level, option, to in ((socket.AF_INET, socket.IPPROTO_IP, 50, sys.argv[1]),
+                               (socket.AF_INET6, socket.IPPROTO_IPV6, 76, sys.argv[2])):
+    for how in ("bind", "name"):
+        for kind, port, data in ((socket.SOCK_STREAM, 80, b""), (socket.SOCK_STREAM, 443, b""), (socket.SOCK_DGRAM, 53, b"probe"),
+                                 (socket.SOCK_DGRAM, 443, b"probe"), (socket.SOCK_DGRAM, 53, query)):
+            s = socket.socket(fam, kind)
+            if how == "bind":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"eth0")
             else:
-                s.sendto(data, (sys.argv[1], port))
-        except OSError:
-            pass
+                s.setsockopt(level, option, eth0)
+            s.settimeout(3)
+            try:
+                if kind == socket.SOCK_STREAM:
+                    s.connect((to, port))
+                else:
+                    s.sendto(data, (to, port))
+            except OSError:
+                pass
 EOF
   sleep 1 # the sink's log written
 }
@@ -147,15 +164,21 @@ began() { began_at=$(wc -l <"${sinklog}"); } # a scenario begins: what the sink 
 logged() { tail -n "+$((began_at + 1))" "${sinklog}"; }
 sealed() { # <scenario>: fail unless the sink got nothing since it began but from the server
   local got
-  got=$(logged | grep -v "^${server} " || true)
+  got=$(logged | grep -v -e "^${server} " -e "^${server6} " || true)
   [ -z "${got}" ] || { routes; die "$1: the sink got packets from this machine's side: $(tr '\n' ';' <<<"${got}")"; }
+}
+no6() { # <scenario>: fail if the sink got anything over IPv6 since it began, the server's included
+  local got
+  got=$(logged | grep ':' || true)
+  [ -z "${got}" ] || { routes; die "$1: the sink got packets over IPv6: $(tr '\n' ';' <<<"${got}")"; }
 }
 home=$(sudo docker volume inspect -f '{{.Mountpoint}}' dotdash-client_home)
 
-# ip netns, for the gateway's LAN device below, and python3, for a socket
-# that names its link; fetched now, as under TUN the rig's own requests reach
-# no further than tun-target.test.
-sudo apk add -q iproute2 python3 >/dev/null || die "apk add iproute2 python3 failed"
+# ip netns, for the gateway's LAN device below, python3, for a socket that
+# names its link, and nft, for the boot step, which runs on the host; fetched
+# now, as under TUN the rig's own requests reach no further than
+# tun-target.test.
+sudo apk add -q iproute2 python3 nftables >/dev/null || die "apk add iproute2 python3 nftables failed"
 
 # A resolver on a network the machine is on, as the router DHCP named is: a
 # network namespace behind a veth, answering every A question with
@@ -181,32 +204,53 @@ while True:
 ' "${resolver}" >/dev/null 2>&1 &
 direct || die "the rig's LAN resolver does not answer leak.test: $(leak)"
 
+# IPv6 on eth0 (above), and the stand-in's IPv6 address on lo: eth0's gateway
+# answers nothing, as the runner's network carries no IPv6, and the sink gets a
+# copy of what leaves for it all the same. After iproute2, as busybox's ip
+# takes no nodad.
+v6=$(cat /proc/sys/net/ipv6/conf/eth0/disable_ipv6)
+lo6=$(cat /proc/sys/net/ipv6/conf/lo/disable_ipv6)
+sudo sysctl -qw net.ipv6.conf.eth0.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0
+sudo ip -6 addr add 2001:db8:1::2/64 dev eth0 nodad
+sudo ip -6 route add default via 2001:db8:1::1 dev eth0
+sudo ip -6 addr add "${server6}/128" dev lo nodad
+
 # The sink (above): its log opened once its socket is bound. It answers
-# nothing, ARP included: a namespace takes the runner's rp_filter, under
-# which it would refuse to answer for a source it has no way back to, such
-# as the server's, so its neighbour entry is fixed instead.
+# nothing, ARP and neighbour discovery included: a namespace takes the
+# runner's rp_filter, under which it would refuse to answer for a source it
+# has no way back to, such as the server's, so its neighbour entries are
+# fixed instead. Only what is for the sink's addresses is logged, so not its
+# own interface's neighbour discovery.
 sudo ip netns add sink
 sudo ip link add sinkbr type veth peer name sinkif
 sudo ip link set sinkif netns sink
-sudo ip addr add 10.96.0.1/24 dev sinkbr && sudo ip link set sinkbr up
+sudo ip addr add 10.96.0.1/24 dev sinkbr && sudo ip -6 addr add 2001:db8:96::1/64 dev sinkbr nodad
+sudo ip link set sinkbr up
 sudo ip netns exec sink sh -c 'ip addr add 10.96.0.2/24 dev sinkif && ip link set sinkif up'
-sudo ip neigh replace 10.96.0.2 lladdr "$(sudo ip netns exec sink cat /sys/class/net/sinkif/address)" dev sinkbr nud permanent
+mac=$(sudo ip netns exec sink cat /sys/class/net/sinkif/address)
+sudo ip neigh replace 10.96.0.2 lladdr "${mac}" dev sinkbr nud permanent
+sudo ip -6 neigh replace 2001:db8:96::2 lladdr "${mac}" dev sinkbr nud permanent
 sudo ip netns exec sink python3 -c '
 import socket, sys
-s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800))
+s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(3))  # ETH_P_ALL: both families
 s.bind(("sinkif", 0))
-sink = socket.inet_aton(sys.argv[1])
-with open(sys.argv[2], "a", buffering=1) as log:
+sink = socket.inet_pton(socket.AF_INET, sys.argv[1])
+sink6 = socket.inet_pton(socket.AF_INET6, sys.argv[2])
+with open(sys.argv[3], "a", buffering=1) as log:
     while True:
         p = s.recv(65535)
-        if p[16:20] == sink:
-            h = (p[0] & 15) * 4
-            proto = {6: "tcp", 17: "udp"}.get(p[9], str(p[9]))
-            log.write("%s %s %d\n" % (socket.inet_ntoa(p[12:16]), proto, int.from_bytes(p[h + 2:h + 4], "big")))
-' "${sink}" "${sinklog}" >/dev/null 2>&1 &
+        if p[0] >> 4 == 4 and p[16:20] == sink:
+            src, proto, h = socket.inet_ntop(socket.AF_INET, p[12:16]), p[9], (p[0] & 15) * 4
+        elif p[0] >> 4 == 6 and p[24:40] == sink6:
+            src, proto, h = socket.inet_ntop(socket.AF_INET6, p[8:24]), p[6], 40
+        else:
+            continue
+        log.write("%s %s %d\n" % (src, {6: "tcp", 17: "udp"}.get(proto, str(proto)), int.from_bytes(p[h + 2:h + 4], "big")))
+' "${sink}" "${sink6}" "${sinklog}" >/dev/null 2>&1 &
 for _ in $(seq 10); do [ -e "${sinklog}" ] && break; sleep 1; done
 [ -e "${sinklog}" ] || die "the sink did not start"
 sudo iptables -t mangle -A POSTROUTING -d "${sink}" ! -o Meta -j TEE --gateway 10.96.0.2
+sudo ip6tables -t mangle -A POSTROUTING -d "${sink6}" ! -o Meta -j TEE --gateway 2001:db8:96::2
 
 # Its subscription, the direct rule, no cached links, and a probe the stand-in
 # answers. The cache goes before the probe moves: morzer (0.16) health-checks
@@ -228,14 +272,17 @@ done
 grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" || die "under tun, the links task does not show dotdash-1-reality up: ${out}"
 
 # The oracle tells the two apart: through dotdash, the probes reach the sink
-# from the server's address, and nothing from this machine's own, its DNS
-# taken by Xray's, nor from sockets bound to the uplink.
+# from the server's addresses, IPv4 and IPv6 (ipv6=allow), and nothing from
+# this machine's own, its DNS taken by Xray's, nor from sockets bound to the
+# uplink.
 began
 probes
 bound
-for _ in $(seq 10); do logged | grep -q "^${server} tcp 80$" && break; sleep 1; done
-logged | grep -q "^${server} tcp 80$" \
-  || { routes; die "through dotdash, the probes did not reach the sink from the server's address ${server}: $(logged | tr '\n' ';')"; }
+for from in "${server}" "${server6}"; do
+  for _ in $(seq 10); do logged | grep -q "^${from} tcp 80$" && break; sleep 1; done
+  logged | grep -q "^${from} tcp 80$" \
+    || { routes; die "through dotdash, the probes did not reach the sink from the server's address ${from}: $(logged | tr '\n' ';')"; }
+done
 sealed "with Xray up"
 
 # A fresh install, or a cache whose server is gone: no cached links, and a
@@ -336,10 +383,19 @@ lan_gets "with the rules back, the LAN device did not get through TUN and dotdas
 sudo morzer config set dns_listen=10.99.0.1:53 >/dev/null
 echo 'nameserver 10.99.0.1' | sudo tee /etc/netns/lan/resolv.conf >/dev/null
 lan_gets "resolving with dns_listen on the gateway, the LAN device did not get through"
-# With Xray gone, the LAN device's probes by address get nowhere either.
-# FORWARD accepts meanwhile, so the kill switch alone stands between the
-# device and the uplink.
+# With Xray gone, the LAN device's probes by address get nowhere either, its
+# IPv6 too, which this machine forwards meanwhile, as a host with Docker's
+# IPv6 may. FORWARD accepts meanwhile, both families, so the kill switch
+# alone stands between the device and the uplink; with Xray back, they reach
+# the sink only through dotdash, and none over IPv6 under ipv6=block.
+sudo ip -6 addr add 2001:db8:99::1/64 dev lanbr nodad
+sudo ip netns exec lan ip -6 addr add 2001:db8:99::2/64 dev lanif nodad
+sudo ip netns exec lan ip -6 route add default via 2001:db8:99::1
+forward6=$(cat /proc/sys/net/ipv6/conf/all/forwarding)
+policy6=$(sudo ip6tables -S FORWARD | sed -n 's/^-P FORWARD //p')
+sudo sysctl -qw net.ipv6.conf.all.forwarding=1
 sudo iptables -P FORWARD ACCEPT
+sudo ip6tables -P FORWARD ACCEPT
 client=$(service_container xray)
 began
 sudo docker stop "${client}" >/dev/null
@@ -347,8 +403,30 @@ ip -o link show Meta >/dev/null 2>&1 && die "as a gateway with Xray stopped, its
 probes lan
 sealed "as a gateway with Xray stopped, the LAN device's probes"
 sudo docker start "${client}" >/dev/null
+# ipv6=block: none of the LAN device's IPv6 reaches the sink, Xray up or down.
+# Before any probe goes through the server, whose connections to the sink,
+# never answered, send their SYN again for seconds after.
+sudo morzer config set ipv6=block >/dev/null
+lan_gets "as a gateway under ipv6=block, the LAN device did not get through TUN and dotdash"
+began
+probes lan
+sealed "as a gateway under ipv6=block with Xray up, the LAN device's probes"
+no6 "as a gateway under ipv6=block with Xray up, the LAN device's probes"
+client=$(service_container xray)
+sudo docker stop "${client}" >/dev/null
+probes lan
+sealed "as a gateway under ipv6=block with Xray stopped, the LAN device's probes"
+no6 "as a gateway under ipv6=block with Xray stopped, the LAN device's probes"
+sudo docker start "${client}" >/dev/null
+sudo morzer config unset ipv6 >/dev/null
+client=$(service_container xray) # re-created by the change
+lan_gets "as a gateway back on ipv6=allow, the LAN device did not get through TUN and dotdash"
+began
+probes lan
+sealed "as a gateway with Xray up, the LAN device's probes"
 sudo iptables -P FORWARD DROP
-lan_gets "as a gateway with Xray back, the LAN device did not get through TUN and dotdash"
+sudo ip6tables -P FORWARD "${policy6}"
+sudo sysctl -qw "net.ipv6.conf.all.forwarding=${forward6}"
 sudo morzer config unset dns_listen >/dev/null
 sudo morzer config unset gateway >/dev/null
 sudo iptables -D DOCKER-USER -o Meta -j ACCEPT
@@ -404,6 +482,29 @@ sealed "with Xray killed"
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with Xray started after a kill, a plain request did not go through TUN and dotdash"; }
 
+# ipv6=block: Xray refuses IPv6 destinations, so nothing reaches the sink over
+# IPv6, not even by the server's way, and with Xray stopped the kill switch
+# holds it as ever. Every other scenario is ipv6=allow's, the default: over
+# IPv6 too, the sink hears only the server.
+sudo morzer config set ipv6=block >/dev/null || die "ipv6=block was refused"
+through 15 || { routes; die "with ipv6=block, a plain request did not go through TUN and dotdash"; }
+began
+probes
+bound
+sealed "with ipv6=block and Xray up"
+no6 "with ipv6=block and Xray up"
+client=$(service_container xray)
+began
+sudo docker stop "${client}" >/dev/null
+probes
+bound
+sealed "with ipv6=block and Xray stopped"
+no6 "with ipv6=block and Xray stopped"
+sudo docker start "${client}" >/dev/null
+sudo morzer config unset ipv6 >/dev/null
+through 15 || { routes; die "back on ipv6=allow, a plain request did not go through TUN and dotdash"; }
+client=$(service_container xray) # re-created by the change
+
 # An update or a restart stops the kill switch too: its rules stay, so with
 # Xray gone as well nothing gets out, and its next start adds none twice.
 ks=$(service_container killswitch)
@@ -427,7 +528,10 @@ sudo ip rule add pref 5210 fwmark 0x80000/0xff0000 lookup main
 sudo docker start "${ks}" "${client}" >/dev/null
 sleep 2
 [ "$(ip rule show pref 9001 | grep -c .)" = 1 ] || { routes; die "the kill switch's start added its rules twice"; }
-[ "$(ip rule show pref 9000 | grep -c ' oif eth0 ')" = 3 ] || { routes; die "after the kill switch's start, rule 9000 does not hold the uplink's three"; }
+for fam in -4 -6; do
+  [ "$(ip "${fam}" rule show pref 9000 | grep -c ' oif eth0 ')" = 3 ] \
+    || { routes; die "after the kill switch's start, ip ${fam} rule 9000 does not hold the uplink's three"; }
+done
 through 15 || { routes; die "with the kill switch and Xray back, a plain request did not go through TUN and dotdash"; }
 marked tun-target.test 8080 || { routes; die "with Xray back, a mesh VPN's marked connection did not go through TUN"; }
 sudo ip rule del pref 5210
@@ -597,6 +701,63 @@ sudo ip link del wan0 2>/dev/null || true
 sudo sysctl -qw ${sysctls}
 through 15 || { routes; die "with inbound_ports, back on eth0's default route, a plain request did not go through TUN and dotdash"; }
 
+# Boot, before Xray exists. A reboot's slate: the client stopped and the kill
+# switch's rules out. Then the manifest's boot step, the release's
+# killswitch.sh boot, run on this machine as its unit runs it, given bypass
+# as its environment file holds it and inbound_ports as the service's
+# environment names it: its rules hold with Xray absent,
+# both families, the DNS table and the dead end too, and bypass's and
+# inbound_ports' wait for the client, whose start adds them. No reboot here,
+# so that the step runs before the network comes up is the unit's to keep;
+# with the network up, as where an initrd brings it up first, the step holds a
+# socket bound to the uplink too.
+release=$(sudo docker inspect -f '{{range .Mounts}}{{if eq .Destination "/killswitch"}}{{.Source}}{{end}}{{end}}' \
+  "$(service_container killswitch)")
+[ -x "${release}/killswitch.sh" ] || die "the killswitch service mounts no release's killswitch.sh: ${release:-none}"
+svm=$(cat /proc/sys/net/ipv4/conf/eth0/src_valid_mark)
+sudo sysctl -qw net.ipv4.conf.eth0.src_valid_mark=1
+bypass='mark:0x4000/0xff00'
+printf '%s\n' "${bypass}" | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass=${bypass} was refused"
+out=$(sudo morzer stop 2>&1) || die "morzer stop failed: ${out}"
+sudo "${release}/killswitch.sh" off >/dev/null
+ip -o link show Meta >/dev/null 2>&1 && die "with the client stopped, its TUN interface is still there"
+{ ip rule; ip -6 rule; } | grep -qE '^(9[0-9]|899[45]|900[0-2]):' && { routes; die "with the kill switch's rules out, some are still there"; }
+keep=/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf
+sudo rm -f "${keep}"
+began
+sudo env DOTDASH_CLIENT_PARAM_BYPASS="${bypass}" INBOUND_PORTS=8022 "${release}/killswitch.sh" boot >/dev/null \
+  || die "the boot step failed"
+for fam in -4 -6; do
+  for pref in 98 99 9001 9002; do
+    ip "${fam}" rule show pref "${pref}" | grep -q . || { routes; die "after the boot step, there is no ip ${fam} rule ${pref}"; }
+  done
+  [ "$(ip "${fam}" rule show pref 9000 | grep -c ' oif eth0 ')" = 3 ] \
+    || { routes; die "after the boot step, ip ${fam} rule 9000 does not hold the uplink's three"; }
+  ip "${fam}" route show table 9002 | grep -q '^unreachable default' \
+    || { routes; die "after the boot step, ip ${fam} table 9002 is not unreachable"; }
+  ip "${fam}" route show table 9007 | grep -q ' dev eth0 ' || { routes; die "after the boot step, ip ${fam} table 9007 has no dead end"; }
+  for pref in 92 97; do
+    ! ip "${fam}" rule show pref "${pref}" | grep -q . || { routes; die "the boot step put in bypass's ip ${fam} rule ${pref}"; }
+  done
+done
+! ip rule show pref 8994 | grep -q . || { routes; die "the boot step put in inbound_ports' rule 8994"; }
+sudo nft list table inet dotdash >/dev/null || die "after the boot step, there is no nft table inet dotdash"
+[ -f "${keep}" ] || die "the boot step did not write ${keep}"
+probes
+bound
+sealed "at boot, before Xray exists"
+out=$(sudo morzer start 2>&1) || die "morzer start after the boot step failed: ${out}"
+for _ in $(seq 15); do ip rule show pref 8994 | grep -q . && ip -6 rule show pref 92 | grep -q . && break; sleep 1; done
+for fam in -4 -6; do
+  ip "${fam}" rule show pref 92 | grep -q 'fwmark 0x4000/0xff00' \
+    || { routes; die "with the client started after the boot step, bypass's ip ${fam} rule 92 is not there"; }
+done
+ip rule show pref 8994 | grep -q . || { routes; die "with the client started after the boot step, inbound_ports' rule 8994 is not there"; }
+through 15 || { routes; die "with the client started after the boot step, a plain request did not go through TUN and dotdash"; }
+sudo morzer config unset bypass >/dev/null || die "unsetting bypass failed"
+sudo sysctl -qw "net.ipv4.conf.eth0.src_valid_mark=${svm}"
+sudo rm -f "${keep}"
+
 sudo morzer config set killswitch=off >/dev/null
 ip rule | grep -qE '^900[12]:' && { routes; die "with killswitch=off, the kill switch's rules are still there"; }
 through 15 || { routes; die "with killswitch=off, a plain request did not go through TUN and dotdash"; }
@@ -613,7 +774,7 @@ got=$(sudo jq -c '[.outbounds[] | .streamSettings.sockopt.mark] | unique' "${run
 
 sudo morzer config unset installation.profile >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "back on the base files, the TUN interface is still there"
-ip rule | grep -qE '^(899[4-9]|900[0-2]):' && { routes; die "back on the base files, the kill switch's rules are still there"; }
+{ ip rule; ip -6 rule; } | grep -qE '^(899[4-9]|900[0-2]):' && { routes; die "back on the base files, the kill switch's rules are still there"; }
 [ -z "$(ip route show table 9005 2>/dev/null)" ] || { routes; die "back on the base files, inbound_ports' table 9005 is still there"; }
 tables=$(sudo docker exec "$(service_container killswitch)" nft list tables 2>&1)
 grep -q dotdash <<<"${tables}" && die "back on the base files, the kill switch's nft tables are still there: ${tables}"
@@ -629,9 +790,14 @@ sudo ip netns pids dnslan | xargs -r sudo kill
 sudo ip netns del dnslan
 sudo ip link del dnsbr 2>/dev/null || true
 sudo iptables -t mangle -D POSTROUTING -d "${sink}" ! -o Meta -j TEE --gateway 10.96.0.2
+sudo ip6tables -t mangle -D POSTROUTING -d "${sink6}" ! -o Meta -j TEE --gateway 2001:db8:96::2
 sudo ip netns pids sink | xargs -r sudo kill
 sudo ip netns del sink
 sudo ip link del sinkbr 2>/dev/null || true
 sudo ip addr del "${server}/32" dev lo
+sudo ip -6 addr del "${server6}/128" dev lo
+sudo ip -6 route del default via 2001:db8:1::1 dev eth0
+sudo ip -6 addr del 2001:db8:1::2/64 dev eth0
+sudo sysctl -qw "net.ipv6.conf.eth0.disable_ipv6=${v6}" "net.ipv6.conf.lo.disable_ipv6=${lo6}"
 [ "$(plain https://www.gstatic.com/generate_204)" = 204 ] || die "back on the base files, the rig's own requests don't get out"
-echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, with Xray down too, as the sink shows; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"
+echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, IPv6 too, with Xray down and from boot too, as the sink shows; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"

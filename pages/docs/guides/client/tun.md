@@ -2,7 +2,8 @@
 
 The `tun` profile sends every connection on the machine through dotdash,
 containers and IPv6 included, with no proxy settings. The proxy port and the
-[rules](rules.md) stay. It is Linux only.
+[rules](rules.md) stay. A Mac has its own `tun` profile: see [the Mac
+guide](mac.md).
 
 ```sh
 sudo morzer config set installation.profile=tun
@@ -66,9 +67,10 @@ sudo /opt/dotdash-client/current/killswitch/killswitch.sh off    # until the cli
 
 ### What the kill switch guarantees
 
-**Tested** means the client's tests check it on every change, by recording
-any packet that leaves around dotdash rather than by a request failing.
-**Designed** means the kill switch is built for it, but no test checks it.
+**Tested** means the client's tests check it on every change. A check that
+nothing leaks records any packet that leaves around dotdash, rather than
+waiting for a request to fail. **Designed** means the kill switch is built
+for it, but no test checks it.
 
 | Under `tun` | Linux | Linux, as a gateway | Mac |
 |---|---|---|---|
@@ -77,13 +79,25 @@ any packet that leaves around dotdash rather than by a request failing.
 | Xray killed | tested | — | tested |
 | No links in the subscription | tested | — | tested |
 | The kill switch and Xray both restarting, as in an update | tested | — | tested |
-| From boot, before Xray starts | designed | — | designed |
+| From boot, before Xray starts | tested | — | designed |
 | DNS to any resolver while Xray is down | tested | tested | tested |
-| IPv6 | designed | designed | designed |
+| IPv6 | tested | tested | designed |
 | A mesh VPN's own traffic while Xray is down | tested | — | tested |
 | `bypass` lets around only what it names | tested | — | tested |
 | `killswitch=off`, then on again | tested | — | tested |
 | A program that binds its sockets to the network interface | tested | — | tested |
+
+- From boot is tested by running the step morzer runs at boot by hand, not
+  by rebooting: that it runs before the network comes up is designed.
+- From the network coming up at boot until the client starts, a program that
+  binds its sockets to the network interface is not held. The kill switch
+  holds it within 5 seconds of the client starting.
+- On Linux, `bypass`'s `mark:`, `uid:` and `net:` entries are tested, and
+  `tailscale` is designed: the tests have no Tailscale to let around.
+- On a Mac, from boot is designed: launchd loads the kill switch at boot
+  before anything else, but the tests don't reboot the Mac.
+- On a Mac, IPv6 is designed: the TUN takes IPv4 only and the kill switch
+  drops IPv6 going out, but the tests' Mac has no IPv6 route to check it on.
 
 ### From boot
 
