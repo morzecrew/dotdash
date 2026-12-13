@@ -92,8 +92,10 @@ sudo morzer task run device-pseudonyms --output -- 3f9a1c2b4d5e   # one, by pseu
   the device's ids, which its servers accept directly, and its subscription
   token, which fetches it again. The relay could serve a device other links.
   A dotdash client refuses a subscription with any outbound but VLESS,
-  Hysteria2 and its DNS one, so not one that sends traffic straight out;
-  another app takes whatever the relay serves;
+  Hysteria2 and its DNS one, so not one that sends traffic straight out.
+  With [signed subscriptions](devices.md#signed-subscriptions), it takes
+  only what its servers signed, so none the relay changed, swapped or
+  replayed. Another app takes whatever the relay serves;
 - every SSH login's source address, unless you use a jump host
   ([What every machine needs](../get-started/index.md#what-every-machine-needs));
 - under `cert_issuer=acme-dns`, the wildcard key over its parent

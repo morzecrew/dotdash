@@ -249,7 +249,7 @@ services:
       # read them, for the facts.
       - observatory:/observatory:ro
     # relay_seed for relay-config, which prints a relay its id here.
-    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
+    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed, subscription_signing_key]
 
   # Writes each device's subscription into the subscription volume at start
   # (tasks/subscription.sh), as client-config would print its links, and then
@@ -273,7 +273,7 @@ services:
           subpath: usr/local/bin
       - subscriptions:/sub
     # relay_seed for the relays' lists, named by each relay's id here.
-    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed]
+    secrets: [vless_clients, vless_seed, xhttp_path, cdn_xhttp_path, reality_key, reality_short_id, subscription_key, kcp_seed, relay_seed, relays, hysteria2_key, hysteria2_seed, subscription_signing_key]
     # Healthy once every device's file is written; restarted for a changed
     # secret or parameter, it is not until they are written again.
     healthcheck:
@@ -445,6 +445,8 @@ secrets:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/reality_short_id_second
   subscription_key:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/subscription_key
+  subscription_signing_key:
+    file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/subscription_signing_key
   relay_seed:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/relay_seed
   relays:

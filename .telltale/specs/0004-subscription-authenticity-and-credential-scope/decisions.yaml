@@ -37,16 +37,31 @@ decisions:
 - id: 3
   grade: ASSUMED
   text: |-
-    A new server secret subscription_signing_key holds an Ed25519 seed, the same on every server of a group, mounted only into the subscription service.
+    A server secret subscription_signing_key holds 32 random bytes as 64 hex characters, the same on every server of a group, mounted into the subscription service and, to print the pin, into client-config. HKDF-SHA256 derives from it an Ed25519 key (info 'dotdash-subscription-v1 ed25519') and an ML-DSA-65 key (info 'dotdash-subscription-v1 ml-dsa-65'), and a pinned client takes a config only when both signatures verify.
   paths:
   - bundles/server/secrets.schema.yaml
   - "bundles/server/compose/**"
+  history:
+  - at: "2026-12-13T00:22:54Z"
+    field: text
+    was: |-
+      A new server secret subscription_signing_key holds an Ed25519 seed, the same on every server of a group, mounted only into the subscription service.
+    why: |-
+      Settled by the owner on 2026-12-13, as P2 built it. The owner chose the hybrid signature; client-config needs the key to print the pin (p2#13).
+    from: p2#7
 - id: 4
   grade: ASSUMED
   text: |-
-    <token>.json is the envelope {"dotdash_subscription": 1, "issued": <unix seconds>, "body": <Xray config>, "sig": "<base64>"}, signed over dotdash-subscription-v1\n<token>\n<issued>\n followed by the JSON of body exactly as written.
+    <token>.json is the envelope {"dotdash_subscription": 1, "issued": <unix seconds>, "body": <Xray config>, "key": "<base64>", "sig": "<base64>"}, signed over dotdash-subscription-v1\n<token>\n<issued>\n followed by the JSON of body exactly as written; key and sig are Ed25519's then ML-DSA-65's.
   paths:
   - bundles/server/tasks/subscription.sh
+  history:
+  - at: "2026-12-13T00:23:00Z"
+    field: text
+    was: |-
+      <token>.json is the envelope {"dotdash_subscription": 1, "issued": <unix seconds>, "body": <Xray config>, "sig": "<base64>"}, signed over dotdash-subscription-v1\n<token>\n<issued>\n followed by the JSON of body exactly as written.
+    why: Settled by the owner on 2026-12-13, as P2 built it.
+    from: p2#8
 - id: 5
   grade: ASSUMED
   text: |-
@@ -54,24 +69,54 @@ decisions:
 - id: 6
   grade: ASSUMED
   text: |-
-    A client with no pin accepts an unsigned body, and unwraps an envelope without checking it, so servers can sign before clients pin.
+    A client with no pin accepts an unsigned body and unwraps a version 1 envelope without checking it, so servers can sign before clients pin; an envelope of any other version is refused, pin or not.
+  history:
+  - at: "2026-12-13T00:22:54Z"
+    field: text
+    was: |-
+      A client with no pin accepts an unsigned body, and unwraps an envelope without checking it, so servers can sign before clients pin.
+    why: |-
+      Settled by the owner on 2026-12-13, as P2 built it. An image cannot know where another version keeps the body (p2#14).
 - id: 7
   grade: ASSUMED
   text: |-
-    The pin is a list of public keys, so a signing key rotates by adding the new key to clients, switching servers, then removing the old key.
+    The pin is a list of base64 SHA-256 hashes of the signing key's public keys, so a signing key rotates by adding the new pin to clients, switching servers, then removing the old pin.
+  history:
+  - at: "2026-12-13T00:23:00Z"
+    field: text
+    was: |-
+      The pin is a list of public keys, so a signing key rotates by adding the new key to clients, switching servers, then removing the old key.
+    why: Settled by the owner on 2026-12-13, as P2 built it.
+    from: p2#9
 - id: 8
-  grade: OPEN
-  text: "Where a native client's pinned subscription key comes from."
+  grade: ASSUMED
+  text: |-
+    A native client's pin comes from the client parameter subscription_pin, one or more pins separated by spaces, which client-config prints below the URLs.
   paths:
   - bundles/client/manifest.yaml
-  options:
-  - |-
-    A: a new client parameter subscription_pin (a list of base64 keys) that client-config prints beside the URLs; explicit, one more value to copy
-  - |-
-    B: a #pin=<key> fragment on each native URL line in subscription_url; one value to copy, but the same URL handed to an app carries an odd fragment
-  - |-
-    C: trust on first use, pinning the key of the first signed body; nothing to copy, unprotected on first fetch
-  lean: A
+  history:
+  - at: "2026-12-13T00:22:54Z"
+    field: text
+    was: "Where a native client's pinned subscription key comes from."
+    why: Settled by the owner on 2026-12-13, as P2 built it. Lean A (p2#6).
+  - at: "2026-12-13T00:22:55Z"
+    field: grade
+    was: OPEN
+    why: Settled by the owner on 2026-12-13, as P2 built it.
+  - at: "2026-12-13T00:22:55Z"
+    field: options
+    was:
+    - |-
+      A: a new client parameter subscription_pin (a list of base64 keys) that client-config prints beside the URLs; explicit, one more value to copy
+    - |-
+      B: a #pin=<key> fragment on each native URL line in subscription_url; one value to copy, but the same URL handed to an app carries an odd fragment
+    - |-
+      C: trust on first use, pinning the key of the first signed body; nothing to copy, unprotected on first fetch
+    why: Settled by the owner on 2026-12-13, as P2 built it.
+  - at: "2026-12-13T00:22:55Z"
+    field: lean
+    was: A
+    why: Settled by the owner on 2026-12-13, as P2 built it.
 - id: 9
   grade: ASSUMED
   text: |-
@@ -128,3 +173,48 @@ decisions:
   text: |-
     A cached copy is held to the same allowlist as a fetched body; one that fails it is not used, and Xray starts with no outbounds until a fetch succeeds. The message reads: subscription: <file>: the copy in XRAY_SUBSCRIPTION_CACHE is not used: <reason>.
   from: p1#10
+- id: 15
+  grade: ASSUMED
+  text: |-
+    subscription_signing_key is optional and has no generator: unset, <token>.json is the bare Xray config as before; set on every server of a group, each signs.
+  from: p2#3
+- id: 16
+  grade: ASSUMED
+  text: |-
+    In P2 signing is opt-in: an operator sets subscription_signing_key on every server of a group and subscription_pin on each client by hand. A later phase has the manager make each group's key, push it with the group's shared keys, and pin every client it manages whose release takes subscription_pin.
+  from: p2#2
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The server signs with the xray image's 'xray-entrypoint subscription-sign <seed file> <token> <issued>', which reads the body on stdin and writes the envelope, and prints the pin with 'xray-entrypoint subscription-pin <seed file>'; signing and verifying are one Go implementation.
+  from: p2#4
+- id: 18
+  grade: ASSUMED
+  text: |-
+    A pinned client's cache keeps when its config was issued in the same file as the outbounds, {"issued": <unix seconds>, "outbounds": [...]}, written only once Xray runs on them; start takes its floor from that copy, and with a pin a copy without issued (an unpinned client's bare array) is not used.
+  from: p2#12
+- id: 19
+  grade: ASSUMED
+  text: |-
+    A pinned client verifies a signed config for the token that is its subscription URL's last path segment, without .json, 32 lowercase hex; a URL of another shape never verifies.
+  from: p2#15
+- id: 20
+  grade: ASSUMED
+  text: |-
+    issued is the signing server's subscription service start time, in seconds; a client failing over to another server of its group takes that server's configs only once it signs later than the newest it took.
+  from: p2#16
+- id: 21
+  grade: ASSUMED
+  text: |-
+    A subscription_pin that is set but holds no pin of 44 base64 characters stops the client at start with XRAY_SUBSCRIPTION_PIN: pin N is not one subscription-pin prints, 44 base64 characters; it never runs unchecked.
+  from: p2#17
+- id: 22
+  grade: ASSUMED
+  text: |-
+    A subscription_signing_key that can't sign stops the subscription service, so the apply that set it fails; files written before stay served until a key that signs is set.
+  from: p2#18
+- id: 23
+  grade: ASSUMED
+  text: |-
+    Servers sign only once every client of the group runs a release that reads signed configs; the client's rollback_safe stays true, since rolling a client back breaks it only while its servers sign.
+  from: p2#19

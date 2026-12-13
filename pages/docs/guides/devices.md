@@ -166,6 +166,48 @@ The server looks the exit up through the upstreams every ten minutes
 (`exit_ipv4_url`, `exit_info_url`). Under `upstream_mode=balance` the name
 shows one of the exits.
 
+### Signed subscriptions
+
+A [client machine](../get-started/client.md) can take only a subscription
+its servers signed for it, so a relay or CDN that serves it can't change
+it, hand it another device's, or bring back an older one. The signature
+is Ed25519 and ML-DSA-65 together, so it holds against a quantum computer
+too.
+
+Update every client machine to this release first. An earlier release
+can't read a signed config: it keeps the links it has and takes no update
+until it's updated.
+
+1. Make one key and set it on every server of the group:
+
+    ```sh
+    openssl rand -hex 32 | sudo morzer secret set subscription_signing_key
+    ```
+
+2. Print the pin, which `client-config` adds below the URLs:
+
+    ```sh
+    sudo morzer task run client-config --output -- laptop
+    ```
+
+3. Set it on each client machine:
+
+    ```sh
+    sudo morzer config set subscription_pin=<pin>
+    ```
+
+Set the pin only once the servers sign. A pinned client doesn't use the
+unsigned copy it kept from before, so it starts with no links until it
+fetches a signed config. From then on it refuses an unsigned or older
+subscription and keeps the links it has.
+
+To change the key without cutting clients off, give them both pins,
+separated by a space, then set the new key on the servers, then drop the old
+pin.
+
+Other apps fetch the device's links, which aren't signed. Where a relay
+isn't trusted, give them a server's URL rather than the relay's.
+
 ### Refreshing through the tunnel
 
 A direct refresh shows the subscription's host to the network. Through a

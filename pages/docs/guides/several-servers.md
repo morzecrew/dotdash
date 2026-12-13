@@ -10,8 +10,8 @@ server, and the Xray config fails over between them.
 
     ```sh
     # on the first server; sudo on b.example.com must not prompt
-    for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key relay_seed relays hysteria2_key hysteria2_seed; do
-      sudo test -s /run/dotdash/secrets/$s || continue   # relays, while it holds no line
+    for s in vless_clients vless_seed reality_key reality_short_id xhttp_path kcp_seed subscription_key subscription_signing_key relay_seed relays hysteria2_key hysteria2_seed; do
+      sudo test -s /run/dotdash/secrets/$s || continue   # relays and subscription_signing_key, while unset
       sudo cat /run/dotdash/secrets/$s | ssh b.example.com sudo morzer secret set $s
     done
     sudo morzer config get relay_flags | ssh b.example.com sudo morzer config set --set-file relay_flags=-
@@ -33,6 +33,7 @@ mismatch gives devices dead links.
 | Profiles, `https_port` or `entry_port`, `xhttp_reality_port`, `kcp_port`, `kcp_header`, `kcp_open` and `hysteria2_port` | Links carry them. |
 | `kcp_seed`, `hysteria2_key`, and `hysteria2_seed` under `hysteria2_cert=own` | mKCP and Hysteria2 links carry them. |
 | `subscription_key` | A relay fetches a device's subscription from any server. |
+| `subscription_signing_key` | A client pins one key for every server ([Signed subscriptions](devices.md#signed-subscriptions)). |
 | `reality_key_second`, `reality_short_id_second` | Needed while [rotating the REALITY key](../operate/server.md#rotating-the-reality-key). |
 | `relay_seed`, `name`, `relays`, `relay_flags` | Relays treat the servers as one group. |
 

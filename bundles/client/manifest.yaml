@@ -197,6 +197,11 @@ parameters:
     default: ""
     description: "One link that all traffic through dotdash takes, by its name as the links task shows it, such as dotdash-relay-1-hy2. Strict: while it is down, or once the subscription no longer has it, nothing gets through dotdash, and nothing falls back to another link or to openflux. Empty: each new connection takes the link that answered fastest"
     services: [xray]
+  subscription_pin:
+    type: string
+    default: ""
+    description: "The pin of the servers' signing key, as client-config prints it (subscription_pin=...), or several separated by spaces while a key rotates. Set, the client takes only a subscription those servers signed for this device, never an older one, so a relay or CDN can't change it. Empty: any subscription is taken"
+    services: [xray]
 
 images:
   # The tun profile's kill switch, and its cleanup under the base files
@@ -208,7 +213,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:717986f5e0880e228aca87baf69980b3dc260943aa532c5c3bd3d405dd57f985
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 

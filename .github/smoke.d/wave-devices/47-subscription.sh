@@ -45,6 +45,7 @@ restore() {
   sudo morzer config unset exit_ipv4_url exit_info_url exit_score_url >/dev/null 2>&1 || true
   sudo morzer config unset happ_routing subscription_refresh >/dev/null 2>&1 || true
   sudo morzer config unset direct >/dev/null 2>&1 || true
+  sudo morzer secret remove subscription_signing_key >/dev/null 2>&1 || true
 }
 trap restore EXIT
 
@@ -141,6 +142,43 @@ grep -qix 'content-type: application/json' <<<"$(curl -s -o /dev/null -D - --max
   die "the URL asked for as anything does not serve the links"
 echo "${0##*/}: the URL asked for as JSON serves the Xray config, and asked otherwise the links"
 echo "${0##*/}: <url>.json serves the device's Xray config, as JSON and no-store"
+
+# subscription_signing_key: each config goes out in an envelope signed for its
+# token, carrying the keys whose SHA-256 is the pin client-config prints;
+# removed, the bare config again. A client checks the signatures themselves
+# (client-smoke.d/15-pin.sh, and the image's own tests).
+openssl rand -hex 32 | sudo morzer secret set subscription_signing_key >/dev/null || die "could not set subscription_signing_key"
+pin=$(sudo morzer task run client-config --output | sed -n 's/^subscription_pin=//p' | head -1)
+[ -n "${pin}" ] || die "client-config prints no subscription_pin with subscription_signing_key set"
+for _ in $(seq 30); do
+  envelope=$(fetch "${url}.json")
+  jq -e '.dotdash_subscription == 1' <<<"${envelope}" >/dev/null 2>&1 && break
+  sleep 2
+done
+jq -e '.dotdash_subscription == 1 and (.issued | type) == "number" and (.sig | length) > 0' <<<"${envelope}" >/dev/null 2>&1 ||
+  die "<url>.json is not a signed envelope with subscription_signing_key set"
+[ "$(jq -S .body <<<"${envelope}")" = "$(jq -S . <<<"${config}")" ] ||
+  die "the signed <url>.json does not hold the Xray config client-config prints"
+[ "$(jq -r .key <<<"${envelope}" | base64 -d | openssl dgst -sha256 -binary | base64 -w0)" = "${pin}" ] ||
+  die "the pin client-config prints is not that of the key <url>.json carries"
+# The Ed25519 half, checked by openssl over the body as served and this URL's
+# token, so a body changed after signing, or signed for another token, fails
+# here. This openssl has no ML-DSA; the image's own tests check that half.
+body=${envelope#*\"body\": }
+body=${body%, \"key\": \"*}
+work=$(mktemp -d)
+jq -r .key <<<"${envelope}" | base64 -d >"${work}/key"
+jq -r .sig <<<"${envelope}" | base64 -d | head -c 64 >"${work}/sig"
+{ printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; head -c 32 "${work}/key"; } >"${work}/pub.der"
+printf 'dotdash-subscription-v1\n%s\n%s\n%s' "${url##*/}" "$(jq -r .issued <<<"${envelope}")" "${body}" >"${work}/signed"
+openssl pkeyutl -verify -pubin -keyform DER -inkey "${work}/pub.der" -rawin -in "${work}/signed" -sigfile "${work}/sig" >/dev/null 2>&1 ||
+  die "<url>.json's Ed25519 signature does not verify for its token"
+rm -r "${work}"
+sudo morzer secret remove subscription_signing_key >/dev/null || die "could not remove subscription_signing_key"
+for _ in $(seq 30); do [ "$(fetch "${url}.json")" = "${config}" ] && break; sleep 2; done
+[ "$(fetch "${url}.json")" = "${config}" ] || die "with subscription_signing_key removed, <url>.json is not the bare config again"
+! sudo morzer task run client-config --output | grep -q '^subscription_pin=' || die "client-config prints a pin with no signing key"
+echo "${0##*/}: subscription_signing_key signs <url>.json for its token, and client-config prints the pin it verifies under"
 
 headers "${url}" | grep -qi '^routing:' && die "a subscription sends Happ's routing header with happ_routing none"
 profile='{"Name": "dotdash-smoke", "GlobalProxy": "true", "DirectSites": [], "DirectIp": ["geoip:private"]}'

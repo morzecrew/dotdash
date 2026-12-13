@@ -66,6 +66,9 @@ The port listens on `127.0.0.1` only.
 - It keeps the last good outbounds, and retries every 30 seconds after a
   start without a fetch.
 - Relays in the subscription are outbounds like the others.
+- With `subscription_pin`, it takes only a subscription its servers
+  [signed](../guides/devices.md#signed-subscriptions) for it, and keeps
+  only a signed copy.
 
 ## Which link
 
