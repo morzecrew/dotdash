@@ -39,7 +39,7 @@ test('set up, enrol a passkey, lock, unlock, sign in, then edit the draft', asyn
         await expect(page.getByText('Publish waits for a recovery kit')).toBeVisible()
         await page.getByRole('button', {name: 'Generate an identity and a kit'}).click()
         const save = page.getByRole('dialog', {name: 'Save this identity now'})
-        await expect(save.getByTestId('identity')).toHaveText(/^AGE-SECRET-KEY-1/)
+        await expect(save.getByTestId('identity')).toHaveText(/^AGE-SECRET-KEY-PQ-1/)
         await page.keyboard.press('Escape')
         await expect(save).toBeVisible()
         await expect(save.getByRole('button', {name: 'Done'})).toBeDisabled()

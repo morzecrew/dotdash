@@ -12,7 +12,9 @@ import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +24,7 @@ from forze.base.exceptions import exc
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import Refused
+from ..core import keys
 from ..core.join import home
 from ..core.roster import PRODUCTS, Machine, Strict, _say, line
 from ..core.status import OLDER
@@ -368,6 +371,14 @@ class Secret(str):
         return "Secret(...)"
 
 
+class Key(Secret):
+    """The authority's minisign key, which state publish reads with its
+    ML-DSA-65 key beside it, at <key>.mldsa65 (morzer 0.25). run passes it as
+    <a private temporary directory>/key, with key.mldsa65 beside it, each a
+    symlink to its in-memory file: the directory holds no key, and goes after
+    the call."""
+
+
 def memfd() -> int:
     """An anonymous file in memory, closed at exec unless passed (pass_fds)."""
     if hasattr(os, "memfd_create"):
@@ -381,9 +392,10 @@ def memfd() -> int:
 class Authority(Strict):
     """What morzer needs of the authority, each as its file holds it: the
     target it publishes to, the manager's credential document for it, the
-    minisign secret key that signs documents, and the age identity facts are
-    encrypted to; and the key's and identity's public halves, which every
-    machine pins (sync.authority) and encrypts its facts to (sync.recipient).
+    minisign secret key that signs documents, with the ML-DSA-65 key derived
+    from it (keys.authority_pq), and the age identity facts are encrypted to;
+    and the key's and identity's public halves, which every machine pins
+    (sync.authority) and encrypts its facts to (sync.recipient).
     Set at first run, the bucket and the keys each on its own. Sealed with the
     rest, and no read endpoint returns the target's credential, the key or
     the identity."""
@@ -399,6 +411,12 @@ class Authority(Strict):
         """Whether it reads facts and publishes: a target, a key and an identity."""
         return bool(self.target and self.key and self.identity)
 
+    @property
+    def pinned(self) -> str:
+        """What a machine on morzer 0.25 or later pins as sync.authority: the
+        minisign key's public half and the ML-DSA-65 key's, comma-separated."""
+        return f"{self.public},{keys.authority_pq(self.key)[1]}"
+
 
 # A fleet row's read that got no answer (rows, unread), told from one that
 # answered without the machine's row (None).
@@ -409,7 +427,7 @@ class Morzer:
         self.machines, self.binary = machines, binary
         self.target = authority.target
         # None until the authority is made: the bucket's test reads with neither.
-        self.key, self.identity = (authority.key and Secret(authority.key)), (authority.identity and Secret(authority.identity))
+        self.key, self.identity = (authority.key and Key(authority.key)), (authority.identity and Secret(authority.identity))
         self.creds = ["--credentials-file", Secret(authority.credentials)] if authority.credentials else []
         # rows' machines whose row a newer morzer wrote, by name: the release of ours.
         self.newer: dict[str, str] = {}
@@ -434,14 +452,23 @@ class Morzer:
         manager.morzer_missing, for the route that asked, or the observe loop's
         log."""
         fds: list[int] = []
+        links = None
+
+        def put(value: str) -> str:
+            fds.append(fd := memfd())
+            with open(fd, "wb", closefd=False) as f:
+                f.write(value.encode())
+            return f"/dev/fd/{fd}"
         try:
             argv = [self.binary]
             for a in args:
-                if isinstance(a, Secret):
-                    fds.append(fd := memfd())
-                    with open(fd, "wb", closefd=False) as f:
-                        f.write(a.encode())
-                    a = f"/dev/fd/{fd}"
+                if isinstance(a, Key):
+                    links = tempfile.mkdtemp(prefix="morzer-")
+                    os.symlink(put(a), path := os.path.join(links, "key"))
+                    os.symlink(put(keys.authority_pq(a)[0]), path + ".mldsa65")
+                    a = path
+                elif isinstance(a, Secret):
+                    a = put(a)
                 argv.append(a)
             try:
                 return subprocess.run(argv, input=stdin, capture_output=True, text=True, check=False,
@@ -457,6 +484,8 @@ class Morzer:
         finally:
             for fd in fds:
                 os.close(fd)
+            if links:
+                shutil.rmtree(links)
 
     def facts(self, m: Machine) -> tuple[dict | None, str]:
         """A machine's facts (check), or None and why there are none."""

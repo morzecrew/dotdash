@@ -443,8 +443,10 @@ run)
 	done
 	;;
 off)
-	# The killswitch-off task: the way out when Xray can't start and so no
-	# apply can finish, after `morzer stop`.
+	# The killswitch-off task, and on Linux the way out when Xray can't start
+	# and so no apply can finish: after `morzer stop`, run on the host from
+	# the release (/opt/dotdash-client/current/killswitch/killswitch.sh off),
+	# since morzer runs no task while the client is stopped.
 	off
 	echo "killswitch: off until the killswitch service runs again, which puts it back within 5 s unless sudo morzer stop stopped it; to keep it off: sudo morzer config set killswitch=off"
 	;;

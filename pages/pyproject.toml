@@ -18,4 +18,4 @@ default-groups = ["docs"]
 # Zensical's mike fork, which has no PyPI release. Pinned to a commit, the one
 # bloomery and forze use, so a later `uv lock` can't move it silently.
 [tool.uv.sources]
-mike = { git = "https://github.com/squidfunk/mike", rev = "2d4ad799442f4592db8ad53b179bfb33db8c69ac" }
+mike = { git = "https://github.com/squidfunk/mike", rev = "e9dd7df82f877eaadc2ee07047da36c45f6772ea" }

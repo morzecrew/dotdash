@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The manager offers cyberchef, memos and dufs among the cover apps**: a data toolkit anyone can use, a note-taking app's sign-in page and a file server behind a password. **Add a cover app** and **Swap to** install them, **Uninstall** takes them off; each installs once dotdash-utils releases it.
+
 - **The client's `link` pins one link**: `sudo morzer config set link=<name>` sends everything through dotdash by that link. The pin is strict, with no fallback while the link is down. Unset, each new connection takes the fastest link, as before.
 
 - **The client's `links` task** prints each link's state and last probe's time, fastest first: `sudo morzer task run links --output`.
@@ -27,7 +29,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
 
+### Fixed
+
+- **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
+
+- **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.
+
 ### Security
+
+- **Recovery kits and authorities the manager makes use hybrid age keys** (`age1pq1…`, ML-KEM-768 and X25519), and machines it installs with such a kit keep their secrets on hybrid keys. Open a kit with age 1.3 or later ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#hybrid-age-keys)).
+
+- **The manager signs every document with ML-DSA-65 too**, which machines it joins on morzer 0.25 or later check. Take over again a machine joined before to pin it ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#the-authoritys-ml-dsa-65-key)). Then an earlier manager can't send it documents.
 
 - **The client refuses a subscription with an outbound dotdash never serves**: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.
 

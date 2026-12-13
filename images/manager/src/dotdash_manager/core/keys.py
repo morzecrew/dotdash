@@ -1,4 +1,4 @@
-"""The keys and ids the manager makes: the authority's signing key, each server
+"""The keys and ids the manager makes: the authority's signing keys, each server
 group's shared keys, every device's id, the client machines' proxy passwords
 and acme-dns's register token, and the rules Xray and the servers hold them to. The aggregate's copies hold them (app.aggregate.Copy),
 and render reads them as a state dict of this shape (Copy.state)."""
@@ -10,6 +10,7 @@ import secrets
 import uuid
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from .. import Refused
@@ -60,6 +61,20 @@ def signing_public(key: str) -> str:
             Ed25519PrivateKey.from_private_bytes(sk[:32]).public_key().public_bytes_raw() != sk[32:]:
         raise Refused("this minisign secret key is damaged: its checksum or halves don't match")
     return base64.b64encode(b"Ed" + kid + sk[32:]).decode()
+
+
+def authority_pq(key: str) -> tuple[str, str]:
+    """The authority's ML-DSA-65 key, as morzer 0.25 reads it beside its
+    minisign key (`mldsa65-seed:<base64>`, at <key>.mldsa65), and its public
+    key (`mldsa65:<base64>`), which machines pin with the minisign one as
+    sync.authority. Its seed is SHA-256 over a label and the minisign key's
+    Ed25519 seed: a function of the sealed key, so an authority made before
+    has it from its first load. Breaking Ed25519 yields its scalar, not the
+    seed the scalar is hashed from, so not this key."""
+    seed = hashlib.sha256(b"dotdash-manager authority mldsa65\n"
+                          + base64.b64decode(key.strip().splitlines()[-1])[62:94]).digest()
+    public = MLDSA65PrivateKey.from_seed_bytes(seed).public_key().public_bytes_raw()
+    return f"mldsa65-seed:{base64.b64encode(seed).decode()}\n", f"mldsa65:{base64.b64encode(public).decode()}"
 
 
 def b64url(raw: bytes) -> str:
