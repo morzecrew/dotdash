@@ -6196,7 +6196,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>An authority may set the signing names</strong>: a server's <code>subscription_issued</code> and <code>subscription_signing_key</code> and a client's <code>subscription_pin</code>, so on a machine under sync, setting them by hand needs <code>--force</code>. A value set before stays until a document sets it.</li>
+<li>
+<p><strong>An authority may set the signing names</strong>: a server's <code>subscription_issued</code> and <code>subscription_signing_key</code> and a client's <code>subscription_pin</code>, so on a machine under sync, setting them by hand needs <code>--force</code>. A value set before stays until a document sets it.</p>
+</li>
+<li>
+<p><strong>A canary checks a relay by its id at relays</strong>: the manager sends it once the group's servers report it, and <code>canary-config</code> prints it for a canary set up by hand. Update the manager before the servers, and replace <code>&lt;id&gt;</code> in each hand-made relay line, or checks of the relay fail.</p>
+</li>
 </ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>
@@ -6208,6 +6213,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </li>
 <li>
 <p><strong>A subscription refused through dotdash isn't fetched again directly</strong>: the client tries its next URL instead. A fetch through dotdash that gets nothing or an error answer still falls back to a direct one.</p>
+</li>
+<li>
+<p><strong>Devices reach relays by an id of their own there, which no server accepts</strong>, so a seized relay's device list gets nobody onto a server. Every link through a relay changes once: devices pick the new ones up at their next subscription refresh, and links handed out by hand need printing again.</p>
 </li>
 </ul>
 <h2 id="0360-2026-12-12"><a href="https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0">0.36.0</a> - 2026-12-12<a class="headerlink" href="#0360-2026-12-12" title="Permanent link">&para;</a></h2>

@@ -2400,7 +2400,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 <li><strong>Another group's servers:</strong> that group's <code>canary-config</code> lines. The
   canary needs a <code>vless_clients</code> line there.</li>
 <li><strong>A relay:</strong> its <code>relay-entry</code> line, once per group. Fill in <code>&lt;group&gt;</code> and
-  <code>&lt;id&gt;</code> from that group's <code>canary-config</code>.</li>
+  <code>&lt;id&gt;</code>, the canary's id at relays, from that group's <code>canary-config</code>.</li>
 <li><strong>With Hysteria2:</strong> fill in <code>&lt;password&gt;</code>, the part before the <code>@</code> of
   <code>client-config --output -- --full --relay &lt;relay&gt; &lt;canary&gt;</code> on its server.</li>
 </ul>
@@ -2429,7 +2429,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 </tr>
 <tr>
 <td><code>public key</code>, <code>short id</code>, <code>encryption</code>, <code>id</code></td>
-<td>the link's <code>pbk</code>, <code>sid</code>, <code>encryption=</code>, and the canary's id</td>
+<td>the link's <code>pbk</code>, <code>sid</code>, <code>encryption=</code>, and the canary's id, at a relay its <a href="../../guides/relay-groups/#ids-at-relays">id at relays</a></td>
 </tr>
 <tr>
 <td><code>xhttp=&lt;path&gt;</code></td>

@@ -1066,6 +1066,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ids-at-relays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ids at relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-a-seized-relay-gives-away" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2200,6 +2211,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ids-at-relays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ids at relays
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-a-seized-relay-gives-away" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2395,15 +2417,20 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <ul>
 <li>A device with no name shows as the first 8 hex characters of its id's
   SHA-256.</li>
-<li>A new <code>relay_seed</code> gives every device a new pseudonym. It also cuts off
-  every relay.</li>
+<li>A new <code>relay_seed</code> gives every device a new pseudonym and a new
+  <a href="#ids-at-relays">id at relays</a>. It also cuts off every relay.</li>
 </ul>
+<h2 id="ids-at-relays">Ids at relays<a class="headerlink" href="#ids-at-relays" title="Permanent link">&para;</a></h2>
+<p>A device reaches relays by an id of its own there, derived from its id and
+<code>relay_seed</code>. Its links through relays carry it, and the relays' lists hold
+it. No server accepts it, so a relay's list gets nobody onto a server.</p>
 <h2 id="what-a-seized-relay-gives-away">What a seized relay gives away<a class="headerlink" href="#what-a-seized-relay-gives-away" title="Permanent link">&para;</a></h2>
 <ul>
 <li>every group's <code>server/1</code> line, each a way into that group's servers and
   exit;</li>
 <li>the relay's keys;</li>
-<li>while it runs, every group's device ids and pseudonyms, but not names;</li>
+<li>while it runs, every group's device <a href="#ids-at-relays">ids at relays</a>,
+  which no server accepts, and pseudonyms, but not names;</li>
 <li>the ids of relays that go through it (<code>via=</code>);</li>
 <li>the subscription of every device that fetches it through the relay, with
   the device's ids, which its servers accept directly, and its subscription
@@ -2434,8 +2461,8 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 <li><strong>Every device's connections drop at once:</strong> a device was deleted while
   connected. That restarts the relay's Xray. Each device's next try fails
   once.</li>
-<li><strong>A device can't use the relay:</strong> two groups list its id or subscription
-  prefix. It fetches from its server or another relay instead.</li>
+<li><strong>A device can't use the relay:</strong> two groups list its subscription prefix.
+  It fetches from its server or another relay instead.</li>
 </ul>
 <h2 id="moving-from-018">Upgrading from 0.18<a class="headerlink" href="#moving-from-018" title="Permanent link">&para;</a></h2>
 <p>Servers no longer read 0.18 relay lines. A fleet still at 0.18 updates to

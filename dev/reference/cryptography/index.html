@@ -2335,7 +2335,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <td>QUIC, TLS 1.3: the site's certificate, or with <code>hysteria2_cert=own</code> its own</td>
 <td>none</td>
 <td>Go's default, <code>X25519MLKEM768</code> where the app offers it: hybrid, <em>inferred</em></td>
-<td>server: the certificate, classical (its own is ECDSA P-256 from HKDF-SHA256 over <code>hysteria2_seed</code>, pinned by the SHA-256 of its DER); device: a password derived from <code>hysteria2_key</code> and its id</td>
+<td>server: the certificate, classical (its own is ECDSA P-256 from HKDF-SHA256 over <code>hysteria2_seed</code>, pinned by the SHA-256 of its DER); device: a password derived from <code>hysteria2_key</code> and its id, through a relay from the relay's key and its <a href="../../guides/relay-groups/#ids-at-relays">id at relays</a></td>
 <td>per connection</td>
 </tr>
 <tr>

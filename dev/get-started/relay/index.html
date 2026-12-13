@@ -2433,7 +2433,9 @@ several groups (<a href="../../guides/relay-groups/">One relay, several groups</
 <ul>
 <li>Devices connect to the relay on 443 with REALITY, under the relay's own
   domain. A probe without the relay's keys meets the site it serves there.</li>
-<li>A device keeps its id, with one link per relay, such as <code>r1 · reality</code>.</li>
+<li>A device gets one link per relay, such as <code>r1 · reality</code>, with an
+  <a href="../../guides/relay-groups/#ids-at-relays">id at relays</a> that no server
+  accepts.</li>
 <li>The relay fetches each group's devices from its servers every minute.</li>
 <li>It reaches a group's servers as one client, and uses the fastest that
   answers.</li>
