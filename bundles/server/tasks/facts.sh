@@ -72,9 +72,10 @@ printf ', "cdn_path": %s' "$(str "$(cat /run/secrets/cdn_xhttp_path)")"
 # direct, wherever it stands, as which line carried the ask isn't known: the
 # exit may be this server's own address, which an authority never looks up.
 # Read from the upstreams secret as the gate's image parses it (tags before a
-# | or after the URL, a carriage return as a space), and nothing of it printed
-# but that. true too while the exit was found less than 60 s after the secret
-# last changed (exit-title dates /exit/title by its ask), as it may be the old
+# | or after the URL), | and every byte outside printable ASCII a space, as
+# the gate splits on every Unicode space; nothing of it printed but that.
+# true too while the exit was found less than 60 s after the secret last
+# changed (exit-title dates /exit/title by its ask), as it may be the old
 # lines', which the gate takes within the change's apply. false otherwise, so
 # its absence means a release before it.
 if [ -s /exit/title ]; then
@@ -84,7 +85,7 @@ if [ -s /exit/title ]; then
   lines=/run/secrets/upstreams
   if [ -r "$lines" ]; then
     direct=$(awk '
-      { gsub(/[|\r]/, " ") }
+      { gsub(/[^!-{}~]/, " ") }
       $1 !~ /^#/ {
         url = 0; groups = "upstream"
         for (i = 1; i <= NF; i++) if ($i == "direct") url = 1; else if ($i ~ /^group=/) groups = substr($i, 7)

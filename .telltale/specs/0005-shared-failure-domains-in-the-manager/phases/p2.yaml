@@ -288,3 +288,41 @@ entries:
     Built p2#20 and p2#21: an exit found less than 60 s after the upstreams secret last changed, and a direct line in a CRLF secret, go out marked direct, so the manager keeps them from lookups. No local test reaches the server's facts: the server smoke's wave-devices checks both, each failing without its fix (a fresh exit beside a CRLF direct line must read true; right after the direct line is dropped, the exit found through it must read true), and the facts block was run in the server's Caddy image against both cases
   evidence: ".github/smoke.d/wave-devices/47-subscription.sh:105-140"
   action: decided
+- n: 23
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T15:55:44Z"
+  attempt: 1
+  claim: |-
+    The gate splits a line on every Unicode space (Go's strings.Fields: a non-breaking space, U+0085, vertical tab and form feed too), while the facts' parse after p2#21 splits on spaces, tabs, | and a carriage return, so a line like name=home |<NBSP>direct reads direct to the gate and not to the facts
+  evidence: bundles/server/tasks/facts.sh:85-93
+  action: decided
+  proposal: |-
+    ASSUMED: the facts' parse of the upstreams secret treats | and every byte outside printable ASCII as a space, so every line the gate reads as direct reads direct to the facts, and some it doesn't (a | inside a password) read direct too
+  options:
+  - |-
+    every byte outside printable ASCII, and |, as a space: p2#21's answer carried to every space the gate splits on; a false direct costs an exit's lookups, never an address
+  - |-
+    list Go's spaces one by one in the pattern: exact, a dozen UTF-8 sequences to keep in step with Go
+  - |-
+    carriage return alone, as p2#21 reads: a non-breaking space pasted from a web page sends the server's own address out
+  lean: "every byte outside printable ASCII, and |, as a space"
+- n: 24
+  at: "2026-12-13T15:57:46Z"
+  note: |-
+    Review finding, left as p2#6 has it: a server on this release whose facts can't read the upstreams secret (required, and mounted in client-config, so rare) reports its exit unmarked, kept as unsaid, and the Exit card gives the update as the reason, which is the wrong one there; the address still never leaves.
+- n: 25
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:57:47Z"
+  attempt: 1
+  claim: |-
+    The facts' mark, run as the task runs it in the server's Caddy image: true for a direct line behind a proxy, tags after it, in both groups, after CRLF line ends or a non-breaking space, and for an exit found less than 60 s after the upstreams changed or before; false for a proxy alone found a minute on, an IPv6-only direct line, a commented one and a password reading direct. Each case fails with its fix taken out (the 60 s window, the carriage return, the non-ASCII space)
+  evidence: "`bash .github/tests/client-config.sh` client-config: all cases pass"
+  action: decided
+- n: 26
+  at: "2026-12-13T15:57:50Z"
+  review: |-
+    12 findings: 2 fixed (a non-breaking space or other Unicode space before direct, p2#23; the facts' mark now has a local test in .github/tests/client-config.sh, p2#25), 1 logged (p2#24), 9 already logged (p2#2, p2#3, p2#4, p2#7, p2#8, p2#13/p2#20, p2#15, p2#16, p2#17)
