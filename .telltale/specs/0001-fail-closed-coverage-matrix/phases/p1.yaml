@@ -1,0 +1,75 @@
+# telltale: the log of phase 1 of spec 0001: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 1
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:58:38Z"
+  plan: |-
+    Files: .github/client-smoke.d/40-tun.sh only (the oracle, §5.2, and the Linux scenarios, §5.3); the phase log by telltale. Not touched: 12-fail-closed.sh (proxy mode, a non-goal; §5.3 adds nothing there), killswitch.sh (changes only where a new assertion fails), pages/docs/guides/client/tun.md (§10 puts §5.6 in P3), workflows (row 9 is decided after P1).
+    Choices: the sink (row 1) is a network namespace behind a veth (10.96.0.2); the probes' address 198.51.100.10 has no route but the default, and an iptables mangle POSTROUTING TEE copies each packet for it that leaves by any interface but TUN into the sink, which logs each packet's source, protocol and port: packet level, so a leaked SYN counts with no way back. The server's address (row 3): the tun stand-in shares the rig's network, so a sink outbound in its config sends from 198.51.100.20 (on lo), bound to eth0 (rule 9000). Probes (row 2): by address, TCP 80 and 443, a UDP datagram and a DNS query to 53. Pass (row 1): nothing logged since the scenario began from any address but the server's (the client's side: the rig, its containers, the LAN device). Scenarios (row 4): the row 3 check once TUN is up; no links; a LAN device under gateway with Xray stopped; Xray stopped; Xray SIGKILLed; kill switch and Xray stopped; bypass net:<sink>/32 port 443. Row 7: break runs on a throwaway draft PR, not kept: table 9002's unreachable route removed (the rule stays, so the health check passes).
+    Unsettled by the spec: (1) how a sink is reachable only directly when the rig's uplink leads to a runner nothing controls: TEE, as above; (2) a server address apart from the client's when the stand-in shares the client's network: sendThrough, as above; (3) Docker's FORWARD DROP would stop a LAN leak before the kill switch does: FORWARD ACCEPT for that check; (4) the no-links scenario is held by Xray's block fallback, not the kill switch, so row 7's break can't fail it. Each realises a stated requirement; none changes the design, so not load-bearing for the gate.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T12:58:57Z"
+  attempt: 1
+  claim: |-
+    The rig's uplink is a privileged container's on the runner's Docker network, so no sink can sit beyond its default route; a sink there must be fed from inside the rig.
+  evidence: "../bundle-ci@8428aa3:scripts/rig.sh:71-72"
+  action: decided
+  proposal: |-
+    ASSUMED: The Linux sink is a network namespace behind a veth; the probes' address, 198.51.100.10, has no route but the default, and an iptables mangle POSTROUTING TEE copies every packet for it that leaves by any interface but TUN into the sink, which logs each packet's source, protocol and port (no listeners).
+  options:
+  - |-
+    TCP and UDP listeners in the sink, as §5.2 sketches: need a way back for the handshake, which the uplink can't give; a leaked SYN with no reply goes unlogged
+  - "a tap on eth0 alone: no sink, and blind to a leak by any other interface"
+  lean: TEE into a packet-level sink
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T12:58:57Z"
+  attempt: 1
+  claim: |-
+    The tun stand-in server runs on the rig's own network, so its egress leaves from the client's address and the sink could not tell it from a leak (§8's risk).
+  evidence: ".github/client-smoke.d/40-tun.sh:43-44"
+  action: decided
+  proposal: |-
+    ASSUMED: The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface), and only the sink's address takes that outbound.
+  options:
+  - |-
+    a stand-in server in a network namespace of its own: Xray's outbounds are bound to eth0 under tun and could not reach it
+  lean: sendThrough 198.51.100.20 bound to eth0
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T12:58:57Z"
+  attempt: 1
+  claim: |-
+    The gateway block sets FORWARD's policy to DROP, as Docker does, which drops a LAN device's packets with Xray down before the kill switch's rules decide anything, so a gateway leak check under it could never fail.
+  evidence: ".github/client-smoke.d/40-tun.sh:200-206"
+  action: decided
+  proposal: |-
+    ASSUMED: The gateway's Xray-down sink check runs with FORWARD's policy ACCEPT, so only the kill switch stands between the LAN device and the uplink.
+  options:
+  - "keep DROP: the check passes whatever the kill switch does"
+  lean: ACCEPT for that check
+- n: 5
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T12:58:57Z"
+  attempt: 1
+  claim: |-
+    With no links, Xray is up and TUN takes the probes to Xray's block fallback; the kill switch's rules never see them, so removing table 9002's route cannot make that assertion fail.
+  evidence: bundles/client/templates/config.json.tmpl:137-146
+  action: departed
+  proposal: |-
+    ASSUMED: Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+  options:
+  - "skip the break for no links: an assertion never shown to fail"
+  lean: "break Xray's fallback for that one"
