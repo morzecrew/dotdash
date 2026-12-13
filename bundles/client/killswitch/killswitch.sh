@@ -4,22 +4,12 @@
 # machine's default route would carry everything around dotdash. These rules
 # stop that, and stay while Xray comes and goes:
 #
-#   9000  for each interface that holds a default route, the uplink: a socket
-#         bound to it (autoOutboundsInterface binds Xray's) that carries
-#         Xray's own mark, 0x2e2d, looks up main as is; any other socket
-#         bound to it, main without its default routes, so the networks this
-#         machine is on; and what that leaves, table 9007, a dead end;
+#   9000  a socket bound to an interface that holds a default route (Xray's
+#         own, which autoOutboundsInterface binds to it) looks up main as is;
 #   9001  everything else looks up main without its default routes, so it
 #         takes TUN's half routes while they are there, and the networks this
 #         machine is on, but never the default route;
 #   9002  and what that leaves is unreachable.
-#
-# Xray's outbounds set the mark (templates/config.json.tmpl, and the image on
-# a subscription's, compose/tun.yaml), which only a process with CAP_NET_ADMIN
-# or CAP_NET_RAW can, where binding to an interface takes none. The dead end
-# is a route by the uplink to 192.0.2.1 (2001:db8::1), which nft's table inet
-# dotdash refuses: the kernel, finding a bound socket no route, would take its
-# destination as on the link and send it there anyway.
 #
 # And DNS, which 9001 would let reach a resolver on a network the machine is
 # on, such as the router DHCP named: nft's table inet dotdash sends DNS (port
@@ -100,9 +90,9 @@
 # comes up, and the service keeps them once Docker starts it. `off`, the
 # killswitch-off task, takes them out until the service runs again, which
 # puts them back within 5 s unless `morzer stop` stopped it first. By hand,
-# as root: every rule at 9000; ip rule del pref 9001;
-# ip rule del pref 9002; ip rule del pref 98; ip rule del pref 99; ip route
-# flush table 9007 (and the same with ip -6); nft delete table inet
+# as root: ip rule del pref 9001;
+# ip rule del pref 9002; ip rule del pref 98; ip rule del pref 99 (and the
+# same with ip -6); nft delete table inet
 # dotdash; and with inbound_ports, nft delete table ip dotdash_inbound; ip
 # rule del pref 8994; ip rule del pref 8995; ip route flush table 9005; and
 # with bypass, every rule at 90, 91, 92, 93 and 97, nft delete table inet
@@ -131,14 +121,7 @@ dns='table inet dotdash {
 		meta l4proto { tcp, udp } th dport 53 dnat ip to 192.0.2.53
 		meta l4proto { tcp, udp } th dport 53 dnat ip6 to 2001:db8::53
 	}
-	chain deadend {
-		type filter hook output priority filter; policy accept;
-		rt ip nexthop 192.0.2.1 reject with icmpx host-unreachable
-		rt ip6 nexthop 2001:db8::1 reject with icmpx host-unreachable
-	}
 }'
-# Xray's own mark (9000), and the dead end's next hop per family (sync).
-xray=0x2e2d
 
 # inbound_ports (compose/tun.yaml), as nft's list; anything but ports turns it off.
 ports=$(printf '%s' "${INBOUND_PORTS:-}" | tr , ' ')
@@ -256,7 +239,7 @@ off() {
 	placed4= placed6=
 	nft delete table inet dotdash_bypass 2>/dev/null || true
 	for fam in $fams; do
-		for table in 9002 9003 9004 9006 9007; do
+		for table in 9002 9003 9004 9006; do
 			ip "$fam" route flush table "$table" 2>/dev/null || true
 		done
 	done
@@ -267,32 +250,16 @@ rule() { # <pref> <selector...>: the rule at pref, unless one is there
 	ip "$fam" rule show pref "$1" | grep -q . || ip "$fam" rule add pref "$@"
 }
 
-sync() { # 9000's rules, three per interface that holds a default route, and 9007's way into the dead end by each
+sync() { # the interface rules, one per interface that holds a default route
 	for fam in $fams; do
 		want=$(ip "$fam" route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | grep -vx Meta | sort -u)
 		[ "$fam" = -6 ] || uplinks=$want
-		dead=192.0.2.1
-		[ "$fam" = -4 ] || dead=2001:db8::1
-		# shellcheck disable=SC2086 # a list
-		if [ -z "$want" ]; then
-			ip "$fam" route flush table 9007 2>/dev/null || true
-		elif [ "$(ip "$fam" route show table 9007 2>/dev/null | grep -o ' dev [^ ]*' | sort -u)" != "$(printf ' dev %s\n' $want)" ]; then
-			# shellcheck disable=SC2046 # its words
-			ip "$fam" route replace default table 9007 $(printf "nexthop via $dead dev %s onlink " $want) || true
-		fi
-		rules=$(ip "$fam" rule show pref 9000)
-		for dev in $({ printf '%s\n' "$rules" | sed -n 's/.* oif \([^ ]*\).*/\1/p'; printf '%s\n' "$want"; } | sort -u); do
-			# Its three in this order, or taken out and put back so: some of
-			# them, or an older build's one by the interface alone.
-			got=$(printf '%s\n' "$rules" | grep " oif $dev " | sed -e "s/.* fwmark $xray .*/m/" \
-				-e 's/.* suppress_prefixlength 0.*/n/' -e 's/.* lookup 9007.*/d/' | tr -d '\n')
-			up=$(echo "$want" | grep -x "$dev" || true)
-			[ -z "$up" ] || [ "$got" != mnd ] || continue
-			while ip "$fam" rule del pref 9000 oif "$dev" 2>/dev/null; do :; done
-			[ -n "$up" ] || continue
-			ip "$fam" rule add pref 9000 fwmark "$xray" oif "$dev" lookup main
-			ip "$fam" rule add pref 9000 oif "$dev" lookup main suppress_prefixlength 0
-			ip "$fam" rule add pref 9000 oif "$dev" lookup 9007
+		have=$(ip "$fam" rule show pref 9000 | sed -n 's/.* oif \([^ ]*\).*/\1/p' | sort -u)
+		for dev in $want; do
+			echo "$have" | grep -qx "$dev" || ip "$fam" rule add pref 9000 oif "$dev" lookup main
+		done
+		for dev in $have; do
+			echo "$want" | grep -qx "$dev" || ip "$fam" rule del pref 9000 oif "$dev" lookup main
 		done
 	done
 }
@@ -394,7 +361,7 @@ boot)
 	[ -e "$keep" ] || { mkdir -p "${keep%/*}" && printf '[Network]\nManageForeignRoutingPolicyRules=no\n' >"$keep"; } ||
 		echo "killswitch: could not write $keep: systemd-networkd may delete the rules when it starts" >&2
 	command -v nft >/dev/null ||
-		echo "killswitch: no nft on this host: until the service starts, DNS reaches the LAN's resolvers, and nothing refuses table 9007's dead end" >&2
+		echo "killswitch: no nft on this host: DNS reaches the LAN's resolvers until the service starts" >&2
 	ports= bypass=
 	on
 	echo "killswitch: on from boot, until the service keeps it"
