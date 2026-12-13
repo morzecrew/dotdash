@@ -33,3 +33,29 @@ def aggregate:
   + if any(.[]; .kind == "transfer" or .kind == "upload") then
       {mbps_p50: ($ok | map(if .total_ms > 0 then .bytes * 8 / .total_ms / 1000 else 0 end) | pct(50; 5) | places(2))}
     else {} end;
+
+# Several passes' aggregates of one kind as one: the counts summed, each
+# figure the median of the passes that have it (null when none), and beside
+# each p50 its spread, the largest less the smallest. One pass stays as it is.
+def combine:
+  if length == 1 then .[0] else
+    . as $p
+    | def sum($k): $p | map(.[$k]) | add;
+      def mid(f): [$p[] | f | select(. != null)] | pct(50; 1);
+      def spread(f): [$p[] | f | select(. != null)] | if length > 1 then max - min | places(2) else null end;
+      def figures($k): {p50: mid(.[$k].p50), p95: mid(.[$k].p95), p99: mid(.[$k].p99), p50_spread: spread(.[$k].p50)};
+    {of: sum("of"), ok: sum("ok"), failed: sum("failed"), timed_out: sum("timed_out"),
+     http_error: sum("http_error"), short: sum("short")}
+    | .success_rate = (if .of > 0 then .ok / .of else 0 end | places(3))
+    | .ttfb_ms = figures("ttfb_ms") | .total_ms = figures("total_ms")
+    | if $p[0] | has("mbps_p50") then .mbps_p50 = mid(.mbps_p50) | .mbps_p50_spread = spread(.mbps_p50) else . end
+  end;
+
+# bench.sh's scenario rows of every pass as one row per scenario and
+# transport, in the first pass's order, each workload combined.
+def passes:
+  . as $rows
+  | map(select(.pass == 1) | del(.pass)
+    | . as $r
+    | [$rows[] | select([.delay_ms, .jitter_ms, .loss_pct, .transport] == [$r.delay_ms, $r.jitter_ms, $r.loss_pct, $r.transport])] as $same
+    | reduce (to_entries[] | select(.value | type == "object") | .key) as $k (.; .[$k] = ($same | map(.[$k]) | combine)));

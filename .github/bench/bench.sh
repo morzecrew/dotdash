@@ -3,24 +3,27 @@
 # dotdash under added latency and packet loss, and prints JSON. Runs inside a bundle-ci rig after the
 # bundle is installed, with .github/smoke.d/pre-apply's upstream and target;
 # the benchmark workflow sets that up. Never on a real machine: it changes
-# qdiscs, though only on its own clients' interfaces.
+# qdiscs, though only on its own clients' links.
 #
-# Each transport gets a client container on the rig's bridge. netem goes on
-# that container's eth0, so it delays and drops what the client sends to the
-# server, and nothing else: curl runs in the same network namespace (nsenter)
-# and reaches the client's SOCKS inbound over loopback, which netem leaves
-# alone. Per scenario and transport: N small fetches (time to first byte,
+# Each transport gets a client container on the rig's bridge. The same netem
+# goes on both ends of its link, the container's eth0 and the rig's end of
+# that veth pair, so it delays and drops what the client sends and what the
+# server sends back, and nothing else: curl runs in the client's network
+# namespace (nsenter) and reaches its SOCKS inbound over loopback, which netem
+# leaves alone. Per scenario and transport: N small fetches (time to first byte,
 # total time), M transfers of 1 MiB and M uploads of 1 MiB (throughput too),
 # and 10 small fetches during 8 MiB downloads (under load). Every fetch is a raw
 # record with its outcome (stats.jq beside this script), and each figure comes
 # from the ok ones, only with enough of them. Then, unimpaired, how long each
 # client takes to get through again once `morzer restart xray` has brought
-# Xray back.
+# Xray back. With several passes the matrix runs that many times, and each
+# figure is the median of the passes' (stats.jq's combine).
 #
 #   BENCH_REQUESTS   small fetches per scenario and transport (default 20)
 #   BENCH_TRANSFERS  1 MiB transfers, and as many uploads, per scenario and transport (default 5)
 #   BENCH_DELAYS     added delays, <ms>[:<jitter ms>] (default "0 100:30 250:50")
 #   BENCH_LOSSES     added loss in percent (default "0 2 5")
+#   BENCH_PASSES     passes of the whole matrix (default 1)
 #   BENCH_RAW        where the raw records go, one JSON line a fetch (default /dev/null)
 #   BENCH_COMMIT     the commit measured, and BENCH_BUNDLE_CI the bundle-ci
 #                    one that built the rig, both recorded as given
@@ -30,6 +33,7 @@ requests=${BENCH_REQUESTS:-20}
 transfers=${BENCH_TRANSFERS:-5}
 delays=${BENCH_DELAYS:-0 100:30 250:50}
 losses=${BENCH_LOSSES:-0 2 5}
+passes=${BENCH_PASSES:-1}
 raw=${BENCH_RAW:-/dev/null}
 target=http://11.99.0.10:8000
 here=$(dirname "$0")
@@ -120,12 +124,17 @@ if [ -n "${kcp}" ]; then
 fi
 chmod -R a+rX "${work}"
 
-declare -A pid
+declare -A pid peer
 for t in ${transports}; do
   docker rm -f "bench-${t}" >/dev/null 2>&1 || true
   docker run -d --name "bench-${t}" -v "${work}/${t}:/etc/xray:ro" -v "${work}/root.pem:/ca/root.pem:ro" \
     "${xray}" >/dev/null
   pid[${t}]=$(docker inspect -f '{{.State.Pid}}' "bench-${t}")
+  # The rig's end of the client's veth: the link whose index follows eth0@if
+  # in the client's namespace (its /sys would still be the rig's).
+  i=$(nsenter -t "${pid[${t}]}" -n ip -o link show eth0 | sed -n 's/^[0-9]*: eth0@if\([0-9]*\):.*/\1/p')
+  peer[${t}]=$(ip -o link | awk -F': ' -v i="${i}" '$1 == i { sub("@.*", "", $2); print $2 }')
+  [ -n "${peer[${t}]}" ] || die "no rig end for bench-${t}'s eth0"
 done
 
 in_client() { local t=$1; shift; nsenter -t "${pid[${t}]}" -n "$@"; }
@@ -159,12 +168,18 @@ under_load() {
   touch "${work}/loaded"
   wait "$!"
 }
-impair() { # <transport> <delay ms> <jitter ms> <loss %>
+impair() { # <transport> <delay ms> <jitter ms> <loss %>, in both directions
   local args=()
   in_client "$1" tc qdisc del dev eth0 root 2>/dev/null || true
+  tc qdisc del dev "${peer[$1]}" root 2>/dev/null || true
   [ "$2" = 0 ] || args+=(delay "$2ms" "$3ms")
   [ "$4" = 0 ] || args+=(loss "$4%")
-  [ ${#args[@]} -eq 0 ] || in_client "$1" tc qdisc add dev eth0 root netem "${args[@]}"
+  [ ${#args[@]} -gt 0 ] || return 0
+  # A rate keeps the order: netem then sends no packet before the one ahead of
+  # it, where alone it sends each at its own drawn time and jitter reorders.
+  args+=(rate 10gbit)
+  in_client "$1" tc qdisc add dev eth0 root netem "${args[@]}"
+  tc qdisc add dev "${peer[$1]}" root netem "${args[@]}"
 }
 for t in ${transports}; do
   for _ in $(seq 30); do
@@ -177,9 +192,9 @@ done
 # Stdin's fetch lines, each a raw record appended to ${raw}; prints their
 # aggregate. A fetch counts as ok with <bytes> bytes: the target answers /
 # with "ok".
-tally() { # <transport> <scenario> <kind> <bytes>
-  jq -cR -L "${here}" --arg t "$1" --arg s "$2" --arg k "$3" --argjson want "$4" \
-    'include "stats"; record($s; $t; $k; $want)' |
+tally() { # <transport> <scenario> <kind> <bytes>, in pass ${pass}
+  jq -cR -L "${here}" --arg t "$1" --arg s "$2" --arg k "$3" --argjson want "$4" --argjson pass "${pass}" \
+    'include "stats"; record($s; $t; $k; $want) + {pass: $pass}' |
     tee -a "${raw}" | jq -cs -L "${here}" 'include "stats"; aggregate'
 }
 repeat() { # <count> <command...>
@@ -188,26 +203,29 @@ repeat() { # <count> <command...>
 
 : >"${work}/scenarios.jsonl"
 : >"${raw}"
-for d in ${delays}; do
-  delay=${d%%:*} jitter=0
-  [ "${d}" = "${delay}" ] || jitter=${d#*:}
-  for loss in ${losses}; do
-    log "delay ${delay}ms±${jitter}ms, loss ${loss}%"
-    for t in ${transports}; do
-      impair "${t}" "${delay}" "${jitter}" "${loss}"
-      s=${d}/${loss}
-      small=$(repeat "${requests}" fetch "${t}" "${target}/" 15 | tally "${t}" "${s}" request 2)
-      big=$(repeat "${transfers}" fetch "${t}" "${target}/blob" 90 | tally "${t}" "${s}" transfer 1048576)
-      up=$(repeat "${transfers}" upload "${t}" 90 | tally "${t}" "${s}" upload 1048576)
-      loaded=$(under_load "${t}" | tally "${t}" "${s}" under_load 2)
-      # The downloads themselves, to show the fetches overlapped them.
-      load=$(tally "${t}" "${s}" load 8388608 <"${work}/load")
-      jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
-        --argjson small "${small}" --argjson big "${big}" --argjson up "${up}" --argjson loaded "${loaded}" \
-        --argjson load "${load}" \
-        '{delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big,
-          uploads: $up, under_load: $loaded, load: $load}' \
-        >>"${work}/scenarios.jsonl"
+for pass in $(seq "${passes}"); do
+  for d in ${delays}; do
+    delay=${d%%:*} jitter=0
+    [ "${d}" = "${delay}" ] || jitter=${d#*:}
+    for loss in ${losses}; do
+      log "pass ${pass}/${passes}: delay ${delay}ms±${jitter}ms, loss ${loss}% both ways"
+      for t in ${transports}; do
+        impair "${t}" "${delay}" "${jitter}" "${loss}"
+        s=${d}/${loss}
+        small=$(repeat "${requests}" fetch "${t}" "${target}/" 15 | tally "${t}" "${s}" request 2)
+        big=$(repeat "${transfers}" fetch "${t}" "${target}/blob" 90 | tally "${t}" "${s}" transfer 1048576)
+        up=$(repeat "${transfers}" upload "${t}" 90 | tally "${t}" "${s}" upload 1048576)
+        loaded=$(under_load "${t}" | tally "${t}" "${s}" under_load 2)
+        # The downloads themselves, to show the fetches overlapped them.
+        load=$(tally "${t}" "${s}" load 8388608 <"${work}/load")
+        jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
+          --argjson small "${small}" --argjson big "${big}" --argjson up "${up}" --argjson loaded "${loaded}" \
+          --argjson load "${load}" \
+          --argjson pass "${pass}" \
+          '{pass: $pass, delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big,
+            uploads: $up, under_load: $loaded, load: $load}' \
+          >>"${work}/scenarios.jsonl"
+      done
     done
   done
 done
@@ -238,10 +256,11 @@ jq -s --arg xray "$(docker run --rm --entrypoint /usr/local/bin/xray "${xray}" v
   --arg kernel "$(uname -r)" --arg commit "${BENCH_COMMIT:-}" --arg image "${xray}" \
   --arg bundle_ci "${BENCH_BUNDLE_CI:-}" --arg congestion "${congestion}" --arg client_congestion "${client_congestion}" \
   --arg cpu "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | sed -n 1p)" \
-  --argjson requests "${requests}" --argjson transfers "${transfers}" --argjson reconnect "${reconnected}" '
+  --argjson requests "${requests}" --argjson transfers "${transfers}" --argjson passes "${passes}" \
+  --argjson reconnect "${reconnected}" -L "${here}" 'include "stats";
   {schema: 2, commit: $commit, xray_image: $image, bundle_ci: $bundle_ci, xray: $xray, release: $release,
    kernel: $kernel, tcp_congestion: $congestion, client_tcp_congestion: $client_congestion, cpu: $cpu, requests: $requests, transfers: $transfers,
-   netem: "on the client container'"'"'s egress (client to server)",
+   passes: $passes, netem: "on both ends of each client'"'"'s link, in order", netem_directions: "both",
    reconnect_after_restart_s: $reconnect,
    reconnect_timed_out: [$reconnect | to_entries[] | select(.value == null) | .key],
-   scenarios: .}' "${work}/scenarios.jsonl"
+   scenarios: passes}' "${work}/scenarios.jsonl"

@@ -62,6 +62,19 @@ check "under load: no Mbit/s" '.ok == 1 and (has("mbps_p50") | not)' "${work}/lo
 check "a timeout costs the p95" '.of == 20 and .ok == 19 and .timed_out == 1 and .ttfb_ms.p95 == null and .ttfb_ms.p50 == 10' \
   "${work}/one-lost.json"
 
+# Passes (phase 3): three of one transfer aggregate, one without a p50.
+jq -n '[{of: 5, ok: 5, failed: 0, timed_out: 0, http_error: 0, short: 0, success_rate: 1,
+    ttfb_ms: {p50: 3, p95: null, p99: null}, total_ms: {p50: 30, p95: null, p99: null}, mbps_p50: 280},
+  {of: 5, ok: 4, failed: 0, timed_out: 1, http_error: 0, short: 0, success_rate: 0.8,
+    ttfb_ms: {p50: null, p95: null, p99: null}, total_ms: {p50: null, p95: null, p99: null}, mbps_p50: null},
+  {of: 5, ok: 5, failed: 0, timed_out: 0, http_error: 0, short: 0, success_rate: 1,
+    ttfb_ms: {p50: 5, p95: null, p99: null}, total_ms: {p50: 20, p95: null, p99: null}, mbps_p50: 400.5}]' >"${work}/three.json"
+jq -L . 'include "stats"; combine' "${work}/three.json" >"${work}/combined.json"
+check "passes: counts summed" '.of == 15 and .ok == 14 and .timed_out == 1 and .success_rate == 0.933' "${work}/combined.json"
+check "passes: median and spread of those with a p50" '.ttfb_ms == {p50: 3, p95: null, p99: null, p50_spread: 2}
+  and .total_ms.p50 == 20 and .mbps_p50 == 280 and .mbps_p50_spread == 120.5' "${work}/combined.json"
+jq -L . 'include "stats"; .[:1] | combine' "${work}/three.json" >"${work}/one.json"
+check "one pass as it is" 'has("mbps_p50_spread") | not' "${work}/one.json"
 # summary.sh: schema 1, as main's last benchmark may be, and schema 2.
 cat >"${work}/schema1.json" <<'EOF'
 {"xray": "Xray 1.0.0", "release": "0.0.0", "kernel": "6.0.0", "requests": 20, "transfers": 3,
@@ -93,6 +106,13 @@ cat >"${work}/schema2.json" <<'EOF'
    "transfers": {"of": 5, "ok": 3, "failed": 0, "timed_out": 2, "http_error": 0, "short": 0, "success_rate": 0.6,
      "ttfb_ms": {"p50": null, "p95": null, "p99": null}, "total_ms": {"p50": null, "p95": null, "p99": null}, "mbps_p50": null}}]}
 EOF
+# Rows of two passes, two transports: one row each, in the first pass's order.
+jq -c '.scenarios[] | {pass: 1} + .' "${work}/schema2.json" >"${work}/rows.jsonl"
+jq -c '.scenarios[] | {pass: 2} + . | .requests.ttfb_ms.p50 += 2' "${work}/schema2.json" >>"${work}/rows.jsonl"
+jq -s -L . 'include "stats"; passes' "${work}/rows.jsonl" >"${work}/passes.json"
+check "passes: one row a scenario" 'map(.transport) == ["reality", "xhttp"] and (map(has("pass")) | any | not)
+  and .[0].requests.of == 40 and .[0].requests.ttfb_ms.p50 == 4 and .[0].requests.ttfb_ms.p50_spread == 2' "${work}/passes.json"
+
 summary() { # <name> <bench.json> [baseline.json]: its markdown, which must have <expected>
   local name=$1 out
   shift
@@ -134,6 +154,21 @@ l=$(summary "workloads against workloads" "${work}/loads.json" "${work}/loads-ba
 contains "workloads against workloads" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 (-100) | 100% | 7 ms (+3 ms) |" "${l}"
 l=$(summary "workloads against none" "${work}/loads.json" "${work}/schema2.json")
 contains "workloads against none" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 | 100% | 7 ms |" "${l}"
+# Both directions shaped (phase 3): no changes against a baseline that shaped
+# one; spreads beside the medians of several passes.
+jq '.netem_directions = "both"' "${work}/loads.json" >"${work}/both.json"
+l=$(summary "both against one direction" "${work}/both.json" "${work}/loads-base.json")
+contains "both against one direction" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 | 100% | 7 ms |" "${l}"
+contains "both against one direction" "predates shaping both directions, so no changes are shown." "${l}"
+jq '.netem_directions = "both"' "${work}/loads-base.json" >"${work}/both-base.json"
+l=$(summary "both against both" "${work}/both.json" "${work}/both-base.json")
+contains "both against both" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 (-100) | 100% | 7 ms (+3 ms) |" "${l}"
+jq '.passes = 3 | .scenarios[0].requests.ttfb_ms.p50_spread = 2 | .scenarios[0].transfers.mbps_p50_spread = 150.5
+  | .scenarios[0].uploads.mbps_p50_spread = 10 | .scenarios[0].under_load.ttfb_ms.p50_spread = 1' "${work}/both.json" >"${work}/spread.json"
+l=$(summary "passes" "${work}/spread.json")
+contains "passes" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms (spread 2 ms) | 10 ms | 5/5 | 1200.5 (spread 150.5) |" "${l}"
+contains "passes" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 (spread 10) | 100% | 7 ms (spread 1 ms) |" "${l}"
+contains "passes" "Each figure is the median of 3 passes" "${l}"
 
 [ "${fail}" = 0 ] && echo "bench: all checks passed"
 exit "${fail}"

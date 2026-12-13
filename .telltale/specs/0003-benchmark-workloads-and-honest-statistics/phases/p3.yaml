@@ -1,0 +1,49 @@
+# telltale: the log of phase 3 of spec 0003: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 3
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-13T21:15:17Z"
+  plan: |-
+    Files: (1) .github/bench/bench.sh: each client's host-side veth found once, from 'ip -o link show eth0' in its namespace (eth0@ifN, N its peer's index; /sys/class/net would show the rig's, since nsenter -n keeps the rig's sysfs) and the rig's link of index N; impair() puts the same netem on the client's eth0 and on that peer (row 9); BENCH_PASSES (default 1) runs the whole matrix that many times in one rig, raw records and scenario rows carry pass, and the rows are combined per scenario and transport at the end (row 11, lean A); top level gains netem_directions 'both' and passes, the netem sentence says both directions (row 9); the reconnect test stays once, after every pass. (2) .github/bench/stats.jq: combine, pure: counts summed, success_rate from the sums, each percentile and mbps_p50 the median (nearest rank) of the passes that have it, null when none, p50_spread and mbps_p50_spread the largest less the smallest when two or more passes have it; one pass comes back unchanged (row 11). (3) .github/bench/summary.sh: a baseline whose netem_directions differs gives no deltas and a sentence saying main's last benchmark shaped one direction (row 9); with passes > 1 each p50 cell carries its spread and the threshold sentence says per pass (row 11, row 13). (4) .github/bench/test.sh: combine and the summary's two cases. (5) .github/workflows/benchmark.yml: BENCH_PASSES 3 on schedule, 1 otherwise, a dispatch input passes so a dispatch can ask for more (row 11); timeout per event, set from a measured pass (row 1, p2#8). Unsettled by the spec: (a) netem's jitter reorders packets (p2#7): netem gets 'rate 10gbit' so each packet leaves no earlier than the one before, keeping the jitter and the order; §7 defers reordering, so will log as unlisted; (b) row 11's 'spread' is read as max − min of the passes' p50, p95/p99 also take the median of the passes, will log; (c) the scheduled run's timeout, from the measured pass, will log. Not set: netem's queue limit (1000 packets binds only above about 48 Mbit/s at 250 ms; P1's runs peak near 20). Row 10 (Hysteria2) untouched. No changelog entry: CI only.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T21:15:24Z"
+  attempt: 1
+  claim: |-
+    netem's jitter reorders packets (it sends each by its own drawn time), which §7 treats as a later addition; with both directions shaped it would reorder every download too, and a cubic sender takes 10-19 s for 1 MiB at 100:30 where in-order jitter takes 1 s (p2#7)
+  evidence: |-
+    `nsenter -t $pid -n tc qdisc replace dev eth0 root netem delay 100ms 30ms [rate 10gbit]; curl --data-binary @1MiB http://<target>/upload` without rate: 16.38 9.59 19.09 s; with rate 10gbit: 0.96 0.95 1.20 s; delay 100ms alone: 0.80 s (cubic, a local Docker-in-Docker rig)
+  action: decided
+  proposal: |-
+    ASSUMED: netem shapes each direction with rate 10gbit beside its delay, jitter and loss, so a packet leaves no earlier than the one before it: jitter varies the delay without reordering, and the rate binds nothing the rig can send.
+  options:
+  - |-
+    netem as before: every jittered row measures recovery from reordering, which §7 leaves out
+  - |-
+    a pfifo child under netem: did not keep order on this kernel (16.7-18.1 s)
+  - "drop the jitter: changes the matrix's scenarios"
+  lean: rate 10gbit, with the baseline reset row 9 already makes
+- n: 3
+  decision: 11
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T21:15:30Z"
+  attempt: 1
+  claim: |-
+    row 11's lean names the median of per-pass p50 and 'the spread' but not what the spread is, what p95/p99 and the counts become, nor how a run other than the scheduled one can ask for passes
+  evidence: ".github/workflows/benchmark.yml:12-29"
+  action: decided
+  proposal: |-
+    ASSUMED: The scheduled run makes 3 passes of the whole matrix in one rig (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50.
+  options:
+  - |-
+    B, one pass with variance read across weekly artifacts: no extra minutes, a reading only after weeks
+  - |-
+    pool the passes' records into one set of percentiles: more samples, but no per-pass noise to show
+  - "standard deviation for the spread: three values carry too little for it"
+  lean: "A: 3 passes, median and max − min"
