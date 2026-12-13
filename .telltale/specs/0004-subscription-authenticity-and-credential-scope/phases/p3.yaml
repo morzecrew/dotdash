@@ -1,0 +1,141 @@
+# telltale: the log of phase 3 of spec 0004: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 4
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-13T12:51:14Z"
+  plan: |-
+    Row 9. Files: bundles/server/tasks/relays.sh gains at_relay <device id>, a device's id at relays, beside pseudonym (row 9). subscription.sh: each relay list entry's id is at_relay's; pseudonym and prefix unchanged (row 9). client-config.sh: relay_links and relay_outbounds (REALITY, XHTTP, mKCP, CDN and door links, and the Hysteria2 password through a relay) take the device's id at relays; server links and the server's CDN links keep its own (row 9). canary-config.sh: also prints the canary's id at the group's relays, which relay-entry's <id> takes (unlisted). bundles/relay/tasks/relay-entry.sh: says where that id comes from (unlisted). images/manager core/keys.py at_relay; core/render.py canary_line: a relay target carries the canary's id at relays, its Hysteria2 password derived from it (unlisted). Tests: .github/tests/relay-id.json gains device-at-relay vectors, which client-config.sh's harness and the manager's test_render check; both goldens regenerated; smoke 46-relays (relay links carry ids at relays, none a device's own) and 47-relay-lists (the list holds the ids client-config's relay links carry and no device's own id; the server refuses an id at relays) (section 6). Docs: relay-groups.md (seized relay, relay_seed, ids at relays), server-secrets.md relay_seed, get-started/canary.md <id>; CHANGELOG. Not settled by the spec: (1) unlisted: the id's shape, lean a version 4 UUID from the first 16 bytes as relay-id makes one, the device id lowercased before hashing as hy2_auth does; (2) unlisted: canaries check relays as devices, so the manager's and canary-config's relay lines must carry the canary's id at relays, or every canary finds relays down and the manager judges them burnt; lean change both here; (3) minor: section 6's relay-smoke case belongs in the server smoke, as a relay admits whatever list it gets; the relay smoke's stranger case already shows an unlisted id gets nothing. Not applied: an xray-entrypoint subcommand (the design names relays.go): row 9 names the server's tasks and the image never needs the id, so no platform-images change; no window where lists also hold devices' own ids (sections 5.3 and 8 accept relay links changing once).
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:51:19Z"
+  attempt: 1
+  claim: |-
+    row 9 names the hash input but not how its digest becomes a UUID nor the device id's case, and the server's shell and the manager must derive the same id
+  evidence: bundles/server/tasks/relays.sh:14-18
+  action: decided
+  proposal: |-
+    ASSUMED: a device's id at relays is the version 4 UUID made of the first 16 bytes of sha256("<relay_seed>:device-at-relay:<device id lowercase>"), byte 6 = (byte 6 & 0x0f) | 0x40, byte 8 = (byte 8 & 0x3f) | 0x80, written lowercase 8-4-4-4-12, as relay-id makes a relay's; .github/tests/relay-id.json holds its vectors
+  options:
+  - |-
+    the first 32 hex characters as they come, dashed: no bit fixing, but not a well-formed UUID, unlike every other derived id here
+  - |-
+    hash the id as vless_clients writes it: one device written in two cases would get two ids at relays
+  lean: version 4 UUID from the lowercased id
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:51:24Z"
+  attempt: 1
+  claim: |-
+    a canary checks a relay as one of its group's devices, by its id, which the manager's canary/1 lines and canary-config carry as the servers know it; with ids at relays, every such check would fail, and the manager judges relays burnt from canary checks
+  evidence: images/manager/src/dotdash_manager/core/render.py:209-258
+  action: decided
+  proposal: |-
+    ASSUMED: a canary's canary/1 line for a relay carries the canary's id at relays (row 9's derivation of its id under the group's relay_seed), and its Hysteria2 password through the relay derives from that id; the manager renders it so, and a server's canary-config prints that id for relay-entry's <id>
+  options:
+  - |-
+    leave canaries on their own ids: every canary check of a relay fails, the manager turns burnt relays' paths off
+  - |-
+    let relays admit canaries by their server ids: a seized relay's list then holds ids that work on servers, which row 9 exists to stop
+  lean: "canary lines for relays carry the canary's id at relays"
+- n: 4
+  decision: 9
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:05:08Z"
+  attempt: 1
+  claim: |-
+    relay lists (subscription.sh) and every link and outbound through a relay (client-config) carry the id at_relay derives; server links keep the device's own; the vectors hold in the caddy image's shell; the server smoke's refusal of an id at relays runs only in CI
+  evidence: |-
+    `bash .github/tests/client-config.sh` == ids at relays: the vectors' (relay-id.json); every link and outbound through a relay carries the device's, a server's its own ... client-config: all cases pass
+  action: decided
+- n: 5
+  at: "2026-12-13T13:05:08Z"
+  note: |-
+    Deliberately not applied: an xray-entrypoint subcommand for the id at relays, though the design names relays.go. Row 9 has the server's tasks compute it, as they do pseudonyms, and no image reads it, so this phase needs no platform-images change or pin bump. Also not applied: a window in which lists hold devices' own ids beside their ids at relays; sections 5.3 and 8 accept that relay links change once and devices pick them up at their next refresh.
+- n: 6
+  at: "2026-12-13T13:05:08Z"
+  note: |-
+    Section 6's relay-smoke case is in the server smoke (wave-relays 46 and 47): a relay admits whatever its list holds, and the relay smoke's list is a stand-in's. 47 checks the list holds every device's id at relays, the one its links through a relay carry, none a device's own, and that the server refuses an id at relays; the relay smoke's existing stranger case shows an id in no list gets nothing.
+- n: 7
+  at: "2026-12-13T13:05:08Z"
+  note: |-
+    Consequence of p3#3 in the manager's takeover: a hand-run canary whose first targets line is a relay's carries its id at relays; core.takeover.canary maps it back to the id it derives from (a group's device, or the servers' canary-<name> line, which app.draft._held gathers from what they reported), so a takeover still shows an empty diff. A line from before this release carries the id itself, as before.
+- n: 8
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:16:11Z"
+  attempt: 1
+  claim: |-
+    a manager rendering canaries' relay lines by ids at relays while a group's servers still list devices' own ids fails every canary check of those relays, and three failed hourly readings burn a relay
+  evidence: images/manager/src/dotdash_manager/core/health.py:16
+  action: decided
+  proposal: |-
+    ASSUMED: server facts report "ids_at_relays": true; the manager renders a canary's relay line with its id at the group's relays only while every server of the group with facts reports it, else with its own id; a manager from before this release checks relays by the canary's own id, so the release notes say to update the manager before the servers
+  options:
+  - |-
+    gate on the servers' fleet row version (0.37 or later), as takes_name does: no new facts field, but the version is a guess until the release is cut
+  - |-
+    no gate: every relay of a group whose servers are older is judged burnt after three hours
+  lean: facts field ids_at_relays
+- n: 9
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:16:11Z"
+  attempt: 1
+  claim: |-
+    a hand-run canary taken over before its group's servers, whose first targets line is a relay's, carries an id at relays that the takeover cannot trace to an own id, and keeping it would make the servers admit an id relays held
+  evidence: images/manager/src/dotdash_manager/core/takeover.py:386-420
+  action: decided
+  proposal: |-
+    ASSUMED: a canary taken over takes the own id its relay line's id derives from (a device's, or its servers' canary-<name> line); one that derives from none gets a new id, said, so no server ever admits an id relays held
+  options:
+  - |-
+    refuse the takeover until a server of its group is taken over: no new id, but an order the operator must keep
+  - |-
+    keep the line's id as the canary's: an id seized relays held becomes a server credential
+  lean: a new id, said
+- n: 10
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:16:11Z"
+  attempt: 1
+  claim: |-
+    with subscriptions off, a list entry with no name made the relay name an unnamed device by a hash of its list id, which is now its id at relays, while the docs and device-pseudonyms say the first 8 hex of its own id's SHA-256
+  evidence: bundles/server/tasks/subscription.sh:126-131
+  action: decided
+  proposal: |-
+    ASSUMED: a relay list names every device: a named one by its pseudonym, an unnamed one by the first 8 hex characters of sha256(<its own id>), with subscriptions on or off
+  options:
+  - |-
+    leave unnamed entries nameless with subscriptions off: the relay shows a hash of the id at relays that nothing maps back
+  lean: always name
+- n: 11
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:16:11Z"
+  attempt: 1
+  claim: |-
+    rolling a server back puts devices' own ids back into the relays' lists, so links through relays that devices refreshed stop working until their next refresh; the spec is silent on rollback
+  evidence: bundles/server/manifest.yaml:61-71
+  action: decided
+  proposal: |-
+    ASSUMED: the server bundle stays rollback_safe: true; a rollback loses no state, devices' relay links change back at their next subscription refresh, and the manager's canary lines follow the servers' facts
+  options:
+  - |-
+    declare rollback_safe false: refuses rollback outright, for a loss that heals at the next refresh
+  lean: keep rollback_safe true
+- n: 12
+  at: "2026-12-13T13:17:14Z"
+  review: |-
+    10 findings: 4 fixed (the canary gate on server facts, the takeover's new id, unnamed devices' names, logged p3#8-10; stale relay docs), 1 logged (p3#11, rollback_safe), 5 already logged (p3#2, p3#3, p3#5, p3#6)

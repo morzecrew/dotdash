@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 from . import cdns, rotate
 from .cdns import fronts
-from .keys import check_ids, hysteria2_auth, public_key
+from .keys import at_relay, check_ids, hysteria2_auth, public_key
 from .roster import Network
 
 # What a server's facts say that client-config takes for every server alike.
@@ -213,7 +213,10 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
     a server hasn't applied the keys. Each value as devices' links through it
     carry it: a server's domain, port and its group's keys (between a
     rotation's start and swap, the next REALITY key, which the canary proves
-    first); a relay's site, entry host and own keys."""
+    first); a relay's site, entry host and own keys, and the canary's id at
+    the group's relays (at_relay), as its links through one carry it, once
+    every server of the group with facts says its lists hold those
+    (ids_at_relays): before, its own, which their lists still hold."""
     m, f = net.find(name), facts.get(name)
     if not f or (m.kind == "server" and m not in ready):
         return None, [f"{canary}: waits for {name}"]
@@ -224,6 +227,9 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
         tokens = {"xhttp": keys["xhttp_path"], "xr": f.get("xhttp_reality_port")}
         kcp_seed, hy2, pin, key = keys["kcp_seed"], f.get("hysteria2_port"), f.get("hysteria2_pin"), keys["hysteria2_key"]
     else:
+        if (known := [facts[s.name] for s in net.servers_of(group) if s.name in facts]) and \
+                all(k.get("ids_at_relays") for k in known):
+            cid = at_relay(keys["relay_seed"], cid)
         words = [f["site"], f["entry_host"], 443, f["public_key"], f["short_id"]]
         tokens = {"xhttp": f.get("own_site", {}).get("xhttp_path")}
         kcp_seed, h = f.get("kcp", {}).get("seed"), f.get("hysteria2", {})

@@ -41,6 +41,10 @@ if [ "${SUBSCRIPTION:-false}" = true ] && [ -s /run/secrets/subscription_signing
   pin=$(/opt/xray/xray-entrypoint subscription-pin /run/secrets/subscription_signing_key)
 fi
 printf ', "subscription_pin": %s' "$(str "$pin")"
+# The relays' lists name each device by its id at relays (at_relay,
+# relays.sh), never its own: the authority checks a relay by the canary's id
+# there once every server of the group says so.
+printf ', "ids_at_relays": true'
 # The path CDNs in front of this server fetch XHTTP by (cdn_xhttp_path), which
 # every device's CDN link to it carries: a canary checks the CDNs by it. This
 # server's own, so the authority can't derive it.

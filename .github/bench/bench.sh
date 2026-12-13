@@ -9,29 +9,42 @@
 # that container's eth0, so it delays and drops what the client sends to the
 # server, and nothing else: curl runs in the same network namespace (nsenter)
 # and reaches the client's SOCKS inbound over loopback, which netem leaves
-# alone. Per scenario and transport: N small fetches (success, time to first
-# byte, total time) and M transfers of 1 MiB (completed, throughput). Then,
-# unimpaired, how long each client takes to get through again once
-# `morzer restart xray` has brought Xray back.
+# alone. Per scenario and transport: N small fetches (time to first byte,
+# total time) and M transfers of 1 MiB (throughput too). Every fetch is a raw
+# record with its outcome (stats.jq beside this script), and each figure comes
+# from the ok ones, only with enough of them. Then, unimpaired, how long each
+# client takes to get through again once `morzer restart xray` has brought
+# Xray back.
 #
 #   BENCH_REQUESTS   small fetches per scenario and transport (default 20)
-#   BENCH_TRANSFERS  1 MiB transfers per scenario and transport (default 3)
+#   BENCH_TRANSFERS  1 MiB transfers per scenario and transport (default 5)
 #   BENCH_DELAYS     added delays, <ms>[:<jitter ms>] (default "0 100:30 250:50")
 #   BENCH_LOSSES     added loss in percent (default "0 2 5")
+#   BENCH_RAW        where the raw records go, one JSON line a fetch (default /dev/null)
+#   BENCH_COMMIT     the commit measured, and BENCH_BUNDLE_CI the bundle-ci
+#                    one that built the rig, both recorded as given
 set -euo pipefail
 
 requests=${BENCH_REQUESTS:-20}
-transfers=${BENCH_TRANSFERS:-3}
+transfers=${BENCH_TRANSFERS:-5}
 delays=${BENCH_DELAYS:-0 100:30 250:50}
 losses=${BENCH_LOSSES:-0 2 5}
+raw=${BENCH_RAW:-/dev/null}
 target=http://11.99.0.10:8000
+here=$(dirname "$0")
 log() { echo "bench: $*" >&2; }
 die() { log "$*"; exit 1; }
 
 command -v tc >/dev/null || apk add --no-cache --quiet iproute2-tc >&2
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
-xray=$(docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
-[ -n "${host}" ] && [ -n "${xray}" ] || die "no docker0 address or no Xray image in the rig"
+# The gate's image, the server's Xray, for the clients too: after an update
+# the rig holds the published :main's as well, when the pins differ.
+gate=$(docker ps -q --filter label=com.docker.compose.project=dotdash --filter label=com.docker.compose.service=gate | sed -n 1p)
+xray=$(docker inspect -f '{{.Config.Image}}' "${gate}" 2>/dev/null) || true
+[ -n "${host}" ] && [ -n "${xray}" ] || die "no docker0 address or no gate in the rig"
+# The congestion control the gate, which sends every download, runs in its own
+# namespace: provenance only, so an unreadable one is left empty.
+congestion=$(nsenter -t "$(docker inspect -f '{{.State.Pid}}' "${gate}")" -n cat /proc/sys/net/ipv4/tcp_congestion_control) || true
 work=$(mktemp -d)
 
 # XHTTP with REALITY and mKCP are opt-in: the rig installs the xdns profile, so
@@ -114,9 +127,12 @@ for t in ${transports}; do
 done
 
 in_client() { local t=$1; shift; nsenter -t "${pid[${t}]}" -n "$@"; }
-fetch() { # <transport> <url> <max seconds>: "<code> <ttfb s> <total s> <bytes>"
-  in_client "$1" curl -s -o /dev/null --max-time "$3" --socks5-hostname 127.0.0.1:1080 \
-    -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download}\n' "$2" || true
+fetch() { # <transport> <url> <max seconds>: "<code> <ttfb s> <total s> <bytes> <curl exit>"
+  local out
+  out=$(in_client "$1" curl -s -o /dev/null --max-time "$3" --socks5-hostname 127.0.0.1:1080 \
+    -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download} %{exitcode}' "$2") || true
+  # One line a fetch, even when curl never ran.
+  echo "${out:-000 0 0 0 -1}"
 }
 impair() { # <transport> <delay ms> <jitter ms> <loss %>
   local args=()
@@ -133,25 +149,18 @@ for t in ${transports}; do
   die "the ${t} client never got through, unimpaired"
 done
 
-# stdin: fetch lines. Prints a JSON object; <bytes>, if given, is the size a
-# fetch must have to count.
-stats() { # <count> [bytes]
-  awk -v n="$1" -v want="${2:-}" '
-    function pct(a, k, p,   i) { i = int((k * p + 99) / 100); if (i < 1) i = 1; return a[i] }
-    function sort(a, k,   i, j, x) { for (i = 2; i <= k; i++) { x = a[i]; for (j = i - 1; j > 0 && a[j] > x; j--) a[j + 1] = a[j]; a[j + 1] = x } }
-    $1 == 200 && (want == "" || $4 == want) { k++; ttfb[k] = $2 * 1000; total[k] = $3 * 1000; mbps[k] = $3 > 0 ? $4 * 8 / $3 / 1e6 : 0 }
-    END {
-      sort(ttfb, k); sort(total, k); sort(mbps, k)
-      printf "{\"of\": %d, \"ok\": %d, \"success_rate\": %.3f", n, k, n ? k / n : 0
-      if (k) {
-        printf ", \"ttfb_ms\": {\"p50\": %.0f, \"p95\": %.0f}, \"total_ms\": {\"p50\": %.0f, \"p95\": %.0f}", pct(ttfb, k, 50), pct(ttfb, k, 95), pct(total, k, 50), pct(total, k, 95)
-        if (want != "") printf ", \"mbps_p50\": %.2f", pct(mbps, k, 50)
-      }
-      printf "}\n"
-    }'
+# <count> fetches of <path>, each a raw record appended to ${raw}; prints
+# their aggregate. A fetch counts as ok with <bytes> bytes: the target answers
+# / with "ok".
+measure() { # <transport> <scenario> <kind> <path> <count> <max seconds> <bytes>
+  for _ in $(seq "$5"); do fetch "$1" "${target}$4" "$6"; done |
+    jq -cR -L "${here}" --arg t "$1" --arg s "$2" --arg k "$3" --argjson want "$7" \
+      'include "stats"; record($s; $t; $k; $want)' |
+    tee -a "${raw}" | jq -cs -L "${here}" 'include "stats"; aggregate'
 }
 
 : >"${work}/scenarios.jsonl"
+: >"${raw}"
 for d in ${delays}; do
   delay=${d%%:*} jitter=0
   [ "${d}" = "${delay}" ] || jitter=${d#*:}
@@ -159,8 +168,8 @@ for d in ${delays}; do
     log "delay ${delay}ms±${jitter}ms, loss ${loss}%"
     for t in ${transports}; do
       impair "${t}" "${delay}" "${jitter}" "${loss}"
-      small=$(for _ in $(seq "${requests}"); do fetch "${t}" "${target}/" 15; done | stats "${requests}")
-      big=$(for _ in $(seq "${transfers}"); do fetch "${t}" "${target}/blob" 90; done | stats "${transfers}" 1048576)
+      small=$(measure "${t}" "${d}/${loss}" request / "${requests}" 15 2)
+      big=$(measure "${t}" "${d}/${loss}" transfer /blob "${transfers}" 90 1048576)
       jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
         --argjson small "${small}" --argjson big "${big}" \
         '{delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big}' \
@@ -171,26 +180,32 @@ done
 for t in ${transports}; do impair "${t}" 0 0 0; done
 
 # Unimpaired: once `morzer restart xray` returns, Xray is healthy again; how
-# long until each client gets through.
+# long until each client gets through, or null if not within 60 s.
 declare -A reconnect
 for t in ${transports}; do
   morzer restart xray >/dev/null
-  start=${EPOCHREALTIME}
-  until [ "$(fetch "${t}" "${target}/" 5 | cut -d' ' -f1)" = 200 ]; do
-    awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { exit !(n - s > 60) }' && break
+  start=${EPOCHREALTIME} reconnect[${t}]=null
+  while awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { exit !(n - s <= 60) }'; do
+    if [ "$(fetch "${t}" "${target}/" 5 | cut -d' ' -f1)" = 200 ]; then
+      reconnect[${t}]=$(awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { printf "%.2f", n - s }')
+      break
+    fi
     sleep 0.2
   done
-  reconnect[${t}]=$(awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { printf "%.2f", n - s }')
 done
 
 for t in ${transports}; do docker rm -f "bench-${t}" >/dev/null; done
 reconnected=$(for t in ${transports}; do echo "${t} ${reconnect[${t}]}"; done |
-  jq -Rn '[inputs | split(" ") | {(.[0]): (.[1] | tonumber)}] | add')
+  jq -Rn '[inputs | split(" ") | {(.[0]): (.[1] | fromjson)}] | add')
 jq -s --arg xray "$(docker run --rm --entrypoint /usr/local/bin/xray "${xray}" version | sed -n 1p)" \
   --arg release "$(morzer status --json 2>/dev/null | jq -r '.data.current_release.version // empty' 2>/dev/null)" \
-  --arg kernel "$(uname -r)" --argjson requests "${requests}" --argjson transfers "${transfers}" \
-  --argjson reconnect "${reconnected}" '
-  {xray: $xray, release: $release, kernel: $kernel, requests: $requests, transfers: $transfers,
+  --arg kernel "$(uname -r)" --arg commit "${BENCH_COMMIT:-}" --arg image "${xray}" \
+  --arg bundle_ci "${BENCH_BUNDLE_CI:-}" --arg congestion "${congestion}" \
+  --arg cpu "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | sed -n 1p)" \
+  --argjson requests "${requests}" --argjson transfers "${transfers}" --argjson reconnect "${reconnected}" '
+  {schema: 2, commit: $commit, xray_image: $image, bundle_ci: $bundle_ci, xray: $xray, release: $release,
+   kernel: $kernel, tcp_congestion: $congestion, cpu: $cpu, requests: $requests, transfers: $transfers,
    netem: "on the client container'"'"'s egress (client to server)",
    reconnect_after_restart_s: $reconnect,
+   reconnect_timed_out: [$reconnect | to_entries[] | select(.value == null) | .key],
    scenarios: .}' "${work}/scenarios.jsonl"

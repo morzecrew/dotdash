@@ -78,15 +78,22 @@ sudo morzer task run device-pseudonyms --output -- 3f9a1c2b4d5e   # one, by pseu
 
 - A device with no name shows as the first 8 hex characters of its id's
   SHA-256.
-- A new `relay_seed` gives every device a new pseudonym. It also cuts off
-  every relay.
+- A new `relay_seed` gives every device a new pseudonym and a new
+  [id at relays](#ids-at-relays). It also cuts off every relay.
+
+## Ids at relays
+
+A device reaches relays by an id of its own there, derived from its id and
+`relay_seed`. Its links through relays carry it, and the relays' lists hold
+it. No server accepts it, so a relay's list gets nobody onto a server.
 
 ## What a seized relay gives away
 
 - every group's `server/1` line, each a way into that group's servers and
   exit;
 - the relay's keys;
-- while it runs, every group's device ids and pseudonyms, but not names;
+- while it runs, every group's device [ids at relays](#ids-at-relays),
+  which no server accepts, and pseudonyms, but not names;
 - the ids of relays that go through it (`via=`);
 - the subscription of every device that fetches it through the relay, with
   the device's ids, which its servers accept directly, and its subscription
@@ -118,8 +125,8 @@ A new `relay_seed` on a group cuts off every relay of that group.
 - **Every device's connections drop at once:** a device was deleted while
   connected. That restarts the relay's Xray. Each device's next try fails
   once.
-- **A device can't use the relay:** two groups list its id or subscription
-  prefix. It fetches from its server or another relay instead.
+- **A device can't use the relay:** two groups list its subscription prefix.
+  It fetches from its server or another relay instead.
 
 ## Upgrading from 0.18 { #moving-from-018 }
 

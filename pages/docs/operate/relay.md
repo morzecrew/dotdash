@@ -9,7 +9,7 @@ minute.
 | What changed | What to do |
 | --- | --- |
 | A server group's `reality_key`, `vless_seed` or `reality_short_id` | Run `relay-config -- <relay>` on one of its servers, and replace that group's line in `servers`. Until then the group shows `down`. |
-| A group's `relay_seed` | The same, for every relay of the group. |
+| A group's `relay_seed` | The same, for every relay of the group. Devices get new links through its relays at their next subscription refresh. |
 | The relay's own keys (`secret rotate` on the relay) | Run `relay-entry`, replace the relay's line in every server's `relays`, and resend devices their links. Its `servers` lines stay. |
 | The relay's `nonce` or `name` | The same, then replace its `servers` lines from each group's `relay-config`. |
 | The relay's address | Run `relay-entry -- <new address>`, then replace the line on every server. |
