@@ -12,7 +12,7 @@
 set -euo pipefail
 
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
-busybox=$(sudo docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -m1 busybox) || die "no busybox image in the rig"
+busybox=$(sudo docker image ls --format '{{.Repository}} {{.ID}}' | awk '$1 ~ /busybox/ { print $2; exit }') && [ -n "${busybox}" ] || die "no busybox image in the rig"
 started() { sudo docker inspect -f '{{.State.StartedAt}}' "$(service_container xray)"; }
 task() { sudo morzer task run location --output 2>&1; }
 
