@@ -202,6 +202,23 @@ parameters:
     default: ""
     description: "The pin of the servers' signing key, as client-config prints it (subscription_pin=...), or several separated by spaces while a key rotates. Set, the client takes only a subscription those servers signed for this device, never an older one, so a relay or CDN can't change it. Empty: any subscription is taken"
     services: [xray]
+  # The location task's lookups, each through dotdash and never directly:
+  # read when the task runs, so a change restarts nothing.
+  location_url:
+    type: string
+    default: https://api.ipify.org
+    description: "What the location task asks, through dotdash, for the IPv4 exit's address, answered as text: an https URL, or none to skip IPv4"
+    services: [location]
+  location_url6:
+    type: string
+    default: https://api6.ipify.org
+    description: "What the location task asks, through dotdash, for the IPv6 exit's address, answered as text: an https URL, or none to skip IPv6"
+    services: [location]
+  location_info_url:
+    type: string
+    default: https://ipinfo.io
+    description: "What the location task asks, through dotdash, as <url>/<address>/json, for each exit's estimated country, region, city and timezone: an https URL, or none to skip them"
+    services: [location]
 
 images:
   # The tun profile's kill switch, and its cleanup under the base files
@@ -213,7 +230,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:3a83271235dfce77ceef8f3191eab0ff41142bc8121fbb075b9505d91d6058f2
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 
@@ -237,6 +254,12 @@ tasks:
     description: "Print each link's state and its last probe's time, fastest first: the link each new connection takes, unless link pins one"
     service: links
     command: ["links"]
+    timeout: 1m
+  location:
+    description: "Print where traffic through dotdash exits, for IPv4 and IPv6, the host's timezone and locale, and whether the timezones keep the same clock; changes nothing. Argument: --json"
+    service: location
+    command: ["location"]
+    args: true
     timeout: 1m
   killswitch-off:
     description: "Take the kill switch's rules out until its service runs again (on Linux, run sudo morzer stop first): the way out when Xray can't start, and before installation remove"

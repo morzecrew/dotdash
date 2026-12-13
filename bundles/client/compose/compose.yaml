@@ -114,6 +114,42 @@ services:
     environment:
       XRAY_METRICS_URL: http://xray:7893
 
+  # One-shot behind a profile, started only by `morzer task run location`:
+  # where traffic through dotdash exits, asked through the probe port, which
+  # goes to dotdash whatever the rules say (templates/config.json.tmpl), in
+  # Xray's own network, the host's under tun; and the host's timezone and
+  # locale, from its /etc and /usr/share, read-only, where 65532 reads only
+  # what anyone may. Long form, as both always exist: nothing is created on
+  # the host.
+  location:
+    image: ${DOTDASH_CLIENT_IMAGE_XRAY:?set by morzer}
+    restart: "no"
+    profiles: [tasks]
+    network_mode: service:xray
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    entrypoint: ["/usr/local/bin/xray-entrypoint"]
+    environment:
+      XRAY_EXIT_PROXY: socks5h://127.0.0.1:7891
+      XRAY_EXIT_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_URL:-https://api.ipify.org}
+      XRAY_EXIT_URL6: ${DOTDASH_CLIENT_PARAM_LOCATION_URL6:-https://api6.ipify.org}
+      XRAY_EXIT_INFO_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_INFO_URL:-https://ipinfo.io}
+      XRAY_HOST_ROOT: /host
+    volumes:
+      - type: bind
+        source: /etc
+        target: /host/etc
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /usr/share
+        target: /host/usr/share
+        read_only: true
+        bind: {create_host_path: false}
+
   # One-shot behind a profile, started only by `morzer task run proxy-config`.
   proxy-config:
     image: ${DOTDASH_CLIENT_IMAGE_BUSYBOX:?set by morzer}

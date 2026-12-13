@@ -13,11 +13,18 @@ decisions:
 - id: 2
   grade: LOCKED
   text: |-
-    Every lookup goes through the probe inbound (socks5h://127.0.0.1:7891), which routes to dotdash whatever the rule parameters say; a lookup that fails is reported as unknown with its reason and is never retried directly.
+    Every lookup goes through the probe inbound (socks5h://127.0.0.1:7891), which routes to dotdash whatever the rule parameters say; ipv6=block still refuses an IPv6 lookup first, and under the openflux profile the balancer may fall back to OpenFlux, neither of which goes around dotdash; a lookup that fails is reported as unknown with its reason and is never retried directly.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/compose/compose.yaml
   - bundles/client/native/services.yaml
+  history:
+  - at: "2026-12-13T15:41:27Z"
+    field: text
+    was: |-
+      Every lookup goes through the probe inbound (socks5h://127.0.0.1:7891), which routes to dotdash whatever the rule parameters say; a lookup that fails is reported as unknown with its reason and is never retried directly.
+    why: |-
+      The owner amended the wording on 2026-12-13 after P1's note p1#17: the decision holds, and the row now names the two cases its first wording missed.
 - id: 3
   grade: ASSUMED
   text: |-
@@ -42,22 +49,94 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    The host's timezone is read from /etc/localtime's rules, named by its link target natively on macOS and on Linux by the file under /usr/share/zoneinfo with the same bytes when readable, unnamed otherwise. The locale is best effort: on macOS the console user's AppleLocale and AppleLanguages read as that user, unknown with no console user; on Linux the system default LANG, labelled as the system's, not a user's.
+    the host's timezone is read from /etc/localtime's rules and named by its link target's path under zoneinfo/ on macOS and Linux alike; on Linux, a plain file is named by the file under /usr/share/zoneinfo with the same bytes (posix/ and right/ skipped, Area/City names first), unnamed otherwise
+  history:
+  - at: "2026-12-13T15:40:29Z"
+    field: text
+    was: |-
+      The host's timezone is read from /etc/localtime's rules, named by its link target natively on macOS and on Linux by the file under /usr/share/zoneinfo with the same bytes when readable, unnamed otherwise. The locale is best effort: on macOS the console user's AppleLocale and AppleLanguages read as that user, unknown with no console user; on Linux the system default LANG, labelled as the system's, not a user's.
+    why: The owner accepted p1#3 as built on 2026-12-13.
+    from: p1#3
 - id: 8
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    How the compose task reads the Linux host's files (localtime, zoneinfo, the locale file), given a bind mount of a missing file creates a directory on the host.
+    the compose location task mounts the host's /etc and /usr/share read-only at /host/etc and /host/usr/share (long form, create_host_path false), and the entrypoint, with XRAY_HOST_ROOT=/host, resolves /etc/localtime's links under that root; uid 65532 reads only what is world-readable
   paths:
   - bundles/client/compose/compose.yaml
-  options:
-  - |-
-    A: mount /etc/localtime and /usr/share/zoneinfo read-only, and /etc read-only at /host/etc for the locale file, which the task's uid 65532 reads only where world-readable
-  - |-
-    B: timezone only (/etc/localtime and /usr/share/zoneinfo), locale unknown on Linux
-  - |-
-    C: a hook on the host copies the three files into the task's directory before it runs
-  lean: A
+  history:
+  - at: "2026-12-13T15:40:29Z"
+    field: text
+    was: |-
+      How the compose task reads the Linux host's files (localtime, zoneinfo, the locale file), given a bind mount of a missing file creates a directory on the host.
+    why: The owner accepted p1#2 as built on 2026-12-13.
+    from: p1#2
+  - at: "2026-12-13T15:40:29Z"
+    field: grade
+    was: OPEN
+    why: |-
+      Settled by the owner on 2026-12-13 as built in P1 (p1#2): the host's /etc and /usr/share mounted read-only at /host.
+  - at: "2026-12-13T15:40:29Z"
+    field: options
+    was:
+    - |-
+      A: mount /etc/localtime and /usr/share/zoneinfo read-only, and /etc read-only at /host/etc for the locale file, which the task's uid 65532 reads only where world-readable
+    - |-
+      B: timezone only (/etc/localtime and /usr/share/zoneinfo), locale unknown on Linux
+    - |-
+      C: a hook on the host copies the three files into the task's directory before it runs
+    why: |-
+      Settled by the owner on 2026-12-13 as built in P1 (p1#2): the host's /etc and /usr/share mounted read-only at /host.
+  - at: "2026-12-13T15:40:29Z"
+    field: lean
+    was: A
+    why: |-
+      Settled by the owner on 2026-12-13 as built in P1 (p1#2): the host's /etc and /usr/share mounted read-only at /host.
 - id: 9
   grade: ASSUMED
   text: |-
     Nothing the task observes leaves the machine but the lookups themselves: no upload to the manager or servers, and no subscription URL, device id or other identifier in a lookup or in the output.
+- id: 10
+  grade: ASSUMED
+  text: |-
+    xray-entrypoint location reads curated settings XRAY_EXIT_PROXY (required, no default: never a direct lookup), XRAY_EXIT_URL (default https://api.ipify.org), XRAY_EXIT_URL6 (https://api6.ipify.org), XRAY_EXIT_INFO_URL (https://ipinfo.io) and XRAY_HOST_ROOT (default /, where the host's / is mounted)
+  from: p1#4
+- id: 11
+  grade: ASSUMED
+  text: |-
+    location --json prints {"location": 1, "ipv4": exit, "ipv6": exit, "mixed": bool, "host": {timezone, offset, timezone_error, locale, languages, locale_of: system or console user, locale_error}, "suggest": command or absent, "changed": "nothing"}; an exit is {address, error, skipped, country, region, city, timezone, details_error, estimated, clock: same_clock, same_now, different or unknown, offset}, empty fields left out
+  from: p1#5
+- id: 12
+  grade: ASSUMED
+  text: |-
+    To match names the IPv4 exit's zone, else the IPv6 one's, and is left out when the host keeps the same clock as it; a zone is suggested only when it is Area/City characters and loads
+  from: p1#6
+- id: 13
+  grade: ASSUMED
+  text: |-
+    a lookup URL that is neither https:// nor none, or an XRAY_EXIT_PROXY that is not a socks5, socks5h or http proxy URL, ends location with exit 1 and the reason before any lookup, as links refuses a bad XRAY_METRICS_URL
+  from: p1#7
+- id: 14
+  grade: ASSUMED
+  text: |-
+    the location task declares args: true; --json is its one argument, given after --, and the entrypoint refuses any other with exit 2
+  from: p1#11
+- id: 15
+  grade: ASSUMED
+  text: |-
+    when /etc/localtime's rules cannot be read but its link names a zone under zoneinfo/, the zone's rules come from the image's own tzdata by that name; unknown only when neither is there
+  from: p1#13
+- id: 16
+  grade: ASSUMED
+  text: |-
+    a lookup's answer is a 2xx; a redirect is not followed and counts as a failure, as the healthcheck's does; an address answer must parse as an address of the family asked for, or that exit is not observed, the answer quoted
+  from: p1#14
+- id: 17
+  grade: ASSUMED
+  text: |-
+    every text from a lookup (country, region, city, timezone, a quoted answer) and the Linux locale is kept to printable characters and cut at 64 runes; a timezone is suggested only when it is Area/City characters, not Local, and loads
+  from: p1#15
+- id: 18
+  grade: ASSUMED
+  text: |-
+    the text adds 'not looked up' for a none URL, an 'Exits  mixed: ...' line when the two exits' zones keep different clocks, 'unnamed, +hh:mm now' for a host zone with no name, '; details unknown: <reason>' after an address whose details failed, and per family 'same clock as', 'same as ... now, but not all year' or 'unknown against ... : its timezone is not known'
+  from: p1#16

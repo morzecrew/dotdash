@@ -126,7 +126,7 @@ images:
   # The probe's and the tasks' shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #208 on: $canary.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:3a83271235dfce77ceef8f3191eab0ff41142bc8121fbb075b9505d91d6058f2
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # targets this canary checks, from those machines' facts. It reaches no

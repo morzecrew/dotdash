@@ -1,6 +1,6 @@
 # Spec 0010 — Client location diagnostics
 
-- **Status:** 📝 Draft
+- **Status:** ✅ Complete. P1 (the location task) built 2026-12-13 in #620 with platform-images #254.
 - **Scope:** A read-only task on the native client that reports where its
   traffic exits as seen through dotdash, the host's timezone and locale, and
   how they compare. It changes nothing: not the host's settings, not Xray,

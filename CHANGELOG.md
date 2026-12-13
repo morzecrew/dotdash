@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The client's `links` task** prints each link's state and last probe's time, fastest first: `sudo morzer task run links --output`.
 
+- **The client's `location` task** shows the IPv4 and IPv6 exits through dotdash and whether the machine's timezone keeps their clock: `sudo morzer task run location --output`. It never looks up around dotdash and changes nothing ([more](https://morzecrew.github.io/dotdash/latest/operate/leaks/#where-the-client-exits)).
+
 - **Signed subscriptions**: with `subscription_signing_key` on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with `subscription_pin` set takes only a config signed for it and no older. Unset, nothing changes.
 
 - **The manager's Checks warn when spares share what fails**: all servers leaving through one exit, or through one network as CleanIP or ipapi.is reads the exits, and all servers, or all relays of a group, at one provider, as each machine's Edit labels it.
