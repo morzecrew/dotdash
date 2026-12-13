@@ -92,7 +92,7 @@ sudo docker rm -f dotdash-rig-key-exchange >/dev/null 2>&1 || true
 sudo docker run -d --name dotdash-rig-key-exchange -v "${dir}:/etc/xray:ro" "${xray}" >/dev/null
 pid=$(sudo docker inspect -f '{{.State.Pid}}' dotdash-rig-key-exchange)
 # shellcheck disable=SC2024 # the file is the hook's own, not root's
-sudo nsenter -t "${pid}" -n tcpdump -i any -nn -U -w "${cap}/reality.pcap" 'tcp src port 443' 2>"${cap}/tcpdump.err" &
+sudo nsenter -t "${pid}" -n tcpdump --immediate-mode -i any -nn -U -w "${cap}/reality.pcap" 'tcp src port 443' 2>"${cap}/tcpdump.err" &
 capture=$!
 for _ in $(seq 50); do grep -q 'listening on' "${cap}/tcpdump.err" && break; sleep 0.2; done
 grep -q 'listening on' "${cap}/tcpdump.err" || die "the capture did not start"
