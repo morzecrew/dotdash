@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # What bundle-ci's diagnose shows of the Mac beside morzer's status and logs:
-# the stand-in's logs (pre-apply/10-server.sh), the routes, the resolver and
-# the kill switch's rules.
+# the stand-in's logs (pre-apply/10-server.sh), the leak sink's, its probe
+# loops' and the update's (40-tun.sh), the routes, the resolver and the kill
+# switch's rules.
 work=${RUNNER_TEMP:?}/client-mac-rig
-for f in server.log sub.log; do
+for f in server.log sub.log sink.err sink.log kill.loop update.loop update.out; do
   echo "--- ${f}"
   tail -n 100 "${work}/${f}" 2>&1
 done
