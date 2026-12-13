@@ -427,7 +427,7 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
         elif kind == "relay":
             entry, more = takeover.relay(r, name, got)
         elif kind == "canary":
-            entry, more = takeover.canary(r, ids, name, got, watches)
+            entry, more = takeover.canary(r, ids, name, got, watches, _held(net, r, keys_, ids, name))
         elif kind == "app":
             # In its host's folder, with its host's credential (roster.App).
             _, host = _found(r, app[0])
@@ -446,6 +446,20 @@ def take_over(net: Aggregate, name: str, kind: str, got: dict, joined: tuple[str
 
     change(net, edit, ids=ids, group_keys=keys_, passwords=passwords)
     return said
+
+
+def _held(net: Aggregate, r: Roster, group_keys: dict, ids: dict, name: str) -> dict[str, str]:
+    """The ids a canary taken over may carry in a relay's line, at their
+    group's relays, by the relay_seed each derives under: its groups'
+    devices', and its servers' canary-<name> line, which their takeover
+    leaves out of ids (core.takeover.canary)."""
+    held = {v: k.rsplit("@", 1)[1] for k, v in ids.items() if "@" in k}
+    for s in r["server"]:
+        if rep := net.observed.reported.get(s["name"]):
+            text = rep.document.get("secrets", {}).get("vless_clients", "")
+            if i := takeover.clients(text)[0].get(f"canary-{name}"):
+                held[i] = s["group"] or r["group"][0]["name"]
+    return {i: group_keys[g]["relay_seed"] for i, g in held.items() if "relay_seed" in group_keys.get(g, {})}
 
 
 def rename(net: Aggregate, old: str, new: str, links: bool | str | None = False, at: int | None = None) -> bool:

@@ -86,8 +86,21 @@ fix.
 |---|---|
 | Documents | the authority, fresh verified rows, documents refused or near expiry |
 | Backups and recovery | the recovery kit, snapshots here, in the bucket and the mirror, each copy's last Verify, servers' and relays' backups |
-| Machines | machines on the manager's credential, certificates, facts, files changed by hand, a kind on two releases, morzer before 0.21, refused releases |
+| Machines | machines on the manager's credential, certificates, facts, files changed by hand, a kind on two releases, morzer before 0.21, refused releases, servers or relays sharing one exit, network or provider |
 | The manager | served beyond localhost (unknown behind `allow`), recovery codes left, alerts |
+
+Three Machines checks warn when spare servers or relays share what can
+fail for all of them at once:
+
+- **One exit** compares the exit IPv4 each server reports. It shows with two
+  servers or more and warns when they all leave through one.
+- **One exit network** compares the network (AS) of each exit. It needs a
+  [CleanIP](server.md#cleanip) or [ipapi.is](server.md#ipapiis) key and shows
+  once two exits are looked up. It warns when they are all in one.
+- **One provider** compares the **Provider** set in each server's and relay's
+  **Edit**, once published, ignoring case and spaces around it. It warns
+  when two or more servers are labelled and all match, and the same for the
+  relays of each group. Machines with no provider are named as not compared.
 
 Its tabs are **Needs attention**, **Dismissed** and **Passing**. Dismiss a
 warning or unknown for a week, until the next manager release, or until it

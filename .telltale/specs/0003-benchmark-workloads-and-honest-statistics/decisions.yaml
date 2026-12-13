@@ -13,9 +13,17 @@ decisions:
 - id: 2
   grade: ASSUMED
   text: |-
-    Each fetch is recorded with outcome ok, http_error (code other than 200), timeout (code 000 at curl's --max-time), failed (code 000 before it) or short (200 with the wrong size); aggregates gain failed, timed_out, http_error and short counts beside of and ok.
+    Each fetch is recorded with outcome timeout (curl exit 28, the --max-time cap, whatever code it had), failed (code 000 otherwise), http_error (a code other than 200), short (200 with the wrong size) or ok, in that order; aggregates gain failed, timed_out, http_error and short counts beside of and ok.
   paths:
   - ".github/bench/**"
+  history:
+  - at: "2026-12-13T13:23:55Z"
+    field: text
+    was: |-
+      Each fetch is recorded with outcome ok, http_error (code other than 200), timeout (code 000 at curl's --max-time), failed (code 000 before it) or short (200 with the wrong size); aggregates gain failed, timed_out, http_error and short counts beside of and ok.
+    why: |-
+      The owner accepted p1#2 on 2026-12-13: curl keeps the 200 once headers are in, so exit 28 decides a timeout.
+    from: p1#2
 - id: 3
   grade: ASSUMED
   text: |-
@@ -83,3 +91,13 @@ decisions:
   - |-
     B: one pass, with variance read across weekly artifacts; no extra time, a slower read
   lean: A
+- id: 12
+  grade: ASSUMED
+  text: |-
+    Default runs make 20 requests and 5 transfers per scenario and transport, so a transfer p50 appears when all 5 succeed; p95 and p99 need a dispatch run asked for more.
+  from: p1#4
+- id: 13
+  grade: ASSUMED
+  text: |-
+    The summary lists the fetches that were not ok by outcome beside each ok figure ('85% · 1 timed out, 2 failed', '3/5 · 2 timed out'), prints 'not within 60 s' for a capped reconnect, and a schema-2 summary states the thresholds in one sentence ('A p50 needs 5 ok fetches and a p95 20; n= is how many there were.').
+  from: p1#11

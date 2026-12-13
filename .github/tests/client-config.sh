@@ -471,6 +471,29 @@ done < <(jq -r '.pseudonyms[] | "\(.seed) \(.name) \(.pseudonym)"' .github/tests
 dp ghost >"$work/out" && fail "device-pseudonyms: a name no device has, and not refused"
 [ ! -s "$work/out" ] && grep -qF "no device in vless_clients is named 'ghost'" "$work/err" || fail "device-pseudonyms: a name no device has, refused unsaid or with output"
 
+echo "== ids at relays: the vectors' (relay-id.json); every link and outbound through a relay carries the device's, a server's its own"
+ar() { # <device id>: its id at relays, as relays.sh derives it from the relay_seed in $work/secrets
+  docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$root/bundles/server/tasks:/task:ro" "$caddy" sh -c '. /task/relays.sh; at_relay "$1"' sh "$1"
+}
+n=0
+while read -r seed id want; do
+  n=$((n + 1))
+  printf '%s' "$seed" >"$work/secrets/relay_seed"
+  [ "$(ar "$id")" = "$want" ] || fail "at_relay, vector $n: $(ar "$id"), not $want"
+done < <(jq -r '.device_ids[] | "\(.seed) \(.id) \(.at_relay)"' .github/tests/relay-id.json)
+[ "$n" -ge 3 ] || fail "at_relay: fewer than 3 vectors read"
+printf 0000000000000000000000000000000000000000000000000000000000000000 >"$work/secrets/relay_seed"
+phone=0593b52c-b345-41cb-96b8-134724f6ca65
+rid=$(ar "$phone")
+out=$(cc SUBSCRIPTION=false "RELAYS=$v1 origin=o.example.org" -- --full phone)
+who() { links | sed -E 's#^[a-z0-9]+://([^@]*)@.*#\1#' | sort -u; }
+[ "$(printf '%s\n' "$out" | grep '#r1%20' | who)" = "$rid" ] || fail "ids at relays: a link through the relay logs in by another id than the device's there"
+[ "$(printf '%s\n' "$out" | grep -v '#r1%20' | who)" = "$phone" ] || fail "ids at relays: a server's link logs in by another id than the device's own"
+printf '%s\n' "$out" | config | jq -e --arg r "$rid" --arg p "$phone" '[.outbounds[] | select(.tag | test("relay"))] as $at
+  | ($at | length) >= 5 and ([$at[] | .settings.id // .streamSettings.hysteriaSettings.auth] | unique) == [$r]
+  and ([.outbounds[] | select(.protocol == "vless" and (.tag | test("relay") | not)) | .settings.id] | unique) == [$p]' >/dev/null ||
+  fail "ids at relays: the relay's outbounds do not log in by the device's id there alone, or the servers' by its own"
+
 echo "== relays: the secret while the parameter holds no line; the parameter, warned of, while it does"
 rs="relay/1 rs 0123456789abcdef 203.0.113.50 rs.example.com ${pbk} ab12 ${enc}"
 out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=# a comment" -- --full phone)
@@ -489,16 +512,17 @@ phone=0593b52c-b345-41cb-96b8-134724f6ca65
 pw=$(xe hysteria2-auth /run/secrets/hysteria2_key "$phone")
 rk=$(printf '%064d' 5) rp=$(printf '%064d' 7)
 printf %s "$rk" >"$work/rk" && chmod 644 "$work/rk"
-rpw=$(docker run --rm -v "$work/rk:/rk:ro" -v "$work/xray:/opt/xray:ro" "$caddy" /opt/xray/xray-entrypoint hysteria2-auth /rk "$phone")
+# Through a relay, the password derives from the device's id there.
+rpw=$(docker run --rm -v "$work/rk:/rk:ro" -v "$work/xray:/opt/xray:ro" "$caddy" /opt/xray/xray-entrypoint hysteria2-auth /rk "$rid")
 hy2_relays="relay/1 keyed 0123456789abcdef 203.0.113.40 keyed.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rk}
 relay/1 old 0123456789abcdef 203.0.113.41 old.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444"
 out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 "SECRET_RELAYS=$hy2_relays" -- --full phone)
 hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
 grep -q "^hysteria2://${pw}@s\.example\.com:443/?sni=s\.example\.com#" <<<"$hy2" || fail "hysteria2: the server's link does not log in with the device's password"
 grep -q "^hysteria2://${rpw}@203\.0\.113\.40:8443/?sni=keyed\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay's link does not log in with the password under its key"
-grep -q "^hysteria2://${phone}@203\.0\.113\.41:8444/?sni=old\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay from before keys does not take the id"
-[ "$(grep -c "^hysteria2://${phone}@" <<<"$hy2")" = 1 ] || fail "hysteria2: the id logs in somewhere but a relay from before keys"
-printf '%s\n' "$out" | config | jq -e --arg s "$pw" --arg r "$rpw" --arg id "$phone" '
+grep -q "^hysteria2://${rid}@203\.0\.113\.41:8444/?sni=old\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay from before keys does not take the id at relays"
+[ "$(grep -c "^hysteria2://\(${phone}\|${rid}\)@" <<<"$hy2")" = 1 ] || fail "hysteria2: an id logs in somewhere but a relay from before keys"
+printf '%s\n' "$out" | config | jq -e --arg s "$pw" --arg r "$rpw" --arg id "$rid" '
   [.outbounds[] | select(.protocol == "hysteria") | {(.tag): .streamSettings.hysteriaSettings.auth}] | add
   == {"dotdash-1-hy2": $s, "dotdash-relay-1-hy2": $r, "dotdash-relay-2-hy2": $id}' >/dev/null ||
   fail "hysteria2: the outbounds do not log in as their links do"

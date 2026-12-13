@@ -19,9 +19,16 @@ decisions:
 - id: 3
   grade: ASSUMED
   text: |-
-    Check one-exit-network (area machines): shown when at least two distinct exit IPv4s have an ASN from CleanIP or ipapi.is; warning when all share one ASN, naming its AS name; absent (not ok) without lookup results.
+    Check one-exit-network (area machines): shown when at least two distinct exit IPv4s have an ASN from CleanIP or ipapi.is; warning when all of those share one ASN, naming its AS name, with exits not looked up yet counted in said; absent (not ok) without lookup results or without either key
   paths:
   - images/manager/src/dotdash_manager/app/checks.py
+  history:
+  - at: "2026-12-13T13:13:15Z"
+    field: text
+    was: |-
+      Check one-exit-network (area machines): shown when at least two distinct exit IPv4s have an ASN from CleanIP or ipapi.is; warning when all share one ASN, naming its AS name; absent (not ok) without lookup results.
+    why: The owner accepted p1#4 as built on 2026-12-13.
+    from: p1#4
 - id: 4
   grade: ASSUMED
   text: |-
@@ -33,12 +40,46 @@ decisions:
 - id: 5
   grade: ASSUMED
   text: |-
-    Check one-provider (area machines) compares provider labels trimmed and case-folded, ignoring empty ones: a warning when at least two servers are labelled and all match, and one per relay group when at least two of its relays are labelled and all match; unlabelled machines are named in said as not compared.
+    one-provider shows, for servers and for each relay group, only once at least two of them are labelled: pass when the labels differ, warning when they all match; with fewer it is absent
   paths:
   - images/manager/src/dotdash_manager/app/checks.py
+  history:
+  - at: "2026-12-13T13:13:15Z"
+    field: text
+    was: |-
+      Check one-provider (area machines) compares provider labels trimmed and case-folded, ignoring empty ones: a warning when at least two servers are labelled and all match, and one per relay group when at least two of its relays are labelled and all match; unlabelled machines are named in said as not compared.
+    why: The owner accepted p1#5 as built on 2026-12-13.
+    from: p1#5
 - id: 6
   grade: ASSUMED
   text: |-
-    The new checks export only key, area, state, dismissed, pseudonymized machines and fix in diagnostics, as existing checks do.
+    a relay group's one-provider check is keyed one-provider:<group>, the servers' one-provider; diagnostics exports the key with the group by its pseudonym (one-provider:group-1), and only key, area, state, dismissed, pseudonymized machines and fix, as existing checks do
   paths:
   - images/manager/src/dotdash_manager/app/diagnostics.py
+  history:
+  - at: "2026-12-13T13:13:15Z"
+    field: text
+    was: |-
+      The new checks export only key, area, state, dismissed, pseudonymized machines and fix in diagnostics, as existing checks do.
+    why: The owner accepted p1#6 as built on 2026-12-13.
+    from: p1#6
+- id: 7
+  grade: ASSUMED
+  text: |-
+    ipapi.is's ASN is read from its answer's asn.asn, and its AS name from asn.org, kept as IpapiCheck.asn and IpapiCheck.as_name beside its other fields
+  from: p1#2
+- id: 8
+  grade: ASSUMED
+  text: |-
+    one-exit-network takes an exit's ASN from CleanIP when CleanIP has one, else from ipapi.is
+  from: p1#3
+- id: 9
+  grade: ASSUMED
+  text: |-
+    one-exit is titled Servers leave through more than one exit, passes with said N servers leave through M exits, and fixes with Give at least one server another upstream; one-exit-network is titled Servers' exits are in more than one network, passes with said N exits are in M networks, names the servers whose exits have an ASN, and fixes with Give at least one server an upstream in another network; a pass names no machine
+  from: p1#16
+- id: 10
+  grade: ASSUMED
+  text: |-
+    one-provider reads the published roster's labels, so a Provider set in Edit counts after Publish; a relay counts in every group it carries (all of them with groups unset), standby, spare or not yet joined alike
+  from: p1#17

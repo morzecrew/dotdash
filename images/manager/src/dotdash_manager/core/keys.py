@@ -115,6 +115,14 @@ def pseudonym(seed: str, name: str) -> str:
     return hashlib.sha256(f"{seed}:device:{name}".encode()).hexdigest()[:12]
 
 
+def at_relay(seed: str, i: str) -> str:
+    """A device's id at a group's relays, which their lists and its links
+    through them carry and no server admits, as its servers derive it
+    (tasks/relays.sh): the version 4 UUID made of the first 16 bytes of
+    sha256("<relay_seed>:device-at-relay:<id>"), the id lowercase."""
+    return str(uuid.UUID(bytes=hashlib.sha256(f"{seed}:device-at-relay:{i.lower()}".encode()).digest()[:16], version=4))
+
+
 def pseudonyms(net: Network, state: dict) -> dict[str, str]:
     """Each group's devices (<name>@<group>) and canaries
     (canary-<name>@<group>) by what a relay counts them as in its facts,

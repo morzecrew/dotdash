@@ -15,11 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Signed subscriptions**: with `subscription_signing_key` on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with `subscription_pin` set takes only a config signed for it and no older. Unset, nothing changes.
 
+- **The manager's Checks warn when spares share what fails**: all servers leaving through one exit, or through one network as CleanIP or ipapi.is reads the exits, and all servers, or all relays of a group, at one provider, as each machine's Edit labels it.
+
 - **One issued time for a group's signed configs**: the server's `subscription_issued` parameter, the same on every server of a group, lets a client move between them without refusing one as older. Server facts report the signing key's pin (`subscription_pin`), so every server can be checked to hold the same key.
 
 ### Changed
 
 - **An authority may set the signing names**: a server's `subscription_issued` and `subscription_signing_key` and a client's `subscription_pin`, so on a machine under sync, setting them by hand needs `--force`. A value set before stays until a document sets it.
+
+- **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
 
 ### Security
 
@@ -28,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`subscription_url` takes `http` only to a loopback or private IP address**; use `https` anywhere else. A client with another `http` URL doesn't start until it's changed.
 
 - **A subscription refused through dotdash isn't fetched again directly**: the client tries its next URL instead. A fetch through dotdash that gets nothing or an error answer still falls back to a direct one.
+
+- **Devices reach relays by an id of their own there, which no server accepts**, so a seized relay's device list gets nobody onto a server. Every link through a relay changes once: devices pick the new ones up at their next subscription refresh, and links handed out by hand need printing again.
 
 ## [0.36.0] - 2026-12-12
 

@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# The benchmark's statistics (stats.jq) fed recorded fetch lines, and
+# summary.sh on a schema-1 and a schema-2 benchmark: seconds, no rig. The
+# benchmark workflow runs it first.
+#
+#   bash .github/bench/test.sh
+set -euo pipefail
+
+cd "$(dirname "$0")"
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
+fail=0
+# <what> <jq condition> <file>: the condition must hold.
+check() { jq -e "$2" "$3" >/dev/null || { echo "FAIL: $1" >&2; fail=1; }; }
+# <kind> <bytes>: stdin's fetch lines as records.
+records() { jq -cR -L . --arg k "$1" --argjson want "$2" 'include "stats"; record("0/0"; "reality"; $k; $want)'; }
+aggregate() { jq -cs -L . 'include "stats"; aggregate'; }
+
+# Each outcome, once: a timeout after the headers (curl keeps their 200) is
+# still a timeout.
+records request 2 >"${work}/outcomes.jsonl" <<'EOF'
+200 0.0061234 0.0069 2 0
+200 0.1 0.2 1 0
+404 0.1 0.1 9 0
+000 0 15.000912 0 28
+200 0.3 15.001 1 28
+000 0 0.000293 0 7
+000 0 0 0 -1
+EOF
+jq -s '[.[].outcome]' "${work}/outcomes.jsonl" >"${work}/outcomes.json"
+check "each outcome" '. == ["ok", "short", "http_error", "timeout", "timeout", "failed", "failed"]' "${work}/outcomes.json"
+check "sub-millisecond times kept" '.ttfb_ms == 6.123 and .total_ms == 6.9 and .scenario == "0/0" and .kind == "request"' \
+  <(sed -n 1p "${work}/outcomes.jsonl")
+aggregate <"${work}/outcomes.jsonl" >"${work}/outcomes-agg.json"
+check "counted once" '.of == 7 and .ok == 1 and .short == 1 and .http_error == 1 and .timed_out == 2 and .failed == 2
+  and .of == .ok + .short + .http_error + .timed_out + .failed and .success_rate == 0.143' "${work}/outcomes-agg.json"
+check "no figure from one ok" '.ttfb_ms == {p50: null, p95: null, p99: null} and .total_ms.p50 == null and (has("mbps_p50") | not)' \
+  "${work}/outcomes-agg.json"
+
+# n ok fetches of 1 MiB, the i-th taking i ms to the first byte and 10 i in all.
+for n in 4 5 19 20 99 100; do
+  seq "$n" | awk '{ printf "200 %.3f %.3f 1048576 0\n", $1 / 1000, $1 / 100 }' | records transfer 1048576 | aggregate >"${work}/ok${n}.json"
+done
+check "p50 from 5" '.ttfb_ms.p50 == null and .mbps_p50 == null' "${work}/ok4.json"
+check "p50 at 5" '.ttfb_ms == {p50: 3, p95: null, p99: null} and .total_ms.p50 == 30 and .mbps_p50 == 279.62' "${work}/ok5.json"
+check "p95 from 20" '.ttfb_ms.p95 == null and .ttfb_ms.p50 == 10' "${work}/ok19.json"
+check "p95 at 20" '.ttfb_ms == {p50: 10, p95: 19, p99: null}' "${work}/ok20.json"
+check "p99 from 100" '.ttfb_ms.p99 == null and .ttfb_ms.p95 == 95' "${work}/ok99.json"
+check "p99 at 100" '.ttfb_ms == {p50: 50, p95: 95, p99: 99} and .of == 100 and .ok == 100' "${work}/ok100.json"
+# A failure lowers ok, and with it what may be shown.
+{ seq 19 | awk '{ printf "200 %.3f %.3f 2 0\n", $1 / 1000, $1 / 100 }'; echo "000 0 15.0 0 28"; } |
+  records request 2 | aggregate >"${work}/one-lost.json"
+check "a timeout costs the p95" '.of == 20 and .ok == 19 and .timed_out == 1 and .ttfb_ms.p95 == null and .ttfb_ms.p50 == 10' \
+  "${work}/one-lost.json"
+
+# summary.sh: schema 1, as main's last benchmark may be, and schema 2.
+cat >"${work}/schema1.json" <<'EOF'
+{"xray": "Xray 1.0.0", "release": "0.0.0", "kernel": "6.0.0", "requests": 20, "transfers": 3,
+ "netem": "on the client container's egress (client to server)",
+ "reconnect_after_restart_s": {"reality": 0.22, "xhttp": 60.01},
+ "scenarios": [
+  {"delay_ms": 0, "jitter_ms": 0, "loss_pct": 0, "transport": "reality",
+   "requests": {"of": 20, "ok": 20, "success_rate": 1.000, "ttfb_ms": {"p50": 3, "p95": 12}, "total_ms": {"p50": 3, "p95": 12}},
+   "transfers": {"of": 3, "ok": 3, "success_rate": 1.000, "ttfb_ms": {"p50": 2, "p95": 4}, "total_ms": {"p50": 6, "p95": 10}, "mbps_p50": 1376.54}},
+  {"delay_ms": 0, "jitter_ms": 0, "loss_pct": 0, "transport": "xhttp",
+   "requests": {"of": 20, "ok": 0, "success_rate": 0.000},
+   "transfers": {"of": 3, "ok": 0, "success_rate": 0.000}}]}
+EOF
+cat >"${work}/schema2.json" <<'EOF'
+{"schema": 2, "commit": "0000000000000000000000000000000000000000", "xray_image": "ghcr.io/morzecrew/xray@sha256:00",
+ "bundle_ci": "1111111111111111111111111111111111111111", "xray": "Xray 1.0.0", "release": "0.0.0", "kernel": "6.0.0",
+ "tcp_congestion": "bbr", "cpu": "Example CPU", "requests": 20, "transfers": 5,
+ "netem": "on the client container's egress (client to server)",
+ "reconnect_after_restart_s": {"reality": 0.25, "xhttp": null}, "reconnect_timed_out": ["xhttp"],
+ "scenarios": [
+  {"delay_ms": 0, "jitter_ms": 0, "loss_pct": 0, "transport": "reality",
+   "requests": {"of": 20, "ok": 20, "failed": 0, "timed_out": 0, "http_error": 0, "short": 0, "success_rate": 1,
+     "ttfb_ms": {"p50": 4, "p95": 10, "p99": null}, "total_ms": {"p50": 4, "p95": 10, "p99": null}},
+   "transfers": {"of": 5, "ok": 5, "failed": 0, "timed_out": 0, "http_error": 0, "short": 0, "success_rate": 1,
+     "ttfb_ms": {"p50": 2, "p95": null, "p99": null}, "total_ms": {"p50": 7, "p95": null, "p99": null}, "mbps_p50": 1200.5}},
+  {"delay_ms": 0, "jitter_ms": 0, "loss_pct": 0, "transport": "xhttp",
+   "requests": {"of": 20, "ok": 17, "failed": 2, "timed_out": 1, "http_error": 0, "short": 0, "success_rate": 0.85,
+     "ttfb_ms": {"p50": 5, "p95": null, "p99": null}, "total_ms": {"p50": 5, "p95": null, "p99": null}},
+   "transfers": {"of": 5, "ok": 3, "failed": 0, "timed_out": 2, "http_error": 0, "short": 0, "success_rate": 0.6,
+     "ttfb_ms": {"p50": null, "p95": null, "p99": null}, "total_ms": {"p50": null, "p95": null, "p99": null}, "mbps_p50": null}}]}
+EOF
+summary() { # <name> <bench.json> [baseline.json]: its markdown, which must have <expected>
+  local name=$1 out
+  shift
+  if ! out=$(bash summary.sh "$@"); then echo "FAIL: summary.sh ${name} exited non-zero" >&2; fail=1; fi
+  printf '%s\n' "${out}"
+}
+contains() { grep -qF -- "$2" <<<"$3" || { echo "FAIL: $1: no '$2'" >&2; fail=1; }; }
+s1=$(summary "schema 1" "${work}/schema1.json")
+contains "schema 1" "| 0 ms ± 0 | 0% | xhttp | 0% | n=0 | n=0 | 0/3 | n=0 |" "${s1}"
+contains "schema 1" "reality 0.22 s, xhttp 60.01 s." "${s1}"
+s2=$(summary "schema 2" "${work}/schema2.json")
+contains "schema 2" "| 0 ms ± 0 | 0% | xhttp | 85% · 1 timed out, 2 failed | 5 ms | n=17 | 3/5 · 2 timed out | n=3 |" "${s2}"
+contains "schema 2" "xhttp not within 60 s." "${s2}"
+contains "schema 2" "A p50 needs 5 ok fetches" "${s2}"
+s21=$(summary "schema 2 against schema 1" "${work}/schema2.json" "${work}/schema1.json")
+contains "schema 2 against schema 1" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms (+1 ms) | 10 ms (-2 ms) | 5/5 | 1200.5 (-176) |" "${s21}"
+contains "schema 2 against schema 1" "| 0 ms ± 0 | 0% | xhttp | 85% (+85 pt) · 1 timed out, 2 failed | 5 ms | n=17 |" "${s21}"
+summary "schema 1 against schema 2" "${work}/schema1.json" "${work}/schema2.json" >/dev/null
+
+[ "${fail}" = 0 ] && echo "bench: all checks passed"
+exit "${fail}"

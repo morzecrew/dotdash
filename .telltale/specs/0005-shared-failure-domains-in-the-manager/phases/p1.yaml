@@ -1,0 +1,257 @@
+# telltale: the log of phase 1 of spec 0005: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 5
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:49:42Z"
+  plan: |-
+    Files: (1) app/checks.py: new domains(net, cleanip, ipapi) with one-exit (row 2), one-exit-network (row 3) and one-provider (row 5), called from checks() between machines() and manager(); checks() gains keyword args cleanip and ipapi, the in-memory dicts by exit IPv4 (row 4). (2) app/views.py: exits() built on a new by-server map of live servers' exit IPv4s, which the exit checks reuse; nothing new is looked up (row 1). (3) app/ipapi.py: IpapiCheck gains asn and as_name, read from the answer's asn.asn and asn.org, since row 3 counts an ASN from ipapi.is and today only CleanIP's is parsed. (4) api/network.py current_checks() and app/observe.py watch() pass app.state.ips/ipapi .checks (row 4). (5) app/diagnostics.py: a relay group's one-provider key carries its group, which the report gives by pseudonym (row 6). (6) web/src/shared/api/schema.d.ts regenerated for the two IpapiCheck fields; the Checks page renders checks generically and needs no change. (7) pages/docs/operate/monitoring.md: the three checks under Checks (5.5). (8) CHANGELOG.md [Unreleased]. (9) tests: test_checks, test_diagnostics, test_ipapi, an observe watch test and a GET /api/checks test for both call sites. Unsettled by the spec: (a) ipapi.is ASN not parsed today: parse asn.asn/asn.org (unlisted; not load-bearing, additive). (b) CleanIP and ipapi.is disagreeing on one exit's ASN: CleanIP's taken (unlisted). (c) an exit not looked up yet while the others share an ASN: judged on those with one, said counts the rest (row 3 silent). (d) one-provider below two labelled machines: absent, as one-exit below two servers (row 5 silent). (e) relay rows keyed one-provider:<group>, persisted in dismissals, and the group pseudonymized in diagnostics (row 6 silent; load-bearing, a persisted key). (f) results kept in memory after a key is dropped: ignored, so the check is absent without a key (row 3). (g) which servers count: the live roster's, as views.exits() already reads them. One load-bearing gap (e): ready.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:49:55Z"
+  attempt: 1
+  claim: |-
+    Row 3 counts an ASN from ipapi.is, but IpapiCheck keeps no ASN: its parse reads company and datacenter, not the answer's asn object
+  evidence: images/manager/src/dotdash_manager/app/ipapi.py:22-61
+  action: decided
+  proposal: |-
+    ASSUMED: ipapi.is's ASN is read from its answer's asn.asn, and its AS name from asn.org, kept as IpapiCheck.asn and IpapiCheck.as_name beside its other fields
+  options:
+  - |-
+    CleanIP's ASN alone: no change to ipapi.py, but an operator with only an ipapi.is key never gets one-exit-network
+  - |-
+    parse asn.asn and asn.org: two optional fields on IpapiCheck and the UI's generated schema
+  lean: parse asn.asn and asn.org
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:49:55Z"
+  attempt: 1
+  claim: |-
+    The spec takes an ASN from CleanIP or ipapi.is but does not say which wins when both have read one exit and disagree
+  evidence: images/manager/src/dotdash_manager/app/cleanip.py:59-60
+  action: decided
+  proposal: |-
+    ASSUMED: one-exit-network takes an exit's ASN from CleanIP when CleanIP has one, else from ipapi.is
+  options:
+  - |-
+    CleanIP first: the source the manager added first, with an ASN in every plan
+  - "ipapi.is first: no reason to prefer it"
+  - |-
+    count an exit only where both agree: the check goes absent whenever one source lags
+  lean: CleanIP first
+- n: 4
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:50:03Z"
+  attempt: 1
+  claim: |-
+    Row 3 warns when all share one ASN but is silent on exits not looked up yet (a new exit, or CleanIP's daily quota spent) while the others share one
+  evidence: images/manager/src/dotdash_manager/app/cleanip.py:147-152
+  action: departed
+  proposal: |-
+    ASSUMED: Check one-exit-network (area machines): shown when at least two distinct exit IPv4s have an ASN from CleanIP or ipapi.is; warning when all of those share one ASN, naming its AS name, with exits not looked up yet counted in said; absent (not ok) without lookup results or without either key
+  options:
+  - |-
+    judge the exits that have an ASN and say how many are not looked up yet: a warning can clear once the rest are read
+  - |-
+    unknown until every exit has an ASN: one exit over the quota hides a real shared network
+  lean: judge the exits that have an ASN and say how many are not looked up yet
+- n: 5
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:50:03Z"
+  attempt: 1
+  claim: |-
+    Row 5 says when one-provider warns but not whether it shows at all with fewer than two labelled servers, or relays in a group
+  evidence: images/manager/src/dotdash_manager/core/roster.py:117-124
+  action: departed
+  proposal: |-
+    ASSUMED: one-provider shows, for servers and for each relay group, only once at least two of them are labelled: pass when the labels differ, warning when they all match; with fewer it is absent
+  options:
+  - |-
+    absent below two labels: as one-exit below two servers; nothing nags an operator who never labels
+  - |-
+    unknown below two labels: asks every operator to label providers, a standing row most never act on
+  lean: absent below two labels
+- n: 6
+  decision: 6
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:50:07Z"
+  attempt: 1
+  claim: |-
+    A relay group's one-provider row needs its own key (dismissals and the activity log go by key), so the key carries the group name, which the diagnostics report would export as written
+  evidence: images/manager/src/dotdash_manager/app/diagnostics.py:105-106
+  action: departed
+  proposal: |-
+    ASSUMED: a relay group's one-provider check is keyed one-provider:<group>, the servers' one-provider; diagnostics exports the key with the group by its pseudonym (one-provider:group-1), and only key, area, state, dismissed, pseudonymized machines and fix, as existing checks do
+  options:
+  - |-
+    one-provider:<group>, pseudonymized in the report: a stable key per group, one line in diagnostics
+  - |-
+    one key for every relay group, its findings in one row: a dismissal sets aside every group's at once
+  - |-
+    a key by the group's position: no name in it, but a new group moves every dismissal to another
+  lean: "one-provider:<group>, pseudonymized in the report"
+- n: 7
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T12:56:32Z"
+  attempt: 1
+  claim: |-
+    Touched app/checks.py, app/views.py, app/ipapi.py, app/observe.py and app/diagnostics.py; only servers' exits reach CleanIP and ipapi.is, as before, and the new checks read their in-memory results and look nothing up
+  evidence: |-
+    `uv run pytest -q tests/test_checks.py -k "only_servers or both_callers or one_exit"` 4 passed
+  action: decided
+- n: 8
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:56:32Z"
+  attempt: 1
+  claim: |-
+    one-exit built as the row reads, its said verbatim; the servers counted are the live roster's with an exit in their facts, which views.exits() already reads
+  evidence: "`uv run pytest -q tests/test_checks.py -k one_exit_warns` 1 passed"
+  action: decided
+- n: 9
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:56:32Z"
+  attempt: 1
+  claim: |-
+    checks() takes the results as two keyword arguments, cleanip and ipapi (one per source, as views.topology takes them), passed by GET /checks and observe.watch()
+  evidence: "`uv run pytest -q tests/test_checks.py -k both_callers` 1 passed"
+  action: decided
+- n: 10
+  at: "2026-12-13T12:56:32Z"
+  note: |-
+    The Checks page needs no change: it renders every check from its title, said, machines and fix (web/src/features/checks/ChecksPage.tsx), so the three new checks show without UI code. web/src/shared/api/schema.d.ts is regenerated for IpapiCheck's two new fields (p1#2).
+- n: 11
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:56:39Z"
+  attempt: 1
+  claim: |-
+    one-exit-network built as the row reads with p1#4's refinement: CleanIP's ASN, then ipapi.is's, each only while its key is set; absent without results, with one exit's network, or without a key
+  evidence: "`uv run pytest -q tests/test_checks.py -k one_exit_network` 1 passed"
+  action: decided
+- n: 12
+  decision: 5
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:56:39Z"
+  attempt: 1
+  claim: |-
+    one-provider built as the row reads with p1#5's refinement: labels trimmed and case-folded, one row for servers and one per relay group (a relay with no groups counted in each), unlabelled named in said
+  evidence: "`uv run pytest -q tests/test_checks.py -k one_provider` 1 passed"
+  action: decided
+- n: 13
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:56:39Z"
+  attempt: 1
+  claim: |-
+    The new checks export key, area, state, dismissed, pseudonymized machines and fix alone; a relay group's key carries its group by pseudonym (p1#6), and no exit, AS name or provider label reaches the report
+  evidence: "`uv run pytest -q tests/test_diagnostics.py -k shared_failure` 1 passed"
+  action: decided
+- n: 14
+  decision: 1
+  grade: LOCKED
+  class: spec-gap
+  at: "2026-12-13T13:03:32Z"
+  attempt: 1
+  claim: |-
+    A server whose upstreams has a direct line leaves through its own address, so its facts' exit IPv4 is its own entry address, and the manager already sends that to CleanIP and ipapi.is as an exit: row 1's 'only exits' does not keep entry addresses out
+  evidence: pages/docs/guides/upstreams.md:46-56
+  action: halted
+  options:
+  - |-
+    amend row 1: a direct line's exit is looked up like any exit, being what every site a device visits, and exit_score_url, already see; no code change
+  - |-
+    server facts say when the exit is a direct line's (a new exit field in bundles/server/tasks/facts.sh), and the manager skips those exits in its lookups: a server bundle and facts change, absent until servers update
+  - |-
+    stop looking up exits altogether while any server has a direct line: one-exit-network and the Exit card go dark for that network
+  lean: "amend row 1: a direct line's exit is looked up like any exit"
+- n: 15
+  decision: 3
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T13:04:00Z"
+  attempt: 1
+  claim: |-
+    one-exit-network's said names the AS (row 3), and every check's said goes into the sealed activity log on a state change, so the lookups' AS number and name outlive the in-memory results there
+  evidence: images/manager/src/dotdash_manager/app/activity.py:78-90
+  action: departed
+  options:
+  - |-
+    keep the AS in said: the row asks for it, and the activity log is sealed with the facts, which keep the exits themselves
+  - "leave the AS out of said: contradicts row 3"
+  lean: keep the AS in said
+- n: 16
+  decision: 2
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T13:04:00Z"
+  attempt: 1
+  claim: |-
+    Rows 2 and 3 give the warning but not the titles, the pass rows' words, one-exit-network's machines or either fix
+  evidence: images/manager/src/dotdash_manager/app/checks.py:426-450
+  action: departed
+  proposal: |-
+    ASSUMED: one-exit is titled Servers leave through more than one exit, passes with said N servers leave through M exits, and fixes with Give at least one server another upstream; one-exit-network is titled Servers' exits are in more than one network, passes with said N exits are in M networks, names the servers whose exits have an ASN, and fixes with Give at least one server an upstream in another network; a pass names no machine
+  options:
+  - |-
+    words as built: a pass names no machine and has no fix, as every other check
+  - |-
+    a pass names every server compared: a fingerprint that changes with every server added
+  lean: words as built
+- n: 17
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T13:04:00Z"
+  attempt: 1
+  claim: |-
+    Row 5 does not say which roster one-provider reads, nor whether standby, spare or not yet joined relays count in a group
+  evidence: images/manager/src/dotdash_manager/core/roster.py:382-383
+  action: departed
+  proposal: |-
+    ASSUMED: one-provider reads the published roster's labels, so a Provider set in Edit counts after Publish; a relay counts in every group it carries (all of them with groups unset), standby, spare or not yet joined alike
+  options:
+  - |-
+    the published roster, every relay a group carries: what devices are given, as the other machine checks read it
+  - |-
+    the draft: a label counts at once, but machines not yet installed or published count too
+  - |-
+    joined, non-spare relays alone: a spare is what replaces a burnt relay, so its provider is part of the group's spread
+  lean: the published roster, every relay a group carries
+- n: 18
+  decision: 6
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T13:04:00Z"
+  attempt: 1
+  claim: |-
+    Section 6 says the diagnostics test confirms the new checks export key and state only, while row 6 and the existing export give key, area, state, dismissed, pseudonymized machines and fix; the build and its test follow row 6
+  evidence: images/manager/src/dotdash_manager/app/diagnostics.py:110-111
+  action: departed
+  options:
+  - "follow row 6: the export every existing check has"
+  - "key and state alone for the new checks: a second export shape"
+  lean: follow row 6
+- n: 19
+  at: "2026-12-13T13:05:04Z"
+  review: |-
+    15 findings: 2 fixed (the docs' and domains() docstring's claim that no server's own address reaches a service, removed; Target's docstring names one-provider as a reader), 7 logged (p1#14 halt on row 1: a direct line's exit is the server's own address; p1#15-18), 6 already logged (p1#2-6, p1#9, p1#11)
