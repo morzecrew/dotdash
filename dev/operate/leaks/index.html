@@ -1774,6 +1774,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#where-the-client-exits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the client exits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2150,6 +2161,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#where-the-client-exits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the client exits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2324,6 +2346,34 @@ is a different thing that fakes the GPS for every app.</p>
 in that browser: a page on a machine of your own that shows the exit's
 address per family and its estimated timezone beside the browser's own, and
 keeps nothing.</p>
+<h2 id="where-the-client-exits">Where the client exits<a class="headerlink" href="#where-the-client-exits" title="Permanent link">&para;</a></h2>
+<p>A <a href="../../get-started/client/">client</a>'s <code>location</code> task shows where its
+traffic exits and whether the machine's timezone keeps the exit's clock,
+with no browser:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>location<span class="w"> </span>--output
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>IPv4 exit        203.0.113.42, XX (Region, City), Europe/Berlin (estimated)
+IPv6 exit        not observed: api6.ipify.org through socks5h://127.0.0.1:7891: no answer within 10s
+Host timezone    Europe/Riga
+                 different from the IPv4 exit's: +02:00 here, +01:00 there
+Locale           C.UTF-8 (system default)
+To match         sudo timedatectl set-timezone Europe/Berlin
+Changed          nothing
+</code></pre></div>
+<ul>
+<li>Each lookup goes through dotdash, whatever the rules say. A lookup that
+  fails is reported, never tried directly. The place is the lookup
+  service's estimate.</li>
+<li><code>same clock</code>: both timezones give the same UTC offset all year, aliases
+  included. <code>same now</code>: only today. A different timezone is a finding, not
+  a leak: travel and shared gateways give one too.</li>
+<li>It changes nothing. <code>To match</code> is the command that would set the
+  machine's timezone to the exit's, <code>systemsetup</code> on a Mac. The locale is
+  shown, not judged: the system's default on Linux, the logged-in user's on
+  a Mac.</li>
+<li><code>-- --json</code> prints the same as JSON. <code>location_url</code>, <code>location_url6</code> and
+  <code>location_info_url</code> pick the lookups; <code>none</code> skips one.</li>
+</ul>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>An IP checker shows IPv6 that <code>exit-check</code> calls unavailable.</strong> It is

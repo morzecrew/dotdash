@@ -2313,6 +2313,21 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td>one link all traffic through dotdash takes, by name as the <code>links</code> task shows it, such as <code>dotdash-relay-1-hy2</code>; strict, with no fallback (<a href="../../get-started/client/#which-link">which link</a>)</td>
 </tr>
 <tr>
+<td><code>location_url</code></td>
+<td><code>https://api.ipify.org</code></td>
+<td>what the <a href="../../operate/leaks/#where-the-client-exits"><code>location</code> task</a> asks, through dotdash, for the IPv4 exit's address; <code>none</code> skips IPv4</td>
+</tr>
+<tr>
+<td><code>location_url6</code></td>
+<td><code>https://api6.ipify.org</code></td>
+<td>the same for the IPv6 exit; <code>none</code> skips IPv6</td>
+</tr>
+<tr>
+<td><code>location_info_url</code></td>
+<td><code>https://ipinfo.io</code></td>
+<td>what the <code>location</code> task asks, as <code>&lt;url&gt;/&lt;address&gt;/json</code>, for each exit's estimated place and timezone; <code>none</code> skips them</td>
+</tr>
+<tr>
 <td><code>ipv6</code></td>
 <td><code>allow</code></td>
 <td><code>block</code>: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4</td>
@@ -2394,6 +2409,10 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>links --output</code></td>
 <td>each link's state and last probe's time, fastest first (<a href="../../get-started/client/#which-link">which link</a>)</td>
+</tr>
+<tr>
+<td><code>location --output [-- --json]</code></td>
+<td>where traffic through dotdash exits, for IPv4 and IPv6, this machine's timezone and locale, and whether the timezones keep the same clock; changes nothing (<a href="../../operate/leaks/#where-the-client-exits">where the client exits</a>)</td>
 </tr>
 <tr>
 <td><code>killswitch-off</code></td>
