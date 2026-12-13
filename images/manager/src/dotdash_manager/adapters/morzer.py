@@ -141,7 +141,8 @@ class Exit(BaseModel):
     # The country's flag: two regional indicator letters.
     flag: Annotated[str, Field(pattern="^[\U0001F1E6-\U0001F1FF]{2}$")] | None = None
     score: ExitScore | None = None
-    # Whether a direct line is in the group carrying IPv4, so the exit may be
+    # Whether a direct line is in the group carrying IPv4, or was maybe when
+    # the exit was found (before the lines last changed), so the exit may be
     # the server's own address: never looked up (app.views.kept_exits).
     # Absent from a release before it.
     direct: bool | None = None

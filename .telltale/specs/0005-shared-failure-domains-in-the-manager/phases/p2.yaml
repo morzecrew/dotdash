@@ -258,3 +258,33 @@ entries:
   at: "2026-12-13T13:42:55Z"
   review: |-
     11 findings: 0 fixed, 6 logged (p2#13 and p2#14 halts on row 1: a stale exit sent marked direct=false, and CRLF lines; p2#15-18), 5 already logged (p2#2, p2#3, p2#4, p2#7, p2#8)
+- n: 20
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:43:30Z"
+  attempt: 1
+  claim: |-
+    The owner answered p2#13 on 2026-12-13, row 1 standing, with its lean: mark recent exits direct (exit-title touches /exit/title at each answer; the facts also mark the exit direct while it was found less than 60 s after the upstreams secret last changed); passed over: restarting exit-title to drop its exit, and a manager memory of addresses once marked direct
+  evidence: bundles/server/tasks/exit-title.sh:76-94
+  action: decided
+- n: 21
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:43:30Z"
+  attempt: 1
+  claim: |-
+    The owner answered p2#14 on 2026-12-13, row 1 standing, with its lean: treat a carriage return as a space in the facts' parse, gsub(/[|\r]/, " "); passed over: leaving CRLF secrets read as not direct
+  evidence: bundles/server/tasks/facts.sh:85-91
+  action: decided
+- n: 22
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:47:00Z"
+  attempt: 1
+  claim: |-
+    Built p2#20 and p2#21: an exit found less than 60 s after the upstreams secret last changed, and a direct line in a CRLF secret, go out marked direct, so the manager keeps them from lookups. No local test reaches the server's facts: the server smoke's wave-devices checks both, each failing without its fix (a fresh exit beside a CRLF direct line must read true; right after the direct line is dropped, the exit found through it must read true), and the facts block was run in the server's Caddy image against both cases
+  evidence: ".github/smoke.d/wave-devices/47-subscription.sh:105-140"
+  action: decided

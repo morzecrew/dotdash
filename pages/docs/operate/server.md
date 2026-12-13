@@ -88,8 +88,10 @@ without a key.
 
 An exit a [`direct` line](../guides/upstreams.md#no-upstream-this-servers-own-address)
 may give is never looked up, on CleanIP or ipapi.is, and has no link: it can be
-the server's own address. Nor is one from a server on a release that doesn't
-say, until it's updated. The **Exit** card says why.
+the server's own address. Nor is one found before the server's `upstreams` last
+changed, until it finds the exit again, within 10 minutes. Nor is one from a
+server on a release that doesn't say, until it's updated. The **Exit** card
+says why.
 
 ### ipapi.is
 

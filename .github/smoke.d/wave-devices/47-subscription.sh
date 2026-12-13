@@ -10,7 +10,8 @@
 # country's flag and IPv4 (Profile-Title), asked of the rig's stand-ins, as
 # does the facts' exit score, and asks for a refresh every
 # subscription_refresh hours (Profile-Update-Interval). The facts mark the
-# exit direct while a direct line is in the group carrying IPv4.
+# exit direct while a direct line is in the group carrying IPv4, or while it
+# was found before the lines last changed.
 # After 45-revocation.sh, so the links served are those of its rotated keys.
 # No URL or link is printed: a failure names the step, not the credentials.
 # shellcheck source=/dev/null
@@ -103,21 +104,40 @@ exit_fact=$(sudo morzer task run facts --output | jq -r '[.exit.flag, .exit.ipv4
 [ "${exit_fact}" = "${want}" ] || die "the facts carry not the exit the title shows: ${exit_fact:-none}"
 echo "${0##*/}: the facts carry the exit as the title shows it, for the manager's topology"
 # Whether the exit may be this server's own address, which the manager never
-# looks up: not with the rig's proxy alone, nor beside a direct line for IPv6
-# alone; so with a direct line in the upstream group, which carries IPv4,
-# behind the rig's (tags before a | with no spaces, as the gate takes them).
+# looks up: not beside a direct line for IPv6 alone, once exit-title found the
+# exit through the new lines; so with a direct line in the upstream group,
+# which carries IPv4, behind the rig's (tags before a | with no spaces, and
+# CRLF line ends, as the gate takes them); and an exit found before the lines
+# last changed, through the old ones, whatever the new ones are.
 direct_fact() { sudo morzer task run facts --output | jq -c .exit.direct; }
-[ "$(direct_fact)" = false ] || die "the rig's proxy's exit is not marked direct=false: $(direct_fact)"
+# exit-title asks again at start: then, a minute after the lines changed, the
+# exit it finds is the new lines', dated by its ask.
+fresh_exit() {
+  local changed left container
+  changed=$(sudo stat -c %Y /run/dotdash/secrets/upstreams)
+  left=$((changed + 61 - $(date +%s)))
+  [ "${left}" -le 0 ] || sleep "${left}"
+  sudo docker restart "$(service_container exit-title)" >/dev/null || die "could not restart exit-title"
+  container=$(service_container exit-title)
+  for _ in $(seq 30); do
+    [ "$(sudo docker exec "${container}" stat -c %Y /exit/title)" -ge $((changed + 60)) ] && return 0
+    sleep 2
+  done
+  die "exit-title found no exit through the new lines"
+}
 lines=$(sudo cat /run/dotdash/secrets/upstreams)
 printf '%s\nname=home6 group=ipv6 | direct\n' "${lines}" | sudo morzer secret set upstreams >/dev/null ||
   die "could not add a direct line for IPv6"
+fresh_exit
 [ "$(direct_fact)" = false ] || die "a direct line for IPv6 alone marks the IPv4 exit direct: $(direct_fact)"
-printf '%s\nname=home group=upstream,ipv6|direct\n' "${lines}" | sudo morzer secret set upstreams >/dev/null ||
+printf '%s\nname=home group=upstream,ipv6|direct\n' "${lines}" | sed 's/$/\r/' | sudo morzer secret set upstreams >/dev/null ||
   die "could not add a direct line behind the rig's"
-[ "$(direct_fact)" = true ] || die "a direct line in the upstream group leaves the exit unmarked: $(direct_fact)"
+fresh_exit
+[ "$(direct_fact)" = true ] || die "a direct line in the upstream group, CRLF, leaves the exit unmarked: $(direct_fact)"
 printf '%s\n' "${lines}" | sudo morzer secret set upstreams >/dev/null || die "could not put the rig's line back"
 lines=
-echo "${0##*/}: the facts mark the exit direct while a line in the upstream group is, and only then"
+[ "$(direct_fact)" = true ] || die "an exit found through the lines before, a direct one's, is not marked: $(direct_fact)"
+echo "${0##*/}: the facts mark the exit direct while a line in the upstream group is, or it was found before the lines changed"
 # The exit's score, the fields the manager reads from the stand-in's
 # proxycheck.io v3 answer; exit_score_url=none drops it, and Xray's forward.
 score_fact() { sudo morzer task run facts --output | jq -cS '.exit.score // empty'; }

@@ -96,7 +96,9 @@ fail for all of them at once:
   servers or more and warns when they all leave through one.
 - **One exit network** compares the network (AS) of each exit. It needs a
   [CleanIP](server.md#cleanip) or [ipapi.is](server.md#ipapiis) key and shows
-  once two exits are looked up. It warns when they are all in one.
+  once two exits are looked up. It warns when they are all in one. An exit
+  a `direct` line may give, or one from a server not yet updated, is
+  [never looked up](server.md#cleanip), so it isn't compared.
 - **One provider** compares the **Provider** set in each server's and relay's
   **Edit**, once published, ignoring case and spaces around it. It warns
   when two or more servers are labelled and all match, and the same for the
