@@ -18,7 +18,7 @@ on:
         description: Small fetches per scenario and transport
         default: "20"
       transfers:
-        description: 1 MiB transfers per scenario and transport
+        description: 1 MiB transfers, and as many uploads, per scenario and transport
         default: "5"
       delays:
         description: Added delays, <ms>[:<jitter ms>], space-separated
@@ -44,7 +44,8 @@ jobs:
     # GitHub-hosted on purpose: netem needs the host's sch_netem module, which
     # a self-hosted runner may not have or let a job load.
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    # About twice a default run, so only a hung step reaches it.
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: read
@@ -58,7 +59,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: morzecrew/bundle-ci
-          ref: 8428aa3c7e7196dc72573c3070dd990bc5923811 # v0.16.1
+          ref: 59c44f4af146710c819765e067f81a48ad0ad38e # v0.17.0
           path: .bundle-ci
           persist-credentials: false
 

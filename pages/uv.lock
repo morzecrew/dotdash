@@ -27,7 +27,7 @@ docs = [
 
 [package.metadata.requires-dev]
 docs = [
-    { name = "mike", git = "https://github.com/squidfunk/mike?rev=2d4ad799442f4592db8ad53b179bfb33db8c69ac" },
+    { name = "mike", git = "https://github.com/squidfunk/mike?rev=e9dd7df82f877eaadc2ee07047da36c45f6772ea" },
     { name = "zensical", specifier = ">=0.0.43" },
 ]
 
@@ -177,7 +177,7 @@ wheels = [
 [[package]]
 name = "mike"
 version = "2.2.0+zensical.0.1.0"
-source = { git = "https://github.com/squidfunk/mike?rev=2d4ad799442f4592db8ad53b179bfb33db8c69ac#2d4ad799442f4592db8ad53b179bfb33db8c69ac" }
+source = { git = "https://github.com/squidfunk/mike?rev=e9dd7df82f877eaadc2ee07047da36c45f6772ea#e9dd7df82f877eaadc2ee07047da36c45f6772ea" }
 dependencies = [
     { name = "jinja2" },
     { name = "pyparsing" },

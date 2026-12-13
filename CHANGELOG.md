@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The manager offers cyberchef, memos and dufs among the cover apps**: a data toolkit anyone can use, a note-taking app's sign-in page and a file server behind a password. **Add a cover app** and **Swap to** install them, **Uninstall** takes them off; each installs once dotdash-utils releases it.
+
 - **The client's `link` pins one link**: `sudo morzer config set link=<name>` sends everything through dotdash by that link. The pin is strict, with no fallback while the link is down. Unset, each new connection takes the fastest link, as before.
 
 - **The client's `links` task** prints each link's state and last probe's time, fastest first: `sudo morzer task run links --output`.

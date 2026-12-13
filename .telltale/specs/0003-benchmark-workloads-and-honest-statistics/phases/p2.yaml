@@ -1,0 +1,166 @@
+# telltale: the log of phase 2 of spec 0003: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 3
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-13T19:59:11Z"
+  plan: |-
+    Files: (1) .github/smoke.d/pre-apply/10-rig.sh: the target gains POST /upload, answering len of the http.request.body placeholder through Caddy's templates (the placeholder reads the whole body, so the answer is the bytes read; checked locally against the pinned caddy-acmedns: 1 MiB in, '1048576' out), and /blob8, 8 MiB of random bytes, served by the /blob handler widened to /blob* (rows 7, 8). Other hooks use /, /ip4, /info, unaffected. (2) .github/bench/bench.sh: fetch takes extra curl args; upload() POSTs a 1 MiB file (-H 'Expect:' so curl's version adds no 100-continue round trip) and reports the target's count as the record's bytes, so short means the target read fewer (row 2's order); under_load(): one 8 MiB GET of /blob8 in the background, 10 sequential GETs of / (15 s cap) beside it, then waits for the download (rows 7, 8); measure() split so any fetcher feeds the record/aggregate pipeline; each scenario row gains uploads and under_load. (3) .github/bench/stats.jq: mbps_p50 for kind upload as for transfer (row 7, 'the fields of transfers'). (4) .github/bench/summary.sh: a second table, shown when the scenarios carry uploads, with uploads done, upload Mbit/s p50 and the under-load fetches' ok and TTFB p50, deltas when the baseline has them (row 13's counts beside). (5) .github/bench/test.sh: upload aggregate, summary with and without the new workloads, a P1 baseline without them. (6) benchmark.yml: the transfers input's description says it counts uploads too; header comment. Unsettled by the spec: (a) row 7's 3 uploads would null every upload figure under row 3's p50-from-5, as p1#4 found for transfers: uploads follow BENCH_TRANSFERS (default 5), will log a departure on row 7; (b) the 8 MiB load download: its cap (120 s, will log) and its raw record (kind load, kept out of the aggregates, so a reader can see whether the GETs overlapped it); (c) the summary's presentation of the new workloads (the second table above, will log as unlisted). Schema stays 2: the new keys are additive. Not touched: netem (P3), rows 9-11. No changelog entry: CI only. Deliberately not built: waiting for the download's first byte before the GETs start.
+- n: 2
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T19:59:16Z"
+  attempt: 1
+  claim: |-
+    row 7's 3 uploads per scenario and transport stay below row 3's 5 ok samples for a p50, so every upload figure (TTFB, total, Mbit/s) would be null on every run, as p1#4 found for the 3 transfers row 12 replaced
+  evidence: ".github/bench/stats.jq:21-22"
+  action: departed
+  proposal: |-
+    ASSUMED: Upload workload: the rig target gains POST /upload answering the byte count read; as many uploads of 1 MiB as transfers (BENCH_TRANSFERS, 5 by default) per scenario and transport, aggregated as uploads with the fields of transfers.
+  options:
+  - "3 uploads as row 7 reads: the upload column reads n=3 on every run"
+  - |-
+    an uploads input of its own, default 5: one more knob that would always move with transfers
+  lean: uploads follow the transfers count, 5 by default
+- n: 3
+  decision: 8
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T19:59:22Z"
+  attempt: 1
+  claim: |-
+    row 8 names the 8 MiB download that loads the link but not its cap or what becomes of its own result; the 1 MiB transfers' 90 s cap would be eight times tighter for it
+  evidence: ".github/bench/bench.sh:176"
+  action: departed
+  proposal: |-
+    ASSUMED: The under-load workload's 8 MiB download of /blob8 has a 120 s cap; it is kept in raw.jsonl as a record of kind load, out of every aggregate, so a reader can tell whether the 10 GETs overlapped it.
+  options:
+  - |-
+    90 s cap, as transfers: an 8 MiB download at 3 Mbit/s already takes 22 s, and P3's shaped downlink slows it further
+  - |-
+    an aggregate of its own (load) in benchmark.json: one figure from one sample, which row 3 would null anyway
+  - |-
+    kill it once the GETs are done: its record would read as a timeout it never had
+  lean: "120 s cap, a raw record of kind load, no aggregate"
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:00:38Z"
+  attempt: 1
+  claim: |-
+    §5.5 adds uploads and under_load to benchmark.json but says nothing of the summary, so without a decision the new figures would reach a pull request only through the artifact
+  evidence: ".github/bench/summary.sh:27-38"
+  action: decided
+  proposal: |-
+    ASSUMED: The summary shows the P2 workloads in a second table, when the scenarios carry them: per scenario and transport, 1 MiB uploads done (with row 13's counts), upload Mbit/s p50, fetches ok under load and their TTFB p50, each with its change from a baseline that has them.
+  options:
+  - |-
+    four more columns in the existing table: twelve columns, too wide to read in a job summary
+  - "benchmark.json only: a pull request that slows uploads shows nothing"
+  lean: a second table, the first left as it is
+- n: 5
+  decision: 8
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T21:09:11Z"
+  attempt: 1
+  claim: |-
+    one 8 MiB download ends before the 10 GETs do in every TCP row of run 49157189917 (53 ms against 90 ms at 0 ms added delay, 3.1 s against 7.6 s at 250 ms), so most of the under_load fetches ran on an idle link
+  evidence: |-
+    `gh run download 49157189917 -R morzecrew/dotdash -n benchmark; jq -s 'map(select(.scenario=="250:50/0" and .transport=="reality" and (.kind=="load" or .kind=="under_load"))) | group_by(.kind) | map({kind: .[0].kind, ms: (map(.total_ms) | add | round)})' -c raw.jsonl` [{"kind":"load","ms":3143},{"kind":"under_load","ms":7556}]
+  action: departed
+  proposal: |-
+    ASSUMED: Under-load workload: 10 sequential GETs of / on one transport while 8 MiB downloads of /blob8 run back to back on it, from before the first GET until the last has ended, aggregated as under_load (TTFB and total); each download is a raw record of kind load with a 120 s cap.
+  options:
+  - "one 8 MiB download, as row 8 reads: the later GETs measure an idle link"
+  - |-
+    a larger single download: a size that outlasts 10 GETs at 250 ms takes minutes over mKCP at 0 ms
+  - |-
+    stop the GETs when the download ends: fewer than 5 under load at 0 ms, so no p50 (row 3)
+  lean: downloads back to back until the GETs end
+- n: 6
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T21:09:16Z"
+  attempt: 1
+  claim: |-
+    row 5 records the gate's congestion control, which drives downloads; uploads are driven by the clients' own, the runner kernel's default, which nothing records, so a runner image changing it would move every upload figure unexplained
+  evidence: ".github/bench/bench.sh:42-44"
+  action: departed
+  proposal: |-
+    ASSUMED: benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model), beside xray, release and kernel.
+  options:
+  - "leave it unrecorded: upload figures lose their provenance"
+  - "set the clients to the gate's bbr: measures a client few devices run"
+  lean: record client_tcp_congestion, read like tcp_congestion
+- n: 7
+  at: "2026-12-13T21:09:21Z"
+  note: |-
+    Discovery for P3, not acted on here: netem's jitter reorders packets (its queue sorts by send time), so with the clients' cubic a 1 MiB upload at 100:30 and no loss takes 17-28 s in run 49157189917, against 1 s at the same jitter once netem keeps order (rate 10gbit makes each packet leave no earlier than the one before it). Measured in a local Docker-in-Docker rig with plain TCP from a cubic namespace: 'netem delay 100ms 30ms' 9.6-19.1 s, the same with 'rate 10gbit' 0.95-1.2 s, 'delay 100ms' 0.8 s; a pfifo child under netem did not keep order (16.7-18.1 s). At 5 % loss cubic's own loss response dominates either way (24-34 s at 250:50). P3 changes netem and resets the baseline, so it takes this there. Uploads made the benchmark step 55 min of the job's 75 (47 of them uploading); run 49157189917 passed.
+- n: 8
+  decision: 1
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T21:14:09Z"
+  attempt: 1
+  claim: |-
+    the job's 75-minute timeout now sits 16 minutes above the run: the benchmark step took 55 minutes in run 49157189917, so a slower runner would fail the job on speed, which row 1 rules out
+  evidence: ".github/workflows/benchmark.yml:47"
+  action: departed
+  proposal: |-
+    ASSUMED: The benchmark job's timeout is 120 minutes, about twice a default run, so only a hung step reaches it.
+  options:
+  - "keep 75 minutes: a run 30 % slower than run 49157189917 fails"
+  - "fewer uploads to fit 75: thins a figure to fit a limit"
+  lean: "120 minutes"
+- n: 9
+  decision: 8
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T21:14:09Z"
+  attempt: 1
+  claim: |-
+    §8 says a capped 8 MiB download's timeout is counted, but p2#3 kept the load downloads out of benchmark.json, so a reader of it or of the summary cannot see one
+  evidence: ".github/bench/bench.sh:203-204"
+  action: departed
+  proposal: |-
+    ASSUMED: Each scenario row carries load, the aggregate of its 8 MiB downloads (of, ok and the outcome counts, its figures by row 3), beside under_load.
+  options:
+  - |-
+    raw.jsonl only, as p2#3 had it: §8's timeout counted where only a re-analysis finds it
+  lean: |-
+    a load aggregate beside under_load in benchmark.json; the summary unchanged
+- n: 10
+  at: "2026-12-13T21:14:09Z"
+  note: |-
+    Review findings held without a row: the under-load GETs keep the 15 s cap of requests; the target's /upload answers POST only and /blob and /blob8 are matched by exact path (the review found any method counted and /blob* matching any name); the upload record's bytes are the target's answer, a non-numeric one 0 and so short (row 7's 'answering the byte count read', plan p2#1); schema stays 2 with additive keys and the summary finds P2's by has("uploads") (plan p2#1).
+- n: 11
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:14:41Z"
+  attempt: 1
+  claim: |-
+    the target counts each upload and every transport made its uploads in run 49157189917: 180 upload records, all ok, 36 rows with uploads.mbps_p50 (p2#2's count of 5); test.sh checks upload aggregates and the second table
+  evidence: |-
+    `gh run download 49157189917 -R morzecrew/dotdash -n benchmark; jq -c '[.scenarios[] | select(.delay_ms==100 and .loss_pct==2) | {t: .transport, ok: .uploads.ok, mbps: .uploads.mbps_p50}]' benchmark.json` [{"t":"reality","ok":5,"mbps":0.4},{"t":"xhttp","ok":5,"mbps":0.38},{"t":"xhttp-reality","ok":5,"mbps":0.37},{"t":"mkcp","ok":5,"mbps":14.32}]
+  action: decided
+- n: 12
+  decision: 8
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:14:41Z"
+  attempt: 1
+  claim: |-
+    under_load figures came out for every row in run 49157189917 (360 GETs, all ok); that run had one download, which ended first (p2#5), so the back-to-back loop was checked in a local dry run against the pinned Caddy, where 6 downloads covered the 10 GETs
+  evidence: "`bash .github/bench/test.sh` bench: all checks passed"
+  action: decided
+- n: 13
+  at: "2026-12-13T21:14:46Z"
+  review: |-
+    14 findings: 3 fixed (job timeout 120 min, p2#8; a load aggregate in benchmark.json, p2#9; /upload POST-only and exact blob paths), 1 logged (p2#10: the under-load GETs' 15 s cap), 10 already logged (p2#1-#6)
