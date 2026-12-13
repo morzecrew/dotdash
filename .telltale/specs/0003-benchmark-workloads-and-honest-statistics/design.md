@@ -1,6 +1,6 @@
 # Spec 0003 — Benchmark workloads and honest statistics
 
-- **Status:** 📝 Draft
+- **Status:** 🚧 In progress. P1 (honest accounting) shipped 2026-12-13 in #612; P2 (workloads) and P3 (downlink impairment) remain.
 - **Scope:** The informational CI benchmark (`.github/bench/bench.sh`,
   `.github/bench/summary.sh`, `.github/workflows/benchmark.yml`): count
   failures instead of dropping them, stop printing percentiles that too few
