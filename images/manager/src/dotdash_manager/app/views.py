@@ -644,10 +644,15 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[st
                       upstreams=f.get("upstreams") or {}, upstream_mode=f.get("upstream_mode"))
 
 
+def exits_by(net: Aggregate) -> dict[str, str]:
+    """Each live server's exit IPv4 by its name, as its facts say it."""
+    return {s.name: ip for s in net.live.roster.server
+            if (k := net.observed.facts.get(s.name)) and (ip := (k.facts.get("exit") or {}).get("ipv4"))}
+
+
 def exits(net: Aggregate) -> list[str]:
     """The live servers' exits as their facts say them: what app.cleanip reads."""
-    return [ip for s in net.live.roster.server
-            if (k := net.observed.facts.get(s.name)) and (ip := (k.facts.get("exit") or {}).get("ipv4"))]
+    return list(exits_by(net).values())
 
 
 def exit_of(f: dict) -> str | None:

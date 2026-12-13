@@ -45,20 +45,25 @@ class IpapiCheck(BaseModel):
     abuser_level: str | None = None
     # Where it is, as two letters: the exit's flag.
     country_code: str | None = None
+    # Its network, as app.cleanip's IpCheck has it: the AS number and its owner.
+    asn: int | None = None
+    as_name: str | None = None
 
 
 def parse(ip: str, body: dict, at: int) -> IpapiCheck:
     """An answer as an IpapiCheck: unknown or malformed fields left out."""
     flag = lambda k: body[k] if isinstance(body.get(k), bool) else None
     text = lambda d, k: d[k] if isinstance(d, dict) and isinstance(d.get(k), str) and d[k] else None
-    company, vpn, dc = body.get("company"), body.get("vpn"), body.get("datacenter")
+    company, vpn, dc, asn = body.get("company"), body.get("vpn"), body.get("datacenter"), body.get("asn")
     score = re.fullmatch(r"\s*([0-9.]+)\s*\(([^)]+)\)\s*", text(company, "abuser_score") or "")
+    number = asn.get("asn") if isinstance(asn, dict) else None
     return IpapiCheck(ip=ip, at=at, hostname=text(body, "hostname"), datacenter=flag("is_datacenter"),
                       datacenter_name=text(dc, "datacenter"), vpn=flag("is_vpn"), vpn_service=text(vpn, "service"),
                       proxy=flag("is_proxy"), tor=flag("is_tor"), abuser=flag("is_abuser"), mobile=flag("is_mobile"),
                       crawler=flag("is_crawler"), company=text(company, "name"), company_type=text(company, "type"),
                       abuser_score=float(score[1]) if score else None, abuser_level=score[2] if score else None,
-                      country_code=text(body.get("location"), "country_code"))
+                      country_code=text(body.get("location"), "country_code"),
+                      asn=number if type(number) is int else None, as_name=text(asn, "org"))
 
 
 def lookup(ip: str, key: str, at: int, transport: httpx.BaseTransport | None = None) -> tuple[IpapiCheck, None]:
