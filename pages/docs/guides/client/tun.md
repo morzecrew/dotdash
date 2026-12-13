@@ -66,9 +66,10 @@ sudo /opt/dotdash-client/current/killswitch/killswitch.sh off    # until the cli
 
 ### What the kill switch guarantees
 
-**Tested** means the client's tests check it on every change, by recording
-any packet that leaves around dotdash rather than by a request failing.
-**Designed** means the kill switch is built for it, but no test checks it.
+**Tested** means the client's tests check it on every change. A check that
+nothing leaks records any packet that leaves around dotdash, rather than
+waiting for a request to fail. **Designed** means the kill switch is built
+for it, but no test checks it.
 
 | Under `tun` | Linux | Linux, as a gateway | Mac |
 |---|---|---|---|
@@ -77,35 +78,13 @@ any packet that leaves around dotdash rather than by a request failing.
 | Xray killed | tested | — | tested |
 | No links in the subscription | tested | — | tested |
 | The kill switch and Xray both restarting, as in an update | tested | — | tested |
-| From boot, before Xray starts | designed | — | designed |
-| DNS to any resolver while Xray is down | tested | tested | tested |
-| IPv6 | designed | designed | designed |
-| A mesh VPN's own traffic while Xray is down | tested | — | tested |
-| `bypass` lets around only what it names | tested | — | tested |
-| `killswitch=off`, then on again | tested | — | tested |
-| A program that binds its sockets to the network interface | tested | — | tested |
-
-### What the kill switch guarantees
-
-**Tested** means the client's tests check it on every change. On Linux, a
-check that nothing leaks records any packet that leaves around dotdash,
-rather than waiting for a request to fail. **Designed** means the kill switch
-is built for it, but no test checks it.
-
-| Under `tun` | Linux | Linux, as a gateway | Mac |
-|---|---|---|---|
-| Xray up: every connection and DNS query goes through Xray | tested | tested | designed |
-| Xray stopped | tested | tested | designed |
-| Xray killed | tested | — | designed |
-| No links in the subscription | tested | — | designed |
-| The kill switch and Xray both restarting, as in an update | tested | — | designed |
 | From boot, before Xray starts | tested | — | designed |
-| DNS to any resolver while Xray is down | tested | tested | designed |
+| DNS to any resolver while Xray is down | tested | tested | tested |
 | IPv6 | tested | tested | designed |
 | A mesh VPN's own traffic while Xray is down | tested | — | tested |
 | `bypass` lets around only what it names | tested | — | tested |
 | `killswitch=off`, then on again | tested | — | tested |
-| A program that binds its sockets to the network interface | tested | — | designed |
+| A program that binds its sockets to the network interface | tested | — | tested |
 
 - From boot is tested by running the step morzer runs at boot by hand, not
   by rebooting: that it runs before the network comes up is designed.
