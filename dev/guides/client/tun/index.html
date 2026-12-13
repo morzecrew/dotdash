@@ -2500,7 +2500,8 @@
 <h1 id="the-whole-machine">The whole machine<a class="headerlink" href="#the-whole-machine" title="Permanent link">&para;</a></h1>
 <p>The <code>tun</code> profile sends every connection on the machine through dotdash,
 containers and IPv6 included, with no proxy settings. The proxy port and the
-<a href="../rules/">rules</a> stay. It is Linux only.</p>
+<a href="../rules/">rules</a> stay. A Mac has its own <code>tun</code> profile: see <a href="../mac/">the Mac
+guide</a>.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>tun
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>installation.profile<span class="w">     </span><span class="c1"># back to the proxy port alone</span>
 </code></pre></div>
@@ -2554,9 +2555,10 @@ sudo<span class="w"> </span>/opt/dotdash-client/current/killswitch/killswitch.sh
 dotdash-client. Otherwise the machine reaches nothing but its LAN.</p>
 </div>
 <h3 id="what-the-kill-switch-guarantees">What the kill switch guarantees<a class="headerlink" href="#what-the-kill-switch-guarantees" title="Permanent link">&para;</a></h3>
-<p><strong>Tested</strong> means the client's tests check it on every change, by recording
-any packet that leaves around dotdash rather than by a request failing.
-<strong>Designed</strong> means the kill switch is built for it, but no test checks it.</p>
+<p><strong>Tested</strong> means the client's tests check it on every change. A check that
+nothing leaks records any packet that leaves around dotdash, rather than
+waiting for a request to fail. <strong>Designed</strong> means the kill switch is built
+for it, but no test checks it.</p>
 <table>
 <thead>
 <tr>
@@ -2599,7 +2601,7 @@ any packet that leaves around dotdash rather than by a request failing.
 </tr>
 <tr>
 <td>From boot, before Xray starts</td>
-<td>designed</td>
+<td>tested</td>
 <td>—</td>
 <td>designed</td>
 </tr>
@@ -2611,8 +2613,8 @@ any packet that leaves around dotdash rather than by a request failing.
 </tr>
 <tr>
 <td>IPv6</td>
-<td>designed</td>
-<td>designed</td>
+<td>tested</td>
+<td>tested</td>
 <td>designed</td>
 </tr>
 <tr>
@@ -2641,6 +2643,19 @@ any packet that leaves around dotdash rather than by a request failing.
 </tr>
 </tbody>
 </table>
+<ul>
+<li>From boot is tested by running the step morzer runs at boot by hand, not
+  by rebooting: that it runs before the network comes up is designed.</li>
+<li>From the network coming up at boot until the client starts, a program that
+  binds its sockets to the network interface is not held. The kill switch
+  holds it within 5 seconds of the client starting.</li>
+<li>On Linux, <code>bypass</code>'s <code>mark:</code>, <code>uid:</code> and <code>net:</code> entries are tested, and
+  <code>tailscale</code> is designed: the tests have no Tailscale to let around.</li>
+<li>On a Mac, from boot is designed: launchd loads the kill switch at boot
+  before anything else, but the tests don't reboot the Mac.</li>
+<li>On a Mac, IPv6 is designed: the TUN takes IPv4 only and the kill switch
+  drops IPv6 going out, but the tests' Mac has no IPv6 route to check it on.</li>
+</ul>
 <h3 id="from-boot">From boot<a class="headerlink" href="#from-boot" title="Permanent link">&para;</a></h3>
 <p>Under <code>tun</code>, morzer runs the kill switch's rules at every boot, before the
 network comes up, and the client keeps them from when Docker starts it.</p>
