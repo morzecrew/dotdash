@@ -2512,8 +2512,8 @@ It may set only what the table lists.</p>
 <tbody>
 <tr>
 <td>server</td>
-<td><code>vless_clients</code>, the <a href="../../guides/several-servers/#set-up">shared keys</a>, <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>cdn_names</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code></td>
-<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, and with <code>subscription</code> the exit and its <a href="#the-exits-score">score</a> (<code>exit</code>).</td>
+<td><code>vless_clients</code>, the <a href="../../guides/several-servers/#set-up">shared keys</a>, <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>cdn_names</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code>, <code>subscription_issued</code></td>
+<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, and with <code>subscription</code> the exit and its <a href="#the-exits-score">score</a> (<code>exit</code>) and, with a signing key, <code>subscription_pin</code>.</td>
 </tr>
 <tr>
 <td>relay</td>
@@ -2527,7 +2527,7 @@ It may set only what the table lists.</p>
 </tr>
 <tr>
 <td>client</td>
-<td><code>subscription_url</code>, <code>proxy_password</code></td>
+<td><code>subscription_url</code>, <code>proxy_password</code>, <code>openflux_link</code>, <code>subscription_pin</code></td>
 <td>Nothing.</td>
 </tr>
 </tbody>
