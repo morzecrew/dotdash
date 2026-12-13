@@ -17,7 +17,7 @@ ANSWER = {
     "is_abuser": False, "vpn": {"service": "Example VPN", "type": "exit"},
     "datacenter": {"datacenter": "Example DC", "network": "198.51.100.0 - 198.51.100.255"},
     "company": {"name": "Example Hosting", "abuser_score": "0.0117 (Elevated)", "type": "hosting"},
-    "asn": {"asn": 64511, "abuser_score": "0.0029 (Low)", "type": "hosting"},
+    "asn": {"asn": 64511, "abuser_score": "0.0029 (Low)", "type": "hosting", "org": "Example Hosting Inc"},
     "location": {"country_code": "ZZ"},
 }
 
@@ -38,9 +38,10 @@ def test_an_answer_reads_as_what_it_detects_who_owns_it_and_their_abuse():
                                datacenter_name="Example DC", vpn=True, vpn_service="Example VPN", proxy=False,
                                tor=False, abuser=False, mobile=False, crawler=False, company="Example Hosting",
                                company_type="hosting", abuser_score=0.0117, abuser_level="Elevated",
-                               country_code="ZZ")
-    bare, _ = read(200, {"ip": "198.51.100.7", "company": {"abuser_score": "lots"}, "vpn": "x"})
-    assert (bare.vpn_service, bare.abuser_score, bare.datacenter) == (None, None, None), "malformed is left out"
+                               country_code="ZZ", asn=64511, as_name="Example Hosting Inc")
+    bare, _ = read(200, {"ip": "198.51.100.7", "company": {"abuser_score": "lots"}, "vpn": "x", "asn": {"asn": "1"}})
+    assert (bare.vpn_service, bare.abuser_score, bare.datacenter, bare.asn) == (None, None, None, None), \
+        "malformed is left out"
 
 
 @pytest.mark.parametrize(("status", "code", "quota", "key"), [

@@ -644,9 +644,9 @@ def origin_of(request: Request) -> str | None:
 
 def current_checks(request: Request) -> list[checks.Check]:
     """Every check (app.checks), each the operator set aside marked while that holds."""
-    b, net, now = request.app.state.backups, network_of(request), int(time.time())
+    b, net, now, s = request.app.state.backups, network_of(request), int(time.time()), request.app.state
     return checks.mark(checks.checks(net, b.local, b.bucket, b.mirror, b.newest(), origin_of(request), now,
-                                     b.unlisted), net.dismissed, request.app.version, now)
+                                     b.unlisted, s.ips.checks, s.ipapi.checks), net.dismissed, request.app.version, now)
 
 
 def drop(gone: set[str]) -> Callable[[Aggregate], bool]:

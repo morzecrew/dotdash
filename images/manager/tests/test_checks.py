@@ -1,12 +1,19 @@
 """Checks: each rule's states from what the manager holds, its evidence, the
 machines it names, and never a credential."""
 
+import asyncio
+
+from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
+from dotdash_manager.adapters.sealed import FLOOR
 from dotdash_manager.app.aggregate import Aggregate, Copy, Dismissal, Kept, Outcome, Published, Settings
 from dotdash_manager.app.checks import WEEK, Check, checks, fingerprint, mark
+from dotdash_manager.app.cleanip import IpCheck, Ips
+from dotdash_manager.app.ipapi import IpapiCheck
 from dotdash_manager.app.login import Factors
+from dotdash_manager.app.observe import Observer
 from dotdash_manager.core.roster import loads
-from test_observe import ROSTER, facts
+from test_observe import ROSTER, facts, unlocked
 
 NOW = 1_800_000_000
 DAY = 86400
@@ -213,3 +220,139 @@ def test_a_machine_keeping_every_attestation_is_warned_where_its_row_says():
     net.observed.rows |= {"r1": row(backup=keeps(300)), "r2": row(backup=keeps(300, 300))}
     assert (run(net)["attestations"].state, run(net)["attestations"].said) == (
         "pass", "All 3 machines that say keep a bounded number")
+
+
+SPREAD = """
+[[group]]
+name = "a"
+[[group]]
+name = "b"
+[[server]]
+name = "a1"
+group = "a"
+provider = "Example Host"
+[[server]]
+name = "a2"
+group = "a"
+provider = " example HOST "
+[[server]]
+name = "b1"
+group = "b"
+[[relay]]
+name = "r1"
+groups = ["a"]
+provider = "Example Host"
+[[relay]]
+name = "r2"
+groups = ["a"]
+provider = "EXAMPLE HOST"
+[[relay]]
+name = "r3"
+groups = ["a"]
+[[relay]]
+name = "r4"
+groups = ["b"]
+provider = "Other Host"
+[[relay]]
+name = "r5"
+provider = "Example Host"
+"""
+
+
+def spread(exits: dict[str, str], **settings) -> Aggregate:
+    """SPREAD live, each named server's facts carrying its exit."""
+    net = Aggregate(live=Copy(roster=loads(SPREAD)), settings=Settings(**settings))
+    net.observed.at = NOW
+    net.observed.facts = {n: Kept(id="i", at=NOW, facts={"domain": f"{n}.example.net", "https_port": 443,
+                                                         "exit": {"ipv4": ip}}) for n, ip in exits.items()}
+    return net
+
+
+def found(net: Aggregate, cleanip: dict | None = None, ipapi: dict | None = None) -> dict[str, Check]:
+    return {c.key: c for c in checks(net, None, None, None, None, None, NOW, None, cleanip, ipapi)}
+
+
+def test_one_exit_warns_once_every_server_with_an_exit_leaves_through_it():
+    assert "one-exit" not in found(spread({"a1": "192.0.2.10"})), "one server with an exit: nothing to compare"
+    got = found(spread({"a1": "192.0.2.10", "a2": "192.0.2.10"}))["one-exit"]
+    assert (got.state, got.machines, got.area, got.at) == ("warning", ["a1", "a2"], "machines", NOW)
+    assert got.said == ("Every server leaves through one exit, 192.0.2.10: when it fails or is blocked, every link "
+                        "fails with it") and got.fix == "Give at least one server another upstream"
+    got = found(spread({"a1": "192.0.2.10", "a2": "192.0.2.10", "b1": "192.0.2.20"}))["one-exit"]
+    assert (got.state, got.said, got.machines, got.fix) == ("pass", "3 servers leave through 2 exits", [], None)
+
+
+def test_one_exit_network_reads_cleanip_then_ipapi_and_is_absent_without_their_word():
+    exits = {"a1": "192.0.2.10", "a2": "192.0.2.20", "b1": "198.51.100.30"}
+    word = {ip: IpCheck(ip=ip, at=NOW, asn=64500, as_name="Example Net") for ip in exits.values()}
+    assert "one-exit-network" not in found(spread(exits), word), "no CleanIP key: what it said earlier is not used"
+    net = spread(exits, cleanip_key="cip_" + "c" * 16)
+    assert "one-exit-network" not in found(net), "nothing read yet: absent, not ok"
+    got = found(net, word)["one-exit-network"]
+    assert (got.state, got.machines) == ("warning", ["a1", "a2", "b1"])
+    assert got.said == "Every exit is in one network, AS64500 Example Net: when it fails or is blocked, every link " \
+                       "fails with it"
+    other = {"198.51.100.30": IpapiCheck(ip="198.51.100.30", at=NOW, asn=64501, as_name="Other Net")}
+    del word["198.51.100.30"]
+    got = found(net, word, other)["one-exit-network"]
+    assert (got.state, got.machines) == ("warning", ["a1", "a2"]), "no ipapi.is key: its word is not used"
+    assert got.said.endswith("every link fails with it; not looked up yet: 1 of 3 exits")
+    net.settings = net.settings.model_copy(update={"ipapi_key": "i" * 32})
+    got = found(net, word, other)["one-exit-network"]
+    assert (got.state, got.said, got.machines) == ("pass", "3 exits are in 2 networks", []), "ipapi.is fills a gap"
+    disagree = {"192.0.2.10": other["198.51.100.30"].model_copy(update={"ip": "192.0.2.10"})}
+    assert found(net, word, disagree)["one-exit-network"].state == "warning", "CleanIP's word before ipapi.is's"
+    assert "one-exit-network" not in found(net, {"192.0.2.10": word["192.0.2.10"]}), "one exit's network: nothing to compare"
+
+
+def test_one_provider_compares_labels_case_folded_for_servers_and_each_relay_group():
+    got = found(spread({}))
+    servers, a, b = got["one-provider"], got["one-provider:a"], got["one-provider:b"]
+    assert (servers.state, servers.machines, servers.title) == ("warning", ["a1", "a2"],
+                                                                "Servers are at more than one provider")
+    assert servers.said == "All 2 labelled servers are at Example Host: when it fails, they fail together; not " \
+                           "compared, with no provider: b1"
+    assert (a.state, a.machines, a.title) == ("warning", ["r1", "r2", "r5"], "Relays of a are at more than one provider")
+    assert a.said.endswith("; not compared, with no provider: r3"), "r5 serves every group, so a's too"
+    assert (b.state, b.said, b.machines, b.fix) == ("pass", "2 labelled relays of b are at 2 providers", [], None)
+    assert a.fix == "Put one of the group's relays at another provider, and set its Provider in Edit", "no name"
+    net = spread({})
+    net.live = Copy(roster=loads(SPREAD.replace('provider = "Other Host"', "").replace('provider = " example HOST "', "")))
+    assert not {"one-provider", "one-provider:b"} & set(found(net)), "fewer than two labelled: nothing to compare"
+
+
+def test_both_callers_pass_what_cleanip_and_ipapi_said(tmp_path, monkeypatch):
+    """GET /checks and the observe loop's watch, each with the lookups in memory."""
+    from test_api import signed_up, started
+
+    exits = {"a1": "192.0.2.10", "a2": "192.0.2.20"}
+    keys = {"cleanip_key": "cip_" + "c" * 16, "ipapi_key": "i" * 32}
+    cleanip, ipapi = Ips(), Ips()
+    cleanip.checks = {"192.0.2.10": IpCheck(ip="192.0.2.10", at=NOW, asn=64500, as_name="Example Net")}
+    ipapi.checks = {"192.0.2.20": IpapiCheck(ip="192.0.2.20", at=NOW, asn=64500)}
+    with started(tmp_path / "api") as c:
+        signed_up(c)
+        net = c.app.state.vault.network
+        net.live, net.observed.facts = spread(exits).live, spread(exits).observed.facts
+        net.settings = net.settings.model_copy(update=keys)
+        c.app.state.ips, c.app.state.ipapi = cleanip, ipapi
+        got = {k["key"]: k for k in c.get("/api/checks").json()}["one-exit-network"]
+        assert (got["state"], got["machines"]) == ("warning", ["a1", "a2"])
+
+    monkeypatch.setattr(sealed, "KDF", FLOOR)
+
+    async def main() -> dict:
+        v = await unlocked(tmp_path, spread(exits, **keys))
+        await Observer(v, clock=lambda: NOW, ips=cleanip, ipapi=ipapi).watch()
+        return v.network.observed.checks
+
+    assert asyncio.run(main())["one-exit-network"] == "warning"
+
+
+def test_only_servers_exits_are_ever_looked_up():
+    """What app.cleanip and app.ipapi are given, and the exit checks read: servers' exits alone, no relay's."""
+    from dotdash_manager.app.views import exits
+
+    net = spread({"a1": "192.0.2.10", "b1": "192.0.2.20"})
+    net.observed.facts["r1"] = Kept(id="i", at=NOW, facts={"entry_host": "203.0.113.1", "exit": {"ipv4": "203.0.113.9"}})
+    assert exits(net) == ["192.0.2.10", "192.0.2.20"]

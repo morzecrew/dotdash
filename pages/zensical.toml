@@ -66,6 +66,7 @@ nav = [
         "reference/client.md",
         "reference/canary.md",
         "reference/releases.md",
+        "reference/cryptography.md",
         "reference/changelog.md",
     ] },
 ]

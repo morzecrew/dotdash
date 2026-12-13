@@ -2683,6 +2683,10 @@ export interface components {
             abuser_level?: string | null;
             /** Country Code */
             country_code?: string | null;
+            /** Asn */
+            asn?: number | null;
+            /** As Name */
+            as_name?: string | null;
         };
         /** IpapiKey */
         IpapiKey: {
