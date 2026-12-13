@@ -5,7 +5,8 @@
 #
 # The rig is bundle-ci's rehearsal (rehearse.sh): it installs the published
 # :main with the smoke hooks' stand-in upstream and target, then this tree's
-# server bundle goes on top, and .github/bench/bench.sh measures it.
+# server bundle goes on top, and .github/bench/bench.sh measures it. The
+# artifact keeps its benchmark.json and raw.jsonl, every fetch's record.
 name: benchmark
 
 on:
@@ -18,7 +19,7 @@ on:
         default: "20"
       transfers:
         description: 1 MiB transfers per scenario and transport
-        default: "3"
+        default: "5"
       delays:
         description: Added delays, <ms>[:<jitter ms>], space-separated
         default: "0 100:30 250:50"
@@ -71,6 +72,9 @@ jobs:
           echo "${RUNNER_TEMP}/bin" >>"${GITHUB_PATH}"
           sudo modprobe sch_netem
 
+      - name: The benchmark's statistics and summary
+        run: bash .github/bench/test.sh
+
       - name: Install dotdash in a rig
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -98,15 +102,17 @@ jobs:
       - name: Benchmark
         env:
           BENCH_REQUESTS: ${{ inputs.requests || '20' }}
-          BENCH_TRANSFERS: ${{ inputs.transfers || '3' }}
+          BENCH_TRANSFERS: ${{ inputs.transfers || '5' }}
           BENCH_DELAYS: ${{ inputs.delays || '0 100:30 250:50' }}
           BENCH_LOSSES: ${{ inputs.losses || '0 2 5' }}
         run: |
-          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/bench/bench.sh /rig/bench.sh
+          bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/bench /rig/bench
           bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal env \
             BENCH_REQUESTS="${BENCH_REQUESTS}" BENCH_TRANSFERS="${BENCH_TRANSFERS}" \
-            BENCH_DELAYS="${BENCH_DELAYS}" BENCH_LOSSES="${BENCH_LOSSES}" \
-            bash /rig/bench.sh >"${RUNNER_TEMP}/benchmark.json"
+            BENCH_DELAYS="${BENCH_DELAYS}" BENCH_LOSSES="${BENCH_LOSSES}" BENCH_RAW=/rig/raw.jsonl \
+            BENCH_COMMIT="${GITHUB_SHA}" BENCH_BUNDLE_CI="$(git -C .bundle-ci rev-parse HEAD)" \
+            bash /rig/bench/bench.sh >"${RUNNER_TEMP}/benchmark.json"
+          bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal cat /rig/raw.jsonl >"${RUNNER_TEMP}/raw.jsonl"
           jq -e '.scenarios | length > 0' "${RUNNER_TEMP}/benchmark.json" >/dev/null
 
       - name: Summarize, beside main's last benchmark
@@ -130,7 +136,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark
-          path: ${{ runner.temp }}/benchmark.json
+          path: |
+            ${{ runner.temp }}/benchmark.json
+            ${{ runner.temp }}/raw.jsonl
           retention-days: 90
 
       - name: Remove the rig

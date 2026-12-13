@@ -1,0 +1,50 @@
+# telltale: the log of phase 1 of spec 0003: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 3
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:50:16Z"
+  plan: |-
+    Files: (1) .github/bench/stats.jq (new): the pure statistics as a jq module, record() turns a fetch line '<code> <ttfb s> <total s> <bytes> <curl exit>' into a raw record with its outcome (row 2), aggregate turns one kind's records into {of, ok, failed, timed_out, http_error, short, success_rate, ttfb_ms/total_ms {p50,p95,p99}, mbps_p50 for transfers} with nearest-rank percentiles over ok only and null below 5/20/100 ok (row 3). (2) .github/bench/bench.sh: fetch prints curl's exit code and always one line; each fetch's record appended to BENCH_RAW (row 4); scenario key '<delay item>/<loss>'; top level gains schema 2, commit (BENCH_COMMIT), xray_image, bundle_ci (BENCH_BUNDLE_CI), tcp_congestion (gate's netns via nsenter), cpu (/proc/cpuinfo) (rows 4, 5); reconnect null at the 60 s cap plus reconnect_timed_out, [] when none (row 6). (3) .github/bench/summary.sh: n=<ok> for a null percentile, failure counts beside the ok figures, a capped reconnect named, schema-1 artifacts read as before (row 3, P1's compatibility). (4) .github/bench/test.sh (new): §6's pure-function and summary tests on inline fixtures. (5) .github/workflows/benchmark.yml: runs test.sh first, copies .github/bench into the rig, passes GITHUB_SHA and the bundle-ci checkout's SHA, copies raw.jsonl out and uploads it in the benchmark artifact (rows 1, 4, 5); still fails only on functional errors (row 1). Unsettled by the spec: (a) timeout is read from curl's exit 28, since curl keeps code 200 when the cap falls after the headers (row 2, will log); (b) with defaults of 3 transfers, row 3's p50-from-5 nulls every transfer figure on every default run: raise the default to 5 (row 3, will log); (c) tests live in .github/bench/ and run in benchmark.yml, not .github/tests/, which pr.yml maps to a full server smoke; (d) requests are checked for the 2-byte 'ok' so short applies to both kinds; raw times keep curl's sub-ms precision (a 1 MiB transfer at 0 ms takes about 6 ms). §6's broken-transport run: a throwaway branch with a temporary break, dispatched once, not a permanent input. Not touched: 10-rig.sh (P2), netem (P3), rows 10 and 11. No changelog entry: CI only.
+- n: 2
+  decision: 2
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T12:50:22Z"
+  attempt: 1
+  claim: |-
+    curl reports the HTTP code it already received when --max-time cuts a fetch after the headers, so a transfer stopped by its cap is a 200 with fewer bytes, not a 000; read by code alone it would count as short
+  evidence: |-
+    `curl -s -o /dev/null --max-time 1 -w "%{http_code} %{exitcode}\n" "https://example.com/slow-body"` prints "200 28" for a body that is still arriving at the cap (curl 8.23.0, the rig's)
+  action: departed
+  proposal: |-
+    ASSUMED: Each fetch is recorded with outcome timeout (curl exit 28, the --max-time cap, whatever code it had), failed (code 000 otherwise), http_error (a code other than 200), short (200 with the wrong size) or ok, in that order; aggregates gain failed, timed_out, http_error and short counts beside of and ok.
+  options:
+  - |-
+    code-only, as row 2 reads: a capped transfer counts as short, so §8's capped 8 MiB download would never read as a timeout
+  lean: "exit 28 first: a fetch that hit its cap is a timeout at any stage"
+- n: 3
+  at: "2026-12-13T12:50:40Z"
+  note: |-
+    Correction to p1#2's evidence: its URL was illustrative, not a run. The run that shows it: a local server sending a 200 with Content-Length 1048576, 1000 bytes, then nothing for 5 s; the rig's curl 8.23.0 with --max-time 1 and -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download} %{exitcode}' printed '200 0.000376 1.001598 1000 28'; against a closed port it printed '000 0.000291 0.000293 0 7'.
+- n: 4
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:50:45Z"
+  attempt: 1
+  claim: |-
+    with §5.2's default of 3 transfers, p50 from 5 ok samples nulls every transfer figure (TTFB, total, Mbit/s) on every default run, so scheduled and pull-request runs would never show throughput and its delta against main
+  evidence: ".github/workflows/benchmark.yml:19-21"
+  action: departed
+  proposal: |-
+    ASSUMED: Default runs make 20 requests and 5 transfers per scenario and transport, so a transfer p50 appears when all 5 succeed; p95 and p99 need a dispatch run asked for more.
+  options:
+  - |-
+    keep 3 transfers as §5.2 says: the Mbit/s column reads n=3 on every default run and pull requests lose their throughput delta
+  - |-
+    a lower p50 threshold for transfers: contradicts row 3's single threshold set
+  lean: |-
+    5 transfers by default: about 72 more 1 MiB transfers a run, a minute or two on a run of about 6
