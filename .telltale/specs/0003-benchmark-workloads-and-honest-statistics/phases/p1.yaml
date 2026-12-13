@@ -127,3 +127,29 @@ entries:
   at: "2026-12-13T13:06:46Z"
   note: |-
     Review findings held as notes. (a) fetch adds curl's %{exitcode} to each line and writes '000 0 0 0 -1' when curl never ran (counted failed); the exit code itself stays out of the raw record, which keeps §5.1's fields. (b) §6's broken-transport run cannot pass as written: row 1's warm-up stops the job for a transport that never answers. Run 49112064285 broke xhttp after its warm-up, on a throwaway branch, and its 25 fetches were failed (p1#6). (c) §6's 'pre-change notice' is §5.6's, phase 3: P1's schema-2 figures against a schema-1 baseline are like for like (same ok rule, same nearest rank), except Mbit/s p50 is now the median of 5 transfers, not 3 (p1#4), so deltas are shown. (d) Raw records: code 000 is the number 0, /blob fetches are kind 'transfer', times keep 3 decimals (p1#5); only measured fetches are recorded, not warm-up tries or reconnect polls. (e) Outside the workflow BENCH_RAW defaults to /dev/null and an unset commit or bundle_ci is recorded as an empty string, as release already was. (f) xray_image, and the clients' image, now come from the gate container's image, not the first ghcr.io/morzecrew/xray image the rig lists, which after an update with a new Xray pin could be the published :main's. (g) An unreadable congestion sysctl leaves tcp_congestion empty rather than stopping the run (row 1: provenance is not a functional error).
+- n: 13
+  decision: 1
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:14:57Z"
+  attempt: 1
+  claim: |-
+    the benchmark still gates on nothing it measures: its new steps fail only on functional errors (test.sh, the bench code's own checks; raw.jsonl missing after a run), the congestion read cannot stop it, and PR run 49113301661 passed with the full matrix against main's schema-1 baseline
+  evidence: |-
+    `gh run view 49113301661 -R morzecrew/dotdash --json conclusion -q .conclusion; gh run download 49113301661 -R morzecrew/dotdash -n benchmark; wc -l < raw.jsonl; jq -c '{schema, tcp_congestion, n: (.scenarios|length), transfers}' benchmark.json` success 900 {"schema":2,"tcp_congestion":"bbr","n":36,"transfers":5}
+  action: decided
+- n: 14
+  decision: 5
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:14:57Z"
+  attempt: 1
+  claim: |-
+    after the gate-image fix, xray_image is the gate container's own image reference, the server's pin, in PR run 49113301661
+  evidence: |-
+    `jq -r .xray_image benchmark.json` ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30 (bundles/server/manifest.yaml:377 pins the same)
+  action: decided
+- n: 15
+  at: "2026-12-13T13:14:57Z"
+  review: |-
+    14 findings: 2 fixed (xray_image from the gate's image; congestion read no longer stops the run), 2 logged (p1#11 summary additions, p1#12 notes a-g), 10 already logged (p1#2-#6, p1#4, p1#5)
