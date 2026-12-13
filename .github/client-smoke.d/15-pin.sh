@@ -52,11 +52,14 @@ links() {
   [ "$(fetch)" = 204 ] || die "$1: the proxy port does not get out"
 }
 
-sudo morzer config set "subscription_pin=${pin}" subscription_interval=5 >/dev/null || die "could not set subscription_pin"
-since=$(date -u +%FT%TZ)
+# As the guide orders it: the client points at the signed config first, then
+# pins. Pinned, it doesn't use its unsigned cache, and starts on a fetch.
 printf 'http://%s:8088/%s' "${host}" "${token}" | sudo morzer secret set subscription_url >/dev/null
+links "unpinned, the signed subscription"
+since=$(date -u +%FT%TZ)
+sudo morzer config set "subscription_pin=${pin}" subscription_interval=5 >/dev/null || die "could not set subscription_pin"
 sleep 15
-! sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep -qE 'signature is not from a key|not signed' ||
+! sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep -qE 'signature is not from a key|serves a config that is not signed' ||
   die "the client refused a subscription signed for it: $(sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep subscription | tail -3)"
 links "signed for its token"
 echo "15-pin.sh: a client with subscription_pin takes a subscription signed for its token"
