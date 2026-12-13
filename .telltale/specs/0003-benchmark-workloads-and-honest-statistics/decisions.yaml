@@ -40,9 +40,16 @@ decisions:
 - id: 5
   grade: ASSUMED
   text: |-
-    benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), cpu (the runner's model), beside xray, release and kernel.
+    benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model), beside xray, release and kernel.
   paths:
   - ".github/bench/bench.sh"
+  history:
+  - at: "2026-12-13T23:43:06Z"
+    field: text
+    was: |-
+      benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), cpu (the runner's model), beside xray, release and kernel.
+    why: "Built in p2#6; accepted by the owner on 2026-12-14."
+    from: p2#6
 - id: 6
   grade: ASSUMED
   text: |-
@@ -52,17 +59,31 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Upload workload: the rig target gains POST /upload answering the byte count read; 3 uploads of 1 MiB per scenario and transport, aggregated as uploads with the fields of transfers.
+    Upload workload: the rig target gains POST /upload answering the byte count read; as many uploads of 1 MiB as transfers (BENCH_TRANSFERS, 5 by default) per scenario and transport, aggregated as uploads with the fields of transfers.
   paths:
   - ".github/bench/**"
   - ".github/smoke.d/pre-apply/10-rig.sh"
+  history:
+  - at: "2026-12-13T23:43:06Z"
+    field: text
+    was: |-
+      Upload workload: the rig target gains POST /upload answering the byte count read; 3 uploads of 1 MiB per scenario and transport, aggregated as uploads with the fields of transfers.
+    why: "Built in p2#2; accepted by the owner on 2026-12-14."
+    from: p2#2
 - id: 8
   grade: ASSUMED
   text: |-
-    Under-load workload: during one 8 MiB download of /blob8, 10 sequential GETs of / on the same transport, aggregated as under_load (TTFB and total).
+    Under-load workload: 10 sequential GETs of / on one transport while 8 MiB downloads of /blob8 run back to back on it, from before the first GET until the last has ended, aggregated as under_load (TTFB and total); each download is a raw record of kind load with a 120 s cap.
   paths:
   - ".github/bench/**"
   - ".github/smoke.d/pre-apply/10-rig.sh"
+  history:
+  - at: "2026-12-13T23:43:06Z"
+    field: text
+    was: |-
+      Under-load workload: during one 8 MiB download of /blob8, 10 sequential GETs of / on the same transport, aggregated as under_load (TTFB and total).
+    why: "Built in p2#5; accepted by the owner on 2026-12-14."
+    from: p2#5
 - id: 9
   grade: ASSUMED
   text: |-
@@ -81,16 +102,33 @@ decisions:
   - "B: every run, PRs included; adds a transport's minutes to each PR run"
   lean: A
 - id: 11
-  grade: OPEN
-  text: How the scheduled run measures its own noise.
+  grade: ASSUMED
+  text: |-
+    The scheduled run makes 3 passes of the whole matrix in one rig (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50.
   paths:
   - ".github/workflows/benchmark.yml"
-  options:
-  - |-
-    A: 3 passes per scheduled run, reporting the median of per-pass p50 and the spread; triples the scheduled run's time
-  - |-
-    B: one pass, with variance read across weekly artifacts; no extra time, a slower read
-  lean: A
+  history:
+  - at: "2026-12-13T23:43:06Z"
+    field: text
+    was: How the scheduled run measures its own noise.
+    why: "Built in p3#3; accepted by the owner on 2026-12-14."
+    from: p3#3
+  - at: "2026-12-13T23:43:06Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
+  - at: "2026-12-13T23:43:06Z"
+    field: options
+    was:
+    - |-
+      A: 3 passes per scheduled run, reporting the median of per-pass p50 and the spread; triples the scheduled run's time
+    - |-
+      B: one pass, with variance read across weekly artifacts; no extra time, a slower read
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
+  - at: "2026-12-13T23:43:06Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
 - id: 12
   grade: ASSUMED
   text: |-
@@ -99,5 +137,41 @@ decisions:
 - id: 13
   grade: ASSUMED
   text: |-
-    The summary lists the fetches that were not ok by outcome beside each ok figure ('85% · 1 timed out, 2 failed', '3/5 · 2 timed out'), prints 'not within 60 s' for a capped reconnect, and a schema-2 summary states the thresholds in one sentence ('A p50 needs 5 ok fetches and a p95 20; n= is how many there were.').
+    The summary lists the fetches that were not ok by outcome beside each ok figure, prints 'not within 60 s' for a capped reconnect, and states the thresholds in one sentence: for one pass 'A p50 needs 5 ok fetches and a p95 20; n= is how many there were.', for several 'Counts are over all N passes and each figure is the median of those that have one, with its spread (the largest less the smallest); a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes.'
   from: p1#11
+  history:
+  - at: "2026-12-13T23:43:06Z"
+    field: text
+    was: |-
+      The summary lists the fetches that were not ok by outcome beside each ok figure ('85% · 1 timed out, 2 failed', '3/5 · 2 timed out'), prints 'not within 60 s' for a capped reconnect, and a schema-2 summary states the thresholds in one sentence ('A p50 needs 5 ok fetches and a p95 20; n= is how many there were.').
+    why: "Built in p3#9; accepted by the owner on 2026-12-14."
+    from: p3#9
+- id: 14
+  grade: ASSUMED
+  text: |-
+    The summary shows the P2 workloads in a second table, when the scenarios carry them: per scenario and transport, 1 MiB uploads done (with row 13's counts), upload Mbit/s p50, fetches ok under load and their TTFB p50, each with its change from a baseline that has them.
+  from: p2#4
+- id: 15
+  grade: ASSUMED
+  text: |-
+    Each scenario row carries load, the aggregate of its 8 MiB downloads (of, ok and the outcome counts, its figures by row 3), beside under_load.
+  from: p2#9
+- id: 16
+  grade: ASSUMED
+  text: |-
+    netem shapes each direction with rate 10gbit beside its delay, jitter and loss, so a packet leaves no earlier than the one before it: jitter varies the delay without reordering, and the rate binds nothing the rig can send.
+  from: p3#2
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The benchmark job's timeout is 120 minutes for a pull request (one pass) and 300 for the schedule and a dispatch, which may ask for more passes or fetches: about twice the run each makes by default, so only a hung step reaches it.
+  from: p3#4
+declined:
+- from: p2#3
+  at: "2026-12-13T23:43:07Z"
+  why: |-
+    Superseded by p2#5 (back-to-back downloads) and p2#9 (the load aggregate), both accepted on 2026-12-14.
+- from: p2#8
+  at: "2026-12-13T23:43:07Z"
+  why: |-
+    Superseded by p3#4 (120 minutes for a pull request, 300 for the schedule and a dispatch), accepted on 2026-12-14.
