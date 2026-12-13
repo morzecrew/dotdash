@@ -92,3 +92,41 @@ entries:
   at: "2026-12-13T22:12:37Z"
   note: |-
     p3#2 held in CI: with packets kept in order, the 20 uploads of 1 MiB at 100:30 without loss took 60 s in all with both directions shaped (PR run 49165173772, about 3 s each), where P2's one-direction run took 17-28 s each. One pass of the full matrix: 46 min, of which uploads 27. P2's final run 49164760146 (after its review fixes) passed: 114 load downloads covered the 360 under-load GETs, client_tcp_congestion cubic.
+- n: 8
+  decision: 6
+  grade: ASSUMED
+  class: drift
+  at: "2026-12-13T22:17:15Z"
+  attempt: 1
+  claim: |-
+    P1's reconnect loop checks the 60 s cap before each fetch, and a fetch may take 5 s, so a client that gets through just after the cap is recorded as up to about 65 s instead of null
+  evidence: ".github/bench/bench.sh:240-247"
+  action: departed
+  options:
+  - |-
+    leave it: a reconnect of 60-65 s reads as a number, which row 6 rules out
+  lean: record null when the success came after 60 s
+- n: 9
+  decision: 13
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T22:17:22Z"
+  attempt: 1
+  claim: |-
+    row 13's threshold sentence is for one pass; with several, counts and success rates are pooled over the passes, figures are medians of the passes that have one, and n= sums the passes, so the one sentence would misstate what the numbers are
+  evidence: ".github/bench/summary.sh:32-35"
+  action: departed
+  proposal: |-
+    ASSUMED: The summary lists the fetches that were not ok by outcome beside each ok figure, prints 'not within 60 s' for a capped reconnect, and states the thresholds in one sentence: for one pass 'A p50 needs 5 ok fetches and a p95 20; n= is how many there were.', for several 'Counts are over all N passes and each figure is the median of those that have one, with its spread (the largest less the smallest); a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes.'
+  options:
+  - |-
+    row 13's sentence for every run: wrong about a 3-pass run's n= and figures
+  lean: a second sentence for several passes
+- n: 10
+  at: "2026-12-13T22:17:22Z"
+  note: |-
+    P3 review findings held without a row: (a) a pull request's single pass is compared with the schedule's 3-pass medians and pooled counts, the baseline's spread not shown beside a change: deltas stay informational (row 1) and the spread is in the baseline's artifact. (b) A dispatch may ask for any number of passes; at about 46 min a pass, more than 6 overrun the 300-minute timeout, which is the asker's to weigh. (c) Schema stays 2: pass, passes, p50_spread and mbps_p50_spread are additive, and p95/p99 of a several-pass run are medians of the passes' (p3#3). (d) total_ms carries a p50_spread the summary does not show. (e) The reconnect test runs once, after every pass (plan p3#1).
+- n: 11
+  at: "2026-12-13T22:17:36Z"
+  review: |-
+    15 findings: 4 fixed (reconnect past the cap now null, p3#8; the several-pass sentence states pooled counts and medians of the passes that have a figure, p3#9; a schema-1 baseline against a both-directions run tested), 1 logged (p3#10 a-d), 10 already logged (p3#1-#4, p2#2, p2#5, p2#6, p2#9)

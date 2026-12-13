@@ -30,8 +30,8 @@ jq -r --slurpfile base "${2:-/dev/null}" '
   "",
   "\(.xray), release \(.release // "?"), kernel \(.kernel); \(.requests) fetches and \(.transfers) × 1 MiB per row; netem \(.netem)."
   + (if (.passes // 1) > 1 then
-      " Each figure is the median of \(.passes) passes, its spread the largest less the smallest;"
-      + " a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes."
+      " Counts are over all \(.passes) passes and each figure is the median of those that have one, with its spread"
+      + " (the largest less the smallest); a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes."
     elif .schema then " A p50 needs 5 ok fetches and a p95 20; n= is how many there were." else "" end),
   "",
   "| delay | loss | transport | fetches ok | TTFB p50 | TTFB p95 | 1 MiB done | Mbit/s p50 |",

@@ -168,7 +168,10 @@ jq '.passes = 3 | .scenarios[0].requests.ttfb_ms.p50_spread = 2 | .scenarios[0].
 l=$(summary "passes" "${work}/spread.json")
 contains "passes" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms (spread 2 ms) | 10 ms | 5/5 | 1200.5 (spread 150.5) |" "${l}"
 contains "passes" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 (spread 10) | 100% | 7 ms (spread 1 ms) |" "${l}"
-contains "passes" "Each figure is the median of 3 passes" "${l}"
+contains "passes" "Counts are over all 3 passes and each figure is the median of those that have one" "${l}"
+l=$(summary "both against schema 1" "${work}/both.json" "${work}/schema1.json")
+contains "both against schema 1" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms | 10 ms | 5/5 | 1200.5 |" "${l}"
+contains "both against schema 1" "predates shaping both directions, so no changes are shown." "${l}"
 
 [ "${fail}" = 0 ] && echo "bench: all checks passed"
 exit "${fail}"

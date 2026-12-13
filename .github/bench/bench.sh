@@ -241,7 +241,8 @@ for t in ${transports}; do
   start=${EPOCHREALTIME} reconnect[${t}]=null
   while awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { exit !(n - s <= 60) }'; do
     if [ "$(fetch "${t}" "${target}/" 5 | cut -d' ' -f1)" = 200 ]; then
-      reconnect[${t}]=$(awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { printf "%.2f", n - s }')
+      # A fetch takes up to 5 s: one that got through after the cap is still null.
+      reconnect[${t}]=$(awk -v s="${start}" -v n="${EPOCHREALTIME}" 'BEGIN { d = n - s; if (d <= 60) printf "%.2f", d; else print "null" }')
       break
     fi
     sleep 0.2
