@@ -2506,6 +2506,9 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 into TUN. It runs as root with <code>NET_ADMIN</code> alone, on the host's network.</p>
 <ul>
 <li>Its rules stay when it stops, so a stopped client leaves only the LAN.</li>
+<li>Only Xray's own connections carry the mark that lets them out by the
+  network interface. A program that binds its sockets to the interface
+  itself reaches only the LAN.</li>
 <li>Leaving the profile takes them out. After a reboot they are back before
   the network comes up (<a href="#from-boot">From boot</a>).</li>
 <li><code>doctor</code> checks they are in place.</li>
@@ -2562,8 +2565,9 @@ sudo<span class="w"> </span>rm<span class="w"> </span>/etc/systemd/system/dotdas
   machine's DNS, its own mode without systemd-resolved, every name gets a
   real answer from it rather than one of dotdash's fake addresses.</li>
 </ul>
-<p>ZeroTier binds its sockets to the network interface itself, so its traffic
-already leaves around dotdash, kill switch or not.</p>
+<p>ZeroTier binds its sockets to the network interface itself, so with the kill
+switch on it reaches only peers on the LAN. Where it runs as a user of its
+own, <code>bypass</code> with <code>uid:&lt;its id&gt;</code> sends it around dotdash.</p>
 <h2 id="around-dotdash">Around dotdash<a class="headerlink" href="#around-dotdash" title="Permanent link">&para;</a></h2>
 <p>On Linux, <code>bypass</code> names traffic that goes around dotdash, out of the
 machine's own network, with Xray up or down. A mesh VPN keeps its direct
@@ -2731,11 +2735,22 @@ to a unit after <code>docker.service</code>.</p>
 <p><strong>No internet, or no names, with dotdash-client gone or Docker down:</strong> the
   kill switch's rules remain. Remove them (<code>nft</code> is in the nftables package):</p>
 <div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">98</span><span class="w"> </span><span class="m">99</span><span class="w"> </span><span class="m">9001</span><span class="w"> </span><span class="m">9002</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>-6<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+<span class="k">while</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="m">9000</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>:<span class="p">;</span><span class="w"> </span><span class="k">done</span><span class="p">;</span><span class="w"> </span><span class="k">while</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>-6<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="m">9000</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>:<span class="p">;</span><span class="w"> </span><span class="k">done</span>
+sudo<span class="w"> </span>ip<span class="w"> </span>route<span class="w"> </span>flush<span class="w"> </span>table<span class="w"> </span><span class="m">9007</span><span class="p">;</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>-6<span class="w"> </span>route<span class="w"> </span>flush<span class="w"> </span>table<span class="w"> </span><span class="m">9007</span>
 sudo<span class="w"> </span>nft<span class="w"> </span>delete<span class="w"> </span>table<span class="w"> </span>inet<span class="w"> </span>dotdash
 <span class="c1"># and with inbound_ports set</span>
 <span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">8994</span><span class="w"> </span><span class="m">8995</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sudo<span class="w"> </span>ip<span class="w"> </span>rule<span class="w"> </span>del<span class="w"> </span>pref<span class="w"> </span><span class="nv">$p</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 sudo<span class="w"> </span>ip<span class="w"> </span>route<span class="w"> </span>flush<span class="w"> </span>table<span class="w"> </span><span class="m">9005</span>
 sudo<span class="w"> </span>nft<span class="w"> </span>delete<span class="w"> </span>table<span class="w"> </span>ip<span class="w"> </span>dotdash_inbound
+</code></pre></div>
+</li>
+<li>
+<p><strong>The desktop shows limited connectivity under <code>tun</code>:</strong> NetworkManager's
+  connectivity check binds to the network interface, so the kill switch
+  keeps it to the LAN. Traffic through dotdash is unaffected. To turn the
+  check off:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'[connectivity]\nenabled=false\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/NetworkManager/conf.d/90-dotdash.conf
+sudo<span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>NetworkManager
 </code></pre></div>
 </li>
 <li>
