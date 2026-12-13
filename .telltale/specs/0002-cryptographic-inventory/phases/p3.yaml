@@ -256,3 +256,58 @@ entries:
     REALITY's authentication stays classical; the cryptography page says so in one sentence and why
   evidence: pages/docs/reference/cryptography.md:28-33
   action: decided
+- n: 20
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    GitHub refuses to load a call that passes a reusable workflow a secret or input it doesn't declare, and bundle-ci v0.16.1, which every release workflow here pins, declares neither mldsa-key nor the ML-DSA public-key inputs
+  evidence: ".github/workflows/release.yml:53-55"
+  action: decided
+  proposal: |-
+    ASSUMED: the release workflows' ML-DSA wiring lands with the bundle-ci pin bump, as an xray pin's change does; the PR body carries the exact edit, and until then every build signs with minisign alone
+  options:
+  - "wire it now: every workflow fails to load until the pin moves"
+  - wire it with the pin bump, written out in the PR body
+  lean: wire it with the pin bump, written out in the PR body
+- n: 21
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    join needs dotdash's ML-DSA release public key in the manager's code, and CI needs it as a repository variable bundle-ci verifies the build with; the spec names neither place
+  evidence: images/manager/src/dotdash_manager/core/join.py:43-49
+  action: decided
+  proposal: |-
+    ASSUMED: the public key lives twice, as core.join.RELEASE_MLDSA (empty: join trusts nothing) and as the MLDSA_RELEASE_PUBKEY variable; join trusts it on machines of dotdash's own bundles alone (server, relay, canary, client), not cover apps or acme-dns, which dotdash-utils signs
+  options:
+  - a constant in the manager and a repository variable, kept equal by hand
+  - |-
+    read the key from the bundle (shipped like minisign.pub): morzer has no ML-DSA trust on first use
+  lean: a constant in the manager and a repository variable, kept equal by hand
+- n: 22
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    morzer release sign and release key generate exist from morzer 0.25.0 (0.24 verifies ML-DSA but can't sign), and morzer checks that PQSUMS and SHA256SUMS agree before it checks the signature, so smoke.sh's tamper, which rewrote SHA256SUMS alone, got 'PQSUMS and SHA256SUMS disagree' on a dual-signed build, not 'signature does not verify'
+  evidence: "../bundle-ci@59fe677:scripts/smoke.sh:194-212"
+  action: decided
+  proposal: |-
+    ASSUMED: bundle-ci makes a throwaway ML-DSA key under ephemeral on morzer 0.25.0 and later (not 0.24 as planned), and its tamper check alters a payload file and rewrites PQSUMS too (bundle-ci#56)
+- n: 23
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:39:03Z"
+  attempt: 2
+  claim: |-
+    bundle-ci#56 (open, not merged) signs with morzer release sign and both keys where a caller passes an ML-DSA key and public key, verifies with both, makes a throwaway ML-DSA key on ephemeral builds, and requires both signatures at smoke-install; its step scripts ran here on a scratch bundle under morzer 0.25.0 (dev and ephemeral: minisign and mldsa65 verified; one half alone and a wrong public key refused). dotdash's side: join trusts RELEASE_MLDSA with release trust add on dotdash's own bundles, empty and skipped until the owner makes the key; the release workflows' wiring waits for the pin bump, written out in #633's body
+  evidence: images/manager/src/dotdash_manager/core/join.py:243-256
+  action: decided

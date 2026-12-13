@@ -41,6 +41,12 @@ SCHEDULES = {"server": "*-*-* 02:00:00 UTC", "relay": "*-*-* 04:00:00 UTC", "uti
              "canary": "*-*-* 06:00:00 UTC", **{a: "*-*-* 06:30:00 UTC" for a in COVER_APPS}}
 END = "DOTDASH_END"
 BOOTSTRAP = "https://morzecrew.github.io/dotdash/bootstrap.sh"
+# The public half of the ML-DSA-65 key dotdash's releases are signed with
+# beside minisign's (mldsa65:…, the MLDSA_RELEASE_PUBKEY variable the release
+# workflows pass bundle-ci): a machine of dotdash's own bundles trusts it,
+# and then refuses a release whose ML-DSA signature doesn't verify. Empty
+# until that key exists, and nothing is trusted.
+RELEASE_MLDSA = ""
 # stdout, to the manager, as fd 3; the rest to stderr, the operator's terminal.
 HEAD = ["#!/bin/sh", "set -eu", "exec 3>&1 >&2"]
 # What every machine needs, as bootstrap.sh installs it: morzer alone is not
@@ -238,10 +244,15 @@ def _updates(kind: str, mz: str) -> list[str]:
     the machine then goes on as before, staging alone, and says so. The
     manager's document may hold it, or name a release it installs past the
     same gate (sync.allow_release=gated, morzer 0.21 and later, which needs
-    that signature too); a morzer that refuses leaves its timer deciding."""
+    that signature too); a morzer that refuses leaves its timer deciding.
+    A machine of dotdash's own bundles trusts its ML-DSA release key too
+    (RELEASE_MLDSA), where morzer can (0.24 and later)."""
     off = "join: unattended updates stay off, as morzer said above; its channel's releases wait for an update ticket"
     hold = "join: the manager can't hold or name this machine's release, as morzer said above (0.21 and later can)"
-    return [f"{mz} config set update.check=true update.channel=oci://ghcr.io/morzecrew/{IMAGES[kind]}:stable "
+    alone = "join: this morzer trusts dotdash's minisign release key alone, as it said above (0.24 and later trust its ML-DSA-65 key too)"
+    trust = ([f"{mz} release trust add {shlex.quote(RELEASE_MLDSA)} || echo {shlex.quote(alone)}"]
+             if RELEASE_MLDSA and IMAGES[kind].startswith("dotdash/") else [])
+    return trust + [f"{mz} config set update.check=true update.channel=oci://ghcr.io/morzecrew/{IMAGES[kind]}:stable "
             f"update.schedule={shlex.quote(SCHEDULES[kind])}",
             f"{mz} config set update.auto_apply=true || echo {shlex.quote(off)}",
             f"{mz} config set sync.allow_release=gated || echo {shlex.quote(hold)}"]

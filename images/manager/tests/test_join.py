@@ -127,6 +127,17 @@ def test_a_hybrid_recovery_key_inits_hybrid_and_a_machine_on_x25519_keys_keeps_i
     assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n", "and joins all the same"
 
 
+def test_a_machine_of_dotdashs_bundles_trusts_its_ml_dsa_release_key_once_there_is_one(tmp_path, monkeypatch):
+    assert "release trust add" not in make(domain="relay.example.net"), "none yet: nothing to trust"
+    monkeypatch.setattr(join, "RELEASE_MLDSA", "mldsa65:rel")
+    assert not any("release trust" in line for line in join._updates("vaultwarden", "mz")), "dotdash-utils signs its own"
+    stand_in(tmp_path, refuse="release trust add")
+    r = subprocess.run(["sh"], input=make(domain="relay.example.net"), capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    assert "release trust add mldsa65:rel" in (tmp_path / "calls").read_text().splitlines()
+    assert "trusts dotdash's minisign release key alone" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+
+
 def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(tmp_path):
     """auto_apply needs a signature required, which a machine installed from
     a file may not: it says so and joins all the same."""
