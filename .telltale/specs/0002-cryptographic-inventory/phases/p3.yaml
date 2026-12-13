@@ -1,0 +1,386 @@
+# telltale: the log of phase 3 of spec 0002: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 2
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-13T20:10:32Z"
+  plan: |-
+    Rows 3-6, each its own commit.
+
+    Row 3 (lean A, built): core/keys.py authority_pq(): the authority's ML-DSA-65 key, seeded by SHA-256 over a label and the minisign key's Ed25519 seed, and its mldsa65: public line. adapters/morzer.py: Authority.pinned (the minisign line and the ML-DSA line, comma-separated, as morzer 0.25's sync.authority takes them); a Key secret that run() hands state publish as <dir>/key with <dir>/key.mldsa65 beside it, both symlinks to the memfds, since morzer 0.25 reads the ML-DSA key only at <key>.mldsa65. app/tickets.py passes Authority.pinned to every script. core/join.py _follow pins both, and on a morzer that refuses the pair (before 0.25) the minisign key alone, saying so. pyproject cryptography>=48 (first wheels with ML-DSA). .github/manager/e2e.sh: sync.authority holds the minisign key and an mldsa65 key; its documents applying is the end-to-end proof (morzer 0.25 refuses a document without the pinned key's signature). The check for existing machines is blocked: morzer's fleet row says only the minisign key id (sync.authority_key_id), never which suites sync.authority pins.
+
+    Row 4 (lean A): blocked, nothing built. bundle-ci signs with minisign -S alone and takes no ML-DSA key; dotdash can't pass one until a bundle-ci release takes it, and installations pin only keys the owner makes (morzer release key generate).
+
+    Row 5 (lean A, built): adapters/age.py accepts age1pq1 recipients and AGE-SECRET-KEY-PQ-1 identities, and keygen makes hybrid ones (age-keygen -pq). images/manager/Dockerfile: age 1.4.0 from its release, sha256-pinned, since Debian 13's age 1.2.1 has no hybrid keys; .github/workflows/manager.yml the same for the tests and the web smoke (Ubuntu 26.04's is 1.2.1 too). core/join.py: a hybrid recovery recipient inits a fresh machine with --suite hybrid; on one installed with X25519 keys morzer refuses the add, and the script says so with the migrate command and goes on. web BackupsSettings pattern and the smoke's identity prefix. pages/docs/operate/access.md: a kit opens with age 1.3 or later.
+
+    Row 6 (lean B): decided, docs only: the VLESS Encryption section of the cryptography page says REALITY's authentication stays X25519 and why.
+
+    Docs: pages/docs/reference/cryptography.md Stores rows (desired state, facts, secrets, kit) and the keys paragraph; the legs table and its inferred marks stay P2's. CHANGELOG entries.
+
+    Unsettled decisions the spec leaves (each logged with options and lean): (a) derive the ML-DSA key from the minisign seed rather than store a random one (no new sealed field; an authority made before gets one without a migration); (b) symlinks to memfds rather than key files on disk for morzer's <key>.mldsa65 path; (c) a hybrid recovery recipient on an X25519 machine: say and go on, rather than fail the join; (d) age from its release in the image rather than Debian's. (a) and (c) are load-bearing; (b) and (d) are forced by morzer and Debian. Not at the gate.
+- n: 2
+  decision: 3
+  grade: OPEN
+  class: discovery
+  at: "2026-12-13T20:10:42Z"
+  attempt: 1
+  claim: |-
+    morzer 0.25 already does both halves: state publish signs with an ML-DSA-65 key it finds at <key>.mldsa65 beside the minisign key, and a machine whose sync.authority pins an mldsa65 key refuses a document without that key's signature; the manager's image runs morzer 0.25.0
+  evidence: "../morzer@8160c555:internal/lifecycle/ops/sync.go:662"
+  action: decided
+  options:
+  - |-
+    B: stay minisign only until morzer requires ML-DSA: desired state stays forgeable by whoever breaks Ed25519
+  - |-
+    A: the manager signs with an ML-DSA-65 key beside its minisign key, and join pins both
+  lean: |-
+    A: the manager signs with an ML-DSA-65 key beside its minisign key, and join pins both
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:10:47Z"
+  attempt: 1
+  claim: |-
+    row 3 says the manager generates an ML-DSA-65 key beside its minisign key, but Authority is a strict sealed model, so a stored key is a field an earlier manager refuses, and an authority made before needs a migration that writes it before any machine pins it
+  evidence: images/manager/src/dotdash_manager/core/roster.py:90-93
+  action: decided
+  proposal: |-
+    ASSUMED: the authority's ML-DSA-65 key is seeded by SHA-256 over "dotdash-manager authority mldsa65\n" and the Ed25519 seed of its minisign key, so it is a function of the sealed key, needs no field, and an authority made before has it from its first load; breaking Ed25519 yields its scalar, not the seed the scalar is hashed from
+  options:
+  - |-
+    a random key in a new sealed field: one more field an earlier manager refuses, a migration for authorities made before, and a key that could change between loads until it is written
+  - |-
+    derived from the minisign key's seed: no field and no migration; the two keys can't be rotated apart, which a new authority does anyway
+  lean: |-
+    derived from the minisign key's seed: no field and no migration; the two keys can't be rotated apart, which a new authority does anyway
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:10:53Z"
+  attempt: 1
+  claim: |-
+    morzer 0.25's state publish finds the ML-DSA key only at the minisign key's path plus .mldsa65, and the manager hands it the key as /dev/fd/<n>, where no such sibling can exist
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:358-378
+  action: decided
+  proposal: |-
+    ASSUMED: for state publish the manager passes --key as <private temporary directory>/key, a symlink to the minisign key's in-memory file, with key.mldsa65 beside it, a symlink to the ML-DSA key's; the directory holds no key and goes after the call
+  options:
+  - |-
+    both keys written to a 0700 temporary directory: the keys touch a filesystem, which the manager never lets them
+  - "symlinks to the in-memory files: only paths touch the filesystem"
+  - |-
+    ask morzer for a flag naming the ML-DSA key's path: waits on a morzer release
+  lean: "symlinks to the in-memory files: only paths touch the filesystem"
+- n: 5
+  decision: 3
+  grade: OPEN
+  kind: blocked
+  at: "2026-12-13T20:10:58Z"
+  attempt: 1
+  claim: |-
+    row 3's check telling machines joined before which command pins the ML-DSA key can't tell them from those that pin it: a machine's fleet row carries sync.authority_key_id, the minisign key's id, and nothing says which suites sync.authority pins, so the manager would name every machine forever or none; the command goes in the changelog and the page instead, and the check waits on morzer reporting the pinned suites
+  evidence: "../morzer@8160c555:internal/domain/fleet.go:181-188"
+  action: halted
+  options:
+  - |-
+    a check naming every joined machine until dismissed: noise that never clears
+  - |-
+    the manager records, at each join, whether the pin took: misses a pin set by hand, and a new sealed field
+  - |-
+    wait for morzer's row to report the suites sync.authority pins; the changelog and page give the command meanwhile
+  lean: |-
+    wait for morzer's row to report the suites sync.authority pins; the changelog and page give the command meanwhile
+- n: 6
+  decision: 4
+  grade: OPEN
+  kind: blocked
+  at: "2026-12-13T20:11:56Z"
+  attempt: 1
+  claim: |-
+    dotdash releases can't carry an ML-DSA-65 signature yet: bundle-ci's Sign step runs minisign -S alone and its workflow takes no ML-DSA key, so a dotdash release workflow has nothing to pass one to, and there is no dotdash ML-DSA release key for installations to pin (morzer release trust add); morzer 0.25 itself signs (release sign --key <mldsa65> --key <minisign>) and verifies such a set
+  evidence: "../morzer@8160c555:internal/cli/state.go:195"
+  action: halted
+  options:
+  - |-
+    A, through a bundle-ci PR: an optional mldsa-key secret and dev and release ML-DSA public-key inputs, morzer release sign in the Sign step, a throwaway ML-DSA key under ephemeral; then the owner's keys as secrets, dotdash's release workflows pass them, and join pins the release key with morzer release trust add
+  - "A, waiting for bundle-ci's owner to add ML-DSA signing"
+  - "B: minisign only"
+  lean: |-
+    A, through a bundle-ci PR: an optional mldsa-key secret and dev and release ML-DSA public-key inputs, morzer release sign in the Sign step, a throwaway ML-DSA key under ephemeral; then the owner's keys as secrets, dotdash's release workflows pass them, and join pins the release key with morzer release trust add
+- n: 7
+  at: "2026-12-13T20:12:08Z"
+  note: |-
+    The build stopped at p3#5 before any code, as a STOP ends it; rows 5 and 6 were read and planned but not built. For the next attempt, row 5 (lean A holds): the manager image's age is Debian 13's 1.2.1 and the CI runner's (Ubuntu 26.04) 1.2.1 too, neither with hybrid keys; age 1.4.0's release (linux-amd64 sha256 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd, linux-arm64 2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436) has age-keygen -pq, on by default. morzer 0.24 and later take a hybrid sync.recipient and recovery key and init --suite hybrid, and refuse a hybrid recovery key on an X25519 set (secret recipients migrate --to hybrid moves one); every server, relay and canary bundle already needs morzer 0.24, though scripts/bootstrap.sh still installs 0.23.0. A hybrid recipient is age1pq1 and 1952 bech32 characters, its identity AGE-SECRET-KEY-PQ-1; adapters/age.py, api/network.py's KitRequest, web BackupsSettings' RECIPIENT pattern and the web smoke's AGE-SECRET-KEY-1 expectation change with it. Row 6 (lean B holds): a sentence in the cryptography page's VLESS Encryption section, that REALITY's X25519 authentication stays since VLESS Encryption inside authenticates the server by its ML-KEM-768 key.
+- n: 8
+  at: "2026-12-13T20:13:42Z"
+  note: |-
+    Review, on an empty diff: the plan (p3#1) takes rows 3-6 as one branch with a commit per row, as the phase's brief asked, where §5.3 says each is its own change when taken; the next attempt can split them into PRs if the owner wants. Its row 5 fallback (a hybrid recovery key on a machine with X25519 keys: say so with the migrate command and go on, rather than fail the join) gets its own entry when built. scripts/bootstrap.sh's MORZER_VERSION 0.23.0 sits below the 0.24.0 that every server, relay and canary bundle already needs, and below what rows 3 (0.25) and 5 (0.24) need on a fresh machine.
+- n: 9
+  at: "2026-12-13T20:13:42Z"
+  review: |-
+    17 findings: 0 fixed, 2 logged (p3#8), 15 already logged (p3#1, p3#3-p3#7: rows 3 and 4 halted before any code, rows 5 and 6 planned and not built)
+- n: 10
+  at: "2026-12-13T20:22:45Z"
+  plan: |-
+    Attempt 2, after the owner settled rows 3, 4, 13 and 14. One commit per row on #633.
+
+    Row 3 (ASSUMED, rows 13 and 14): core/keys.py authority_pq() per row 13, cryptography>=48 (first wheels with ML-DSA). adapters/morzer.py: Authority.pinned ("<minisign>,mldsa65:<b64>"), and a Key secret whose run() call passes <tmp>/key and <tmp>/key.mldsa65 as symlinks to memfds per row 14. app/tickets.py passes Authority.pinned to every script. core/join.py _follow pins both; where morzer refuses the pair (before 0.25) it pins the minisign key alone and says so. .github/manager/e2e.sh: sync.authority is the minisign key and an mldsa65 key. Tests: keys (derivation; seed and public key against morzer 0.25's own key generate where morzer is on PATH), morzer (the symlinked pair reaches a fake morzer, nothing left behind), join (pair, fallback). Docs: cryptography page's desired-state row and how a machine joined earlier pins it (Take over again, or config set from a machine joined since); CHANGELOG.
+
+    Row 4 (ASSUMED): bundle-ci PR from my own worktree: optional mldsa-key secret, dev-mldsa-pubkey and release-mldsa-pubkey inputs, the Sign step running morzer release sign with both keys and verify with both public keys, a throwaway ML-DSA key under ephemeral where morzer is 0.24 or later, smoke-install and the Mac's pinning the ML-DSA key too; checked locally with morzer 0.25's release key generate, build, sign and verify on a scratch copy of a bundle. dotdash: core/join.py pins dotdash's ML-DSA release key with morzer release trust add when the manager's constant holds one, and skips while it is empty. The release workflows' wiring can't land on the v0.16.1 pin, since GitHub refuses a secret or input the called workflow doesn't declare; it goes in the PR body as the exact edit for the pin bump, with the secrets, variables and constant the owner fills.
+
+    Row 5 (OPEN, lean A): adapters/age.py takes age1pq1 recipients and PQ identities and keygen runs -pq; images/manager/Dockerfile and .github/workflows/manager.yml install age 1.4.0 from its release, sha256-pinned; core/join.py inits with --suite hybrid when the recovery recipient is hybrid, says and goes on where an installed machine's X25519 keys refuse it, and stops with a reason where a morzer before 0.24 refuses a hybrid sync.recipient; web BackupsSettings' pattern and the smoke's identity prefix; pages/docs/operate/access.md (age 1.3 or later opens a kit); cryptography page's facts, secrets and kit rows and the keys paragraph; CHANGELOG.
+
+    Row 6 (OPEN, lean B): one sentence in the page's VLESS Encryption section.
+
+    Unsettled, each logged with options and lean: a hybrid recovery recipient on an X25519 machine says and goes on (load-bearing); the release ML-DSA public key lives in the manager as a constant for join and in repository variables for CI (load-bearing); the workflow wiring waits for the pin bump (forced); age from its release (forced); bundle-ci makes an ephemeral ML-DSA key only on morzer 0.24 or later (forced by older callers). Two load-bearing: not at the gate.
+- n: 11
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    the ML-DSA-65 seed is SHA-256 over the row's label and the minisign key's Ed25519 seed; a known-answer test pins it, and morzer 0.25 signs a bundle with the derived seed file and verifies it against the public key Python derived from it, and refuses another
+  evidence: images/manager/src/dotdash_manager/core/keys.py:65-77
+  action: decided
+- n: 12
+  decision: 14
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    run() passes the authority's key as <tmp>/key and <tmp>/key.mldsa65, symlinks to memfds, and removes the directory after the call; morzer 0.25 reads both through the symlinks (release sign with them, then release verify with both public keys: minisign and mldsa65 verified)
+  evidence: images/manager/tests/test_morzer.py:330-365
+  action: decided
+- n: 13
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    the manager signs with both keys (state publish finds key.mldsa65 beside the key), every script pins Authority.pinned, a morzer before 0.25 pins the minisign key alone and says so, and machines joined earlier are told by the changelog and the cryptography page, no check; the rig's e2e now needs sync.authority to hold an mldsa65 key, and its documents applying is the end-to-end check, which runs in CI
+  evidence: pages/docs/reference/cryptography.md:84-101
+  action: decided
+- n: 14
+  decision: 5
+  grade: OPEN
+  class: discovery
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    morzer 0.24 and later take a hybrid recipient everywhere the manager hands one (sync.recipient, init --recovery-recipient with --suite hybrid, secret recipients add on a hybrid set) and decrypt with a hybrid identity, and every server, relay and canary bundle already needs 0.24; what stops hybrid is the manager's age, Debian 13's 1.2.1, which has no hybrid keys
+  evidence: images/manager/Dockerfile:52-54
+  action: decided
+  options:
+  - |-
+    B: stay X25519: every kit in the bucket and every facts report opens to whoever breaks X25519 later
+  - |-
+    A: accept and generate hybrid recipients, with age 1.4.0 in the image, and fresh machines on hybrid keys where the kit's recipient is
+  lean: |-
+    A: accept and generate hybrid recipients, with age 1.4.0 in the image, and fresh machines on hybrid keys where the kit's recipient is
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    the manager image's age is Debian 13's 1.2.1 and the CI runners' Ubuntu 26.04 1.2.1, neither with age-keygen -pq; age 1.4.0's own release has it, by default
+  evidence: ".github/workflows/manager.yml:53-54"
+  action: decided
+  proposal: |-
+    ASSUMED: the manager image and its CI take age and age-keygen from age's own release, v1.4.0, checked by the sha256 of its linux-amd64 (63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd) and linux-arm64 (2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436) archives
+  options:
+  - "Debian's age: no hybrid keys until a Debian release ships 1.3"
+  - "age's release, sha256-pinned per architecture"
+  lean: "age's release, sha256-pinned per architecture"
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    a machine installed with X25519 keys refuses a hybrid recovery key (morzer moves a set only by secret recipients migrate, which asks for an answer the recovery identity decrypts), so a join that adds the kit's hybrid recipient fails on every machine installed before
+  evidence: images/manager/src/dotdash_manager/core/join.py:113-117
+  action: decided
+  proposal: |-
+    ASSUMED: where the recovery recipient is hybrid, a fresh machine inits with --suite hybrid, and on one installed with X25519 keys, which refuses it, the script prints the secret recipients migrate command and joins all the same, keeping the recovery key it had
+  options:
+  - |-
+    fail the join: no machine installed before can be taken over once the kit is hybrid
+  - |-
+    say so with the migrate command and go on: that machine's backups open to its earlier recovery key until migrated
+  lean: |-
+    say so with the migrate command and go on: that machine's backups open to its earlier recovery key until migrated
+- n: 17
+  decision: 5
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T20:32:11Z"
+  attempt: 2
+  claim: |-
+    the manager takes age1pq1 recipients (adapters/age.py, settings.recovery, the kit's request and the web form) and makes hybrid identities with age-keygen -pq from age 1.4.0, which the image and CI install from its release by sha256; a fresh machine inits --suite hybrid under a hybrid kit, and one on X25519 keys keeps its recovery key and is told the migrate command. A morzer before 0.24, which refuses a hybrid sync.recipient, stops the join with its own refusal: no dotdash release installs on it anyway. The rig's e2e makes its authority and kit hybrid and takes over two machines on X25519 keys, so facts read through a hybrid identity there, in CI
+  evidence: pages/docs/reference/cryptography.md:103-111
+  action: decided
+- n: 18
+  decision: 6
+  grade: OPEN
+  class: discovery
+  at: "2026-12-13T20:32:26Z"
+  attempt: 2
+  claim: |-
+    the VLESS Encryption inside every REALITY leg authenticates the server by its ML-KEM-768 key, so a forged REALITY handshake still can't complete the inner exchange; REALITY's X25519 authenticates the outer layer alone
+  evidence: bundles/server/templates/xray.json.tmpl
+  action: decided
+  options:
+  - |-
+    A: post-quantum REALITY authentication (ML-DSA-65 on the REALITY certificate): every device's link grows by an ML-DSA public key
+  - |-
+    B: leave REALITY's authentication classical, as the inner layer is hybrid
+  lean: |-
+    B: leave REALITY's authentication classical, as the inner layer is hybrid
+- n: 19
+  decision: 6
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T20:32:26Z"
+  attempt: 2
+  claim: |-
+    REALITY's authentication stays classical; the cryptography page says so in one sentence and why
+  evidence: pages/docs/reference/cryptography.md:28-33
+  action: decided
+- n: 20
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    GitHub refuses to load a call that passes a reusable workflow a secret or input it doesn't declare, and bundle-ci v0.16.1, which every release workflow here pins, declares neither mldsa-key nor the ML-DSA public-key inputs
+  evidence: ".github/workflows/release.yml:53-55"
+  action: decided
+  proposal: |-
+    ASSUMED: the release workflows' ML-DSA wiring lands with the bundle-ci pin bump, as an xray pin's change does; the PR body carries the exact edit, and until then every build signs with minisign alone
+  options:
+  - "wire it now: every workflow fails to load until the pin moves"
+  - wire it with the pin bump, written out in the PR body
+  lean: wire it with the pin bump, written out in the PR body
+- n: 21
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    join needs dotdash's ML-DSA release public key in the manager's code, and CI needs it as a repository variable bundle-ci verifies the build with; the spec names neither place
+  evidence: images/manager/src/dotdash_manager/core/join.py:43-49
+  action: decided
+  proposal: |-
+    ASSUMED: the public key lives twice, as core.join.RELEASE_MLDSA (empty: join trusts nothing) and as the MLDSA_RELEASE_PUBKEY variable; join trusts it on machines of dotdash's own bundles alone (server, relay, canary, client), not cover apps or acme-dns, which dotdash-utils signs
+  options:
+  - a constant in the manager and a repository variable, kept equal by hand
+  - |-
+    read the key from the bundle (shipped like minisign.pub): morzer has no ML-DSA trust on first use
+  lean: a constant in the manager and a repository variable, kept equal by hand
+- n: 22
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:38:55Z"
+  attempt: 2
+  claim: |-
+    morzer release sign and release key generate exist from morzer 0.25.0 (0.24 verifies ML-DSA but can't sign), and morzer checks that PQSUMS and SHA256SUMS agree before it checks the signature, so smoke.sh's tamper, which rewrote SHA256SUMS alone, got 'PQSUMS and SHA256SUMS disagree' on a dual-signed build, not 'signature does not verify'
+  evidence: "../bundle-ci@59fe677:scripts/smoke.sh:194-212"
+  action: decided
+  proposal: |-
+    ASSUMED: bundle-ci makes a throwaway ML-DSA key under ephemeral on morzer 0.25.0 and later (not 0.24 as planned), and its tamper check alters a payload file and rewrites PQSUMS too (bundle-ci#56)
+- n: 23
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:39:03Z"
+  attempt: 2
+  claim: |-
+    bundle-ci#56 (open, not merged) signs with morzer release sign and both keys where a caller passes an ML-DSA key and public key, verifies with both, makes a throwaway ML-DSA key on ephemeral builds, and requires both signatures at smoke-install; its step scripts ran here on a scratch bundle under morzer 0.25.0 (dev and ephemeral: minisign and mldsa65 verified; one half alone and a wrong public key refused). dotdash's side: join trusts RELEASE_MLDSA with release trust add on dotdash's own bundles, empty and skipped until the owner makes the key; the release workflows' wiring waits for the pin bump, written out in #633's body
+  evidence: images/manager/src/dotdash_manager/core/join.py:243-256
+  action: decided
+- n: 24
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  kind: departed
+  at: "2026-12-13T20:48:12Z"
+  attempt: 2
+  claim: |-
+    morzer 0.25 requires an ML-DSA signature only where a check sets Authoring (release verify, sign, push): on init and update a trusted mldsa65 key refuses a signature that doesn't verify, but a bundle with PQSUMS.sigs removed installs on minisign alone. So once dotdash signs and join trusts the key, a forged ML-DSA signature is refused and a stripped one is not: the ML-DSA signature isn't enforced on machines yet. Ask for morzer: an installation that trusts an ML-DSA release key (release trust add, or --signing-key at init) requires a verifying signature of that suite on init and update, or a flag that makes it so (release trust add --require)
+  evidence: "../morzer@8160c55551:internal/lifecycle/ops/update.go:1089-1093"
+  action: departed
+  proposal: |-
+    ASSUMED: build row 4 as far as morzer checks today (sign both, trust the key, refuse a bad signature), and carry the stripping gap to morzer as an ask; bundle-ci#56's docs say smoke-install trusts the key, not that it requires the signature
+  options:
+  - |-
+    wait for morzer to require the suite before dotdash signs: no ML-DSA signature on releases meanwhile
+  - |-
+    sign and trust now: forged signatures refused, stripped ones not, until morzer requires the suite
+  lean: |-
+    sign and trust now: forged signatures refused, stripped ones not, until morzer requires the suite
+- n: 25
+  decision: 11
+  grade: ASSUMED
+  class: drift
+  kind: departed
+  at: "2026-12-13T20:48:22Z"
+  attempt: 2
+  claim: |-
+    row 11 says the harvest section keeps vless_seed in desired state, a machine's secrets and backups, and the kit under age X25519; with row 5 built, those copies are hybrid where the kit and the machine's keys are, so the section now says hybrid there and X25519 elsewhere, and the row's wording is behind the page
+  evidence: pages/docs/reference/cryptography.md:139-145
+  action: departed
+  proposal: |-
+    ASSUMED: amend row 11 to say the copies are under age to the machine's and the kit's keys, X25519 unless hybrid
+- n: 26
+  decision: 6
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T20:48:22Z"
+  attempt: 2
+  claim: |-
+    row 10 gives the VLESS Encryption section the inner layer; row 6's sentence, that REALITY's authentication outside stays classical because the inner layer authenticates the server, sits in that section's Authentication bullet, since the legs table it would otherwise go under belongs to P2
+  evidence: pages/docs/reference/cryptography.md:28-33
+  action: decided
+  proposal: |-
+    ASSUMED: row 6's decision is said where the inner layer's authentication is, beside the reason it holds
+- n: 27
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:48:23Z"
+  attempt: 2
+  claim: |-
+    §5.3 and §10 make rows 3 to 6 separate changes; the main session's brief for this attempt asked for one commit per row on one pull request, #633, so the four land together
+  evidence: ".telltale/specs/0002-cryptographic-inventory/design.md"
+  action: decided
+  proposal: |-
+    ASSUMED: one pull request with one commit per row, as the brief asked; each commit reverts alone
+- n: 28
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T20:48:23Z"
+  attempt: 2
+  claim: |-
+    the manager shows only the minisign key (AuthorityView.public_key); the ML-DSA public key a machine joined earlier must pin is in every join script and in sync.authority on a machine joined since, so the page's pin command copies it from there, and Take over again is the way where there is none
+  evidence: pages/docs/reference/cryptography.md:84-101
+  action: departed
+  proposal: |-
+    ASSUMED: no new UI for the ML-DSA key; Take over again, or the value copied from a machine joined since
+- n: 29
+  at: "2026-12-13T20:49:10Z"
+  review: |-
+    15 findings: 3 fixed (the pin fallback keeps morzer's refusal visible and names it; the recovery fallback says a machine with none keeps none; the secrets row is graded again; bundle-ci#56 no longer says smoke-install requires the ML-DSA signature), 6 logged (p3#24 morzer installs a bundle without its ML-DSA signature, with the ask; p3#25 row 11 behind the page; p3#26 row 6's sentence in the VLESS section; p3#27 one PR for four rows; p3#28 no UI for the ML-DSA key; the row 3 fallback's degrade to minisign on 0.24 is p3#13), 6 already logged (row 4 wiring p3#20/p3#21, row 5 lean p3#14/p3#17, --suite hybrid p3#16, bundle-ci inputs p3#10/p3#23, ephemeral and tamper p3#22, age from its release p3#15)

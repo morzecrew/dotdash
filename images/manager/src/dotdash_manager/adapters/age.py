@@ -10,9 +10,10 @@ stdin and the kit comes back on its stdout.
 import re
 import subprocess
 
-# An X25519 recipient: age1 and 58 bech32 characters. A plugin's (a hardware
-# key's) needs its plugin beside age, which the image doesn't carry.
-RECIPIENT = r"^age1[02-9ac-hj-np-z]{58}$"
+# A hybrid ML-KEM-768 + X25519 recipient, age1pq1 and 1952 bech32
+# characters (age 1.3 and later), or an X25519 one, age1 and 58. A plugin's
+# (a hardware key's) needs its plugin beside age, which the image doesn't carry.
+RECIPIENT = r"^age1(pq1[02-9ac-hj-np-z]{1952}|[02-9ac-hj-np-z]{58})$"
 TIMEOUT = 60
 
 
@@ -33,8 +34,8 @@ def _run(argv: list[str], data: bytes | None = None) -> str:
 
 
 def keygen() -> tuple[str, str]:
-    """A new identity and its recipient."""
-    out = _run(["age-keygen"])
+    """A new hybrid identity and its recipient."""
+    out = _run(["age-keygen", "-pq"])
     identity = next(line for line in out.splitlines() if line.startswith("AGE-SECRET-KEY-"))
     return identity, re.search(r"^# public key: (age1\S+)$", out, re.M).group(1)
 
@@ -43,12 +44,12 @@ def recipient(identity: str) -> str:
     """An identity's recipient, from age-keygen -y on stdin."""
     out = _run(["age-keygen", "-y"], identity.encode()).strip()
     if not re.fullmatch(RECIPIENT, out):
-        raise Failed("not an age identity (AGE-SECRET-KEY-1…)")
+        raise Failed("not an age identity (AGE-SECRET-KEY-PQ-1… or AGE-SECRET-KEY-1…)")
     return out
 
 
 def encrypt(recipient: str, data: bytes) -> str:
     """data encrypted to recipient, ASCII-armoured, as `age -d -i <identity>` reads it."""
     if not re.fullmatch(RECIPIENT, recipient):
-        raise Failed("not an age recipient (age1…)")
+        raise Failed("not an age recipient (age1pq1… or age1…)")
     return _run(["age", "--armor", f"--recipient={recipient}"], data)

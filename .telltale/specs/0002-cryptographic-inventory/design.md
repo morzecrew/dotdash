@@ -1,6 +1,6 @@
 # Spec 0002 — Cryptographic inventory
 
-- **Status:** 🚧 In progress. P1 (the reference page) shipped 2026-12-13 in #617; P2 (the rig check) and P3 (follow-ups) remain.
+- **Status:** 🚧 In progress. P1 (the reference page) shipped 2026-12-13 in #617 and P3 (follow-ups) in #633 with bundle-ci #56; P2 (the rig check) remains, and row 4's release key waits for the owner's keys.
 - **Scope:** A reference page stating, for every leg dotdash carries traffic
   or control data over and every store it keeps, the protection in use and
   whether it is post-quantum, hybrid or classical; a rig test that turns the

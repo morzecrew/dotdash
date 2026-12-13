@@ -63,7 +63,9 @@ The recovery kit is the network encrypted to an age identity you keep
 offline. Publish waits for one. Have an identity made, or give your own
 recipient, such as the machines' recovery key.
 
-Every snapshot carries a kit to the same recipient. Open or check one:
+Every snapshot carries a kit to the same recipient. An identity the manager
+makes is [hybrid](../reference/cryptography.md#hybrid-age-keys) and needs age
+1.3 or later. Open or check one:
 
 ```sh
 jq -r .kit <snapshot> | age -d -i <identity>

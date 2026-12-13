@@ -128,8 +128,11 @@ take_over() { # <name> <kind>
 }
 take_over r1 relay
 take_over a server
+# Both its keys, minisign's and the ML-DSA-65 one: each document applying
+# below is checked against both, by a morzer that refuses one without it.
 for m in server relay; do
-	[ "$(on "${m}" config get sync.authority)" = "${authority}" ] || die "the ${m} does not follow the authority"
+	[[ "$(on "${m}" config get sync.authority)" == "${authority},mldsa65:"* ]] ||
+		die "the ${m} does not follow the authority by both its keys: $(on "${m}" config get sync.authority)"
 done
 # The mirror, each machine's second backup target under its own prefix.
 for m in server:a relay:r1; do

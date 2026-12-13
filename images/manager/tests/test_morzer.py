@@ -7,12 +7,14 @@ import pytest
 from forze.base.exceptions import CoreException
 from dotdash_manager import Refused
 from dotdash_manager.adapters.morzer import Authority, Morzer, check, roster, to_yaml
+from dotdash_manager.core import keys
 from dotdash_manager.core.roster import loads
 from dotdash_manager.core.status import OLDER
 
 HEAD = '[[group]]\nname = "g"\n'
-AUTH = Authority(target="t", key="untrusted comment: minisign secret key\nRWRT...\n",
-                 identity="AGE-SECRET-KEY-1TEST\n", credentials="kind: s3\nsecret: hush\n")
+KEY, PUBLIC = keys.signing_key()
+AUTH = Authority(target="t", key=KEY, public=PUBLIC, identity="AGE-SECRET-KEY-1TEST\n",
+                 credentials="kind: s3\nsecret: hush\n")
 
 
 def adapter(text: str, binary: str = "morzer") -> Morzer:
@@ -310,7 +312,8 @@ def test_gather_reads_facts_side_by_side_and_keeps_who_answered():
 
 
 # A morzer that reads each file it is given by path, as morzer does (--key
-# twice, as a publish reads it), and prints what it read with the path.
+# twice, as a publish reads it, and its ML-DSA key beside it), and prints
+# what it read with the path.
 FAKE = """#!/usr/bin/env python3
 import json, os, sys
 args, read = sys.argv[1:], {}
@@ -319,6 +322,8 @@ for flag in ("--key", "--identity", "--credentials-file", "--expect"):
         path = args[args.index(flag) + 1]
         times = 2 if flag == "--key" else 1
         read[flag] = [path] + [open(path).read() for _ in range(times)]
+if "--key" in args and os.path.exists(path := args[args.index("--key") + 1] + ".mldsa65"):
+    read["mldsa65"] = [path, open(path).read()]
 print(json.dumps({"data": {"serial": 7, "read": read, "stdin": sys.stdin.read(), "args": args,
                            "fds": sorted(os.listdir("/proc/self/fd"))}}))
 """
@@ -340,12 +345,16 @@ def test_secrets_reach_morzer_as_in_memory_files_and_never_a_disk(tmp_path, monk
                stdin="doc")
     out = json.loads(r.stdout)["data"]
     assert out["read"]["--key"][1:] == [AUTH.key, AUTH.key], "read twice, from its start each time"
+    assert out["read"]["mldsa65"][1] == keys.authority_pq(AUTH.key)[0], "the ML-DSA key beside it"
     assert out["read"]["--identity"][1:] == [AUTH.identity]
     assert out["read"]["--credentials-file"][1:] == [AUTH.credentials]
     assert out["read"]["--expect"][1] == roster(mz.machines)
-    assert all(v[0].startswith("/dev/fd/") for v in out["read"].values())
+    # The keys through symlinks in a private directory, to their in-memory files; the rest at /dev/fd/<n>.
+    links = os.path.dirname(out["read"]["--key"][0])
+    assert out["read"]["mldsa65"][0] == out["read"]["--key"][0] + ".mldsa65" and not os.path.exists(links)
+    assert all(v[0].startswith("/dev/fd/") for k, v in out["read"].items() if k not in ("--key", "mldsa65"))
     assert out["stdin"] == "doc", "the document goes on stdin"
-    for secret in (AUTH.key, AUTH.identity, AUTH.credentials):
+    for secret in (AUTH.key, keys.authority_pq(AUTH.key)[0], AUTH.identity, AUTH.credentials):
         assert secret not in " ".join(out["args"]) and secret not in repr(mz.common(mz.machines[0]) + [mz.key])
     assert set(os.listdir("/proc/self/fd")) == before, "each fd closes after the call"
     assert [p.name for p in tmp_path.rglob("*")] == ["bin", "morzer"], "nothing written beside the binary"

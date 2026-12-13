@@ -112,7 +112,7 @@ def test_taken_over_on_its_host_it_joins_with_the_hosts_folder_and_credential(tm
         script = bare.get(script_url).text
         assert script.startswith("#!/bin/sh\n# dotdash-manager takeover a1-vaultwarden")
         assert "morzer --product vaultwarden" in script and "secret: own-a1" in script
-        assert "/backups/a1 sync.authority=" in script and "dotdash-utils/vaultwarden:stable" in script and "06:30:00 UTC" in script
+        assert "/backups/a1 sync.recipient=" in script and "sync.authority=RW" in script and "dotdash-utils/vaultwarden:stable" in script and "06:30:00 UTC" in script
         assert takeover.command("vaultwarden") in script
         out = "dotdash-read vaultwarden\ndotdash-read-end\ndotdash-joined a1-vaultwarden inst_7 RW7=\n"
         r = bare.post(result_url, content=out)
@@ -167,7 +167,7 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
         script = bare.get(script_url).text
         assert "--release oci://ghcr.io/morzecrew/dotdash-utils/vaultwarden:stable" in script
         assert "--set network=dotdash_edge" in script and "--set domain=a1.example.net" in script
-        assert "/backups/a1 sync.authority=" in script
+        assert "/backups/a1 sync.recipient=" in script and "sync.authority=RW" in script
         assert script.index("dotdash-joined") < script.index(
             "morzer --product dotdash config set cover=http://vaultwarden:8080"), "its host serves it once it runs"
         out = "dotdash-joined a1-vaultwarden inst_9 RW9=\ndotdash-serves a1-vaultwarden\n"
