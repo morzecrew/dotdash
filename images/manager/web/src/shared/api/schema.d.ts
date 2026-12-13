@@ -1795,7 +1795,7 @@ export interface components {
              * Product
              * @enum {string}
              */
-            product: "vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify" | "cyberchef" | "dufs";
+            product: "vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify" | "cyberchef" | "memos" | "dufs";
             /** Host */
             host: string;
             /** Release */
@@ -4156,7 +4156,7 @@ export interface components {
              */
             action: "takeover" | "install" | "release" | "update" | "uninstall";
             /** Product */
-            product?: ("vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify" | "cyberchef" | "dufs") | null;
+            product?: ("vaultwarden" | "uptime-kuma" | "beszel" | "registry" | "gotify" | "cyberchef" | "memos" | "dufs") | null;
             /** Kind */
             kind?: ("server" | "relay" | "canary" | "utility") | null;
             /** Group */

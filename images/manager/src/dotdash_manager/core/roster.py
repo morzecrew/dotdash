@@ -18,7 +18,7 @@ from .. import Refused
 KINDS = ("server", "relay", "canary", "client", "utility", "app")
 # The cover apps dotdash-utils publishes, each a bundle and a product of its
 # own, which a server's or relay's site serves past its own files (App).
-COVER_APPS = ("vaultwarden", "uptime-kuma", "beszel", "registry", "gotify", "cyberchef", "dufs")
+COVER_APPS = ("vaultwarden", "uptime-kuma", "beszel", "registry", "gotify", "cyberchef", "memos", "dufs")
 # Each machine's bundle and its image, by its line (line()): its kind, or a
 # cover app's product.
 # ponytail: a utility is dotdash-utils' acme-dns, the one it has; a second (sync-proxy) makes these by app.

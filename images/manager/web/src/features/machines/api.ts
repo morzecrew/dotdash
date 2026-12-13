@@ -25,6 +25,7 @@ export const COVER_APPS: NonNullable<Schemas['TicketRequest']['product']>[] = [
     'gotify',
     'registry',
     'cyberchef',
+    'memos',
     'dufs',
 ]
 

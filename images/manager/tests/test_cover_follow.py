@@ -184,7 +184,7 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
 
 # The apps dotdash-utils added after the first five: each installs, swaps in
 # and uninstalls as they do.
-LATER = ("cyberchef", "dufs")
+LATER = ("cyberchef", "memos", "dufs")
 
 
 @pytest.mark.parametrize("app", LATER)

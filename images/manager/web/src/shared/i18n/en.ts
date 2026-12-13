@@ -1909,6 +1909,7 @@ export const en = {
                     gotify: 'a notification server’s login page',
                     registry: 'a container registry behind a password',
                     cyberchef: 'a data toolkit anyone can use',
+                    memos: 'a note-taking app’s sign-in page',
                     dufs: 'a file server behind a password',
                 } as Record<string, string>,
                 served: (n: number) =>

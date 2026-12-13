@@ -39,7 +39,7 @@ test('each site shows what it serves: its apps under it on Machines, its card, o
         await expect(cover.getByRole('button')).toHaveText(['Change…'])
         await cover.getByRole('button', {name: 'Change…'}).click()
         const change = page.getByRole('dialog', {name: 'Cover of r1'})
-        await expect(change.getByRole('radio')).toHaveCount(8)
+        await expect(change.getByRole('radio')).toHaveCount(9)
         await expect(change.getByRole('radio', {name: /^beszel/})).toBeChecked()
         await expect(change.getByRole('button', {name: 'Swap to beszel…'})).toBeVisible()
         await change.getByRole('radio', {name: /^vaultwarden/}).check()
@@ -72,7 +72,7 @@ test('each site shows what it serves: its apps under it on Machines, its card, o
         await r2.getByRole('button', {name: 'Add a cover app…'}).click()
         const add = page.getByRole('dialog', {name: 'Cover of r2'})
         // The one fewest sites serve, picked first: a1 serves uptime-kuma, r1 vaultwarden.
-        await expect(add.getByRole('radio')).toHaveCount(7)
+        await expect(add.getByRole('radio')).toHaveCount(8)
         await expect(add.getByRole('radio', {name: /^beszel/})).toBeChecked()
         await expect(add.getByText('a public status page · 1 site serves it')).toBeVisible()
         await add.getByRole('radio', {name: /^gotify/}).check()

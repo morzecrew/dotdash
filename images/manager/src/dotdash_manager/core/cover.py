@@ -16,7 +16,8 @@ import bcrypt
 # parameter says: what the host's cover names.
 URLS = {"vaultwarden": "http://vaultwarden:8080", "uptime-kuma": "http://uptime-kuma:3001",
         "beszel": "http://beszel:8090", "registry": "http://registry:5000", "gotify": "http://gotify:8080",
-        "cyberchef": "http://cyberchef:8080", "dufs": "http://dufs:5000"}
+        "cyberchef": "http://cyberchef:8080", "memos": "http://memos:5230",
+        "dufs": "http://dufs:5000"}
 # The Docker network of the site in front, by its host's kind.
 NETWORKS = {"server": "dotdash_edge", "relay": "dotdash-relay_edge"}
 # Those that name the site's domain: the host's, never typed.
@@ -46,7 +47,7 @@ def install(product: str, host_kind: str, domain: str | None) -> dict:
         user = f"{pick(_TEAMS)}-{pick(_SERVICES)}"
         return {"parameters": params | {"image": f"{pick(_TEAMS)}/{pick(_SERVICES)}:{version}"},
                 "secrets": {"htpasswd": f"{user}:{bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()}"}}
-    if product == "gotify":
+    if product in ("gotify", "memos"):
         return {"parameters": params, "secrets": {"admin_password": password}}
     if product == "dufs":
         # Its whole configuration file, which holds its one login, read-only.
