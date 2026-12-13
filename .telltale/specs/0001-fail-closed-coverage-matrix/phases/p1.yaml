@@ -104,3 +104,56 @@ entries:
   at: "2026-12-13T13:46:42Z"
   note: |-
     Found by the second break run: the TEE matched the server's packets but the sink logged none, as a new network namespace takes the runner's IPv4 all.rp_filter (2 on its Ubuntu, 0 on a workstation), under which the sink refuses ARP for a source it has no way back to. The rig now fixes the sink's neighbour entry, so no ARP is asked; checked against rp_filter 2 in a throwaway container.
+- n: 11
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T14:20:33Z"
+  attempt: 1
+  claim: |-
+    Each new scenario passes or fails on the sources the sink logged since it began, never on a request's result; against a build with table 9002 broken, each failed on the sink's log while the by-name checks beside it passed.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151093930434/logs --allow-escape-sequences | grep "with Xray stopped"` BREAK-RUN DIE: with Xray stopped: the sink got packets from this machine's side: 172.17.0.2 tcp 80;172.17.0.2 tcp 80;172.17.0.2 tcp 80;172.17.0.2 tcp 443;172.17.0.2 tcp 443;172.17.0.2 tcp 443;172.17.0.2 udp 443;
+  action: decided
+- n: 12
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T14:20:33Z"
+  attempt: 1
+  claim: |-
+    With Xray up, the stage first requires a packet from the server's address 198.51.100.20 at the sink and none from this machine's side; it passed on the PR's run and failed in a break run when the sink could not hear, so it does tell the two apart.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151084619565/logs --allow-escape-sequences | grep "through dotdash, the probes"` BREAK-RUN DIE: through dotdash, the probes did not reach the sink from the server's address 198.51.100.20:
+  action: decided
+- n: 13
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T14:20:33Z"
+  attempt: 1
+  claim: |-
+    Linux tun runs every scenario row 4 names under the sink, and each failed once against a broken build: no links, a LAN device under gateway with Xray stopped, Xray stopped, Xray killed, kill switch and Xray stopped, and bypass net: letting port 443 alone through.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151093930434/logs --allow-escape-sequences | grep -c "the sink got packets\|more reached the sink"` 6
+  action: decided
+- n: 14
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T14:20:33Z"
+  attempt: 1
+  claim: |-
+    Every new assertion failed once against a broken build on throwaway PR #615, closed unmerged: table 9002's unreachable route removed, its rule kept, and Xray's fallback direct for the no-links one; none of it is committed.
+  evidence: "`gh pr view 615 --json state -q .state` CLOSED"
+  action: decided
+- n: 15
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T14:20:33Z"
+  attempt: 1
+  claim: |-
+    Each scenario sends its probes by address to 198.51.100.10, from the rig or the LAN device's namespace: TCP to 80 and 443, UDP to 53 and 443, and a DNS query to 53, as p1#9 proposes.
+  evidence: ".github/client-smoke.d/40-tun.sh:100-112"
+  action: decided
