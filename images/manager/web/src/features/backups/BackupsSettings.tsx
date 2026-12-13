@@ -45,7 +45,8 @@ import {
 } from './api'
 
 const t = en.backups
-const RECIPIENT = '^age1[02-9ac-hj-np-z]{58}$'
+// A hybrid (age1pq1…) or X25519 recipient, as the service takes (adapters/age.py).
+const RECIPIENT = '^age1(pq1[02-9ac-hj-np-z]{1952}|[02-9ac-hj-np-z]{58})$'
 
 type Outcome = Schemas['Outcome']
 

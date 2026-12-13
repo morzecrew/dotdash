@@ -17,7 +17,7 @@ DOC = {"parameters": {"dotdash_server": "a.example", "dotdash_port": "443"},
 def make(kind="relay", doc=None, **kw):
     net = loads(ROSTER)
     m = net.find({"server": "a", "relay": "r1"}[kind])
-    return join.script(m, "s3://b/net", "RWauth", "age1me", kw.pop("recovery", "age1me"), doc, **kw)
+    return join.script(m, "s3://b/net", "RWauth,mldsa65:pq", "age1me", kw.pop("recovery", "age1me"), doc, **kw)
 
 
 def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
@@ -34,7 +34,8 @@ def test_a_relay_script_is_sh_and_ends_in_its_id_and_key():
     assert ("recipients list --json | grep -qF age1me || morzer --product dotdash-relay secret recipients add age1me "
             "--kind recovery") in s
     # Its objects under its own prefix, documents, row and facts as its backups.
-    assert "sync.target=s3://b/net/backups/r1 sync.authority=RWauth sync.recipient=age1me sync.enabled=true" in s
+    assert ("config set sync.target=s3://b/net/backups/r1 sync.recipient=age1me sync.enabled=true "
+            "sync.authority=RWauth,mldsa65:pq || ") in s
     assert s.index("sync.enabled=true") < s.index("dotdash-relay apply") < s.index("printf 'dotdash-joined")
     # Its last line alone goes to stdout, to the manager; the rest to the terminal.
     assert "exec 3>&1 >&2\n" in s and s.rstrip().endswith(">&3")
@@ -95,6 +96,47 @@ def test_an_installed_machine_only_starts_following(tmp_path):
            "update.schedule=*-*-* 04:00:00 UTC" in calls and "config set update.auto_apply=true" in calls
     assert "config set fleet.schedule=*-*-* *:0/3:00 sync.interval=2m" in calls, "a relay reports every 3 minutes"
     assert {"config set retention.attestations=500", "config set retention.attestations_remote=500"} <= set(calls)
+
+
+def test_a_machine_pins_both_authority_keys_and_a_morzer_before_025_the_minisign_one(tmp_path):
+    pin = "config set sync.target=s3://b/net/backups/r1 sync.recipient=age1me sync.enabled=true sync.authority="
+    stand_in(tmp_path)
+    r = subprocess.run(["sh"], input=make(domain="relay.example.net"), capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[0] == pin + "RWauth,mldsa65:pq" and pin + "RWauth" not in calls and "minisign key alone" not in r.stderr
+    (tmp_path / "calls").unlink()
+    stand_in(tmp_path, refuse=pin + "RWauth,")
+    r = subprocess.run(["sh"], input=make(domain="relay.example.net"), capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[:2] == [pin + "RWauth,mldsa65:pq", pin + "RWauth"] and "minisign key alone" in r.stderr
+    assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
+
+
+def test_a_hybrid_recovery_key_inits_hybrid_and_a_machine_on_x25519_keys_keeps_its_own(tmp_path):
+    hybrid = "age1pq1" + "q" * 1952
+    s = make(domain="relay.example.net", recovery=hybrid)
+    assert f"--recovery-recipient {hybrid} \\\n  --suite hybrid \\\n" in s
+    assert "--suite" not in make(domain="relay.example.net"), "an X25519 one, X25519 keys"
+    stand_in(tmp_path, refuse="secret recipients add")
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+                       check=True)
+    assert f"secret recipients add {hybrid} --kind recovery" in (tmp_path / "calls").read_text().splitlines()
+    assert "r1's secrets don't take this recovery key" in r.stderr and "with none they die with it" in r.stderr
+    assert f"migrate --to hybrid --recovery {hybrid}" in r.stderr
+    assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n", "and joins all the same"
+
+
+def test_a_machine_of_dotdashs_bundles_trusts_its_ml_dsa_release_key_once_there_is_one(tmp_path, monkeypatch):
+    assert "release trust add" not in make(domain="relay.example.net"), "none yet: nothing to trust"
+    monkeypatch.setattr(join, "RELEASE_MLDSA", "mldsa65:rel")
+    assert not any("release trust" in line for line in join._updates("vaultwarden", "mz")), "dotdash-utils signs its own"
+    stand_in(tmp_path, refuse="release trust add")
+    r = subprocess.run(["sh"], input=make(domain="relay.example.net"), capture_output=True, text=True,
+                       env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)
+    assert "release trust add mldsa65:rel" in (tmp_path / "calls").read_text().splitlines()
+    assert "trusts dotdash's minisign release key alone" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
 
 def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(tmp_path):

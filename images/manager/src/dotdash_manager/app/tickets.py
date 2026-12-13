@@ -211,7 +211,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
     if action == "takeover":
         # Taken over again, it stays in the folder it joined under (roster.Machine.folder).
         folder = (host.folder or host.name) if host else m and m.folder
-        return join.takeover(name, bundle, takeover.command(bundle), a.target, a.public, a.recipient, recovery, creds,
+        return join.takeover(name, bundle, takeover.command(bundle), a.target, a.pinned, a.recipient, recovery, creds,
                              *mirror, hint=hint, tunnel=tunnel, resolver=resolver, folder=folder)
     if action == "release":
         apps = [(x.name, x.product) for x in net.draft.roster.app if x.host == name and x.joined]
@@ -232,7 +232,7 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
             raise Refused(f"{name} can't come up yet: " + "; ".join(w for w in waiting if w.startswith(f"{name}:")))
         if said := unready(net.observed, net.draft.roster, docs, doc):
             raise Refused(f"{name} can't come up yet: {said}")
-    return join.script(net.draft.roster.find(name), a.target, a.public, a.recipient, recovery, doc,
+    return join.script(net.draft.roster.find(name), a.target, a.pinned, a.recipient, recovery, doc,
                        fields.get("domain"), fields.get("upstreams"), creds,
                        *mirror, hint=hint, tunnel=tunnel, resolver=resolver, address=fields.get("address"),
                        nameserver=fields.get("nameserver"))
@@ -248,7 +248,7 @@ def _app_install(net: Aggregate, name: str, host, product: str, a, recovery: str
         raise Refused(f"{product} names the domain {host.name}'s site serves, which its facts don't say yet: wait for "
                       "them, at the manager's next round once it publishes")
     app = App(name=name, product=product, host=host.name, folder=host.folder or host.name)
-    return join.script(app, a.target, a.public, a.recipient, recovery, cover.install(product, host.kind, domain),
+    return join.script(app, a.target, a.pinned, a.recipient, recovery, cover.install(product, host.kind, domain),
                        credentials=creds, mirror=mirror[0], mirror_credentials=mirror[1], hint=hint, tunnel=tunnel,
                        resolver=resolver, cover=(PRODUCTS[host.kind], cover.URLS[product]))
 

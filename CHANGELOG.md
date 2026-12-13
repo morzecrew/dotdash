@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Recovery kits and authorities the manager makes use hybrid age keys** (`age1pq1…`, ML-KEM-768 and X25519), and machines it installs with such a kit keep their secrets on hybrid keys. Open a kit with age 1.3 or later ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#hybrid-age-keys)).
+
+- **The manager signs every document with ML-DSA-65 too**, which machines it joins on morzer 0.25 or later check. Take over again a machine joined before to pin it ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#the-authoritys-ml-dsa-65-key)). Then an earlier manager can't send it documents.
+
 - **The client refuses a subscription with an outbound dotdash never serves**: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.
 
 - **`subscription_url` takes `http` only to a loopback or private IP address**; use `https` anywhere else. A client with another `http` URL doesn't start until it's changed.

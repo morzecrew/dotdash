@@ -50,8 +50,8 @@ jobs:
         with:
           enable-cache: false
 
-      - name: age, which the recovery kit's tests run
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age
+      - name: age, as the image carries it, which the recovery kit's tests run
+        run: .github/manager/age.sh
 
       - name: Tests
         working-directory: images/manager
@@ -201,8 +201,9 @@ jobs:
         with:
           node-version: 26
 
-      - name: age, which the smoke's recovery kit runs
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age
+      - name: age, as the image carries it, which the smoke's recovery kit runs
+        working-directory: .
+        run: .github/manager/age.sh
 
       - name: Install
         run: npm ci
