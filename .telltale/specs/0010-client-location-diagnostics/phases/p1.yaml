@@ -153,3 +153,79 @@ entries:
   at: "2026-12-13T13:08:14Z"
   note: |-
     Correction to p1#11's evidence: the location task's args: true is bundles/client/manifest.yaml:258-263, not 291-296, which are the health checks.
+- n: 13
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T13:14:30Z"
+  attempt: 1
+  claim: |-
+    with the host's /etc and /usr/share mounted under /host, a /etc/localtime link that leads elsewhere (NixOS: /etc/zoneinfo/<zone> into /nix/store) cannot be read, and the host's timezone came out unknown although its link names the zone
+  evidence: "../pi-0010-p1@72e9fe9:images/xray/entrypoint/location.go:311-317"
+  action: departed
+  proposal: |-
+    ASSUMED: when /etc/localtime's rules cannot be read but its link names a zone under zoneinfo/, the zone's rules come from the image's own tzdata by that name; unknown only when neither is there
+  options:
+  - "unknown, as built: no rules where the host has a zone set"
+  - "mount /nix as well: one more host path, for one distribution"
+  - |-
+    the image's tzdata by the link's name: the image's version of the same zone's rules
+  lean: "the image's tzdata by the link's name"
+- n: 14
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:15:24Z"
+  attempt: 1
+  claim: |-
+    the spec says what a lookup asks and that a failure is unknown with its reason, but not what counts as an answer: a redirect, or an address of the other family
+  evidence: "../pi-0010-p1@9e6100a:images/xray/entrypoint/location.go:120-126"
+  action: decided
+  proposal: |-
+    ASSUMED: a lookup's answer is a 2xx; a redirect is not followed and counts as a failure, as the healthcheck's does; an address answer must parse as an address of the family asked for, or that exit is not observed, the answer quoted
+  options:
+  - "follow redirects: a lookup could be sent anywhere, by plain http too"
+  - "take any address: an IPv4 answer would be reported as the IPv6 exit"
+  - "2xx only, the family checked"
+  lean: "2xx only, the family checked"
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:15:24Z"
+  attempt: 1
+  claim: |-
+    the lookup's answers reach the operator's terminal and a suggested command, and the spec says nothing of what they may hold
+  evidence: "../pi-0010-p1@9e6100a:images/xray/entrypoint/location.go:255-266"
+  action: decided
+  proposal: |-
+    ASSUMED: every text from a lookup (country, region, city, timezone, a quoted answer) and the Linux locale is kept to printable characters and cut at 64 runes; a timezone is suggested only when it is Area/City characters, not Local, and loads
+  options:
+  - |-
+    print as answered: a lookup service could write terminal escapes or a shell command into To match
+  - printable, 64 runes, the zone checked
+  lean: printable, 64 runes, the zone checked
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:15:24Z"
+  attempt: 1
+  claim: |-
+    section 5.4 shows one output, with both exits known or one not observed; the build needs lines for the other cases
+  evidence: "../pi-0010-p1@9e6100a:images/xray/entrypoint/location.go:484-560"
+  action: decided
+  proposal: |-
+    ASSUMED: the text adds 'not looked up' for a none URL, an 'Exits  mixed: ...' line when the two exits' zones keep different clocks, 'unnamed, +hh:mm now' for a host zone with no name, '; details unknown: <reason>' after an address whose details failed, and per family 'same clock as', 'same as ... now, but not all year' or 'unknown against ... : its timezone is not known'
+  options:
+  - "only the lines 5.4 shows: those cases would print nothing or mislead"
+  - "a line for each case, in 5.4's form"
+  lean: "a line for each case, in 5.4's form"
+- n: 17
+  at: "2026-12-13T13:15:24Z"
+  note: |-
+    Review finding on row 2 (LOCKED), not a halt: the build meets the decision (every lookup through the probe inbound, a failure reported, never retried directly), but the template it relies on refuses IPv6 destinations given as addresses under ipv6=block before the probe rule, and under the openflux profile the dotdash balancer falls back to OpenFlux, so a lookup may exit there (bundles/client/templates/config.json.tmpl:169-185). Neither leaves around dotdash: the default URLs are names, which ipv6=block's IP rule does not match (domainStrategy AsIs), and an OpenFlux exit is the device's own exit at that moment. The row's 'whatever the rule parameters say' could read 'whatever the rule parameters say, but ipv6=block's refusal'.
+- n: 18
+  at: "2026-12-13T13:15:33Z"
+  review: |-
+    16 findings: 1 fixed (a localtime link out of reach now takes the named zone from the image's tzdata, platform-images 9e6100a, logged p1#13), 4 logged (p1#14-17: redirects and the address family, cleaning lookup text, the extra output lines, a note on row 2's template), 11 already logged (p1#2-11)
