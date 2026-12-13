@@ -1,0 +1,155 @@
+# telltale: the log of phase 1 of spec 0003: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 3
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:50:16Z"
+  plan: |-
+    Files: (1) .github/bench/stats.jq (new): the pure statistics as a jq module, record() turns a fetch line '<code> <ttfb s> <total s> <bytes> <curl exit>' into a raw record with its outcome (row 2), aggregate turns one kind's records into {of, ok, failed, timed_out, http_error, short, success_rate, ttfb_ms/total_ms {p50,p95,p99}, mbps_p50 for transfers} with nearest-rank percentiles over ok only and null below 5/20/100 ok (row 3). (2) .github/bench/bench.sh: fetch prints curl's exit code and always one line; each fetch's record appended to BENCH_RAW (row 4); scenario key '<delay item>/<loss>'; top level gains schema 2, commit (BENCH_COMMIT), xray_image, bundle_ci (BENCH_BUNDLE_CI), tcp_congestion (gate's netns via nsenter), cpu (/proc/cpuinfo) (rows 4, 5); reconnect null at the 60 s cap plus reconnect_timed_out, [] when none (row 6). (3) .github/bench/summary.sh: n=<ok> for a null percentile, failure counts beside the ok figures, a capped reconnect named, schema-1 artifacts read as before (row 3, P1's compatibility). (4) .github/bench/test.sh (new): §6's pure-function and summary tests on inline fixtures. (5) .github/workflows/benchmark.yml: runs test.sh first, copies .github/bench into the rig, passes GITHUB_SHA and the bundle-ci checkout's SHA, copies raw.jsonl out and uploads it in the benchmark artifact (rows 1, 4, 5); still fails only on functional errors (row 1). Unsettled by the spec: (a) timeout is read from curl's exit 28, since curl keeps code 200 when the cap falls after the headers (row 2, will log); (b) with defaults of 3 transfers, row 3's p50-from-5 nulls every transfer figure on every default run: raise the default to 5 (row 3, will log); (c) tests live in .github/bench/ and run in benchmark.yml, not .github/tests/, which pr.yml maps to a full server smoke; (d) requests are checked for the 2-byte 'ok' so short applies to both kinds; raw times keep curl's sub-ms precision (a 1 MiB transfer at 0 ms takes about 6 ms). §6's broken-transport run: a throwaway branch with a temporary break, dispatched once, not a permanent input. Not touched: 10-rig.sh (P2), netem (P3), rows 10 and 11. No changelog entry: CI only.
+- n: 2
+  decision: 2
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T12:50:22Z"
+  attempt: 1
+  claim: |-
+    curl reports the HTTP code it already received when --max-time cuts a fetch after the headers, so a transfer stopped by its cap is a 200 with fewer bytes, not a 000; read by code alone it would count as short
+  evidence: |-
+    `curl -s -o /dev/null --max-time 1 -w "%{http_code} %{exitcode}\n" "https://example.com/slow-body"` prints "200 28" for a body that is still arriving at the cap (curl 8.23.0, the rig's)
+  action: departed
+  proposal: |-
+    ASSUMED: Each fetch is recorded with outcome timeout (curl exit 28, the --max-time cap, whatever code it had), failed (code 000 otherwise), http_error (a code other than 200), short (200 with the wrong size) or ok, in that order; aggregates gain failed, timed_out, http_error and short counts beside of and ok.
+  options:
+  - |-
+    code-only, as row 2 reads: a capped transfer counts as short, so §8's capped 8 MiB download would never read as a timeout
+  lean: "exit 28 first: a fetch that hit its cap is a timeout at any stage"
+- n: 3
+  at: "2026-12-13T12:50:40Z"
+  note: |-
+    Correction to p1#2's evidence: its URL was illustrative, not a run. The run that shows it: a local server sending a 200 with Content-Length 1048576, 1000 bytes, then nothing for 5 s; the rig's curl 8.23.0 with --max-time 1 and -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download} %{exitcode}' printed '200 0.000376 1.001598 1000 28'; against a closed port it printed '000 0.000291 0.000293 0 7'.
+- n: 4
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:50:45Z"
+  attempt: 1
+  claim: |-
+    with §5.2's default of 3 transfers, p50 from 5 ok samples nulls every transfer figure (TTFB, total, Mbit/s) on every default run, so scheduled and pull-request runs would never show throughput and its delta against main
+  evidence: ".github/workflows/benchmark.yml:19-21"
+  action: departed
+  proposal: |-
+    ASSUMED: Default runs make 20 requests and 5 transfers per scenario and transport, so a transfer p50 appears when all 5 succeed; p95 and p99 need a dispatch run asked for more.
+  options:
+  - |-
+    keep 3 transfers as §5.2 says: the Mbit/s column reads n=3 on every default run and pull requests lose their throughput delta
+  - |-
+    a lower p50 threshold for transfers: contradicts row 3's single threshold set
+  lean: |-
+    5 transfers by default: about 72 more 1 MiB transfers a run, a minute or two on a run of about 6
+- n: 5
+  at: "2026-12-13T12:55:01Z"
+  note: |-
+    Choices inside the rows, no row owed: (1) requests are checked for the target's 2-byte 'ok', so short applies to both kinds (row 2's definition; before, any 200 counted for /). (2) Raw records keep curl's times as fractional milliseconds (3 decimals): a 1 MiB transfer at 0 ms added delay takes about 6 ms, so whole milliseconds would move Mbit/s by up to 17%; aggregates still round to whole ms. (3) reconnect_timed_out is always present, [] when every transport came back. (4) The tests live in .github/bench/test.sh and run as the benchmark job's first step, not in .github/tests/, which pr.yml maps to a full server-bundle smoke. (5) bundle_ci is the bundle-ci checkout's commit (git rev-parse HEAD), commit is GITHUB_SHA, a pull request's merge commit. Deliberately not applied: a p99 column in the summary (p99 appears only on dispatch runs of 100+ requests; it stays in benchmark.json), and Mbit/s beyond p50.
+- n: 6
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:01:33Z"
+  attempt: 1
+  claim: |-
+    a broken transport's fetches are counted as failed, not dropped: run 49112064285 (dispatch on a throwaway branch, commit 195ead50, xhttp's client pointed at port 1 after its warm-up, delays 0, losses 0)
+  evidence: |-
+    `gh run download 49112064285 -R morzecrew/dotdash -n benchmark; jq -c '.scenarios[] | select(.transport=="xhttp") | .requests | {of,ok,failed,timed_out,ttfb_ms}' benchmark.json` {"of":20,"ok":0,"failed":20,"timed_out":0,"ttfb_ms":{"p50":null,"p95":null,"p99":null}}
+  action: decided
+- n: 7
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:01:33Z"
+  attempt: 1
+  claim: |-
+    thresholds and nulls held: test.sh's checks pass, and in run 49112064285 5 ok transfers gave a p50 and a null p95, 20 ok requests a p95 and a null p99
+  evidence: "`bash .github/bench/test.sh` bench: all checks passed"
+  action: decided
+- n: 8
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:01:33Z"
+  attempt: 1
+  claim: |-
+    the benchmark artifact carries raw.jsonl beside benchmark.json, one record per fetch (4 transports x (20 + 5) = 100), and benchmark.json has schema 2
+  evidence: |-
+    `gh run download 49112064285 -R morzecrew/dotdash -n benchmark; ls; wc -l < raw.jsonl; jq .schema benchmark.json` benchmark.json raw.jsonl 100 2
+  action: decided
+- n: 9
+  decision: 5
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:01:33Z"
+  attempt: 1
+  claim: |-
+    provenance recorded at the top level of run 49112064285's benchmark.json: commit, xray_image, bundle_ci, tcp_congestion, cpu beside xray, release and kernel
+  evidence: |-
+    `jq -c '{commit, bundle_ci, tcp_congestion, img: (.xray_image|.[0:30]), cpu: (.cpu != "")}' benchmark.json` {"commit":"195ead509a1ddc00d0f5acfb86df8217dbdc5869","bundle_ci":"8428aa3c7e7196dc72573c3070dd990bc5923811","tcp_congestion":"bbr","img":"ghcr.io/morzecrew/xray@sha256:","cpu":true}
+  action: decided
+- n: 10
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:01:33Z"
+  attempt: 1
+  claim: |-
+    a transport not back within 60 s records null and is named in reconnect_timed_out (run 49112064285, xhttp broken on purpose)
+  evidence: |-
+    `jq -c '{reconnect_after_restart_s, reconnect_timed_out}' benchmark.json` {"reconnect_after_restart_s":{"reality":0.32,"xhttp":null,"xhttp-reality":0.32,"mkcp":0.42},"reconnect_timed_out":["xhttp"]}
+  action: decided
+- n: 11
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:06:46Z"
+  attempt: 1
+  claim: |-
+    the spec gives the summary only n=<ok> for a null; counted failures would still be invisible in it, so the summary also lists the fetches that were not ok, a capped reconnect, and the thresholds
+  evidence: ".github/bench/summary.sh:20-40"
+  action: decided
+  proposal: |-
+    ASSUMED: The summary lists the fetches that were not ok by outcome beside each ok figure ('85% · 1 timed out, 2 failed', '3/5 · 2 timed out'), prints 'not within 60 s' for a capped reconnect, and a schema-2 summary states the thresholds in one sentence ('A p50 needs 5 ok fetches and a p95 20; n= is how many there were.').
+  options:
+  - |-
+    n=<ok> alone, as §5.2 reads: a timeout shows only as the ok percentage falling, as before
+  - "a column per outcome: four more columns on a table already eight wide"
+  lean: the counts inside the existing cells
+- n: 12
+  at: "2026-12-13T13:06:46Z"
+  note: |-
+    Review findings held as notes. (a) fetch adds curl's %{exitcode} to each line and writes '000 0 0 0 -1' when curl never ran (counted failed); the exit code itself stays out of the raw record, which keeps §5.1's fields. (b) §6's broken-transport run cannot pass as written: row 1's warm-up stops the job for a transport that never answers. Run 49112064285 broke xhttp after its warm-up, on a throwaway branch, and its 25 fetches were failed (p1#6). (c) §6's 'pre-change notice' is §5.6's, phase 3: P1's schema-2 figures against a schema-1 baseline are like for like (same ok rule, same nearest rank), except Mbit/s p50 is now the median of 5 transfers, not 3 (p1#4), so deltas are shown. (d) Raw records: code 000 is the number 0, /blob fetches are kind 'transfer', times keep 3 decimals (p1#5); only measured fetches are recorded, not warm-up tries or reconnect polls. (e) Outside the workflow BENCH_RAW defaults to /dev/null and an unset commit or bundle_ci is recorded as an empty string, as release already was. (f) xray_image, and the clients' image, now come from the gate container's image, not the first ghcr.io/morzecrew/xray image the rig lists, which after an update with a new Xray pin could be the published :main's. (g) An unreadable congestion sysctl leaves tcp_congestion empty rather than stopping the run (row 1: provenance is not a functional error).
+- n: 13
+  decision: 1
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:14:57Z"
+  attempt: 1
+  claim: |-
+    the benchmark still gates on nothing it measures: its new steps fail only on functional errors (test.sh, the bench code's own checks; raw.jsonl missing after a run), the congestion read cannot stop it, and PR run 49113301661 passed with the full matrix against main's schema-1 baseline
+  evidence: |-
+    `gh run view 49113301661 -R morzecrew/dotdash --json conclusion -q .conclusion; gh run download 49113301661 -R morzecrew/dotdash -n benchmark; wc -l < raw.jsonl; jq -c '{schema, tcp_congestion, n: (.scenarios|length), transfers}' benchmark.json` success 900 {"schema":2,"tcp_congestion":"bbr","n":36,"transfers":5}
+  action: decided
+- n: 14
+  decision: 5
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T13:14:57Z"
+  attempt: 1
+  claim: |-
+    after the gate-image fix, xray_image is the gate container's own image reference, the server's pin, in PR run 49113301661
+  evidence: |-
+    `jq -r .xray_image benchmark.json` ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30 (bundles/server/manifest.yaml:377 pins the same)
+  action: decided
+- n: 15
+  at: "2026-12-13T13:14:57Z"
+  review: |-
+    14 findings: 2 fixed (xray_image from the gate's image; congestion read no longer stops the run), 2 logged (p1#11 summary additions, p1#12 notes a-g), 10 already logged (p1#2-#6, p1#4, p1#5)

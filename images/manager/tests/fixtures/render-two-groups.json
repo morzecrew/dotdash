@@ -74,7 +74,7 @@
   },
   "c1": {
    "secrets": {
-    "targets": "canary/1 r1@a r1.example.net 203.0.113.5 443 P S E 00000004-0000-4000-8000-000000000004 xhttp=x kcp=8447,dtls,quic,K hy2=443,00000004-0000-4000-8000-000000000004,none\ncanary/1 r1@b r1.example.net 203.0.113.5 443 P S E 00000006-0000-4000-8000-000000000006 xhttp=x kcp=8447,dtls,quic,K hy2=443,00000006-0000-4000-8000-000000000006,none"
+    "targets": "canary/1 r1@a r1.example.net 203.0.113.5 443 P S E a5ec5c52-64ab-4cc4-a205-e387d3ba1cda xhttp=x kcp=8447,dtls,quic,K hy2=443,a5ec5c52-64ab-4cc4-a205-e387d3ba1cda,none\ncanary/1 r1@b r1.example.net 203.0.113.5 443 P S E c812d392-4f49-4e59-8c17-c7c22435fc91 xhttp=x kcp=8447,dtls,quic,K hy2=443,c812d392-4f49-4e59-8c17-c7c22435fc91,none"
    }
   },
   "c2": {

@@ -4,7 +4,8 @@
 # relay link and its config no relay outbound. With two relay lines and a
 # comment, every device gets a REALITY link per relay, named by the relay's
 # name, to the relay's host on 443 under its site, with its keys and the
-# device's own id, and the config an outbound per relay in the balancer.
+# device's id at relays, one per device and none a device's own, which the
+# servers take, and the config an outbound per relay in the balancer.
 # Unsetting it removes them. dotdash-relay's own smoke test proves a device
 # gets through a relay.
 # No link is printed: a failure names the step, not the credentials.
@@ -36,8 +37,10 @@ text=$(out)
 links=$(relay_links "${text}")
 [ "$(grep -c . <<<"${links}")" = $((2 * devices)) ] \
   || die "expected a relay link per relay for each of ${devices} devices"
+[ "$(while read -r l; do id "$l"; done <<<"${links}" | sort -u | grep -c .)" = "${devices}" ] ||
+  die "the relay links do not carry one id per device"
 while read -r l; do
-  grep -qxF "$(id "$l")" <<<"${ids}" || die "a relay link carries an id that is no device's"
+  ! grep -qixF "$(id "$l")" <<<"${ids}" || die "a relay link carries a device's own id, which the servers take, not its id at relays"
   case $l in
     *@relay-a.test:443\?*) want="site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" name=relay-a ;;
     *@198.51.100.7:443\?*) want="site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" name=relay-b ;;

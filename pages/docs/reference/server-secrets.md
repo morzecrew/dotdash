@@ -20,7 +20,7 @@ resend them or let subscriptions pick them up.
 | `kcp_seed` | yes | Key of [mKCP](../guides/transports/mkcp.md)'s packets. | Changes the mKCP links. |
 | `hysteria2_key` | yes | Key of each device's [Hysteria2](../guides/transports/hysteria2.md) password. | Changes the Hysteria2 links. |
 | `hysteria2_seed` | yes | Seed of Hysteria2's [own certificate](../guides/transports/hysteria2.md#its-own-certificate). | Changes the Hysteria2 links under `hysteria2_cert=own`. |
-| `relay_seed` | yes | Seed of relay ids and device [pseudonyms](../guides/relay-groups.md#pseudonyms). | Revokes every relay of the group. |
+| `relay_seed` | yes | Seed of relay ids, devices' [ids at relays](../guides/relay-groups.md#ids-at-relays) and device [pseudonyms](../guides/relay-groups.md#pseudonyms). | Revokes every relay of the group, and changes devices' links through relays. |
 | `relays` | no | One line per [relay](../get-started/relay.md) from its `relay-entry`, and deleting a line revokes that relay. | – |
 | `reality_key_second` | no | Second REALITY private key, under `reality_second_key`. | – |
 | `reality_short_id_second` | no | The second key's short id. | – |
