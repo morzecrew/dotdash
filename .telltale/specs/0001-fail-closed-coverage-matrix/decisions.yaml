@@ -53,7 +53,7 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
   history:
   - at: "2026-12-13T15:43:30Z"
     field: text
@@ -61,6 +61,12 @@ decisions:
       Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's rule removed; Mac: the block drop out rule removed) before it is kept; that run is not committed.
     why: The owner accepted p1#5 as built on 2026-12-13.
     from: p1#5
+  - at: "2026-12-13T18:49:49Z"
+    field: text
+    was: |-
+      Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    why: "P4 found it while building; accepted by the owner on 2026-12-13."
+    from: p4#12
 - id: 8
   grade: ASSUMED
   text: |-
@@ -97,8 +103,15 @@ decisions:
 - id: 12
   grade: ASSUMED
   text: |-
-    The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface), and only the sink's address takes that outbound.
+    The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface) carrying Xray's mark 11821, run as root with NET_ADMIN, and only the sink's address takes that outbound.
   from: p1#3
+  history:
+  - at: "2026-12-13T18:49:49Z"
+    field: text
+    was: |-
+      The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface), and only the sink's address takes that outbound.
+    why: "P4 found it while building; accepted by the owner on 2026-12-13."
+    from: p4#14
 - id: 13
   grade: ASSUMED
   text: |-
@@ -126,12 +139,56 @@ decisions:
   from: p1#19
 - id: 18
   grade: ASSUMED
-  text: "Linux probes run as root, or in the LAN device's namespace."
+  text: |-
+    Linux probes run as root, or in the LAN device's namespace; the bound-socket cell's run as user nobody, a process with no privilege to set a mark.
   from: p1#20
+  history:
+  - at: "2026-12-13T18:49:49Z"
+    field: text
+    was: "Linux probes run as root, or in the LAN device's namespace."
+    why: "P4 found it while building; accepted by the owner on 2026-12-13."
+    from: p4#13
 - id: 19
   grade: ASSUMED
   text: |-
-    The Linux kill switch lets a packet out by the uplink only when it carries a firewall mark that Xray's own outbounds set (sockopt mark on every outbound the templates and subscriptions give), not because its socket is bound to the uplink; an unprivileged process binding with SO_BINDTODEVICE or IP_UNICAST_IF no longer leaves around dotdash. Matching by uid was declined: Xray runs as root, so every root process would pass. The owner chose a mark on 2026-12-13, answering P1's p1#16.
+    The Linux kill switch lets a packet out by an uplink only when it carries the firewall mark Xray's own outbounds set, 0x2e2d (sockopt mark on every outbound the templates and subscriptions give), not because its socket is bound to the uplink. Any other socket bound to an uplink reaches that uplink's networks, and otherwise a dead end, table 9007's route to 192.0.2.1 (2001:db8::1) by that uplink, which nft refuses, never the kernel's on-link last resort; an unprivileged process binding with SO_BINDTODEVICE or IP_UNICAST_IF no longer leaves around dotdash.
   paths:
   - "bundles/client/killswitch/**"
   - "bundles/client/templates/**"
+  history:
+  - at: "2026-12-13T18:49:48Z"
+    field: text
+    was: |-
+      The Linux kill switch lets a packet out by the uplink only when it carries a firewall mark that Xray's own outbounds set (sockopt mark on every outbound the templates and subscriptions give), not because its socket is bound to the uplink; an unprivileged process binding with SO_BINDTODEVICE or IP_UNICAST_IF no longer leaves around dotdash. Matching by uid was declined: Xray runs as root, so every root process would pass. The owner chose a mark on 2026-12-13, answering P1's p1#16.
+    why: "P4 found it while building; accepted by the owner on 2026-12-13."
+    from: p4#2
+- id: 20
+  grade: ASSUMED
+  text: |-
+    The xray image sets streamSettings.sockopt.mark, an XHTTP link's downloadSettings' too, on every outbound a subscription resolves to XRAY_SUBSCRIPTION_MARK, over any mark the subscription holds; the client's tun profile sets it to 11821 (0x2e2d), and its templates mark direct and dns themselves.
+  from: p4#3
+- id: 21
+  grade: ASSUMED
+  text: |-
+    Xray's own outbounds carry the firewall mark 0x2e2d (11821), matched whole by rule 9000.
+  from: p4#4
+- id: 22
+  grade: ASSUMED
+  text: |-
+    A daemon that binds its sockets to the uplink, as ZeroTier does, reaches only the LAN while the kill switch is on; the tun guide says so, and bypass lets it around dotdash by its user where it runs as one.
+  from: p4#5
+- id: 23
+  grade: ASSUMED
+  text: |-
+    NetworkManager's connectivity check, bound to the uplink, is refused like any other socket without Xray's mark; the tun guide's troubleshooting says a desktop may show limited connectivity and how to turn the check off ([connectivity] enabled=false).
+  from: p4#7
+- id: 24
+  grade: ASSUMED
+  text: |-
+    Between the network coming up at boot and the killswitch service's first run, a socket bound to an uplink is not held by the kill switch (the kernel sends it on-link, to whatever answers there); the service closes it within 5 s of its start, and the boot step on a host without nft says so.
+  from: p4#15
+- id: 25
+  grade: ASSUMED
+  text: |-
+    Besides the sink, the Linux tun smoke checks that rule 9000 holds each uplink's three rules (Xray's mark, its networks, the dead end) after the kill switch restarts, and that the running subscription's outbounds all carry Xray's mark, 11821.
+  from: p4#16

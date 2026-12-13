@@ -13,8 +13,9 @@
 # With Xray gone, a crash or a restart on a new subscription, its TUN and
 # routes go with it, and the machine's default route would carry everything
 # around dotdash: the killswitch service's routing rules, which outlive Xray
-# and the service itself, leave nothing but Xray's own connections and the
-# LAN reachable then (killswitch/killswitch.sh).
+# and the service itself, leave nothing but Xray's own connections, which
+# carry its mark (NET_ADMIN sets it), and the LAN reachable then
+# (killswitch/killswitch.sh).
 
 services:
   xray:
@@ -27,6 +28,9 @@ services:
       # and directly from Xray, outside TUN, while none does, the one way out
       # a fresh install has.
       XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7892
+      # Xray's own mark on the subscription's outbounds, as the template's
+      # carry it: the kill switch lets out by the uplink only what has it.
+      XRAY_SUBSCRIPTION_MARK: "11821"
     # On the host's network the port is the listener's own (config.json).
     ports: !reset []
     volumes:

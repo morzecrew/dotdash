@@ -139,12 +139,17 @@ subscription is still fetched through the fastest. */}}
   the balancer can't place, as when every link failed its last probe, takes
   the first link, and dotdash back from an outage carries traffic before the
   next probe. While the subscription has given no links yet, block takes it:
-  so nothing leaves around dotdash. */}}
+  so nothing leaves around dotdash. Under tun, the kill switch lets out by
+  the uplink only what carries Xray's own mark, 11821 (0x2e2d,
+  killswitch/killswitch.sh): the outbounds here that open sockets carry it,
+  and the image gives it to the subscription's (XRAY_SUBSCRIPTION_MARK,
+  compose/tun.yaml). */}}
+  {{- $mark := "" }}{{ if $tun }}{{ $mark = `, "streamSettings": {"sockopt": {"mark": 11821}}` }}{{ end }}
   "outbounds": [
     {"tag": "block", "protocol": "blackhole"},
-    {"tag": "direct", "protocol": "freedom"}
+    {"tag": "direct", "protocol": "freedom"{{ $mark }}}
     {{- if $tun }},
-    {"tag": "dns", "protocol": "dns"}
+    {"tag": "dns", "protocol": "dns"{{ $mark }}}
     {{- end }}
     {{- if $openflux }},
     {"tag": "openflux", "protocol": "socks", "settings": {"address": "openflux", "port": 1080}}

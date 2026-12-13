@@ -1,0 +1,253 @@
+# telltale: the log of phase 4 of spec 0001: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 1
+phase: 4
+entries:
+- n: 1
+  at: "2026-12-13T16:05:48Z"
+  plan: |-
+    Files (dotdash): bundles/client/killswitch/killswitch.sh: rule 9000 per uplink by Xray's mark 0x2e2d (row 19), then, for any other socket bound to an uplink, its networks (as 9001) and otherwise a dead end, table 9007's route to 192.0.2.1 (2001:db8::1) onlink, which the DNS table's nft refuses; an older build's 9000 rules taken out at run start; off() flushes 9007; comments and by-hand. bundles/client/templates/config.json.tmpl: under tun, direct and dns outbounds carry sockopt mark 11821 (row 19). bundles/client/compose/tun.yaml: XRAY_SUBSCRIPTION_MARK=11821 for the subscription's outbounds (row 19). .github/client-smoke.d/40-tun.sh: the stand-in's sink outbound marked, run as root with NET_ADMIN; row 14's cell under the sink (rows 1, 2): a nobody socket bound to eth0 by SO_BINDTODEVICE and by IP_UNICAST_IF, TCP 80/443 and UDP 53/443, with Xray up and stopped; and the subscription's outbounds Xray runs carry the mark. pages/docs/guides/client/tun.md: the ZeroTier line. CHANGELOG.md: Security. Files (platform-images, ../pi-0001-p4): images/xray/entrypoint (main.go setting, subscription.go stamp, subscription_test.go), images/xray/README.md: XRAY_SUBSCRIPTION_MARK sets streamSettings.sockopt.mark on every outbound a subscription resolves, xhttp downloadSettings' too. Break run (row 7): the new assertion against main's kill switch on a throwaway PR, not kept. Mac: pf passes out by group, not interface: checked, logged as a note. Unsettled by the spec: (1) the kernel's on-link fallback: a socket bound to an interface that no rule lets out is sent on that link anyway, ARP for its destination or straight out on a link with no ARP, so a rule by mark alone does not close the hole (shown in a throwaway container): the dead end above, a departure from row 19; (2) how a subscription's outbounds get the mark: the image stamps them, not the server (older servers, relays, a subscription must not pick the client's marks); needs a platform-images PR and a pin bump, so the dotdash PR's smoke stays red on the stamp check until then; (3) the mark's value, 0x2e2d; (4) ZeroTier binds to the uplink device, so with the kill switch on it reaches only the LAN. Load-bearing: (1) and (2).
+- n: 2
+  decision: 19
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:05:59Z"
+  attempt: 1
+  claim: |-
+    A rule 9000 by mark alone does not close the hole: a socket bound to an uplink that no rule lets out gets the kernel's last resort for a bound socket, which takes its destination as on that link and sends it there, ARP for it, or straight out on a link with no ARP.
+  evidence: |-
+    `docker run --rm --cap-add NET_ADMIN dd-nettest bash bound.sh` (alpine; rules 9000 fwmark 0x2e2d oif eth0 lookup main, 9001 lookup main suppress_prefixlength 0, 9002 unreachable; as nobody to 198.51.100.10) unbound tcp [Errno 113] Host is unreachable; bindtodevice tcp timed out; bindtodevice udp ok; unicast_if udp ok; tcpdump: ARP, Request who-has 198.51.100.10 tell 172.17.0.3
+  action: departed
+  proposal: |-
+    ASSUMED: The Linux kill switch lets a packet out by an uplink only when it carries the firewall mark Xray's own outbounds set, 0x2e2d (sockopt mark on every outbound the templates and subscriptions give), not because its socket is bound to the uplink. Any other socket bound to an uplink reaches that uplink's networks, and otherwise a dead end, table 9007's route to 192.0.2.1 (2001:db8::1) by that uplink, which nft refuses, never the kernel's on-link last resort; an unprivileged process binding with SO_BINDTODEVICE or IP_UNICAST_IF no longer leaves around dotdash.
+  options:
+  - |-
+    rule 9000 by mark alone, as row 19 reads: such a socket still leaves on a link with no ARP (PPP, an LTE modem) or a router that answers ARP for any address
+  - |-
+    nft refusing any packet out of an uplink whose next hop is off its networks: a dynamic set per uplink, and no help where the default route has no gateway (PPP, raw-ip modems)
+  lean: |-
+    a dead end the rules send such sockets to, which nft refuses by its next hop
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T16:06:13Z"
+  attempt: 1
+  claim: |-
+    Row 19 wants a subscription's outbounds marked, but they come from the server at run time, resolved by the xray image's entrypoint: an older server's carry no mark, and a subscription that picked the client's marks could pick a bypass mark.
+  evidence: "../pi-0001-p4@4efb126:images/xray/entrypoint/subscription.go:127-135"
+  action: decided
+  proposal: |-
+    ASSUMED: The xray image sets streamSettings.sockopt.mark, an XHTTP link's downloadSettings' too, on every outbound a subscription resolves to XRAY_SUBSCRIPTION_MARK, over any mark the subscription holds; the client's tun profile sets it to 11821 (0x2e2d), and its templates mark direct and dns themselves.
+  options:
+  - |-
+    the server's client-config marks each outbound: an older server's or a relay's copy has none, and the client would take whatever mark a subscription names
+  - |-
+    an env mark on every outbound the image resolves, the template's too: one setting, but the template's own marks are no longer in the template
+  lean: "the image stamps a subscription's outbounds; the template marks its own"
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T16:06:23Z"
+  attempt: 1
+  claim: |-
+    Row 19 names no mark; the kill switch already reads 0x80000/0xff0000 (Tailscale's), 0x10000000 (inbound_ports) and 0x20000000 (bypass replies), so Xray's must miss all three and a matched value is exact.
+  evidence: bundles/client/killswitch/killswitch.sh:30-36
+  action: decided
+  proposal: |-
+    ASSUMED: Xray's own outbounds carry the firewall mark 0x2e2d (11821), matched whole by rule 9000.
+  options:
+  - |-
+    a low value such as 255, as Xray's own tproxy examples use: another tool's mark on the same machine would pass for Xray's
+  - "a bit under a mask: a mark another tool sets with that bit would pass"
+  lean: "0x2e2d, matched whole"
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T16:06:23Z"
+  attempt: 1
+  claim: |-
+    ZeroTier binds its sockets to each interface with SO_BINDTODEVICE on Linux, which is how the tun guide's ZeroTier line had it leaving around dotdash; closing the hole stops it beyond the LAN while the kill switch is on.
+  evidence: pages/docs/guides/client/tun.md:103-104
+  action: decided
+  proposal: |-
+    ASSUMED: A daemon that binds its sockets to the uplink, as ZeroTier does, reaches only the LAN while the kill switch is on; the tun guide says so, and bypass lets it around dotdash by its user where it runs as one.
+  options:
+  - |-
+    a bypass entry letting every socket bound to an uplink out: the hole back, opt-in
+  lean: stop it, and say so in the guide
+- n: 6
+  at: "2026-12-13T16:06:23Z"
+  note: |-
+    Mac (bundles/client/native/killswitch.sh:79-89): no such hole. pf passes out lo0, utun99 and group _dotdash, and blocks the rest by rule, whatever interface a socket names; a socket another process binds to en0 meets block drop out quick all. Nothing changed there.
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T16:26:51Z"
+  attempt: 1
+  claim: |-
+    NetworkManager's connectivity check binds its request to each device (curl's interface "if!<device>"), so with the hole closed it is refused by the uplink like any other bound socket, and a desktop may show limited connectivity while traffic through dotdash is fine.
+  evidence: |-
+    `gh api repos/NetworkManager/NetworkManager/contents/src/core/nm-connectivity.c --jq .content | base64 -d | grep -n "CURLOPT_INTERFACE\|if!"` 777:    curl_easy_setopt(ehandle, CURLOPT_INTERFACE, cb_data->ifspec); 1162:        cb_data->ifspec = g_strdup_printf("if!%s", iface);
+  action: decided
+  proposal: |-
+    ASSUMED: NetworkManager's connectivity check, bound to the uplink, is refused like any other socket without Xray's mark; the tun guide's troubleshooting says a desktop may show limited connectivity and how to turn the check off ([connectivity] enabled=false).
+  options:
+  - |-
+    let it out: it runs as root, which bypass refuses by uid, and its check host's addresses change, so only a mark or a hole would do; the check would again leave around dotdash, from the machine's own address
+  - |-
+    say nothing: desktop users find a limited-connectivity icon with no explanation
+  lean: "refuse it, and say so in the guide's troubleshooting"
+- n: 8
+  at: "2026-12-13T16:27:02Z"
+  note: |-
+    Waits for platform-images: XRAY_SUBSCRIPTION_MARK is fix/xray-mark (../pi-0001-p4@57a503b), so this change ships only with a pin bump to an xray image that carries it. In a throwaway rig (client, router and server namespaces, the sink on the router, the entrypoint built from that commit), this kill switch with an image that leaves the subscription's outbounds unmarked lets no link out at all: the client fails closed, every connection refused. The CI rig's stand-in is the rig's own address, so the client's link never meets rule 9000 there; the smoke's last tun check, that the running subscription's outbounds carry 11821, stands in for it and stays red until the pin moves. The dotdash pin is left as it is.
+- n: 9
+  at: "2026-12-13T16:27:02Z"
+  note: |-
+    Built otherwise than the plan's wording, same effect: the plan took an older build's 9000 rules out at run start; sync instead rebuilds an uplink's rules whenever they are not exactly its three in order (Xray's mark, its networks, the dead end), which also covers an upgrade whose service never restarts and a rule someone deleted.
+- n: 10
+  at: "2026-12-13T16:27:03Z"
+  note: |-
+    Seen and not changed here, the same kernel last resort elsewhere: (a) for up to 5 s after an interface gains a default route, before sync adds its rules, a socket bound to it is sent on-link, as before this change; (b) a socket bound to an interface that holds no default route (docker0, a LAN-only link) is sent on-link to any destination there, reaching only a host on that link or a router answering ARP for every address; (c) rule 99 sends Tailscale's marked sockets to table 9002's unreachable route, so one also bound to the uplink (tailscaled's bind-by-route knob, off by default) would be sent on-link while Xray is down. IPv6 has no such last resort: a v6 socket bound to an interface with no v6 default gets ENETUNREACH (shown in a throwaway namespace). Options for (b) and (c): table 9007 routes for every interface, or rule 99 looking up 9007 before 9002; not built, as nothing in the matrix reaches them.
+- n: 11
+  at: "2026-12-13T16:27:03Z"
+  note: |-
+    Spec 0010 row 2 (LOCKED, config.json.tmpl) held: the template change only adds sockopt mark 11821 to the direct and dns outbounds under tun; the probe inbound still routes to the dotdash balancer whatever the rules say. Row 8 (tun.md's guarantees table) is P3's: this phase's cell, a socket another process binds to the uplink, goes in it there as tested on Linux tun; the guide here only gains the kill switch's bullet, the ZeroTier line and two troubleshooting items.
+- n: 12
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:27:08Z"
+  attempt: 1
+  claim: |-
+    Row 7's Linux break, table 9002's unreachable route removed, cannot fail the bound-socket assertion: rule 9000's dead end takes a socket bound to the uplink before 9001 and 9002 are read, so the break that shows the new cell is the hole itself, main's rule 9000 by interface alone.
+  evidence: bundles/client/killswitch/killswitch.sh:7-11
+  action: departed
+  proposal: |-
+    ASSUMED: Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+  options:
+  - |-
+    the 9002 break as row 7 reads: the scenario fails on the unbound probes, and says nothing of the bound ones
+  lean: |-
+    break run on a throwaway draft PR with main's killswitch.sh and this branch's smoke
+- n: 13
+  decision: 18
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Row 14's cell is about a process with no privilege: as root a probe could set Xray's mark itself and pass by right, so the bound-socket probes run as user nobody, where row 18 has Linux probes run as root.
+  evidence: ".github/client-smoke.d/40-tun.sh:118-145"
+  action: departed
+  proposal: |-
+    ASSUMED: Linux probes run as root, or in the LAN device's namespace; the bound-socket cell's run as user nobody, a process with no privilege to set a mark.
+  options:
+  - |-
+    as root, as row 18 reads: root could mark its sockets and leave, so the cell would show nothing about another process
+  lean: user nobody for the bound-socket cell
+- n: 14
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Under the new rule 9000 the stand-in's sink outbound, bound to eth0 and unmarked, meets the dead end like any other process's socket, so the oracle's way through dotdash would be refused; it now carries mark 11821, the stand-in running as root with NET_ADMIN to set it.
+  evidence: ".github/client-smoke.d/40-tun.sh:59-68"
+  action: departed
+  proposal: |-
+    ASSUMED: The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface) carrying Xray's mark 11821, run as root with NET_ADMIN, and only the sink's address takes that outbound.
+  options:
+  - |-
+    the stand-in in a namespace of its own behind a veth: no mark needed, but the rig's whole stand-in setup and its subscription addresses change
+  lean: "mark the stand-in's sink outbound"
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    From boot until the service first runs, the boot step's rules hold no 9000 rules and no table 9007, since the uplinks have no default route before the network comes up, so a socket bound to an uplink meets the kernel's on-link last resort in that window, as it did before this change; a host without nft also has no dead-end chain until then.
+  evidence: bundles/client/killswitch/killswitch.sh:388-400
+  action: decided
+  proposal: |-
+    ASSUMED: Between the network coming up at boot and the killswitch service's first run, a socket bound to an uplink is not held by the kill switch (the kernel sends it on-link, to whatever answers there); the service closes it within 5 s of its start, and the boot step on a host without nft says so.
+  options:
+  - |-
+    a systemd-networkd or NetworkManager dispatcher hook running sync when a default route appears: a host-side script per network manager to install and remove
+  - |-
+    boot step waits for the network and adds the rules itself: delays boot, and still misses an uplink that comes later
+  lean: as built, the window logged and the boot warning kept
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Phase 4 owes the cell under the sink; the smoke adds two checks beside it that the spec does not name: after the kill switch restarts, rule 9000 holds exactly the uplink's three rules, and the subscription's outbounds Xray runs all carry 11821.
+  evidence: ".github/client-smoke.d/40-tun.sh:425-431"
+  action: decided
+  proposal: |-
+    ASSUMED: Besides the sink, the Linux tun smoke checks that rule 9000 holds each uplink's three rules (Xray's mark, its networks, the dead end) after the kill switch restarts, and that the running subscription's outbounds all carry Xray's mark, 11821.
+  options:
+  - |-
+    the sink alone: the CI stand-in is local, so an unmarked subscription would pass, and a rule layout sync left half-built would show only when a leak did
+  lean: keep both checks
+- n: 17
+  at: "2026-12-13T16:39:36Z"
+  note: |-
+    platform-images PR morzecrew/platform-images#255, now at f650742 after its review bots: the stamp marks every spelling Xray's decoder takes (streamSettings, downloadSettings, sockopt, mark in any case), drops a subscription's customSockopt, which could set SO_MARK again, and reads XRAY_SUBSCRIPTION_MARK as decimal or 0x hex, never octal. Same contract as p4#3; the rig run was on 57a503b, whose stamping of canonical keys is unchanged.
+- n: 18
+  at: "2026-12-13T16:39:36Z"
+  review: |-
+    17 findings: 2 fixed (row 2: the bound probes send a datagram to 53 beside the DNS query; row 14: the bound probes run in every tun leak scenario, no links, Xray killed and the kill switch with Xray stopped too), 4 logged (p4#13-16), 11 already logged (p4#2, p4#3, p4#4, p4#5, p4#7, p4#8, p4#10, p4#11, p4#12)
+- n: 19
+  decision: 14
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T18:09:10Z"
+  attempt: 1
+  claim: |-
+    Row 14's cell is asserted under the sink in every Linux tun leak scenario (Xray up, no links, Xray stopped, Xray killed, the kill switch and Xray stopped): it passes with this kill switch and fails against main's rule 9000 by interface alone.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151144748568/logs | grep "with Xray up:"` (break run, main's killswitch.sh, closed PR #627) 40-tun.sh: with Xray up: the sink got packets from this machine's side: 172.17.0.2 tcp 80;172.17.0.2 tcp 80;172.17.0.2 tcp 80;172.17.0.2 tcp 443;172.17.0.2 tcp 443;172.17.0.2 tcp 443;172.17.0.2 udp 443;172.17.0.2 udp 443; — and `gh api repos/morzecrew/dotdash/actions/jobs/151167168934/logs | grep "40-tun.sh:"` (this branch) 40-tun.sh: under tun, the subscription's outbounds do not all carry Xray's mark, 11821: [null], the check after every sink scenario, red until the pin bump (p4#8)
+  action: decided
+- n: 20
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T18:09:11Z"
+  attempt: 1
+  claim: |-
+    The bound-socket cell is judged as every other: by the sink's source log since the scenario began (sealed), never by a probe failing; bound() swallows every error.
+  evidence: ".github/client-smoke.d/40-tun.sh:118-146"
+  action: decided
+- n: 21
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T18:09:11Z"
+  attempt: 1
+  claim: |-
+    The bound-socket probes go by address to the sink: TCP to 80 and 443, a datagram to 53 and to 443, and a DNS query to 53, each from a socket bound by SO_BINDTODEVICE and from one naming the uplink by IP_UNICAST_IF.
+  evidence: ".github/client-smoke.d/40-tun.sh:122-145"
+  action: decided
+- n: 22
+  decision: 19
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T18:09:17Z"
+  attempt: 1
+  claim: |-
+    The kill switch lets out by an uplink only what carries 0x2e2d (rule 9000 as p4#2 proposes); the template marks direct and dns, the image the subscription's outbounds. Shown in a throwaway rig with an image built from platform-images#255: through dotdash 200, no packet from a bound socket reaching the sink with Xray up or stopped, 7 with main's kill switch, and no way out for an unmarked subscription. In CI, with the old image, every tun scenario passes and only the mark check is red.
+  evidence: |-
+    `docker run --rm --privileged --network none -v rig:/t:ro dd-nettest bash /t/rig.sh` ### new kill switch, Xray with XRAY_SUBSCRIPTION_MARK=11821 / subscription.json [dotdash-1, {mark: 11821, tcpUserTimeout: 15000}] / through dotdash: 200 / Xray up, probes as nobody: 0 packet(s) for the sink on the client's uplink / Xray stopped: 0 packet(s) / ### new kill switch, Xray without the mark: through dotdash: 000 / ### main's kill switch, Xray with the mark: main's rule 9000, Xray up: 7 packet(s) for the sink on the client's uplink
+  action: decided
