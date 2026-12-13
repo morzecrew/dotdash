@@ -2019,6 +2019,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Stores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-authoritys-ml-dsa-65-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The authority's ML-DSA-65 key
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hybrid-age-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hybrid age keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2147,6 +2175,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Stores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-authoritys-ml-dsa-65-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The authority's ML-DSA-65 key
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hybrid-age-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hybrid age keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2260,7 +2316,8 @@ server, <code>native.0rtt</code> on devices. Both halves come from
 <li><strong>Key exchange:</strong> ML-KEM-768 to the server's key, plus X25519. Hybrid.</li>
 <li><strong>Authentication:</strong> only the holder of the ML-KEM-768 key can complete the
   exchange, so the server is authenticated post-quantum. A device proves its
-  VLESS id, a shared secret.</li>
+  VLESS id, a shared secret. REALITY's X25519 authentication outside stays
+  classical: this one inside already holds.</li>
 <li><strong>Forward secrecy:</strong> per ticket, not per connection. A device's connections
   over up to 600 s share one 0-RTT ticket.</li>
 </ul>
@@ -2455,17 +2512,17 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <tbody>
 <tr>
 <td>Desired state: the manager's documents for each machine, through morzer's target</td>
-<td>age to the machine's key, X25519: classical. A machine the manager joins gets the recovery kit's X25519 recipient, and morzer keeps one kind of key to a set, so its key stays X25519</td>
-<td>the manager's authority key, minisign (Ed25519): classical. morzer also checks an ML-DSA-65 signature where <code>sync.authority</code> pins such a key, but the manager has none to sign with</td>
+<td>age to the machine's key: hybrid (ML-KEM-768 and X25519) where the manager installed it with a hybrid recovery kit, as a kit it generates is. X25519, classical, on a machine installed before, as morzer keeps one kind of key to a set (<a href="#hybrid-age-keys">hybrid keys</a>)</td>
+<td>the manager's authority keys, minisign (Ed25519) and ML-DSA-65, each checked where <code>sync.authority</code> pins it: hybrid. A machine the manager joins on morzer 0.25 or later pins both; one joined earlier pins minisign alone, classical, until it <a href="#the-authoritys-ml-dsa-65-key">pins both</a></td>
 </tr>
 <tr>
 <td>Facts: each machine's report to the manager</td>
-<td>age to the manager's identity, X25519: classical</td>
+<td>age to the manager's identity: hybrid for an authority the manager makes, X25519, classical, for one made before</td>
 <td>the machine's minisign key (Ed25519): classical</td>
 </tr>
 <tr>
 <td>A machine's secrets and backups, kept by morzer</td>
-<td>age to the installation's keys, X25519: classical, as above</td>
+<td>age to the installation's keys: hybrid, or X25519, classical, as for desired state above</td>
 <td>none</td>
 </tr>
 <tr>
@@ -2475,7 +2532,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 </tr>
 <tr>
 <td><a href="../../operate/access/#the-recovery-kit">Recovery kit</a>, alone and in each snapshot</td>
-<td>age to the recovery recipient, X25519: classical. The manager refuses hybrid (<code>age1pq</code>) recipients</td>
+<td>age to the recovery recipient: hybrid for a kit the manager generates. X25519, classical, for one made before or an X25519 recipient you give it</td>
 <td>none</td>
 </tr>
 <tr>
@@ -2490,6 +2547,26 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 </tr>
 </tbody>
 </table>
+<h3 id="the-authoritys-ml-dsa-65-key">The authority's ML-DSA-65 key<a class="headerlink" href="#the-authoritys-ml-dsa-65-key" title="Permanent link">&para;</a></h3>
+<p>The manager signs every document with its minisign key and with an ML-DSA-65
+key made from it. Each join pins both on morzer 0.25 or later, and the minisign
+key alone on an earlier morzer. A machine joined before checks the minisign
+signature alone. <strong>Take over again</strong> on each pins both, or copy them from a
+machine joined since:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>dotdash<span class="w"> </span>config<span class="w"> </span>get<span class="w"> </span>sync.authority<span class="w">   </span><span class="c1"># on a machine joined since</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>--product<span class="w"> </span>&lt;product&gt;<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>sync.authority<span class="o">=</span>&lt;what<span class="w"> </span>it<span class="w"> </span>printed&gt;
+</code></pre></div>
+<p>Each product on a machine pins its own: <code>dotdash</code>, <code>dotdash-relay</code>,
+<code>dotdash-canary</code>, <code>dotdash-client</code>, <code>dotdash-acme-dns</code> or a cover app's. Once a
+machine pins both, a manager that signs with minisign alone, such as one
+restored from before, can't send it documents.</p>
+<h3 id="hybrid-age-keys">Hybrid age keys<a class="headerlink" href="#hybrid-age-keys" title="Permanent link">&para;</a></h3>
+<p>A recovery kit the manager generates, and the identity of an authority it
+makes, are hybrid age keys (<code>age1pq1…</code>): they open with age 1.3 or later. A
+machine the manager installs with a hybrid kit keeps its secrets on hybrid keys
+too. One installed before keeps its X25519 keys and its recovery key: <strong>Take
+over again</strong> prints the command that plans its move,
+<code>sudo morzer --product &lt;product&gt; secret recipients migrate --to hybrid --recovery age1pq1… --dry-run</code>.</p>
 <h2 id="what-a-recording-reaches">What a recording reaches<a class="headerlink" href="#what-a-recording-reaches" title="Permanent link">&para;</a></h2>
 <p>"Harvest now, decrypt later" means recording traffic today and opening it once
 a quantum computer exists. Here is what a recording of each leg would give up
@@ -2516,9 +2593,10 @@ then:</p>
 <p>Past the exit, traffic is only as protected as each app makes it.</p>
 <p>The keys can be recorded too. <code>vless_seed</code> travels in each server's desired
 state. It also sits in the server's secrets and backups, and in the recovery
-kit, which every snapshot in the bucket carries. All of these are encrypted
-with age to X25519 keys. If a quantum computer opens a kept copy of any of
-them, the attacker gets the seed, and with it every recording of VLESS
+kit, which every snapshot in the bucket carries. Each is encrypted with age:
+to <a href="#hybrid-age-keys">hybrid keys</a> where the kit and the machine's keys are
+hybrid, else to X25519 keys. If a quantum computer opens a kept X25519 copy of
+any of them, the attacker gets the seed, and with it every recording of VLESS
 traffic.</p>
 
 

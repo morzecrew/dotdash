@@ -6240,6 +6240,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><strong>Recovery kits and authorities the manager makes use hybrid age keys</strong> (<code>age1pq1…</code>, ML-KEM-768 and X25519), and machines it installs with such a kit keep their secrets on hybrid keys. Open a kit with age 1.3 or later (<a href="https://morzecrew.github.io/dotdash/latest/reference/cryptography/#hybrid-age-keys">more</a>).</p>
+</li>
+<li>
+<p><strong>The manager signs every document with ML-DSA-65 too</strong>, which machines it joins on morzer 0.25 or later check. Take over again a machine joined before to pin it (<a href="https://morzecrew.github.io/dotdash/latest/reference/cryptography/#the-authoritys-ml-dsa-65-key">more</a>). Then an earlier manager can't send it documents.</p>
+</li>
+<li>
 <p><strong>The client refuses a subscription with an outbound dotdash never serves</strong>: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.</p>
 </li>
 <li>
