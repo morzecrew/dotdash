@@ -47,6 +47,7 @@
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
+die() { echo "BREAK-RUN DIE: $*" >&2; }
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 caddy=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/caddy-acmedns | sed -n 1p)

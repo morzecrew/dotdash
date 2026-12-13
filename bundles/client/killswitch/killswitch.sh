@@ -339,7 +339,7 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 	sync
 	for fam in $fams; do
 		rule 9001 lookup main suppress_prefixlength 0
-		ip "$fam" route replace unreachable default table 9002
+		: # BREAK: table 9002 left empty, its rule kept
 		rule 9002 lookup 9002
 		rule 98 fwmark 0x80000/0xff0000 lookup main suppress_prefixlength 0
 		rule 99 fwmark 0x80000/0xff0000 lookup 9002
@@ -391,11 +391,11 @@ boot)
 	# the rules, and the DNS table where the host has nft; inbound_ports waits
 	# for the service, as it needs the uplinks.
 	keep=/etc/systemd/networkd.conf.d/50-dotdash-client-keep-rules.conf
-	[ -e "$keep" ] || { mkdir -p "${keep%/*}" && printf '[Network]\nManageForeignRoutingPolicyRules=no\n' >"$keep"; } ||
+	: || { mkdir -p "${keep%/*}" && printf '[Network]\nManageForeignRoutingPolicyRules=no\n' >"$keep"; } ||
 		echo "killswitch: could not write $keep: systemd-networkd may delete the rules when it starts" >&2
 	command -v nft >/dev/null ||
 		echo "killswitch: no nft on this host: until the service starts, DNS reaches the LAN's resolvers, and nothing refuses table 9007's dead end" >&2
-	ports= bypass=
+	: # BREAK: boot keeps bypass and inbound_ports
 	on
 	echo "killswitch: on from boot, until the service keeps it"
 	;;

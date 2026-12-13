@@ -124,7 +124,7 @@ subscription is still fetched through the fastest. */}}
     host is on are more specific still, and stay direct. Xray's own sockets
     are bound to the main interface, outside TUN. */}}
     {"tag": "tun", "protocol": "tun",
-     "settings": {"name": "Meta", "MTU": 1500, "autoSystemRoutingTable": ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"], "autoOutboundsInterface": "auto"},
+     "settings": {"name": "Meta", "MTU": 1500, "autoSystemRoutingTable": ["0.0.0.0/1", "128.0.0.0/1"], "autoOutboundsInterface": "auto"},
      "sniffing": {"enabled": true, "destOverride": ["fakedns", "http", "tls", "quic"]}},
     {"tag": "resolver", "listen": "127.53.0.1", "port": 53, "protocol": "dokodemo-door",
      "settings": {"address": "{{ $resolver }}", "port": 53, "network": "tcp,udp"}}
@@ -183,7 +183,6 @@ subscription is still fetched through the fastest. */}}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
       included. */}}
       {{- if eq .Parameters.ipv6 "block" }}
-      {"type": "field", "ip": ["::/0"], "outboundTag": "block"},
       {{- end }}
       {{- /* The health check and the subscription's refresh go to dotdash
       whatever the rules say. */}}
