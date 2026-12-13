@@ -239,3 +239,18 @@ decisions:
   text: |-
     no new UI for the ML-DSA key; Take over again, or the value copied from a machine joined since
   from: p3#28
+- id: 23
+  grade: ASSUMED
+  text: |-
+    the server smoke reads REALITY's group from the ServerHello an authenticated REALITY client receives, captured in that client's own network namespace, and counts it only once the client's fetch gets through
+  from: p2#2
+- id: 24
+  grade: ASSUMED
+  text: |-
+    XHTTP with REALITY loses the inferred mark with REALITY with Vision, unchecked on its own port, since its inbound runs the same REALITY code against the same target
+  from: p2#3
+- id: 25
+  grade: ASSUMED
+  text: |-
+    the CDN cell keeps its inferred mark until a check offers the CDN's own client hello
+  from: p2#4
