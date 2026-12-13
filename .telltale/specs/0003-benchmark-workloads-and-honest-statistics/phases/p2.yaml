@@ -62,3 +62,43 @@ entries:
     four more columns in the existing table: twelve columns, too wide to read in a job summary
   - "benchmark.json only: a pull request that slows uploads shows nothing"
   lean: a second table, the first left as it is
+- n: 5
+  decision: 8
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T21:09:11Z"
+  attempt: 1
+  claim: |-
+    one 8 MiB download ends before the 10 GETs do in every TCP row of run 49157189917 (53 ms against 90 ms at 0 ms added delay, 3.1 s against 7.6 s at 250 ms), so most of the under_load fetches ran on an idle link
+  evidence: |-
+    `gh run download 49157189917 -R morzecrew/dotdash -n benchmark; jq -s 'map(select(.scenario=="250:50/0" and .transport=="reality" and (.kind=="load" or .kind=="under_load"))) | group_by(.kind) | map({kind: .[0].kind, ms: (map(.total_ms) | add | round)})' -c raw.jsonl` [{"kind":"load","ms":3143},{"kind":"under_load","ms":7556}]
+  action: departed
+  proposal: |-
+    ASSUMED: Under-load workload: 10 sequential GETs of / on one transport while 8 MiB downloads of /blob8 run back to back on it, from before the first GET until the last has ended, aggregated as under_load (TTFB and total); each download is a raw record of kind load with a 120 s cap.
+  options:
+  - "one 8 MiB download, as row 8 reads: the later GETs measure an idle link"
+  - |-
+    a larger single download: a size that outlasts 10 GETs at 250 ms takes minutes over mKCP at 0 ms
+  - |-
+    stop the GETs when the download ends: fewer than 5 under load at 0 ms, so no p50 (row 3)
+  lean: downloads back to back until the GETs end
+- n: 6
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T21:09:16Z"
+  attempt: 1
+  claim: |-
+    row 5 records the gate's congestion control, which drives downloads; uploads are driven by the clients' own, the runner kernel's default, which nothing records, so a runner image changing it would move every upload figure unexplained
+  evidence: ".github/bench/bench.sh:42-44"
+  action: departed
+  proposal: |-
+    ASSUMED: benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model), beside xray, release and kernel.
+  options:
+  - "leave it unrecorded: upload figures lose their provenance"
+  - "set the clients to the gate's bbr: measures a client few devices run"
+  lean: record client_tcp_congestion, read like tcp_congestion
+- n: 7
+  at: "2026-12-13T21:09:21Z"
+  note: |-
+    Discovery for P3, not acted on here: netem's jitter reorders packets (its queue sorts by send time), so with the clients' cubic a 1 MiB upload at 100:30 and no loss takes 17-28 s in run 49157189917, against 1 s at the same jitter once netem keeps order (rate 10gbit makes each packet leave no earlier than the one before it). Measured in a local Docker-in-Docker rig with plain TCP from a cubic namespace: 'netem delay 100ms 30ms' 9.6-19.1 s, the same with 'rate 10gbit' 0.95-1.2 s, 'delay 100ms' 0.8 s; a pfifo child under netem did not keep order (16.7-18.1 s). At 5 % loss cubic's own loss response dominates either way (24-34 s at 250:50). P3 changes netem and resets the baseline, so it takes this there. Uploads made the benchmark step 55 min of the job's 75 (47 of them uploading); run 49157189917 passed.

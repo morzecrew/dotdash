@@ -39,7 +39,7 @@ jq -r --slurpfile base "${2:-/dev/null}" '
   # Uploads and fetches under load, from benchmarks that have them.
   (if any(.scenarios[]; has("uploads")) then
     "",
-    "\(.transfers) × 1 MiB up per row, and 10 fetches during one 8 MiB download.",
+    "\(.transfers) × 1 MiB up per row, and 10 fetches during 8 MiB downloads.",
     "",
     "| delay | loss | transport | 1 MiB up done | up Mbit/s p50 | fetches ok under load | TTFB p50 under load |",
     "| --- | --- | --- | --- | --- | --- | --- |",

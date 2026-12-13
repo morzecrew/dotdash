@@ -11,7 +11,7 @@
 # and reaches the client's SOCKS inbound over loopback, which netem leaves
 # alone. Per scenario and transport: N small fetches (time to first byte,
 # total time), M transfers of 1 MiB and M uploads of 1 MiB (throughput too),
-# and 10 small fetches during one 8 MiB download (under load). Every fetch is a raw
+# and 10 small fetches during 8 MiB downloads (under load). Every fetch is a raw
 # record with its outcome (stats.jq beside this script), and each figure comes
 # from the ok ones, only with enough of them. Then, unimpaired, how long each
 # client takes to get through again once `morzer restart xray` has brought
@@ -149,11 +149,14 @@ upload() {
   [[ ${n} =~ ^[0-9]+$ ]] || n=0
   echo "${line% * *} ${n} ${line##* }"
 }
-# <transport>: 10 fetches of / while one 8 MiB download of /blob8 runs; the
-# download's own line goes to ${work}/load.
+# <transport>: 10 fetches of / while 8 MiB downloads of /blob8 run back to
+# back, from the first fetch until the last has ended (one alone ends first);
+# the downloads' lines go to ${work}/load.
 under_load() {
-  fetch "$1" "${target}/blob8" 120 >"${work}/load" &
+  rm -f "${work}/loaded"
+  while [ ! -e "${work}/loaded" ]; do fetch "$1" "${target}/blob8" 120; done >"${work}/load" &
   for _ in $(seq 10); do fetch "$1" "${target}/" 15; done
+  touch "${work}/loaded"
   wait "$!"
 }
 impair() { # <transport> <delay ms> <jitter ms> <loss %>
@@ -197,7 +200,7 @@ for d in ${delays}; do
       big=$(repeat "${transfers}" fetch "${t}" "${target}/blob" 90 | tally "${t}" "${s}" transfer 1048576)
       up=$(repeat "${transfers}" upload "${t}" 90 | tally "${t}" "${s}" upload 1048576)
       loaded=$(under_load "${t}" | tally "${t}" "${s}" under_load 2)
-      # The download itself: raw only, to show whether the fetches overlapped it.
+      # The downloads themselves: raw only, to show the fetches overlapped them.
       tally "${t}" "${s}" load 8388608 <"${work}/load" >/dev/null
       jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
         --argjson small "${small}" --argjson big "${big}" --argjson up "${up}" --argjson loaded "${loaded}" \
@@ -208,6 +211,8 @@ for d in ${delays}; do
   done
 done
 for t in ${transports}; do impair "${t}" 0 0 0; done
+# The clients' own congestion control, which sends every upload.
+client_congestion=$(in_client "${transports%% *}" cat /proc/sys/net/ipv4/tcp_congestion_control) || true
 
 # Unimpaired: once `morzer restart xray` returns, Xray is healthy again; how
 # long until each client gets through, or null if not within 60 s.
@@ -230,11 +235,11 @@ reconnected=$(for t in ${transports}; do echo "${t} ${reconnect[${t}]}"; done |
 jq -s --arg xray "$(docker run --rm --entrypoint /usr/local/bin/xray "${xray}" version | sed -n 1p)" \
   --arg release "$(morzer status --json 2>/dev/null | jq -r '.data.current_release.version // empty' 2>/dev/null)" \
   --arg kernel "$(uname -r)" --arg commit "${BENCH_COMMIT:-}" --arg image "${xray}" \
-  --arg bundle_ci "${BENCH_BUNDLE_CI:-}" --arg congestion "${congestion}" \
+  --arg bundle_ci "${BENCH_BUNDLE_CI:-}" --arg congestion "${congestion}" --arg client_congestion "${client_congestion}" \
   --arg cpu "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | sed -n 1p)" \
   --argjson requests "${requests}" --argjson transfers "${transfers}" --argjson reconnect "${reconnected}" '
   {schema: 2, commit: $commit, xray_image: $image, bundle_ci: $bundle_ci, xray: $xray, release: $release,
-   kernel: $kernel, tcp_congestion: $congestion, cpu: $cpu, requests: $requests, transfers: $transfers,
+   kernel: $kernel, tcp_congestion: $congestion, client_tcp_congestion: $client_congestion, cpu: $cpu, requests: $requests, transfers: $transfers,
    netem: "on the client container'"'"'s egress (client to server)",
    reconnect_after_restart_s: $reconnect,
    reconnect_timed_out: [$reconnect | to_entries[] | select(.value == null) | .key],
