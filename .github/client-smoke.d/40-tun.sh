@@ -403,11 +403,9 @@ ip -o link show Meta >/dev/null 2>&1 && die "as a gateway with Xray stopped, its
 probes lan
 sealed "as a gateway with Xray stopped, the LAN device's probes"
 sudo docker start "${client}" >/dev/null
-lan_gets "as a gateway with Xray back, the LAN device did not get through TUN and dotdash"
-began
-probes lan
-sealed "as a gateway with Xray up, the LAN device's probes"
 # ipv6=block: none of the LAN device's IPv6 reaches the sink, Xray up or down.
+# Before any probe goes through the server, whose connections to the sink,
+# never answered, send their SYN again for seconds after.
 sudo morzer config set ipv6=block >/dev/null
 lan_gets "as a gateway under ipv6=block, the LAN device did not get through TUN and dotdash"
 began
@@ -423,6 +421,9 @@ sudo docker start "${client}" >/dev/null
 sudo morzer config unset ipv6 >/dev/null
 client=$(service_container xray) # re-created by the change
 lan_gets "as a gateway back on ipv6=allow, the LAN device did not get through TUN and dotdash"
+began
+probes lan
+sealed "as a gateway with Xray up, the LAN device's probes"
 sudo iptables -P FORWARD DROP
 sudo ip6tables -P FORWARD "${policy6}"
 sudo sysctl -qw "net.ipv6.conf.all.forwarding=${forward6}"
