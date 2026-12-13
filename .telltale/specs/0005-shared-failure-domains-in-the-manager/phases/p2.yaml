@@ -1,0 +1,328 @@
+# telltale: the log of phase 2 of spec 0005: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 5
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-13T13:23:59Z"
+  plan: |-
+    Files: (1) bundles/server/tasks/facts.sh: exit gains direct, true when a line of the upstream group (the one carrying IPv4, whose exit exit-title finds) is direct, false otherwise, left out when the upstreams secret can't be read; never a byte of the secret printed. (2) bundles/server/compose/compose.yaml: client-config mounts upstreams for that yes/no (no network; it holds every other secret), the gate's comment says so. (3) .github/smoke.d/wave-devices/47-subscription.sh: exit.direct false with the rig's proxy, false with an ipv6-only direct line added, true with a direct line in the upstream group, upstreams restored (51-facts.sh's wave runs without subscription, so no exit there). (4) images/manager adapters/morzer.py: Exit.direct strict bool. (5) app/views.py: kept(servers, facts), each exit IPv4 never looked up and why (direct, or unsaid by an older release); exits(), the list app.cleanip and app.ipapi read at all three kick sites (observe loop, PUT /cleanip, PUT /ipapi), leaves them out; ServerNode.exit_kept for the UI (row 1). (6) app/checks.py: one-exit-network says 'not looked up' rather than 'not looked up yet', as a kept exit never is (row 3, p1#4). (7) web: CleanIpLink (a link to cleanip.io/<exit> in three places) and the no-keys line hidden for a kept exit, a line saying why instead; en.ts; schema.d.ts regenerated (row 1 in spirit: the operator's browser to CleanIP). (8) tests: test_views/test_checks (a direct or unsaid exit never reaches the read function, at the observe loop and the PUT routes), test_morzer (exit.direct shape). (9) docs: operate/server.md facts table and CleanIP section, guides/upstreams.md direct section. (10) CHANGELOG [Unreleased]. Every other path checked: alerts never carry an address (core/alerts.py), diagnostics export no exit, hint/acme/releases/telegram/bucket send no exit. Unsettled by the spec: (a) how the server knows a line is direct: client-config reads the upstreams secret (unlisted; load-bearing, a credential's scope). (b) which lines mark the exit: any direct line of the upstream group, wherever it stands, not only the one carrying now (unlisted). (c) a server on an older release, no field: its exit is not looked up (unlisted; the brief asks for it decided). (d) one IPv4 reported by two servers, one marking it direct or unsaid: kept for both (unlisted). (e) the field's shape: exit.direct, true or false always from this release, so absence means an older release (unlisted; a facts contract, load-bearing). (f) the CleanIP report link hidden for a kept exit (unlisted). Two load-bearing gaps (a, e): ready.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:06Z"
+  attempt: 1
+  claim: |-
+    Whether an upstreams line is direct is known only from the upstreams secret, which today only the gate, vpn and warm mount; the facts task runs in client-config, which does not
+  evidence: bundles/server/compose/compose.yaml:96
+  action: decided
+  proposal: |-
+    ASSUMED: client-config mounts the upstreams secret, read by the facts task for whether a line of the upstream group is direct and never printed; it has no network and holds every other secret
+  options:
+  - |-
+    client-config reads the secret: one compose line, no network to leak it through, no image change
+  - |-
+    the gate's image writes which lines are direct where the facts read it: a platform-images PR and a pin bump before it works
+  - |-
+    compare the exit with the address the server's domain resolves to: misses a server fronted by a CDN, and asks DNS from the server
+  lean: client-config reads the secret
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:06Z"
+  attempt: 1
+  claim: |-
+    The server cannot tell which line carried exit-title's ask, so a direct line kept as a fallback behind a proxy cannot be told from one carrying traffic
+  evidence: bundles/server/tasks/exit-title.sh:84-87
+  action: decided
+  proposal: |-
+    ASSUMED: a server's facts mark its exit direct whenever a line of the upstream group, which carries IPv4, is direct, wherever it stands; a line in group ipv6 alone does not mark it
+  options:
+  - |-
+    any direct line of the upstream group: a proxy's exit behind a direct fallback is not looked up either
+  - |-
+    only the line carrying now: needs the gate to say which line answered, which it doesn't
+  - |-
+    any direct line, ipv6 group too: a proxy's IPv4 exit beside the server's own IPv6 loses its lookups for nothing
+  lean: any direct line of the upstream group
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    A server on a release before the mark reports its exit without exit.direct, so its facts cannot say whether the exit is its own address
+  evidence: bundles/server/tasks/facts.sh:69-80
+  action: decided
+  proposal: |-
+    ASSUMED: an exit whose server's facts carry no exit.direct (a release before the mark) is not looked up, and the Exit card says it waits on an update
+  options:
+  - |-
+    not looked up until the server updates: row 1 holds on every release; the Exit card has no lookups meanwhile
+  - |-
+    looked up as before: a direct line's exit on an older server still reaches CleanIP and ipapi.is, against row 1
+  lean: not looked up until the server updates
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    Two servers can report one exit IPv4, one through a proxy and one marking it its direct line's (a proxy run on that server's own line), and the spec doesn't say which wins
+  evidence: images/manager/src/dotdash_manager/app/views.py:646-655
+  action: decided
+  proposal: |-
+    ASSUMED: an exit IPv4 any live server marks direct, or reports without the mark, is not looked up, whatever another server says of it
+  options:
+  - |-
+    kept when any server marks it direct or unsaid: an address that is any server's own never leaves
+  - "judged per server: one server's false sends another's own address"
+  lean: kept when any server marks it direct or unsaid
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    The facts' exit object carries optional fields that are absent when unknown, so a mark only present when true could not tell a server's 'not direct' from an older release
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:137-143
+  action: decided
+  proposal: |-
+    ASSUMED: server facts carry exit.direct, true or false, on every exit from this release; absent only from an older release or when the upstreams secret can't be read
+  options:
+  - "exit.direct true or false always: absence means an older release"
+  - |-
+    present only when true: absence is ambiguous, so every older server would read as not direct
+  - |-
+    a top-level key apart from exit: the mark is about the exit, and exists only with one
+  lean: exit.direct true or false always
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    Each exit in the manager's UI links to its report on cleanip.io, so an operator's click sends a direct line's exit to CleanIP even with the lookups kept from it
+  evidence: images/manager/web/src/features/cleanip/api.ts:21-22
+  action: decided
+  proposal: |-
+    ASSUMED: an exit kept from lookups shows no link to its CleanIP report, and says why in place of the line about keys
+  options:
+  - |-
+    hide the link for a kept exit: the operator's browser never sends it either
+  - |-
+    keep the link: the operator's own click, but the manager handing a server's own address to CleanIP
+  lean: hide the link for a kept exit
+- n: 8
+  decision: 3
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T13:27:06Z"
+  attempt: 1
+  claim: |-
+    one-exit-network counts exits with no ASN as 'not looked up yet', but an exit kept from lookups (a direct line's, or unsaid by an older release) never will be, so 'yet' would stand forever
+  evidence: images/manager/src/dotdash_manager/app/checks.py:442
+  action: departed
+  options:
+  - |-
+    'not looked up: N of M exits': true of an exit pending and of one kept alike; P1 is unreleased, so no dismissal's fingerprint moves
+  - |-
+    count kept exits apart ('never looked up: N'): a second clause for a case the Exit card already explains
+  - "leave 'yet': wrong for every network with a direct server"
+  lean: "'not looked up: N of M exits'"
+- n: 9
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T13:33:45Z"
+  attempt: 1
+  claim: |-
+    Touched app/views.py and app/checks.py: an exit a server marks direct, or reports unmarked, reaches neither CleanIP nor ipapi.is from the observe loop or a key set, whatever another server says of it; the test fails with exits() as it was (a direct exit read)
+  evidence: |-
+    `uv run pytest -q tests/test_checks.py -k "direct_or_unsaid or only_servers"` 2 passed
+  action: decided
+- n: 10
+  at: "2026-12-13T13:33:45Z"
+  note: |-
+    Every path that sends an exit off the manager was checked: views.exits() feeds all three kicks (observe loop, PUT /cleanip, PUT /ipapi); alerts carry no address (core/alerts.py); the diagnostics export carries no exit; hint, acme, releases, the bucket and Telegram send none. The UI's link to cleanip.io/<exit> is the one other path, hidden for a kept exit (p2#7), checked by web/src/features/cleanip/Exit.test.tsx.
+- n: 11
+  at: "2026-12-13T13:33:45Z"
+  note: |-
+    Deliberately not applied: the server's own asks about its exit. exit-title asks exit_info_url (ipinfo.io) for the exit's country and exit_score_url (proxycheck.io) for its score, from the exit itself; with a direct line that is the server's own address asking about itself. Row 1 governs the manager, so P2 leaves them; if the owner wants them kept too, exit-title can skip both while facts.sh's direct test holds, or exit_score_url=none and a title without the country turn them off today.
+- n: 12
+  at: "2026-12-13T13:33:52Z"
+  note: |-
+    Correction to p2#11: exit_info_url has no none, so only exit_score_url=none (or subscription off) stops a server's own asks today; the country lookup goes on while subscription is on.
+- n: 13
+  decision: 1
+  grade: LOCKED
+  class: discovery
+  at: "2026-12-13T13:42:18Z"
+  attempt: 1
+  claim: |-
+    The facts' exit.direct is read from the upstreams secret as it is now, while exit.ipv4 is the exit exit-title last found, asked every 10 minutes and kept when an ask fails: once a direct line is dropped, the server's own address goes out marked direct=false until the next ask answers, forever if the new lines never do
+  evidence: bundles/server/tasks/exit-title.sh:76-94
+  action: halted
+  proposal: |-
+    ASSUMED: server facts mark the exit direct too while it was last found less than 60 s after the upstreams secret last changed, as it may be the old lines'; exit-title touches /exit/title at every answer, so the mark clears at its next ask through the new lines
+  options:
+  - |-
+    mark an exit found before the lines changed (60 s for the gate to take them) direct: kept from lookups until exit-title's next answer, at most 10 minutes after any change of the secret
+  - |-
+    restart exit-title with the upstreams and drop its exit at start, as the observatory drops its verdicts: the subscriptions' title and the facts' exit go for a moment on every change, and its first ask must still wait for the gate
+  - |-
+    the manager remembers every address ever marked direct: a persisted list in the sealed state, missed for a server updated and moved off direct in one apply
+  lean: mark an exit found before the lines changed direct
+- n: 14
+  decision: 1
+  grade: LOCKED
+  class: discovery
+  at: "2026-12-13T13:42:18Z"
+  attempt: 1
+  claim: |-
+    The gate's parser splits a line on any whitespace, a carriage return included, while the facts' awk splits on spaces and tabs, so an upstreams secret saved with CRLF line ends reads direct to the gate and not to the facts
+  evidence: bundles/server/tasks/facts.sh:85-91
+  action: halted
+  options:
+  - |-
+    treat a carriage return as a space in the facts' parse: one character in the pattern
+  - |-
+    leave it: a secret pasted from a Windows editor sends the server's own address out
+  lean: "treat a carriage return as a space in the facts' parse"
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    The build keeps an exit any machine's facts mark direct or leave unmarked, published or not, wider than p2#5's live servers: a server joined but not yet published counts, and so would a relay or canary whose facts carried an exit, which none prints
+  evidence: images/manager/src/dotdash_manager/app/views.py:657-668
+  action: decided
+  proposal: |-
+    ASSUMED: an exit IPv4 that any machine's facts, in the live roster or not, mark direct or report without the mark is not looked up, whatever another server says of it
+  options:
+  - |-
+    every machine's facts: a server not yet published still has an own address
+  - |-
+    the live roster's servers alone, as p2#5 read: a joined server's own address goes out until its first Publish
+  lean: "every machine's facts"
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    The design's Scope says no contract changes, while section 10's P2 asks server facts to mark a direct line's exit: the build adds exit.direct to the facts the manager's adapter validates
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:144-147
+  action: decided
+  proposal: |-
+    ASSUMED: P2 adds exit.direct (true or false) to server facts, its one contract change; Scope's 'no contract changes' is P1's
+  options:
+  - "read Scope as P1's: section 10 is the owner's later word"
+  - "no facts field: the owner's chosen fix can't be built"
+  lean: "read Scope as P1's"
+- n: 17
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    Row 1 binds the manager, but the server's exit-title asks exit_info_url (ipinfo.io) and exit_score_url (proxycheck.io) about its exit from the exit itself, so with a direct line the server's own address reaches both, the reputation database section 5.4 names among them
+  evidence: bundles/server/tasks/exit-title.sh:70-87
+  action: decided
+  proposal: |-
+    ASSUMED: a server's exit-title asks exit_info_url and exit_score_url about its exit with a direct line too: the asks come from the exit itself, which every site a device visits sees
+  options:
+  - |-
+    leave them: the address asks about itself, as it reaches every site anyway; exit_score_url=none stops the score
+  - |-
+    exit-title skips both while a direct line is in the upstream group: it needs the mark, which only client-config can read today
+  - |-
+    exit_info_url=none as exit_score_url has: the operator turns the country off by hand
+  lean: leave them
+- n: 18
+  at: "2026-12-13T13:42:51Z"
+  note: |-
+    Not built after the STOP (review finding): pages/docs/operate/monitoring.md's One exit network entry doesn't say that an exit kept from lookups (direct, or from a server not yet updated) has no network to compare; one sentence there, with the p2#13 fix.
+- n: 19
+  at: "2026-12-13T13:42:55Z"
+  review: |-
+    11 findings: 0 fixed, 6 logged (p2#13 and p2#14 halts on row 1: a stale exit sent marked direct=false, and CRLF lines; p2#15-18), 5 already logged (p2#2, p2#3, p2#4, p2#7, p2#8)
+- n: 20
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:43:30Z"
+  attempt: 1
+  claim: |-
+    The owner answered p2#13 on 2026-12-13, row 1 standing, with its lean: mark recent exits direct (exit-title touches /exit/title at each answer; the facts also mark the exit direct while it was found less than 60 s after the upstreams secret last changed); passed over: restarting exit-title to drop its exit, and a manager memory of addresses once marked direct
+  evidence: bundles/server/tasks/exit-title.sh:76-94
+  action: decided
+- n: 21
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:43:30Z"
+  attempt: 1
+  claim: |-
+    The owner answered p2#14 on 2026-12-13, row 1 standing, with its lean: treat a carriage return as a space in the facts' parse, gsub(/[|\r]/, " "); passed over: leaving CRLF secrets read as not direct
+  evidence: bundles/server/tasks/facts.sh:85-91
+  action: decided
+- n: 22
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:47:00Z"
+  attempt: 1
+  claim: |-
+    Built p2#20 and p2#21: an exit found less than 60 s after the upstreams secret last changed, and a direct line in a CRLF secret, go out marked direct, so the manager keeps them from lookups. No local test reaches the server's facts: the server smoke's wave-devices checks both, each failing without its fix (a fresh exit beside a CRLF direct line must read true; right after the direct line is dropped, the exit found through it must read true), and the facts block was run in the server's Caddy image against both cases
+  evidence: ".github/smoke.d/wave-devices/47-subscription.sh:105-140"
+  action: decided
+- n: 23
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T15:55:44Z"
+  attempt: 1
+  claim: |-
+    The gate splits a line on every Unicode space (Go's strings.Fields: a non-breaking space, U+0085, vertical tab and form feed too), while the facts' parse after p2#21 splits on spaces, tabs, | and a carriage return, so a line like name=home |<NBSP>direct reads direct to the gate and not to the facts
+  evidence: bundles/server/tasks/facts.sh:85-93
+  action: decided
+  proposal: |-
+    ASSUMED: the facts' parse of the upstreams secret treats | and every byte outside printable ASCII as a space, so every line the gate reads as direct reads direct to the facts, and some it doesn't (a | inside a password) read direct too
+  options:
+  - |-
+    every byte outside printable ASCII, and |, as a space: p2#21's answer carried to every space the gate splits on; a false direct costs an exit's lookups, never an address
+  - |-
+    list Go's spaces one by one in the pattern: exact, a dozen UTF-8 sequences to keep in step with Go
+  - |-
+    carriage return alone, as p2#21 reads: a non-breaking space pasted from a web page sends the server's own address out
+  lean: "every byte outside printable ASCII, and |, as a space"
+- n: 24
+  at: "2026-12-13T15:57:46Z"
+  note: |-
+    Review finding, left as p2#6 has it: a server on this release whose facts can't read the upstreams secret (required, and mounted in client-config, so rare) reports its exit unmarked, kept as unsaid, and the Exit card gives the update as the reason, which is the wrong one there; the address still never leaves.
+- n: 25
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T15:57:47Z"
+  attempt: 1
+  claim: |-
+    The facts' mark, run as the task runs it in the server's Caddy image: true for a direct line behind a proxy, tags after it, in both groups, after CRLF line ends or a non-breaking space, and for an exit found less than 60 s after the upstreams changed or before; false for a proxy alone found a minute on, an IPv6-only direct line, a commented one and a password reading direct. Each case fails with its fix taken out (the 60 s window, the carriage return, the non-ASCII space)
+  evidence: "`bash .github/tests/client-config.sh` client-config: all cases pass"
+  action: decided
+- n: 26
+  at: "2026-12-13T15:57:50Z"
+  review: |-
+    12 findings: 2 fixed (a non-breaking space or other Unicode space before direct, p2#23; the facts' mark now has a local test in .github/tests/client-config.sh, p2#25), 1 logged (p2#24), 9 already logged (p2#2, p2#3, p2#4, p2#7, p2#8, p2#13/p2#20, p2#15, p2#16, p2#17)

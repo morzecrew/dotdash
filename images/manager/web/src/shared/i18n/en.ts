@@ -1650,6 +1650,10 @@ export const en = {
         abuseTip: 'ipapi.is: the share of the owner’s network seen in abuse lately.',
         noKeys: 'Its purity, look and origin come with a CleanIP key, a second opinion with an ipapi.is key: both under',
         advanced: 'Settings › Advanced',
+        kept: {
+            direct: 'Not looked up: it may be the server’s own address, from a direct line now or before its lines last changed.',
+            unsaid: 'Not looked up until the server is updated: its release doesn’t say whether a direct line gives it.',
+        },
         via: (line: string) => `via ${line}`,
         alsoUses: 'Also leaving here',
         servers: 'Servers',

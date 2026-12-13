@@ -660,7 +660,7 @@ function describe(ctx: Ctx): View {
                 !!s.exit && {
                     title: en.exit.title,
                     meta: line ? en.exit.via(line) : undefined,
-                    action: <CleanIpLink exit={s.exit} />,
+                    action: <CleanIpLink server={s} />,
                     body: (
                         <div className='tp-sec__body ex-body'>
                             <Code value={exitTitle(s) ?? s.exit} />
@@ -670,7 +670,10 @@ function describe(ctx: Ctx): View {
                                 server={s}
                                 compact
                             />
-                            {!s.exit_check && !s.exit_ipapi && <NoKeys compact />}
+                            <NoKeys
+                                server={s}
+                                compact
+                            />
                             {shared.length > 0 && (
                                 <span className='k-t-meta'>
                                     {en.exit.alsoUses}:{' '}
@@ -910,7 +913,7 @@ function describe(ctx: Ctx): View {
                 {
                     title: en.exit.whatSitesSee,
                     meta: exitMeta(s),
-                    action: <CleanIpLink exit={s.exit} />,
+                    action: <CleanIpLink server={s} />,
                     body: (
                         <div className='tp-sec__body ex-body'>
                             <Owner server={s} />
@@ -950,7 +953,10 @@ function describe(ctx: Ctx): View {
                                 server={s}
                                 compact
                             />
-                            {!s.exit_check && !s.exit_ipapi && <NoKeys compact />}
+                            <NoKeys
+                                server={s}
+                                compact
+                            />
                         </div>
                     ),
                 },

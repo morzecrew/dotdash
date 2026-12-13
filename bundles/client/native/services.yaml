@@ -76,6 +76,21 @@ services:
     environment:
       XRAY_METRICS_URL: http://127.0.0.1:7893
 
+  # The location task's program, which apply never starts: where traffic
+  # through dotdash exits, asked through the probe port, which goes to
+  # dotdash whatever the rules say (templates/darwin/config.json.tmpl), and
+  # the Mac's timezone and its console user's locale. Root, as reading that
+  # locale as its user needs.
+  location:
+    program: {image: xray, path: usr/local/bin/xray-entrypoint}
+    user: root
+    oneshot: true
+    environment:
+      XRAY_EXIT_PROXY: socks5h://127.0.0.1:7891
+      XRAY_EXIT_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_URL:-https://api.ipify.org}
+      XRAY_EXIT_URL6: ${DOTDASH_CLIENT_PARAM_LOCATION_URL6:-https://api6.ipify.org}
+      XRAY_EXIT_INFO_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_INFO_URL:-https://ipinfo.io}
+
   # The proxy-config task's program, which apply never starts.
   proxy-config:
     program: {release: tasks/proxy-config.sh}

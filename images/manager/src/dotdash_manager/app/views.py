@@ -401,6 +401,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
     update ticket (Tickets.updates) and its share through (through)."""
     known, updates, shares = known or {}, updates or {}, shares or {}
     o, live = net.observed, {m.name for m in net.live.roster.machines}
+    no = kept_exits({n: k.facts for n, k in o.facts.items()})
     ceiling, now = net.settings.update_minutes * 60, int(time.time())
     out = []
     for m in net.machines():
@@ -452,7 +453,7 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             reading_at=f.get("checked_at"), internet=f.get("internet"),
             direct_ms=f.get("direct_ms") if type(f.get("direct_ms")) is int else None,
             readings={key: reading(r) for _, key, r in readings(roster, {m.name: f})} if isinstance(m, Canary) else {},
-            server=server(roster, m, kept and f, burnt, checks, ipapi) if isinstance(m, Server) else None,
+            server=server(roster, m, kept and f, burnt, checks, ipapi, no) if isinstance(m, Server) else None,
             relay=relay(roster, m, kept and f, h, o.stands, o.hidden) if isinstance(m, Relay) else None,
             traffic=counted(f.get("traffic"), "started"), addresses=counted(f.get("addresses"), "at"),
             warnings=warnings(o.verdicts, m),
@@ -598,6 +599,8 @@ class ServerNode(BaseModel):
     exit_check: IpCheck | None = None
     # What ipapi.is said of it, with the operator's key (app.ipapi).
     exit_ipapi: IpapiCheck | None = None
+    # Why that exit is never looked up (kept_exits), or None while it may be.
+    exit_kept: Literal["direct", "unsaid"] | None = None
     # Each of its upstreams lines by its tag (upstream-0, upstream-b1), as its
     # gate last probed it: empty until its facts carry them.
     upstreams: dict[str, Upstream] = {}
@@ -630,7 +633,7 @@ def links(net: Network, r: Relay, f: dict) -> list[GroupLink]:
 
 
 def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[str, IpCheck] | None = None,
-           ipapi: dict[str, IpapiCheck] | None = None) -> ServerNode:
+           ipapi: dict[str, IpapiCheck] | None = None, kept: dict[str, str] | None = None) -> ServerNode:
     if not f:
         return ServerNode(name=s.name, group=net.group_of(s), facts=False, burnt=burnt, cdns=cdn_refs(net, s, f))
     serves = ["reality", "xhttp"] + ([f"xhttp-reality {f['xhttp_reality_port']}"] if "xhttp_reality_port" in f else [])
@@ -641,6 +644,7 @@ def server(net: Network, s: Server, f: dict | None, burnt: bool, checks: dict[st
                       serves=serves, burnt=burnt, exit=exit_of(f), exit_score=(f.get("exit") or {}).get("score"),
                       exit_check=(checks or {}).get(ip := str((f.get("exit") or {}).get("ipv4"))),
                       exit_ipapi=(ipapi or {}).get(ip), exit_ip=(f.get("exit") or {}).get("ipv4"),
+                      exit_kept=(kept or {}).get(ip),
                       upstreams=f.get("upstreams") or {}, upstream_mode=f.get("upstream_mode"))
 
 
@@ -650,9 +654,25 @@ def exits_by(net: Aggregate) -> dict[str, str]:
             if (k := net.observed.facts.get(s.name)) and (ip := (k.facts.get("exit") or {}).get("ipv4"))}
 
 
+def kept_exits(facts: dict[str, dict]) -> dict[str, str]:
+    """Each exit in the machines' facts never looked up, and why: direct,
+    some server's facts mark it a direct line's, maybe that server's own
+    address; unsaid, some server's don't say (a release before exit.direct).
+    Whatever another server says of the same address, and whether either is
+    published yet: a server's own address never leaves for a lookup."""
+    out: dict[str, str] = {}
+    for f in facts.values():
+        e = f.get("exit") or {}
+        if (ip := e.get("ipv4")) and e.get("direct") is not False and out.get(ip) != "direct":
+            out[ip] = "direct" if e.get("direct") else "unsaid"
+    return out
+
+
 def exits(net: Aggregate) -> list[str]:
-    """The live servers' exits as their facts say them: what app.cleanip reads."""
-    return list(exits_by(net).values())
+    """The live servers' exits as their facts say them, but those kept: what
+    app.cleanip and app.ipapi look up, and nothing else."""
+    no = kept_exits({n: k.facts for n, k in net.observed.facts.items()})
+    return [ip for ip in exits_by(net).values() if ip not in no]
 
 
 def exit_of(f: dict) -> str | None:
@@ -695,9 +715,10 @@ def topology(net: Aggregate, checks: dict[str, IpCheck] | None = None,
     live = net.draft.roster if draft else live
     facts = {n: k.facts for n, k in o.facts.items()}
     burnt = lambda name: o.health.get(name, {}).get("fails", 0) >= BURN_AFTER
+    no = kept_exits(facts)
     return Topology(
         groups=[g.name for g in live.group],
-        servers=[server(live, s, facts.get(s.name), burnt(s.name), checks, ipapi) for s in live.server],
+        servers=[server(live, s, facts.get(s.name), burnt(s.name), checks, ipapi, no) for s in live.server],
         relays=[relay(live, r, facts.get(r.name), o.health.get(r.name, {}), o.stands, o.hidden) for r in live.relay],
         canaries={c.name: c.watches for c in live.canary},
         clients={c.name: c.device for c in live.client},

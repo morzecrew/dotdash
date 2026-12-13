@@ -201,3 +201,11 @@ entries:
   - |-
     the sink alone: the CI stand-in is local, so an unmarked subscription would pass, and a rule layout sync left half-built would show only when a leak did
   lean: keep both checks
+- n: 17
+  at: "2026-12-13T16:39:36Z"
+  note: |-
+    platform-images PR morzecrew/platform-images#255, now at f650742 after its review bots: the stamp marks every spelling Xray's decoder takes (streamSettings, downloadSettings, sockopt, mark in any case), drops a subscription's customSockopt, which could set SO_MARK again, and reads XRAY_SUBSCRIPTION_MARK as decimal or 0x hex, never octal. Same contract as p4#3; the rig run was on 57a503b, whose stamping of canonical keys is unchanged.
+- n: 18
+  at: "2026-12-13T16:39:36Z"
+  review: |-
+    17 findings: 2 fixed (row 2: the bound probes send a datagram to 53 beside the DNS query; row 14: the bound probes run in every tun leak scenario, no links, Xray killed and the kill switch with Xray stopped too), 4 logged (p4#13-16), 11 already logged (p4#2, p4#3, p4#4, p4#5, p4#7, p4#8, p4#10, p4#11, p4#12)

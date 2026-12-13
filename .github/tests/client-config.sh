@@ -3,6 +3,7 @@
 # image's shell, the Xray image's binaries, the secrets as files) against a
 # matrix of parameters, its links and Xray config checked with jq: what the
 # rig's smoke would catch only after an install, in seconds and without one.
+# Then the facts task's mark on the exit (exit.direct), in the same setup.
 # Last, a wider matrix's whole output (--full, stdout and stderr) against
 # client-config.golden beside this file, so a refactor proves it changes
 # nothing; a change meant to show runs it with UPDATE_GOLDEN=1, and the
@@ -557,6 +558,35 @@ printf '%s\n' "$out" | grep -q 'pinSHA256\|pinnedPeerCertSha256' && fail "site: 
 cc HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,192.0.2.7" -- --check >/dev/null &&
   grep -qxF 'warning: servers: 192.0.2.7 is no DNS name, which hysteria2_cert=own'"'"'s certificate needs; no Hysteria2 link to it' "$work/err" ||
   fail "own: --check fails on a server named by its address, or doesn't warn of it: $(cat "$work/err")"
+
+echo "== the facts' exit.direct: true while a line of the upstream group is direct, as the gate splits it, or the exit was found less than 60 s after the upstreams last changed"
+mkdir -p "$work/exit"
+printf 203.0.113.7 >"$work/exit/title"
+chmod 644 "$work/exit/title"
+mark() { # <want> <seconds the exit was found after the upstreams changed> <upstreams, printf %b> <what>
+  local got
+  printf '%b' "$3" >"$work/secrets/upstreams"
+  chmod 644 "$work/secrets/upstreams"
+  touch -d @1800000000 "$work/secrets/upstreams"
+  touch -d "@$((1800000000 + $2))" "$work/exit/title"
+  got=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$work/exit:/exit:ro" \
+    -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 "$caddy" sh /task/facts.sh 2>/dev/null |
+    jq -c .exit.direct)
+  [ "$got" = "$1" ] || fail "facts: $4: exit.direct is ${got:-absent}, not $1"
+}
+proxy='socks5://u:p@192.0.2.1:1080 name=a\n'
+mark false 60 "$proxy" "a proxy alone, its exit found a minute on"
+mark true 59 "$proxy" "an exit found less than a minute after the lines changed, maybe the old lines'"
+mark true -600 "$proxy" "an exit found before the lines changed"
+mark true 600 "${proxy}name=home | direct\n" "a direct line behind a proxy"
+mark true 600 "${proxy}direct name=home\n" "a direct line, its tags after it"
+mark false 600 "${proxy}name=home6 group=ipv6|direct\n" "a direct line for IPv6 alone"
+mark true 600 "${proxy}group=ipv6,upstream|direct\n" "a direct line in both groups"
+mark true 600 'socks5://u:p@192.0.2.1:1080\r\ndirect\r\n' "CRLF line ends"
+mark true 600 "${proxy}name=home |\xc2\xa0direct\n" "a non-breaking space before direct"
+mark false 600 "${proxy}# name=home | direct\n" "a direct line commented out"
+mark false 600 'socks5://u:direct@192.0.2.1:1080\n' "direct as a password"
+rm -f "$work/secrets/upstreams"
 
 echo "== the golden: every transport, profile and relays field, pools, cdn_extra, kinds, direct=false, several servers"
 gold() { # <case> <env assignments...> -- <client-config arguments...>: the case's exit code, stdout and stderr, appended to $work/golden

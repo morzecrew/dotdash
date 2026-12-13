@@ -83,3 +83,58 @@ decisions:
   text: |-
     one-provider reads the published roster's labels, so a Provider set in Edit counts after Publish; a relay counts in every group it carries (all of them with groups unset), standby, spare or not yet joined alike
   from: p1#17
+- id: 11
+  grade: ASSUMED
+  text: |-
+    client-config mounts the upstreams secret, read by the facts task for whether a line of the upstream group is direct and never printed; it has no network and holds every other secret
+  from: p2#2
+- id: 12
+  grade: ASSUMED
+  text: |-
+    a server's facts mark its exit direct whenever a line of the upstream group, which carries IPv4, is direct, wherever it stands; a line in group ipv6 alone does not mark it
+  from: p2#3
+- id: 13
+  grade: ASSUMED
+  text: |-
+    an exit whose server's facts carry no exit.direct (a release before the mark) is not looked up, and the Exit card says it waits on an update
+  from: p2#4
+- id: 14
+  grade: ASSUMED
+  text: |-
+    server facts carry exit.direct, true or false, on every exit from this release; absent only from an older release or when the upstreams secret can't be read
+  from: p2#6
+- id: 15
+  grade: ASSUMED
+  text: |-
+    an exit kept from lookups shows no link to its CleanIP report, and says why in place of the line about keys
+  from: p2#7
+- id: 16
+  grade: ASSUMED
+  text: |-
+    an exit IPv4 that any machine's facts, in the live roster or not, mark direct or report without the mark is not looked up, whatever another server says of it
+  from: p2#15
+- id: 17
+  grade: ASSUMED
+  text: |-
+    P2 adds exit.direct (true or false) to server facts, its one contract change; Scope's 'no contract changes' is P1's
+  from: p2#16
+- id: 18
+  grade: ASSUMED
+  text: |-
+    a server's exit-title asks exit_info_url and exit_score_url about its exit with a direct line too: the asks come from the exit itself, which every site a device visits sees
+  from: p2#17
+- id: 19
+  grade: ASSUMED
+  text: |-
+    the facts' parse of the upstreams secret treats | and every byte outside printable ASCII as a space, so every line the gate reads as direct reads direct to the facts, and some it doesn't (a | inside a password) read direct too
+  from: p2#23
+- id: 20
+  grade: ASSUMED
+  text: |-
+    Server facts also mark the exit direct while it was found less than 60 s after the upstreams secret last changed, as it may be the old lines' exit; exit-title stamps /exit/title with the time of the ask that found it, so the mark clears at its next answer through the new lines.
+  from: p2#13
+declined:
+- from: p2#5
+  at: "2026-12-13T16:15:26Z"
+  why: |-
+    Replaced by p2#15, which counts every machine's facts, published or not, not only live servers'.

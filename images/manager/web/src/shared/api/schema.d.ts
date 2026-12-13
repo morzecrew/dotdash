@@ -3993,6 +3993,8 @@ export interface components {
             exit_score?: components["schemas"]["ExitScore"] | null;
             exit_check?: components["schemas"]["IpCheck"] | null;
             exit_ipapi?: components["schemas"]["IpapiCheck"] | null;
+            /** Exit Kept */
+            exit_kept?: ("direct" | "unsaid") | null;
             /**
              * Upstreams
              * @default {}
