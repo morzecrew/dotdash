@@ -149,13 +149,15 @@ while True:
 direct || die "the rig's LAN resolver does not answer leak.test: $(leak)"
 
 # The sink (above): its log opened once its socket is bound. It answers
-# nothing, so its own reverse-path filter needs no way back to a source.
+# nothing, ARP included: a namespace takes the runner's rp_filter, under
+# which it would refuse to answer for a source it has no way back to, such
+# as the server's, so its neighbour entry is fixed instead.
 sudo ip netns add sink
 sudo ip link add sinkbr type veth peer name sinkif
 sudo ip link set sinkif netns sink
 sudo ip addr add 10.96.0.1/24 dev sinkbr && sudo ip link set sinkbr up
-sudo ip netns exec sink sh -c 'ip addr add 10.96.0.2/24 dev sinkif && ip link set sinkif up
-  sysctl -qw net.ipv4.conf.sinkif.rp_filter=0'
+sudo ip netns exec sink sh -c 'ip addr add 10.96.0.2/24 dev sinkif && ip link set sinkif up'
+sudo ip neigh replace 10.96.0.2 lladdr "$(sudo ip netns exec sink cat /sys/class/net/sinkif/address)" dev sinkbr nud permanent
 sudo ip netns exec sink python3 -c '
 import socket, sys
 s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800))

@@ -100,3 +100,7 @@ entries:
   options:
   - "UDP to 53 only, as row 1 names: UDP leaving by the uplink stays untested"
   lean: a second datagram to 443
+- n: 10
+  at: "2026-12-13T13:46:42Z"
+  note: |-
+    Found by the second break run: the TEE matched the server's packets but the sink logged none, as a new network namespace takes the runner's IPv4 all.rp_filter (2 on its Ubuntu, 0 on a workstation), under which the sink refuses ARP for a source it has no way back to. The rig now fixes the sink's neighbour entry, so no ARP is asked; checked against rp_filter 2 in a throwaway container.
