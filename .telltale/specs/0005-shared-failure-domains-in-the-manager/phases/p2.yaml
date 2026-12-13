@@ -160,3 +160,101 @@ entries:
   at: "2026-12-13T13:33:52Z"
   note: |-
     Correction to p2#11: exit_info_url has no none, so only exit_score_url=none (or subscription off) stops a server's own asks today; the country lookup goes on while subscription is on.
+- n: 13
+  decision: 1
+  grade: LOCKED
+  class: discovery
+  at: "2026-12-13T13:42:18Z"
+  attempt: 1
+  claim: |-
+    The facts' exit.direct is read from the upstreams secret as it is now, while exit.ipv4 is the exit exit-title last found, asked every 10 minutes and kept when an ask fails: once a direct line is dropped, the server's own address goes out marked direct=false until the next ask answers, forever if the new lines never do
+  evidence: bundles/server/tasks/exit-title.sh:76-94
+  action: halted
+  proposal: |-
+    ASSUMED: server facts mark the exit direct too while it was last found less than 60 s after the upstreams secret last changed, as it may be the old lines'; exit-title touches /exit/title at every answer, so the mark clears at its next ask through the new lines
+  options:
+  - |-
+    mark an exit found before the lines changed (60 s for the gate to take them) direct: kept from lookups until exit-title's next answer, at most 10 minutes after any change of the secret
+  - |-
+    restart exit-title with the upstreams and drop its exit at start, as the observatory drops its verdicts: the subscriptions' title and the facts' exit go for a moment on every change, and its first ask must still wait for the gate
+  - |-
+    the manager remembers every address ever marked direct: a persisted list in the sealed state, missed for a server updated and moved off direct in one apply
+  lean: mark an exit found before the lines changed direct
+- n: 14
+  decision: 1
+  grade: LOCKED
+  class: discovery
+  at: "2026-12-13T13:42:18Z"
+  attempt: 1
+  claim: |-
+    The gate's parser splits a line on any whitespace, a carriage return included, while the facts' awk splits on spaces and tabs, so an upstreams secret saved with CRLF line ends reads direct to the gate and not to the facts
+  evidence: bundles/server/tasks/facts.sh:85-91
+  action: halted
+  options:
+  - |-
+    treat a carriage return as a space in the facts' parse: one character in the pattern
+  - |-
+    leave it: a secret pasted from a Windows editor sends the server's own address out
+  lean: "treat a carriage return as a space in the facts' parse"
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    The build keeps an exit any machine's facts mark direct or leave unmarked, published or not, wider than p2#5's live servers: a server joined but not yet published counts, and so would a relay or canary whose facts carried an exit, which none prints
+  evidence: images/manager/src/dotdash_manager/app/views.py:657-668
+  action: decided
+  proposal: |-
+    ASSUMED: an exit IPv4 that any machine's facts, in the live roster or not, mark direct or report without the mark is not looked up, whatever another server says of it
+  options:
+  - |-
+    every machine's facts: a server not yet published still has an own address
+  - |-
+    the live roster's servers alone, as p2#5 read: a joined server's own address goes out until its first Publish
+  lean: "every machine's facts"
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    The design's Scope says no contract changes, while section 10's P2 asks server facts to mark a direct line's exit: the build adds exit.direct to the facts the manager's adapter validates
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:144-147
+  action: decided
+  proposal: |-
+    ASSUMED: P2 adds exit.direct (true or false) to server facts, its one contract change; Scope's 'no contract changes' is P1's
+  options:
+  - "read Scope as P1's: section 10 is the owner's later word"
+  - "no facts field: the owner's chosen fix can't be built"
+  lean: "read Scope as P1's"
+- n: 17
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:42:51Z"
+  attempt: 1
+  claim: |-
+    Row 1 binds the manager, but the server's exit-title asks exit_info_url (ipinfo.io) and exit_score_url (proxycheck.io) about its exit from the exit itself, so with a direct line the server's own address reaches both, the reputation database section 5.4 names among them
+  evidence: bundles/server/tasks/exit-title.sh:70-87
+  action: decided
+  proposal: |-
+    ASSUMED: a server's exit-title asks exit_info_url and exit_score_url about its exit with a direct line too: the asks come from the exit itself, which every site a device visits sees
+  options:
+  - |-
+    leave them: the address asks about itself, as it reaches every site anyway; exit_score_url=none stops the score
+  - |-
+    exit-title skips both while a direct line is in the upstream group: it needs the mark, which only client-config can read today
+  - |-
+    exit_info_url=none as exit_score_url has: the operator turns the country off by hand
+  lean: leave them
+- n: 18
+  at: "2026-12-13T13:42:51Z"
+  note: |-
+    Not built after the STOP (review finding): pages/docs/operate/monitoring.md's One exit network entry doesn't say that an exit kept from lookups (direct, or from a server not yet updated) has no network to compare; one sentence there, with the p2#13 fix.
+- n: 19
+  at: "2026-12-13T13:42:55Z"
+  review: |-
+    11 findings: 0 fixed, 6 logged (p2#13 and p2#14 halts on row 1: a stale exit sent marked direct=false, and CRLF lines; p2#15-18), 5 already logged (p2#2, p2#3, p2#4, p2#7, p2#8)
