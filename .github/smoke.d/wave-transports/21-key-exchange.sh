@@ -52,10 +52,12 @@ offered() { # <s_client options...>: the group the ServerHello names to a hello 
 }
 captured() { # <pcap>: the group the first ServerHello in it names in its key_share
   local sh p end
-  # Each packet's bytes as one hex string, from a ServerHello record on.
+  # Each packet's bytes as one hex string, from a ServerHello record on; the
+  # first, with every stage reading to the end, so none dies of a closed pipe.
   sh=$(sudo tcpdump -r "$1" -nn -x 2>/dev/null |
     awk '/^\t0x/ { $1 = ""; gsub(/ /, ""); printf "%s", $0; next } { print "" } END { print "" }' |
-    grep -m1 -oE '160303[0-9a-f]{4}02[0-9a-f]{6}0303[0-9a-f]+') || return 0
+    grep -oE '160303[0-9a-f]{4}02[0-9a-f]{6}0303[0-9a-f]+' | sed -n 1p) || true
+  [ -n "${sh}" ] || return 0
   # Past the record and handshake headers, the version and the random (43
   # bytes), then the session id, the cipher suite and the compression method,
   # to the extensions, each a type, a length and its data.
