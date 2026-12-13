@@ -73,3 +73,8 @@ decisions:
   text: |-
     Until the manager sets subscription_issued, the devices guide tells an operator to set the same value on every server of a group by hand, later whenever its devices or keys change, and never a time in the future, which would hold off every later config.
   from: p1#8
+- id: 12
+  grade: ASSUMED
+  text: |-
+    issued is the server's subscription_issued when above 0, else its subscription service's start time, in seconds; a client failing over within a group takes another server's configs once it signs at or after the newest it took. Spec 0004 row 20 is amended to match.
+  from: p1#7
