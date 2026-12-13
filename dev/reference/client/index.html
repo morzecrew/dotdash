@@ -2416,7 +2416,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 </tr>
 <tr>
 <td><code>killswitch-off</code></td>
-<td>takes the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s rules out until the client starts again: when Xray can't start (on Linux, after <code>morzer stop</code>), and before removing the client. <code>killswitch=off</code> keeps it off</td>
+<td>takes the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s rules out until the client starts again: on a Mac when Xray can't start, and before removing the client. On Linux the running kill switch puts them back, and morzer runs no task while stopped: use <code>killswitch.sh off</code> after <code>morzer stop</code>, as the <a href="../../guides/client/tun/#the-kill-switch">guide</a> says. <code>killswitch=off</code> keeps it off</td>
 </tr>
 </tbody>
 </table>

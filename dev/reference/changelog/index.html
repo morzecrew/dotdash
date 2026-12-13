@@ -6230,7 +6230,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>scripts/bootstrap.sh</code> installs morzer 0.25.0</strong>, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.</li>
+<li>
+<p><strong>The documented way to take a Linux client's kill switch rules out when Xray can't start works</strong>: after <code>sudo morzer stop</code>, run <code>sudo /opt/dotdash-client/current/killswitch/killswitch.sh off</code>. morzer runs no task while the client is stopped, so <code>killswitch-off</code> couldn't.</p>
+</li>
+<li>
+<p><strong><code>scripts/bootstrap.sh</code> installs morzer 0.25.0</strong>, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.</p>
+</li>
 </ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>
