@@ -135,3 +135,69 @@ entries:
     the 9002 break as row 7 reads: the scenario fails on the unbound probes, and says nothing of the bound ones
   lean: |-
     break run on a throwaway draft PR with main's killswitch.sh and this branch's smoke
+- n: 13
+  decision: 18
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Row 14's cell is about a process with no privilege: as root a probe could set Xray's mark itself and pass by right, so the bound-socket probes run as user nobody, where row 18 has Linux probes run as root.
+  evidence: ".github/client-smoke.d/40-tun.sh:118-145"
+  action: departed
+  proposal: |-
+    ASSUMED: Linux probes run as root, or in the LAN device's namespace; the bound-socket cell's run as user nobody, a process with no privilege to set a mark.
+  options:
+  - |-
+    as root, as row 18 reads: root could mark its sockets and leave, so the cell would show nothing about another process
+  lean: user nobody for the bound-socket cell
+- n: 14
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Under the new rule 9000 the stand-in's sink outbound, bound to eth0 and unmarked, meets the dead end like any other process's socket, so the oracle's way through dotdash would be refused; it now carries mark 11821, the stand-in running as root with NET_ADMIN to set it.
+  evidence: ".github/client-smoke.d/40-tun.sh:59-68"
+  action: departed
+  proposal: |-
+    ASSUMED: The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface) carrying Xray's mark 11821, run as root with NET_ADMIN, and only the sink's address takes that outbound.
+  options:
+  - |-
+    the stand-in in a namespace of its own behind a veth: no mark needed, but the rig's whole stand-in setup and its subscription addresses change
+  lean: "mark the stand-in's sink outbound"
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    From boot until the service first runs, the boot step's rules hold no 9000 rules and no table 9007, since the uplinks have no default route before the network comes up, so a socket bound to an uplink meets the kernel's on-link last resort in that window, as it did before this change; a host without nft also has no dead-end chain until then.
+  evidence: bundles/client/killswitch/killswitch.sh:388-400
+  action: decided
+  proposal: |-
+    ASSUMED: Between the network coming up at boot and the killswitch service's first run, a socket bound to an uplink is not held by the kill switch (the kernel sends it on-link, to whatever answers there); the service closes it within 5 s of its start, and the boot step on a host without nft says so.
+  options:
+  - |-
+    a systemd-networkd or NetworkManager dispatcher hook running sync when a default route appears: a host-side script per network manager to install and remove
+  - |-
+    boot step waits for the network and adds the rules itself: delays boot, and still misses an uplink that comes later
+  lean: as built, the window logged and the boot warning kept
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T16:37:05Z"
+  attempt: 1
+  claim: |-
+    Phase 4 owes the cell under the sink; the smoke adds two checks beside it that the spec does not name: after the kill switch restarts, rule 9000 holds exactly the uplink's three rules, and the subscription's outbounds Xray runs all carry 11821.
+  evidence: ".github/client-smoke.d/40-tun.sh:425-431"
+  action: decided
+  proposal: |-
+    ASSUMED: Besides the sink, the Linux tun smoke checks that rule 9000 holds each uplink's three rules (Xray's mark, its networks, the dead end) after the kill switch restarts, and that the running subscription's outbounds all carry Xray's mark, 11821.
+  options:
+  - |-
+    the sink alone: the CI stand-in is local, so an unmarked subscription would pass, and a rule layout sync left half-built would show only when a leak did
+  lean: keep both checks

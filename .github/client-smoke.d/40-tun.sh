@@ -5,7 +5,7 @@
 # resolver lands in Xray's DNS, the machine's and a container's; with dotdash
 # gone, with no links, with Xray itself stopped or killed, and with the kill
 # switch stopped too, nothing gets out directly instead, DNS included, nor a
-# socket another process binds to the uplink, with Xray up or down, nor a
+# socket another process binds to the uplink, Xray up or not, nor a
 # LAN device's with Xray gone, as a sink only that way reaches shows by what
 # it logs, not by a request failing; the subscription's outbounds carry
 # Xray's mark, the one way out by the uplink; with inbound_ports, a service the
@@ -116,15 +116,17 @@ probes() {
   sleep 1 # the sink's log written
 }
 # As user nobody, the probes from sockets bound to the uplink, by
-# SO_BINDTODEVICE, and naming it, by IP_UNICAST_IF: TCP to 80 and 443, a DNS
-# query to 53 and a datagram to 443. Neither takes a privilege, so any
-# process can, and only a mark tells Xray's apart.
+# SO_BINDTODEVICE, and naming it, by IP_UNICAST_IF: TCP to 80 and 443, a
+# datagram to 53 and 443, and a DNS query to 53. Neither takes a privilege,
+# so any process can, and only a mark tells Xray's apart; as root, a probe
+# could set the mark itself.
 bound() {
   sudo -u nobody python3 - "${sink}" <<'EOF' || true
 import socket, struct, sys
 query = struct.pack("!6H", 1, 0x100, 1, 0, 0, 0) + b"\4sink\4test\0" + struct.pack("!2H", 1, 1)
 for how in ("bind", "name"):
-    for kind, port in ((socket.SOCK_STREAM, 80), (socket.SOCK_STREAM, 443), (socket.SOCK_DGRAM, 53), (socket.SOCK_DGRAM, 443)):
+    for kind, port, data in ((socket.SOCK_STREAM, 80, b""), (socket.SOCK_STREAM, 443, b""), (socket.SOCK_DGRAM, 53, b"probe"),
+                             (socket.SOCK_DGRAM, 443, b"probe"), (socket.SOCK_DGRAM, 53, query)):
         s = socket.socket(socket.AF_INET, kind)
         if how == "bind":
             s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"eth0")
@@ -135,7 +137,7 @@ for how in ("bind", "name"):
             if kind == socket.SOCK_STREAM:
                 s.connect((sys.argv[1], port))
             else:
-                s.sendto(query if port == 53 else b"probe", (sys.argv[1], port))
+                s.sendto(data, (sys.argv[1], port))
         except OSError:
             pass
 EOF
@@ -257,6 +259,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -x "socks5h://127.0.0
 # Nor by address: TUN takes the probes to Xray, whose fallback is block.
 began
 probes
+bound
 sealed "with no links"
 since=$(date +%s)
 sudo mv "${dir}/www/sub.json.off" "${dir}/www/sub.json"
@@ -396,6 +399,7 @@ sudo docker kill --signal KILL "${client}" >/dev/null
 for _ in $(seq 10); do ip -o link show Meta >/dev/null 2>&1 || break; sleep 1; done
 ip -o link show Meta >/dev/null 2>&1 && die "with Xray killed, its TUN interface is still there"
 probes
+bound
 sealed "with Xray killed"
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with Xray started after a kill, a plain request did not go through TUN and dotdash"; }
@@ -413,6 +417,7 @@ code=$(plain https://example.com/)
 got=$(leak)
 [ -z "${got}" ] || { routes; die "with the kill switch and Xray stopped, DNS to a resolver on the LAN got an answer: ${got}"; }
 probes
+bound
 sealed "with the kill switch and Xray stopped"
 # A mesh VPN's own traffic, marked 0x80000, which Tailscale's rule 5210 sends
 # to main before the kill switch's rules: with Xray gone, it doesn't get out
