@@ -296,7 +296,7 @@ class Observer:
         async with self.vault.changes:
             net = self.vault.network
             cs = checks.checks(net, b and b.local, b and b.bucket, b and b.mirror, b and b.newest(), self.origin, now,
-                               b.unlisted if b else {})
+                               b.unlisted if b else {}, self.ips and self.ips.checks, self.ipapi and self.ipapi.checks)
             if activity.transitions(net.observed, cs, now):
                 await self.vault.save()
 

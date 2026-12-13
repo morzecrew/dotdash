@@ -116,9 +116,10 @@ class Machine(Strict):
 
 class Target(Machine):
     """A server or relay, which canaries watch. provider and address_since are
-    the operator's own record, read by nothing but report: who hosts it, under
-    the operator's name for them, and since when its address is the one
-    devices reach, so lifetimes add up per provider and per address age."""
+    the operator's own record, read by report and, provider alone, by
+    app.checks' one-provider: who hosts it, under the operator's name for
+    them, and since when its address is the one devices reach, so lifetimes
+    add up per provider and per address age."""
     provider: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     address_since: date | None = None
     release: Release | None = None
