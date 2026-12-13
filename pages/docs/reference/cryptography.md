@@ -44,13 +44,13 @@ describe the outer layer. VLESS Encryption's own properties are listed above.
 
 | Leg | Outer protection | Inner protection | Key exchange | Authentication | Forward secrecy |
 | --- | --- | --- | --- | --- | --- |
-| REALITY with Vision, TCP 443, to a server or a relay | REALITY, TLS 1.3 | VLESS Encryption: hybrid | the target's choice, Caddy's `X25519MLKEM768`: hybrid, *inferred* | `reality_key` and the short id, X25519: classical | per connection |
-| XHTTP with REALITY (`xhttp-reality` profile) | REALITY, TLS 1.3 | VLESS Encryption: hybrid | as above: hybrid, *inferred* | as above: classical | per connection |
-| XHTTP over TLS, through a server's or a relay's site | TLS by Caddy, the site's certificate | VLESS Encryption: hybrid | Caddy's default, `X25519MLKEM768` where the app offers it: hybrid, *inferred* | the site's certificate: classical | per connection |
+| REALITY with Vision, TCP 443, to a server or a relay | REALITY, TLS 1.3 | VLESS Encryption: hybrid | the target's choice, Caddy's `X25519MLKEM768`: hybrid | `reality_key` and the short id, X25519: classical | per connection |
+| XHTTP with REALITY (`xhttp-reality` profile) | REALITY, TLS 1.3 | VLESS Encryption: hybrid | as above: hybrid | as above: classical | per connection |
+| XHTTP over TLS, through a server's or a relay's site | TLS by Caddy, the site's certificate | VLESS Encryption: hybrid | Caddy's default, `X25519MLKEM768` where the app offers it: hybrid | the site's certificate: classical | per connection |
 | XHTTP through a CDN | TLS to the CDN, which reads every request; on to the site over HTTPS, or to a relay's `http-origin` door in plain HTTP | VLESS Encryption: hybrid | the CDN's to its edge; Caddy's from it: hybrid, *inferred*; none at the door | the CDN's certificate, then the site's: classical | per connection; none at the door |
 | mKCP, UDP | AES-128-GCM under `kcp_seed`, a key every device's link holds: post-quantum, symmetric | VLESS Encryption: hybrid | none | none | none |
 | DNS tunnel (XDNS), UDP 53 | none: DNS queries and answers, which every resolver on the way sees | VLESS Encryption: hybrid | none | none | none |
-| Hysteria2, UDP | QUIC, TLS 1.3: the site's certificate, or with `hysteria2_cert=own` its own | none | Go's default, `X25519MLKEM768` where the app offers it: hybrid, *inferred* | server: the certificate, classical (its own is ECDSA P-256 from HKDF-SHA256 over `hysteria2_seed`, pinned by the SHA-256 of its DER); device: a password derived from `hysteria2_key` and its id, through a relay from the relay's key and its [id at relays](../guides/relay-groups.md#ids-at-relays) | per connection |
+| Hysteria2, UDP | QUIC, TLS 1.3: the site's certificate, or with `hysteria2_cert=own` its own | none | Go's default, `X25519MLKEM768` where the app offers it: hybrid | server: the certificate, classical (its own is ECDSA P-256 from HKDF-SHA256 over `hysteria2_seed`, pinned by the SHA-256 of its DER); device: a password derived from `hysteria2_key` and its id, through a relay from the relay's key and its [id at relays](../guides/relay-groups.md#ids-at-relays) | per connection |
 | OpenFlux, through a carrier | the carrier's: DTLS 1.2 for WebRTC (X25519, P-256 or P-384): classical; or HTTPS, as the service chooses | the channel's key, 24 random bytes, through scrypt, AES-256-GCM: post-quantum, symmetric | none: a pre-shared key | the key, which the device's link holds | none: the key opens every session it carried |
 | Relay to server | REALITY with Vision, or XHTTP with REALITY (`server_link=xhttp-reality` on a line with `xr=`) | the server's VLESS Encryption: hybrid | the server's Caddy's: hybrid, *inferred* | the server's REALITY key: classical; the relay's id from `relay_seed` | per connection |
 | Relay to relay (`via`) | REALITY with Vision, or XHTTP over TLS through the next relay's site (`via_link=xhttp`) | the next relay's VLESS Encryption: hybrid | its Caddy's: hybrid, *inferred* | its REALITY key or site certificate: classical | per connection |
@@ -69,6 +69,12 @@ describe the outer layer. VLESS Encryption's own properties are listed above.
 - On the upstream legs, a device's traffic travels as its app sent it, mostly
   in the app's own TLS. With `resolve=gateway`, the upstream sees addresses,
   never names.
+- The server's smoke test checks the REALITY, XHTTP over TLS and Hysteria2
+  key exchanges. A client offering `X25519MLKEM768` first gets it from the
+  site on 443, from REALITY's target through the REALITY inbound, and from
+  Hysteria2's QUIC. A relay's legs of the same shape run the same software.
+  The cells still marked *inferred* rest on a client hello or a default that
+  no test reaches yet.
 
 ## Stores
 

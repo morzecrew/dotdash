@@ -1,0 +1,63 @@
+# telltale: the log of phase 2 of spec 0002: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 2
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-13T20:04:07Z"
+  plan: |-
+    Files: (1) .github/smoke.d/wave-transports/21-key-exchange.sh, new (row 2): one stage in wave-transports, after 19-hysteria2.sh, that reads the group each leg negotiates and fails naming every leg whose group is not X25519MLKEM768 and the group found. XHTTP site: the rig's OpenSSL 3.5 s_client to 443 with the site's name, offering X25519MLKEM768 then X25519, its -trace read for the ServerHello's NamedGroup. REALITY target: a REALITY client from 10-clients.sh's config, in a container of its own, gets through to the rig's target while its namespace is captured (tcpdump, apk-added as 38-dns-leak.sh does), and the ServerHello's key_share group is read from the capture; the fetch getting through shows the handshake was REALITY's own, not the fallback's. Hysteria2: the stage turns the hysteria2 profile on (xdns,hysteria2, as 19-hysteria2.sh does) and back, and s_client -quic -alpn h3 reads the group the same way. No new image; nothing published. (2) pages/docs/reference/cryptography.md (rows 1, 9): drop *inferred* from REALITY with Vision, XHTTP with REALITY, XHTTP over TLS and Hysteria2 (server and relay rows alike); keep it on the CDN, relay-to-server, relay-to-relay, upstream TLS, DoH and manager-front cells; one note under the legs table saying what the rig checks. Wiring: pr.yml already routes .github/smoke.d/* to the server bundle, whose waves bundle-ci runs, so no workflow edit. No changelog entry (test and docs only, as P1 and earlier test PRs). Decisions the spec does not settle: (a) REALITY's group is read from an authenticated REALITY client's handshake on the wire, not from a plain TLS client through the inbound, which would repeat the XHTTP site's probe; (b) XHTTP with REALITY (8443, xhttp-reality profile) loses its mark unchecked: same REALITY code and the same target as the 443 inbound; (c) the CDN cell keeps its mark: its group rests on the CDN's client hello, which the rig can't offer. None load-bearing alone: the gate passes.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:04:21Z"
+  attempt: 1
+  claim: |-
+    §5.2 asks for the REALITY target's group as reached through the REALITY inbound, but a plain TLS client through the inbound only reaches the fallback to Caddy, the same handshake as the XHTTP site on 443; what devices negotiate is the ServerHello REALITY builds for an authenticated client from the target's answer
+  evidence: ".github/smoke.d/wave-transports/48-probing.sh:2-4"
+  action: decided
+  proposal: |-
+    ASSUMED: the server smoke reads REALITY's group from the ServerHello an authenticated REALITY client receives, captured in that client's own network namespace, and counts it only once the client's fetch gets through
+  options:
+  - |-
+    a plain TLS client to 443, its group taken as the target's: repeats the XHTTP site's probe and misses REALITY's own handshake
+  - |-
+    capture an authenticated REALITY client's handshake and read the ServerHello's key_share group
+  lean: |-
+    capture an authenticated REALITY client's handshake and read the ServerHello's key_share group
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:06:54Z"
+  attempt: 1
+  claim: |-
+    row 9 names the legs that lose the inferred mark and those that keep it, but not XHTTP with REALITY (the xhttp-reality profile, 8443), whose inbound runs the same REALITY code against the same target, caddy:443, as the 443 inbound the stage checks
+  evidence: bundles/server/templates/xray.json.tmpl:291-293
+  action: decided
+  proposal: |-
+    ASSUMED: XHTTP with REALITY loses the inferred mark with REALITY with Vision, unchecked on its own port, since its inbound runs the same REALITY code against the same target
+  options:
+  - |-
+    check it too: one more profile switch and an XHTTP-REALITY client in the stage, for a handshake the 443 check already covers
+  - "drop its mark with REALITY with Vision's"
+  lean: "drop its mark with REALITY with Vision's"
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:06:54Z"
+  attempt: 1
+  claim: |-
+    row 9 does not say whether the CDN cell's 'Caddy's from it' loses its mark; the site on 443 is checked, but the group from a CDN rests on the CDN's client hello, which the rig can't offer, as relay-onward cells rest on the relay's
+  evidence: pages/docs/reference/cryptography.md:50
+  action: decided
+  proposal: |-
+    ASSUMED: the CDN cell keeps its inferred mark until a check offers the CDN's own client hello
+  options:
+  - |-
+    drop it with the XHTTP site's: reads as checked for a client hello nobody offered
+  - keep it inferred, as the relay-onward cells
+  lean: keep it inferred, as the relay-onward cells
