@@ -60,7 +60,6 @@ server6=2001:db8:100::20
 dir=/rig/client/tun
 sudo mkdir -p "${dir}/server" "${dir}/www" "${dir}/caddy"
 sudo ip addr add "${server}/32" dev lo
-sudo ip -6 addr add "${server6}/128" dev lo nodad
 jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" --arg sink6 "${sink6}" --arg server6 "${server6}" '
   def out($tag; $from): {tag: $tag, protocol: "freedom", sendThrough: $from, settings: {finalRules: [{action: "allow"}]},
     streamSettings: {sockopt: {interface: "eth0", mark: 11821}}};
@@ -205,12 +204,16 @@ while True:
 ' "${resolver}" >/dev/null 2>&1 &
 direct || die "the rig's LAN resolver does not answer leak.test: $(leak)"
 
-# IPv6 on eth0 (above): its gateway answers nothing, as the runner's network
-# carries no IPv6, and the sink gets a copy of what leaves for it all the same.
+# IPv6 on eth0 (above), and the stand-in's IPv6 address on lo: eth0's gateway
+# answers nothing, as the runner's network carries no IPv6, and the sink gets a
+# copy of what leaves for it all the same. After iproute2, as busybox's ip
+# takes no nodad.
 v6=$(cat /proc/sys/net/ipv6/conf/eth0/disable_ipv6)
-sudo sysctl -qw net.ipv6.conf.eth0.disable_ipv6=0
+lo6=$(cat /proc/sys/net/ipv6/conf/lo/disable_ipv6)
+sudo sysctl -qw net.ipv6.conf.eth0.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0
 sudo ip -6 addr add 2001:db8:1::2/64 dev eth0 nodad
 sudo ip -6 route add default via 2001:db8:1::1 dev eth0
+sudo ip -6 addr add "${server6}/128" dev lo nodad
 
 # The sink (above): its log opened once its socket is bound. It answers
 # nothing, ARP and neighbour discovery included: a namespace takes the
@@ -772,6 +775,6 @@ sudo ip addr del "${server}/32" dev lo
 sudo ip -6 addr del "${server6}/128" dev lo
 sudo ip -6 route del default via 2001:db8:1::1 dev eth0
 sudo ip -6 addr del 2001:db8:1::2/64 dev eth0
-sudo sysctl -qw "net.ipv6.conf.eth0.disable_ipv6=${v6}"
+sudo sysctl -qw "net.ipv6.conf.eth0.disable_ipv6=${v6}" "net.ipv6.conf.lo.disable_ipv6=${lo6}"
 [ "$(plain https://www.gstatic.com/generate_204)" = 204 ] || die "back on the base files, the rig's own requests don't get out"
 echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, IPv6 too, with Xray down and from boot too, as the sink shows; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"
