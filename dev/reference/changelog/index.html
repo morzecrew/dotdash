@@ -6188,6 +6188,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p><strong>Signed subscriptions</strong>: with <code>subscription_signing_key</code> on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with <code>subscription_pin</code> set takes only a config signed for it and no older. Unset, nothing changes.</p>
 </li>
 <li>
+<p><strong>The manager's Checks warn when spares share what fails</strong>: all servers leaving through one exit, or through one network as CleanIP or ipapi.is reads the exits, and all servers, or all relays of a group, at one provider, as each machine's Edit labels it.</p>
+</li>
+<li>
 <p><strong>One issued time for a group's signed configs</strong>: the server's <code>subscription_issued</code> parameter, the same on every server of a group, lets a client move between them without refusing one as older. Server facts report the signing key's pin (<code>subscription_pin</code>), so every server can be checked to hold the same key.</p>
 </li>
 </ul>

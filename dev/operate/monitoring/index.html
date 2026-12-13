@@ -2452,7 +2452,7 @@ fix.</p>
 </tr>
 <tr>
 <td>Machines</td>
-<td>machines on the manager's credential, certificates, facts, files changed by hand, a kind on two releases, morzer before 0.21, refused releases</td>
+<td>machines on the manager's credential, certificates, facts, files changed by hand, a kind on two releases, morzer before 0.21, refused releases, servers or relays sharing one exit, network or provider</td>
 </tr>
 <tr>
 <td>The manager</td>
@@ -2460,6 +2460,19 @@ fix.</p>
 </tr>
 </tbody>
 </table>
+<p>Three Machines checks warn when spare servers or relays share what can
+fail for all of them at once:</p>
+<ul>
+<li><strong>One exit</strong> compares the exit IPv4 each server reports. It shows with two
+  servers or more and warns when they all leave through one.</li>
+<li><strong>One exit network</strong> compares the network (AS) of each exit. It needs a
+  <a href="../server/#cleanip">CleanIP</a> or <a href="../server/#ipapiis">ipapi.is</a> key and shows
+  once two exits are looked up. It warns when they are all in one.</li>
+<li><strong>One provider</strong> compares the <strong>Provider</strong> set in each server's and relay's
+  <strong>Edit</strong>, once published, ignoring case and spaces around it. It warns
+  when two or more servers are labelled and all match, and the same for the
+  relays of each group. Machines with no provider are named as not compared.</li>
+</ul>
 <p>Its tabs are <strong>Needs attention</strong>, <strong>Dismissed</strong> and <strong>Passing</strong>. Dismiss a
 warning or unknown for a week, until the next manager release, or until it
 changes. It returns as soon as it says anything new. A fail can't be
