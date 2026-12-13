@@ -70,6 +70,8 @@ own=$(sudo awk '$1 !~ /^#/ && NF { print tolower($1) }' /run/dotdash/secrets/vle
 ids=$(sudo morzer task run client-config --output -- --full | sed -n 's/^vless:\/\/\([^@]*\)@.*#r1%20%C2%B7%20reality$/\1/p' | tr '[:upper:]' '[:lower:]' | sort)
 [ "$(grep -c . <<<"${ids}")" = "$(grep -c . <<<"${own}")" ] && ! grep -qxF -f <(printf '%s\n' "${own}") <<<"${ids}" ||
   die "the links through r1 do not carry one id at relays per device, none a device's own"
+sudo morzer task run facts --output | jq -e '.ids_at_relays == true' >/dev/null ||
+  die "the facts do not say the lists hold ids at relays, which the authority checks relays by"
 entries() { awk 'NR > 1 && $1 !~ /^#/ && NF' <<<"$1"; }
 nameless() { # <list>: alice-phone in it by its pseudonym, and its name nowhere
   awk -v p="${pseudonym}" 'NR > 1 && $2 == p { f = 1 } END { exit !f }' <<<"$1" && ! grep -qF alice-phone <<<"$1"

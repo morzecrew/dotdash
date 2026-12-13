@@ -214,7 +214,9 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
     carry it: a server's domain, port and its group's keys (between a
     rotation's start and swap, the next REALITY key, which the canary proves
     first); a relay's site, entry host and own keys, and the canary's id at
-    the group's relays (at_relay), as its links through one carry it."""
+    the group's relays (at_relay), as its links through one carry it, once
+    every server of the group with facts says its lists hold those
+    (ids_at_relays): before, its own, which their lists still hold."""
     m, f = net.find(name), facts.get(name)
     if not f or (m.kind == "server" and m not in ready):
         return None, [f"{canary}: waits for {name}"]
@@ -225,7 +227,9 @@ def canary_line(net: Network, state: dict, facts: dict, canary: str, name: str, 
         tokens = {"xhttp": keys["xhttp_path"], "xr": f.get("xhttp_reality_port")}
         kcp_seed, hy2, pin, key = keys["kcp_seed"], f.get("hysteria2_port"), f.get("hysteria2_pin"), keys["hysteria2_key"]
     else:
-        cid = at_relay(keys["relay_seed"], cid)
+        if (known := [facts[s.name] for s in net.servers_of(group) if s.name in facts]) and \
+                all(k.get("ids_at_relays") for k in known):
+            cid = at_relay(keys["relay_seed"], cid)
         words = [f["site"], f["entry_host"], 443, f["public_key"], f["short_id"]]
         tokens = {"xhttp": f.get("own_site", {}).get("xhttp_path")}
         kcp_seed, h = f.get("kcp", {}).get("seed"), f.get("hysteria2", {})

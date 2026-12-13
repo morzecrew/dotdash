@@ -109,8 +109,8 @@ fi
 #   <id at relays> [<pseudonym> [<first 12 hex of its subscription token>]]
 #   <id> relay-<a relay that goes through this one>
 #
-# A device with no name is named by the first 8 hex of its id's sha256 where
-# a prefix follows, which needs a name before it. Kinds stay off: the relay
+# A device with no name is named by the first 8 hex of its own id's sha256,
+# so the relay doesn't name it by its id at relays. Kinds stay off: the relay
 # makes no links. In a dotdir, which the public site never serves.
 lists=$out/.lists
 mkdir -p "$lists"
@@ -125,9 +125,8 @@ key=
 [ "${SUBSCRIPTION:-false}" != true ] || key=$(cat /run/secrets/subscription_key)
 devices=$(while read -r id name _ || [ -n "${id:-}" ]; do
   case $id in '' | '#'*) continue ;; esac
-  [ -z "${name:-}" ] || name=$(pseudonym "$name")
-  if [ -z "$key" ]; then echo "$(at_relay "$id")${name:+ $name}"; continue; fi
-  [ -n "${name:-}" ] || name=$(printf '%s' "$id" | sha256sum | cut -c1-8)
+  if [ -n "${name:-}" ]; then name=$(pseudonym "$name"); else name=$(printf '%s' "$id" | sha256sum | cut -c1-8); fi
+  if [ -z "$key" ]; then echo "$(at_relay "$id") $name"; continue; fi
   echo "$(at_relay "$id") $name $(printf '%s:%s' "$key" "$id" | sha256sum | cut -c1-12)"
 done </run/secrets/vless_clients)
 # via=, as "<relay> <a relay that goes through it>" pairs: a malformed word,

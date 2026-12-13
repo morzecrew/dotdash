@@ -81,7 +81,7 @@ def fixed_state(net) -> dict:
 
 def server(st, group, domain, **more) -> dict:
     return {"domain": domain, "https_port": 443, "public_key": state.public_key(st["keys"][group]["reality_key"]),
-            "encryption": f"enc-{group}", "name": group, **more}
+            "encryption": f"enc-{group}", "name": group, "ids_at_relays": True, **more}
 
 
 @pytest.fixture
@@ -349,6 +349,10 @@ def test_a_canary_checks_a_relay_in_each_group_it_serves_and_a_server_in_its_own
         f"canary/1 b1@b b1.example.net b1.example.net 443 {state.public_key(kb['reality_key'])} {kb['reality_short_id']} "
         f"enc-b {b} xhttp={kb['xhttp_path']}"])}}
     assert waiting == []
+    # While a server of b says nothing of ids at relays (a release before
+    # them), its relays' lists hold the canary's own id, and so does its line.
+    old = {**facts, "b1": {k: v for k, v in facts["b1"].items() if k != "ids_at_relays"}}
+    assert [line.split()[8] for line in render(net, st, old)[0]["c1"]["secrets"]["targets"].splitlines()] == [ra, b, b]
     # A target waiting for its machine is said, and the rest go without it.
     docs, waiting = render(net, st, {k: v for k, v in facts.items() if k != "b1"})
     assert [line.split()[1] for line in docs["c1"]["secrets"]["targets"].splitlines()] == ["r1@a", "r1@b"]

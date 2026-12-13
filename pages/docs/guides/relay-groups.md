@@ -125,8 +125,8 @@ A new `relay_seed` on a group cuts off every relay of that group.
 - **Every device's connections drop at once:** a device was deleted while
   connected. That restarts the relay's Xray. Each device's next try fails
   once.
-- **A device can't use the relay:** two groups list its id or subscription
-  prefix. It fetches from its server or another relay instead.
+- **A device can't use the relay:** two groups list its subscription prefix.
+  It fetches from its server or another relay instead.
 
 ## Upgrading from 0.18 { #moving-from-018 }
 

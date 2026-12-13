@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **An authority may set the signing names**: a server's `subscription_issued` and `subscription_signing_key` and a client's `subscription_pin`, so on a machine under sync, setting them by hand needs `--force`. A value set before stays until a document sets it.
 
-- **A canary checks a relay by its id at relays**: the manager sends it, and `canary-config` prints it for a canary set up by hand. Replace `<id>` in each hand-made relay line with that id, or its checks of the relay fail.
+- **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
 
 ### Security
 
