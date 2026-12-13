@@ -104,3 +104,21 @@ entries:
   at: "2026-12-13T20:06:51Z"
   note: |-
     Scope read: §5.4's 'repeat with no links' is built as row 6 and the matrix's row 4 name it, Xray up with a subscription that gives none, under the sink, as Linux's no-links check; with Xray stopped or killed, links or none make no difference to what leaves. No workflow wiring is needed: bundle-ci's smoke-install-darwin runs every top-level hook of .github/client-mac-smoke.d, which _bundle.yml already names.
+- n: 9
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:43:42Z"
+  attempt: 1
+  claim: |-
+    On a Mac, morzer 0.25.0's start does not bring back what its stop took down: stop disables each launchd label, and start's converge reads a disabled label as an operator's hold and starts nothing, so start waited out its 15-minute health step and rolled back, leaving the Mac behind the kill switch with no Xray.
+  evidence: "../morzer@8160c555:internal/adapters/nativeplan/converge.go:109-136"
+  action: decided
+  proposal: |-
+    ASSUMED: Until morzer's start loads the labels its stop disabled, the Mac's Xray-stopped scenario enables the two labels (launchctl enable) before morzer start; the stop itself is morzer stop, as §5.4 says.
+  options:
+  - "wait for a morzer fix: the Mac's Xray-stopped cell stays untested"
+  - |-
+    launchctl bootout of both services in place of morzer stop, then morzer apply: tests a stop morzer does not make
+  lean: |-
+    morzer stop, then enable the labels by hand, then morzer start; the ask goes to morzer's owner

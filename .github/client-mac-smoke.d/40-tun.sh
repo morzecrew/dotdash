@@ -175,20 +175,6 @@ mv "${work}/www/sub.json.off" "${work}/www/sub.json"
 through 30 || die "with no links, the subscription never came back: ${out}"
 echo "ok: with no links, nothing reaches the sink"
 
-# With Xray stopped, its TUN, routes and resolver go too, and the Mac's own
-# default route would carry everything: the kill switch's rules, which
-# morzer stop leaves, let nothing but Xray's own connections out.
-began
-sudo morzer stop >/dev/null
-for _ in $(seq 20); do ifconfig utun99 >/dev/null 2>&1 || break; sleep 0.5; done
-! ifconfig utun99 >/dev/null 2>&1 || die "with Xray stopped, utun99 is still there"
-[ "$(rules)" -gt 0 ] || die "morzer stop took the kill switch's rules out of ${ANCHOR}"
-probes
-sealed "with Xray stopped"
-sudo morzer start >/dev/null
-through 15 || die "after morzer start, a plain request did not go through the TUN and dotdash: ${out}"
-echo "ok: with Xray stopped, nothing reaches the sink"
-
 # Killed rather than stopped, as a crash is: the entrypoint and Xray at once,
 # which take nothing down themselves; launchd starts the job again at once,
 # so the probes go every 0.2 s across the gap.
@@ -222,6 +208,28 @@ through 15 || die "after the update and restart, a plain request did not go thro
 unloop "${work}/update.loop" "through an update"
 sealed "through an update and a restart of the kill switch and Xray"
 echo "ok: through an update and a restart of the kill switch and Xray, nothing reaches the sink"
+
+# With Xray stopped, its TUN, routes and resolver go too, and the Mac's own
+# default route would carry everything: the kill switch's rules, which
+# morzer stop leaves, let nothing but Xray's own connections out.
+began
+sudo morzer stop >/dev/null 2>&1 || die "morzer stop failed"
+for _ in $(seq 20); do ifconfig utun99 >/dev/null 2>&1 || break; sleep 0.5; done
+! ifconfig utun99 >/dev/null 2>&1 || die "with Xray stopped, utun99 is still there"
+[ "$(rules)" -gt 0 ] || die "morzer stop took the kill switch's rules out of ${ANCHOR}"
+probes
+sealed "with Xray stopped"
+# morzer 0.25.0's start reads the labels its stop disabled as an operator's
+# hold and starts nothing, so they are enabled first, as its start should.
+for s in killswitch xray; do sudo launchctl enable "system/dev.morzer.dotdash-client.${s}"; done
+# shellcheck disable=SC2024 # the runner's file, written by the runner
+sudo morzer --verbose start >"${work}/start.out" 2>&1 || {
+  sudo launchctl print-disabled system | grep dotdash-client || true
+  for hook in /opt/dotdash-client/releases/*/hooks/healthy; do ls -l "${hook}"; sudo "${hook}" || true; done
+  die "morzer start failed: $(tail -30 "${work}/start.out")"
+}
+through 15 || die "after morzer start, a plain request did not go through the TUN and dotdash: ${out}"
+echo "ok: with Xray stopped, nothing reaches the sink"
 
 sudo morzer config set killswitch=off >/dev/null
 [ "$(rules)" = 0 ] || die "killswitch=off left $(rules) rule(s) in ${ANCHOR}"
