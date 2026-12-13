@@ -37,8 +37,14 @@ die() { log "$*"; exit 1; }
 
 command -v tc >/dev/null || apk add --no-cache --quiet iproute2-tc >&2
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
-xray=$(docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
-[ -n "${host}" ] && [ -n "${xray}" ] || die "no docker0 address or no Xray image in the rig"
+# The gate's image, the server's Xray, for the clients too: after an update
+# the rig holds the published :main's as well, when the pins differ.
+gate=$(docker ps -q --filter label=com.docker.compose.project=dotdash --filter label=com.docker.compose.service=gate | sed -n 1p)
+xray=$(docker inspect -f '{{.Config.Image}}' "${gate}" 2>/dev/null) || true
+[ -n "${host}" ] && [ -n "${xray}" ] || die "no docker0 address or no gate in the rig"
+# The congestion control the gate, which sends every download, runs in its own
+# namespace: provenance only, so an unreadable one is left empty.
+congestion=$(nsenter -t "$(docker inspect -f '{{.State.Pid}}' "${gate}")" -n cat /proc/sys/net/ipv4/tcp_congestion_control) || true
 work=$(mktemp -d)
 
 # XHTTP with REALITY and mKCP are opt-in: the rig installs the xdns profile, so
@@ -63,9 +69,6 @@ kcp=$(grep -m1 '^vless://.*type=kcp' <<<"${links}") || true
 param() { sed -n "s/.*[?&]$2=\([^&#]*\).*/\1/p" <<<"$1"; }
 id() { local rest=${1#vless://}; echo "${rest%%@*}"; }
 caddy=$(docker ps -q --filter label=com.docker.compose.project=dotdash --filter label=com.docker.compose.service=caddy | sed -n 1p)
-# The congestion control the gate, which sends every download, runs in its own namespace.
-gate=$(docker ps -q --filter label=com.docker.compose.project=dotdash --filter label=com.docker.compose.service=gate | sed -n 1p)
-congestion=$(nsenter -t "$(docker inspect -f '{{.State.Pid}}' "${gate}")" -n cat /proc/sys/net/ipv4/tcp_congestion_control)
 docker exec "${caddy}" cat /data/caddy/pki/authorities/local/root.crt >"${work}/root.pem"
 mkdir -p "${work}/reality" "${work}/xhttp" "${work}/xhttp-reality" "${work}/mkcp"
 jq -n --arg host "${host}" --arg id "$(id "${reality}")" --arg enc "$(param "${reality}" encryption)" \
