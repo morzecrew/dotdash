@@ -2467,7 +2467,9 @@ fail for all of them at once:</p>
   servers or more and warns when they all leave through one.</li>
 <li><strong>One exit network</strong> compares the network (AS) of each exit. It needs a
   <a href="../server/#cleanip">CleanIP</a> or <a href="../server/#ipapiis">ipapi.is</a> key and shows
-  once two exits are looked up. It warns when they are all in one.</li>
+  once two exits are looked up. It warns when they are all in one. An exit
+  a <code>direct</code> line may give, or one from a server not yet updated, is
+  <a href="../server/#cleanip">never looked up</a>, so it isn't compared.</li>
 <li><strong>One provider</strong> compares the <strong>Provider</strong> set in each server's and relay's
   <strong>Edit</strong>, once published, ignoring case and spaces around it. It warns
   when two or more servers are labelled and all match, and the same for the

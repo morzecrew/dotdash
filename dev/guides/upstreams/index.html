@@ -2489,6 +2489,8 @@ no proxy. The line <code>direct</code> makes its own address a way out:</p>
 <li>It carries UDP, so <code>upstream_udp</code> works with it.</li>
 <li><code>resolve=gateway</code> still resolves over <code>dns_resolver</code>. <code>resolve=upstream</code> is
   refused with a <code>direct</code> line.</li>
+<li>The manager never looks the exit up on CleanIP or ipapi.is
+  (<a href="../../operate/server/#cleanip">why</a>).</li>
 </ul>
 <h2 id="order-and-modes">Order and modes<a class="headerlink" href="#order-and-modes" title="Permanent link">&para;</a></h2>
 <p>The gate fetches <code>upstream_probe_url</code> through every line every 10 seconds,

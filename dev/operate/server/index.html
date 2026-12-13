@@ -2540,7 +2540,7 @@ It may set only what the table lists.</p>
 <tr>
 <td>server</td>
 <td><code>vless_clients</code>, the <a href="../../guides/several-servers/#set-up">shared keys</a>, <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>cdn_names</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code>, <code>subscription_issued</code></td>
-<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, and with <code>subscription</code> the exit and its <a href="#the-exits-score">score</a> (<code>exit</code>) and, with a signing key, <code>subscription_pin</code>.</td>
+<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, and with <code>subscription</code> the exit, its <a href="#the-exits-score">score</a> and whether a <code>direct</code> line may give it (<code>exit</code>) and, with a signing key, <code>subscription_pin</code>.</td>
 </tr>
 <tr>
 <td>relay</td>
@@ -2586,6 +2586,12 @@ within 30 days is free. A new address counts against the key's daily quota,
 20 on the free plan. The manager looks up at most 20 a day, and none while
 the quota is spent. Each exit links to its report on cleanip.io, with or
 without a key.</p>
+<p>An exit a <a href="../../guides/upstreams/#no-upstream-this-servers-own-address"><code>direct</code> line</a>
+may give is never looked up, on CleanIP or ipapi.is, and has no link: it can be
+the server's own address. Nor is one found before the server's <code>upstreams</code> last
+changed, until it finds the exit again, within 10 minutes. Nor is one from a
+server on a release that doesn't say, until it's updated. The <strong>Exit</strong> card
+says why.</p>
 <h3 id="ipapiis">ipapi.is<a class="headerlink" href="#ipapiis" title="Permanent link">&para;</a></h3>
 <p>For a second opinion, add an ipapi.is API key at Settings, <strong>Advanced</strong>,
 <strong>ipapi.is</strong>. The manager then reads whether ipapi.is detects the exit as a
