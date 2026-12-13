@@ -1,0 +1,176 @@
+# telltale: the log of phase 1 of spec 0002: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 2
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:52:33Z"
+  plan: |-
+    Files: (1) pages/docs/reference/cryptography.md, new: a legs table (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and a stores table (store, encryption, signature), each crypto cell graded post-quantum, hybrid or classical, inferred cells marked, and a 'harvest now, decrypt later' section; governed by row 1. (2) pages/zensical.toml: the page added under Reference in nav, after releases.md and before changelog.md, the way the others are listed (row 1's 'linked from the reference index': the site has no reference index page; nav is it). No changelog entry: docs only. Sources read: bundles/server and bundles/relay templates (xray.json.tmpl, gate.json.tmpl, Caddyfiles), bundles/server/tasks (client-config.sh, subscription.sh), the xray entrypoint at platform-images 0a006b7 (main.go vless keys and upstream parser, hysteria2.go selfSigned, gateway.go relay legs, signing.go), images/manager keys.py, age.py, sealed.py (forze 0.27.0's key file and keyring), and morzer v0.25.0 for the machine-side stores. Inferred cells: REALITY's handshake group (Caddy as target), XHTTP over TLS (Caddy default), Hysteria2's QUIC (Go default), socks5+tls/https upstreams and DoH (Xray's Go default TLS), the manager's own front; P2 checks the first three. Decisions the spec does not settle: (a) §3 says subscriptions are unsigned, but #607/#609 sign each device's Xray config with Ed25519 + ML-DSA-65 under subscription_signing_key: the page states the code; (b) legs §3 leaves out (the client's LAN gateway SOCKS5, the manager's front, the server's DoH, a direct upstream): included, briefly, since §1 says every leg; (c) the forward-secrecy column holds the scope (per connection, per ticket up to 600 s, none) rather than a grade; (d) OpenVPN upstream cells say 'the provider's', not one of the three grades, since dotdash sets nothing there; (e) device legs to a relay share the server's shapes under the relay's own keys: one row says so rather than repeating each. None is load-bearing: readiness gate passes.
+- n: 2
+  at: "2026-12-13T12:52:49Z"
+  note: |-
+    §3 says subscriptions are HTTPS and unsigned (design.md:83). Since #607/#609 each device's Xray config goes out in an envelope signed Ed25519 + ML-DSA-65 under subscription_signing_key (bundles/server/tasks/subscription.sh:43-65; xray entrypoint signing.go), and a dotdash-client with subscription_pin takes only those. The page states the code: hybrid when the key is set, unsigned otherwise; app link lists stay unsigned.
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:52:49Z"
+  attempt: 1
+  claim: |-
+    §3 lists only the proxy legs and the manager's stores, but the client's LAN gateway (SOCKS5 with a password, in the clear), the manager's own HTTPS front, the server's DoH lookups and a direct upstream also carry traffic or control data
+  evidence: bundles/client/templates/config.json.tmpl:113-115
+  action: decided
+  proposal: |-
+    ASSUMED: the reference page's legs table also lists the client's LAN gateway, the manager's front, the server's DoH lookups (resolve=gateway) and a direct upstream, each in one row
+  options:
+  - "leave them out: the page matches §3 but not §1's 'every leg'"
+  - include them, one short row each
+  lean: include them, one short row each
+- n: 4
+  decision: 1
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:52:54Z"
+  attempt: 1
+  claim: |-
+    a forward-secrecy cell is a scope (per connection, per ticket up to 600 s, none), not a post-quantum, hybrid or classical grade, and an OpenVPN upstream's cells are set by the provider's config, which dotdash never edits
+  evidence: bundles/server/tasks/openvpn-line.sh:1-17
+  action: departed
+  proposal: |-
+    ASSUMED: pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature); each cryptographic cell is marked post-quantum, hybrid or classical, and inferred until the rig checks it; forward-secrecy cells give the scope (per connection, per ticket up to 600 s, none); a cell a third party sets, such as an OpenVPN provider's, says so
+  options:
+  - |-
+    force a grade into every cell: an OpenVPN leg would be guessed, a forward-secrecy cell would read 'hybrid' where the answer is 'up to 600 s'
+  - |-
+    grade the cryptographic cells, give the scope for forward secrecy, and say 'the provider's' where a third party sets it
+  lean: |-
+    grade the cryptographic cells, give the scope for forward secrecy, and say 'the provider's' where a third party sets it
+- n: 5
+  at: "2026-12-13T12:54:28Z"
+  note: |-
+    Discovery for the harvest section: the hybrid VLESS layer holds only while vless_seed stays secret, and the seed travels in each server's desired-state document (images/manager/src/dotdash_manager/core/render.py:367, keys from core/keys.py:19-29), which is age to the machine's key (X25519 unless morzer was installed with --suite hybrid), and sits in the recovery kit (age X25519, adapters/age.py:15). A quantum computer that opens a kept copy of either gets the seed, then recorded traffic. The page says so in its harvest section; it bears on rows 3 and 5 (P3), and on whether the manager's join should ask for hybrid machine keys, which no row covers.
+- n: 6
+  decision: 1
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T12:57:42Z"
+  attempt: 1
+  claim: |-
+    the page holds the two tables row 1 names, legs and stores, with cryptographic cells graded and the Caddy, Go and REALITY-target groups marked inferred; no test reads the page, so the check is the strict site build alone
+  evidence: |-
+    `cd pages && uv run zensical build --strict` Build started / No issues found / Build finished in 0.53s
+  action: decided
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:05:43Z"
+  attempt: 1
+  claim: |-
+    §5.1 lists OpenFlux among the legs a recording reaches through a classical key exchange, but the channel has no key exchange: its payload is AES-256-GCM under a pre-shared key through scrypt, which a quantum computer does not open; only the carrier hop's DTLS 1.2 is classical, and the exposure is the key itself, with no forward secrecy
+  evidence: bundles/server/openflux/openflux.sh:87-88
+  action: decided
+  proposal: |-
+    ASSUMED: the page's harvest section says a recorded OpenFlux carrier hop opens (DTLS 1.2, classical) while the channel's pre-shared key still holds; what exposes OpenFlux is the key, which each device's link carries, with no forward secrecy
+  options:
+  - |-
+    list OpenFlux as opened by a recording, as §5.1 has it: false for the payload
+  - |-
+    say the carrier hop opens and the pre-shared key holds, with no forward secrecy
+  lean: |-
+    say the carrier hop opens and the pre-shared key holds, with no forward secrecy
+- n: 8
+  decision: 1
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T13:05:43Z"
+  attempt: 1
+  claim: |-
+    beyond the forward-secrecy and third-party cells (p1#4), cells that say none or name a shared secret (VLESS id, Hysteria2 password, relay id, proxy passwords, the operator's sign-in) have no post-quantum, hybrid or classical grade to give
+  evidence: pages/docs/reference/cryptography.md:19-20
+  action: departed
+  proposal: |-
+    ASSUMED: as p1#4's row, and a cell that says none or names a shared secret carries no grade; the page says which cells go ungraded
+  options:
+  - |-
+    grade shared secrets post-quantum as symmetric keys: reads as if a password in the clear were safe
+  - leave them ungraded and say so under the legend
+  lean: leave them ungraded and say so under the legend
+- n: 9
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:05:43Z"
+  attempt: 1
+  claim: |-
+    §5.2 says the page's inferred marks go once P2 checks three legs, but cells P2 never reaches stay inferred: socks5+tls and https upstreams, the server's DoH lookups, the manager's front, and the relays' legs, whose group also rests on the relay's own client hello
+  evidence: pages/docs/reference/cryptography.md:54-63
+  action: decided
+  proposal: |-
+    ASSUMED: P2 removes the inferred mark from the three legs it checks (the XHTTP site, the REALITY target, Hysteria2's QUIC) and from the device legs to a relay that share their shape; the upstream TLS, DoH, manager-front and relay-onward cells stay inferred until a check reaches them
+  options:
+  - |-
+    P2 checks every inferred cell: a rig upstream with TLS, a DoH resolver, a manager front and a relay chain
+  - P2 checks its three legs and the rest stay marked
+  lean: P2 checks its three legs and the rest stay marked
+- n: 10
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:05:43Z"
+  attempt: 1
+  claim: |-
+    row 1's legs table has one key-exchange, authentication and forward-secrecy column, but VLESS legs have two layers; the page gives the outer layer's in the table and VLESS Encryption's (hybrid, server authenticated by its ML-KEM-768 key, forward secrecy per ticket up to 600 s) once, in a section of its own above the tables
+  evidence: pages/docs/reference/cryptography.md:22-43
+  action: decided
+  proposal: |-
+    ASSUMED: the legs table's key exchange, authentication and forward-secrecy columns describe the outer layer; VLESS Encryption's are stated once, in a section before the tables, since every VLESS leg shares them
+  options:
+  - "both layers in every cell: each VLESS row doubles in width"
+  - outer layer in the table, VLESS Encryption once above it
+  lean: outer layer in the table, VLESS Encryption once above it
+- n: 11
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:05:55Z"
+  attempt: 1
+  claim: |-
+    §5.1's harvest section names the legs whose key exchange is classical, but an operator reading it needs the rest too: VLESS legs hold while vless_seed stays secret, Hysteria2 depends on the app's offer, OpenVPN on the provider, the LAN proxy is readable now, and the seed itself sits under age X25519 in desired state, secrets, backups and the recovery kit
+  evidence: pages/docs/reference/cryptography.md:85-116
+  action: decided
+  proposal: |-
+    ASSUMED: the page's harvest section covers every leg family, and says that the hybrid VLESS layer holds only while vless_seed does, which desired state, machine secrets and backups, and the recovery kit keep under age X25519
+  options:
+  - |-
+    the three classical legs only, as §5.1 lists them: silent on the stored seed, which undoes the hybrid layer
+  - every leg family and the stored keys, a bullet each
+  lean: every leg family and the stored keys, a bullet each
+- n: 12
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:05:55Z"
+  attempt: 1
+  claim: |-
+    the spec doesn't define its grades; the page grades symmetric layers post-quantum (mKCP's AES-128-GCM under kcp_seed, which every link holds; OpenFlux's pre-shared key; the manager's AES-256-GCM store) and VLESS Encryption's server authentication post-quantum, by its ML-KEM-768 key
+  evidence: pages/docs/reference/cryptography.md:11-20
+  action: decided
+  proposal: |-
+    ASSUMED: post-quantum covers ML-KEM, ML-DSA and symmetric ciphers, whose keys no public-key exchange carries, and a symmetric cell says who holds its key; VLESS Encryption authenticates the server post-quantum, by the ML-KEM-768 key only its holder can decapsulate to
+  options:
+  - "a fourth grade, symmetric: one more word for readers to learn"
+  - |-
+    symmetric ciphers count as post-quantum, each cell naming who holds the key
+  lean: |-
+    symmetric ciphers count as post-quantum, each cell naming who holds the key
+- n: 13
+  at: "2026-12-13T13:05:55Z"
+  note: |-
+    For row 5 (P3): option A meets more than older morzer installations. A machine the manager joins runs morzer init with --recovery-recipient set to the kit's recipient (images/manager/src/dotdash_manager/core/join.py:268) and adds it to every machine's recipients (core/join.py:112-113); morzer keeps one suite to a recipient set, so a hybrid kit recipient also needs join to init machines with --suite hybrid, or a recipients migrate on each machine. Review finding, fixed on the page: desired state and machine secrets are X25519 on every manager-joined machine, not hybrid with --suite hybrid; facts carry the machine's minisign signature alone, since the manager states no fleet schema that asks morzer for an ML-DSA set; history.db and the bucket, acme-dns and alert legs added.
+- n: 14
+  at: "2026-12-13T13:06:03Z"
+  review: |-
+    17 findings: 3 fixed (desired state and machine secrets stay X25519 on manager-joined machines; facts minisign alone; history.db and the bucket, acme-dns and alert legs added), 10 logged (p1#7-p1#13; finding 2's legend also fixed), 4 already logged (p1#1-p1#4)
