@@ -147,6 +147,10 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
     user, hashed = reg["secrets"]["htpasswd"].split(":", 1)
     assert "domain" not in reg["parameters"] and re.fullmatch(r"[a-z]+/[a-z]+:\d+\.\d+\.\d+", reg["parameters"]["image"])
     assert hashed.startswith("$2b$") and user
+    # dufs' whole configuration, one read-only login dufs can split: a name
+    # with no ":", a password with no "@/".
+    assert re.fullmatch(r'auth:\n  - "[a-z]+-[a-z]+:[A-Za-z0-9_-]{24}@/:ro"\n',
+                        cover.install("dufs", "relay", None)["secrets"]["config"])
 
     with started(tmp_path / "data") as c:
         ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
@@ -180,7 +184,7 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
 
 # The apps dotdash-utils added after the first five: each installs, swaps in
 # and uninstalls as they do.
-LATER = ("cyberchef",)
+LATER = ("cyberchef", "dufs")
 
 
 @pytest.mark.parametrize("app", LATER)
