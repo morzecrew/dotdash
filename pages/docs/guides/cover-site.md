@@ -186,7 +186,7 @@ and sync.
   documents, and **Edit** on its **Sync** card sets its own.
   An app whose morzer is older than 0.21, or that has no fleet row yet, takes
   no release from its document; neither does one that needs you
-  (uptime-kuma, beszel and gotify roll back by hand). Update now and
+  (uptime-kuma, beszel, gotify and memos roll back by hand). Update now and
   **Update to** on its page say so and give its update ticket instead.
 - **Its folder and credential:** it uses its host's, under the host's folder
   on the bucket.
