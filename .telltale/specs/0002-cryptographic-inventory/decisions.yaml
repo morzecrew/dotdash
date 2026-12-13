@@ -32,48 +32,125 @@ decisions:
   paths:
   - ".github/smoke.d/**"
 - id: 3
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    Whether the manager's authority also signs desired state with ML-DSA-65, which morzer checks when sync.authority pins an ML-DSA key.
+    The manager's authority also signs desired state with ML-DSA-65 (lean A), which morzer checks when sync.authority pins an ML-DSA key; join pins both keys on new machines, and machines joined earlier are told the pin command by the changelog and the cryptography page, not by a check, until morzer's fleet row reports which suites sync.authority pins.
   paths:
   - images/manager/src/dotdash_manager/core/keys.py
   - images/manager/src/dotdash_manager/adapters/morzer.py
-  options:
-  - |-
-    A: the manager generates an ML-DSA-65 key beside its minisign key and signs both; join pins it on new machines, a check tells existing ones the command
-  - "B: stay minisign only until morzer requires ML-DSA"
-  lean: A
+  history:
+  - at: "2026-12-13T20:19:11Z"
+    field: grade
+    was: OPEN
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:11Z"
+    field: options
+    was:
+    - |-
+      A: the manager generates an ML-DSA-65 key beside its minisign key and signs both; join pins it on new machines, a check tells existing ones the command
+    - "B: stay minisign only until morzer requires ML-DSA"
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:11Z"
+    field: lean
+    was: A
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:20Z"
+    field: text
+    was: |-
+      Whether the manager's authority also signs desired state with ML-DSA-65, which morzer checks when sync.authority pins an ML-DSA key.
+    why: |-
+      P3 halted (p3#5): the fleet row reports only sync.authority_key_id, so a check cannot tell which machines pinned the ML-DSA key. The owner chose on 2026-12-13 to build row 3 without the check.
 - id: 4
-  grade: OPEN
-  text: Whether dotdash releases carry an ML-DSA-65 signature beside minisign.
-  options:
-  - |-
-    A: bundle-ci signs with both; morzer verifies ML-DSA when the installation pins it
-  - "B: minisign only"
-  lean: A
-- id: 5
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    Whether the manager's recovery kit and facts identity accept hybrid age recipients (age1pq), which adapters/age.py refuses today.
+    dotdash releases carry an ML-DSA-65 signature beside minisign (lean A): bundle-ci signs with both when given an optional ML-DSA key secret, dotdash's release workflows pass dotdash's ML-DSA keys, and join pins dotdash's ML-DSA release key with morzer release trust add; built as far as morzer checks today, so a forged ML-DSA signature is refused but a stripped one is not until morzer requires the suite it trusts.
+  history:
+  - at: "2026-12-13T20:19:11Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:11Z"
+    field: options
+    was:
+    - |-
+      A: bundle-ci signs with both; morzer verifies ML-DSA when the installation pins it
+    - "B: minisign only"
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:11Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:20Z"
+    field: text
+    was: Whether dotdash releases carry an ML-DSA-65 signature beside minisign.
+    why: |-
+      P3 halted (p3#6): bundle-ci signs with minisign only. The owner chose on 2026-12-13 a bundle-ci PR adding ML-DSA signing, then generating dotdash's ML-DSA release keys.
+  - at: "2026-12-13T21:17:34Z"
+    field: text
+    was: |-
+      dotdash releases carry an ML-DSA-65 signature beside minisign (lean A): bundle-ci signs with both when given an optional ML-DSA key secret, dotdash's release workflows pass dotdash's ML-DSA keys, and join pins dotdash's ML-DSA release key with morzer release trust add; morzer verifies ML-DSA when the installation pins it.
+    why: |-
+      P3 found (p3#24) that morzer 0.25 installs a release whose ML-DSA signature was removed; the owner chose on 2026-12-13 to sign and trust now and take the gap to morzer.
+    from: p3#24
+- id: 5
+  grade: ASSUMED
+  text: |-
+    The manager's recovery kit and facts identity accept hybrid age recipients (age1pq1) and generate hybrid keys with age-keygen -pq (lean A); fresh machines init --suite hybrid where the kit's recipient is hybrid.
   paths:
   - images/manager/src/dotdash_manager/adapters/age.py
-  options:
-  - |-
-    A: accept and generate hybrid; older morzer installations that cannot decrypt hybrid would need checking first
-  - "B: stay X25519"
-  lean: A
+  history:
+  - at: "2026-12-13T21:17:34Z"
+    field: text
+    was: |-
+      Whether the manager's recovery kit and facts identity accept hybrid age recipients (age1pq), which adapters/age.py refuses today.
+    why: |-
+      P3 decided lean A (p3#14, p3#17); morzer 0.24 and later take hybrid recipients everywhere the manager hands one. Settled by the owner on 2026-12-13.
+  - at: "2026-12-13T21:17:34Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-13: lean A, built in #633."
+  - at: "2026-12-13T21:17:34Z"
+    field: options
+    was:
+    - |-
+      A: accept and generate hybrid; older morzer installations that cannot decrypt hybrid would need checking first
+    - "B: stay X25519"
+    why: "Settled by the owner on 2026-12-13: lean A, built in #633."
+  - at: "2026-12-13T21:17:34Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-13: lean A, built in #633."
 - id: 6
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    Whether REALITY inbounds add ML-DSA-65 authentication (mldsa65Seed on the server, mldsa65Verify in links).
+    REALITY inbounds keep classical authentication (lean B): the VLESS Encryption inside every REALITY leg authenticates the server by its ML-KEM-768 key, so a forged REALITY handshake still can't complete the inner exchange.
   paths:
   - bundles/server/templates/xray.json.tmpl
-  options:
-  - |-
-    A: add it, after checking that clients without mldsa65Verify still connect
-  - |-
-    B: leave REALITY's authentication classical; the inner VLESS Encryption is hybrid already
-  lean: B
+  history:
+  - at: "2026-12-13T21:17:34Z"
+    field: text
+    was: |-
+      Whether REALITY inbounds add ML-DSA-65 authentication (mldsa65Seed on the server, mldsa65Verify in links).
+    why: P3 decided lean B (p3#18). Settled by the owner on 2026-12-13.
+  - at: "2026-12-13T21:17:34Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-13: lean B."
+  - at: "2026-12-13T21:17:34Z"
+    field: options
+    was:
+    - |-
+      A: add it, after checking that clients without mldsa65Verify still connect
+    - |-
+      B: leave REALITY's authentication classical; the inner VLESS Encryption is hybrid already
+    why: "Settled by the owner on 2026-12-13: lean B."
+  - at: "2026-12-13T21:17:34Z"
+    field: lean
+    was: B
+    why: "Settled by the owner on 2026-12-13: lean B."
 - id: 7
   grade: ASSUMED
   text: |-
@@ -97,10 +174,68 @@ decisions:
 - id: 11
   grade: ASSUMED
   text: |-
-    the page's harvest section covers every leg family, and says that the hybrid VLESS layer holds only while vless_seed does, which desired state, machine secrets and backups, and the recovery kit keep under age X25519
+    the page's harvest section covers every leg family, and says that the hybrid VLESS layer holds only while vless_seed does, which desired state, machine secrets and backups, and the recovery kit keep under age to the machine's and the kit's keys, X25519 unless hybrid
   from: p1#11
+  history:
+  - at: "2026-12-13T21:17:34Z"
+    field: text
+    was: |-
+      the page's harvest section covers every leg family, and says that the hybrid VLESS layer holds only while vless_seed does, which desired state, machine secrets and backups, and the recovery kit keep under age X25519
+    why: |-
+      P3 made hybrid age keys possible (row 5); accepted by the owner on 2026-12-13.
+    from: p3#25
 - id: 12
   grade: ASSUMED
   text: |-
     post-quantum covers ML-KEM, ML-DSA and symmetric ciphers, whose keys no public-key exchange carries, and a symmetric cell says who holds its key; VLESS Encryption authenticates the server post-quantum, by the ML-KEM-768 key only its holder can decapsulate to
   from: p1#12
+- id: 13
+  grade: ASSUMED
+  text: |-
+    the authority's ML-DSA-65 key is seeded by SHA-256 over "dotdash-manager authority mldsa65\n" and the Ed25519 seed of its minisign key, so it is a function of the sealed key, needs no field, and an authority made before has it from its first load; breaking Ed25519 yields its scalar, not the seed the scalar is hashed from
+  from: p3#3
+- id: 14
+  grade: ASSUMED
+  text: |-
+    for state publish the manager passes --key as <private temporary directory>/key, a symlink to the minisign key's in-memory file, with key.mldsa65 beside it, a symlink to the ML-DSA key's; the directory holds no key and goes after the call
+  from: p3#4
+- id: 15
+  grade: ASSUMED
+  text: |-
+    the manager image and its CI take age and age-keygen from age's own release, v1.4.0, checked by the sha256 of its linux-amd64 (63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd) and linux-arm64 (2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436) archives
+  from: p3#15
+- id: 16
+  grade: ASSUMED
+  text: |-
+    where the recovery recipient is hybrid, a fresh machine inits with --suite hybrid, and on one installed with X25519 keys, which refuses it, the script prints the secret recipients migrate command and joins all the same, keeping the recovery key it had
+  from: p3#16
+- id: 17
+  grade: ASSUMED
+  text: |-
+    the release workflows' ML-DSA wiring lands with the bundle-ci pin bump, as an xray pin's change does; the PR body carries the exact edit, and until then every build signs with minisign alone
+  from: p3#20
+- id: 18
+  grade: ASSUMED
+  text: |-
+    the public key lives twice, as core.join.RELEASE_MLDSA (empty: join trusts nothing) and as the MLDSA_RELEASE_PUBKEY variable; join trusts it on machines of dotdash's own bundles alone (server, relay, canary, client), not cover apps or acme-dns, which dotdash-utils signs
+  from: p3#21
+- id: 19
+  grade: ASSUMED
+  text: |-
+    bundle-ci makes a throwaway ML-DSA key under ephemeral on morzer 0.25.0 and later (not 0.24 as planned), and its tamper check alters a payload file and rewrites PQSUMS too (bundle-ci#56)
+  from: p3#22
+- id: 20
+  grade: ASSUMED
+  text: |-
+    row 6's decision is said where the inner layer's authentication is, beside the reason it holds
+  from: p3#26
+- id: 21
+  grade: ASSUMED
+  text: |-
+    one pull request with one commit per row, as the brief asked; each commit reverts alone
+  from: p3#27
+- id: 22
+  grade: ASSUMED
+  text: |-
+    no new UI for the ML-DSA key; Take over again, or the value copied from a machine joined since
+  from: p3#28

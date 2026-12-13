@@ -51,17 +51,39 @@ With it off, DNS still goes into TUN while TUN is up, and to the network's
 resolvers while it is down.
 
 When Xray can't start, so no `apply` finishes, stop the client first, as the
-running kill switch puts its rules back within 5 seconds:
+running kill switch puts its rules back within 5 seconds. morzer runs no task
+while the client is stopped, so take the rules out with the release's own
+script:
 
 ```sh
 sudo morzer stop
-sudo morzer task run killswitch-off    # until the client starts again
+sudo /opt/dotdash-client/current/killswitch/killswitch.sh off    # until the client starts again
 ```
 
 !!! warning
-    Leave the profile, or run `killswitch-off` after `morzer stop`, before
-    removing dotdash-client. Otherwise the machine reaches nothing but its
-    LAN.
+    Leave the profile, or run those two commands, before removing
+    dotdash-client. Otherwise the machine reaches nothing but its LAN.
+
+### What the kill switch guarantees
+
+**Tested** means the client's tests check it on every change, by recording
+any packet that leaves around dotdash rather than by a request failing.
+**Designed** means the kill switch is built for it, but no test checks it.
+
+| Under `tun` | Linux | Linux, as a gateway | Mac |
+|---|---|---|---|
+| Xray up: every connection and DNS query goes through Xray | tested | tested | tested |
+| Xray stopped | tested | tested | tested |
+| Xray killed | tested | — | tested |
+| No links in the subscription | tested | — | tested |
+| The kill switch and Xray both restarting, as in an update | tested | — | tested |
+| From boot, before Xray starts | designed | — | designed |
+| DNS to any resolver while Xray is down | tested | tested | tested |
+| IPv6 | designed | designed | designed |
+| A mesh VPN's own traffic while Xray is down | tested | — | tested |
+| `bypass` lets around only what it names | tested | — | tested |
+| `killswitch=off`, then on again | tested | — | tested |
+| A program that binds its sockets to the network interface | tested | — | tested |
 
 ### What the kill switch guarantees
 

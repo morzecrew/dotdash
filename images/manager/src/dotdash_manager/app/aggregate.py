@@ -22,6 +22,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from .. import Refused
+from ..adapters.age import RECIPIENT
 from ..adapters.morzer import Authority
 from ..core import cdns, keys
 from ..core.roster import Machine, Network, device, devices_by_name, qualify
@@ -139,7 +140,7 @@ class Settings(Model):
     update_minutes: int = Field(30, ge=10, le=60)
     # The recovery kit's age recipient, whose identity the operator keeps
     # offline. Publish waits for one; every snapshot carries a kit made to it.
-    recovery: Annotated[str, Field(pattern=r"^age1[02-9ac-hj-np-z]{58}$")] | None = None
+    recovery: Annotated[str, Field(pattern=RECIPIENT)] | None = None
     # A second target, at another provider or in another jurisdiction, that
     # every machine's backups (a second backup target, under the same
     # backups/<name>/) and the manager's snapshots also go to: one bucket

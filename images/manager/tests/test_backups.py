@@ -9,7 +9,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
-from dotdash_manager.adapters import bucket, sealed
+from dotdash_manager.adapters import age, bucket, sealed
+from dotdash_manager.adapters.age import RECIPIENT
 from dotdash_manager.adapters.bucket import sign
 from dotdash_manager.adapters.morzer import Authority
 from dotdash_manager.app import backups as backups_module
@@ -301,7 +302,9 @@ def test_a_recovery_kit_opens_with_its_identity_alone_and_restores(tmp_path):
     assert e.value.code == "manager.recovery_kit" and v.network.settings.recovery is None, "age refuses it: not kept"
 
     recipient, identity, kit = asyncio.run(b.recovery_kit(None, True))
-    assert identity.startswith("AGE-SECRET-KEY-1") and kit.startswith("-----BEGIN AGE ENCRYPTED FILE-----")
+    assert identity.startswith("AGE-SECRET-KEY-PQ-1") and kit.startswith("-----BEGIN AGE ENCRYPTED FILE-----")
+    assert re.fullmatch(RECIPIENT, recipient) and recipient.startswith("age1pq1"), "a hybrid one, ML-KEM-768 and X25519"
+    assert age.recipient(identity) == recipient
     assert v.network.settings.recovery == recipient and identity not in v.sealed.read_bytes().decode(errors="replace")
     key = tmp_path / "identity.txt"
     key.write_text(identity + "\n")

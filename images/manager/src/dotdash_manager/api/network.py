@@ -73,7 +73,7 @@ class NewAuthority(BaseModel):
     """Both pasted, as files hold them, or neither, to have them made here."""
     # A minisign secret key without a password, both its lines.
     key: Annotated[str, Field(max_length=4096)] | None = None
-    # An age identity, AGE-SECRET-KEY-1…
+    # An age identity, AGE-SECRET-KEY-PQ-1… or AGE-SECRET-KEY-1…
     identity: Annotated[str, Field(max_length=4096)] | None = None
 
     @model_validator(mode="after")

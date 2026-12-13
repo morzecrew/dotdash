@@ -47,13 +47,21 @@ decisions:
 - id: 6
   grade: ASSUMED
   text: |-
-    The Mac full install covers, under the oracle: Xray stopped, Xray killed, no links, UDP and port 53 with Xray up, and an update to the same release while a loop probes the sink every 0.2 s.
+    The Mac full install covers, under the oracle: Xray stopped (morzer stop), Xray's job killed with SIGKILL while a loop probes the sink every 0.2 s until launchd has it back, no links, UDP and port 53 with Xray up, and an update to the same release followed by a restart of the kill switch and Xray, as an update that changed both does to them, while a loop probes the sink every 0.2 s; each loop must have probed while utun99 was gone.
   paths:
   - ".github/client-mac-smoke.d/40-tun.sh"
+  history:
+  - at: "2026-12-13T21:29:54Z"
+    field: text
+    was: |-
+      The Mac full install covers, under the oracle: Xray stopped, Xray killed, no links, UDP and port 53 with Xray up, and an update to the same release while a loop probes the sink every 0.2 s.
+    why: |-
+      P2 found it while building the Mac checks; accepted by the owner on 2026-12-13.
+    from: p2#4
 - id: 7
   grade: ASSUMED
   text: |-
-    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: a pass out quick all ahead of the block drop out rules, which stay so the health check passes), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
   history:
   - at: "2026-12-13T15:43:30Z"
     field: text
@@ -67,6 +75,13 @@ decisions:
       Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
     why: "P4 found it while building; accepted by the owner on 2026-12-13."
     from: p4#12
+  - at: "2026-12-13T21:29:54Z"
+    field: text
+    was: |-
+      Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    why: |-
+      P2 found it while building the Mac checks; accepted by the owner on 2026-12-13.
+    from: p2#5
 - id: 8
   grade: ASSUMED
   text: |-
@@ -192,3 +207,33 @@ decisions:
   text: |-
     Besides the sink, the Linux tun smoke checks that rule 9000 holds each uplink's three rules (Xray's mark, its networks, the dead end) after the kill switch restarts, and that the running subscription's outbounds all carry Xray's mark, 11821.
   from: p4#16
+- id: 26
+  grade: ASSUMED
+  text: |-
+    The Mac sink is a packet capture on the interface of the runner's default route (tcpdump, packets for 198.51.100.10 only), which logs each packet's source, protocol and port: a packet pf drops never reaches the interface, so what it logs left the Mac; no listener answers anything.
+  from: p2#2
+- id: 27
+  grade: ASSUMED
+  text: |-
+    The Mac stand-in reaches the sink from 198.51.100.20, an alias on the runner's uplink, through an outbound bound to the uplink with sendThrough 198.51.100.20; only the sink's address takes that outbound.
+  from: p2#3
+- id: 28
+  grade: ASSUMED
+  text: |-
+    The Mac's probes also go, as user nobody, from sockets bound to the uplink by IP_BOUND_IF, in every scenario, and the matrix's bound-socket cell reads tested on the Mac.
+  from: p2#6
+- id: 29
+  grade: ASSUMED
+  text: |-
+    Until morzer's start loads the labels its stop disabled, the Mac's Xray-stopped scenario enables the two labels (launchctl enable) before morzer start; the stop itself is morzer stop, as §5.4 says.
+  from: p2#9
+- id: 30
+  grade: ASSUMED
+  text: |-
+    On the Mac, Xray stopped is morzer stop of the whole product, its kill switch's service too, whose rules stay; Xray gone while the kill switch's service runs is covered by the SIGKILL loop and by the update's loop across a restart of the kill switch and then Xray.
+  from: p2#13
+- id: 31
+  grade: ASSUMED
+  text: |-
+    The Mac's DNS-while-Xray-down cell reads tested, by user nobody's datagram and DNS query to the sink's port 53 with Xray stopped and killed: pf's port-53 block names no user or group, so mDNSResponder, which the rig alone exempts, meets the same rule.
+  from: p2#15

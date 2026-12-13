@@ -54,6 +54,7 @@ from dotdash_manager.app.aggregate import Aggregate, Copy, Probe, Published, Reg
 from dotdash_manager.app.cleanip import IpCheck  # noqa: E402
 from dotdash_manager.app.ipapi import IpapiCheck  # noqa: E402
 from dotdash_manager.app.releases import ReleaseInfo  # noqa: E402
+from dotdash_manager.core import keys
 from dotdash_manager.core.roster import App, loads  # noqa: E402
 from test_alerts import row  # noqa: E402
 from test_apply import RECIPIENT, SUB, network  # noqa: E402
@@ -93,7 +94,9 @@ if cdns or utility:
                      settings=Settings(auto_apply=False, recovery=RECIPIENT))
 else:
     seed = network()
-seed.authority = Authority(target=(data / "bucket").as_uri(), key="k", identity="i")
+# A real key: Publish and the tickets derive its ML-DSA key from it.
+key, public = keys.signing_key()
+seed.authority = Authority(target=(data / "bucket").as_uri(), key=key, public=public, identity="i")
 read = facts(seed)
 if cdns:
     read["r1"] |= {"own_site": {"xhttp_path": "x1"}, "cdn_path": "c1",

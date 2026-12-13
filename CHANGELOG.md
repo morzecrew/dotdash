@@ -29,7 +29,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
 
+### Fixed
+
+- **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
+
+- **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.
+
 ### Security
+
+- **Recovery kits and authorities the manager makes use hybrid age keys** (`age1pq1…`, ML-KEM-768 and X25519), and machines it installs with such a kit keep their secrets on hybrid keys. Open a kit with age 1.3 or later ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#hybrid-age-keys)).
+
+- **The manager signs every document with ML-DSA-65 too**, which machines it joins on morzer 0.25 or later check. Take over again a machine joined before to pin it ([more](https://morzecrew.github.io/dotdash/latest/reference/cryptography/#the-authoritys-ml-dsa-65-key)). Then an earlier manager can't send it documents.
 
 - **The client refuses a subscription with an outbound dotdash never serves**: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.
 
