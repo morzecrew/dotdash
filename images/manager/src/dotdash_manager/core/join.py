@@ -77,15 +77,20 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
             folder: str | None = None) -> list[str]:
     """Points the installation at the manager, under its own prefix (home),
     backs it up to the mirror too where there is one, and names the recovery
-    recipient."""
+    recipient. authority, the keys sync.authority pins (Authority.pinned): a
+    morzer before 0.25, which refuses the ML-DSA-65 one, pins the minisign
+    key alone."""
     cred, lines = "", []
     backups = home(target, folder or name)
     if credentials is not None:
         lines += [_secret(mz, "sync_target", credentials), f"{mz} config set sync.credentials=sync_target"]
         cred = " --credentials sync_target"
+    pin = (f"{mz} config set sync.target={shlex.quote(backups)} sync.recipient={shlex.quote(recipient)} "
+           "sync.enabled=true sync.authority=")
+    old = "join: this morzer pins the authority's minisign key alone (0.25 and later pin its ML-DSA-65 key too)"
     lines += [
-        f"{mz} config set sync.target={shlex.quote(backups)} sync.authority={shlex.quote(authority)} "
-        f"sync.recipient={shlex.quote(recipient)} sync.enabled=true",
+        f"{pin}{shlex.quote(authority)} 2>/dev/null || "
+        f"{{ echo {shlex.quote(old)}; {pin}{shlex.quote(authority.split(',')[0])}; }}",
         # One joined before kept its backups at the root: that target goes,
         # and the backups already there stay.
         f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(backups))} || "

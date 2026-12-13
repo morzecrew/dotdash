@@ -1,7 +1,12 @@
 import base64
+import hashlib
+import json
+import shutil
+import subprocess
 import uuid
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from dotdash_manager import Refused
 from dotdash_manager.core import keys as state
 from dotdash_manager.core.roster import loads
@@ -80,3 +85,27 @@ def test_the_authority_key_is_minisigns_as_morzer_writes_it():
                       (base64.b64encode(raw[:-1] + bytes([raw[-1] ^ 1])).decode(), "damaged")]:
         with pytest.raises(Refused, match=says):
             state.signing_public(bad)
+
+
+def test_the_authority_ml_dsa_key_is_derived_from_its_minisign_key():
+    """Machines pin the public key: the same minisign key gives the same one,
+    load after load and release after release."""
+    seed, public = state.authority_pq(MORZER_KEY)
+    assert seed == "mldsa65-seed:Yv0AOJdzNomDjySZAaxm5Wiczk6eA6o82LTyDv8AoiI=\n"
+    assert public.startswith("mldsa65:") and len(base64.b64decode(public[8:])) == 1952
+    assert hashlib.sha256(public.encode()).hexdigest()[:16] == "4043620fe0b1b6d8"
+    assert state.authority_pq(state.signing_key()[0]) != (seed, public)
+
+
+@pytest.mark.skipif(not shutil.which("morzer"), reason="morzer is not installed here")
+def test_an_ml_dsa_key_reads_as_morzer_writes_and_derives_it(tmp_path):
+    """morzer's own authority key and ML-DSA key: the minisign one reads here,
+    and the ML-DSA seed file gives the public key morzer printed for it, so
+    a seed file of authority_pq's gives morzer the public key machines pin."""
+    out = subprocess.run(["morzer", "state", "key", "generate", str(tmp_path / "k"), "--json"], capture_output=True,
+                         text=True, check=True).stdout
+    minisign, pq = json.loads(out)["data"]["public_keys"]
+    assert state.signing_public((tmp_path / "k").read_text()) == minisign
+    seed = base64.b64decode((tmp_path / "k.mldsa65").read_text().strip().removeprefix("mldsa65-seed:"))
+    public = MLDSA65PrivateKey.from_seed_bytes(seed).public_key().public_bytes_raw()
+    assert pq == f"mldsa65:{base64.b64encode(public).decode()}"

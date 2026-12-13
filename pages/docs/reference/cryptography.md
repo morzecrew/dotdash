@@ -74,13 +74,31 @@ describe the outer layer. VLESS Encryption's own properties are listed above.
 
 | Store | Encryption | Signature |
 | --- | --- | --- |
-| Desired state: the manager's documents for each machine, through morzer's target | age to the machine's key, X25519: classical. A machine the manager joins gets the recovery kit's X25519 recipient, and morzer keeps one kind of key to a set, so its key stays X25519 | the manager's authority key, minisign (Ed25519): classical. morzer also checks an ML-DSA-65 signature where `sync.authority` pins such a key, but the manager has none to sign with |
+| Desired state: the manager's documents for each machine, through morzer's target | age to the machine's key, X25519: classical. A machine the manager joins gets the recovery kit's X25519 recipient, and morzer keeps one kind of key to a set, so its key stays X25519 | the manager's authority keys, minisign (Ed25519) and ML-DSA-65, each checked where `sync.authority` pins it: hybrid. A machine the manager joins on morzer 0.25 or later pins both; one joined earlier pins minisign alone, classical, until it [pins both](#the-authoritys-ml-dsa-65-key) |
 | Facts: each machine's report to the manager | age to the manager's identity, X25519: classical | the machine's minisign key (Ed25519): classical |
 | A machine's secrets and backups, kept by morzer | age to the installation's keys, X25519: classical, as above | none |
 | The manager's store (`manager.key`, `network.sealed`, `history.db`) and its [snapshots](../operate/access.md#snapshots) | `manager.key`: the master key under AES-256-GCM, keyed by Argon2id (256 MiB, 3 passes, 4 lanes) over the passphrase. `network.sealed` and `history.db`'s rows: AES-256-GCM under the master key. Post-quantum, symmetric, given a strong passphrase | none |
 | [Recovery kit](../operate/access.md#the-recovery-kit), alone and in each snapshot | age to the recovery recipient, X25519: classical. The manager refuses hybrid (`age1pq`) recipients | none |
 | Releases | none: they're public | minisign (Ed25519): classical. No release carries an ML-DSA signature, though morzer verifies ML-DSA-65 and ML-DSA-87 where an installation trusts such a key |
 | Subscriptions | none at rest; HTTPS on the way, as on the XHTTP over TLS leg | each device's Xray config, under `subscription_signing_key`: Ed25519 and ML-DSA-65, both checked by a client machine that pins the key: hybrid ([Signed subscriptions](../guides/devices.md#signed-subscriptions)). Unsigned without that key. Apps' link lists are never signed |
+
+### The authority's ML-DSA-65 key
+
+The manager signs every document with its minisign key and with an ML-DSA-65
+key made from it. Each join pins both on morzer 0.25 or later, and the minisign
+key alone on an earlier morzer. A machine joined before checks the minisign
+signature alone. **Take over again** on each pins both, or copy them from a
+machine joined since:
+
+```sh
+sudo morzer --product dotdash config get sync.authority   # on a machine joined since
+sudo morzer --product <product> config set sync.authority=<what it printed>
+```
+
+Each product on a machine pins its own: `dotdash`, `dotdash-relay`,
+`dotdash-canary`, `dotdash-client`, `dotdash-acme-dns` or a cover app's. Once a
+machine pins both, a manager that signs with minisign alone, such as one
+restored from before, can't send it documents.
 
 ## What a recording reaches
 

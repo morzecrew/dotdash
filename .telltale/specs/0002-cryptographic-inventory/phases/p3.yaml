@@ -123,3 +123,47 @@ entries:
   at: "2026-12-13T20:13:42Z"
   review: |-
     17 findings: 0 fixed, 2 logged (p3#8), 15 already logged (p3#1, p3#3-p3#7: rows 3 and 4 halted before any code, rows 5 and 6 planned and not built)
+- n: 10
+  at: "2026-12-13T20:22:45Z"
+  plan: |-
+    Attempt 2, after the owner settled rows 3, 4, 13 and 14. One commit per row on #633.
+
+    Row 3 (ASSUMED, rows 13 and 14): core/keys.py authority_pq() per row 13, cryptography>=48 (first wheels with ML-DSA). adapters/morzer.py: Authority.pinned ("<minisign>,mldsa65:<b64>"), and a Key secret whose run() call passes <tmp>/key and <tmp>/key.mldsa65 as symlinks to memfds per row 14. app/tickets.py passes Authority.pinned to every script. core/join.py _follow pins both; where morzer refuses the pair (before 0.25) it pins the minisign key alone and says so. .github/manager/e2e.sh: sync.authority is the minisign key and an mldsa65 key. Tests: keys (derivation; seed and public key against morzer 0.25's own key generate where morzer is on PATH), morzer (the symlinked pair reaches a fake morzer, nothing left behind), join (pair, fallback). Docs: cryptography page's desired-state row and how a machine joined earlier pins it (Take over again, or config set from a machine joined since); CHANGELOG.
+
+    Row 4 (ASSUMED): bundle-ci PR from my own worktree: optional mldsa-key secret, dev-mldsa-pubkey and release-mldsa-pubkey inputs, the Sign step running morzer release sign with both keys and verify with both public keys, a throwaway ML-DSA key under ephemeral where morzer is 0.24 or later, smoke-install and the Mac's pinning the ML-DSA key too; checked locally with morzer 0.25's release key generate, build, sign and verify on a scratch copy of a bundle. dotdash: core/join.py pins dotdash's ML-DSA release key with morzer release trust add when the manager's constant holds one, and skips while it is empty. The release workflows' wiring can't land on the v0.16.1 pin, since GitHub refuses a secret or input the called workflow doesn't declare; it goes in the PR body as the exact edit for the pin bump, with the secrets, variables and constant the owner fills.
+
+    Row 5 (OPEN, lean A): adapters/age.py takes age1pq1 recipients and PQ identities and keygen runs -pq; images/manager/Dockerfile and .github/workflows/manager.yml install age 1.4.0 from its release, sha256-pinned; core/join.py inits with --suite hybrid when the recovery recipient is hybrid, says and goes on where an installed machine's X25519 keys refuse it, and stops with a reason where a morzer before 0.24 refuses a hybrid sync.recipient; web BackupsSettings' pattern and the smoke's identity prefix; pages/docs/operate/access.md (age 1.3 or later opens a kit); cryptography page's facts, secrets and kit rows and the keys paragraph; CHANGELOG.
+
+    Row 6 (OPEN, lean B): one sentence in the page's VLESS Encryption section.
+
+    Unsettled, each logged with options and lean: a hybrid recovery recipient on an X25519 machine says and goes on (load-bearing); the release ML-DSA public key lives in the manager as a constant for join and in repository variables for CI (load-bearing); the workflow wiring waits for the pin bump (forced); age from its release (forced); bundle-ci makes an ephemeral ML-DSA key only on morzer 0.24 or later (forced by older callers). Two load-bearing: not at the gate.
+- n: 11
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    the ML-DSA-65 seed is SHA-256 over the row's label and the minisign key's Ed25519 seed; a known-answer test pins it, and morzer 0.25 signs a bundle with the derived seed file and verifies it against the public key Python derived from it, and refuses another
+  evidence: images/manager/src/dotdash_manager/core/keys.py:65-77
+  action: decided
+- n: 12
+  decision: 14
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    run() passes the authority's key as <tmp>/key and <tmp>/key.mldsa65, symlinks to memfds, and removes the directory after the call; morzer 0.25 reads both through the symlinks (release sign with them, then release verify with both public keys: minisign and mldsa65 verified)
+  evidence: images/manager/tests/test_morzer.py:330-365
+  action: decided
+- n: 13
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:27:14Z"
+  attempt: 2
+  claim: |-
+    the manager signs with both keys (state publish finds key.mldsa65 beside the key), every script pins Authority.pinned, a morzer before 0.25 pins the minisign key alone and says so, and machines joined earlier are told by the changelog and the cryptography page, no check; the rig's e2e now needs sync.authority to hold an mldsa65 key, and its documents applying is the end-to-end check, which runs in CI
+  evidence: pages/docs/reference/cryptography.md:84-101
+  action: decided
