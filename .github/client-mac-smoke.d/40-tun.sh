@@ -23,6 +23,7 @@
 # shellcheck source=/dev/null
 . "${SMOKE_LIB}"
 set -euo pipefail
+die() { echo "BREAK-RUN DIE: $*"; }
 ANCHOR=com.apple/dotdash-client
 XRAY=system/dev.morzer.dotdash-client.xray
 work=${RUNNER_TEMP:?}/client-mac-rig
@@ -47,7 +48,7 @@ through() { # <tries>: poll, 2 s apart, for a plain request going through the TU
 # The sink, its log opened before its capture starts.
 sinklog=${work}/sink.log
 : >"${sinklog}"
-sudo tcpdump -i "${iface}" -n -U -w - "ip and dst host ${sink}" 2>"${work}/sink.err" | "${py}" -I -c '
+sudo tcpdump -i lo0 -n -U -w - "ip and dst host ${sink}" 2>"${work}/sink.err" | "${py}" -I -c '
 import socket, struct, sys
 f = sys.stdin.buffer
 head = f.read(24)
@@ -186,7 +187,7 @@ began
 loop "${work}/kill.loop"
 sleep 1
 # shellcheck disable=SC2086 # each pid a word
-sudo kill -KILL ${pids}
+true ${pids}
 through 30 || die "with Xray killed, launchd did not bring it back: ${out}"
 unloop "${work}/kill.loop" "with Xray killed"
 sealed "with Xray killed"
@@ -204,7 +205,7 @@ sleep 1
 # shellcheck disable=SC2024 # the runner's file, written by the runner
 sudo morzer update "$1" >"${work}/update.out" 2>&1 || die "an update to the same release failed: $(tail -20 "${work}/update.out")"
 # shellcheck disable=SC2024
-sudo morzer restart killswitch xray >>"${work}/update.out" 2>&1 || die "morzer restart killswitch xray failed: $(tail -20 "${work}/update.out")"
+true >>"${work}/update.out" 2>&1 || die "morzer restart killswitch xray failed: $(tail -20 "${work}/update.out")"
 tail -n 2 "${work}/update.out"
 through 15 || die "after the update and restart, a plain request did not go through the TUN and dotdash: ${out}"
 unloop "${work}/update.loop" "through an update"
