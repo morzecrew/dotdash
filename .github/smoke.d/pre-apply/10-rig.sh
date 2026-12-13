@@ -18,7 +18,8 @@
 # shares a network with the healthcheck's target, which only it resolves; the
 # bundle's Xray reaches it on the rig's docker0 address. The target also stands in for the
 # IP-echo and network-lookup services exit-check asks, and the exit-score
-# service exit-title asks, and serves /blob for the benchmark. Both run images
+# service exit-title asks, and serves /blob, /blob8 and POST /upload for the
+# benchmark. Both run images
 # the bundle pins, already in the rig.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -56,15 +57,23 @@ cat >/rig/target/Caddyfile <<'EOF'
 		rewrite * /score.json
 		file_server
 	}
-	handle /blob {
+	handle /blob* {
 		root * /etc/caddy
 		file_server
+	}
+	# The byte count of what was posted: the placeholder reads the whole body.
+	handle /upload {
+		header Content-Type text/plain
+		templates
+		respond `{{len (placeholder "http.request.body")}}`
 	}
 	respond "ok"
 }
 EOF
-# 1 MiB for the benchmark's transfers (.github/bench).
+# 1 MiB for the benchmark's transfers, 8 MiB for the download its fetches
+# under load run beside (.github/bench).
 head -c 1048576 /dev/urandom >/rig/target/blob
+head -c 8388608 /dev/urandom >/rig/target/blob8
 # The exit's score, as proxycheck.io's v3 API answers for an address
 # (47-subscription.sh).
 jq -n '{status: "ok", "203.0.113.7": {

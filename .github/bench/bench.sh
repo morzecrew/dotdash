@@ -10,14 +10,15 @@
 # server, and nothing else: curl runs in the same network namespace (nsenter)
 # and reaches the client's SOCKS inbound over loopback, which netem leaves
 # alone. Per scenario and transport: N small fetches (time to first byte,
-# total time) and M transfers of 1 MiB (throughput too). Every fetch is a raw
+# total time), M transfers of 1 MiB and M uploads of 1 MiB (throughput too),
+# and 10 small fetches during one 8 MiB download (under load). Every fetch is a raw
 # record with its outcome (stats.jq beside this script), and each figure comes
 # from the ok ones, only with enough of them. Then, unimpaired, how long each
 # client takes to get through again once `morzer restart xray` has brought
 # Xray back.
 #
 #   BENCH_REQUESTS   small fetches per scenario and transport (default 20)
-#   BENCH_TRANSFERS  1 MiB transfers per scenario and transport (default 5)
+#   BENCH_TRANSFERS  1 MiB transfers, and as many uploads, per scenario and transport (default 5)
 #   BENCH_DELAYS     added delays, <ms>[:<jitter ms>] (default "0 100:30 250:50")
 #   BENCH_LOSSES     added loss in percent (default "0 2 5")
 #   BENCH_RAW        where the raw records go, one JSON line a fetch (default /dev/null)
@@ -70,6 +71,7 @@ param() { sed -n "s/.*[?&]$2=\([^&#]*\).*/\1/p" <<<"$1"; }
 id() { local rest=${1#vless://}; echo "${rest%%@*}"; }
 caddy=$(docker ps -q --filter label=com.docker.compose.project=dotdash --filter label=com.docker.compose.service=caddy | sed -n 1p)
 docker exec "${caddy}" cat /data/caddy/pki/authorities/local/root.crt >"${work}/root.pem"
+head -c 1048576 /dev/urandom >"${work}/upload"
 mkdir -p "${work}/reality" "${work}/xhttp" "${work}/xhttp-reality" "${work}/mkcp"
 jq -n --arg host "${host}" --arg id "$(id "${reality}")" --arg enc "$(param "${reality}" encryption)" \
   --arg sni "$(param "${reality}" sni)" --arg pbk "$(param "${reality}" pbk)" --arg sid "$(param "${reality}" sid)" '
@@ -127,12 +129,32 @@ for t in ${transports}; do
 done
 
 in_client() { local t=$1; shift; nsenter -t "${pid[${t}]}" -n "$@"; }
-fetch() { # <transport> <url> <max seconds>: "<code> <ttfb s> <total s> <bytes> <curl exit>"
+# <transport> <url> <max seconds> [<answer file> [<curl args>]]:
+# "<code> <ttfb s> <total s> <bytes> <curl exit>"
+fetch() {
   local out
-  out=$(in_client "$1" curl -s -o /dev/null --max-time "$3" --socks5-hostname 127.0.0.1:1080 \
-    -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download} %{exitcode}' "$2") || true
+  out=$(in_client "$1" curl -s -o "${4:-/dev/null}" --max-time "$3" --socks5-hostname 127.0.0.1:1080 \
+    -w '%{http_code} %{time_starttransfer} %{time_total} %{size_download} %{exitcode}' "${@:5}" "$2") || true
   # One line a fetch, even when curl never ran.
   echo "${out:-000 0 0 0 -1}"
+}
+# <transport> <max seconds>: a fetch line for a POST of 1 MiB, its <bytes>
+# the count the target answers it read. No Expect: header, so no curl adds a
+# round trip waiting for a 100 Continue.
+upload() {
+  local line n
+  : >"${work}/read"
+  line=$(fetch "$1" "${target}/upload" "$2" "${work}/read" -H 'Expect:' --data-binary "@${work}/upload")
+  n=$(cat "${work}/read")
+  [[ ${n} =~ ^[0-9]+$ ]] || n=0
+  echo "${line% * *} ${n} ${line##* }"
+}
+# <transport>: 10 fetches of / while one 8 MiB download of /blob8 runs; the
+# download's own line goes to ${work}/load.
+under_load() {
+  fetch "$1" "${target}/blob8" 120 >"${work}/load" &
+  for _ in $(seq 10); do fetch "$1" "${target}/" 15; done
+  wait "$!"
 }
 impair() { # <transport> <delay ms> <jitter ms> <loss %>
   local args=()
@@ -149,14 +171,16 @@ for t in ${transports}; do
   die "the ${t} client never got through, unimpaired"
 done
 
-# <count> fetches of <path>, each a raw record appended to ${raw}; prints
-# their aggregate. A fetch counts as ok with <bytes> bytes: the target answers
-# / with "ok".
-measure() { # <transport> <scenario> <kind> <path> <count> <max seconds> <bytes>
-  for _ in $(seq "$5"); do fetch "$1" "${target}$4" "$6"; done |
-    jq -cR -L "${here}" --arg t "$1" --arg s "$2" --arg k "$3" --argjson want "$7" \
-      'include "stats"; record($s; $t; $k; $want)' |
+# Stdin's fetch lines, each a raw record appended to ${raw}; prints their
+# aggregate. A fetch counts as ok with <bytes> bytes: the target answers /
+# with "ok".
+tally() { # <transport> <scenario> <kind> <bytes>
+  jq -cR -L "${here}" --arg t "$1" --arg s "$2" --arg k "$3" --argjson want "$4" \
+    'include "stats"; record($s; $t; $k; $want)' |
     tee -a "${raw}" | jq -cs -L "${here}" 'include "stats"; aggregate'
+}
+repeat() { # <count> <command...>
+  for _ in $(seq "$1"); do "${@:2}"; done
 }
 
 : >"${work}/scenarios.jsonl"
@@ -168,11 +192,17 @@ for d in ${delays}; do
     log "delay ${delay}ms±${jitter}ms, loss ${loss}%"
     for t in ${transports}; do
       impair "${t}" "${delay}" "${jitter}" "${loss}"
-      small=$(measure "${t}" "${d}/${loss}" request / "${requests}" 15 2)
-      big=$(measure "${t}" "${d}/${loss}" transfer /blob "${transfers}" 90 1048576)
+      s=${d}/${loss}
+      small=$(repeat "${requests}" fetch "${t}" "${target}/" 15 | tally "${t}" "${s}" request 2)
+      big=$(repeat "${transfers}" fetch "${t}" "${target}/blob" 90 | tally "${t}" "${s}" transfer 1048576)
+      up=$(repeat "${transfers}" upload "${t}" 90 | tally "${t}" "${s}" upload 1048576)
+      loaded=$(under_load "${t}" | tally "${t}" "${s}" under_load 2)
+      # The download itself: raw only, to show whether the fetches overlapped it.
+      tally "${t}" "${s}" load 8388608 <"${work}/load" >/dev/null
       jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
-        --argjson small "${small}" --argjson big "${big}" \
-        '{delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big}' \
+        --argjson small "${small}" --argjson big "${big}" --argjson up "${up}" --argjson loaded "${loaded}" \
+        '{delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big,
+          uploads: $up, under_load: $loaded}' \
         >>"${work}/scenarios.jsonl"
     done
   done

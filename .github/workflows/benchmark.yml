@@ -18,7 +18,7 @@ on:
         description: Small fetches per scenario and transport
         default: "20"
       transfers:
-        description: 1 MiB transfers per scenario and transport
+        description: 1 MiB transfers, and as many uploads, per scenario and transport
         default: "5"
       delays:
         description: Added delays, <ms>[:<jitter ms>], space-separated
