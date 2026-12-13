@@ -264,6 +264,7 @@ services:
     environment:
       <<: *client-env
       HAPP_ROUTING: ${DOTDASH_PARAM_HAPP_ROUTING:-none}
+      SUBSCRIPTION_ISSUED: ${DOTDASH_PARAM_SUBSCRIPTION_ISSUED:-0}
     volumes:
       - ${DOTDASH_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - type: image

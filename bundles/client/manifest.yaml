@@ -221,6 +221,7 @@ images:
 # device's subscription, the password of its local proxy, and its OpenFlux
 # link. None reaches a command line or a hook.
 managed:
+  parameters: [subscription_pin]
   secrets: [subscription_url, proxy_password, openflux_link]
 
 tasks:

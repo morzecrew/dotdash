@@ -150,6 +150,8 @@ echo "${0##*/}: <url>.json serves the device's Xray config, as JSON and no-store
 openssl rand -hex 32 | sudo morzer secret set subscription_signing_key >/dev/null || die "could not set subscription_signing_key"
 pin=$(sudo morzer task run client-config --output | sed -n 's/^subscription_pin=//p' | head -1)
 [ -n "${pin}" ] || die "client-config prints no subscription_pin with subscription_signing_key set"
+[ "$(sudo morzer task run facts --output | jq -r .subscription_pin)" = "${pin}" ] ||
+  die "the facts' subscription_pin is not the one client-config prints"
 for _ in $(seq 30); do
   envelope=$(fetch "${url}.json")
   jq -e '.dotdash_subscription == 1' <<<"${envelope}" >/dev/null 2>&1 && break
@@ -168,17 +170,25 @@ body=${envelope#*\"body\": }
 body=${body%, \"key\": \"*}
 work=$(mktemp -d)
 jq -r .key <<<"${envelope}" | base64 -d >"${work}/key"
-jq -r .sig <<<"${envelope}" | base64 -d | head -c 64 >"${work}/sig"
+jq -r .sig <<<"${envelope}" | base64 -d >"${work}/sigs"
+head -c 64 "${work}/sigs" >"${work}/sig"
 { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; head -c 32 "${work}/key"; } >"${work}/pub.der"
 printf 'dotdash-subscription-v1\n%s\n%s\n%s' "${url##*/}" "$(jq -r .issued <<<"${envelope}")" "${body}" >"${work}/signed"
 openssl pkeyutl -verify -pubin -keyform DER -inkey "${work}/pub.der" -rawin -in "${work}/signed" -sigfile "${work}/sig" >/dev/null 2>&1 ||
   die "<url>.json's Ed25519 signature does not verify for its token"
 rm -r "${work}"
+# subscription_issued: every config issued at that time, not the service's
+# start, so all servers of a group sign alike.
+sudo morzer config set subscription_issued=1700000000 >/dev/null || die "could not set subscription_issued"
+for _ in $(seq 30); do [ "$(fetch "${url}.json" | jq -r .issued)" = 1700000000 ] && break; sleep 2; done
+[ "$(fetch "${url}.json" | jq -r .issued)" = 1700000000 ] || die "<url>.json is not issued at subscription_issued"
+sudo morzer config unset subscription_issued >/dev/null || die "could not unset subscription_issued"
 sudo morzer secret remove subscription_signing_key >/dev/null || die "could not remove subscription_signing_key"
 for _ in $(seq 30); do [ "$(fetch "${url}.json")" = "${config}" ] && break; sleep 2; done
 [ "$(fetch "${url}.json")" = "${config}" ] || die "with subscription_signing_key removed, <url>.json is not the bare config again"
 ! sudo morzer task run client-config --output | grep -q '^subscription_pin=' || die "client-config prints a pin with no signing key"
-echo "${0##*/}: subscription_signing_key signs <url>.json for its token, and client-config prints the pin it verifies under"
+[ "$(sudo morzer task run facts --output | jq -r .subscription_pin)" = "" ] || die "the facts report a pin with no signing key"
+echo "${0##*/}: subscription_signing_key signs <url>.json for its token, at subscription_issued when set, and client-config and the facts give the pin it verifies under"
 
 headers "${url}" | grep -qi '^routing:' && die "a subscription sends Happ's routing header with happ_routing none"
 profile='{"Name": "dotdash-smoke", "GlobalProxy": "true", "DirectSites": [], "DirectIp": ["geoip:private"]}'

@@ -1,6 +1,6 @@
 # Spec 0012 — Manager-run subscription signing
 
-- **Status:** 📝 Draft
+- **Status:** 🚧 In progress. P1 (server: facts pin, subscription_issued, managed lists) built 2026-12-13 in #609; P2 (the manager) waits for P1's release.
 - **Scope:** The manager runs spec 0004's signed subscriptions for the
   groups it manages. It makes each group's signing key, sends it to the
   group's servers once they and the group's client machines can take it,

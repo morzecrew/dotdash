@@ -1,0 +1,172 @@
+# telltale: the log of phase 1 of spec 0012: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 12
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T02:46:01Z"
+  plan: |-
+    P1 is the server half: facts report subscription_pin (row 3), and a subscription_issued parameter subscription.sh signs with (row 5, server half). Files: bundles/server/tasks/facts.sh adds "subscription_pin", from xray-entrypoint subscription-pin over /run/secrets/subscription_signing_key, empty with no key (row 3); bundles/server/manifest.yaml adds parameter subscription_issued (int, default 0, services [subscription]) and names the pin in the facts task's description; bundles/server/compose/compose.yaml passes it to the subscription service as SUBSCRIPTION_ISSUED; bundles/server/tasks/subscription.sh signs with it when above 0, its start time otherwise (row 5); .github/smoke.d/wave-devices/47-subscription.sh checks the facts pin with and without a key and that <url>.json's issued is the parameter's when set; docs: the server parameter reference, the devices guide's signed subscriptions section, the CHANGELOG. Decisions the spec leaves: 0 stands for unset, since an int parameter can't be empty (unlisted, logged); a key that can't give a pin fails the facts task, as it already stops the subscription service (unlisted, logged). Nothing in the manager: that is P2.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T02:46:07Z"
+  attempt: 1
+  claim: |-
+    Row 5 says subscription.sh signs with subscription_issued when set, but an int parameter can't be empty, so set needs a value that means unset.
+  evidence: bundles/server/manifest.yaml:172-176
+  action: decided
+  proposal: |-
+    ASSUMED: subscription_issued is an int parameter, default 0; 0 means unset, and subscription.sh then signs with its start time.
+  options:
+  - |-
+    a string parameter, empty for unset: takes non-numbers, which subscription-sign then refuses at start
+  lean: "int, 0 for unset, as hysteria2_up's 0 keeps BBR"
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T02:46:07Z"
+  attempt: 1
+  claim: |-
+    Row 3 gives the pin or an empty string, but not what facts do when the key is set and can't give a pin: the facts task fails then, as the subscription service already stops on a key that can't sign.
+  evidence: bundles/server/tasks/facts.sh:11
+  action: decided
+  proposal: |-
+    ASSUMED: A subscription_signing_key that can't give a pin fails the facts task, so the manager keeps the server's last facts; facts never report an empty pin for a key that is set.
+  options:
+  - |-
+    report an empty pin: the manager would see the server as unsigned and keep its clients unpinned, which hides the broken key
+  lean: fail the facts task
+- n: 4
+  decision: 2
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T02:51:14Z"
+  attempt: 1
+  claim: |-
+    Row 2 has the manager send subscription_signing_key and subscription_issued to 0.37.0 servers, but the server's managed list, which bounds what an authority may set, names neither, so a 0.37.0 server would refuse that document whole; the spec never names managed:.
+  evidence: bundles/server/manifest.yaml:435-437
+  action: departed
+  options:
+  - |-
+    add them in P2: P2 needs P1 released, so a released 0.37.0 would refuse them
+  lean: "add both to the server's managed list in P1, so 0.37.0 takes them"
+- n: 5
+  decision: 4
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T02:51:14Z"
+  attempt: 1
+  claim: |-
+    Row 4 has the manager set subscription_pin in a 0.37.0 client's document, but the client's managed list holds no parameters, so a 0.37.0 client would refuse that document whole.
+  evidence: bundles/client/manifest.yaml:223-224
+  action: departed
+  options:
+  - |-
+    add it in P2: 0.37.0 clients would refuse the pin until the release after
+  lean: "add parameters [subscription_pin] to the client's managed list in P1"
+- n: 6
+  decision: 3
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T02:51:14Z"
+  attempt: 1
+  claim: |-
+    Row 3 reports the pin whenever the key is set, but with subscription=false nothing is signed and client-config prints no pin, so facts would tell the authority a server signs when it doesn't.
+  evidence: bundles/server/tasks/client-config.sh:35-45
+  action: departed
+  options:
+  - "report the pin regardless: the authority must also read subscription"
+  lean: |-
+    report the pin only with subscription on and the key set, empty otherwise
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T02:51:14Z"
+  attempt: 1
+  claim: |-
+    Spec 0004 row 20 says issued is the signing server's subscription service start time; with subscription_issued set it is that parameter instead, and nothing amends row 20.
+  evidence: bundles/server/tasks/subscription.sh:44-48
+  action: decided
+  proposal: |-
+    ASSUMED (amends spec 0004 row 20): issued is the server's subscription_issued when above 0, else its subscription service's start time, in seconds; a client failing over within a group takes another server's configs once it signs at or after the newest it took.
+  options:
+  - "leave row 20 as written: it then contradicts the build"
+  lean: "amend 0004 row 20 when this phase's proposals are settled"
+- n: 8
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T02:51:14Z"
+  attempt: 1
+  claim: |-
+    The spec has the manager set subscription_issued from P2, but until P2 ships an operator running several servers by hand has no way to sign alike; the devices guide gives the hand procedure: the same value on every server, a later one when devices or keys change, never a time in the future.
+  evidence: pages/docs/guides/devices.md
+  action: decided
+  proposal: |-
+    ASSUMED: Until the manager sets subscription_issued, the devices guide tells an operator to set the same value on every server of a group by hand, later whenever its devices or keys change, and never a time in the future, which would hold off every later config.
+  options:
+  - "no hand procedure: hand-run groups keep failover refusals"
+  lean: document the hand procedure
+- n: 9
+  at: "2026-12-13T02:51:36Z"
+  review: |-
+    9 findings: 5 fixed (server and client managed lists, logged p1#4-p1#5; the pin only while configs are signed, p1#6; the facts docs; the parameter's description, with a never-in-the-future warning), 2 logged (p1#7 amending spec 0004 row 20, p1#8 the hand procedure), 2 already logged (p1#2, p1#3)
+- n: 10
+  decision: 2
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T03:36:57Z"
+  attempt: 1
+  claim: |-
+    The manager's takeover reads exactly each bundle's managed names (core/takeover.py MANAGED, held equal by a test), so adding subscription_issued and subscription_signing_key to the server's managed list in P1 adds them there too; the takeover then reads them, and nothing else in the manager uses them until P2.
+  evidence: images/manager/tests/test_takeover.py:98-104
+  action: departed
+  options:
+  - "leave the manager to P2: the manager tests fail on this branch"
+  lean: add both names to MANAGED in P1, nothing more
+- n: 11
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T03:36:57Z"
+  attempt: 1
+  claim: |-
+    A managed server's document now owns subscription_issued and subscription_signing_key, so until P2's manager sets them, a key or issued time set by hand on a managed server is unset at its next publish; the devices guide's hand procedure holds for servers no manager runs.
+  evidence: bundles/server/manifest.yaml:435-437
+  action: decided
+  proposal: |-
+    ASSUMED: Until spec 0012 P2 ships, a server the manager runs signs nothing: its documents leave subscription_signing_key and subscription_issued unset, and the devices guide says the hand procedure is for servers no manager runs.
+  options:
+  - |-
+    keep both names off the managed list until P2: the 0.37.0 servers would refuse P2's documents
+  lean: document it, managed servers wait for P2
+- n: 12
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T03:42:45Z"
+  attempt: 1
+  claim: |-
+    p1#11 is wrong: a name a manager's document leaves out keeps the machine's value, so a hand-set key or issued time stays; what changes is that, under sync, setting subscription_issued or subscription_signing_key on a managed server, or subscription_pin on a managed client, by hand now needs --force.
+  evidence: images/manager/src/dotdash_manager/app/apply.py:413-415
+  action: decided
+  proposal: |-
+    ASSUMED: From 0.37.0, subscription_issued and subscription_signing_key on a server and subscription_pin on a client are names a manager may set; under sync, setting them by hand needs --force, and a value set before stays until a document sets it. Until spec 0012 P2 ships, the manager sets none of them.
+  options:
+  - |-
+    keep the names off the managed lists until P2: 0.37.0 machines would refuse P2's documents
+  lean: |-
+    managed from 0.37.0, documented with the --force note; p1#11 is withdrawn by this entry
+- n: 13
+  at: "2026-12-13T03:42:50Z"
+  note: |-
+    Deliberately not tested: facts' empty pin with a key set and subscription off. The smoke keeps subscriptions on throughout; turning them off mid-wave would redo the devices' checks, and §6 does not ask for it. Also kept: the client row of the managed-names table gains openflux_link, which the manifest already listed.
+- n: 14
+  at: "2026-12-13T03:42:50Z"
+  review: |-
+    6 findings: 3 fixed (guide and changelog say managed names need --force under sync, the facts column puts subscription_pin with a signing key), 1 logged (p1#12, withdrawing p1#11), 2 noted (no smoke for subscription off; openflux_link in the table)

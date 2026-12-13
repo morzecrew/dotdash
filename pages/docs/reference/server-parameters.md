@@ -59,6 +59,7 @@ The server's parameters, profiles and tasks. Set a parameter with
 | `subscription` | `false` | Give each device a [subscription URL](../guides/devices.md#subscriptions). |
 | `subscription_refresh` | `6` | Hours between devices' subscription fetches, 1 to 24. |
 | `happ_routing` | `none` | A [routing profile](../guides/devices.md#happs-routing) for Happ, sent with every subscription. |
+| `subscription_issued` | `0` | With [signed subscriptions](../guides/devices.md#signed-subscriptions), the Unix time each config says it was issued, the same on every server of a group; `0` uses the subscription service's start time. |
 | `exit_ipv4_url` | `http://api4.ipify.org` | Plain-HTTP URL that returns the exit's IPv4 address, for the subscription's name. |
 | `exit_info_url` | `http://ipinfo.io` | Where `<url>/<address>/country` gives the exit's country, for its flag. |
 | `exit_score_url` | `http://proxycheck.io/v3` | Where `<url>/<address>` gives the [exit's score](../operate/server.md#the-exits-score), or `none` to skip it. |
