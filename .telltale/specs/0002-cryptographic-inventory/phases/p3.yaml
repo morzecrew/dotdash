@@ -311,3 +311,76 @@ entries:
     bundle-ci#56 (open, not merged) signs with morzer release sign and both keys where a caller passes an ML-DSA key and public key, verifies with both, makes a throwaway ML-DSA key on ephemeral builds, and requires both signatures at smoke-install; its step scripts ran here on a scratch bundle under morzer 0.25.0 (dev and ephemeral: minisign and mldsa65 verified; one half alone and a wrong public key refused). dotdash's side: join trusts RELEASE_MLDSA with release trust add on dotdash's own bundles, empty and skipped until the owner makes the key; the release workflows' wiring waits for the pin bump, written out in #633's body
   evidence: images/manager/src/dotdash_manager/core/join.py:243-256
   action: decided
+- n: 24
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  kind: departed
+  at: "2026-12-13T20:48:12Z"
+  attempt: 2
+  claim: |-
+    morzer 0.25 requires an ML-DSA signature only where a check sets Authoring (release verify, sign, push): on init and update a trusted mldsa65 key refuses a signature that doesn't verify, but a bundle with PQSUMS.sigs removed installs on minisign alone. So once dotdash signs and join trusts the key, a forged ML-DSA signature is refused and a stripped one is not: the ML-DSA signature isn't enforced on machines yet. Ask for morzer: an installation that trusts an ML-DSA release key (release trust add, or --signing-key at init) requires a verifying signature of that suite on init and update, or a flag that makes it so (release trust add --require)
+  evidence: "../morzer@8160c55551:internal/lifecycle/ops/update.go:1089-1093"
+  action: departed
+  proposal: |-
+    ASSUMED: build row 4 as far as morzer checks today (sign both, trust the key, refuse a bad signature), and carry the stripping gap to morzer as an ask; bundle-ci#56's docs say smoke-install trusts the key, not that it requires the signature
+  options:
+  - |-
+    wait for morzer to require the suite before dotdash signs: no ML-DSA signature on releases meanwhile
+  - |-
+    sign and trust now: forged signatures refused, stripped ones not, until morzer requires the suite
+  lean: |-
+    sign and trust now: forged signatures refused, stripped ones not, until morzer requires the suite
+- n: 25
+  decision: 11
+  grade: ASSUMED
+  class: drift
+  kind: departed
+  at: "2026-12-13T20:48:22Z"
+  attempt: 2
+  claim: |-
+    row 11 says the harvest section keeps vless_seed in desired state, a machine's secrets and backups, and the kit under age X25519; with row 5 built, those copies are hybrid where the kit and the machine's keys are, so the section now says hybrid there and X25519 elsewhere, and the row's wording is behind the page
+  evidence: pages/docs/reference/cryptography.md:139-145
+  action: departed
+  proposal: |-
+    ASSUMED: amend row 11 to say the copies are under age to the machine's and the kit's keys, X25519 unless hybrid
+- n: 26
+  decision: 6
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T20:48:22Z"
+  attempt: 2
+  claim: |-
+    row 10 gives the VLESS Encryption section the inner layer; row 6's sentence, that REALITY's authentication outside stays classical because the inner layer authenticates the server, sits in that section's Authentication bullet, since the legs table it would otherwise go under belongs to P2
+  evidence: pages/docs/reference/cryptography.md:28-33
+  action: decided
+  proposal: |-
+    ASSUMED: row 6's decision is said where the inner layer's authentication is, beside the reason it holds
+- n: 27
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:48:23Z"
+  attempt: 2
+  claim: |-
+    §5.3 and §10 make rows 3 to 6 separate changes; the main session's brief for this attempt asked for one commit per row on one pull request, #633, so the four land together
+  evidence: ".telltale/specs/0002-cryptographic-inventory/design.md"
+  action: decided
+  proposal: |-
+    ASSUMED: one pull request with one commit per row, as the brief asked; each commit reverts alone
+- n: 28
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T20:48:23Z"
+  attempt: 2
+  claim: |-
+    the manager shows only the minisign key (AuthorityView.public_key); the ML-DSA public key a machine joined earlier must pin is in every join script and in sync.authority on a machine joined since, so the page's pin command copies it from there, and Take over again is the way where there is none
+  evidence: pages/docs/reference/cryptography.md:84-101
+  action: departed
+  proposal: |-
+    ASSUMED: no new UI for the ML-DSA key; Take over again, or the value copied from a machine joined since
+- n: 29
+  at: "2026-12-13T20:49:10Z"
+  review: |-
+    15 findings: 3 fixed (the pin fallback keeps morzer's refusal visible and names it; the recovery fallback says a machine with none keeps none; the secrets row is graded again; bundle-ci#56 no longer says smoke-install requires the ML-DSA signature), 6 logged (p3#24 morzer installs a bundle without its ML-DSA signature, with the ask; p3#25 row 11 behind the page; p3#26 row 6's sentence in the VLESS section; p3#27 one PR for four rows; p3#28 no UI for the ML-DSA key; the row 3 fallback's degrade to minisign on 0.24 is p3#13), 6 already logged (row 4 wiring p3#20/p3#21, row 5 lean p3#14/p3#17, --suite hybrid p3#16, bundle-ci inputs p3#10/p3#23, ephemeral and tamper p3#22, age from its release p3#15)
