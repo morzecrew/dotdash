@@ -1,6 +1,6 @@
 # Spec 0001 — Fail-closed coverage matrix
 
-- **Status:** 🚧 In progress. P1 (the Linux oracle) shipped 2026-12-13 in #614 and P4 (Xray's sockets by mark) in #626 with platform-images #255; P2 (Mac) and P3 (boot and IPv6) remain.
+- **Status:** 🚧 In progress. P1 (the Linux oracle) shipped 2026-12-13 in #614, P2 (Mac) in #632, and P4 (Xray's sockets by mark) in #626 with platform-images #255; P3 (boot and IPv6) remains.
 - **Scope:** What the client's kill switch promises, per platform and
   profile, and a smoke assertion behind each promise. Adds a leak oracle to
   the Linux and Mac client rigs (a sink that records any connection or DNS

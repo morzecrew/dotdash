@@ -16,6 +16,12 @@
 # request with Accept: application/json, as a dotdash server does. The client
 # reaches both on loopback, which Xray dials outside its TUN's interface.
 #
+# The leak oracle's sink (40-tun.sh) logs what leaves by the runner's own
+# interface for 198.51.100.10. The stand-in, a server on the client's own Mac,
+# reaches it from 198.51.100.20, an alias on that interface, as a real
+# server's traffic leaves from an address of its own: macOS sends a socket
+# bound to an interface only from an address that interface holds.
+#
 # The kill switch lets out only group _dotdash, the TUN, loopback and the LAN:
 # an anchor of this job's, evaluated before the kill switch's, lets the
 # runner's user out, so the runner and the stand-in, which it runs as, keep
@@ -63,6 +69,7 @@ gw=$(route -n get default | awk '/gateway:/ { print $2 }')
 [ -n "${iface}" ] && [ -n "${gw}" ] || die "the runner has no default route"
 target=$(dig +short www.gstatic.com A | grep -m1 -E '^[0-9.]+$') || die "www.gstatic.com has no IPv4 address"
 sudo route -q -n add -host "${target}" "${gw}"
+sudo ifconfig "${iface}" inet 198.51.100.20 netmask 255.255.255.255 alias
 
 jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg seed "${work}/secrets/vless_seed" \
   --arg iface "${iface}" --arg target "${target}:443" '
@@ -75,8 +82,10 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg seed "${w
    outbounds: [
      {tag: "out", protocol: "freedom", settings: {domainStrategy: "UseIPv4"},
       streamSettings: {sockopt: {interface: $iface}}},
-     {tag: "local", protocol: "freedom", settings: {finalRules: [{action: "allow", ip: ["127.0.0.0/8"]}]}}],
-   routing: {rules: [{ip: ["127.0.0.0/8"], outboundTag: "local"}]}}' >"${work}/server/config.json"
+     {tag: "local", protocol: "freedom", settings: {finalRules: [{action: "allow", ip: ["127.0.0.0/8"]}]}},
+     {tag: "sink", protocol: "freedom", sendThrough: "198.51.100.20", settings: {finalRules: [{action: "allow"}]},
+      streamSettings: {sockopt: {interface: $iface}}}],
+   routing: {rules: [{ip: ["127.0.0.0/8"], outboundTag: "local"}, {ip: ["198.51.100.10"], outboundTag: "sink"}]}}' >"${work}/server/config.json"
 
 # The Linux stand-in's link and outbounds, client-config's output for a
 # server on 9443 under www.gstatic.com, filled in for this one.
