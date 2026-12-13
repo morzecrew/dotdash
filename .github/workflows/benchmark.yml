@@ -44,7 +44,8 @@ jobs:
     # GitHub-hosted on purpose: netem needs the host's sch_netem module, which
     # a self-hosted runner may not have or let a job load.
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    # About twice a default run, so only a hung step reaches it.
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: read

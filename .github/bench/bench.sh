@@ -200,12 +200,13 @@ for d in ${delays}; do
       big=$(repeat "${transfers}" fetch "${t}" "${target}/blob" 90 | tally "${t}" "${s}" transfer 1048576)
       up=$(repeat "${transfers}" upload "${t}" 90 | tally "${t}" "${s}" upload 1048576)
       loaded=$(under_load "${t}" | tally "${t}" "${s}" under_load 2)
-      # The downloads themselves: raw only, to show the fetches overlapped them.
-      tally "${t}" "${s}" load 8388608 <"${work}/load" >/dev/null
+      # The downloads themselves, to show the fetches overlapped them.
+      load=$(tally "${t}" "${s}" load 8388608 <"${work}/load")
       jq -cn --arg t "${t}" --argjson d "${delay}" --argjson j "${jitter}" --argjson l "${loss}" \
         --argjson small "${small}" --argjson big "${big}" --argjson up "${up}" --argjson loaded "${loaded}" \
+        --argjson load "${load}" \
         '{delay_ms: $d, jitter_ms: $j, loss_pct: $l, transport: $t, requests: $small, transfers: $big,
-          uploads: $up, under_load: $loaded}' \
+          uploads: $up, under_load: $loaded, load: $load}' \
         >>"${work}/scenarios.jsonl"
     done
   done

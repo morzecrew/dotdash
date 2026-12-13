@@ -102,3 +102,65 @@ entries:
   at: "2026-12-13T21:09:21Z"
   note: |-
     Discovery for P3, not acted on here: netem's jitter reorders packets (its queue sorts by send time), so with the clients' cubic a 1 MiB upload at 100:30 and no loss takes 17-28 s in run 49157189917, against 1 s at the same jitter once netem keeps order (rate 10gbit makes each packet leave no earlier than the one before it). Measured in a local Docker-in-Docker rig with plain TCP from a cubic namespace: 'netem delay 100ms 30ms' 9.6-19.1 s, the same with 'rate 10gbit' 0.95-1.2 s, 'delay 100ms' 0.8 s; a pfifo child under netem did not keep order (16.7-18.1 s). At 5 % loss cubic's own loss response dominates either way (24-34 s at 250:50). P3 changes netem and resets the baseline, so it takes this there. Uploads made the benchmark step 55 min of the job's 75 (47 of them uploading); run 49157189917 passed.
+- n: 8
+  decision: 1
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T21:14:09Z"
+  attempt: 1
+  claim: |-
+    the job's 75-minute timeout now sits 16 minutes above the run: the benchmark step took 55 minutes in run 49157189917, so a slower runner would fail the job on speed, which row 1 rules out
+  evidence: ".github/workflows/benchmark.yml:47"
+  action: departed
+  proposal: |-
+    ASSUMED: The benchmark job's timeout is 120 minutes, about twice a default run, so only a hung step reaches it.
+  options:
+  - "keep 75 minutes: a run 30 % slower than run 49157189917 fails"
+  - "fewer uploads to fit 75: thins a figure to fit a limit"
+  lean: "120 minutes"
+- n: 9
+  decision: 8
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T21:14:09Z"
+  attempt: 1
+  claim: |-
+    §8 says a capped 8 MiB download's timeout is counted, but p2#3 kept the load downloads out of benchmark.json, so a reader of it or of the summary cannot see one
+  evidence: ".github/bench/bench.sh:203-204"
+  action: departed
+  proposal: |-
+    ASSUMED: Each scenario row carries load, the aggregate of its 8 MiB downloads (of, ok and the outcome counts, its figures by row 3), beside under_load.
+  options:
+  - |-
+    raw.jsonl only, as p2#3 had it: §8's timeout counted where only a re-analysis finds it
+  lean: |-
+    a load aggregate beside under_load in benchmark.json; the summary unchanged
+- n: 10
+  at: "2026-12-13T21:14:09Z"
+  note: |-
+    Review findings held without a row: the under-load GETs keep the 15 s cap of requests; the target's /upload answers POST only and /blob and /blob8 are matched by exact path (the review found any method counted and /blob* matching any name); the upload record's bytes are the target's answer, a non-numeric one 0 and so short (row 7's 'answering the byte count read', plan p2#1); schema stays 2 with additive keys and the summary finds P2's by has("uploads") (plan p2#1).
+- n: 11
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:14:41Z"
+  attempt: 1
+  claim: |-
+    the target counts each upload and every transport made its uploads in run 49157189917: 180 upload records, all ok, 36 rows with uploads.mbps_p50 (p2#2's count of 5); test.sh checks upload aggregates and the second table
+  evidence: |-
+    `gh run download 49157189917 -R morzecrew/dotdash -n benchmark; jq -c '[.scenarios[] | select(.delay_ms==100 and .loss_pct==2) | {t: .transport, ok: .uploads.ok, mbps: .uploads.mbps_p50}]' benchmark.json` [{"t":"reality","ok":5,"mbps":0.4},{"t":"xhttp","ok":5,"mbps":0.38},{"t":"xhttp-reality","ok":5,"mbps":0.37},{"t":"mkcp","ok":5,"mbps":14.32}]
+  action: decided
+- n: 12
+  decision: 8
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:14:41Z"
+  attempt: 1
+  claim: |-
+    under_load figures came out for every row in run 49157189917 (360 GETs, all ok); that run had one download, which ended first (p2#5), so the back-to-back loop was checked in a local dry run against the pinned Caddy, where 6 downloads covered the 10 GETs
+  evidence: "`bash .github/bench/test.sh` bench: all checks passed"
+  action: decided
+- n: 13
+  at: "2026-12-13T21:14:46Z"
+  review: |-
+    14 findings: 3 fixed (job timeout 120 min, p2#8; a load aggregate in benchmark.json, p2#9; /upload POST-only and exact blob paths), 1 logged (p2#10: the under-load GETs' 15 s cap), 10 already logged (p2#1-#6)

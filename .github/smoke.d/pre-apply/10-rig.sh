@@ -57,12 +57,17 @@ cat >/rig/target/Caddyfile <<'EOF'
 		rewrite * /score.json
 		file_server
 	}
-	handle /blob* {
+	@blob path /blob /blob8
+	handle @blob {
 		root * /etc/caddy
 		file_server
 	}
 	# The byte count of what was posted: the placeholder reads the whole body.
-	handle /upload {
+	@upload {
+		method POST
+		path /upload
+	}
+	handle @upload {
 		header Content-Type text/plain
 		templates
 		respond `{{len (placeholder "http.request.body")}}`
