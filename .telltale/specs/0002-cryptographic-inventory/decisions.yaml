@@ -32,25 +32,62 @@ decisions:
   paths:
   - ".github/smoke.d/**"
 - id: 3
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    Whether the manager's authority also signs desired state with ML-DSA-65, which morzer checks when sync.authority pins an ML-DSA key.
+    The manager's authority also signs desired state with ML-DSA-65 (lean A), which morzer checks when sync.authority pins an ML-DSA key; join pins both keys on new machines, and machines joined earlier are told the pin command by the changelog and the cryptography page, not by a check, until morzer's fleet row reports which suites sync.authority pins.
   paths:
   - images/manager/src/dotdash_manager/core/keys.py
   - images/manager/src/dotdash_manager/adapters/morzer.py
-  options:
-  - |-
-    A: the manager generates an ML-DSA-65 key beside its minisign key and signs both; join pins it on new machines, a check tells existing ones the command
-  - "B: stay minisign only until morzer requires ML-DSA"
-  lean: A
+  history:
+  - at: "2026-12-13T20:19:11Z"
+    field: grade
+    was: OPEN
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:11Z"
+    field: options
+    was:
+    - |-
+      A: the manager generates an ML-DSA-65 key beside its minisign key and signs both; join pins it on new machines, a check tells existing ones the command
+    - "B: stay minisign only until morzer requires ML-DSA"
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:11Z"
+    field: lean
+    was: A
+    why: |-
+      Settled by the owner on 2026-12-13: lean A, without the check for existing machines.
+  - at: "2026-12-13T20:19:20Z"
+    field: text
+    was: |-
+      Whether the manager's authority also signs desired state with ML-DSA-65, which morzer checks when sync.authority pins an ML-DSA key.
+    why: |-
+      P3 halted (p3#5): the fleet row reports only sync.authority_key_id, so a check cannot tell which machines pinned the ML-DSA key. The owner chose on 2026-12-13 to build row 3 without the check.
 - id: 4
-  grade: OPEN
-  text: Whether dotdash releases carry an ML-DSA-65 signature beside minisign.
-  options:
-  - |-
-    A: bundle-ci signs with both; morzer verifies ML-DSA when the installation pins it
-  - "B: minisign only"
-  lean: A
+  grade: ASSUMED
+  text: |-
+    dotdash releases carry an ML-DSA-65 signature beside minisign (lean A): bundle-ci signs with both when given an optional ML-DSA key secret, dotdash's release workflows pass dotdash's ML-DSA keys, and join pins dotdash's ML-DSA release key with morzer release trust add; morzer verifies ML-DSA when the installation pins it.
+  history:
+  - at: "2026-12-13T20:19:11Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:11Z"
+    field: options
+    was:
+    - |-
+      A: bundle-ci signs with both; morzer verifies ML-DSA when the installation pins it
+    - "B: minisign only"
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:11Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-13: lean A, through a bundle-ci change."
+  - at: "2026-12-13T20:19:20Z"
+    field: text
+    was: Whether dotdash releases carry an ML-DSA-65 signature beside minisign.
+    why: |-
+      P3 halted (p3#6): bundle-ci signs with minisign only. The owner chose on 2026-12-13 a bundle-ci PR adding ML-DSA signing, then generating dotdash's ML-DSA release keys.
 - id: 5
   grade: OPEN
   text: |-
@@ -104,3 +141,13 @@ decisions:
   text: |-
     post-quantum covers ML-KEM, ML-DSA and symmetric ciphers, whose keys no public-key exchange carries, and a symmetric cell says who holds its key; VLESS Encryption authenticates the server post-quantum, by the ML-KEM-768 key only its holder can decapsulate to
   from: p1#12
+- id: 13
+  grade: ASSUMED
+  text: |-
+    the authority's ML-DSA-65 key is seeded by SHA-256 over "dotdash-manager authority mldsa65\n" and the Ed25519 seed of its minisign key, so it is a function of the sealed key, needs no field, and an authority made before has it from its first load; breaking Ed25519 yields its scalar, not the seed the scalar is hashed from
+  from: p3#3
+- id: 14
+  grade: ASSUMED
+  text: |-
+    for state publish the manager passes --key as <private temporary directory>/key, a symlink to the minisign key's in-memory file, with key.mldsa65 beside it, a symlink to the ML-DSA key's; the directory holds no key and goes after the call
+  from: p3#4
