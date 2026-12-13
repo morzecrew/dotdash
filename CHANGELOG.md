@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Signed subscriptions**: with `subscription_signing_key` on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with `subscription_pin` set takes only a config signed for it and no older. Unset, nothing changes.
 
+- **One issued time for a group's signed configs**: the server's `subscription_issued` parameter, the same on every server of a group, lets a client move between them without refusing one as older. Server facts report the signing key's pin (`subscription_pin`), so every server can be checked to hold the same key.
+
 ### Security
 
 - **The client refuses a subscription with an outbound dotdash never serves**: anything but VLESS, Hysteria2 and its DNS outbound, such as one sending traffic straight out. It keeps the links it has and logs the refusal.

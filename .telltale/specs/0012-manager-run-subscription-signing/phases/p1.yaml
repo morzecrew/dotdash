@@ -1,0 +1,42 @@
+# telltale: the log of phase 1 of spec 0012: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 12
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T02:46:01Z"
+  plan: |-
+    P1 is the server half: facts report subscription_pin (row 3), and a subscription_issued parameter subscription.sh signs with (row 5, server half). Files: bundles/server/tasks/facts.sh adds "subscription_pin", from xray-entrypoint subscription-pin over /run/secrets/subscription_signing_key, empty with no key (row 3); bundles/server/manifest.yaml adds parameter subscription_issued (int, default 0, services [subscription]) and names the pin in the facts task's description; bundles/server/compose/compose.yaml passes it to the subscription service as SUBSCRIPTION_ISSUED; bundles/server/tasks/subscription.sh signs with it when above 0, its start time otherwise (row 5); .github/smoke.d/wave-devices/47-subscription.sh checks the facts pin with and without a key and that <url>.json's issued is the parameter's when set; docs: the server parameter reference, the devices guide's signed subscriptions section, the CHANGELOG. Decisions the spec leaves: 0 stands for unset, since an int parameter can't be empty (unlisted, logged); a key that can't give a pin fails the facts task, as it already stops the subscription service (unlisted, logged). Nothing in the manager: that is P2.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T02:46:07Z"
+  attempt: 1
+  claim: |-
+    Row 5 says subscription.sh signs with subscription_issued when set, but an int parameter can't be empty, so set needs a value that means unset.
+  evidence: bundles/server/manifest.yaml:172-176
+  action: decided
+  proposal: |-
+    ASSUMED: subscription_issued is an int parameter, default 0; 0 means unset, and subscription.sh then signs with its start time.
+  options:
+  - |-
+    a string parameter, empty for unset: takes non-numbers, which subscription-sign then refuses at start
+  lean: "int, 0 for unset, as hysteria2_up's 0 keeps BBR"
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T02:46:07Z"
+  attempt: 1
+  claim: |-
+    Row 3 gives the pin or an empty string, but not what facts do when the key is set and can't give a pin: the facts task fails then, as the subscription service already stops on a key that can't sign.
+  evidence: bundles/server/tasks/facts.sh:11
+  action: decided
+  proposal: |-
+    ASSUMED: A subscription_signing_key that can't give a pin fails the facts task, so the manager keeps the server's last facts; facts never report an empty pin for a key that is set.
+  options:
+  - |-
+    report an empty pin: the manager would see the server as unsigned and keep its clients unpinned, which hides the broken key
+  lean: fail the facts task

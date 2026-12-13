@@ -41,8 +41,11 @@ if [ "${SUBSCRIPTION:-false}" = true ]; then
   # shellcheck disable=SC2010 # the names are ours: 32 hex characters and a suffix
   ls "$out" | grep -vFf "$out/.keep" | while read -r f; do rm -f "$out/$f"; done
   # With subscription_signing_key, each config goes out in an envelope signed
-  # for its token, all issued now (the xray image's subscription-sign).
-  issued=$(date +%s)
+  # for its token (the xray image's subscription-sign), all issued at
+  # subscription_issued when an authority sets it, one time for every server
+  # of a group, or now.
+  issued=${SUBSCRIPTION_ISSUED:-0}
+  [ "$issued" -gt 0 ] 2>/dev/null || issued=$(date +%s)
   n=0
   while read -r token id; do
     sh /task/client-config.sh --full "$id" >"$out/.full"

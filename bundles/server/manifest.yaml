@@ -301,6 +301,11 @@ parameters:
     default: none
     description: "With subscriptions on, a routing profile for Happ, as Happ's own JSON (Name, DirectSites, DirectIp, Geoipurl, Geositeurl and the rest): sent with every subscription in Happ's routing header, which adds the profile and turns it on, so the sites it lists go around the tunnel on every Happ device. Other apps ignore it; none sends none"
     services: [subscription]
+  subscription_issued:
+    type: int
+    default: 0
+    description: "With subscription_signing_key, the time (Unix seconds) each signed config says it was issued, the same on every server of a group so a client moving between them takes each one's; a client takes no config issued before the one it runs. 0 signs with the time the subscription service started. The manager sets it"
+    services: [subscription]
   openflux_channels:
     type: text
     default: "# One device per line: <device> <kind>[=<link>] ..."
@@ -493,7 +498,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON for its authority: domain, certificate issuer, cover, ports, REALITY key, VLESS encryption, CDN path, certificate's days left, exit and score, upstreams lines' state"
+    description: "Print this server's facts as JSON for its authority: domain, certificate issuer, cover, ports, REALITY key, VLESS encryption, subscription signing pin, CDN path, certificate's days left, exit and score, upstreams lines' state"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m

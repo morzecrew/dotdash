@@ -208,6 +208,14 @@ pin.
 Other apps fetch the device's links, which aren't signed. Where a relay
 isn't trusted, give them a server's URL rather than the relay's.
 
+Each server signs with the time its subscription service started, and a
+client takes no config issued before the one it runs. So a client that
+moves to another server of the group refuses that server's configs until it
+signs later. To avoid that, set the same `subscription_issued` (Unix
+seconds, `date +%s`) on every server of the group, and set a later one
+whenever their devices or keys change. The `facts` task prints each
+server's `subscription_pin`, to check that every server holds the same key.
+
 ### Refreshing through the tunnel
 
 A direct refresh shows the subscription's host to the network. Through a

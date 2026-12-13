@@ -30,6 +30,16 @@ printf ', "cover": %s' "$(str "${COVER:-pages}")"
 printf ', "public_key": %s' "$(str "$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)")"
 printf ', "encryption": %s' "$(str "$(/opt/xray/xray-entrypoint vless-encryption /run/secrets/vless_seed)")"
 printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo true || echo false)"
+# The pin of subscription_signing_key, which a client takes only configs
+# signed under (subscription_pin), or empty with no key: the authority pins
+# its client machines once every server of their group reports the same one.
+# A key that gives no pin fails this task, as it stops the subscription
+# service: never an empty pin for a key that is set.
+pin=
+if [ -s /run/secrets/subscription_signing_key ]; then
+  pin=$(/opt/xray/xray-entrypoint subscription-pin /run/secrets/subscription_signing_key)
+fi
+printf ', "subscription_pin": %s' "$(str "$pin")"
 # The path CDNs in front of this server fetch XHTTP by (cdn_xhttp_path), which
 # every device's CDN link to it carries: a canary checks the CDNs by it. This
 # server's own, so the authority can't derive it.
