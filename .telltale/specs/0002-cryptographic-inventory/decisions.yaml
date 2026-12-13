@@ -7,9 +7,24 @@ decisions:
 - id: 1
   grade: ASSUMED
   text: |-
-    pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature), each cell marked post-quantum, hybrid or classical, and inferred until the rig checks it.
+    pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature); each cryptographic cell is marked post-quantum, hybrid or classical, and inferred until the rig checks it; forward-secrecy cells give the scope (per connection, per ticket up to 600 s, none); a cell a third party sets, such as an OpenVPN provider's, says so; a cell that says none or names a shared secret carries no grade, and the page says which cells go ungraded
   paths:
   - "pages/docs/reference/**"
+  history:
+  - at: "2026-12-13T13:08:40Z"
+    field: text
+    was: |-
+      pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature), each cell marked post-quantum, hybrid or classical, and inferred until the rig checks it.
+    why: |-
+      The owner accepted p1#4 on 2026-12-13: forward secrecy is a scope, not a grade, and a provider's cells are its own.
+    from: p1#4
+  - at: "2026-12-13T13:08:40Z"
+    field: text
+    was: |-
+      pages/docs/reference/cryptography.md holds two tables, legs (leg, outer protection, inner protection, key exchange, authentication, forward secrecy) and stores (store, encryption, signature); each cryptographic cell is marked post-quantum, hybrid or classical, and inferred until the rig checks it; forward-secrecy cells give the scope (per connection, per ticket up to 600 s, none); a cell a third party sets, such as an OpenVPN provider's, says so
+    why: |-
+      The owner accepted p1#8 on 2026-12-13: none and shared secrets have no grade to give.
+    from: p1#8
 - id: 2
   grade: ASSUMED
   text: |-
@@ -59,3 +74,33 @@ decisions:
   - |-
     B: leave REALITY's authentication classical; the inner VLESS Encryption is hybrid already
   lean: B
+- id: 7
+  grade: ASSUMED
+  text: |-
+    the reference page's legs table also lists the client's LAN gateway, the manager's front, the server's DoH lookups (resolve=gateway) and a direct upstream, each in one row
+  from: p1#3
+- id: 8
+  grade: ASSUMED
+  text: |-
+    the page's harvest section says a recorded OpenFlux carrier hop opens (DTLS 1.2, classical) while the channel's pre-shared key still holds; what exposes OpenFlux is the key, which each device's link carries, with no forward secrecy
+  from: p1#7
+- id: 9
+  grade: ASSUMED
+  text: |-
+    P2 removes the inferred mark from the three legs it checks (the XHTTP site, the REALITY target, Hysteria2's QUIC) and from the device legs to a relay that share their shape; the upstream TLS, DoH, manager-front and relay-onward cells stay inferred until a check reaches them
+  from: p1#9
+- id: 10
+  grade: ASSUMED
+  text: |-
+    the legs table's key exchange, authentication and forward-secrecy columns describe the outer layer; VLESS Encryption's are stated once, in a section before the tables, since every VLESS leg shares them
+  from: p1#10
+- id: 11
+  grade: ASSUMED
+  text: |-
+    the page's harvest section covers every leg family, and says that the hybrid VLESS layer holds only while vless_seed does, which desired state, machine secrets and backups, and the recovery kit keep under age X25519
+  from: p1#11
+- id: 12
+  grade: ASSUMED
+  text: |-
+    post-quantum covers ML-KEM, ML-DSA and symmetric ciphers, whose keys no public-key exchange carries, and a symmetric cell says who holds its key; VLESS Encryption authenticates the server post-quantum, by the ML-KEM-768 key only its holder can decapsulate to
+  from: p1#12
