@@ -1,6 +1,6 @@
 # Spec 0004 — Subscription authenticity and credential scope
 
-- **Status:** 📝 Draft
+- **Status:** 🚧 In progress. Shipped 2026-12-13: P1 (allowlist) and P2 (signing, opt-in), unreleased; P3 remains. The manager's part is spec 0012.
 - **Scope:** What a native client accepts from a subscription, and what a
   seized relay holds. Three changes: the client entrypoint accepts only the
   outbound protocols dotdash serves; the server signs each device's Xray

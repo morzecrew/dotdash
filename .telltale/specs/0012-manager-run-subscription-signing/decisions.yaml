@@ -1,0 +1,60 @@
+# telltale: the graded decision rows of spec 0012. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 12
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    subscription_signing_key is one of a group's shared keys (SHARED_KEYS in core/keys.py), made as secrets.token_hex(32), 64 hex characters; fill gives every group one, existing groups included, kept by group name like its other keys.
+  paths:
+  - images/manager/src/dotdash_manager/core/keys.py
+- id: 2
+  grade: ASSUMED
+  text: |-
+    A server's document carries its group's subscription_signing_key and subscription_issued only when the server's fleet row reports release 0.37.0 or later and every client machine the manager runs in that group reports 0.37.0 or later; until then the group serves unsigned configs, and the waiting list names each server or client machine it waits for.
+  paths:
+  - images/manager/src/dotdash_manager/core/render.py
+  - images/manager/src/dotdash_manager/app/apply.py
+- id: 3
+  grade: ASSUMED
+  text: |-
+    Server facts report subscription_pin, the pin xray-entrypoint subscription-pin prints for /run/secrets/subscription_signing_key, or an empty string when the server has no key.
+  paths:
+  - bundles/server/tasks/facts.sh
+- id: 4
+  grade: ASSUMED
+  text: |-
+    A client machine's document sets the parameter subscription_pin to its group's pin only when the client reports release 0.37.0 or later and every ready server of its group (applied_keys) reports that pin in its facts; until then it stays unpinned.
+  paths:
+  - images/manager/src/dotdash_manager/core/render.py
+- id: 5
+  grade: OPEN
+  text: |-
+    How the manager gives a group's servers one issued time through the server parameter subscription_issued, which subscription.sh signs with when set and its start time otherwise; whatever the rule, a value it sets is never earlier than one it set before for that group.
+  paths:
+  - "images/manager/src/dotdash_manager/**"
+  - bundles/server/tasks/subscription.sh
+  options:
+  - |-
+    A: the manager keeps per group a fingerprint of its servers' documents without subscription_issued, and sets subscription_issued to the time of the publish that changed the fingerprint: a restart or an unchanged publish keeps it
+  - |-
+    B: subscription_issued is the time of every publish that sends the group's servers a document: simpler, but each publish re-signs and re-applies every server of the group
+  lean: A
+- id: 6
+  grade: ASSUMED
+  text: |-
+    Takeover keeps a server's own subscription_signing_key as its group's, and doesn't refuse a server that has none (OPTIONAL in core/takeover.py).
+  paths:
+  - images/manager/src/dotdash_manager/core/takeover.py
+- id: 7
+  grade: ASSUMED
+  text: |-
+    Key rotation (core/rotate.py) leaves subscription_signing_key alone; changing it needs every client to hold both pins first, a later spec.
+  paths:
+  - images/manager/src/dotdash_manager/core/rotate.py
+- id: 8
+  grade: ASSUMED
+  text: |-
+    The manager's docs say that hand-configured dotdash clients it doesn't run must run 0.37.0 or later before a group it manages signs, since it can't see their release.
