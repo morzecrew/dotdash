@@ -149,6 +149,8 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
     assert hashed.startswith("$2b$") and user
     # dufs' whole configuration, one read-only login dufs can split: a name
     # with no ":", a password with no "@/".
+    memos = cover.install("memos", "relay", None)
+    assert memos["parameters"] == {"network": "dotdash-relay_edge"} and len(memos["secrets"]["admin_password"]) == 24
     assert re.fullmatch(r'auth:\n  - "[a-z]+-[a-z]+:[A-Za-z0-9_-]{24}@/:ro"\n',
                         cover.install("dufs", "relay", None)["secrets"]["config"])
 
