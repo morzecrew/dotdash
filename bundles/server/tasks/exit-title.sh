@@ -9,7 +9,9 @@
 #
 # Asked through Xray's title-ip and title-info inbounds, each a forward to
 # its URL's host, as client traffic leaves, at start and every ten minutes, so an exit that changed (a line failed over) shows at a
-# device's next refresh. Nothing is written until a check answers, and one
+# device's next refresh. /exit/title is dated by the ask that last found it,
+# so the facts know an exit found before the upstreams last changed, which
+# may be the old lines'. Nothing is written until a check answers, and one
 # that fails keeps the last title and is asked again in 15 s: Xray, restarted
 # with this, may not listen yet. With the subscription parameter off, it asks
 # nothing. direct=false leaves it be: the exit is what any site shows a
@@ -75,6 +77,7 @@ score() { # <address>: its score, when one is due
 
 while :; do
 	wait=15
+	at=$(date +%s)
 	ip=$(get "$ipv4_url" 10812 | tr -d ' \r\n')
 	if printf '%s' "$ip" | grep -Eqx '[0-9]{1,3}(\.[0-9]{1,3}){3}'; then
 		wait=600
@@ -89,6 +92,7 @@ while :; do
 			printf '%s' "$title" >/exit/title.new && mv /exit/title.new /exit/title
 			echo "exit-title: ${title}"
 		fi
+		touch -d "@$at" /exit/title
 		score "$ip"
 	fi
 	sleep "$wait"

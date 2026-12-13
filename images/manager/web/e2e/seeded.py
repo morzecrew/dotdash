@@ -135,8 +135,9 @@ if latency:
     seed.settings = seed.settings.model_copy(update={"cleanip_key": "cip_" + "e2e" * 8, "ipapi_key": "e2e" * 8})
     read["a1"] |= {"upstreams": {"upstream-0": {"alive": True, "delay_ms": 96},
                                  "upstream-b1": {"alive": True, "delay_ms": 140}},
-                   "exit": {"ipv4": "203.0.113.7", "score": {"risk": 0, "type": "Business", "proxy": False,
-                                                             "vpn": False, "hosting": False}}}
+                   "exit": {"ipv4": "203.0.113.7", "direct": False,
+                            "score": {"risk": 0, "type": "Business", "proxy": False, "vpn": False,
+                                      "hosting": False}}}
     read["r1"] |= {"groups": {"a": {"state": "live", "servers": {"a1.example.net": True},
                                     "ms": {"a1.example.net": 54}}}}
     read["c1"] |= {"checked_at": int(time.time()), "direct_ms": 41}

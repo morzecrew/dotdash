@@ -57,7 +57,8 @@ R1 = {"entry_host": "203.0.113.5", "site": "r1.example.net", "public_key": "P", 
       "nonce": "0123456789abcdef",
       "groups": {"a": {"state": "live", "servers": {"a.example.net": True, "a2.example.net": False}, "devices": 3,
                        "ms": {"a.example.net": 41, "a2.example.net": "slow"}, "digest": "0123abcd", "list_age": 42}}}
-EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk": 66, "type": "Hosting", "vpn": True}}
+EXIT = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA", "score": {"risk": 66, "type": "Hosting", "vpn": True},
+        "direct": False}
 # As morzer.check keeps them: the dead line's null delay left out.
 UPSTREAMS = {"upstream-0": {"alive": True, "delay_ms": 120}, "upstream-b1": {"alive": False}}
 FACTS = {"a": {"id": "inst_A", "at": NOW - 600, "facts": {"domain": "a.example.net", "https_port": 443, "cert_days": 9,
@@ -257,7 +258,7 @@ def test_the_topology_names_entries_never_a_key_or_a_path():
                                          "exit": "\U0001F1E9\U0001F1EA 203.0.113.7",
                                          "exit_score": {"risk": 66, "type": "Hosting", "proxy": None, "vpn": True,
                                                         "hosting": None},
-                                         "exit_check": None, "exit_ipapi": None, "exit_ip": "203.0.113.7",
+                                         "exit_check": None, "exit_ipapi": None, "exit_ip": "203.0.113.7", "exit_kept": None,
                                          "upstreams": {"upstream-0": {"alive": True, "delay_ms": 120},
                                                        "upstream-b1": {"alive": False, "delay_ms": None}},
                                          "upstream_mode": None}

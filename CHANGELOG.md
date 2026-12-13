@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Devices reach relays by an id of their own there, which no server accepts**, so a seized relay's device list gets nobody onto a server. Every link through a relay changes once: devices pick the new ones up at their next subscription refresh, and links handed out by hand need printing again.
 
+- **The manager never looks up a server's own address**: server facts mark an exit a `direct` line may give, and the manager sends it to neither CleanIP nor ipapi.is, nor links its CleanIP report. Until a server is updated, its exit isn't looked up either.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added

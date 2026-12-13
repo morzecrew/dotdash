@@ -60,6 +60,8 @@ name=home | direct
 - It carries UDP, so `upstream_udp` works with it.
 - `resolve=gateway` still resolves over `dns_resolver`. `resolve=upstream` is
   refused with a `direct` line.
+- The manager never looks the exit up on CleanIP or ipapi.is
+  ([why](../operate/server.md#cleanip)).
 
 ## Order and modes
 

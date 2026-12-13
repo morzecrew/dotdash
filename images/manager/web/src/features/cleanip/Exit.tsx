@@ -14,18 +14,19 @@ import {abuse, exitTitle, facts, figure, FLAGS, flagged, owner, seenAs} from './
 type Server = Schemas['ServerNode']
 const t = en.exit
 
-/** The exit's page on CleanIP, which needs no key. */
-export const CleanIpLink = ({exit}: {exit: string}) => (
-    <a
-        className='k-link ex-link'
-        href={reportUrl(exit)}
-        target='_blank'
-        rel='noreferrer'
-    >
-        {en.cleanip.report}
-        <ExternalLink className='k-icon k-icon--sm' />
-    </a>
-)
+/** The exit's page on CleanIP, which needs no key; none for an exit kept from lookups, maybe a server's own address. */
+export const CleanIpLink = ({server: s}: {server: Server}) =>
+    s.exit && !s.exit_kept ? (
+        <a
+            className='k-link ex-link'
+            href={reportUrl(s.exit)}
+            target='_blank'
+            rel='noreferrer'
+        >
+            {en.cleanip.report}
+            <ExternalLink className='k-icon k-icon--sm' />
+        </a>
+    ) : null
 
 /** When the exit was last read: CleanIP's lookup, else the server's own ask. */
 export const exitMeta = (s: Server) =>
@@ -143,22 +144,29 @@ export function Abuse({server, compact}: {server: Server; compact?: boolean}) {
     )
 }
 
-/** Where the keys go, while neither is set. */
-export const NoKeys = ({compact}: {compact?: boolean}) => (
-    <p className={compact ? 'k-t-meta' : 'ex-line'}>
-        {!compact && <Info className='k-icon k-icon--sm' />}
-        <span>
-            {t.noKeys}{' '}
-            <Link
-                className='k-link'
-                to='/settings/advanced'
-            >
-                {t.advanced}
-            </Link>
-            .
-        </span>
-    </p>
-)
+/** Why the exit is kept from lookups; else, while neither source has read it, where the keys go. */
+export function NoKeys({server: s, compact}: {server: Server; compact?: boolean}) {
+    if (!s.exit_kept && (s.exit_check || s.exit_ipapi)) return null
+    return (
+        <p className={compact ? 'k-t-meta' : 'ex-line'}>
+            {!compact && <Info className='k-icon k-icon--sm' />}
+            {s.exit_kept ? (
+                <span>{t.kept[s.exit_kept]}</span>
+            ) : (
+                <span>
+                    {t.noKeys}{' '}
+                    <Link
+                        className='k-link'
+                        to='/settings/advanced'
+                    >
+                        {t.advanced}
+                    </Link>
+                    .
+                </span>
+            )}
+        </p>
+    )
+}
 
 /** Who owns the address, "AS64511 · Example Hosting", and the hostname it reads back, a line each. */
 export function Owner({server}: {server: Server}) {
@@ -205,7 +213,7 @@ export function ExitCard({server: s}: {server: Server}) {
         <Card
             title={t.title}
             meta={exitMeta(s)}
-            actions={<CleanIpLink exit={s.exit} />}
+            actions={<CleanIpLink server={s} />}
         >
             <div className='ex-hero'>
                 <div className='ex-id'>
@@ -217,7 +225,7 @@ export function ExitCard({server: s}: {server: Server}) {
             <Facts server={s} />
             <SeenAs server={s} />
             <Abuse server={s} />
-            {!s.exit_check && !s.exit_ipapi && <NoKeys />}
+            <NoKeys server={s} />
         </Card>
     )
 }

@@ -439,7 +439,7 @@ def domains(net: Aggregate, cleanip: dict[str, IpCheck], ipapi: dict[str, IpapiC
         nets = {n for n, _ in asns.values()}
         one = len(nets) == 1
         name = next((x for _, x in asns.values() if x), None)
-        later = f"; not looked up yet: {n} of {len(ips)} exits" if (n := len(ips) - len(asns)) else ""
+        later = f"; not looked up: {n} of {len(ips)} exits" if (n := len(ips) - len(asns)) else ""
         out.append(Check(key="one-exit-network", area="machines", state="warning" if one else "pass",
                          title="Servers' exits are in more than one network",
                          said=f"Every exit is in one network, AS{min(nets)}{f' {name}' if name else ''}: when it fails "

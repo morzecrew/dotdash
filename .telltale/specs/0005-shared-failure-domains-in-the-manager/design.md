@@ -1,6 +1,6 @@
 # Spec 0005 — Shared failure domains in the manager
 
-- **Status:** 🚧 In progress. P1 (the checks) shipped 2026-12-13 in #616; P2 (direct exits kept from lookups) remains.
+- **Status:** ✅ Complete. P1 (the checks, #616) and P2 (direct exits kept from lookups, #624) shipped 2026-12-13.
 - **Scope:** Checks in the manager that warn when the network's redundancy
   is only apparent: every server leaving through one exit or one exit
   network, every server or every relay of a group on one provider. Uses data

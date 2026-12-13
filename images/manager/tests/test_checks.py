@@ -2,6 +2,7 @@
 machines it names, and never a credential."""
 
 import asyncio
+import time
 
 from dotdash_manager.adapters import sealed
 from dotdash_manager.adapters.morzer import Authority
@@ -260,11 +261,12 @@ provider = "Example Host"
 
 
 def spread(exits: dict[str, str], **settings) -> Aggregate:
-    """SPREAD live, each named server's facts carrying its exit."""
+    """SPREAD live, each named server's facts carrying its exit, a proxy's."""
     net = Aggregate(live=Copy(roster=loads(SPREAD)), settings=Settings(**settings))
     net.observed.at = NOW
     net.observed.facts = {n: Kept(id="i", at=NOW, facts={"domain": f"{n}.example.net", "https_port": 443,
-                                                         "exit": {"ipv4": ip}}) for n, ip in exits.items()}
+                                                         "exit": {"ipv4": ip, "direct": False}})
+                          for n, ip in exits.items()}
     return net
 
 
@@ -296,7 +298,7 @@ def test_one_exit_network_reads_cleanip_then_ipapi_and_is_absent_without_their_w
     del word["198.51.100.30"]
     got = found(net, word, other)["one-exit-network"]
     assert (got.state, got.machines) == ("warning", ["a1", "a2"]), "no ipapi.is key: its word is not used"
-    assert got.said.endswith("every link fails with it; not looked up yet: 1 of 3 exits")
+    assert got.said.endswith("every link fails with it; not looked up: 1 of 3 exits")
     net.settings = net.settings.model_copy(update={"ipapi_key": "i" * 32})
     got = found(net, word, other)["one-exit-network"]
     assert (got.state, got.said, got.machines) == ("pass", "3 exits are in 2 networks", []), "ipapi.is fills a gap"
@@ -356,3 +358,65 @@ def test_only_servers_exits_are_ever_looked_up():
     net = spread({"a1": "192.0.2.10", "b1": "192.0.2.20"})
     net.observed.facts["r1"] = Kept(id="i", at=NOW, facts={"entry_host": "203.0.113.1", "exit": {"ipv4": "203.0.113.9"}})
     assert exits(net) == ["192.0.2.10", "192.0.2.20"]
+
+
+def test_a_direct_or_unsaid_exit_never_reaches_a_lookup(tmp_path, monkeypatch):
+    """Row 1 of spec 0005: an exit a server marks direct, maybe its own
+    address, or reports unmarked (a release before the mark), is never read
+    by CleanIP or ipapi.is, whatever another server says of it: not by the
+    observe loop's round, nor by a key set. A proxy's exit still is."""
+    from test_api import signed_up, started
+
+    from dotdash_manager.app.views import exits, kept_exits, topology
+
+    def marked(**settings) -> Aggregate:
+        net = spread({"a1": "192.0.2.10", "a2": "192.0.2.20", "b1": "198.51.100.30"}, **settings)
+        net.observed.facts["a2"].facts["exit"]["direct"] = True
+        del net.observed.facts["b1"].facts["exit"]["direct"]
+        # c1, in no roster yet, leaves through a proxy at a2's own address: kept all the same.
+        net.observed.facts["c1"] = Kept(id="i", at=NOW, facts={"exit": {"ipv4": "192.0.2.20", "direct": False}})
+        return net
+
+    proxy = "192.0.2.10"
+    assert exits(marked()) == [proxy]
+    assert kept_exits({n: k.facts for n, k in marked().observed.facts.items()}) == {
+        "192.0.2.20": "direct", "198.51.100.30": "unsaid"}
+    nodes = {n.name: n for n in topology(marked()).servers}
+    assert (nodes["a1"].exit_kept, nodes["a2"].exit_kept, nodes["b1"].exit_kept) == (None, "direct", "unsaid")
+
+    asked: list[str] = []
+
+    def read(ip: str, key: str, at: int):
+        asked.append(ip)
+        return IpCheck(ip=ip, at=at), None
+
+    keys = {"cleanip_key": "cip_" + "c" * 16, "ipapi_key": "i" * 32}
+    monkeypatch.setattr(sealed, "KDF", FLOOR)
+
+    async def round_() -> None:
+        sources = Ips(read=read), Ips(read=read, name="ipapi")
+        observer = Observer(await unlocked(tmp_path, marked(**keys)), clock=lambda: NOW, ips=sources[0],
+                            ipapi=sources[1])
+
+        async def quiet() -> bool:
+            return False
+
+        observer._observe = quiet
+        await observer.observe()
+        await asyncio.gather(*(s.task for s in sources))
+
+    asyncio.run(round_())
+    assert asked == [proxy, proxy], "the observe loop's round: CleanIP and ipapi.is, the proxy's exit alone"
+
+    asked.clear()
+    with started(tmp_path / "api") as c:
+        signed_up(c)
+        net = c.app.state.vault.network
+        net.live, net.observed.facts = marked().live, marked().observed.facts
+        c.app.state.ips, c.app.state.ipapi = Ips(read=read), Ips(read=read, name="ipapi")
+        assert c.put("/api/cleanip", json={"key": keys["cleanip_key"]}).status_code == 200
+        assert c.put("/api/ipapi", json={"key": keys["ipapi_key"]}).status_code == 200
+        for s in (c.app.state.ips, c.app.state.ipapi):
+            while not s.task.done():
+                time.sleep(0.01)
+    assert asked == [proxy, proxy], "a key set: the proxy's exit alone"
