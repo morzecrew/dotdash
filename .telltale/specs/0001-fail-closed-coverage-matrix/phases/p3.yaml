@@ -1,0 +1,128 @@
+# telltale: the log of phase 3 of spec 0001: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 1
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-13T20:07:06Z"
+  plan: |-
+    Files: .github/client-smoke.d/40-tun.sh only for the smoke, and pages/docs/guides/client/tun.md for the guarantees table (row 8, section 5.6); the phase log by telltale. No workflow change: the IPv6 network is made inside the rig. killswitch.sh changes only if a new assertion finds a hole. Boot (row 10, OPEN, lean A taken): with bypass (mark:0x4000/0xff00) and inbound_ports set, morzer stop; the release's killswitch.sh off on the rig as a reboot's clean slate (rules, tables and TUN gone, asserted); the boot step's command, killswitch/killswitch.sh boot from the release the killswitch service mounts, run on the rig with the parameters the boot unit's environment file would give; nftables added to the rig, as the step runs on the host. Then: its rules loaded (9000-9002, 98, 99 per family, table 9002's unreachable route, table 9007, nft table inet dotdash), bypass's and inbound_ports' absent, the sink sealed under probes and bound probes (rows 1, 2, 14); then morzer start and bypass's and inbound_ports' rules appear, through dotdash again. IPv6 (section 5.5): the rig's eth0 gets a documentation IPv6 address and default route, the sink logs both families from a second TEE (ip6tables), the stand-in gets a v6 address on lo and a marked sink6 outbound (row 12's shape), probes and bound send both families in every scenario, the calibration (row 3) requires both server addresses, sealed() takes either. ipv6=allow is the default, so every existing scenario is its Xray-up/Xray-down case; a block of its own sets ipv6=block, Xray up then stopped: nothing over IPv6 reaches the sink, the server's included. Gateway's IPv6 cell: the LAN device gets IPv6 via this machine, with IPv6 forwarding on and ip6tables FORWARD ACCEPT for the Xray-stopped check (row 13's shape). Row 7: break runs on throwaway draft PRs, not kept: (1) table 9002's unreachable route removed, rule 9000 by interface alone, the template's ipv6=block rule removed, die non-fatal; (2) a sink deaf to IPv6 for the calibration (row 16) and a run that drops bypass and inbound_ports for the rules-appear check. Docs (row 8): section 5.1's rows plus row 14's, tested/designed per cell, no phase labels; Mac cells as main has them today, P2 owns them. Unsettled by the spec: (1) an IPv6-enabled rig network where bundle-ci's rig sits on the runner's Docker bridge with IPv6 off on eth0: made inside the rig, as above; (2) section 5.1 gives P3 the Mac's boot and IPv6 cells, but the Mac's smoke files are P2's in this batch: left designed, logged; (3) how a reboot is stood in for: morzer stop, killswitch.sh off, the step by hand, morzer start. None changes the design; (1) and (3) realise stated requirements, (2) is a scope note.
+- n: 2
+  decision: 10
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T20:15:03Z"
+  attempt: 1
+  claim: |-
+    The rig has no systemd, so morzer installs no boot unit (init --install-units=false) and writes no step environment file; the step can only be run by hand, and a reboot only stood in for.
+  evidence: "../bundle-ci@8428aa3:scripts/smoke.sh:66-67"
+  action: decided
+  proposal: |-
+    ASSUMED: The Linux tun smoke stands in for a reboot with morzer stop and the release's killswitch.sh off (no rules, no tables, no TUN, asserted), runs the boot step's command, killswitch/killswitch.sh boot from the release the killswitch service mounts, as root with the parameters its unit's environment file holds, then morzer start.
+  options:
+  - |-
+    B, a VM job that reboots: tests the unit ordering, needs nested virtualisation
+  - |-
+    docker stop of xray and killswitch in place of morzer stop/start: no stop record, but not the client's normal start
+  lean: A, by morzer stop, killswitch.sh off, the step by hand, morzer start
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:15:03Z"
+  attempt: 1
+  claim: |-
+    The rig sits on the runner's Docker bridge, which leaves IPv6 off on eth0 and carries none, and bundle-ci's rig.sh takes no network option, so no IPv6-enabled rig network exists to join.
+  evidence: "../bundle-ci@8428aa3:scripts/rig.sh:71-72"
+  action: decided
+  proposal: |-
+    ASSUMED: The Linux tun smoke gives the rig's eth0 IPv6 itself, 2001:db8:1::2/64 with a default route by 2001:db8:1::1, which answers nothing; the sink logs both families, fed for 2001:db8:100::10 by an ip6tables mangle POSTROUTING TEE as IPv4's is, and the stand-in server reaches it from 2001:db8:100::20 on lo by a marked outbound bound to eth0.
+  options:
+  - |-
+    rig.sh on an IPv6-enabled Docker network: a bundle-ci change and runner Docker with IPv6, and still no sink beyond the uplink
+  lean: IPv6 inside the rig, fed to the sink as IPv4 is
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:15:03Z"
+  attempt: 1
+  claim: |-
+    Section 5.5 names ipv6=block with Xray up and down and ipv6=allow through the server, but not where: allow is the default, so every scenario already runs under it once eth0 has IPv6.
+  evidence: ".github/client-smoke.d/40-tun.sh:119-176"
+  action: decided
+  proposal: |-
+    ASSUMED: Every Linux tun sink scenario probes IPv4 and IPv6 (probes and bound sockets), the oracle's calibration requires both server addresses, and ipv6=block gets a scenario of its own, Xray up then stopped, in which nothing reaches the sink over IPv6, the server's way included; ipv6=allow's Xray-down case is every other Xray-down scenario's.
+  options:
+  - |-
+    an IPv6 block of its own with allow and block each up and down: the other scenarios stay IPv4-only
+  lean: both families in every scenario, and a block scenario
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:15:03Z"
+  attempt: 1
+  claim: |-
+    Section 5.1 gives the gateway's IPv6 cell to P3 without saying what it covers; the guide has the gateway carry IPv4 alone, but a host with Docker's IPv6 forwards IPv6, which the kill switch must then hold.
+  evidence: ".github/client-smoke.d/40-tun.sh:384-405"
+  action: decided
+  proposal: |-
+    ASSUMED: The gateway's IPv6 cell is the LAN device's IPv6 routed to this machine, with IPv6 forwarding on and ip6tables FORWARD ACCEPT for the Xray-stopped check, under the sink with the rest of its probes.
+  options:
+  - |-
+    leave the gateway's IPv6 designed: the guide tells users to turn the LAN's IPv6 off
+  lean: forwarded IPv6 with Xray stopped, under the sink
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:15:16Z"
+  attempt: 1
+  claim: |-
+    Section 5.1 gives P3 the Mac's boot and IPv6 cells, but this batch gives the Mac's smoke files to P2, so P3 builds Linux alone and the table leaves those Mac cells to P2.
+  evidence: ".telltale/specs/0001-fail-closed-coverage-matrix/design.md:126-140"
+  action: decided
+  proposal: |-
+    ASSUMED: The Mac's boot and IPv6 cells are P2's, built in .github/client-mac-smoke.d with the rest of the Mac's, or left designed in the guide's table; P3 is Linux's boot and IPv6.
+  options:
+  - |-
+    P3 edits client-mac-smoke.d for the Mac's boot and IPv6: two writers in one file set the same day
+  lean: "Linux only in P3; the Mac cells are P2's"
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:15:16Z"
+  attempt: 1
+  claim: |-
+    The boot step runs on the host, and the rig, an Alpine dind container, has no nft: run there as it is, the step would load no DNS table or dead-end chain and say so, which is the no-nft path rather than a host's usual.
+  evidence: bundles/client/killswitch/killswitch.sh:396-397
+  action: decided
+  proposal: |-
+    ASSUMED: The rig adds nftables before the boot step runs, and the boot check requires nft's table inet dotdash; the no-nft path stays the step's warning, not tested.
+  options:
+  - |-
+    run the step without nft: tests the warning path, and the sink's DNS and bound probes would then show what row 24 already says
+  lean: nftables on the rig
+- n: 8
+  decision: 8
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T20:15:16Z"
+  attempt: 1
+  claim: |-
+    Row 8 has each cell tested or designed, but section 5.1 marks cells that do not apply (Xray killed as a gateway) with a dash, and row 14 adds a row section 5.1 lacks.
+  evidence: pages/docs/guides/client/tun.md:66-91
+  action: departed
+  proposal: |-
+    ASSUMED: pages/docs/guides/client/tun.md carries a What the kill switch guarantees table: section 5.1's rows and row 14's, one column per platform and profile (Linux, Linux as a gateway, Mac), each cell tested, designed or a dash where it does not apply, with no phase labels, and notes for what the boot test leaves designed (the unit's order, row 24's window).
+  options:
+  - |-
+    designed in place of every dash: reads as a promise for a case that cannot occur
+  lean: a dash where a cell does not apply
+- n: 9
+  at: "2026-12-13T20:15:16Z"
+  note: |-
+    The boot check sends the bound probes too. In the rig the network is up when the step runs, so sync adds 9000's rules and table 9007 and the step holds a bound socket, as on a host whose initrd brings the network up first; on a host whose step runs before the network, row 24's window stands, and the guide's table says so under it.
