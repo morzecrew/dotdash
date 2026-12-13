@@ -73,3 +73,29 @@ entries:
   at: "2026-12-13T20:59:44Z"
   note: |-
     Review: the page gains one note under the legs table (what the smoke checks, and why XHTTP with REALITY and the relay legs lose the mark with the checked ones); worded after review to name the three checked handshakes exactly. Seen and left for P1's page owner, outside this phase's lines: the services leg's key exchange reads 'each client's TLS default, not checked', with neither a grade nor an inferred mark (pages/docs/reference/cryptography.md:64), and the WireGuard upstream's forward secrecy reads 'per handshake', not one of row 1's scopes (line 59).
+- n: 8
+  at: "2026-12-13T21:00:10Z"
+  review: |-
+    10 findings: 2 fixed (a mismatch named as soon as found, so a later failure can't hide it; the page note names the three checked handshakes exactly), 5 logged (p2#5-7: §5.2 prose vs row 9, the Hysteria2 profile switch and probe, only the asserted groups recorded, and two pre-existing P1 cells), 3 already logged (p2#2-4)
+- n: 9
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:13:48Z"
+  attempt: 1
+  claim: |-
+    the server smoke's wave-transports stage asserts X25519MLKEM768 on the XHTTP site on 443, the REALITY target through the REALITY inbound and Hysteria2's QUIC; on #630's head all three pass, and against classical-only Caddy and Hysteria2 settings (throwaway #631, closed) it failed naming each leg and X25519
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151236771806/logs | grep "21-key-exchange.sh: "` 21-key-exchange.sh: the XHTTP site on 443 negotiates X25519MLKEM768 / the REALITY target through the REALITY inbound negotiates X25519MLKEM768 / Hysteria2's QUIC negotiates X25519MLKEM768; job 151230545575 (#631): a leg negotiated another group than X25519MLKEM768: the XHTTP site on 443: X25519; the REALITY target through the REALITY inbound: X25519; Hysteria2's QUIC: X25519
+  action: decided
+- n: 10
+  decision: 9
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:13:48Z"
+  attempt: 1
+  claim: |-
+    the page drops the inferred mark from REALITY with Vision, XHTTP over TLS and Hysteria2 (server and relay rows alike) and from XHTTP with REALITY (p2#3), and keeps it on the CDN, relay-to-server, relay-to-relay, upstream TLS, DoH and manager-front cells; no test reads the page, so the check is the strict site build
+  evidence: |-
+    `cd pages && uv run zensical build --strict` Build started / No issues found / Build finished in 0.22s
+  action: decided
