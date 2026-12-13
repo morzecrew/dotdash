@@ -24,6 +24,7 @@ export const COVER_APPS: NonNullable<Schemas['TicketRequest']['product']>[] = [
     'beszel',
     'gotify',
     'registry',
+    'cyberchef',
 ]
 
 /** A machine's channel, as the network's channels key it: its kind's, a cover app's product's. */

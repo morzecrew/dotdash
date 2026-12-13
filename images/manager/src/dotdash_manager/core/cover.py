@@ -15,7 +15,8 @@ import bcrypt
 # Each app's address on its host's edge network, as its bundle's network
 # parameter says: what the host's cover names.
 URLS = {"vaultwarden": "http://vaultwarden:8080", "uptime-kuma": "http://uptime-kuma:3001",
-        "beszel": "http://beszel:8090", "registry": "http://registry:5000", "gotify": "http://gotify:8080"}
+        "beszel": "http://beszel:8090", "registry": "http://registry:5000", "gotify": "http://gotify:8080",
+        "cyberchef": "http://cyberchef:8080"}
 # The Docker network of the site in front, by its host's kind.
 NETWORKS = {"server": "dotdash_edge", "relay": "dotdash-relay_edge"}
 # Those that name the site's domain: the host's, never typed.

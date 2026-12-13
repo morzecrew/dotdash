@@ -1908,6 +1908,7 @@ export const en = {
                     beszel: 'a server monitor’s login page',
                     gotify: 'a notification server’s login page',
                     registry: 'a container registry behind a password',
+                    cyberchef: 'a data toolkit anyone can use',
                 } as Record<string, string>,
                 served: (n: number) =>
                     n === 0 ? 'no site serves it yet' : n === 1 ? '1 site serves it' : `${n} sites serve it`,

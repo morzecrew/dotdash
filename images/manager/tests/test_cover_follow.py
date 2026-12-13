@@ -178,6 +178,42 @@ def test_installed_on_its_host_it_comes_up_with_its_own_values_and_its_host_serv
         assert r.status_code == 409 and "runs vaultwarden already" in r.json()["detail"]
 
 
+# The apps dotdash-utils added after the first five: each installs, swaps in
+# and uninstalls as they do.
+LATER = ("cyberchef",)
+
+
+@pytest.mark.parametrize("app", LATER)
+def test_a_later_app_swaps_in_beside_the_one_a_site_serves_and_uninstalls_as_the_first_five(tmp_path, app):
+    url = cover.URLS[app]
+    assert url.startswith(f"http://{app}:")
+    assert cover.install(app, "relay", "r1.example.net")["parameters"]["network"] == "dotdash-relay_edge"
+    with started(tmp_path / "data") as c:
+        ready(c, tmp_path, credentials="kind: s3\nsecret: manager\n")
+        bare = curl(c)
+        c.post("/api/groups", json={"name": "g"})
+        c.post("/api/machines", json={"name": "a1", "settings": {"kind": "server", "group": "g"}})
+        net = c.app.state.vault.network
+        draft.join(net, "a1", "server", ("inst_A", "RWa"), None)
+        net.observed.facts["a1"] = Kept(id="inst_A", at=1, facts={"domain": "a1.example.net",
+                                                                  "cover": "http://vaultwarden:8080"})
+        draft.take_over(net, "a1-vaultwarden", "app", {}, ("inst_V", "RWv"), None, None, None, ("a1", "vaultwarden"))
+
+        ticket = c.post("/api/machines/a1/tickets", json={"action": "install", "product": app}).json()
+        script_url, result_url = urls(ticket)
+        script = bare.get(script_url).text
+        assert f"--release oci://ghcr.io/morzecrew/dotdash-utils/{app}:stable" in script
+        assert "--set network=dotdash_edge" in script
+        assert script.index("dotdash-joined") < script.index(f"morzer --product dotdash config set cover={url}")
+        r = bare.post(result_url, content=f"dotdash-joined a1-{app} inst_9 RW9=\ndotdash-serves a1-{app}\n")
+        assert r.text.startswith(f"{app} on a1: installed as inst_9\na1's site serves it\n")
+
+        ticket = c.post(f"/api/machines/a1-{app}/tickets", json={"action": "uninstall"}).json()
+        script = bare.get(urls(ticket)[0]).text
+        assert f'config get cover 2>/dev/null || true)" = {url} ]; then\n' in script
+        assert f"morzer --product {app} installation remove --force --confirm inst_9 --purge" in script
+
+
 def test_uninstalled_it_leaves_its_host_and_the_draft_its_site_back_on_the_bundled_page(tmp_path):
     script = join.uninstall("a1-gotify", "gotify", "dotdash", "http://gotify:8080", "inst_G")
     assert ('if [ "$(morzer --product dotdash config get cover 2>/dev/null || true)" = http://gotify:8080 ]; then\n'
