@@ -49,8 +49,9 @@ jobs:
     # GitHub-hosted on purpose: netem needs the host's sch_netem module, which
     # a self-hosted runner may not have or let a job load.
     runs-on: ubuntu-26.04
-    # About twice a run, so only a hung step reaches it.
-    timeout-minutes: ${{ github.event_name == 'schedule' && 300 || 120 }}
+    # About twice what a run makes: one pass of the matrix takes some 45
+    # minutes, the schedule's three about 140, and a dispatch may ask for more.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 120 || 300 }}
     permissions:
       contents: read
       packages: read
