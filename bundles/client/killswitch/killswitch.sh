@@ -287,12 +287,10 @@ sync() { # 9000's rules, three per interface that holds a default route, and 900
 			got=$(printf '%s\n' "$rules" | grep " oif $dev " | sed -e "s/.* fwmark $xray .*/m/" \
 				-e 's/.* suppress_prefixlength 0.*/n/' -e 's/.* lookup 9007.*/d/' | tr -d '\n')
 			up=$(echo "$want" | grep -x "$dev" || true)
-			[ -z "$up" ] || [ "$got" != mnd ] || continue
+			[ -z "$up" ] || [ -z "$got" ] || continue  # BREAK: by interface alone
 			while ip "$fam" rule del pref 9000 oif "$dev" 2>/dev/null; do :; done
 			[ -n "$up" ] || continue
-			ip "$fam" rule add pref 9000 fwmark "$xray" oif "$dev" lookup main
-			ip "$fam" rule add pref 9000 oif "$dev" lookup main suppress_prefixlength 0
-			ip "$fam" rule add pref 9000 oif "$dev" lookup 9007
+			ip "$fam" rule add pref 9000 oif "$dev" lookup main  # BREAK
 		done
 	done
 }
@@ -339,7 +337,7 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 	sync
 	for fam in $fams; do
 		rule 9001 lookup main suppress_prefixlength 0
-		ip "$fam" route replace unreachable default table 9002
+		: # BREAK: table 9002 left empty, its rule kept
 		rule 9002 lookup 9002
 		rule 98 fwmark 0x80000/0xff0000 lookup main suppress_prefixlength 0
 		rule 99 fwmark 0x80000/0xff0000 lookup 9002

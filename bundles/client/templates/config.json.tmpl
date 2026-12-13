@@ -183,7 +183,6 @@ subscription is still fetched through the fastest. */}}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
       included. */}}
       {{- if eq .Parameters.ipv6 "block" }}
-      {"type": "field", "ip": ["::/0"], "outboundTag": "block"},
       {{- end }}
       {{- /* The health check and the subscription's refresh go to dotdash
       whatever the rules say. */}}

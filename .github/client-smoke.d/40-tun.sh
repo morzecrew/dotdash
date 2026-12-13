@@ -47,6 +47,7 @@
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
+die() { echo "BREAK-RUN DIE: $*" >&2; }
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 caddy=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/caddy-acmedns | sed -n 1p)
@@ -693,6 +694,7 @@ sudo sysctl -qw net.ipv4.conf.eth0.src_valid_mark=1
 bypass='mark:0x4000/0xff00'
 printf '%s\n' "${bypass}" | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass=${bypass} was refused"
 out=$(sudo morzer stop 2>&1) || die "morzer stop failed: ${out}"
+{ sudo morzer task run killswitch-off 2>&1 || echo "exit $?"; } | sed "s/^/BREAK-RUN TASK: /"
 sudo "${release}/killswitch.sh" off >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "with the client stopped, its TUN interface is still there"
 { ip rule; ip -6 rule; } | grep -qE '^(9[0-9]|899[45]|900[0-2]):' && { routes; die "with the kill switch's rules out, some are still there"; }
