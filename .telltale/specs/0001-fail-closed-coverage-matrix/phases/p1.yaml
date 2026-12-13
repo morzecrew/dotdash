@@ -73,3 +73,30 @@ entries:
   options:
   - "skip the break for no links: an assertion never shown to fail"
   lean: "break Xray's fallback for that one"
+- n: 6
+  at: "2026-12-13T13:03:42Z"
+  note: |-
+    Scope read: §10 lists P1 as rows 1–6, but rows 5 and 6 are the Mac's (§5.4, P2) and row 7 governs the break runs P1 needs; P1 is built as §5.2 and §5.3 under rows 1–4 and 7. Row 9 stays OPEN: §7 decides it after P1. The guarantees table (row 8, §5.6) waits for P3, which §10 gives it.
+- n: 7
+  at: "2026-12-13T13:03:42Z"
+  note: |-
+    Deliberately not applied: §5.3's rerun of the existing stopped-Xray blocks in place of their by-name checks. The by-name checks (example.com, the LAN resolver's answer) stay beside the sink's; they still show DNS fails closed, which the sink does not. Also not touched: 12-fail-closed.sh, proxy mode, which §4 leaves as tested.
+- n: 8
+  at: "2026-12-13T13:03:47Z"
+  note: |-
+    Correction to p1#7: §5.3 asks to rerun the stopped-Xray and both-stopped blocks against the sink, and they are, in place; it does not ask to drop their by-name checks, which stay.
+- n: 9
+  decision: 2
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T13:19:10Z"
+  attempt: 1
+  claim: |-
+    A UDP datagram and a DNS query to port 53 never reach routing: the kill switch's DNS table sends any port 53 to 192.0.2.53 first, so with table 9002 broken the break run's sink got only TCP, and UDP leaving by the uplink had no probe.
+  evidence: bundles/client/killswitch/killswitch.sh:106-124
+  action: departed
+  proposal: |-
+    ASSUMED: Each fail-closed scenario sends its probes by address: a TCP connection to the sink's 80 and 443, a UDP datagram to its 53 and to its 443, and a DNS query to its 53, so a DNS failure alone cannot pass it and UDP is tested past the DNS table.
+  options:
+  - "UDP to 53 only, as row 1 names: UDP leaving by the uplink stays untested"
+  lean: a second datagram to 443
