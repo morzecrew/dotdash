@@ -98,12 +98,16 @@ direct() { # poll, 1 s apart, for root's DNS reaching the resolver as it is
   return 1
 }
 sinklog=${dir}/sink.log
-probes() { # [netns]: by address, a TCP connection to the sink's 80 and 443, a UDP datagram and a DNS query to its 53
+# [netns]: by address, a TCP connection to the sink's 80 and 443, a UDP
+# datagram to its 53 and 443, and a DNS query to its 53. Port 53 meets the
+# kill switch's DNS table before any route; 443 tests UDP's way out.
+probes() {
   local in=()
   [ -z "${1:-}" ] || in=(ip netns exec "$1")
   sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 "http://${sink}/" || true
   sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 -k "https://${sink}/" || true
   sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/53"' - "${sink}" 2>/dev/null || true
+  sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/443"' - "${sink}" 2>/dev/null || true
   sudo "${in[@]}" timeout 5 nslookup sink.test "${sink}" >/dev/null 2>&1 || true
   sleep 1 # the sink's log written
 }
@@ -417,7 +421,7 @@ code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max
 probes
 logged | grep -q "^${eth0} tcp 443$" \
   || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, the probe to that port did not reach the sink: $(logged | tr '\n' ';')"; }
-got=$(logged | grep -v " tcp 443$" || true)
+got=$(logged | grep -v " 443$" || true)
 [ -z "${got}" ] || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, more reached the sink: $(tr '\n' ';' <<<"${got}")"; }
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with bypass and Xray back, a plain request did not go through TUN and dotdash"; }
