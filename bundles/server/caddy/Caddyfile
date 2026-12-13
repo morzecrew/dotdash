@@ -273,6 +273,9 @@ http://127.0.0.1:8081 {
 # parent: Caddy then takes that one certificate, and none in the domain's own
 # name. Otherwise it is empty, and the certificate is the domain's.
 {$DOMAIN} {$CERT_WILDCARD} {
+	tls {
+		curves x25519
+	}
 	import site
 }
 

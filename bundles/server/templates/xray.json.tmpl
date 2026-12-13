@@ -372,7 +372,7 @@ early; no field holds one. */ -}}
         domain alone, in its common name too: derived from the seed the
         servers share and this domain, which the others name it by, so each
         of them prints its pin. */}}
-        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "certificates": [
+        "tlsSettings": {"alpn": ["h3"], "rejectUnknownSni": true, "curvePreferences": ["X25519"], "certificates": [
 {{- if eq .Parameters.hysteria2_cert "own" }}{"$selfSigned": {"seed": "/run/secrets/hysteria2_seed", "name": "{{ $domain }}"}}
 {{- else }}{
           "certificateFile": "/caddy-data/caddy/certificates/{{ $issuer }}/{{ $cert }}/{{ $cert }}.crt",
