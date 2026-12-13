@@ -285,7 +285,7 @@ images:
   # The relay-entry task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:762ca3649ff98b590c33eb2e2435c198bc0f8fdd1ddbfd37b44e0624d6490a30
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:3a83271235dfce77ceef8f3191eab0ff41142bc8121fbb075b9505d91d6058f2
   # The relay's own site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
