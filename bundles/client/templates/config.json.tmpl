@@ -141,8 +141,8 @@ subscription is still fetched through the fastest. */}}
   next probe. While the subscription has given no links yet, block takes it:
   so nothing leaves around dotdash. */}}
   "outbounds": [
-    {"tag": "block", "protocol": "blackhole"},
-    {"tag": "direct", "protocol": "freedom"}
+    {"tag": "direct", "protocol": "freedom"},
+    {"tag": "block", "protocol": "blackhole"}
     {{- if $tun }},
     {"tag": "dns", "protocol": "dns"}
     {{- end }}

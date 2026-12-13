@@ -306,7 +306,6 @@ on() { # what is missing, in the order that leaves Xray's own connections workin
 	sync
 	for fam in $fams; do
 		rule 9001 lookup main suppress_prefixlength 0
-		ip "$fam" route replace unreachable default table 9002
 		rule 9002 lookup 9002
 		rule 98 fwmark 0x80000/0xff0000 lookup main suppress_prefixlength 0
 		rule 99 fwmark 0x80000/0xff0000 lookup 9002
