@@ -229,3 +229,7 @@ entries:
   at: "2026-12-13T13:15:33Z"
   review: |-
     16 findings: 1 fixed (a localtime link out of reach now takes the named zone from the image's tzdata, platform-images 9e6100a, logged p1#13), 4 logged (p1#14-17: redirects and the address family, cleaning lookup text, the extra output lines, a note on row 2's template), 11 already logged (p1#2-11)
+- n: 19
+  at: "2026-12-13T13:43:32Z"
+  note: |-
+    After done: the Mac's location smoke hook is .github/client-mac-smoke.d/60-location.sh, renamed from 20-location.sh so that 40-tun.sh still runs before it while the pinned image lacks the subcommand (CI: both new hooks fail on 'xray location: unknown command', every other hook passes).
