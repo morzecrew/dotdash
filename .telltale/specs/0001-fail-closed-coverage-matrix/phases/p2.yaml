@@ -122,3 +122,24 @@ entries:
     launchctl bootout of both services in place of morzer stop, then morzer apply: tests a stop morzer does not make
   lean: |-
     morzer stop, then enable the labels by hand, then morzer start; the ask goes to morzer's owner
+- n: 10
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:48:39Z"
+  attempt: 1
+  claim: |-
+    Every new Mac assertion failed once against a broken build on throwaway draft PR #640, closed unmerged: pf's pass out quick all ahead of the block drop out rules, which stayed so the health check passed, and Xray's direct outbound first as the no-links fallback; with Xray up only the bound sockets leaked, as TUN takes the rest before any rule. None of it is committed.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151231728430/logs | grep -c "BREAK-RUN DIE: .*the sink got packets"` 5 (with Xray up: 2 192.168.64.18 tcp 443 2 192.168.64.18 tcp 80 1 192.168.64.18 udp 443 2 192.168.64.18 udp 53; with no links; with Xray killed; through an update and a restart of the kill switch and Xray; with Xray stopped); `gh pr view 640 --json state -q .state` CLOSED
+  action: decided
+- n: 11
+  decision: 8
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:51:26Z"
+  attempt: 1
+  claim: |-
+    The tun guide's guarantees table reads tested in the Mac column for Xray up, stopped, killed, no links, the update, DNS while Xray is down and a program bound to the interface, each asserted under the sink in the Mac smoke; the boot and IPv6 Mac cells are P3's and stay as P3 wrote them, and the table's other lines are P3's own text (its branch), so the two merge by taking each phase's cells.
+  evidence: pages/docs/guides/client/tun.md:66-85
+  action: decided

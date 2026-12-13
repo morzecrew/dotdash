@@ -114,6 +114,7 @@ unloop() { # <log> <scenario>: stop the loop; fail unless it probed while utun99
   wait "${looping}" 2>/dev/null || true
   sleep 1 # the sink's log written
   grep -q '^down$' "$1" || die "$2: the loop never probed while utun99 was gone: $(sort "$1" | uniq -c | tr -s ' \n' ' ')"
+  echo "$2: $(grep -c . "$1") rounds of probes, $(grep -c '^down$' "$1") with utun99 gone"
 }
 began() { began_at=$(wc -l <"${sinklog}"); } # a scenario begins: what the sink logs from here is its
 logged() { tail -n "+$((began_at + 1))" "${sinklog}"; }
@@ -204,6 +205,7 @@ sleep 1
 sudo morzer update "$1" >"${work}/update.out" 2>&1 || die "an update to the same release failed: $(tail -20 "${work}/update.out")"
 # shellcheck disable=SC2024
 sudo morzer restart killswitch xray >>"${work}/update.out" 2>&1 || die "morzer restart killswitch xray failed: $(tail -20 "${work}/update.out")"
+tail -n 2 "${work}/update.out"
 through 15 || die "after the update and restart, a plain request did not go through the TUN and dotdash: ${out}"
 unloop "${work}/update.loop" "through an update"
 sealed "through an update and a restart of the kill switch and Xray"
