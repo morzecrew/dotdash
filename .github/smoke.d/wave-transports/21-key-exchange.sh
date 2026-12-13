@@ -76,10 +76,11 @@ captured() { # <pcap>: the group the first ServerHello in it names in its key_sh
 }
 
 bad=()
-leg() { # <leg> <group found>
+leg() { # <leg> <group found>: said at once, so a later step's failure can't hide it
   if [ "$2" = "${want}" ]; then
     echo "${0##*/}: ${1} negotiates ${want}"
   else
+    echo "${0##*/}: ${1} negotiates ${2:-nothing}, not ${want}" >&2
     bad+=("${1}: ${2:-no handshake}")
   fi
 }

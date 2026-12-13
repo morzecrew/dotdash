@@ -69,12 +69,13 @@ describe the outer layer. VLESS Encryption's own properties are listed above.
 - On the upstream legs, a device's traffic travels as its app sent it, mostly
   in the app's own TLS. With `resolve=gateway`, the upstream sees addresses,
   never names.
-- The server's smoke test checks the REALITY, XHTTP over TLS and Hysteria2
-  key exchanges. A client offering `X25519MLKEM768` first gets it from the
-  site on 443, from REALITY's target through the REALITY inbound, and from
-  Hysteria2's QUIC. A relay's legs of the same shape run the same software.
-  The cells still marked *inferred* rest on a client hello or a default that
-  no test reaches yet.
+- The server's smoke test checks three key exchanges. A client offering
+  `X25519MLKEM768` first gets it from the site on 443, from REALITY's target
+  through the REALITY inbound on 443, and from Hysteria2's QUIC. XHTTP with
+  REALITY, on a port of its own, runs the same REALITY against the same
+  target, and a relay's legs of the same shape run the same software. The
+  cells still marked *inferred* rest on a client hello or a default that no
+  test reaches yet.
 
 ## Stores
 

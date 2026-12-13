@@ -61,3 +61,15 @@ entries:
     drop it with the XHTTP site's: reads as checked for a client hello nobody offered
   - keep it inferred, as the relay-onward cells
   lean: keep it inferred, as the relay-onward cells
+- n: 5
+  at: "2026-12-13T20:59:44Z"
+  note: |-
+    Review: §5.2's prose says the page's inferred marks go once the rig checks its three legs; row 9 (from p1#9) keeps them on cells no check reaches (CDN, relay onward, upstream TLS, DoH, manager front), and the page follows row 9. The prose was not amended with the row; the author may want to bring §5.2 in line.
+- n: 6
+  at: "2026-12-13T20:59:44Z"
+  note: |-
+    Review: the Hysteria2 leg turns the hysteria2 profile on (xdns,hysteria2) and back to a fixed xdns, as 19-hysteria2.sh does, since CI installs xdns and every wave hook assumes it; the probe is OpenSSL 3.5's s_client -quic -alpn h3 offering X25519MLKEM768 then X25519, retried up to five times while the profile's apply settles. The stage records only the three groups row 2 asserts, not every handshake the rig can see: DoH lookups run in wave-upstreams' rig, and row 9 keeps those cells inferred until a check is built for them.
+- n: 7
+  at: "2026-12-13T20:59:44Z"
+  note: |-
+    Review: the page gains one note under the legs table (what the smoke checks, and why XHTTP with REALITY and the relay legs lose the mark with the checked ones); worded after review to name the three checked handshakes exactly. Seen and left for P1's page owner, outside this phase's lines: the services leg's key exchange reads 'each client's TLS default, not checked', with neither a grade nor an inferred mark (pages/docs/reference/cryptography.md:64), and the WireGuard upstream's forward secrecy reads 'per handshake', not one of row 1's scopes (line 59).
