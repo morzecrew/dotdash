@@ -62,6 +62,39 @@ Chrome on Android takes no extensions, so use Firefox there. GeoSpoof's
 [Google Play app](https://play.google.com/store/apps/details?id=com.bugsmirror.android.gpsspoofer)
 is a different thing that fakes the GPS for every app.
 
+## Where the client exits
+
+A [client](../get-started/client.md)'s `location` task shows where its
+traffic exits and whether the machine's timezone keeps the exit's clock,
+with no browser:
+
+```sh
+sudo morzer task run location --output
+```
+
+```text
+IPv4 exit        203.0.113.42, XX (Region, City), Europe/Berlin (estimated)
+IPv6 exit        not observed: api6.ipify.org through socks5h://127.0.0.1:7891: no answer within 10s
+Host timezone    Europe/Riga
+                 different from the IPv4 exit's: +02:00 here, +01:00 there
+Locale           C.UTF-8 (system default)
+To match         sudo timedatectl set-timezone Europe/Berlin
+Changed          nothing
+```
+
+- Each lookup goes through dotdash, whatever the rules say. A lookup that
+  fails is reported, never tried directly. The place is the lookup
+  service's estimate.
+- `same clock`: both timezones give the same UTC offset all year, aliases
+  included. `same now`: only today. A different timezone is a finding, not
+  a leak: travel and shared gateways give one too.
+- It changes nothing. `To match` is the command that would set the
+  machine's timezone to the exit's, `systemsetup` on a Mac. The locale is
+  shown, not judged: the system's default on Linux, the logged-in user's on
+  a Mac.
+- `-- --json` prints the same as JSON. `location_url`, `location_url6` and
+  `location_info_url` pick the lookups; `none` skips one.
+
 ## Troubleshooting
 
 - **An IP checker shows IPv6 that `exit-check` calls unavailable.** It is

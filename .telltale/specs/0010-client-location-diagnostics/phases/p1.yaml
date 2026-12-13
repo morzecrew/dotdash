@@ -1,0 +1,155 @@
+# telltale: the log of phase 1 of spec 0010: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 10
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-13T12:54:30Z"
+  plan: |-
+    Files. platform-images (../pi-0010-p1): images/xray/entrypoint/location.go (new: the location subcommand; rows 2-5, 7, 9), location_test.go (new: fake SOCKS5 proxy + TLS lookup server; both families, one failing, an answer over 64 KiB, an http URL refused, Riga vs Berlin across DST, Kolkata vs Calcutta, a same-now pair, host zone from a fake root, locale parsing; on darwin the real /etc/localtime), main.go (dispatch + curated settings; row 6), README.md (a Location section, Environment rows, Other commands). dotdash: bundles/client/manifest.yaml (three parameters, row 3, services [location] so no Xray restart, row 1; task location with args: true, rows 1 and 5), compose/compose.yaml (location service in tasks, network_mode service:xray, the probe port socks5h://127.0.0.1:7891, rows 2, 6, 8), native/services.yaml (oneshot root program, rows 2, 6), pages/docs/operate/leaks.md and pages/docs/reference/client.md (the task and parameters), CHANGELOG.md, .github/client-smoke.d/18-location.sh and .github/client-mac-smoke.d/20-location.sh (spec 6). No template change: the probe inbound and its rule already exist (row 2). Decisions the spec does not settle: (1) row 8, OPEN: I take A's intent with /etc and /usr/share mounted read-only at /host/etc and /host/usr/share, both always present, so no host path is created and the task never fails to start, the entrypoint resolving /etc/localtime's links under /host; (2) that makes the link target visible on Linux, so a departure from row 7: named by the link target first, by same bytes when /etc/localtime is a plain file; (3) unlisted: the image's names XRAY_EXIT_PROXY (required), XRAY_EXIT_URL, XRAY_EXIT_URL6, XRAY_EXIT_INFO_URL, XRAY_HOST_ROOT (XRAY_LOCATION_* is Xray's own namespace); (4) unlisted: the JSON fields beyond location: 1; (5) unlisted: the suggestion names the IPv4 exit's zone, else the IPv6 one's, and only when the host does not keep the same clock; (6) unlisted: a URL that is not https or none, or no proxy, exits 1 before any lookup, as links does; (7) --json reaches the task after --, so args: true. Load-bearing among them: 3 and 4 (public surfaces); the rest are leans or mechanics. The dotdash PR needs the new xray image: pin left as is, smoke red on the new files until the pin bump.
+- n: 2
+  decision: 8
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T12:54:40Z"
+  attempt: 1
+  claim: |-
+    A's own mounts of /etc/localtime and /usr/share/zoneinfo either create a directory on a host that lacks one (short form) or stop the task from starting (long form, create_host_path false); /etc and /usr/share exist on every Linux host
+  evidence: bundles/client/compose/compose.yaml:56-62
+  action: decided
+  proposal: |-
+    ASSUMED: the compose location task mounts the host's /etc and /usr/share read-only at /host/etc and /host/usr/share (long form, create_host_path false), and the entrypoint, with XRAY_HOST_ROOT=/host, resolves /etc/localtime's links under that root; uid 65532 reads only what is world-readable
+  options:
+  - |-
+    A as written: /etc/localtime and /usr/share/zoneinfo at their own paths, /etc at /host/etc; a host without either fails the task's start
+  - |-
+    B: timezone only, locale unknown on Linux; the same missing-path problem for localtime
+  - |-
+    C: a host hook copies the files first; a hook and a copy to keep for a read
+  - |-
+    /etc and /usr/share at /host: always present, broader read-only view, symlinks resolved in code
+  lean: /etc and /usr/share at /host
+- n: 3
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T12:54:45Z"
+  attempt: 1
+  claim: |-
+    row 7 names a Linux host's zone by same bytes because option A's bind mount hides /etc/localtime's link; with /etc at /host/etc (p1#2) the link is visible, and same bytes picks an alias as readily as the zone the user set (Asia/Calcutta for Asia/Kolkata)
+  evidence: bundles/client/compose/compose.yaml:56-62
+  action: departed
+  proposal: |-
+    ASSUMED: the host's timezone is read from /etc/localtime's rules and named by its link target's path under zoneinfo/ on macOS and Linux alike; on Linux, a plain file is named by the file under /usr/share/zoneinfo with the same bytes (posix/ and right/ skipped, Area/City names first), unnamed otherwise
+  options:
+  - |-
+    same bytes only on Linux, as written: an alias may be shown for the zone the user set
+  - |-
+    link target first, same bytes for a plain file: one more branch, the name the user set
+  lean: link target first, same bytes for a plain file
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:55:03Z"
+  attempt: 1
+  claim: |-
+    the spec names the subcommand but not how the image is told the proxy, the three URLs and where the host's files are; XRAY_LOCATION_* is Xray's own namespace (XRAY_LOCATION_ASSET and the rest)
+  evidence: "../pi-0010-p1@0a006b7:images/xray/entrypoint/main.go:107-111"
+  action: decided
+  proposal: |-
+    ASSUMED: xray-entrypoint location reads curated settings XRAY_EXIT_PROXY (required, no default: never a direct lookup), XRAY_EXIT_URL (default https://api.ipify.org), XRAY_EXIT_URL6 (https://api6.ipify.org), XRAY_EXIT_INFO_URL (https://ipinfo.io) and XRAY_HOST_ROOT (default /, where the host's / is mounted)
+  options:
+  - |-
+    flags on the subcommand: a task's command is fixed in the manifest, so compose could not pass parameters
+  - "XRAY_LOCATION_*: reads as Xray's own file-location settings"
+  - "XRAY_EXIT_* and XRAY_HOST_ROOT: curated, as links' XRAY_METRICS_URL is"
+  lean: "XRAY_EXIT_* and XRAY_HOST_ROOT"
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:55:03Z"
+  attempt: 1
+  claim: |-
+    row 5 fixes only the envelope {"location": 1, ...}; the fields are a public surface the spec leaves open
+  evidence: ".telltale/specs/0010-client-location-diagnostics/design.md:118-128"
+  action: decided
+  proposal: |-
+    ASSUMED: location --json prints {"location": 1, "ipv4": exit, "ipv6": exit, "mixed": bool, "host": {timezone, offset, timezone_error, locale, languages, locale_of: system or console user, locale_error}, "suggest": command or absent, "changed": "nothing"}; an exit is {address, error, skipped, country, region, city, timezone, details_error, estimated, clock: same_clock, same_now, different or unknown, offset}, empty fields left out
+  options:
+  - "the text lines as strings: nothing for a script to test"
+  - fields per part, empty ones left out
+  lean: fields per part, empty ones left out
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:55:03Z"
+  attempt: 1
+  claim: |-
+    row 5 says the task suggests the command that sets the host's timezone to the exit's, but with two exits in different zones there are two, and with the same clock there is nothing to suggest
+  evidence: ".telltale/specs/0010-client-location-diagnostics/design.md:108-116"
+  action: decided
+  proposal: |-
+    ASSUMED: To match names the IPv4 exit's zone, else the IPv6 one's, and is left out when the host keeps the same clock as it; a zone is suggested only when it is Area/City characters and loads
+  options:
+  - "one line per family: two commands where only one can be run"
+  - "IPv4's zone, else IPv6's, left out when the clock is already the same"
+  lean: "IPv4's zone, else IPv6's, left out when the clock is already the same"
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T12:55:03Z"
+  attempt: 1
+  claim: |-
+    row 3 says each URL is https only and row 5 that the task exits 0 whenever it could report, but not what a URL that is neither https nor none does
+  evidence: "../pi-0010-p1@0a006b7:images/xray/entrypoint/links.go:36-46"
+  action: decided
+  proposal: |-
+    ASSUMED: a lookup URL that is neither https:// nor none, or an XRAY_EXIT_PROXY that is not a socks5, socks5h or http proxy URL, ends location with exit 1 and the reason before any lookup, as links refuses a bad XRAY_METRICS_URL
+  options:
+  - "that part unknown with the reason, exit 0: a typo looks like an outage"
+  - exit 1 before any lookup, saying which setting
+  lean: exit 1 before any lookup, saying which setting
+- n: 8
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T13:07:53Z"
+  attempt: 1
+  claim: |-
+    the compose and native location programs look up only through socks5h://127.0.0.1:7891 (XRAY_EXIT_PROXY), the probe inbound whose rule sends to dotdash whatever the rules say; the template is unchanged; the entrypoint has no direct path: a failed lookup is reported with its reason, and the tests count every connection at the proxy, one refused and one closed included, with no retry
+  evidence: |-
+    `go test -count=1 -run TestLocate -v ./images/xray/entrypoint (in ../pi-0010-p1@72e9fe9)` --- PASS: TestLocateBothFamilies; --- PASS: TestLocateFailures; ok
+  action: decided
+- n: 9
+  at: "2026-12-13T13:08:01Z"
+  note: |-
+    The dotdash side needs the xray image with the location subcommand (platform-images feat/client-location, 72e9fe9). The xray pin in bundles/client/manifest.yaml is left as is: until the platform-images PR merges, publishes and the pin is bumped, the pinned entrypoint hands location to xray itself, so the new smoke hooks (.github/client-smoke.d/60-location.sh, .github/client-mac-smoke.d/20-location.sh) fail. 60-location.sh runs last, so every other hook still runs first. Tested before that: the compose location service run by docker compose against a local image built from 72e9fe9, with a local Xray whose probe inbound went out directly (reported the exit, the host's named timezone and locale, exit 0) and one whose outbound was a blackhole (both families not observed, exit 0); and a container joining a host-network container gets the host's network, as row 6 needs under tun.
+- n: 10
+  at: "2026-12-13T13:08:01Z"
+  note: |-
+    Deliberately not built: the 'Xray stopped' case of design 6 as written. morzer task run starts a task's dependencies first (network_mode service:xray makes xray one) and refuses while the product is stopped, so the smoke stops the stand-in dotdash server instead: lookups then fail through Xray, and a listener on the rig proves none went around it.
+- n: 11
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T13:08:07Z"
+  attempt: 1
+  claim: |-
+    morzer hands a task arguments only after -- and only when the manifest declares args: true, so row 5's --json is typed as sudo morzer task run location --output -- --json
+  evidence: bundles/client/manifest.yaml:291-296
+  action: decided
+  proposal: |-
+    ASSUMED: the location task declares args: true; --json is its one argument, given after --, and the entrypoint refuses any other with exit 2
+  options:
+  - "a second task, location-json: one more name for the same report"
+  - "args: true with --json after --"
+  lean: "args: true with --json after --"
+- n: 12
+  at: "2026-12-13T13:08:14Z"
+  note: |-
+    Correction to p1#11's evidence: the location task's args: true is bundles/client/manifest.yaml:258-263, not 291-296, which are the health checks.

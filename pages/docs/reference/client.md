@@ -22,6 +22,9 @@ with `sudo morzer config edit <name>`.
 | `cdn` | `use` | `skip`: CDN links are never picked or probed, unless the subscription has nothing else |
 | `subscription_pin` | empty | pin of the servers' signing key, from `client-config`, or several separated by spaces while the key changes; set, only a subscription they signed for this device, and no older one, is taken ([Signed subscriptions](../guides/devices.md#signed-subscriptions)) |
 | `link` | empty | one link all traffic through dotdash takes, by name as the `links` task shows it, such as `dotdash-relay-1-hy2`; strict, with no fallback ([which link](../get-started/client.md#which-link)) |
+| `location_url` | `https://api.ipify.org` | what the [`location` task](../operate/leaks.md#where-the-client-exits) asks, through dotdash, for the IPv4 exit's address; `none` skips IPv4 |
+| `location_url6` | `https://api6.ipify.org` | the same for the IPv6 exit; `none` skips IPv6 |
+| `location_info_url` | `https://ipinfo.io` | what the `location` task asks, as `<url>/<address>/json`, for each exit's estimated place and timezone; `none` skips them |
 | `ipv6` | `allow` | `block`: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4 |
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)) |
 | `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
@@ -47,6 +50,7 @@ Profiles (`installation.profile`): [`tun`](../guides/client/tun.md), Linux only,
 | --- | --- |
 | `proxy-config --output [-- <address>]` | the proxy URLs and credentials devices need; the address only with `listen=0.0.0.0` |
 | `links --output` | each link's state and last probe's time, fastest first ([which link](../get-started/client.md#which-link)) |
+| `location --output [-- --json]` | where traffic through dotdash exits, for IPv4 and IPv6, this machine's timezone and locale, and whether the timezones keep the same clock; changes nothing ([where the client exits](../operate/leaks.md#where-the-client-exits)) |
 | `killswitch-off` | takes the [kill switch](../guides/client/tun.md#the-kill-switch)'s rules out until the client starts again: when Xray can't start (on Linux, after `morzer stop`), and before removing the client. `killswitch=off` keeps it off |
 
 ## Health
