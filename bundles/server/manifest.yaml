@@ -498,7 +498,7 @@ tasks:
     args: true
     timeout: 1m
   facts:
-    description: "Print this server's facts as JSON for its authority: domain, certificate issuer, cover, ports, REALITY key, VLESS encryption, subscription signing pin, CDN path, certificate's days left, exit and score, upstreams lines' state"
+    description: "Print this server's facts as JSON for its authority: domain, certificate issuer, cover, ports, REALITY key, VLESS encryption, signing pin, CDN path, cert days left, exit and score, upstreams state"
     service: client-config
     command: ["sh", "/task/facts.sh"]
     timeout: 1m
