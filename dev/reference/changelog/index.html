@@ -6135,6 +6135,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>
 <p><strong>The client's <code>links</code> task</strong> prints each link's state and last probe's time, fastest first: <code>sudo morzer task run links --output</code>.</p>
 </li>
+<li>
+<p><strong>Signed subscriptions</strong>: with <code>subscription_signing_key</code> on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with <code>subscription_pin</code> set takes only a config signed for it and no older. Unset, nothing changes.</p>
+</li>
 </ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>

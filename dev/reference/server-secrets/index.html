@@ -2205,6 +2205,12 @@ resend them or let subscriptions pick them up.</p>
 <td>Moves every URL.</td>
 </tr>
 <tr>
+<td><code>subscription_signing_key</code></td>
+<td>no</td>
+<td>Key each device's Xray config is signed with, Ed25519 and ML-DSA-65 together, 64 hex characters (<a href="../../guides/devices/#signed-subscriptions">Signed subscriptions</a>). Unset, configs go out unsigned.</td>
+<td>Clients that pin the old key refuse the new configs until they pin both.</td>
+</tr>
+<tr>
 <td><code>kcp_seed</code></td>
 <td>yes</td>
 <td>Key of <a href="../../guides/transports/mkcp/">mKCP</a>'s packets.</td>

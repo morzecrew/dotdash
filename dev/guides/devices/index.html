@@ -880,6 +880,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#signed-subscriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Signed subscriptions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refreshing-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2314,6 +2325,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#signed-subscriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Signed subscriptions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refreshing-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2599,6 +2621,41 @@ Devices keep theirs until it is removed in the app.</p>
 The server looks the exit up through the upstreams every ten minutes
 (<code>exit_ipv4_url</code>, <code>exit_info_url</code>). Under <code>upstream_mode=balance</code> the name
 shows one of the exits.</p>
+<h3 id="signed-subscriptions">Signed subscriptions<a class="headerlink" href="#signed-subscriptions" title="Permanent link">&para;</a></h3>
+<p>A <a href="../../get-started/client/">client machine</a> can take only a subscription
+its servers signed for it, so a relay or CDN that serves it can't change
+it, hand it another device's, or bring back an older one. The signature
+is Ed25519 and ML-DSA-65 together, so it holds against a quantum computer
+too.</p>
+<p>Update every client machine to this release first. An earlier release
+can't read a signed config: it keeps the links it has and takes no update
+until it's updated.</p>
+<ol>
+<li>
+<p>Make one key and set it on every server of the group:</p>
+<div class="highlight"><pre><span></span><code>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>subscription_signing_key
+</code></pre></div>
+</li>
+<li>
+<p>Print the pin, which <code>client-config</code> adds below the URLs:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>client-config<span class="w"> </span>--output<span class="w"> </span>--<span class="w"> </span>laptop
+</code></pre></div>
+</li>
+<li>
+<p>Set it on each client machine:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">subscription_pin</span><span class="o">=</span>&lt;pin&gt;
+</code></pre></div>
+</li>
+</ol>
+<p>Set the pin only once the servers sign. A pinned client doesn't use the
+unsigned copy it kept from before, so it starts with no links until it
+fetches a signed config. From then on it refuses an unsigned or older
+subscription and keeps the links it has.</p>
+<p>To change the key without cutting clients off, give them both pins,
+separated by a space, then set the new key on the servers, then drop the old
+pin.</p>
+<p>Other apps fetch the device's links, which aren't signed. Where a relay
+isn't trusted, give them a server's URL rather than the relay's.</p>
 <h3 id="refreshing-through-the-tunnel">Refreshing through the tunnel<a class="headerlink" href="#refreshing-through-the-tunnel" title="Permanent link">&para;</a></h3>
 <p>A direct refresh shows the subscription's host to the network. Through a
 relay, it can hand the token to whoever passes for the relay's certificate.

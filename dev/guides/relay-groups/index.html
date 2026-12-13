@@ -2382,8 +2382,10 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
   the device's ids, which its servers accept directly, and its subscription
   token, which fetches it again. The relay could serve a device other links.
   A dotdash client refuses a subscription with any outbound but VLESS,
-  Hysteria2 and its DNS one, so not one that sends traffic straight out;
-  another app takes whatever the relay serves;</li>
+  Hysteria2 and its DNS one, so not one that sends traffic straight out.
+  With <a href="../devices/#signed-subscriptions">signed subscriptions</a>, it takes
+  only what its servers signed, so none the relay changed, swapped or
+  replayed. Another app takes whatever the relay serves;</li>
 <li>every SSH login's source address, unless you use a jump host
   (<a href="../../get-started/#what-every-machine-needs">What every machine needs</a>);</li>
 <li>under <code>cert_issuer=acme-dns</code>, the wildcard key over its parent

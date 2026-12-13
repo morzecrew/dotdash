@@ -2276,6 +2276,11 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td><code>skip</code>: CDN links are never picked or probed, unless the subscription has nothing else</td>
 </tr>
 <tr>
+<td><code>subscription_pin</code></td>
+<td>empty</td>
+<td>pin of the servers' signing key, from <code>client-config</code>, or several separated by spaces while the key changes; set, only a subscription they signed for this device, and no older one, is taken (<a href="../../guides/devices/#signed-subscriptions">Signed subscriptions</a>)</td>
+</tr>
+<tr>
 <td><code>link</code></td>
 <td>empty</td>
 <td>one link all traffic through dotdash takes, by name as the <code>links</code> task shows it, such as <code>dotdash-relay-1-hy2</code>; strict, with no fallback (<a href="../../get-started/client/#which-link">which link</a>)</td>

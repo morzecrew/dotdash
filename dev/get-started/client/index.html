@@ -2264,6 +2264,9 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 <li>It keeps the last good outbounds, and retries every 30 seconds after a
   start without a fetch.</li>
 <li>Relays in the subscription are outbounds like the others.</li>
+<li>With <code>subscription_pin</code>, it takes only a subscription its servers
+  <a href="../../guides/devices/#signed-subscriptions">signed</a> for it, and keeps
+  only a signed copy.</li>
 </ul>
 <h2 id="which-link">Which link<a class="headerlink" href="#which-link" title="Permanent link">&para;</a></h2>
 <p>Each link is probed through <code>probe_url</code> about once a minute, and each new
