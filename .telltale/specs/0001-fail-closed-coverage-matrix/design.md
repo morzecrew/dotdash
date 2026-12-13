@@ -1,6 +1,6 @@
 # Spec 0001 — Fail-closed coverage matrix
 
-- **Status:** 📝 Draft
+- **Status:** 🚧 In progress. P1 (the Linux oracle) shipped 2026-12-13 in #614; P2 (Mac), P3 (boot and IPv6) and P4 (Xray's sockets by mark) remain.
 - **Scope:** What the client's kill switch promises, per platform and
   profile, and a smoke assertion behind each promise. Adds a leak oracle to
   the Linux and Mac client rigs (a sink that records any connection or DNS
@@ -198,3 +198,8 @@ The decision rows are in [decisions.yaml](decisions.yaml).
 - **P1 — Linux oracle.** §5.2 and §5.3. Rows 1–6.
 - **P2 — Mac.** §5.4 and the Mac sink. Rows 1, 2, 7.
 - **P3 — Boot and IPv6.** §5.5, then §5.6 for all rows. Rows 8, 10.
+- **P4 — Xray's sockets by mark.** P1 found (p1#16) that the Linux kill
+  switch's rule 9000 lets out any socket bound to an uplink, so an
+  unprivileged process can leave around dotdash with Xray up or down. The
+  owner chose on 2026-12-13 to match a mark only Xray's outbounds carry;
+  row 14's matrix cell is then asserted under the sink. Rows 14, 19.
