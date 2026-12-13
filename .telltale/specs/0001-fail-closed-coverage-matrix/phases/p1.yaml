@@ -157,3 +157,97 @@ entries:
     Each scenario sends its probes by address to 198.51.100.10, from the rig or the LAN device's namespace: TCP to 80 and 443, UDP to 53 and 443, and a DNS query to 53, as p1#9 proposes.
   evidence: ".github/client-smoke.d/40-tun.sh:100-112"
   action: decided
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    Rule 9000 lets out any socket bound to an uplink, not only Xray's: since Linux 5.7 an unprivileged process may bind with SO_BINDTODEVICE (or name the link with IP_UNICAST_IF) and leave around dotdash with Xray up or down. The oracle's own server path goes out this way, and no scenario probes it.
+  evidence: bundles/client/killswitch/killswitch.sh:7-8
+  action: decided
+  proposal: |-
+    ASSUMED: The matrix gains a row: a socket another process binds to the uplink. It reads designed, not guaranteed, until the kill switch tells Xray's own sockets apart by a mark rather than by their interface, and then it is asserted under the sink.
+  options:
+  - |-
+    rule 9000 by fwmark, with Xray's outbounds marked (sockopt mark): closes it; every outbound the template and subscription give needs the mark
+  - "rule 9000 by uid: Xray runs as root, so every root process would pass"
+  - document it as a known way around the kill switch
+  lean: rule 9000 by fwmark, in a phase of its own
+- n: 17
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    §5.2 says every scenario of §5.1 runs under the sink, but §5.1's Linux cells give P1 only rows 2, 3, 4, 5, 7 (gateway) and 10 (net:); the mesh VPN's (9), bypass mark:/uid: (10) and killswitch off/on (11) keep their request-failing checks, and the LAN device is not probed with Xray up.
+  evidence: ".telltale/specs/0001-fail-closed-coverage-matrix/design.md:126-140"
+  action: decided
+  proposal: |-
+    ASSUMED: P1 runs under the sink the matrix's P1 cells; matrix rows 1, 9 and 11, and row 10's mark: and uid:, keep their existing checks, and are moved under the sink when their phase or a regression asks.
+  options:
+  - |-
+    every Linux scenario under the sink now: the mesh VPN's marked connection to the sink, the LAN device with Xray up, killswitch off and on; a break run each
+  lean: "the matrix's P1 cells"
+- n: 18
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    The Xray-up check's sealed half cannot fail under any break of the kill switch, as TUN takes the probes before any rule; its other half, a packet from the server's address, did fail in a break run where the sink could not hear (p1#12).
+  evidence: ".github/client-smoke.d/40-tun.sh:197-206"
+  action: departed
+  proposal: |-
+    ASSUMED: Row 7 covers the fail-closed assertions; the oracle's calibration (row 3) is shown to fail by a sink that hears nothing, not by a broken kill switch.
+  options:
+  - |-
+    break Xray's TUN routes to fail the sealed half too: a break run of its own
+  lean: calibration shown by a deaf sink
+- n: 19
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    §5.3 keeps gateway set through the existing stopped-Xray block; the build stops Xray inside the gateway block instead, as that block alone holds the LAN device, its DOCKER-USER rules and FORWARD's policy, and it sets FORWARD to ACCEPT for the check (p1#4).
+  evidence: ".github/client-smoke.d/40-tun.sh:303-316"
+  action: decided
+  proposal: |-
+    ASSUMED: The gateway's Xray-down check stops and starts Xray inside the gateway block, with TUN shown gone before the LAN device's probes.
+  options:
+  - |-
+    carry gateway, the LAN namespace and the DOCKER-USER rules through the later stopped-Xray block: every block between would run as a gateway
+  lean: a stop of its own in the gateway block
+- n: 20
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    The spec names nobody for the Mac's probes and no user for Linux's; the Linux probes run as root, whom the kill switch's rules treat as any user and bypass's uid: entry here does not name.
+  evidence: ".github/client-smoke.d/40-tun.sh:103-112"
+  action: decided
+  proposal: "ASSUMED: Linux probes run as root, or in the LAN device's namespace."
+  options:
+  - "as nobody: the bypass scenario's uid:65534 would let them all out"
+  lean: root
+- n: 21
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T14:27:04Z"
+  attempt: 1
+  claim: |-
+    The client's own address is read as this machine's side: the rig, its containers and the LAN device; a scenario fails on a packet at the sink from any source but the server's 198.51.100.20, which holds the row and is stricter where the client has more than one address.
+  evidence: ".github/client-smoke.d/40-tun.sh:115-119"
+  action: decided
+- n: 22
+  at: "2026-12-13T14:27:25Z"
+  review: |-
+    14 findings: 2 fixed (the bypass check now counts only this machine's port 443; the gateway check shows TUN gone first, its stop also logged p1#19), 5 more logged (p1#16 bound sockets past rule 9000, p1#17 every scenario vs the matrix's P1 cells, p1#18 the Xray-up check under row 7, p1#20 root probes, p1#21 the pass condition), 7 already logged (p1#2 sink mechanism and packet log, p1#3 server address, p1#6 rows 5-6 and docs, p1#9 port 53 and five probes)

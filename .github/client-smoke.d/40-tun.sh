@@ -308,6 +308,7 @@ sudo iptables -P FORWARD ACCEPT
 client=$(service_container xray)
 began
 sudo docker stop "${client}" >/dev/null
+ip -o link show Meta >/dev/null 2>&1 && die "as a gateway with Xray stopped, its TUN interface is still there"
 probes lan
 sealed "as a gateway with Xray stopped, the LAN device's probes"
 sudo docker start "${client}" >/dev/null
@@ -422,7 +423,7 @@ code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max
 probes
 logged | grep -q "^${eth0} tcp 443$" \
   || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, the probe to that port did not reach the sink: $(logged | tr '\n' ';')"; }
-got=$(logged | grep -v " 443$" || true)
+got=$(logged | grep -v "^${eth0} [a-z]* 443$" || true)
 [ -z "${got}" ] || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, more reached the sink: $(tr '\n' ';' <<<"${got}")"; }
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with bypass and Xray back, a plain request did not go through TUN and dotdash"; }
