@@ -229,3 +229,30 @@ entries:
     the manager takes age1pq1 recipients (adapters/age.py, settings.recovery, the kit's request and the web form) and makes hybrid identities with age-keygen -pq from age 1.4.0, which the image and CI install from its release by sha256; a fresh machine inits --suite hybrid under a hybrid kit, and one on X25519 keys keeps its recovery key and is told the migrate command. A morzer before 0.24, which refuses a hybrid sync.recipient, stops the join with its own refusal: no dotdash release installs on it anyway. The rig's e2e makes its authority and kit hybrid and takes over two machines on X25519 keys, so facts read through a hybrid identity there, in CI
   evidence: pages/docs/reference/cryptography.md:103-111
   action: decided
+- n: 18
+  decision: 6
+  grade: OPEN
+  class: discovery
+  at: "2026-12-13T20:32:26Z"
+  attempt: 2
+  claim: |-
+    the VLESS Encryption inside every REALITY leg authenticates the server by its ML-KEM-768 key, so a forged REALITY handshake still can't complete the inner exchange; REALITY's X25519 authenticates the outer layer alone
+  evidence: bundles/server/templates/xray.json.tmpl
+  action: decided
+  options:
+  - |-
+    A: post-quantum REALITY authentication (ML-DSA-65 on the REALITY certificate): every device's link grows by an ML-DSA public key
+  - |-
+    B: leave REALITY's authentication classical, as the inner layer is hybrid
+  lean: |-
+    B: leave REALITY's authentication classical, as the inner layer is hybrid
+- n: 19
+  decision: 6
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T20:32:26Z"
+  attempt: 2
+  claim: |-
+    REALITY's authentication stays classical; the cryptography page says so in one sentence and why
+  evidence: pages/docs/reference/cryptography.md:28-33
+  action: decided

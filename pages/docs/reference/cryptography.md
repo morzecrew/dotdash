@@ -29,7 +29,8 @@ server, `native.0rtt` on devices. Both halves come from
 - **Key exchange:** ML-KEM-768 to the server's key, plus X25519. Hybrid.
 - **Authentication:** only the holder of the ML-KEM-768 key can complete the
   exchange, so the server is authenticated post-quantum. A device proves its
-  VLESS id, a shared secret.
+  VLESS id, a shared secret. REALITY's X25519 authentication outside stays
+  classical: this one inside already holds.
 - **Forward secrecy:** per ticket, not per connection. A device's connections
   over up to 600 s share one 0-RTT ticket.
 
