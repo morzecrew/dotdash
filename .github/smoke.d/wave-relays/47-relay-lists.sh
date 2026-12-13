@@ -3,8 +3,10 @@
 # serves them (Caddy's 8085, behind Xray's sub outbound): a relay's Xray user,
 # here a REALITY client with the id relay-config prints it, fetches its list
 # through the tunnel at list.sub.dotdash.internal/<list token>, every device
-# in it, a named one by the pseudonym device-pseudonyms prints and never by
-# its name, with the first 12 hex characters of its subscription token once
+# in it by its id at relays, the one its links through a relay carry, never
+# its own, which the servers take and they refuse that one; a named one by
+# the pseudonym device-pseudonyms prints and never by its name, with the first
+# 12 hex characters of its subscription token once
 # subscriptions are on, and a device's subscription at
 # <prefix>.sub.dotdash.internal/<token>; a device's own user gets neither;
 # the public site gives its 404 for a list's path. No other relay's id is in
@@ -19,7 +21,7 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 dir=/rig/clients/relay-lists
 before=$(sudo cat /run/dotdash/secrets/vless_clients)
 restore() {
-  sudo docker rm -f dotdash-rig-relay-lists dotdash-rig-relay-lists-device >/dev/null 2>&1 || true
+  sudo docker rm -f dotdash-rig-relay-lists dotdash-rig-relay-lists-device dotdash-rig-relay-lists-at >/dev/null 2>&1 || true
   printf '%s\n' "${before}" | sudo morzer secret set vless_clients >/dev/null 2>&1 || true
   # A comment: no relays. secret remove would leave the rendered file and Xray as they are.
   sudo morzer secret set relays <<<"# none" >/dev/null 2>&1 || true
@@ -63,7 +65,11 @@ chmod -R a+rX "${dir}"
 sudo docker rm -f dotdash-rig-relay-lists >/dev/null 2>&1 || true
 sudo docker run -d --name dotdash-rig-relay-lists --network host -v "${dir}:/etc/xray:ro" "${xray}" >/dev/null
 token=$(printf '%s:list' "${line[7]}" | sha256sum | cut -c1-32)
-ids=$(sudo awk '$1 !~ /^#/ && NF { print tolower($1) }' /run/dotdash/secrets/vless_clients | sort)
+own=$(sudo awk '$1 !~ /^#/ && NF { print tolower($1) }' /run/dotdash/secrets/vless_clients | sort)
+# Each device's id at relays, as its link through r1 carries it.
+ids=$(sudo morzer task run client-config --output -- --full | sed -n 's/^vless:\/\/\([^@]*\)@.*#r1%20%C2%B7%20reality$/\1/p' | tr '[:upper:]' '[:lower:]' | sort)
+[ "$(grep -c . <<<"${ids}")" = "$(grep -c . <<<"${own}")" ] && ! grep -qxF -f <(printf '%s\n' "${own}") <<<"${ids}" ||
+  die "the links through r1 do not carry one id at relays per device, none a device's own"
 entries() { awk 'NR > 1 && $1 !~ /^#/ && NF' <<<"$1"; }
 nameless() { # <list>: alice-phone in it by its pseudonym, and its name nowhere
   awk -v p="${pseudonym}" 'NR > 1 && $2 == p { f = 1 } END { exit !f }' <<<"$1" && ! grep -qF alice-phone <<<"$1"
@@ -75,10 +81,10 @@ pseudonym=$(sudo morzer task run device-pseudonyms --output -- alice-phone 2>/de
 ready
 list=$(through 11101 "http://list.sub.dotdash.internal/${token}")
 [ "$(head -n 1 <<<"${list}")" = "# dotdash relay list v1" ] || die "the relay's user got no list through the tunnel"
-[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "the list does not hold every device of vless_clients, and nothing else"
+[ "$(entries "${list}" | awk '{ print tolower($1) }' | sort)" = "${ids}" ] || die "the list does not hold every device's id at relays, and nothing else"
 ! entries "${list}" | awk 'NF > 2 { f = 1 } END { exit !f }' || die "a device in the list has a prefix with subscriptions off"
 nameless "${list}" || die "the list does not name alice-phone by its pseudonym alone"
-echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it, by pseudonym, not name, and no other relay"
+echo "${0##*/}: a relay's user fetches its list through the tunnel, every device in it by its id at relays and pseudonym, not its own id or name, and no other relay"
 
 # r2 via=r1: r1's list holds r2's id as relay-r2, and r2's still no relay's.
 sudo morzer config set relay_flags="r2 via=r1" >/dev/null || die "could not set relay_flags"
@@ -134,6 +140,20 @@ curl -fsS -o /dev/null --max-time 15 --retry 4 --retry-delay 2 --retry-all-error
 ! curl -fsS -o /dev/null --max-time 10 --socks5-hostname 127.0.0.1:11102 "http://${t:0:12}.sub.dotdash.internal/${t}" 2>/dev/null ||
   die "a device's user fetched a subscription by the internal name"
 echo "${0##*/}: a device's user, which gets through, is refused the internal names"
+
+# A device's id at relays, which a seized relay's list gives away, gets
+# nothing from the server.
+mkdir -p "${dir}/at"
+jq --arg id "$(head -n 1 <<<"${ids}")" '.inbounds[0].port = 11103 | .outbounds[0].settings.id = $id' \
+  "${dir}/device/client.json" >"${dir}/at/client.json"
+chmod -R a+rX "${dir}/at"
+sudo docker rm -f dotdash-rig-relay-lists-at >/dev/null 2>&1 || true
+sudo docker run -d --name dotdash-rig-relay-lists-at --network host -v "${dir}/at:/etc/xray:ro" "${xray}" >/dev/null
+for _ in $(seq 30); do (exec 3<>/dev/tcp/127.0.0.1/11103) 2>/dev/null && break; sleep 0.5; done
+(exec 3<>/dev/tcp/127.0.0.1/11103) 2>/dev/null || die "the client with an id at relays never listened"
+! curl -fsS -o /dev/null --max-time 10 --socks5-hostname 127.0.0.1:11103 http://11.99.0.10:8000/ 2>/dev/null ||
+  die "a device's id at relays got through the server"
+echo "${0##*/}: a device's id at relays gets nothing from the server"
 
 # The public site: its 404 for a list's path, as for any other.
 for p in "/${token}" "/.lists/${token}"; do

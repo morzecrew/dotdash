@@ -76,7 +76,7 @@ sudo EDITOR=nano morzer secret edit targets
 - **Another group's servers:** that group's `canary-config` lines. The
   canary needs a `vless_clients` line there.
 - **A relay:** its `relay-entry` line, once per group. Fill in `<group>` and
-  `<id>` from that group's `canary-config`.
+  `<id>`, the canary's id at relays, from that group's `canary-config`.
 - **With Hysteria2:** fill in `<password>`, the part before the `@` of
   `client-config --output -- --full --relay <relay> <canary>` on its server.
 
@@ -91,7 +91,7 @@ canary/1 <machine>@<group> <server> <address> <port> <public key> <short id> <en
 | `server` | the name REALITY presents: a server's domain, a relay's site |
 | `address` | a server's domain, a relay's entry host |
 | `port` | a server's `https_port`, 443 for a relay |
-| `public key`, `short id`, `encryption`, `id` | the link's `pbk`, `sid`, `encryption=`, and the canary's id |
+| `public key`, `short id`, `encryption`, `id` | the link's `pbk`, `sid`, `encryption=`, and the canary's id, at a relay its [id at relays](../guides/relay-groups.md#ids-at-relays) |
 | `xhttp=<path>` | XHTTP through the cover site or the relay's site |
 | `xr=<port>` | [XHTTP with REALITY](../guides/transports/xhttp-reality.md) on its own port |
 | `kcp=<port>,<header>,<open>,<seed>` | [mKCP](../guides/transports/mkcp.md) |

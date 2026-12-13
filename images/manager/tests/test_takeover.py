@@ -12,7 +12,7 @@ from dotdash_manager.app import apply, draft, views
 from dotdash_manager.app.aggregate import Aggregate, Kept, Reported, Settings
 from dotdash_manager.core import takeover
 from dotdash_manager.core.roster import COVER_APPS
-from dotdash_manager.core.keys import SHARED_KEYS, public_key
+from dotdash_manager.core.keys import SHARED_KEYS, at_relay, public_key
 from dotdash_manager.core.render import relay_id, relay_line, server_line
 from forze.base.exceptions import CoreException
 from test_managed import managed
@@ -64,8 +64,9 @@ def relay_read(f: dict, via: str | None = None, **params) -> dict:
 
 
 def canary_read() -> dict:
-    """c1 as it runs by hand, its targets line as r1's relay-entry printed it."""
-    line = f"# r1, by hand\ncanary/1 r1@g www.example.net 203.0.113.1 443 P S E {CANARY}\n"
+    """c1 as it runs by hand, its targets line as r1's relay-entry printed it,
+    with its id at g's relays."""
+    line = f"# r1, by hand\ncanary/1 r1@g www.example.net 203.0.113.1 443 P S E {at_relay(KEYS['relay_seed'], CANARY)}\n"
     return takeover.read(output("canary", {}, {"targets": line}), "canary")
 
 
@@ -282,6 +283,11 @@ def test_a_canary_whose_id_was_a_device_takes_its_line():
     assert said == ["watcher, a device of g, has c1's id: it goes, and the servers know the id as canary-c1 from "
                     "Publish on"]
     assert net.draft.roster.group[0].devices == ["phone"] and net.draft.ids["canary-c1@g"] == CANARY
+    # A line from before ids at relays carries the id itself.
+    raw = takeover.read(output("canary", {}, {"targets": f"canary/1 r1@g www.example.net 203.0.113.1 443 P S E {CANARY}\n"}),
+                        "canary")
+    taken(net, "c1", "canary", raw, watches="r1")
+    assert net.draft.ids["canary-c1@g"] == CANARY
     with pytest.raises(Refused, match="give the ticket what c2 watches"):
         taken(net, "c2", "canary", canary_read())
     with pytest.raises(Refused, match="c2 holds no targets line with an id"):

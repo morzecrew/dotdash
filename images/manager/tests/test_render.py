@@ -118,6 +118,13 @@ def test_the_relay_id_is_the_images(net):
         assert relay_id(v["seed"], v["name"], v["nonce"]) == v["id"], v
 
 
+def test_a_devices_id_at_relays_is_the_servers(net):
+    """The shared vectors, as the server's subscription.sh and client-config
+    derive it (tasks/relays.sh)."""
+    for v in json.loads(VECTORS.read_text())["device_ids"]:
+        assert state.at_relay(v["seed"], v["id"]) == v["at_relay"], v
+
+
 def test_each_client_is_mapped_from_its_groups_pseudonym_as_the_servers_derive_it(net, st):
     """The shared vectors, as the server's device-pseudonyms derives them; and
     each group's devices and canaries by what its relays count them as."""
@@ -327,14 +334,18 @@ def test_nothing_applied_yet(net, st):
 
 def test_a_canary_checks_a_relay_in_each_group_it_serves_and_a_server_in_its_own(st, facts):
     """Its targets secret: a canary/1 line per target, a relay as each group's
-    device, by the canary's id there, a server under its group's keys, each
-    value from the machine's facts as devices' links carry it."""
+    device, by the canary's id at that group's relays, which no server
+    admits, a server under its group's keys by its own id, each value from
+    the machine's facts as devices' links carry it."""
     net = loads(ROSTER.replace('name = "c1"\nwatches = "r1"', 'name = "c1"\nwatches = ["r1", "b1"]'))
     docs, waiting = render(net, st, facts)
-    a, b, kb = st["ids"]["canary-c1@a"], st["ids"]["canary-c1@b"], st["keys"]["b"]
+    b, kb = st["ids"]["canary-c1@b"], st["keys"]["b"]
+    ra = state.at_relay(st["keys"]["a"]["relay_seed"], st["ids"]["canary-c1@a"])
+    rb = state.at_relay(kb["relay_seed"], b)
+    assert len({ra, rb, b, st["ids"]["canary-c1@a"]}) == 4
     assert docs["c1"] == {"secrets": {"targets": "\n".join([
-        f"canary/1 r1@a r1.example.net 203.0.113.5 443 P S E {a} xhttp=x kcp=8447,dtls,quic,K hy2=443,{a},none",
-        f"canary/1 r1@b r1.example.net 203.0.113.5 443 P S E {b} xhttp=x kcp=8447,dtls,quic,K hy2=443,{b},none",
+        f"canary/1 r1@a r1.example.net 203.0.113.5 443 P S E {ra} xhttp=x kcp=8447,dtls,quic,K hy2=443,{ra},none",
+        f"canary/1 r1@b r1.example.net 203.0.113.5 443 P S E {rb} xhttp=x kcp=8447,dtls,quic,K hy2=443,{rb},none",
         f"canary/1 b1@b b1.example.net b1.example.net 443 {state.public_key(kb['reality_key'])} {kb['reality_short_id']} "
         f"enc-b {b} xhttp={kb['xhttp_path']}"])}}
     assert waiting == []
@@ -367,10 +378,11 @@ def test_a_canarys_relay_line_carries_its_hysteria2_password_and_its_cdns(net, s
     r1 = {**RELAY, "hysteria2": {"port": 443, "key": key, "pin": pin}, "cdn_path": "y",
           "origin_host": "o.example.org,alt.example.org/e/t/s/"}
     a, b = render(net, st, {**facts, "r1": r1})[0]["c1"]["secrets"]["targets"].splitlines()
-    i = st["ids"]["canary-c1@a"]
-    assert a.split()[11:] == [f"hy2=443,{state.hysteria2_auth(key, i)},{pin}", "cdn=c.example.net",
+    # Under the relay's key, from the canary's id at the group's relays.
+    at = lambda g: state.at_relay(st["keys"][g]["relay_seed"], st["ids"][f"canary-c1@{g}"])
+    assert a.split()[11:] == [f"hy2=443,{state.hysteria2_auth(key, at('a'))},{pin}", "cdn=c.example.net",
                               "door=o.example.org,alt.example.org/e/t/s", "cdnpath=y"]
-    assert key not in a and b.split()[1] == "r1@b" and state.hysteria2_auth(key, st["ids"]["canary-c1@b"]) in b
+    assert key not in a and b.split()[1] == "r1@b" and state.hysteria2_auth(key, at("b")) in b
     # Without a CDN path, no CDN: devices get none through it either.
     assert "cdn" not in render(net, st, facts)[0]["c1"]["secrets"]["targets"]
     # A CDN the roster gives a cdn_extra is left out, and said once.

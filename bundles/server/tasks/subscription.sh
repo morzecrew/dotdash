@@ -96,7 +96,8 @@ fi
 # Xray hands to Caddy's internal listener for relays' users alone
 # (xray.json.tmpl, caddy/Caddyfile). The list token is the first 32 hex
 # characters of sha256("<relay id>:list"), the id the image derives for the
-# relay from relay_seed (relay-id). A list holds every device, by its
+# relay from relay_seed (relay-id). A list holds every device, by its id at
+# relays (at_relay, relays.sh), which no server admits, never its own, and its
 # pseudonym (relays.sh), never its name, with the first 12 hex characters of
 # its subscription token while subscriptions are on, by which the relay routes
 # the device's subscription here, and the relays that go through this one,
@@ -105,7 +106,7 @@ fi
 # once its own line goes.
 #
 #   # dotdash relay list v1
-#   <id> [<pseudonym> [<first 12 hex of its subscription token>]]
+#   <id at relays> [<pseudonym> [<first 12 hex of its subscription token>]]
 #   <id> relay-<a relay that goes through this one>
 #
 # A device with no name is named by the first 8 hex of its id's sha256 where
@@ -125,9 +126,9 @@ key=
 devices=$(while read -r id name _ || [ -n "${id:-}" ]; do
   case $id in '' | '#'*) continue ;; esac
   [ -z "${name:-}" ] || name=$(pseudonym "$name")
-  if [ -z "$key" ]; then echo "$id${name:+ $name}"; continue; fi
+  if [ -z "$key" ]; then echo "$(at_relay "$id")${name:+ $name}"; continue; fi
   [ -n "${name:-}" ] || name=$(printf '%s' "$id" | sha256sum | cut -c1-8)
-  echo "$id $name $(printf '%s:%s' "$key" "$id" | sha256sum | cut -c1-12)"
+  echo "$(at_relay "$id") $name $(printf '%s:%s' "$key" "$id" | sha256sum | cut -c1-12)"
 done </run/secrets/vless_clients)
 # via=, as "<relay> <a relay that goes through it>" pairs: a malformed word,
 # which client-config's check names, and a relay naming itself, go.

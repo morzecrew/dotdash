@@ -2,11 +2,14 @@
 # Prints what a dotdash-canary machine needs to check this group's servers as
 # the client named in $1: the init command and its targets secret, a canary/1
 # line per server (the servers parameter, which carry the same secrets), each
-# on every transport the server runs. The output is that client's
-# credentials.
+# on every transport the server runs, and its id at this group's relays
+# (at_relay), for a relay's line from relay-entry. The output is that
+# client's credentials.
 set -eu
 # shellcheck source=common.sh
 . /task/common.sh
+# shellcheck source=relays.sh
+. /task/relays.sh
 want=${1:?name the client the canary uses, as in vless_clients: canary-config -- <name>}
 
 id=$(client_id "$want")
@@ -40,8 +43,10 @@ trusts the signing key the release ships, as for dotdash itself, and the
 recovery recipient can be dotdash's: with it, backups carry this machine's
 identity, which unattended updates need. The targets secret holds a line per
 server it checks: keep the ones it is to check, and add other groups' and
-relays' lines to check those too. A canary set up before targets takes the
-same secret, then sudo morzer update.
+relays' lines to check those too: a relay's line, from its relay-entry,
+takes ${group} for <group> and $(at_relay "$id") for <id>, the canary's id at
+this group's relays. A canary set up before targets takes the same secret,
+then sudo morzer update.
 
 sudo morzer init --release oci://ghcr.io/morzecrew/dotdash/canary:stable \\
   --recovery-recipient age1…
