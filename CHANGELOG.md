@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Devices reach relays by an id of their own there, which no server accepts**, so a seized relay's device list gets nobody onto a server. Every link through a relay changes once: devices pick the new ones up at their next subscription refresh, and links handed out by hand need printing again.
 
+- **Under `tun`, only Xray's own connections leave by the network interface**: they carry its mark, so a program that binds its sockets to the interface itself, as any can, no longer gets around dotdash, with Xray up or down. Such programs reach only the LAN, and NetworkManager may show limited connectivity.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added

@@ -33,6 +33,9 @@ The kill switch keeps routing rules, and an nftables table that sends DNS
 into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
 
 - Its rules stay when it stops, so a stopped client leaves only the LAN.
+- Only Xray's own connections carry the mark that lets them out by the
+  network interface. A program that binds its sockets to the interface
+  itself reaches only the LAN.
 - Leaving the profile takes them out. After a reboot they are back before
   the network comes up ([From boot](#from-boot)).
 - `doctor` checks they are in place.
@@ -100,8 +103,9 @@ Tailscale beside dotdash-client under `tun`, with the kill switch on:
   machine's DNS, its own mode without systemd-resolved, every name gets a
   real answer from it rather than one of dotdash's fake addresses.
 
-ZeroTier binds its sockets to the network interface itself, so its traffic
-already leaves around dotdash, kill switch or not.
+ZeroTier binds its sockets to the network interface itself, so with the kill
+switch on it reaches only peers on the LAN. Where it runs as a user of its
+own, `bypass` with `uid:<its id>` sends it around dotdash.
 
 ## Around dotdash
 
@@ -282,11 +286,23 @@ instead.
 
     ```sh
     for p in 98 99 9001 9002; do sudo ip rule del pref $p; sudo ip -6 rule del pref $p; done
+    while sudo ip rule del pref 9000; do :; done; while sudo ip -6 rule del pref 9000; do :; done
+    sudo ip route flush table 9007; sudo ip -6 route flush table 9007
     sudo nft delete table inet dotdash
     # and with inbound_ports set
     for p in 8994 8995; do sudo ip rule del pref $p; done
     sudo ip route flush table 9005
     sudo nft delete table ip dotdash_inbound
+    ```
+
+- **The desktop shows limited connectivity under `tun`:** NetworkManager's
+  connectivity check binds to the network interface, so the kill switch
+  keeps it to the LAN. Traffic through dotdash is unaffected. To turn the
+  check off:
+
+    ```sh
+    printf '[connectivity]\nenabled=false\n' | sudo tee /etc/NetworkManager/conf.d/90-dotdash.conf
+    sudo systemctl reload NetworkManager
     ```
 
 - **`doctor` fails on `rp_filter`:** a strict `rp_filter` on the interface

@@ -5,8 +5,10 @@
 # resolver lands in Xray's DNS, the machine's and a container's; with dotdash
 # gone, with no links, with Xray itself stopped or killed, and with the kill
 # switch stopped too, nothing gets out directly instead, DNS included, nor a
+# socket another process binds to the uplink, with Xray up or down, nor a
 # LAN device's with Xray gone, as a sink only that way reaches shows by what
-# it logs, not by a request failing; with inbound_ports, a service the
+# it logs, not by a request failing; the subscription's outbounds carry
+# Xray's mark, the one way out by the uplink; with inbound_ports, a service the
 # router forwards answers a peer off the machine's networks, Xray down too,
 # and nothing else gets out that way; bypass sends a socket mark, a user and
 # a network's port around dotdash, Xray down too, and nothing else;
@@ -33,6 +35,9 @@
 # it from 198.51.100.20, the stand-in's own address on lo, from an outbound
 # bound to eth0 as a real server's leaves by its own uplink; from anywhere
 # else, this machine, its containers or a LAN device, it went around dotdash.
+# The kill switch lets out by the uplink only a socket that carries Xray's own
+# mark, 11821, so the stand-in's sink outbound carries it too, as root with
+# NET_ADMIN, which setting a mark takes.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -51,7 +56,7 @@ jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" '.inbo
   | .dns = {hosts: {"tun-target.test": $target}}
   | .outbounds[0].streamSettings = {sockopt: {domainStrategy: "UseIPv4"}}
   | .outbounds += [{tag: "sink", protocol: "freedom", sendThrough: $server, settings: {finalRules: [{action: "allow"}]},
-      streamSettings: {sockopt: {interface: "eth0"}}}]
+      streamSettings: {sockopt: {interface: "eth0", mark: 11821}}}]
   | .routing = {rules: [{ip: [$sink], outboundTag: "sink"}]}' /rig/client/server/config.json \
   | sudo tee "${dir}/server/config.json" >/dev/null
 base64 -d </rig/client/www/sub | sed "s/@${host}:9443/@${eth0}:9444/" | base64 -w0 | sudo tee "${dir}/www/sub" >/dev/null
@@ -59,7 +64,7 @@ jq --arg eth0 "${eth0}" '.outbounds[0].settings.address = $eth0 | .outbounds[0].
   /rig/client/www/sub.json | sudo tee "${dir}/www/sub.json" >/dev/null
 sed 's/^:8080 {/:8089 {/' /rig/client/caddy/Caddyfile | sudo tee "${dir}/caddy/Caddyfile" >/dev/null
 sudo chmod -R a+rX "${dir}"
-sudo docker run -d --name client-rig-tun-server --network host -v "${dir}/server:/etc/xray:ro" \
+sudo docker run -d --name client-rig-tun-server --network host --user 0:0 --cap-add NET_ADMIN -v "${dir}/server:/etc/xray:ro" \
   -v /rig/client/secrets:/run/secrets:ro "${xray}" >/dev/null
 sudo docker run -d --name client-rig-tun-sub --network host -v "${dir}/caddy:/etc/caddy:ro" -v "${dir}/www:/www:ro" \
   "${caddy}" >/dev/null
@@ -108,6 +113,32 @@ probes() {
   sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/53"' - "${sink}" 2>/dev/null || true
   sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/443"' - "${sink}" 2>/dev/null || true
   sudo "${in[@]}" timeout 5 nslookup sink.test "${sink}" >/dev/null 2>&1 || true
+  sleep 1 # the sink's log written
+}
+# As user nobody, the probes from sockets bound to the uplink, by
+# SO_BINDTODEVICE, and naming it, by IP_UNICAST_IF: TCP to 80 and 443, a DNS
+# query to 53 and a datagram to 443. Neither takes a privilege, so any
+# process can, and only a mark tells Xray's apart.
+bound() {
+  sudo -u nobody python3 - "${sink}" <<'EOF' || true
+import socket, struct, sys
+query = struct.pack("!6H", 1, 0x100, 1, 0, 0, 0) + b"\4sink\4test\0" + struct.pack("!2H", 1, 1)
+for how in ("bind", "name"):
+    for kind, port in ((socket.SOCK_STREAM, 80), (socket.SOCK_STREAM, 443), (socket.SOCK_DGRAM, 53), (socket.SOCK_DGRAM, 443)):
+        s = socket.socket(socket.AF_INET, kind)
+        if how == "bind":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"eth0")
+        else:
+            s.setsockopt(socket.IPPROTO_IP, 50, struct.pack("!I", socket.if_nametoindex("eth0")))  # IP_UNICAST_IF
+        s.settimeout(3)
+        try:
+            if kind == socket.SOCK_STREAM:
+                s.connect((sys.argv[1], port))
+            else:
+                s.sendto(query if port == 53 else b"probe", (sys.argv[1], port))
+        except OSError:
+            pass
+EOF
   sleep 1 # the sink's log written
 }
 began() { began_at=$(wc -l <"${sinklog}"); } # a scenario begins: what the sink logs from here is its
@@ -196,9 +227,10 @@ grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" || die "under tun, the 
 
 # The oracle tells the two apart: through dotdash, the probes reach the sink
 # from the server's address, and nothing from this machine's own, its DNS
-# taken by Xray's.
+# taken by Xray's, nor from sockets bound to the uplink.
 began
 probes
+bound
 for _ in $(seq 10); do logged | grep -q "^${server} tcp 80$" && break; sleep 1; done
 logged | grep -q "^${server} tcp 80$" \
   || { routes; die "through dotdash, the probes did not reach the sink from the server's address ${server}: $(logged | tr '\n' ';')"; }
@@ -350,6 +382,7 @@ done
 got=$(leak nobody)
 [ -z "${got}" ] || { routes; die "with Xray gone, DNS to a resolver on the LAN got an answer: ${got}"; }
 probes
+bound
 sealed "with Xray stopped"
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with Xray back, a plain request did not go through TUN and dotdash again ($(plain http://tun-target.test:8080/sub))"; }
@@ -389,6 +422,7 @@ sudo ip rule add pref 5210 fwmark 0x80000/0xff0000 lookup main
 sudo docker start "${ks}" "${client}" >/dev/null
 sleep 2
 [ "$(ip rule show pref 9001 | grep -c .)" = 1 ] || { routes; die "the kill switch's start added its rules twice"; }
+[ "$(ip rule show pref 9000 | grep -c ' oif eth0 ')" = 3 ] || { routes; die "after the kill switch's start, rule 9000 does not hold the uplink's three"; }
 through 15 || { routes; die "with the kill switch and Xray back, a plain request did not go through TUN and dotdash"; }
 marked tun-target.test 8080 || { routes; die "with Xray back, a mesh VPN's marked connection did not go through TUN"; }
 sudo ip rule del pref 5210
@@ -563,6 +597,14 @@ ip rule | grep -qE '^900[12]:' && { routes; die "with killswitch=off, the kill s
 through 15 || { routes; die "with killswitch=off, a plain request did not go through TUN and dotdash"; }
 sudo morzer config unset killswitch >/dev/null
 ip rule | grep -qE '^9002:' || { routes; die "with killswitch back on, its rules are not back"; }
+
+# The subscription's outbounds, as Xray runs them, carry its mark (the image's
+# XRAY_SUBSCRIPTION_MARK): without it, its links' connections to a real
+# server, which leave by the uplink as this local stand-in's don't, would
+# find no way out.
+running=/proc/$(sudo docker inspect -f '{{.State.Pid}}' "$(service_container xray)")/root/run/xray/20-subscription.json
+got=$(sudo jq -c '[.outbounds[] | .streamSettings.sockopt.mark] | unique' "${running}" 2>&1) || true
+[ "${got}" = '[11821]' ] || die "under tun, the subscription's outbounds do not all carry Xray's mark, 11821: ${got}"
 
 sudo morzer config unset installation.profile >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "back on the base files, the TUN interface is still there"
