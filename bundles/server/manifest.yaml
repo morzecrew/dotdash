@@ -304,7 +304,7 @@ parameters:
   subscription_issued:
     type: int
     default: 0
-    description: "With subscription_signing_key, the time (Unix seconds) each signed config says it was issued, the same on every server of a group so a client moving between them takes each one's; a client takes no config issued before the one it runs. 0 signs with the time the subscription service started. The manager sets it"
+    description: "With subscription_signing_key, the time (Unix seconds) each signed config says it was issued, the same on every server of a group so a client moving between them takes each one's; a client takes no config issued before the one it runs. 0 signs with the time the subscription service started. Never a time in the future, which holds off every later config"
     services: [subscription]
   openflux_channels:
     type: text
@@ -433,8 +433,8 @@ operations:
 # else this machine alone knows. None of these reaches a command line or a
 # hook.
 managed:
-  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split]
-  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed, acme_dns]
+  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split, subscription_issued]
+  secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed, acme_dns, subscription_signing_key]
 
 # What this machine tells the authority it follows, after every change, when
 # sync.recipient is set: the facts task's JSON.

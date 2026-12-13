@@ -31,12 +31,13 @@ printf ', "public_key": %s' "$(str "$(/opt/xray/xray-entrypoint reality-password
 printf ', "encryption": %s' "$(str "$(/opt/xray/xray-entrypoint vless-encryption /run/secrets/vless_seed)")"
 printf ', "subscription": %s' "$([ "${SUBSCRIPTION:-false}" = true ] && echo true || echo false)"
 # The pin of subscription_signing_key, which a client takes only configs
-# signed under (subscription_pin), or empty with no key: the authority pins
-# its client machines once every server of their group reports the same one.
-# A key that gives no pin fails this task, as it stops the subscription
-# service: never an empty pin for a key that is set.
+# signed under (subscription_pin), or empty while nothing is signed (no key,
+# or subscriptions off), as client-config prints none then: the authority
+# pins its client machines once every server of their group reports the same
+# one. A key that gives no pin fails this task, as it stops the subscription
+# service: never an empty pin for configs that are signed.
 pin=
-if [ -s /run/secrets/subscription_signing_key ]; then
+if [ "${SUBSCRIPTION:-false}" = true ] && [ -s /run/secrets/subscription_signing_key ]; then
   pin=$(/opt/xray/xray-entrypoint subscription-pin /run/secrets/subscription_signing_key)
 fi
 printf ', "subscription_pin": %s' "$(str "$pin")"
