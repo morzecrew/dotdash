@@ -3,11 +3,14 @@
 # goes through dotdash, and so does a LAN device's with this machine as its
 # gateway; a start with no links gets its subscription; DNS to a LAN
 # resolver lands in Xray's DNS, the machine's and a container's; with dotdash
-# gone, with Xray itself gone, and with the kill switch stopped too, nothing
-# gets out directly instead, DNS included; with inbound_ports, a service the
+# gone, with no links, with Xray itself stopped or killed, and with the kill
+# switch stopped too, nothing gets out directly instead, DNS included, nor a
+# LAN device's with Xray gone, as a sink only that way reaches shows by what
+# it logs, not by a request failing; with inbound_ports, a service the
 # router forwards answers a peer off the machine's networks, Xray down too,
-# and nothing else gets out that way; bypass sends a socket mark and a user
-# around dotdash, Xray down too, and nothing else; killswitch=off takes its rules out and
+# and nothing else gets out that way; bypass sends a socket mark, a user and
+# a network's port around dotdash, Xray down too, and nothing else;
+# killswitch=off takes its rules out and
 # killswitch back on puts them back; and back on the base files, the
 # machine's own routes and DNS are as before, and nothing of inbound_ports is
 # left.
@@ -21,6 +24,15 @@
 # that reaches it went through TUN and dotdash. A REALITY server dials its
 # target (www.gstatic.com) on every handshake, a dial TUN would take back to
 # the stand-in itself, so a direct rule sends that one around dotdash.
+#
+# The leak oracle's sink is a network namespace behind a veth that gets a copy
+# of every packet for 198.51.100.10 leaving by any interface but TUN: that
+# address has no route but the default, and the rig's uplink leads to the
+# runner, where no sink can sit. It logs each packet's source, protocol and
+# port, a SYN that never gets an answer too. Through dotdash, a packet reaches
+# it from 198.51.100.20, the stand-in's own address on lo, from an outbound
+# bound to eth0 as a real server's leaves by its own uplink; from anywhere
+# else, this machine, its containers or a LAN device, it went around dotdash.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -30,10 +42,17 @@ caddy=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' gh
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
 eth0=$(ip -4 -o addr show eth0 | awk '{ sub("/.*", "", $4); print $4 }')
 target=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' client-rig-sub)
+sink=198.51.100.10
+server=198.51.100.20
 dir=/rig/client/tun
 sudo mkdir -p "${dir}/server" "${dir}/www" "${dir}/caddy"
-jq --arg target "${target}" '.inbounds[0].port = 9444 | .dns = {hosts: {"tun-target.test": $target}}
-  | .outbounds[0].streamSettings = {sockopt: {domainStrategy: "UseIPv4"}}' /rig/client/server/config.json \
+sudo ip addr add "${server}/32" dev lo
+jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" '.inbounds[0].port = 9444
+  | .dns = {hosts: {"tun-target.test": $target}}
+  | .outbounds[0].streamSettings = {sockopt: {domainStrategy: "UseIPv4"}}
+  | .outbounds += [{tag: "sink", protocol: "freedom", sendThrough: $server, settings: {finalRules: [{action: "allow"}]},
+      streamSettings: {sockopt: {interface: "eth0"}}}]
+  | .routing = {rules: [{ip: [$sink], outboundTag: "sink"}]}' /rig/client/server/config.json \
   | sudo tee "${dir}/server/config.json" >/dev/null
 base64 -d </rig/client/www/sub | sed "s/@${host}:9443/@${eth0}:9444/" | base64 -w0 | sudo tee "${dir}/www/sub" >/dev/null
 jq --arg eth0 "${eth0}" '.outbounds[0].settings.address = $eth0 | .outbounds[0].settings.port = 9444' \
@@ -77,6 +96,27 @@ direct() { # poll, 1 s apart, for root's DNS reaching the resolver as it is
   for _ in $(seq 10); do [ "$(leak)" = 10.10.10.10 ] && return 0; sleep 1; done
   return 1
 }
+sinklog=${dir}/sink.log
+# [netns]: by address, a TCP connection to the sink's 80 and 443, a UDP
+# datagram to its 53 and 443, and a DNS query to its 53. Port 53 meets the
+# kill switch's DNS table before any route; 443 tests UDP's way out.
+probes() {
+  local in=()
+  [ -z "${1:-}" ] || in=(ip netns exec "$1")
+  sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 "http://${sink}/" || true
+  sudo "${in[@]}" curl -s -o /dev/null --noproxy '*' --max-time 3 -k "https://${sink}/" || true
+  sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/53"' - "${sink}" 2>/dev/null || true
+  sudo "${in[@]}" bash -c 'printf probe >"/dev/udp/$1/443"' - "${sink}" 2>/dev/null || true
+  sudo "${in[@]}" timeout 5 nslookup sink.test "${sink}" >/dev/null 2>&1 || true
+  sleep 1 # the sink's log written
+}
+began() { began_at=$(wc -l <"${sinklog}"); } # a scenario begins: what the sink logs from here is its
+logged() { tail -n "+$((began_at + 1))" "${sinklog}"; }
+sealed() { # <scenario>: fail unless the sink got nothing since it began but from the server
+  local got
+  got=$(logged | grep -v "^${server} " || true)
+  [ -z "${got}" ] || { routes; die "$1: the sink got packets from this machine's side: $(tr '\n' ';' <<<"${got}")"; }
+}
 home=$(sudo docker volume inspect -f '{{.Mountpoint}}' dotdash-client_home)
 
 # ip netns, for the gateway's LAN device below, and python3, for a socket
@@ -108,6 +148,33 @@ while True:
 ' "${resolver}" >/dev/null 2>&1 &
 direct || die "the rig's LAN resolver does not answer leak.test: $(leak)"
 
+# The sink (above): its log opened once its socket is bound. It answers
+# nothing, ARP included: a namespace takes the runner's rp_filter, under
+# which it would refuse to answer for a source it has no way back to, such
+# as the server's, so its neighbour entry is fixed instead.
+sudo ip netns add sink
+sudo ip link add sinkbr type veth peer name sinkif
+sudo ip link set sinkif netns sink
+sudo ip addr add 10.96.0.1/24 dev sinkbr && sudo ip link set sinkbr up
+sudo ip netns exec sink sh -c 'ip addr add 10.96.0.2/24 dev sinkif && ip link set sinkif up'
+sudo ip neigh replace 10.96.0.2 lladdr "$(sudo ip netns exec sink cat /sys/class/net/sinkif/address)" dev sinkbr nud permanent
+sudo ip netns exec sink python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800))
+s.bind(("sinkif", 0))
+sink = socket.inet_aton(sys.argv[1])
+with open(sys.argv[2], "a", buffering=1) as log:
+    while True:
+        p = s.recv(65535)
+        if p[16:20] == sink:
+            h = (p[0] & 15) * 4
+            proto = {6: "tcp", 17: "udp"}.get(p[9], str(p[9]))
+            log.write("%s %s %d\n" % (socket.inet_ntoa(p[12:16]), proto, int.from_bytes(p[h + 2:h + 4], "big")))
+' "${sink}" "${sinklog}" >/dev/null 2>&1 &
+for _ in $(seq 10); do [ -e "${sinklog}" ] && break; sleep 1; done
+[ -e "${sinklog}" ] || die "the sink did not start"
+sudo iptables -t mangle -A POSTROUTING -d "${sink}" ! -o Meta -j TEE --gateway 10.96.0.2
+
 # Its subscription, the direct rule, no cached links, and a probe the stand-in
 # answers. The cache goes before the probe moves: morzer (0.16) health-checks
 # that change, and the cached links are the old stand-in's, which resolves no
@@ -127,6 +194,16 @@ for _ in $(seq 40); do
 done
 grep -Eq '^dotdash-1-reality +up +[0-9]+ ms' <<<"${out}" || die "under tun, the links task does not show dotdash-1-reality up: ${out}"
 
+# The oracle tells the two apart: through dotdash, the probes reach the sink
+# from the server's address, and nothing from this machine's own, its DNS
+# taken by Xray's.
+began
+probes
+for _ in $(seq 10); do logged | grep -q "^${server} tcp 80$" && break; sleep 1; done
+logged | grep -q "^${server} tcp 80$" \
+  || { routes; die "through dotdash, the probes did not reach the sink from the server's address ${server}: $(logged | tr '\n' ';')"; }
+sealed "with Xray up"
+
 # A fresh install, or a cache whose server is gone: no cached links, and a
 # subscription that fails at start (404 here), so Xray starts with none. Its
 # refresh goes through the sub port, directly from Xray's socket outside TUN
@@ -145,6 +222,10 @@ grep -q 'no outbounds yet' <(sudo docker logs --since "${since}" "${client}" 2>&
 sleep 3 # Xray's inbounds up
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -x "socks5h://127.0.0.1:7892" "http://${eth0}:8089/sub" || true)
 [ "${code}" != 200 ] || die "with no links, a process on the machine got out directly through the sub port"
+# Nor by address: TUN takes the probes to Xray, whose fallback is block.
+began
+probes
+sealed "with no links"
 since=$(date +%s)
 sudo mv "${dir}/www/sub.json.off" "${dir}/www/sub.json"
 through 30 || { routes; die "with no links under tun, the subscription never came back"; }
@@ -220,6 +301,19 @@ lan_gets "with the rules back, the LAN device did not get through TUN and dotdas
 sudo morzer config set dns_listen=10.99.0.1:53 >/dev/null
 echo 'nameserver 10.99.0.1' | sudo tee /etc/netns/lan/resolv.conf >/dev/null
 lan_gets "resolving with dns_listen on the gateway, the LAN device did not get through"
+# With Xray gone, the LAN device's probes by address get nowhere either.
+# FORWARD accepts meanwhile, so the kill switch alone stands between the
+# device and the uplink.
+sudo iptables -P FORWARD ACCEPT
+client=$(service_container xray)
+began
+sudo docker stop "${client}" >/dev/null
+ip -o link show Meta >/dev/null 2>&1 && die "as a gateway with Xray stopped, its TUN interface is still there"
+probes lan
+sealed "as a gateway with Xray stopped, the LAN device's probes"
+sudo docker start "${client}" >/dev/null
+sudo iptables -P FORWARD DROP
+lan_gets "as a gateway with Xray back, the LAN device did not get through TUN and dotdash"
 sudo morzer config unset dns_listen >/dev/null
 sudo morzer config unset gateway >/dev/null
 sudo iptables -D DOCKER-USER -o Meta -j ACCEPT
@@ -245,6 +339,7 @@ through 15 || { routes; die "with dotdash back, a plain request did not go throu
 # kill switch's rules leave nothing but Xray's own connections reachable.
 out=$(sudo morzer doctor 2>&1) || die "doctor fails under tun with the kill switch on: ${out}"
 client=$(service_container xray)
+began
 sudo docker stop "${client}" >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "with Xray stopped, its TUN interface is still there"
 for _ in 1 2 3; do
@@ -254,12 +349,28 @@ for _ in 1 2 3; do
 done
 got=$(leak nobody)
 [ -z "${got}" ] || { routes; die "with Xray gone, DNS to a resolver on the LAN got an answer: ${got}"; }
+probes
+sealed "with Xray stopped"
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with Xray back, a plain request did not go through TUN and dotdash again ($(plain http://tun-target.test:8080/sub))"; }
+
+# Killed rather than stopped, as a crash is: Xray takes nothing down itself,
+# and nothing gets out either. A kill is a stop to Docker, which restarts
+# nothing.
+client=$(service_container xray)
+began
+sudo docker kill --signal KILL "${client}" >/dev/null
+for _ in $(seq 10); do ip -o link show Meta >/dev/null 2>&1 || break; sleep 1; done
+ip -o link show Meta >/dev/null 2>&1 && die "with Xray killed, its TUN interface is still there"
+probes
+sealed "with Xray killed"
+sudo docker start "${client}" >/dev/null
+through 15 || { routes; die "with Xray started after a kill, a plain request did not go through TUN and dotdash"; }
 
 # An update or a restart stops the kill switch too: its rules stay, so with
 # Xray gone as well nothing gets out, and its next start adds none twice.
 ks=$(service_container killswitch)
+began
 sudo docker stop "${ks}" "${client}" >/dev/null
 for pref in 9001 9002; do
   ip rule show pref "${pref}" | grep -q . || { routes; die "with the kill switch stopped, its rule ${pref} went"; }
@@ -268,6 +379,8 @@ code=$(plain https://example.com/)
 [ "${code}" != 200 ] || { routes; die "with the kill switch and Xray stopped, a plain request got out directly"; }
 got=$(leak)
 [ -z "${got}" ] || { routes; die "with the kill switch and Xray stopped, DNS to a resolver on the LAN got an answer: ${got}"; }
+probes
+sealed "with the kill switch and Xray stopped"
 # A mesh VPN's own traffic, marked 0x80000, which Tailscale's rule 5210 sends
 # to main before the kill switch's rules: with Xray gone, it doesn't get out
 # either (rules 98 and 99), and with Xray back it goes through TUN.
@@ -280,10 +393,10 @@ through 15 || { routes; die "with the kill switch and Xray back, a plain request
 marked tun-target.test 8080 || { routes; die "with Xray back, a mesh VPN's marked connection did not go through TUN"; }
 sudo ip rule del pref 5210
 
-# bypass: a socket marked 0x4000 and user nobody's processes go around
-# dotdash, out of the machine's own network, with Xray down too, while root's
-# other traffic stays inside; their DNS still lands in Xray's. A wrong entry,
-# uid 0, is refused.
+# bypass: a socket marked 0x4000, user nobody's processes and the sink's port
+# 443 go around dotdash, out of the machine's own network, with Xray down too,
+# while root's other traffic stays inside, to the sink's other ports too; their
+# DNS still lands in Xray's. A wrong entry, uid 0, is refused.
 # The check's start_period ends the wait on it after a minute.
 rc=0
 printf 'uid:0\n' | sudo timeout 300 morzer config set --set-file bypass=- >/dev/null 2>&1 || rc=$?
@@ -294,17 +407,24 @@ printf 'uid:0\n' | sudo timeout 300 morzer config set --set-file bypass=- >/dev/
 up=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
 svm=$(cat "/proc/sys/net/ipv4/conf/${up}/src_valid_mark")
 sudo sysctl -qw "net.ipv4.conf.${up}.src_valid_mark=1"
-printf 'mark:0x4000/0xff00\nuid:65534\n' | sudo morzer config set --set-file bypass=- >/dev/null || die "bypass was refused"
+printf 'mark:0x4000/0xff00\nuid:65534\nnet:%s/32 port 443\n' "${sink}" | sudo morzer config set --set-file bypass=- >/dev/null \
+  || die "bypass was refused"
 out=$(sudo morzer doctor 2>&1) || die "doctor fails with bypass: ${out}"
 got=$(leak nobody)
 [[ "${got}" == 198.1[89].* ]] || { routes; die "with bypass, user nobody's DNS went around Xray's: ${got:-no answer}"; }
 client=$(service_container xray)
+began
 sudo docker stop "${client}" >/dev/null
 marked 1.1.1.1 443 0x4000 || { routes; die "with bypass and Xray stopped, a socket marked 0x4000 did not get out around dotdash"; }
 code=$(sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 https://1.1.1.1/ || true)
 [ "${code}" != 000 ] || { routes; die "with bypass and Xray stopped, user nobody did not get out around dotdash"; }
 [ "$(plain https://1.1.1.1/)" = 000 ] || { routes; die "with bypass and Xray stopped, root's plain request got out directly"; }
 ! marked 1.1.1.1 443 || { routes; die "with bypass and Xray stopped, a mesh VPN's marked connection got out directly"; }
+probes
+logged | grep -q "^${eth0} tcp 443$" \
+  || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, the probe to that port did not reach the sink: $(logged | tr '\n' ';')"; }
+got=$(logged | grep -v "^${eth0} [a-z]* 443$" || true)
+[ -z "${got}" ] || { routes; die "with bypass net:${sink}/32 port 443 and Xray stopped, more reached the sink: $(tr '\n' ';' <<<"${got}")"; }
 sudo docker start "${client}" >/dev/null
 through 15 || { routes; die "with bypass and Xray back, a plain request did not go through TUN and dotdash"; }
 sudo morzer config unset bypass >/dev/null || die "unsetting bypass failed"
@@ -461,5 +581,10 @@ sudo docker rm -f client-rig-tun-server client-rig-tun-sub >/dev/null
 sudo ip netns pids dnslan | xargs -r sudo kill
 sudo ip netns del dnslan
 sudo ip link del dnsbr 2>/dev/null || true
+sudo iptables -t mangle -D POSTROUTING -d "${sink}" ! -o Meta -j TEE --gateway 10.96.0.2
+sudo ip netns pids sink | xargs -r sudo kill
+sudo ip netns del sink
+sudo ip link del sinkbr 2>/dev/null || true
+sudo ip addr del "${server}/32" dev lo
 [ "$(plain https://www.gstatic.com/generate_204)" = 204 ] || die "back on the base files, the rig's own requests don't get out"
-echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, with Xray down too; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"
+echo "40-tun.sh: under tun, plain requests, the machine's and a LAN's, go through dotdash and never around it, with Xray down too, as the sink shows; a forwarded service answers off-link peers with inbound_ports; back to the base files cleanly"
