@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The client's `links` task** prints each link's state and last probe's time, fastest first: `sudo morzer task run links --output`.
 
-- **Signed subscriptions**: with `subscription_signing_key` on every server of a group (`openssl rand -hex 32`), each device's Xray config is signed with Ed25519 and ML-DSA-65 together. A client with `subscription_pin` set, from `client-config`, takes only a config signed for it and no older one. Unset, nothing changes.
+- **Signed subscriptions**: with `subscription_signing_key` on every server of a group, each device's Xray config is signed with Ed25519 and ML-DSA-65, that earlier clients can't read, so update clients first. A client with `subscription_pin` set takes only a config signed for it and no older. Unset, nothing changes.
 
 ### Security
 

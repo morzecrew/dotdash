@@ -181,3 +181,122 @@ entries:
   - |-
     the raw envelope as the cache: needs the URL's token to verify again, and several URLs may differ
   lean: issued inside the cache file
+- n: 13
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    Row 3 mounts the signing key into the subscription service only, but client-config must read it too to print the pin, since the pin derives from the key; compose already mounts subscription_key into client-config for the same reason, which section 3's prose also says is the subscription service's alone.
+  evidence: bundles/server/secrets.schema.yaml:138-150
+  action: departed
+  options:
+  - |-
+    a pin file the subscription service writes to a volume client-config reads: no key in client-config, one more shared file
+  - |-
+    the operator runs subscription-pin by hand: no key in client-config, one more step
+  lean: |-
+    mount the key into client-config, read-only, as subscription_key already is
+- n: 14
+  decision: 6
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    Row 6 unwraps any envelope unchecked when no pin is set, but an envelope whose dotdash_subscription is not 1 is refused even without a pin, since this image cannot know where such a version keeps the body.
+  evidence: |-
+    `go -C ../platform-images/images/xray/entrypoint test -count=1 -run TestSignedSubscriptions .` ok
+  action: departed
+  options:
+  - |-
+    unwrap by guessing the version-1 layout: a later format could be misread as a config
+  lean: refuse an unknown version, pin or not
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    The spec never says how the client learns its token for row 5: the build takes the subscription URL's last path segment, without .json, which must be 32 lowercase hex, so a URL of any other shape never verifies under a pin.
+  evidence: |-
+    `go -C ../platform-images/images/xray/entrypoint test -count=1 -run TestSignedSubscriptions .` ok
+  action: decided
+  proposal: |-
+    ASSUMED: A pinned client verifies a signed config for the token that is its subscription URL's last path segment, without .json, 32 lowercase hex; a URL of another shape never verifies.
+  options:
+  - "a token parameter beside the pin: one more setting to get wrong"
+  lean: "the URL's last path segment"
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    Each server signs with its own subscription service's start time as issued, so the servers of a group differ, and a pinned client failing over from one server's URL to another's refuses the other's bodies as older until that server signs later than the floor; its traffic keeps running on the links it has.
+  evidence: bundles/server/tasks/subscription.sh:40-50
+  action: decided
+  proposal: |-
+    ASSUMED: issued is the signing server's subscription service start time, in seconds; a client failing over to another server of its group takes that server's configs only once it signs later than the newest it took.
+  options:
+  - |-
+    the client takes an older body identical to the one it runs, silently: a platform-images change, and failover with a changed body still waits
+  - |-
+    a group-wide issued the manager stamps: one clock for the group, in the manager phase
+  lean: "as built now; a group-wide issued from the manager in its phase"
+- n: 17
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    The spec says nothing of a malformed pin: an XRAY_SUBSCRIPTION_PIN that is set but holds no valid pin stops the client at start, Xray not running even on its cache, rather than running unchecked.
+  evidence: |-
+    `go -C ../platform-images/images/xray/entrypoint test -count=1 -run TestSubscriptionSignRefusals .` ok
+  action: decided
+  proposal: |-
+    ASSUMED: A subscription_pin that is set but holds no pin of 44 base64 characters stops the client at start with XRAY_SUBSCRIPTION_PIN: pin N is not one subscription-pin prints, 44 base64 characters; it never runs unchecked.
+  options:
+  - |-
+    ignore a malformed pin and run unchecked: a typo turns the check off silently
+  lean: stop at start
+- n: 18
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T00:16:48Z"
+  attempt: 1
+  claim: |-
+    The spec says nothing of a signing key that cannot sign: subscription.sh exits, the subscription service never becomes healthy so the apply fails and rolls back, and until then the files written before, unsigned if the key is new, stay served; morzer's secret schema has no format check to refuse such a key at set time.
+  evidence: bundles/server/tasks/subscription.sh:55-65
+  action: decided
+  proposal: |-
+    ASSUMED: A subscription_signing_key that can't sign stops the subscription service, so the apply that set it fails; files written before stay served until a key that signs is set.
+  options:
+  - |-
+    delete the served files when signing fails: unpinned clients then get no answer instead of the old config
+  lean: stop the service and fail the apply
+- n: 19
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T00:16:49Z"
+  attempt: 1
+  claim: |-
+    The spec assumes every client reads an envelope: a client on an earlier release refuses every signed config as having no outbounds and takes no update, and a pinned client rolled back can't read its signed cache; the build keeps the client's rollback_safe true and tells operators to update clients before servers sign.
+  evidence: pages/docs/guides/devices.md
+  action: decided
+  proposal: |-
+    ASSUMED: Servers sign only once every client of the group runs a release that reads signed configs; the client's rollback_safe stays true, since rolling a client back breaks it only while its servers sign.
+  options:
+  - "rollback_safe false on the client: every rollback refused, signed or not"
+  lean: |-
+    rollback_safe stays true, and the docs and changelog say to update clients first
+- n: 20
+  at: "2026-12-13T00:17:03Z"
+  review: |-
+    20 findings: 3 fixed (server smoke verifies the served Ed25519 signature for its token; docs on the unsigned cache under a pin and on other apps getting unsigned links), 8 logged (p2#13-p2#19, update-clients-first also in docs and changelog), 9 already logged (p2#2-p2#9, p2#12)

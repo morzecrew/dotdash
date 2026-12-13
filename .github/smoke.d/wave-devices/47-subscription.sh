@@ -161,6 +161,19 @@ jq -e '.dotdash_subscription == 1 and (.issued | type) == "number" and (.sig | l
   die "the signed <url>.json does not hold the Xray config client-config prints"
 [ "$(jq -r .key <<<"${envelope}" | base64 -d | openssl dgst -sha256 -binary | base64 -w0)" = "${pin}" ] ||
   die "the pin client-config prints is not that of the key <url>.json carries"
+# The Ed25519 half, checked by openssl over the body as served and this URL's
+# token, so a body changed after signing, or signed for another token, fails
+# here. This openssl has no ML-DSA; the image's own tests check that half.
+body=${envelope#*\"body\": }
+body=${body%, \"key\": \"*}
+work=$(mktemp -d)
+jq -r .key <<<"${envelope}" | base64 -d >"${work}/key"
+jq -r .sig <<<"${envelope}" | base64 -d | head -c 64 >"${work}/sig"
+{ printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; head -c 32 "${work}/key"; } >"${work}/pub.der"
+printf 'dotdash-subscription-v1\n%s\n%s\n%s' "${url##*/}" "$(jq -r .issued <<<"${envelope}")" "${body}" >"${work}/signed"
+openssl pkeyutl -verify -pubin -keyform DER -inkey "${work}/pub.der" -rawin -in "${work}/signed" -sigfile "${work}/sig" >/dev/null 2>&1 ||
+  die "<url>.json's Ed25519 signature does not verify for its token"
+rm -r "${work}"
 sudo morzer secret remove subscription_signing_key >/dev/null || die "could not remove subscription_signing_key"
 for _ in $(seq 30); do [ "$(fetch "${url}.json")" = "${config}" ] && break; sleep 2; done
 [ "$(fetch "${url}.json")" = "${config}" ] || die "with subscription_signing_key removed, <url>.json is not the bare config again"
