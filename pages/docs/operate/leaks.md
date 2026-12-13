@@ -62,6 +62,12 @@ Chrome on Android takes no extensions, so use Firefox there. GeoSpoof's
 [Google Play app](https://play.google.com/store/apps/details?id=com.bugsmirror.android.gpsspoofer)
 is a different thing that fakes the GPS for every app.
 
+To check the result, open dotdash-utils'
+[privacy-check](https://morzecrew.github.io/dotdash-utils/latest/utils/privacy-check/)
+in that browser: a page on a machine of your own that shows the exit's
+address per family and its estimated timezone beside the browser's own, and
+keeps nothing.
+
 ## Troubleshooting
 
 - **An IP checker shows IPv6 that `exit-check` calls unavailable.** It is
