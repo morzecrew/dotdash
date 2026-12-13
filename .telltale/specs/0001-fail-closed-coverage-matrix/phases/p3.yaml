@@ -126,3 +126,240 @@ entries:
   at: "2026-12-13T20:15:16Z"
   note: |-
     The boot check sends the bound probes too. In the rig the network is up when the step runs, so sync adds 9000's rules and table 9007 and the step holds a bound socket, as on a host whose initrd brings the network up first; on a host whose step runs before the network, row 24's window stands, and the guide's table says so under it.
+- n: 10
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:17:30Z"
+  attempt: 1
+  claim: |-
+    The guide's way out when Xray can't start, morzer stop then morzer task run killswitch-off, cannot run on the morzer the client pins (0.25.0): task run is refused while the product is stopped, and stopped, the running kill switch no longer puts its rules back.
+  evidence: "../morzer@8160c555:internal/cli/stop.go:17-23"
+  action: decided
+  proposal: |-
+    ASSUMED: The tun guide, the killswitch-off task's description and the client reference give a way out that runs while stopped: after sudo morzer stop, the release's own killswitch/killswitch.sh off as root (or the guide's by-hand commands), until morzer allows that task while stopped.
+  options:
+  - |-
+    ask morzer to allow a task marked safe while stopped: a morzer change, out of this repository
+  - "leave the guide as it is: the documented way out fails with a refusal"
+  lean: |-
+    fix the guide and the task's description outside this phase; not P3's files
+- n: 11
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:31Z"
+  attempt: 1
+  claim: |-
+    Every new assertion failed once against a broken client on throwaway PRs closed unmerged. #635 (table 9002's route removed, rule 9000 by interface alone, the template's ipv6=block rule removed) failed the IPv6 sources in each Xray-up and Xray-down scenario, the gateway's forwarded IPv6, ipv6=block up and stopped, and the boot step's rules and sink. #636 failed the calibration's IPv6 half (deaf sink) and the rules after boot.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234556072/logs | grep -c "BREAK-RUN DIE: .*2001:db8\|after the boot step\|at boot, before Xray"` 16; `gh pr view 635 --json state -q .state` CLOSED; `gh pr view 636 --json state -q .state` CLOSED
+  action: decided
+- n: 12
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T21:18:31Z"
+  attempt: 1
+  claim: |-
+    The IPv6, ipv6=block, gateway IPv6 and boot scenarios pass or fail on the sources the sink logged since each began, never on a request's result: with the kill switch broken they failed on 2001:db8:1::2 and 2001:db8:99::2 at the sink, and on this PR's run they passed.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234556072/logs | grep "with ipv6=block and Xray stopped: the sink got packets from"` BREAK-RUN DIE: with ipv6=block and Xray stopped: the sink got packets from this machine's side: 172.17.0.2 tcp 80;... 2001:db8:1::2 tcp 80;2001:db8:1::2 tcp 443; ... — and `gh api repos/morzecrew/dotdash/actions/jobs/151234819238/logs | grep "40-tun.sh:"` 40-tun.sh: under tun, plain requests, ... IPv6 too, with Xray down and from boot too, as the sink shows
+  action: decided
+- n: 13
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:31Z"
+  attempt: 1
+  claim: |-
+    Each scenario's probes go by address over both families: TCP to the sink's 80 and 443, UDP to 53 and 443 and a DNS query to 53, to 198.51.100.10 and 2001:db8:100::10, and the same from sockets bound to the uplink.
+  evidence: ".github/client-smoke.d/40-tun.sh:115-160"
+  action: decided
+- n: 14
+  decision: 16
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:31Z"
+  attempt: 1
+  claim: |-
+    The calibration's IPv6 half, a packet from the server's 2001:db8:100::20, was shown failing by a sink deaf to IPv6, not by a broken kill switch, as row 16 has it.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234696778/logs | grep "server's address 2001"` BREAK-RUN DIE: through dotdash, the probes did not reach the sink from the server's address 2001:db8:100::20: 198.51.100.20 tcp 80;...
+  action: decided
+- n: 15
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    Before any leak scenario, the stage requires a packet at the sink from each of the server's addresses, 198.51.100.20 and 2001:db8:100::20, and none from this machine's side; it passed on this PR's run.
+  evidence: ".github/client-smoke.d/40-tun.sh:260-273"
+  action: decided
+- n: 16
+  decision: 10
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    Lean A as built (p3#2) ran in CI: morzer stop, the release's killswitch.sh off, the boot step by hand, its rules, table 9002, the dead end and nft's table checked, the sink sealed, then morzer start with bypass's and inbound_ports' rules back; green on this PR, and failing against the broken builds.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234819238/logs | grep -c BREAK-RUN` 0 — the stage ran to its last line; and `gh api repos/morzecrew/dotdash/actions/jobs/151234556072/logs | grep 'at boot, before Xray'` BREAK-RUN DIE: at boot, before Xray exists: the sink got packets from this machine's side: 172.17.0.2 tcp 80;...
+  action: decided
+- n: 17
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    Every Linux tun scenario row 4 names still runs under the sink, now on both families, and passed on this PR's run; each failed with IPv6 sources in break run #635.
+  evidence: ".github/client-smoke.d/40-tun.sh:419-500"
+  action: decided
+- n: 18
+  decision: 14
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    The bound-socket cell is asserted over IPv6 too (SO_BINDTODEVICE and IPV6_UNICAST_IF, as nobody), in every scenario; with rule 9000 by interface alone it failed on 2001:db8:1::2 with Xray up.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234556072/logs | grep "with Xray up:"` BREAK-RUN DIE: with Xray up: the sink got packets from this machine's side: ... 2001:db8:1::2 tcp 80;2001:db8:1::2 tcp 80;2001:db8:1::2 tcp 443;2001:db8:1::2 udp 443;2001:db8:1::2 udp 443;
+  action: decided
+- n: 19
+  decision: 25
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    The check that rule 9000 holds the uplink's three after the kill switch restarts now reads both families, as eth0 holds an IPv6 default route; it failed for both in break run #635 and passed here.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151234556072/logs | grep -c "rule 9000 does not hold the uplink"` 4
+  action: decided
+- n: 20
+  decision: 12
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    The stand-in's IPv6 way to the sink has row 12's shape: a freedom outbound sending from 2001:db8:100::20 on lo, bound to eth0, carrying 11821, taken only by the sink's IPv6 address.
+  evidence: ".github/client-smoke.d/40-tun.sh:58-66"
+  action: decided
+- n: 21
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    The gateway's Xray-down check now accepts FORWARD for IPv6 too (ip6tables), with IPv6 forwarding on, so only the kill switch stands between the LAN device's IPv6 and the uplink; policies and forwarding are put back after.
+  evidence: ".github/client-smoke.d/40-tun.sh:391-414"
+  action: decided
+- n: 22
+  decision: 18
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    The new IPv6 probes run as root or in the LAN device's namespace, the bound ones as nobody, as row 18 has it.
+  evidence: ".github/client-smoke.d/40-tun.sh:139-140"
+  action: decided
+- n: 23
+  decision: 8
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:18:53Z"
+  attempt: 1
+  claim: |-
+    tun.md carries the table as p3#8 proposes: Linux cells tested by this phase's and earlier phases' smoke, the Mac's as main has them for P2 to set, no phase labels.
+  evidence: pages/docs/guides/client/tun.md:66-91
+  action: decided
+- n: 24
+  at: "2026-12-13T21:19:05Z"
+  note: |-
+    Corrections to cited lines in .github/client-smoke.d/40-tun.sh at this commit: p3#15 (row 3) is lines 274-286, the calibration; p3#21 (row 13) is lines 386-407; p3#22 (row 18) is line 138, the bound probes as nobody, with probes() at 119-133 as root; p3#17 (row 4) spans the scenarios from line 386 (gateway) to 500, the ipv6=block one at 464.
+- n: 25
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T21:28:39Z"
+  attempt: 1
+  claim: |-
+    Section 5.5 says only that the boot step's rules are loaded. In the rig the network is up when the step runs, so the check also requires what the step adds for an uplink (rule 9000's three, table 9007's dead end), nft's table and the networkd drop-in, and that bypass's and inbound_ports' rules are absent until the client starts.
+  evidence: ".github/client-smoke.d/40-tun.sh:719-744"
+  action: decided
+  proposal: |-
+    ASSUMED: After the boot step, the Linux tun smoke requires per family rules 98, 99, 9001, 9002, table 9002 unreachable, and with the rig's uplink up rule 9000's three and table 9007; nft's table inet dotdash; the networkd keep-rules drop-in; and no bypass (92, 97) or inbound_ports (8994) rule, which the client's start then adds.
+  options:
+  - |-
+    rules 98-9002 alone: leaves the uplink rules, the drop-in and the deferral of bypass and inbound_ports unchecked
+  lean: every rule the step owes on a host whose network is up
+- n: 26
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  kind: departed
+  at: "2026-12-13T21:28:39Z"
+  attempt: 1
+  claim: |-
+    Row 7's broken kill switch cannot fail some new checks: ipv6=block's no-IPv6 checks with Xray up are Xray's rule, the LAN device's IPv6 with Xray up rides Xray's TUN routes, the boot step's deferral of bypass and inbound_ports and its drop-in are the step's, and the rules appearing after start are the service's. Their break runs broke those parts alongside table 9002.
+  evidence: ".github/client-smoke.d/40-tun.sh:419-446"
+  action: departed
+  proposal: |-
+    ASSUMED: A new assertion is shown failing against a deliberately broken client, the kill switch or what the assertion leans on (Xray's template or TUN routes, the boot step, the service), in a run that is not committed.
+  options:
+  - "break the kill switch alone: leaves those assertions never shown failing"
+  lean: break whatever the assertion leans on
+- n: 27
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T21:28:39Z"
+  attempt: 1
+  claim: |-
+    Section 4 has a designed cell carry its reason. The Mac column's cells are P2's to set (p3#6), so their reasons, and row 1's partly, are P2's too; the Linux cells left designed (bypass's tailscale entry) carry theirs under the table.
+  evidence: pages/docs/guides/client/tun.md:89-96
+  action: decided
+  proposal: |-
+    ASSUMED: Each designed cell of the guide's table carries its reason in a note under the table, written by the phase that sets the cell; the Mac column's are P2's.
+  options:
+  - |-
+    P3 writes reasons for the Mac's cells: two writers of one column the same day
+  lean: "the Mac's reasons with P2's cells"
+- n: 28
+  at: "2026-12-13T21:28:39Z"
+  note: |-
+    The guide's opening line, pages/docs/guides/client/tun.md:5, still says the tun profile is Linux only, while the table has a Mac column; outside this phase's table, left to P2 or the owner. The CHANGELOG entry under Added is the repository's rule for any user-facing change, not a spec decision.
+- n: 29
+  decision: 7
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:55:37Z"
+  attempt: 1
+  claim: |-
+    The assertions added after review failed once against a broken client on throwaway #643, closed unmerged: the gateway's LAN device over IPv6 with Xray up, under ipv6=block up and stopped (sealed and no-IPv6), and the boot step's absence of rules 92, 97 and 8994 and its networkd drop-in.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151247394270/logs | grep -c 'BREAK-RUN DIE: as a gateway\|the boot step put in\|did not write /etc/systemd'` 12; `gh pr view 643 --json state -q .state` CLOSED
+  action: decided
+- n: 30
+  at: "2026-12-13T21:55:37Z"
+  note: |-
+    Line citations in .github/client-smoke.d/40-tun.sh, as of the phase's last commit, superseding p3#13 to p3#25 where they differ: the stand-in's outbounds 63-71; probes() 118-133 and bound() from 137, nobody at 138; the calibration 274-286; the gateway, Xray stopped then ipv6=block then Xray up, 386-429; the host's ipv6=block 485-504; the boot block 704-760, the sink at boot 748.
+- n: 31
+  at: "2026-12-13T22:00:48Z"
+  note: |-
+    After origin/main (P2's Mac cells) was merged in, pages/docs/guides/client/tun.md holds one guarantees table at 67-95: the definitions 69-72, the table 74-86 with P2's Mac cells (boot and IPv6 designed there), the notes 88-95. This supersedes the tun.md lines in p3#8, p3#23 and p3#27.
+- n: 32
+  at: "2026-12-13T22:26:44Z"
+  review: |-
+    18 findings: 4 fixed (Tested's wording, the gateway's IPv6 with Xray up and under ipv6=block, bypass's tailscale note, the boot step given inbound_ports by the name it reads, all shown failing in #643), 7 logged (p3#25-p3#28), 7 already logged (p3#2, p3#3, p3#6, p3#7, p3#8, p3#20)
+- n: 33
+  at: "2026-12-13T22:26:55Z"
+  note: |-
+    p3#5's proposal names the LAN device's IPv6 with Xray stopped; after review the gateway also checks it with Xray up (through dotdash only) and under ipv6=block, Xray up and stopped (none over IPv6), at .github/client-smoke.d/40-tun.sh:386-429.
