@@ -445,6 +445,8 @@ secrets:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/reality_short_id_second
   subscription_key:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/subscription_key
+  subscription_signing_key:
+    file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/subscription_signing_key
   relay_seed:
     file: ${DOTDASH_SECRETS_DIR:-/run/dotdash/secrets}/relay_seed
   relays:
