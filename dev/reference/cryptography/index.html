@@ -2343,7 +2343,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <td>REALITY with Vision, TCP 443, to a server or a relay</td>
 <td>REALITY, TLS 1.3</td>
 <td>VLESS Encryption: hybrid</td>
-<td>the target's choice, Caddy's <code>X25519MLKEM768</code>: hybrid, <em>inferred</em></td>
+<td>the target's choice, Caddy's <code>X25519MLKEM768</code>: hybrid</td>
 <td><code>reality_key</code> and the short id, X25519: classical</td>
 <td>per connection</td>
 </tr>
@@ -2351,7 +2351,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <td>XHTTP with REALITY (<code>xhttp-reality</code> profile)</td>
 <td>REALITY, TLS 1.3</td>
 <td>VLESS Encryption: hybrid</td>
-<td>as above: hybrid, <em>inferred</em></td>
+<td>as above: hybrid</td>
 <td>as above: classical</td>
 <td>per connection</td>
 </tr>
@@ -2359,7 +2359,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <td>XHTTP over TLS, through a server's or a relay's site</td>
 <td>TLS by Caddy, the site's certificate</td>
 <td>VLESS Encryption: hybrid</td>
-<td>Caddy's default, <code>X25519MLKEM768</code> where the app offers it: hybrid, <em>inferred</em></td>
+<td>Caddy's default, <code>X25519MLKEM768</code> where the app offers it: hybrid</td>
 <td>the site's certificate: classical</td>
 <td>per connection</td>
 </tr>
@@ -2391,7 +2391,7 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <td>Hysteria2, UDP</td>
 <td>QUIC, TLS 1.3: the site's certificate, or with <code>hysteria2_cert=own</code> its own</td>
 <td>none</td>
-<td>Go's default, <code>X25519MLKEM768</code> where the app offers it: hybrid, <em>inferred</em></td>
+<td>Go's default, <code>X25519MLKEM768</code> where the app offers it: hybrid</td>
 <td>server: the certificate, classical (its own is ECDSA P-256 from HKDF-SHA256 over <code>hysteria2_seed</code>, pinned by the SHA-256 of its DER); device: a password derived from <code>hysteria2_key</code> and its id, through a relay from the relay's key and its <a href="../../guides/relay-groups/#ids-at-relays">id at relays</a></td>
 <td>per connection</td>
 </tr>
@@ -2499,6 +2499,13 @@ describe the outer layer. VLESS Encryption's own properties are listed above.</p
 <li>On the upstream legs, a device's traffic travels as its app sent it, mostly
   in the app's own TLS. With <code>resolve=gateway</code>, the upstream sees addresses,
   never names.</li>
+<li>The server's smoke test checks three key exchanges. A client offering
+  <code>X25519MLKEM768</code> first gets it from the site on 443, from REALITY's target
+  through the REALITY inbound on 443, and from Hysteria2's QUIC. XHTTP with
+  REALITY, on a port of its own, runs the same REALITY against the same
+  target, and a relay's legs of the same shape run the same software. The
+  cells still marked <em>inferred</em> rest on a client hello or a default that no
+  test reaches yet.</li>
 </ul>
 <h2 id="stores">Stores<a class="headerlink" href="#stores" title="Permanent link">&para;</a></h2>
 <table>
