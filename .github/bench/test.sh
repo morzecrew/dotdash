@@ -47,6 +47,15 @@ check "p95 from 20" '.ttfb_ms.p95 == null and .ttfb_ms.p50 == 10' "${work}/ok19.
 check "p95 at 20" '.ttfb_ms == {p50: 10, p95: 19, p99: null}' "${work}/ok20.json"
 check "p99 from 100" '.ttfb_ms.p99 == null and .ttfb_ms.p95 == 95' "${work}/ok99.json"
 check "p99 at 100" '.ttfb_ms == {p50: 50, p95: 95, p99: 99} and .of == 100 and .ok == 100' "${work}/ok100.json"
+# An upload's bytes are what the target says it read: its Mbit/s, as a
+# transfer's; a request's figures carry none.
+seq 5 | awk '{ printf "200 %.3f %.3f 1048576 0\n", $1 / 100, $1 / 100 }' | records upload 1048576 | aggregate >"${work}/up.json"
+check "uploads as transfers" '.ok == 5 and .mbps_p50 == 279.62 and .ttfb_ms.p50 == 30' "${work}/up.json"
+echo "200 0.1 0.2 1000 0" | records upload 1048576 | aggregate >"${work}/up-short.json"
+check "an upload read short" '.short == 1 and .ok == 0 and .mbps_p50 == null' "${work}/up-short.json"
+echo "200 0.1 0.2 2 0" | records under_load 2 | aggregate >"${work}/loaded.json"
+check "under load: no Mbit/s" '.ok == 1 and (has("mbps_p50") | not)' "${work}/loaded.json"
+
 # A failure lowers ok, and with it what may be shown.
 { seq 19 | awk '{ printf "200 %.3f %.3f 2 0\n", $1 / 1000, $1 / 100 }'; echo "000 0 15.0 0 28"; } |
   records request 2 | aggregate >"${work}/one-lost.json"
@@ -98,10 +107,33 @@ s2=$(summary "schema 2" "${work}/schema2.json")
 contains "schema 2" "| 0 ms ± 0 | 0% | xhttp | 85% · 1 timed out, 2 failed | 5 ms | n=17 | 3/5 · 2 timed out | n=3 |" "${s2}"
 contains "schema 2" "xhttp not within 60 s." "${s2}"
 contains "schema 2" "A p50 needs 5 ok fetches" "${s2}"
+contains "schema 2 without uploads" "| 0 ms ± 0 | 0% | xhttp | 85% · 1 timed out, 2 failed |" "${s2}"
+grep -qF "up Mbit/s" <<<"${s2}" && { echo "FAIL: schema 2 without uploads: an uploads table" >&2; fail=1; }
 s21=$(summary "schema 2 against schema 1" "${work}/schema2.json" "${work}/schema1.json")
 contains "schema 2 against schema 1" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms (+1 ms) | 10 ms (-2 ms) | 5/5 | 1200.5 (-176) |" "${s21}"
 contains "schema 2 against schema 1" "| 0 ms ± 0 | 0% | xhttp | 85% (+85 pt) · 1 timed out, 2 failed | 5 ms | n=17 |" "${s21}"
 summary "schema 1 against schema 2" "${work}/schema1.json" "${work}/schema2.json" >/dev/null
+# With uploads and fetches under load (phase 2), against a baseline with and
+# without them.
+jq '.scenarios[0] += {
+    uploads: {of: 5, ok: 5, failed: 0, timed_out: 0, http_error: 0, short: 0, success_rate: 1,
+      ttfb_ms: {p50: 9, p95: null, p99: null}, total_ms: {p50: 9, p95: null, p99: null}, mbps_p50: 900.25},
+    under_load: {of: 10, ok: 10, failed: 0, timed_out: 0, http_error: 0, short: 0, success_rate: 1,
+      ttfb_ms: {p50: 7, p95: null, p99: null}, total_ms: {p50: 7, p95: null, p99: null}}}
+  | .scenarios[1] += {
+    uploads: {of: 5, ok: 3, failed: 0, timed_out: 2, http_error: 0, short: 0, success_rate: 0.6,
+      ttfb_ms: {p50: null, p95: null, p99: null}, total_ms: {p50: null, p95: null, p99: null}, mbps_p50: null},
+    under_load: {of: 10, ok: 4, failed: 6, timed_out: 0, http_error: 0, short: 0, success_rate: 0.4,
+      ttfb_ms: {p50: null, p95: null, p99: null}, total_ms: {p50: null, p95: null, p99: null}}}' \
+  "${work}/schema2.json" >"${work}/loads.json"
+jq '.scenarios[0].uploads.mbps_p50 = 1000 | .scenarios[0].under_load.ttfb_ms.p50 = 4' "${work}/loads.json" >"${work}/loads-base.json"
+l=$(summary "workloads" "${work}/loads.json")
+contains "workloads" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 | 100% | 7 ms |" "${l}"
+contains "workloads" "| 0 ms ± 0 | 0% | xhttp | 3/5 · 2 timed out | n=3 | 40% · 6 failed | n=4 |" "${l}"
+l=$(summary "workloads against workloads" "${work}/loads.json" "${work}/loads-base.json")
+contains "workloads against workloads" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 (-100) | 100% | 7 ms (+3 ms) |" "${l}"
+l=$(summary "workloads against none" "${work}/loads.json" "${work}/schema2.json")
+contains "workloads against none" "| 0 ms ± 0 | 0% | reality | 5/5 | 900.25 | 100% | 7 ms |" "${l}"
 
 [ "${fail}" = 0 ] && echo "bench: all checks passed"
 exit "${fail}"
