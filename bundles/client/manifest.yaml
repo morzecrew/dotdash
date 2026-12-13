@@ -230,7 +230,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:3a83271235dfce77ceef8f3191eab0ff41142bc8121fbb075b9505d91d6058f2
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a8ee4d2045271dff3efaebacda0f27432d301bd260d90cf41e217028279d5868
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 
