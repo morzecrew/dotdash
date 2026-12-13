@@ -42,7 +42,8 @@ def test_facts_as_the_bundles_print_them_pass_their_nulls_left_out():
     assert check("server", SERVER) == (SERVER, "")
     exit_ = {"ipv4": "203.0.113.7", "flag": "\U0001F1E9\U0001F1EA"}
     assert check("server", {**SERVER, "exit": exit_}) == ({**SERVER, "exit": exit_}, "")
-    full = {**exit_, "score": {"risk": 66, "type": "Hosting", "proxy": False, "vpn": True, "hosting": True}}
+    full = {**exit_, "score": {"risk": 66, "type": "Hosting", "proxy": False, "vpn": True, "hosting": True},
+            "direct": False}
     assert check("server", {**SERVER, "exit": full}) == ({**SERVER, "exit": full}, "")
     assert check("server", {**SERVER, "exit": {**exit_, "score": {"vpn": False}}})[1] == "", "each field as known"
     ups = {"upstream-0": {"alive": True, "delay_ms": 120}, "upstream-b1": {"alive": False, "delay_ms": None},
@@ -88,6 +89,7 @@ def test_a_canarys_target_not_read_yet_passes_as_a_reading_of_no_path():
     ("server", {**SERVER, "exit": "\U0001F1E9\U0001F1EA 203.0.113.7"}, "facts.exit holds whitespace"),
     ("server", {**SERVER, "exit": {"ipv4": "evil.example"}}, "exit.ipv4: String should match"),
     ("server", {**SERVER, "exit": {"ipv4": "203.0.113.7", "flag": "DE"}}, "exit.flag: String should match"),
+    ("server", {**SERVER, "exit": {"ipv4": "203.0.113.7", "direct": "true"}}, "exit.direct: Input should be a valid bool"),
     ("server", scored("risk 66"), "facts.exit.score holds whitespace"),
     ("server", scored([66]), "exit.score: Input should be"),
     ("server", scored({"risk": 101}), "exit.score.risk: Input should be less"),

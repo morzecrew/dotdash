@@ -64,10 +64,24 @@ printf ', "cdn_path": %s' "$(str "$(cat /run/secrets/cdn_xhttp_path)")"
 # while it is this exit's: {"risk": 0-100, "type": "<word>", "proxy", "vpn",
 # "hosting": true or false}, each there when known, and nothing else, as an
 # authority refuses a string holding a quote or a brace.
+# direct: true while a line of the upstream group, which carries IPv4, is
+# direct, wherever it stands, as which line carried the ask isn't known: the
+# exit may be this server's own address, which an authority never looks up.
+# false while none is, so its absence means a release before it. Read from the
+# upstreams secret as the gate's image parses it (tags before a | or after the
+# URL), and nothing of it printed but that.
 if [ -s /exit/title ]; then
   title=$(cat /exit/title)
   printf ', "exit": {"ipv4": %s' "$(str "${title##* }")"
   [ "${title##* }" = "$title" ] || printf ', "flag": %s' "$(str "${title% *}")"
+  [ ! -r /run/secrets/upstreams ] || printf ', "direct": %s' "$(awk '
+    { gsub(/\|/, " ") }
+    $1 !~ /^#/ {
+      url = 0; groups = "upstream"
+      for (i = 1; i <= NF; i++) if ($i == "direct") url = 1; else if ($i ~ /^group=/) groups = substr($i, 7)
+      if (url && index("," groups ",", ",upstream,")) d = 1
+    }
+    END { print d ? "true" : "false" }' /run/secrets/upstreams)"
   of=$(cut -d' ' -f1 /exit/score.at 2>/dev/null || true)
   score=$(cat /exit/score.json 2>/dev/null || true)
   field='"(risk":[0-9]{1,3}|type":"[A-Za-z]{1,32}"|(proxy|vpn|hosting)":(true|false))'

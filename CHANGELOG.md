@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A subscription refused through dotdash isn't fetched again directly**: the client tries its next URL instead. A fetch through dotdash that gets nothing or an error answer still falls back to a direct one.
 
+- **The manager never looks up a server's own address**: server facts mark an exit a `direct` line may give, and the manager sends it to neither CleanIP nor ipapi.is, nor links its CleanIP report. Until a server is updated, its exit isn't looked up either.
+
 ## [0.36.0] - 2026-12-12
 
 ### Added

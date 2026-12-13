@@ -1,0 +1,162 @@
+# telltale: the log of phase 2 of spec 0005: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 5
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-13T13:23:59Z"
+  plan: |-
+    Files: (1) bundles/server/tasks/facts.sh: exit gains direct, true when a line of the upstream group (the one carrying IPv4, whose exit exit-title finds) is direct, false otherwise, left out when the upstreams secret can't be read; never a byte of the secret printed. (2) bundles/server/compose/compose.yaml: client-config mounts upstreams for that yes/no (no network; it holds every other secret), the gate's comment says so. (3) .github/smoke.d/wave-devices/47-subscription.sh: exit.direct false with the rig's proxy, false with an ipv6-only direct line added, true with a direct line in the upstream group, upstreams restored (51-facts.sh's wave runs without subscription, so no exit there). (4) images/manager adapters/morzer.py: Exit.direct strict bool. (5) app/views.py: kept(servers, facts), each exit IPv4 never looked up and why (direct, or unsaid by an older release); exits(), the list app.cleanip and app.ipapi read at all three kick sites (observe loop, PUT /cleanip, PUT /ipapi), leaves them out; ServerNode.exit_kept for the UI (row 1). (6) app/checks.py: one-exit-network says 'not looked up' rather than 'not looked up yet', as a kept exit never is (row 3, p1#4). (7) web: CleanIpLink (a link to cleanip.io/<exit> in three places) and the no-keys line hidden for a kept exit, a line saying why instead; en.ts; schema.d.ts regenerated (row 1 in spirit: the operator's browser to CleanIP). (8) tests: test_views/test_checks (a direct or unsaid exit never reaches the read function, at the observe loop and the PUT routes), test_morzer (exit.direct shape). (9) docs: operate/server.md facts table and CleanIP section, guides/upstreams.md direct section. (10) CHANGELOG [Unreleased]. Every other path checked: alerts never carry an address (core/alerts.py), diagnostics export no exit, hint/acme/releases/telegram/bucket send no exit. Unsettled by the spec: (a) how the server knows a line is direct: client-config reads the upstreams secret (unlisted; load-bearing, a credential's scope). (b) which lines mark the exit: any direct line of the upstream group, wherever it stands, not only the one carrying now (unlisted). (c) a server on an older release, no field: its exit is not looked up (unlisted; the brief asks for it decided). (d) one IPv4 reported by two servers, one marking it direct or unsaid: kept for both (unlisted). (e) the field's shape: exit.direct, true or false always from this release, so absence means an older release (unlisted; a facts contract, load-bearing). (f) the CleanIP report link hidden for a kept exit (unlisted). Two load-bearing gaps (a, e): ready.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:06Z"
+  attempt: 1
+  claim: |-
+    Whether an upstreams line is direct is known only from the upstreams secret, which today only the gate, vpn and warm mount; the facts task runs in client-config, which does not
+  evidence: bundles/server/compose/compose.yaml:96
+  action: decided
+  proposal: |-
+    ASSUMED: client-config mounts the upstreams secret, read by the facts task for whether a line of the upstream group is direct and never printed; it has no network and holds every other secret
+  options:
+  - |-
+    client-config reads the secret: one compose line, no network to leak it through, no image change
+  - |-
+    the gate's image writes which lines are direct where the facts read it: a platform-images PR and a pin bump before it works
+  - |-
+    compare the exit with the address the server's domain resolves to: misses a server fronted by a CDN, and asks DNS from the server
+  lean: client-config reads the secret
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:06Z"
+  attempt: 1
+  claim: |-
+    The server cannot tell which line carried exit-title's ask, so a direct line kept as a fallback behind a proxy cannot be told from one carrying traffic
+  evidence: bundles/server/tasks/exit-title.sh:84-87
+  action: decided
+  proposal: |-
+    ASSUMED: a server's facts mark its exit direct whenever a line of the upstream group, which carries IPv4, is direct, wherever it stands; a line in group ipv6 alone does not mark it
+  options:
+  - |-
+    any direct line of the upstream group: a proxy's exit behind a direct fallback is not looked up either
+  - |-
+    only the line carrying now: needs the gate to say which line answered, which it doesn't
+  - |-
+    any direct line, ipv6 group too: a proxy's IPv4 exit beside the server's own IPv6 loses its lookups for nothing
+  lean: any direct line of the upstream group
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    A server on a release before the mark reports its exit without exit.direct, so its facts cannot say whether the exit is its own address
+  evidence: bundles/server/tasks/facts.sh:69-80
+  action: decided
+  proposal: |-
+    ASSUMED: an exit whose server's facts carry no exit.direct (a release before the mark) is not looked up, and the Exit card says it waits on an update
+  options:
+  - |-
+    not looked up until the server updates: row 1 holds on every release; the Exit card has no lookups meanwhile
+  - |-
+    looked up as before: a direct line's exit on an older server still reaches CleanIP and ipapi.is, against row 1
+  lean: not looked up until the server updates
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    Two servers can report one exit IPv4, one through a proxy and one marking it its direct line's (a proxy run on that server's own line), and the spec doesn't say which wins
+  evidence: images/manager/src/dotdash_manager/app/views.py:646-655
+  action: decided
+  proposal: |-
+    ASSUMED: an exit IPv4 any live server marks direct, or reports without the mark, is not looked up, whatever another server says of it
+  options:
+  - |-
+    kept when any server marks it direct or unsaid: an address that is any server's own never leaves
+  - "judged per server: one server's false sends another's own address"
+  lean: kept when any server marks it direct or unsaid
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    The facts' exit object carries optional fields that are absent when unknown, so a mark only present when true could not tell a server's 'not direct' from an older release
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:137-143
+  action: decided
+  proposal: |-
+    ASSUMED: server facts carry exit.direct, true or false, on every exit from this release; absent only from an older release or when the upstreams secret can't be read
+  options:
+  - "exit.direct true or false always: absence means an older release"
+  - |-
+    present only when true: absence is ambiguous, so every older server would read as not direct
+  - |-
+    a top-level key apart from exit: the mark is about the exit, and exists only with one
+  lean: exit.direct true or false always
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T13:24:17Z"
+  attempt: 1
+  claim: |-
+    Each exit in the manager's UI links to its report on cleanip.io, so an operator's click sends a direct line's exit to CleanIP even with the lookups kept from it
+  evidence: images/manager/web/src/features/cleanip/api.ts:21-22
+  action: decided
+  proposal: |-
+    ASSUMED: an exit kept from lookups shows no link to its CleanIP report, and says why in place of the line about keys
+  options:
+  - |-
+    hide the link for a kept exit: the operator's browser never sends it either
+  - |-
+    keep the link: the operator's own click, but the manager handing a server's own address to CleanIP
+  lean: hide the link for a kept exit
+- n: 8
+  decision: 3
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T13:27:06Z"
+  attempt: 1
+  claim: |-
+    one-exit-network counts exits with no ASN as 'not looked up yet', but an exit kept from lookups (a direct line's, or unsaid by an older release) never will be, so 'yet' would stand forever
+  evidence: images/manager/src/dotdash_manager/app/checks.py:442
+  action: departed
+  options:
+  - |-
+    'not looked up: N of M exits': true of an exit pending and of one kept alike; P1 is unreleased, so no dismissal's fingerprint moves
+  - |-
+    count kept exits apart ('never looked up: N'): a second clause for a case the Exit card already explains
+  - "leave 'yet': wrong for every network with a direct server"
+  lean: "'not looked up: N of M exits'"
+- n: 9
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T13:33:45Z"
+  attempt: 1
+  claim: |-
+    Touched app/views.py and app/checks.py: an exit a server marks direct, or reports unmarked, reaches neither CleanIP nor ipapi.is from the observe loop or a key set, whatever another server says of it; the test fails with exits() as it was (a direct exit read)
+  evidence: |-
+    `uv run pytest -q tests/test_checks.py -k "direct_or_unsaid or only_servers"` 2 passed
+  action: decided
+- n: 10
+  at: "2026-12-13T13:33:45Z"
+  note: |-
+    Every path that sends an exit off the manager was checked: views.exits() feeds all three kicks (observe loop, PUT /cleanip, PUT /ipapi); alerts carry no address (core/alerts.py); the diagnostics export carries no exit; hint, acme, releases, the bucket and Telegram send none. The UI's link to cleanip.io/<exit> is the one other path, hidden for a kept exit (p2#7), checked by web/src/features/cleanip/Exit.test.tsx.
+- n: 11
+  at: "2026-12-13T13:33:45Z"
+  note: |-
+    Deliberately not applied: the server's own asks about its exit. exit-title asks exit_info_url (ipinfo.io) for the exit's country and exit_score_url (proxycheck.io) for its score, from the exit itself; with a direct line that is the server's own address asking about itself. Row 1 governs the manager, so P2 leaves them; if the owner wants them kept too, exit-title can skip both while facts.sh's direct test holds, or exit_score_url=none and a title without the country turn them off today.
+- n: 12
+  at: "2026-12-13T13:33:52Z"
+  note: |-
+    Correction to p2#11: exit_info_url has no none, so only exit_score_url=none (or subscription off) stops a server's own asks today; the country lookup goes on while subscription is on.
