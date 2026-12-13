@@ -214,7 +214,10 @@ moves to another server of the group refuses that server's configs until it
 signs later. To avoid that, set the same `subscription_issued` (Unix
 seconds, `date +%s`) on every server of the group, and set a later one
 whenever their devices or keys change. Never set a time in the future: a
-client would then refuse every config issued before it. The `facts` task prints each
+client would then refuse every config issued before it. On machines a
+manager runs, the key, `subscription_issued` and a client's
+`subscription_pin` are names it may set, so setting them by hand there
+needs `--force`; the manager itself doesn't set them yet. The `facts` task prints each
 server's `subscription_pin`, to check that every server holds the same key.
 
 ### Refreshing through the tunnel

@@ -170,7 +170,8 @@ body=${envelope#*\"body\": }
 body=${body%, \"key\": \"*}
 work=$(mktemp -d)
 jq -r .key <<<"${envelope}" | base64 -d >"${work}/key"
-jq -r .sig <<<"${envelope}" | base64 -d | head -c 64 >"${work}/sig"
+jq -r .sig <<<"${envelope}" | base64 -d >"${work}/sigs"
+head -c 64 "${work}/sigs" >"${work}/sig"
 { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; head -c 32 "${work}/key"; } >"${work}/pub.der"
 printf 'dotdash-subscription-v1\n%s\n%s\n%s' "${url##*/}" "$(jq -r .issued <<<"${envelope}")" "${body}" >"${work}/signed"
 openssl pkeyutl -verify -pubin -keyform DER -inkey "${work}/pub.der" -rawin -in "${work}/signed" -sigfile "${work}/sig" >/dev/null 2>&1 ||

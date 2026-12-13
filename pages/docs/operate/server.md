@@ -49,7 +49,7 @@ It may set only what the table lists.
 
 | Bundle | An authority may set | Facts it reports |
 | --- | --- | --- |
-| server | `vless_clients`, the [shared keys](../guides/several-servers.md#set-up), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `cdn_names`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split`, `subscription_issued` | Domain, ports, `name`, REALITY public key, VLESS encryption, `subscription_pin`, `cdn_path`, `cert_days`, `upstreams` state, `upstream_mode`, and with `subscription` the exit and its [score](#the-exits-score) (`exit`). |
+| server | `vless_clients`, the [shared keys](../guides/several-servers.md#set-up), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `cdn_names`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split`, `subscription_issued` | Domain, ports, `name`, REALITY public key, VLESS encryption, `cdn_path`, `cert_days`, `upstreams` state, `upstream_mode`, and with `subscription` the exit and its [score](#the-exits-score) (`exit`) and, with a signing key, `subscription_pin`. |
 | relay | `servers`, `via`, `ipv6`, `server_link`, `via_link`, `via_fingerprint`, `tunnel_group`, `name`, `cdn_hosts`, `http_origin_from` | Its `relay/1` line's fields at [`entry_host`](../reference/relay.md), `name`, `nonce`, each group's state (`groups`), `cert_days`, `cdn_path`, and `door` under `http-origin`. |
 | canary | `targets` | Which paths and CDNs got through per target, and whether the internet answered. |
 | client | `subscription_url`, `proxy_password`, `openflux_link`, `subscription_pin` | Nothing. |
