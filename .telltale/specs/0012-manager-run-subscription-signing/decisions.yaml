@@ -78,3 +78,13 @@ decisions:
   text: |-
     issued is the server's subscription_issued when above 0, else its subscription service's start time, in seconds; a client failing over within a group takes another server's configs once it signs at or after the newest it took. Spec 0004 row 20 is amended to match.
   from: p1#7
+- id: 13
+  grade: ASSUMED
+  text: |-
+    From 0.37.0, subscription_issued and subscription_signing_key on a server and subscription_pin on a client are names a manager may set; under sync, setting them by hand needs --force, and a value set before stays until a document sets it. Until spec 0012 P2 ships, the manager sets none of them.
+  from: p1#12
+declined:
+- from: p1#11
+  at: "2026-12-13T04:27:50Z"
+  why: |-
+    Withdrawn by p1#12: a name a manager's document leaves out keeps the machine's value, so a hand-set key or issued time stays. Declined by the owner on 2026-12-13.
