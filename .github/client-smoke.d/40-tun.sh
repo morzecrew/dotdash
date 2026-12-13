@@ -47,6 +47,7 @@
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
+die() { echo "BREAK-RUN DIE: $*" >&2; }
 
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 caddy=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/caddy-acmedns | sed -n 1p)
@@ -247,7 +248,7 @@ with open(sys.argv[3], "a", buffering=1) as log:
 for _ in $(seq 10); do [ -e "${sinklog}" ] && break; sleep 1; done
 [ -e "${sinklog}" ] || die "the sink did not start"
 sudo iptables -t mangle -A POSTROUTING -d "${sink}" ! -o Meta -j TEE --gateway 10.96.0.2
-sudo ip6tables -t mangle -A POSTROUTING -d "${sink6}" ! -o Meta -j TEE --gateway 2001:db8:96::2
+: # BREAK: the sink deaf to IPv6
 
 # Its subscription, the direct rule, no cached links, and a probe the stand-in
 # answers. The cache goes before the probe moves: morzer (0.16) health-checks

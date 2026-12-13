@@ -419,6 +419,7 @@ run)
 		done
 	fi
 	echo "killswitch: on; nothing leaves around TUN but Xray's own connections"
+	ports= bypass=  # BREAK: the service drops bypass and inbound_ports
 	# An older build's table, left by its service, replaced in one go.
 	printf 'table inet dotdash {}\ndelete table inet dotdash\n%s\n' "${dns}" | nft -f - || true
 	del 8996 8997 8998 8999 # as in off
