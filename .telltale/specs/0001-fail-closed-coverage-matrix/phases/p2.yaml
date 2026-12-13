@@ -207,3 +207,29 @@ entries:
   evidence: |-
     `gh api repos/morzecrew/dotdash/actions/jobs/151231728430/logs | grep "BREAK-RUN DIE: with Xray killed"` with Xray killed: the sink got packets from this Mac's side: 60 192.168.64.18 tcp 443 60 192.168.64.18 tcp 80 57 192.168.64.18 udp 443 106 192.168.64.18 udp 53
   action: decided
+- n: 18
+  decision: 16
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:02:04Z"
+  attempt: 1
+  claim: |-
+    The Mac calibration fails when the sink is deaf: a throwaway run whose sink captured lo0 instead of the uplink got no line from the server's address through dotdash, so a sink that hears nothing cannot pass the Xray-down checks unseen.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151236295376/logs | grep "BREAK-RUN DIE: through dotdash"` BREAK-RUN DIE: through dotdash, the probes did not reach the sink from the server's address 198.51.100.20
+  action: decided
+- n: 19
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T21:02:04Z"
+  attempt: 1
+  claim: |-
+    Each Mac loop fails when it never probed with utun99 gone: in a throwaway run where the SIGKILL and the restart of the kill switch and Xray did nothing, both loops died on that check.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151236295376/logs | grep "BREAK-RUN DIE: with Xray killed"` BREAK-RUN DIE: with Xray killed: the loop never probed while utun99 was gone: 7 up
+  action: decided
+- n: 20
+  at: "2026-12-13T21:02:15Z"
+  review: |-
+    18 findings: 3 fixed (the table's Linux boot and IPv6 cells back to designed, P3's boot notes dropped), 8 logged (p2#12-p2#19), 7 already logged (p2#2, p2#4, p2#5, p2#6, p2#8, p2#9)
