@@ -2,7 +2,8 @@
 
 The `tun` profile sends every connection on the machine through dotdash,
 containers and IPv6 included, with no proxy settings. The proxy port and the
-[rules](rules.md) stay. It is Linux only.
+[rules](rules.md) stay. A Mac has its own `tun` profile: see [the Mac
+guide](mac.md).
 
 ```sh
 sudo morzer config set installation.profile=tun
@@ -93,6 +94,10 @@ for it, but no test checks it.
   holds it within 5 seconds of the client starting.
 - On Linux, `bypass`'s `mark:`, `uid:` and `net:` entries are tested, and
   `tailscale` is designed: the tests have no Tailscale to let around.
+- On a Mac, from boot is designed: launchd loads the kill switch at boot
+  before anything else, but the tests don't reboot the Mac.
+- On a Mac, IPv6 is designed: the TUN takes IPv4 only and the kill switch
+  drops IPv6 going out, but the tests' Mac has no IPv6 route to check it on.
 
 ### From boot
 

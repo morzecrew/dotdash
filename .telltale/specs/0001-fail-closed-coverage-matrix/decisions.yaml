@@ -61,7 +61,7 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: a pass out quick all ahead of the block drop out rules, which stay so the health check passes), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: a pass out quick all ahead of the block drop out rules, which stay so the health check passes), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed. An assertion a broken kill switch can't fail is shown failing instead against a deliberate break of what it leans on: Xray's template or TUN routes, the boot step, or the service.
   history:
   - at: "2026-12-13T15:43:30Z"
     field: text
@@ -82,12 +82,26 @@ decisions:
     why: |-
       P2 found it while building the Mac checks; accepted by the owner on 2026-12-13.
     from: p2#5
+  - at: "2026-12-13T22:56:34Z"
+    field: text
+    was: |-
+      Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; for the bound-socket cell, main's rule 9000 by interface alone; Mac: a pass out quick all ahead of the block drop out rules, which stay so the health check passes), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+    why: |-
+      P3 found checks a kill-switch break alone can't fail; accepted by the owner on 2026-12-14.
+    from: p3#26
 - id: 8
   grade: ASSUMED
   text: |-
-    pages/docs/guides/client/tun.md carries a What the kill switch guarantees table, one row per scenario and one column per platform and profile, each cell tested or designed, with no phase labels.
+    pages/docs/guides/client/tun.md carries a What the kill switch guarantees table: section 5.1's rows and row 14's, one column per platform and profile (Linux, Linux as a gateway, Mac), each cell tested, designed or a dash where it does not apply, with no phase labels, and notes for what the boot test leaves designed (the unit's order, row 24's window).
   paths:
   - pages/docs/guides/client/tun.md
+  history:
+  - at: "2026-12-13T22:56:34Z"
+    field: text
+    was: |-
+      pages/docs/guides/client/tun.md carries a What the kill switch guarantees table, one row per scenario and one column per platform and profile, each cell tested or designed, with no phase labels.
+    why: "P3 built it; accepted by the owner on 2026-12-14."
+    from: p3#8
 - id: 9
   grade: OPEN
   text: |-
@@ -100,16 +114,33 @@ decisions:
   - "B: none; the smokes already run on every client change and release"
   lean: A
 - id: 10
-  grade: OPEN
-  text: How the boot step is exercised in the rig without a reboot.
+  grade: ASSUMED
+  text: |-
+    The Linux tun smoke stands in for a reboot with morzer stop and the release's killswitch.sh off (no rules, no tables, no TUN, asserted), runs the boot step's command, killswitch/killswitch.sh boot from the release the killswitch service mounts, as root with the parameters its unit's environment file holds, then morzer start.
   paths:
   - ".github/client-smoke.d/**"
-  options:
-  - |-
-    A: run the command the manifest's boot: section declares, with Xray's container or program absent; no reboot, does not test the unit ordering
-  - |-
-    B: a VM-based job that reboots; tests ordering, needs nested virtualisation on the runner
-  lean: A
+  history:
+  - at: "2026-12-13T22:56:34Z"
+    field: text
+    was: How the boot step is exercised in the rig without a reboot.
+    why: "P3 built it; accepted by the owner on 2026-12-14."
+    from: p3#2
+  - at: "2026-12-13T22:56:34Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
+  - at: "2026-12-13T22:56:34Z"
+    field: options
+    was:
+    - |-
+      A: run the command the manifest's boot: section declares, with Xray's container or program absent; no reboot, does not test the unit ordering
+    - |-
+      B: a VM-based job that reboots; tests ordering, needs nested virtualisation on the runner
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
+  - at: "2026-12-13T22:56:34Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
 - id: 11
   grade: ASSUMED
   text: |-
@@ -237,3 +268,43 @@ decisions:
   text: |-
     The Mac's DNS-while-Xray-down cell reads tested, by user nobody's datagram and DNS query to the sink's port 53 with Xray stopped and killed: pf's port-53 block names no user or group, so mDNSResponder, which the rig alone exempts, meets the same rule.
   from: p2#15
+- id: 32
+  grade: ASSUMED
+  text: |-
+    The Linux tun smoke gives the rig's eth0 IPv6 itself, 2001:db8:1::2/64 with a default route by 2001:db8:1::1, which answers nothing; the sink logs both families, fed for 2001:db8:100::10 by an ip6tables mangle POSTROUTING TEE as IPv4's is, and the stand-in server reaches it from 2001:db8:100::20 on lo by a marked outbound bound to eth0.
+  from: p3#3
+- id: 33
+  grade: ASSUMED
+  text: |-
+    Every Linux tun sink scenario probes IPv4 and IPv6 (probes and bound sockets), the oracle's calibration requires both server addresses, and ipv6=block gets a scenario of its own, Xray up then stopped, in which nothing reaches the sink over IPv6, the server's way included; ipv6=allow's Xray-down case is every other Xray-down scenario's.
+  from: p3#4
+- id: 34
+  grade: ASSUMED
+  text: |-
+    The gateway's IPv6 cell is the LAN device's IPv6 routed to this machine, with IPv6 forwarding on and ip6tables FORWARD ACCEPT for the Xray-stopped check, under the sink with the rest of its probes.
+  from: p3#5
+- id: 35
+  grade: ASSUMED
+  text: |-
+    The Mac's boot and IPv6 cells are P2's, built in .github/client-mac-smoke.d with the rest of the Mac's, or left designed in the guide's table; P3 is Linux's boot and IPv6.
+  from: p3#6
+- id: 36
+  grade: ASSUMED
+  text: |-
+    The rig adds nftables before the boot step runs, and the boot check requires nft's table inet dotdash; the no-nft path stays the step's warning, not tested.
+  from: p3#7
+- id: 37
+  grade: ASSUMED
+  text: |-
+    The tun guide, the killswitch-off task's description and the client reference give a way out that runs while stopped: after sudo morzer stop, the release's own killswitch/killswitch.sh off as root (or the guide's by-hand commands), until morzer allows that task while stopped.
+  from: p3#10
+- id: 38
+  grade: ASSUMED
+  text: |-
+    After the boot step, the Linux tun smoke requires per family rules 98, 99, 9001, 9002, table 9002 unreachable, and with the rig's uplink up rule 9000's three and table 9007; nft's table inet dotdash; the networkd keep-rules drop-in; and no bypass (92, 97) or inbound_ports (8994) rule, which the client's start then adds.
+  from: p3#25
+- id: 39
+  grade: ASSUMED
+  text: |-
+    Each designed cell of the guide's table carries its reason in a note under the table, written by the phase that sets the cell; the Mac column's are P2's.
+  from: p3#27
