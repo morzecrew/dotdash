@@ -16,7 +16,8 @@ set -eu
 . /task/entry.sh
 # A canary's line for this relay: the same transports, keyed by the relay's
 # name as a canary key takes it, lowercase with dashes; the group, the
-# canary's id there and its Hysteria2 password left for the operator.
+# canary's id at that group's relays and its Hysteria2 password left for the
+# operator.
 machine=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr '._' '--')
 canary="canary/1 ${machine}@<group> ${SITE} ${host} 443 ${pbk} ${sid} ${enc} <id>${path:+ xhttp=$path}"
 [ -z "$kcp_seed" ] || canary="${canary} kcp=${KCP_PORT},${KCP_HEADER:-dtls},${KCP_OPEN:-none},${kcp_seed}"
@@ -39,8 +40,8 @@ sudo morzer task run servers --output                     # here, within a minut
 A dotdash-canary checks this relay as a device of a server group behind it,
 on every transport devices' links through it take: this line in its targets
 secret (sudo EDITOR=nano morzer secret edit targets), once for each group to
-check it in, with that group's name and the canary's id there, as that
-group's canary-config prints them in its line for the canary:
+check it in, with that group's name and the canary's id at its relays, not
+the one its servers know, as that group's canary-config prints them:
 ${canary}
 EOF
 # Hysteria2: the canary's password through this relay, which the server

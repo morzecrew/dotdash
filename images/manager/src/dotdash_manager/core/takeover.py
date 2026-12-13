@@ -38,7 +38,7 @@ import uuid
 
 from .. import Refused
 from .cdns import made_id
-from .keys import SHARED_KEYS, public_key, xray_id
+from .keys import SHARED_KEYS, at_relay, new_id, public_key, xray_id
 from .render import flags_line
 from .roster import CDN_HOST, COVER_APPS, PRODUCTS, check_edge, device
 
@@ -385,13 +385,17 @@ def relay(r: dict, name: str, got: dict) -> tuple[dict, list[str]]:
             **({"cdn_only": True} if _text(p.get("cdn_only", "")) == "true" else {})}, said
 
 
-def canary(r: dict, ids: dict, name: str, got: dict, watches: str | list[str] | None) -> tuple[dict, list[str]]:
+def canary(r: dict, ids: dict, name: str, got: dict, watches: str | list[str] | None,
+           held: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """The canary's [[canary]], its id into ids, and what to say: the id of
     its targets' first line (canary-config's or relay-entry's), as
     canary-<name>, which the copy keeps as canary-<name>@<group> of its
-    target's group (app.aggregate.Copy). A device whose id is the canary's
-    was its line on the servers: it goes, and the servers name the id
-    canary-<name> from then on."""
+    target's group (app.aggregate.Copy). A relay's line carries the id at its
+    group's relays (keys.at_relay) of one in held (an id: the relay_seed it
+    derives under): that one. A relay's line whose id is none in held and
+    derives from none gets a new id, as no server may ever take an id relays
+    held. A device whose id is the canary's was its line on the servers: it
+    goes, and the servers name the id canary-<name> from then on."""
     if not watches:
         raise Refused(f"give the ticket what {name} watches: a server or relay's name")
     line = next((w for w in _words(got["secrets"].get("targets", "")) if w[0] == "canary/1" and len(w) > 8), [""] * 9)
@@ -400,6 +404,14 @@ def canary(r: dict, ids: dict, name: str, got: dict, watches: str | list[str] | 
         uuid.UUID(i)
     except ValueError:
         raise Refused(f"{name} holds no targets line with an id: is it a dotdash canary of 0.24 or later?") from None
+    held = held or {}
+    if i.lower() not in {o.lower() for o in held}:
+        if own := next((o for o, seed in held.items() if at_relay(seed, o) == i.lower()), None):
+            i = own
+        elif (at := line[1].rpartition("@")[0]) in {x["name"].lower().replace(".", "-").replace("_", "-") for x in r["relay"]}:
+            i = new_id(ids)
+            said.append(f"{name}'s line for {at} carries an id at relays that derives from no id its servers reported: "
+                        "it gets a new one at Publish")
     for g in r["group"]:
         for d in list(g["devices"]):
             if (k := device(d, g["name"])) not in ids or xray_id(ids[k]) != xray_id(i):

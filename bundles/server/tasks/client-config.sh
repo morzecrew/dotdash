@@ -151,8 +151,8 @@ pbk=$(/opt/xray/xray-entrypoint reality-password /run/secrets/reality_key)
 # on that path to the relay's Xray. kcp=: the relay serves mKCP on that UDP
 # port too, with the opener <open> (quic) if it names one. hy2=: an own-site
 # relay serves Hysteria2 on that UDP port, under its site's certificate, each
-# device's password derived from its id under <key>, the relay's own
-# (hy2_auth), or with none, a relay from before them, the id itself; with
+# device's password derived from its id at relays under <key>, the relay's
+# own (hy2_auth), or with none, a relay from before them, that id itself; with
 # <pin>, under a certificate of its own (hysteria2_cert=own), whose SHA-256
 # that is, hex, which links through it pin.
 # cdn=: local CDNs front the relay's own site, as cdn_hosts fronts this
@@ -652,8 +652,9 @@ EOF
 
 # blocked <off field> <path>: whether a relay's off= field names the path.
 blocked() { case ,$1, in *,"$2",*) ;; *) return 1 ;; esac; }
-# relay_auth <id> <key>: a device's Hysteria2 password through a relay, under
-# the key its hy2= carries, or with none ("-"), a relay from before them, its id.
+# relay_auth <id at relays> <key>: a device's Hysteria2 password through a
+# relay, under the key its hy2= carries, or with none ("-"), a relay from
+# before them, that id.
 relay_auth() { if [ "$2" = - ]; then printf '%s' "$1"; else hy2_auth "$1" "$2"; fi; }
 
 # relay_cdn <cdn host[/path]>: a relay row's CDN host's address (xh), path
@@ -670,9 +671,11 @@ relay_cdn() {
 }
 
 # A relay takes REALITY on 443 under its neighbour site's name, with keys of its
-# own, and carries the device on to this server as its own client.
+# own, and carries the device on to this server as its own client. Every link
+# through a relay, its CDNs' and door's too, carries the device's id at relays
+# (at_relay), which no server admits, never its own.
 # shellcheck disable=SC2031,SC2086,SC2154,SC2229 # read -r $cols sets each column
-relay_links() { # <id> <device> <normal|standby>: per relay of that group, "<route> · reality", with "xhttp" and each CDN's "cdn[ <m>]" before it through an own-site one, "hy2" and "kcp" after it with Hysteria2 and mKCP
+relay_links() { # <id at relays> <device> <normal|standby>: per relay of that group, "<route> · reality", with "xhttp" and each CDN's "cdn[ <m>]" before it through an own-site one, "hy2" and "kcp" after it with Hysteria2 and mKCP
   printf '%s\n' "$relays" | while read -r $cols; do
     [ -n "$h" ] || continue
     if [ "$sb" = standby ]; then [ "$3" = standby ] || continue; else [ "$3" = normal ] || continue; fi
@@ -786,7 +789,7 @@ EOF
 }
 
 # shellcheck disable=SC2031,SC2086,SC2154,SC2229 # read -r $cols sets each column
-relay_outbounds() { # <id> <own|cdn> <normal|standby>: that group's relays' own outbounds, or their CDNs'
+relay_outbounds() { # <id at relays> <own|cdn> <normal|standby>: that group's relays' own outbounds, or their CDNs'
   n=0
   printf '%s\n' "$relays" | while read -r $cols; do
     [ -n "$h" ] || continue
@@ -820,9 +823,9 @@ relay_outbounds() { # <id> <own|cdn> <normal|standby>: that group's relays' own 
 
 # Every CDN's outbound after every other: Xray sends what its balancer can't
 # place to the first outbound, which is then never a CDN's while any other is.
-outbounds() { # <id>: the standby relays', then a REALITY and an XHTTP outbound per server, the third, mKCP, the relays, the CDNs
+outbounds() { # <id> <id at relays>: the standby relays', then a REALITY and an XHTTP outbound per server, the third, mKCP, the relays, the CDNs
   n=0
-  { relay_outbounds "$1" own standby; relay_outbounds "$1" cdn standby
+  { relay_outbounds "$2" own standby; relay_outbounds "$2" cdn standby
   for s in $servers; do
     n=$((n + 1))
     ob_reality "dotdash-$n-reality" "$1" "$s" "$HTTPS_PORT" "$enc" "$s" "$pbk" "$sid" "$hello"
@@ -836,7 +839,7 @@ outbounds() { # <id>: the standby relays', then a REALITY and an XHTTP outbound 
 EOF
     [ -z "$kcp_port" ] || ob_kcp "dotdash-$n-kcp" "$1" "$s" "$kcp_port" "$enc" "$kcp_header" "$kcp_seed" "$kcp_open"
     ! hy2_to "$s" || ob_hy2 "dotdash-$n-hy2" "$(hy2_auth "$1")" "$s" "$hy2_port" "$s" "$pin"
-  done; relay_outbounds "$1" own normal; cdn_outbounds "$1"; relay_outbounds "$1" cdn normal; } | sed '$ s/,$//'
+  done; relay_outbounds "$2" own normal; cdn_outbounds "$1"; relay_outbounds "$2" cdn normal; } | sed '$ s/,$//'
 }
 
 xdns_outbound() { # <id>: the DNS tunnel, for the config's last resort, its queries spread over xdns_resolvers
@@ -858,6 +861,7 @@ sub_through() { # <token>: the same subscription through each own-site relay
 
 client() { # <id> <label>
   echo "== $2 =="
+  rid=$(at_relay "$1")
   if [ -n "$only_relay" ] && [ -z "$relays" ]; then
     echo "$2: nothing through $only_relay: its pools leave the relay out, or it is a desktop and the relay offers CDN links alone" >&2
     return 0
@@ -896,8 +900,8 @@ EOF
     echo
   fi
   if [ -n "$only_relay" ]; then
-    relay_links "$1" "$2" normal
-    relay_links "$1" "$2" standby
+    relay_links "$rid" "$2" normal
+    relay_links "$rid" "$2" standby
     return 0
   fi
   if [ "$direct" = false ] && [ -z "$relays" ] && [ -z "$cdns" ]; then
@@ -910,10 +914,10 @@ EOF
     if [ "$count" -gt 1 ]; then at="${own_route}%20$n"; else at=$own_route; fi
     links "$1" "$2" "$s" "$at"
   done
-  relay_links "$1" "$2" normal
+  relay_links "$rid" "$2" normal
   cdn_links "$1" "$2"
   # The standby relays' last: an app tends to try the first links it holds.
-  relay_links "$1" "$2" standby
+  relay_links "$rid" "$2" standby
   if [ "$count" -gt 1 ]; then where=" on any of the servers"; else where=; fi
   if [ "$direct" = false ]; then which=
   elif [ -n "$xr_port" ]; then which="REALITY, XHTTP and XHTTP with REALITY"
@@ -968,7 +972,7 @@ connection reaches it; a link leaves DNS to the app's own settings:
     ${inbounds}
   ],
   "outbounds": [
-$(outbounds "$1")$([ -z "${XDNS_DOMAIN:-}" ] || printf ',\n%s' "$(xdns_outbound "$1")"),
+$(outbounds "$1" "$rid")$([ -z "${XDNS_DOMAIN:-}" ] || printf ',\n%s' "$(xdns_outbound "$1")"),
     {"tag": "dns-out", "protocol": "dns"}
   ],
   "burstObservatory": {"subjectSelector": ["dotdash-"], "pingConfig": {"destination": "https://www.gstatic.com/generate_204", "interval": "30s", "sampling": 1}},
