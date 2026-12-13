@@ -51,17 +51,18 @@ With it off, DNS still goes into TUN while TUN is up, and to the network's
 resolvers while it is down.
 
 When Xray can't start, so no `apply` finishes, stop the client first, as the
-running kill switch puts its rules back within 5 seconds:
+running kill switch puts its rules back within 5 seconds. morzer runs no task
+while the client is stopped, so take the rules out with the release's own
+script:
 
 ```sh
 sudo morzer stop
-sudo morzer task run killswitch-off    # until the client starts again
+sudo /opt/dotdash-client/current/killswitch/killswitch.sh off    # until the client starts again
 ```
 
 !!! warning
-    Leave the profile, or run `killswitch-off` after `morzer stop`, before
-    removing dotdash-client. Otherwise the machine reaches nothing but its
-    LAN.
+    Leave the profile, or run those two commands, before removing
+    dotdash-client. Otherwise the machine reaches nothing but its LAN.
 
 ### From boot
 

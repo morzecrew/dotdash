@@ -262,7 +262,7 @@ tasks:
     args: true
     timeout: 1m
   killswitch-off:
-    description: "Take the kill switch's rules out until its service runs again (on Linux, run sudo morzer stop first): the way out when Xray can't start, and before installation remove"
+    description: "Take the kill switch's rules out until its service runs again: on a Mac, when Xray can't start and before installation remove. On Linux, see the tun guide: morzer stop, then killswitch.sh off"
     service: killswitch
     command: ["off"]
     timeout: 1m
