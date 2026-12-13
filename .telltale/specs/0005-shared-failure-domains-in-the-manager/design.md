@@ -1,6 +1,6 @@
 # Spec 0005 — Shared failure domains in the manager
 
-- **Status:** 📝 Draft
+- **Status:** 🚧 In progress. P1 (the checks) shipped 2026-12-13 in #616; P2 (direct exits kept from lookups) remains.
 - **Scope:** Checks in the manager that warn when the network's redundancy
   is only apparent: every server leaving through one exit or one exit
   network, every server or every relay of a group on one provider. Uses data
@@ -129,3 +129,8 @@ The decision rows are in [decisions.yaml](decisions.yaml).
 ## 10. Phasing
 
 - **P1 — Checks.** §5.1–§5.5, all rows.
+- **P2 — Direct exits.** P1's halt (p1#14) found that a server with a
+  `direct` upstreams line reports its own entry address as its exit, which
+  the manager sent to CleanIP and ipapi.is. The owner kept row 1 on
+  2026-12-13: server facts mark an exit that is a direct line's, and the
+  manager never looks such an exit up.
