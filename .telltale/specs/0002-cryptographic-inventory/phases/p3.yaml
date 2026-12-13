@@ -167,3 +167,65 @@ entries:
     the manager signs with both keys (state publish finds key.mldsa65 beside the key), every script pins Authority.pinned, a morzer before 0.25 pins the minisign key alone and says so, and machines joined earlier are told by the changelog and the cryptography page, no check; the rig's e2e now needs sync.authority to hold an mldsa65 key, and its documents applying is the end-to-end check, which runs in CI
   evidence: pages/docs/reference/cryptography.md:84-101
   action: decided
+- n: 14
+  decision: 5
+  grade: OPEN
+  class: discovery
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    morzer 0.24 and later take a hybrid recipient everywhere the manager hands one (sync.recipient, init --recovery-recipient with --suite hybrid, secret recipients add on a hybrid set) and decrypt with a hybrid identity, and every server, relay and canary bundle already needs 0.24; what stops hybrid is the manager's age, Debian 13's 1.2.1, which has no hybrid keys
+  evidence: images/manager/Dockerfile:52-54
+  action: decided
+  options:
+  - |-
+    B: stay X25519: every kit in the bucket and every facts report opens to whoever breaks X25519 later
+  - |-
+    A: accept and generate hybrid recipients, with age 1.4.0 in the image, and fresh machines on hybrid keys where the kit's recipient is
+  lean: |-
+    A: accept and generate hybrid recipients, with age 1.4.0 in the image, and fresh machines on hybrid keys where the kit's recipient is
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    the manager image's age is Debian 13's 1.2.1 and the CI runners' Ubuntu 26.04 1.2.1, neither with age-keygen -pq; age 1.4.0's own release has it, by default
+  evidence: ".github/workflows/manager.yml:53-54"
+  action: decided
+  proposal: |-
+    ASSUMED: the manager image and its CI take age and age-keygen from age's own release, v1.4.0, checked by the sha256 of its linux-amd64 (63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd) and linux-arm64 (2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436) archives
+  options:
+  - "Debian's age: no hybrid keys until a Debian release ships 1.3"
+  - "age's release, sha256-pinned per architecture"
+  lean: "age's release, sha256-pinned per architecture"
+- n: 16
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:27:40Z"
+  attempt: 2
+  claim: |-
+    a machine installed with X25519 keys refuses a hybrid recovery key (morzer moves a set only by secret recipients migrate, which asks for an answer the recovery identity decrypts), so a join that adds the kit's hybrid recipient fails on every machine installed before
+  evidence: images/manager/src/dotdash_manager/core/join.py:113-117
+  action: decided
+  proposal: |-
+    ASSUMED: where the recovery recipient is hybrid, a fresh machine inits with --suite hybrid, and on one installed with X25519 keys, which refuses it, the script prints the secret recipients migrate command and joins all the same, keeping the recovery key it had
+  options:
+  - |-
+    fail the join: no machine installed before can be taken over once the kit is hybrid
+  - |-
+    say so with the migrate command and go on: that machine's backups open to its earlier recovery key until migrated
+  lean: |-
+    say so with the migrate command and go on: that machine's backups open to its earlier recovery key until migrated
+- n: 17
+  decision: 5
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T20:32:11Z"
+  attempt: 2
+  claim: |-
+    the manager takes age1pq1 recipients (adapters/age.py, settings.recovery, the kit's request and the web form) and makes hybrid identities with age-keygen -pq from age 1.4.0, which the image and CI install from its release by sha256; a fresh machine inits --suite hybrid under a hybrid kit, and one on X25519 keys keeps its recovery key and is told the migrate command. A morzer before 0.24, which refuses a hybrid sync.recipient, stops the join with its own refusal: no dotdash release installs on it anyway. The rig's e2e makes its authority and kit hybrid and takes over two machines on X25519 keys, so facts read through a hybrid identity there, in CI
+  evidence: pages/docs/reference/cryptography.md:103-111
+  action: decided

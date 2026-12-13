@@ -114,6 +114,19 @@ def test_a_machine_pins_both_authority_keys_and_a_morzer_before_025_the_minisign
     assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
 
 
+def test_a_hybrid_recovery_key_inits_hybrid_and_a_machine_on_x25519_keys_keeps_its_own(tmp_path):
+    hybrid = "age1pq1" + "q" * 1952
+    s = make(domain="relay.example.net", recovery=hybrid)
+    assert f"--recovery-recipient {hybrid} \\\n  --suite hybrid \\\n" in s
+    assert "--suite" not in make(domain="relay.example.net"), "an X25519 one, X25519 keys"
+    stand_in(tmp_path, refuse="secret recipients add")
+    r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+                       check=True)
+    assert f"secret recipients add {hybrid} --kind recovery" in (tmp_path / "calls").read_text().splitlines()
+    assert "r1 keeps the recovery key it had" in r.stderr and f"migrate --to hybrid --recovery {hybrid}" in r.stderr
+    assert r.stdout == "dotdash-joined r1 inst_7 RW7=\n", "and joins all the same"
+
+
 def test_a_machine_whose_morzer_refuses_unattended_updates_joins_staging_alone(tmp_path):
     """auto_apply needs a signature required, which a machine installed from
     a file may not: it says so and joins all the same."""

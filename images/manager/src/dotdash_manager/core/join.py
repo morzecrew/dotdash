@@ -111,11 +111,17 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
         skipped = f"join: the mirror {copy} did not answer, so it is no backup target yet: take {name} over again later"
         lines.append(f"{mz} backup target list --json | grep -qF {shlex.quote(json.dumps(copy))} || "
                      f"{mz} backup target add {shlex.quote(copy)}{cred} || echo {shlex.quote(skipped)}")
+    # One installed before on X25519 keys refuses a hybrid recovery key (and
+    # a hybrid one an X25519 key): it keeps the one it had, and the join goes on.
+    kept = f"join: {name} keeps the recovery key it had, as morzer says above"
+    if recovery.startswith("age1pq1"):
+        kept += (f"; where its keys are X25519, {mz} secret recipients migrate --to hybrid "
+                 f"--recovery {recovery} --dry-run plans their move to hybrid ones")
     return lines + [
         # init names it on a fresh machine; one installed before joining may
         # have none, and its backups would then die with it.
         (f"{mz} secret recipients list --json | grep -qF {shlex.quote(recovery)} || "
-         f"{mz} secret recipients add {shlex.quote(recovery)} --kind recovery"),
+         f"{mz} secret recipients add {shlex.quote(recovery)} --kind recovery || echo {shlex.quote(kept)}"),
     ]
 
 
@@ -271,6 +277,9 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
     mz = f"morzer --product {product}"
     init = ["morzer init", f"--release oci://ghcr.io/morzecrew/{IMAGES[bundle(m)]}:stable",
             f"--recovery-recipient {shlex.quote(recovery)}"]
+    if recovery.startswith("age1pq1"):
+        # A hybrid recovery key: its secrets on hybrid keys too (morzer 0.24).
+        init.append("--suite hybrid")
     lacking = None
     if m.kind == "server":
         if domain and upstreams is not None:
