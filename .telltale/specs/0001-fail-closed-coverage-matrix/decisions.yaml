@@ -14,10 +14,17 @@ decisions:
 - id: 2
   grade: ASSUMED
   text: |-
-    Each fail-closed scenario sends its probes by address (one TCP connection, one UDP datagram, one DNS query to the sink), so a DNS failure alone cannot pass it.
+    Each fail-closed scenario sends its probes by address: a TCP connection to the sink's 80 and 443, a UDP datagram to its 53 and to its 443, and a DNS query to its 53, so a DNS failure alone cannot pass it and UDP is tested past the DNS table.
   paths:
   - ".github/client-smoke.d/**"
   - ".github/client-mac-smoke.d/**"
+  history:
+  - at: "2026-12-13T15:43:30Z"
+    field: text
+    was: |-
+      Each fail-closed scenario sends its probes by address (one TCP connection, one UDP datagram, one DNS query to the sink), so a DNS failure alone cannot pass it.
+    why: The owner accepted p1#9 as built on 2026-12-13.
+    from: p1#9
 - id: 3
   grade: ASSUMED
   text: |-
@@ -46,7 +53,14 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's rule removed; Mac: the block drop out rule removed) before it is kept; that run is not committed.
+    Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's unreachable route removed, its rule kept so the health check passes; Mac: the block drop out rule removed), and the no-links one against Xray's direct outbound in place of block as the fallback; that run is not committed.
+  history:
+  - at: "2026-12-13T15:43:30Z"
+    field: text
+    was: |-
+      Each new assertion is shown to fail once against a deliberately broken kill switch (Linux: table 9002's rule removed; Mac: the block drop out rule removed) before it is kept; that run is not committed.
+    why: The owner accepted p1#5 as built on 2026-12-13.
+    from: p1#5
 - id: 8
   grade: ASSUMED
   text: |-
@@ -75,3 +89,49 @@ decisions:
   - |-
     B: a VM-based job that reboots; tests ordering, needs nested virtualisation on the runner
   lean: A
+- id: 11
+  grade: ASSUMED
+  text: |-
+    The Linux sink is a network namespace behind a veth; the probes' address, 198.51.100.10, has no route but the default, and an iptables mangle POSTROUTING TEE copies every packet for it that leaves by any interface but TUN into the sink, which logs each packet's source, protocol and port (no listeners).
+  from: p1#2
+- id: 12
+  grade: ASSUMED
+  text: |-
+    The tun stand-in server reaches the sink from 198.51.100.20, an address on the rig's lo, through an outbound bound to eth0 (sendThrough and sockopt interface), and only the sink's address takes that outbound.
+  from: p1#3
+- id: 13
+  grade: ASSUMED
+  text: |-
+    The gateway's Xray-down sink check runs with FORWARD's policy ACCEPT, so only the kill switch stands between the LAN device and the uplink.
+  from: p1#4
+- id: 14
+  grade: ASSUMED
+  text: |-
+    The matrix gains a row: a socket another process binds to the uplink. It reads designed, not guaranteed, until the kill switch tells Xray's own sockets apart by a mark rather than by their interface, and then it is asserted under the sink.
+  from: p1#16
+- id: 15
+  grade: ASSUMED
+  text: |-
+    P1 runs under the sink the matrix's P1 cells; matrix rows 1, 9 and 11, and row 10's mark: and uid:, keep their existing checks, and are moved under the sink when their phase or a regression asks.
+  from: p1#17
+- id: 16
+  grade: ASSUMED
+  text: |-
+    Row 7 covers the fail-closed assertions; the oracle's calibration (row 3) is shown to fail by a sink that hears nothing, not by a broken kill switch.
+  from: p1#18
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The gateway's Xray-down check stops and starts Xray inside the gateway block, with TUN shown gone before the LAN device's probes.
+  from: p1#19
+- id: 18
+  grade: ASSUMED
+  text: "Linux probes run as root, or in the LAN device's namespace."
+  from: p1#20
+- id: 19
+  grade: ASSUMED
+  text: |-
+    The Linux kill switch lets a packet out by the uplink only when it carries a firewall mark that Xray's own outbounds set (sockopt mark on every outbound the templates and subscriptions give), not because its socket is bound to the uplink; an unprivileged process binding with SO_BINDTODEVICE or IP_UNICAST_IF no longer leaves around dotdash. Matching by uid was declined: Xray runs as root, so every root process would pass. The owner chose a mark on 2026-12-13, answering P1's p1#16.
+  paths:
+  - "bundles/client/killswitch/**"
+  - "bundles/client/templates/**"
