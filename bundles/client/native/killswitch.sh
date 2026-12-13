@@ -79,6 +79,7 @@ rules() {
 pass quick on lo0 all
 pass quick on ${TUN} all
 pass out quick proto { tcp udp } all group _dotdash
+pass out quick all
 $(printf '%s\n' "$bypass" | sed -n 's/^group \(.*\)/pass out quick proto { tcp udp } all group \1/p')
 $(! printf '%s\n' "$bypass" | grep -qx tailnet || printf '%s\n' 'pass out quick inet to 100.64.0.0/10' 'pass out quick inet6 to fd7a:115c:a1e0::/48')
 pass out quick proto { tcp udp } to 100.100.100.100 port 53

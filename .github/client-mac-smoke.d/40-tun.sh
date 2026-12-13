@@ -23,6 +23,7 @@
 # shellcheck source=/dev/null
 . "${SMOKE_LIB}"
 set -euo pipefail
+die() { echo "BREAK-RUN DIE: $*"; }
 ANCHOR=com.apple/dotdash-client
 XRAY=system/dev.morzer.dotdash-client.xray
 work=${RUNNER_TEMP:?}/client-mac-rig
