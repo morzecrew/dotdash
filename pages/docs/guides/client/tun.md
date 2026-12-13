@@ -76,19 +76,13 @@ any packet that leaves around dotdash rather than by a request failing.
 | Xray killed | tested | — | tested |
 | No links in the subscription | tested | — | tested |
 | The kill switch and Xray both restarting, as in an update | tested | — | tested |
-| From boot, before Xray starts | tested | — | designed |
+| From boot, before Xray starts | designed | — | designed |
 | DNS to any resolver while Xray is down | tested | tested | tested |
-| IPv6 | tested | tested | designed |
+| IPv6 | designed | designed | designed |
 | A mesh VPN's own traffic while Xray is down | tested | — | tested |
 | `bypass` lets around only what it names | tested | — | tested |
 | `killswitch=off`, then on again | tested | — | tested |
 | A program that binds its sockets to the network interface | tested | — | tested |
-
-- From boot is tested by running the step morzer runs at boot by hand, not
-  by rebooting: that it runs before the network comes up is designed.
-- From the network coming up at boot until the client starts, a program that
-  binds its sockets to the network interface is not held. The kill switch
-  holds it within 5 seconds of the client starting.
 
 ### From boot
 

@@ -143,3 +143,67 @@ entries:
     The tun guide's guarantees table reads tested in the Mac column for Xray up, stopped, killed, no links, the update, DNS while Xray is down and a program bound to the interface, each asserted under the sink in the Mac smoke; the boot and IPv6 Mac cells are P3's and stay as P3 wrote them, and the table's other lines are P3's own text (its branch), so the two merge by taking each phase's cells.
   evidence: pages/docs/guides/client/tun.md:66-85
   action: decided
+- n: 12
+  at: "2026-12-13T20:57:20Z"
+  note: |-
+    Row 8's table is not on main yet: P3 builds it (§10 gives §5.6 to P3) on its own branch, so this branch adds the same table with the Mac column as this phase's smoke asserts it and every other cell as main's smokes do today (boot and IPv6 designed on Linux and as a gateway, P3 making them tested); P3's two notes under the table, on boot, are left to P3. The two branches' table lines conflict on merge, and the second to merge takes P3's Linux cells and this phase's Mac cells. The '—' cells are §5.1's, a scenario that does not apply.
+- n: 13
+  decision: 6
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T20:57:20Z"
+  attempt: 1
+  claim: |-
+    §5.4 has the Mac stop Xray by morzer stop of the service, but morzer stop takes no service and stops the whole product, the kill switch's service with it; Xray gone with the kill switch's service still running is shown instead by the update's loop across morzer restart killswitch xray, which restarts the kill switch first and then Xray, and by the SIGKILL loop.
+  evidence: "../morzer@8160c555:internal/cli/stop.go:14-28"
+  action: departed
+  proposal: |-
+    ASSUMED: On the Mac, Xray stopped is morzer stop of the whole product, its kill switch's service too, whose rules stay; Xray gone while the kill switch's service runs is covered by the SIGKILL loop and by the update's loop across a restart of the kill switch and then Xray.
+  options:
+  - |-
+    launchctl bootout of Xray's label alone: a stop morzer never makes, and KeepAlive does not hold a booted-out job, so the client would need a bootstrap by hand
+  lean: morzer stop as it is, the loops for Xray alone
+- n: 14
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-13T20:57:25Z"
+  attempt: 1
+  claim: |-
+    Each Mac scenario passes or fails on the sink's log since it began, never on a request: anything from a source but the server's 198.51.100.20 fails it. That address is an alias on the Mac's uplink, which only the stand-in's sink outbound binds to; an unbound probe takes the uplink's own address, as every leak in the break run did, so the client's own address is read as on Linux (p1#21): this machine's side, the server's address apart.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151231728430/logs | grep "BREAK-RUN DIE: with Xray stopped"` with Xray stopped: the sink got packets from this Mac's side: 4 192.168.64.18 tcp 443 4 192.168.64.18 tcp 80 2 192.168.64.18 udp 443 4 192.168.64.18 udp 53
+  action: decided
+- n: 15
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-13T20:57:32Z"
+  attempt: 1
+  claim: |-
+    The Mac's DNS-while-Xray-down cell can only be tested by a process's own query: the rig's anchor lets _mdnsresponder out ahead of the kill switch (row 5), and mDNSResponder is the way every app's lookup leaves a Mac.
+  evidence: bundles/client/native/killswitch.sh:84
+  action: decided
+  proposal: |-
+    ASSUMED: The Mac's DNS-while-Xray-down cell reads tested, by user nobody's datagram and DNS query to the sink's port 53 with Xray stopped and killed: pf's port-53 block names no user or group, so mDNSResponder, which the rig alone exempts, meets the same rule.
+  options:
+  - |-
+    designed, with a note on mDNSResponder: undersells a rule the smoke does exercise
+  - |-
+    drop _mdnsresponder from the rig's anchor during the Xray-down checks: the runner's own lookups fail meanwhile, and its system resolver points nowhere the sink hears
+  lean: tested, as built
+- n: 16
+  at: "2026-12-13T20:57:37Z"
+  note: |-
+    Correction to p2#15: the port-53 rule is bundles/client/native/killswitch.sh:85; line 84 is the pass to 100.100.100.100.
+- n: 17
+  decision: 16
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T20:57:37Z"
+  attempt: 1
+  claim: |-
+    With Xray up, the Mac's plain probes go into utun99 before any pf rule, so no break of the kill switch can fail their half of that scenario; in the break run only the bound sockets leaked there, and the plain UDP and port-53 probes failed in every Xray-down scenario instead, as row 16 has it for Linux.
+  evidence: |-
+    `gh api repos/morzecrew/dotdash/actions/jobs/151231728430/logs | grep "BREAK-RUN DIE: with Xray killed"` with Xray killed: the sink got packets from this Mac's side: 60 192.168.64.18 tcp 443 60 192.168.64.18 tcp 80 57 192.168.64.18 udp 443 106 192.168.64.18 udp 53
+  action: decided
