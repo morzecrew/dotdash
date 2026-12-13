@@ -482,6 +482,7 @@ no6 "with ipv6=block and Xray stopped"
 sudo docker start "${client}" >/dev/null
 sudo morzer config unset ipv6 >/dev/null
 through 15 || { routes; die "back on ipv6=allow, a plain request did not go through TUN and dotdash"; }
+client=$(service_container xray) # re-created by the change
 
 # An update or a restart stops the kill switch too: its rules stay, so with
 # Xray gone as well nothing gets out, and its next start adds none twice.
