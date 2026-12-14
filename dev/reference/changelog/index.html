@@ -6231,6 +6231,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><strong>The client needs morzer 0.26.0</strong>: run <code>sudo morzer self-update</code> on each client before updating it; an older morzer refuses the release and keeps the one it runs. On Linux it checks Docker and Compose again, on a Mac neither.</p>
+</li>
+<li>
+<p>The manager's image and <code>bootstrap.sh</code> carry morzer 0.26.0, which reads the fleet rows machines on 0.25 write, and writes documents 0.25 reads, so the manager and machines update in either order.</p>
+</li>
+<li>
 <p><strong>The client logs no destination by default</strong>: Xray's log no longer records each connection and where it went. <code>diagnostics=on</code> brings it back while you need it.</p>
 </li>
 <li>
