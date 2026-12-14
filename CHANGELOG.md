@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-14
+
 ### Added
 
 - **The manager offers cyberchef, memos and dufs among the cover apps**: a data toolkit anyone can use, a note-taking app's sign-in page and a file server behind a password. **Add a cover app** and **Swap to** install them, **Uninstall** takes them off; each installs once dotdash-utils releases it.
@@ -49,7 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
 
-- **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.
+- **`scripts/bootstrap.sh` installs morzer 0.26.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.
 
 ### Security
 
@@ -1541,7 +1543,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/morzecrew/dotdash/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/morzecrew/dotdash/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/morzecrew/dotdash/compare/v0.33.1...v0.34.0
