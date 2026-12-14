@@ -44,3 +44,21 @@ entries:
   at: "2026-12-14T04:21:10Z"
   note: |-
     diagnostics stays off the manifest's managed list: it is the device's own switch, so an authority's document never turns a device's destination log on.
+- n: 6
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T04:45:12Z"
+  attempt: 1
+  claim: |-
+    Xray refuses a config where two routing rules share a ruleTag (duplicate ruleTag), so group names alone fail as soon as a group has two rules: the two sub rules under tun, the tun DNS rules, two lines of one rule parameter; the client did not start on a Mac.
+  evidence: |-
+    `gh api "repos/XTLS/Xray-core/contents/app/router/router.go?ref=v26.11.9" --jq .content | base64 -d | sed -n 135,137p` if rr.RuleTag != "" && existTags[rr.RuleTag] { return errors.New("duplicate ruleTag ", rr.RuleTag)
+  action: departed
+  proposal: |-
+    ASSUMED: Every routing rule carries a ruleTag of its own, naming its group: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
+  options:
+  - "group names alone: Xray refuses the config"
+  - |-
+    index from 0 (range's own): no counter in the template, but direct-0 is the first line
+  lean: "N from 1, the parameter's line"

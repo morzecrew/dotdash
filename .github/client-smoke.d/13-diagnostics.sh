@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # By default Xray logs no destination. diagnostics=on logs each connection
-# and, by the rules' ruleTag, names the rule group that took it: here a
-# direct rule's and the last rule's, which sends the rest through dotdash.
+# and, by the rules' ruleTag, names the rule that took it: here direct_rules'
+# second line (direct-2), and the last rule's, which sends the rest through
+# dotdash (default).
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -26,13 +27,13 @@ echo "13-diagnostics.sh: by default Xray logs no destination"
 # As 10-rules.sh: the health check probes a host the direct rule leaves alone.
 sudo morzer config set diagnostics=on probe_url=https://www.google.com/generate_204 >/dev/null \
   || die "could not turn diagnostics on"
-printf 'DOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
+printf '# a comment counts as a line\nDOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
 since=$(date -u +%FT%TZ)
 until_204 https://www.gstatic.com/generate_204 "with diagnostics on, a direct rule's host does not get out"
 until_204 https://www.google.com/generate_204 "with diagnostics on, the proxy port does not get out through dotdash"
 logs=$(xray_log "${since}")
 missing=()
-for want in 'Hit route rule: \[direct\] so taking detour \[direct\] for \[tcp:www\.gstatic\.com:443\]' \
+for want in 'Hit route rule: \[direct-2\] so taking detour \[direct\] for \[tcp:www\.gstatic\.com:443\]' \
   'Hit route rule: \[default\] so taking detour \[dotdash-[^]]+\] for \[tcp:www\.google\.com:443\]'; do
   grep -qE "${want}" <<<"${logs}" || missing+=("${want}")
 done
