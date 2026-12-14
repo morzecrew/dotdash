@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **manager**: a line switched to **Through the manager** names the release its machines run, so after that Publish no machine updates itself. Before, each one's update timer kept installing releases until the manager named one, with auto-apply off at a second Publish.
 
+- **manager**: a cover app release that moves its data to a newer generation now waits for you on each machine whose release reads an older one: through the manager it goes to the draft at the app's hour, not out with auto-apply. Its machine page and update dialogs say why and offer its ticket.
+
 - **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
 
 - **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.

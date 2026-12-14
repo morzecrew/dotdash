@@ -115,6 +115,20 @@ def test_rollback_safe_and_unattended_are_the_manifests(manifest, safe, unattend
     assert (got.rollback_safe, got.unattended) == (safe, unattended)
 
 
+def test_a_release_leaving_a_later_data_generation_than_a_machines_reads_needs_you_there():
+    """As morzer's unattended gate judges it: the installed release's
+    database_schema_max against the new one's database_schema_produces."""
+    two = read(Registry(archive(MANIFEST.replace(b"  database: none\n", b"  database_schema_produces: 2\n"
+                                                                         b"  database_schema_max: 2\n"))))
+    assert (two.unattended, two.database_schema_produces, two.database_schema_max) == (True, 2, 2)
+    one, none = two.model_copy(update={"database_schema_produces": 1, "database_schema_max": 1}), read(Registry(archive()))
+    assert releases.needs(two, one) and not releases.needs(two, two) and not releases.needs(one, one)
+    assert not releases.needs(two, none), "one that declares no generation reads any"
+    assert releases.needs(two, None) and not releases.needs(one, None), "not read yet: taken to read the first"
+    assert not releases.needs(none, one) and releases.needs(none.model_copy(update={"unattended": False}), one), \
+        "one that declares none, as the release alone says"
+
+
 def test_a_registry_that_refuses_or_serves_no_bundle_is_said_never_raised_through():
     with pytest.raises(Failed, match="refused an anonymous pull: HTTP 403"):
         read(Registry(archive(), token=False))
@@ -176,6 +190,36 @@ def test_each_kind_is_read_hourly_and_keeps_its_last_good_answer():
     assert (rl.state, rl.why) == ("unknown", "not read: RuntimeError")
 
 
+def test_the_release_a_machine_runs_is_read_by_its_tag_where_its_lines_newest_leaves_a_generation():
+    asked, now = [], [1_800_000_000.0]
+
+    def fake(repo, seen, ref="stable"):
+        asked.append((repo, ref))
+        if ref == "0.4.0":
+            raise Failed("ghcr.io refused it")
+        n = (2 if ref == "stable" else 1) if repo == "dotdash-utils/uptime-kuma" else 0
+        return ReleaseInfo(version="0.6.0" if ref == "stable" else ref, rollback_safe=True, unattended=True,
+                           database_schema_produces=n, database_schema_max=n)
+
+    r = Releases(read=fake, clock=lambda: now[0], tags=lambda repo: [])
+
+    async def kick():
+        r.kick({("uptime-kuma", "0.5.0"), ("uptime-kuma", "0.4.0"), ("server", "0.30.0")})
+        await r.task
+
+    asyncio.run(kick())
+    assert [a for a in asked if a[1] != "stable"] == [("dotdash-utils/uptime-kuma", "0.4.0"),
+                                                      ("dotdash-utils/uptime-kuma", "0.5.0")], \
+        "not the server's: its newest leaves none"
+    assert r.known[("uptime-kuma", "0.5.0")].database_schema_max == 1
+    asked.clear()
+    asyncio.run(kick())
+    assert asked == [], "each read once, a failed one again after RETRY"
+    now[0] += releases.RETRY
+    asyncio.run(kick())
+    assert ("dotdash-utils/uptime-kuma", "0.4.0") in asked and ("dotdash-utils/uptime-kuma", "0.5.0") not in asked
+
+
 def test_each_minors_newest_patch_is_read_from_the_tags_across_pages():
     def registry(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/token":
@@ -206,7 +250,8 @@ def test_the_channels_newest_is_offered_and_rates_a_staged_release():
     assert after.channels["relay"].newest.version == "0.18.0"
 
     by = {m.name: m for m in views.machines(net, r.known)}
-    assert by["r1"].staged == "0.18.0" and by["r1"].staged_rollback_safe is False
+    assert by["r1"].staged == "0.18.0" and by["r1"].staged_rollback_safe is False and by["r1"].staged_produces == 0
+    assert by["r1"].schema_max is None, "0.17.0 not read"
     assert by["a"].staged is None and by["a"].staged_rollback_safe is None
     assert {m.name: m.staged_rollback_safe for m in views.machines(net)}["r1"] is None, "not read: not said"
 

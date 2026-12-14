@@ -80,12 +80,20 @@ function Flow({onOpenChange, kind}: Omit<Props, 'open'>) {
     const offerOf = (m: Machine): Offer => {
         const r = network.channels?.[channelOf(m)]?.newest
         return r?.version === version
-            ? {version, from: 'channel', rollbackSafe: r.rollback_safe, unattended: r.unattended}
+            ? {
+                  version,
+                  from: 'channel',
+                  rollbackSafe: r.rollback_safe,
+                  unattended: r.unattended,
+                  produces: r.database_schema_produces,
+              }
             : {version, from: 'channel', rollbackSafe: null}
     }
     const whyOf = (m: Machine) => ticketWhy(m, offerOf(m), false)
     const needsYou = targets.length > 0 && targets.every((m) => whyOf(m) === 'needsYou')
-    const safe = targets.length > 0 && targets.every((m) => offerOf(m).rollbackSafe === true)
+    // Not where it leaves a machine's data at a later generation: going back then needs the backup restored.
+    const safe =
+        targets.length > 0 && targets.every((m) => offerOf(m).rollbackSafe === true && whyOf(m) !== 'generation')
     const options = (u: boolean) =>
         versionsOf(u).map((v, i) => (
             <option

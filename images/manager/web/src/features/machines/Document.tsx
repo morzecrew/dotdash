@@ -13,7 +13,7 @@ import {StatusText} from '@/shared/ui/StatusText'
 
 import type {Machine} from './api'
 import {agoText, fetchWell} from './health'
-import {takesRelease, TIMER, type Offer} from './release'
+import {raises, takesRelease, TIMER, type Offer} from './release'
 import {SyncNowDialog, UpdateDialog} from './Tickets'
 
 const t = en.machines
@@ -213,8 +213,14 @@ function ReleaseCard({machine: m, offer, onUpdate}: {machine: Machine; offer: Of
                             value: (
                                 <>
                                     {offer.version}{' '}
-                                    {offer.rollbackSafe != null && (
-                                        <span className='k-muted'>· {offer.rollbackSafe ? c.safe : c.leftForYou}</span>
+                                    {raises(m, offer) ? (
+                                        <span className='k-muted'>· {c.generation}</span>
+                                    ) : (
+                                        offer.rollbackSafe != null && (
+                                            <span className='k-muted'>
+                                                · {offer.rollbackSafe ? c.safe : c.leftForYou}
+                                            </span>
+                                        )
                                     )}
                                 </>
                             ),

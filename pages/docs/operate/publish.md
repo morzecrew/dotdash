@@ -192,9 +192,10 @@ after that Publish none updates itself:
   night's kinds go in that order.
 - **With auto-apply off**, it waits in the draft for Publish. A newer release
   replaces it there.
-- **A release that needs you** waits in the draft either way. Next says so:
-  after Publish, **Make ticket** on each machine's row, or **Update to** on
-  its page.
+- **A release that needs you** waits in the draft either way. So does a
+  cover app release that moves its data to a newer generation than a
+  machine's release reads. Next says so: after Publish, **Make ticket** on
+  each machine's row, or **Update to** on its page.
 
 The kind's release only moves forward. A machine's own release and **Hold
 every update** still win. Nightly keeps working while the manager is down;

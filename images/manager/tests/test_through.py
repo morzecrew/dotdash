@@ -16,9 +16,10 @@ from dotdash_manager.app.releases import Channel, ReleaseInfo, Releases
 DAY = 86400
 
 
-def channel(version: str, at: int = 0, unattended: bool = True) -> Channel:
-    return Channel(channel="c", state="ok", newest=ReleaseInfo(version=version, released_at=at,
-                                                                rollback_safe=unattended, unattended=unattended))
+def channel(version: str, at: int = 0, unattended: bool = True, generation: int = 0) -> Channel:
+    return Channel(channel="c", state="ok", newest=ReleaseInfo(
+        version=version, released_at=at, rollback_safe=unattended, unattended=unattended,
+        database_schema_produces=generation, database_schema_max=generation))
 
 
 def fleet(kinds: list[str], auto: bool):
@@ -75,6 +76,33 @@ def test_one_machine_goes_at_once_a_hold_holds_it_and_cover_apps_take_their_newe
     assert through.step(net, net.observed, {"utility": channel("0.5.0")}, NOW) == [], "no acme-dns here"
     net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"hold_updates": True})})
     assert through.step(net, net.observed, {"server": channel("0.31.1")}, NOW) == []
+
+
+def test_a_release_leaving_a_later_data_generation_than_a_cover_app_reads_is_drafted_for_you_not_sent():
+    """morzer's gate refuses it on that machine, so auto-apply leaves it in
+    the draft at the cover apps' hour; one at the generation it reads, or one
+    that declares none, goes out."""
+    def kuma():
+        net = fleet(["app"], auto=True)
+        draft.change(net, lambda r: r["app"].append({"name": "a1-kuma", "product": "uptime-kuma", "host": "a1",
+                                                     "folder": "a1"}))
+        net.live = net.draft.model_copy(deep=True)
+        net.observed.rows["a1-kuma"] = row("0.5.0", morzer="0.23.0")
+        return net
+
+    known = {("uptime-kuma", "0.5.0"): channel("0.5.0", generation=1).newest}
+    net = kuma()
+    [line] = through.step(net, net.observed, {"uptime-kuma": channel("0.6.0", generation=2)}, NOW, known)
+    assert (net.live.roster.app_release, net.draft.roster.app_release) == (None, "0.6.0")
+    assert line.outcome == "warning" and line.said.endswith("it needs you: then each machine's Update to on its page")
+    net = kuma()
+    through.step(net, net.observed, {"uptime-kuma": channel("0.6.0", generation=2)}, NOW, {})
+    assert net.live.roster.app_release is None, "0.5.0 not read yet: taken to read the first generation"
+
+    for same in (channel("0.5.1", generation=1), channel("0.5.1")):
+        net = kuma()
+        [line] = through.step(net, net.observed, {"uptime-kuma": same}, NOW, known)
+        assert net.live.roster.app_release == "0.5.1" and line.said.endswith("sent by the manager at their hour")
 
 
 def test_switching_a_line_through_the_manager_names_the_release_its_machines_run(tmp_path):

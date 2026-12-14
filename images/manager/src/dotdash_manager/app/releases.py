@@ -13,8 +13,10 @@ manifest's org.opencontainers.image.created, when the release was pushed.
 
 Each kind is read every EVERY seconds (RETRY after a failure), from the observe
 loop, outside its lock, and the layer only when the channel's manifest
-changed. Offline, refused or malformed is said (why), never raised: the last
-good answer is kept (stale), and a kind never read is unknown. Through the
+changed; the release a machine runs is read once by its tag, where its
+line's newest leaves a data generation (needs). Offline, refused or
+malformed is said (why), never raised: the last good answer is kept
+(stale), and a kind never read is unknown. Through the
 manager's proxy where it has one: httpx reads the environment's HTTPS_PROXY,
 which api.app.outbound sets. What it reads is shown, never installed: TLS to
 the registry is its only check.
@@ -70,8 +72,14 @@ class ReleaseInfo(BaseModel):
     # Whether a machine's update timer installs it by itself, as far as the
     # release says (morzer's AssessUnattended): rollback_safe and no database
     # to restore. A machine's own morzer may still hold it, by its
-    # upgrade_from or its own settings.
+    # upgrade_from or its own settings, and by the data generation its
+    # release reads (needs).
     unattended: bool
+    # Its compatibility.database_schema_produces and database_schema_max: the
+    # data generation it leaves its app's data at, and the newest it reads;
+    # 0 where it declares none.
+    database_schema_produces: int = 0
+    database_schema_max: int = 0
 
 
 class Channel(BaseModel):
@@ -154,10 +162,21 @@ def release(text: bytes, created: str | None) -> ReleaseInfo:
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Failed("its manifest.yaml names no release")
     safe = compat.get("rollback_safe") is True
-    produces = compat.get("database_schema_produces")
-    restores = not (compat.get("database") == "none" or backup.get("data") == "none"
-                    or (type(produces) is int and produces > 0))
-    return ReleaseInfo(version=version, released_at=_epoch(created), rollback_safe=safe, unattended=safe and not restores)
+    produces, most = (n if type(n) is int and n > 0 else 0
+                      for n in (compat.get("database_schema_produces"), compat.get("database_schema_max")))
+    restores = not (compat.get("database") == "none" or backup.get("data") == "none" or produces)
+    return ReleaseInfo(version=version, released_at=_epoch(created), rollback_safe=safe, unattended=safe and not restores,
+                       database_schema_produces=produces, database_schema_max=most)
+
+
+def needs(info: ReleaseInfo, installed: ReleaseInfo | None) -> bool:
+    """Whether info needs you on a machine that runs installed, as morzer's
+    unattended gate judges it (AssessUnattended, AssessRollback): it isn't
+    unattended, or it leaves its app's data at a newer generation than
+    installed reads (its database_schema_max; 0, none declared, reads any).
+    installed None, not read yet, is taken to read the first generation."""
+    reads = installed.database_schema_max if installed else 1
+    return not info.unattended or 0 < reads < info.database_schema_produces
 
 
 def fetch(repo: str, seen: dict[str, ReleaseInfo], ref: str = CHANNEL, registry: str = REGISTRY,
@@ -239,20 +258,23 @@ def list_tags(repo: str, registry: str = REGISTRY, transport: httpx.BaseTranspor
 
 
 class Releases:
-    def __init__(self, read: Callable[[str, dict[str, ReleaseInfo]], ReleaseInfo] | None = None,
+    def __init__(self, read: Callable[..., ReleaseInfo] | None = None,
                  clock: Callable[[], float] = time.time, tags: Callable[[str], list[str]] | None = None):
         self.read, self.clock, self.tags = read or fetch, clock, tags or list_tags
         self.channels = {k: Channel(channel=channel(k)) for k in IMAGES}
-        # Every release read, by kind and version, for a machine's staged one:
-        # a version's tag is pushed once.
+        # Every release read, by kind and version, for a machine's staged one
+        # and the one it runs: a version's tag is pushed once.
         self.known: dict[tuple[str, str], ReleaseInfo] = {}
         self.seen: dict[str, ReleaseInfo] = {}
         self.tried: dict[str, float] = {}
+        self.running: set[tuple[str, str]] = set()
         self.task: asyncio.Task | None = None
 
-    def kick(self) -> None:
+    def kick(self, running: Iterable[tuple[str, str]] = ()) -> None:
         """A refresh in the background, unless one runs: the observe loop's
-        round never waits on the registry."""
+        round never waits on the registry. running, the releases machines run
+        by line and version, for refresh to read those it needs."""
+        self.running = set(running)
         if self.task is None or self.task.done():
             self.task = asyncio.create_task(self.refresh(), name="releases")
 
@@ -281,3 +303,16 @@ class Releases:
                 patches = c.releases
             self.channels[kind] = c.model_copy(update={"state": "ok", "newest": r, "releases": patches,
                                                        "read_at": int(now), "why": None})
+        # The release a machine runs, by its tag, where its line's newest leaves a data generation: the one it
+        # reads, which says whether that newest needs you there (needs). Once read, kept; RETRY after a failure.
+        for kind, v in sorted(self.running - self.known.keys()):
+            c, key = self.channels.get(kind), f"{kind}:{v}"
+            if not (c and c.newest and c.newest.database_schema_produces and VERSION.fullmatch(v)) \
+                    or now < self.tried.get(key, float("-inf")) + RETRY:
+                continue
+            self.tried[key] = now
+            try:
+                self.known[(kind, v)] = await asyncio.to_thread(self.read, IMAGES[kind], self.seen, v)
+            except Exception as e:
+                if not isinstance(e, Failed):
+                    log.exception("releases: %s %s not read", kind, v)

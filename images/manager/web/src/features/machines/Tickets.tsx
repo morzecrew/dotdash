@@ -994,7 +994,7 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
                     </div>
                 ))}
             </div>
-            {offer.rollbackSafe === true && (
+            {offer.rollbackSafe === true && why !== 'generation' && (
                 <div className='k-callout mt-4'>
                     <ShieldCheck className='k-icon' />
                     <span>

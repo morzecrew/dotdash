@@ -524,6 +524,8 @@ export const en = {
             byTicket: 'Through a command.',
             because: {
                 needsYou: (version: string) => `${version} needs you first, so Publish can’t send it.`,
+                generation: (version: string) =>
+                    `${version} moves its data to a newer generation: run its update yourself.`,
                 morzer: (_: string, morzer: string | null) =>
                     `Its morzer${morzer ? ` ${morzer}` : ''} takes no release from the manager: 0.21 and later do.`,
                 syncOff: () => 'Its sync is off, so it fetches no document.',
@@ -2317,6 +2319,7 @@ export const en = {
             newest: 'Newest',
             safe: 'marked safe to roll back',
             leftForYou: 'left for you: not marked safe to roll back',
+            generation: 'left for you: it moves its data to a newer generation',
             byItself: 'By itself',
             nightly: (at: string, untilPublish = false) =>
                 `${untilPublish ? 'until the next Publish, ' : ''}installs nightly at ${at} UTC, what may roll back`,

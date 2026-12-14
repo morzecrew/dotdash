@@ -279,9 +279,11 @@ class Observer:
                 await self.backups.verify()
         if sent is not None:
             await self.watch()
+            net = self.vault.network
             if self.releases:
-                self.releases.kick()
-            if net := self.vault.network:
+                # With the release each machine runs, for what a newer one needs there (through.needs).
+                self.releases.kick(through.runs(net) if net else ())
+            if net:
                 for source, key in ((self.ips, net.settings.cleanip_key), (self.ipapi, net.settings.ipapi_key)):
                     if source:
                         source.kick(exits(net), key)
@@ -347,7 +349,8 @@ class Observer:
             ceiling = net.settings.update_minutes * 60
             # A kind through the manager moved to its channel's newest, and Update now's one-offs back to Nightly
             # once their machines run them (app.through), so auto-apply sends either.
-            for line in [*through.step(net, o, self.releases.channels if self.releases else {}, now),
+            channels, known = (self.releases.channels, self.releases.known) if self.releases else ({}, {})
+            for line in [*through.step(net, o, channels, now, known),
                          *through.settle(net, o, now)]:
                 activity.add(o, line)
             live = net.live.roster
