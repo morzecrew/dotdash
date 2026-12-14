@@ -2641,7 +2641,9 @@ named release installs only if it can be rolled back.</p>
 held, or refused with why. <strong>Waits for …</strong> names a release it will install.</p>
 <h3 id="through-the-manager">Through the manager<a class="headerlink" href="#through-the-manager" title="Permanent link">&para;</a></h3>
 <p>On a kind's line set to <strong>Through the manager</strong>, the manager names each new
-release its channel offers, in place of each machine's update timer:</p>
+release its channel offers, in place of each machine's update timer. The
+switch names the release its machines run, the lowest where they differ, so
+after that Publish none updates itself:</p>
 <ul>
 <li><strong>With auto-apply on</strong>, a release goes out at the kind's hour: servers at
   02:00 UTC, relays 04:00, acme-dns 05:00, canaries 06:00, cover apps 06:30.

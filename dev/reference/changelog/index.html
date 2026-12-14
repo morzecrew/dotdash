@@ -6252,6 +6252,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p><strong>client</strong>: a domain rule now matches what an app hands the proxy port by address, as an app that looks names up itself does with SOCKS5. The proxy port reads the name from the traffic for the rules; IP rules still match the address, which the connection keeps.</p>
 </li>
 <li>
+<p><strong>manager</strong>: a line switched to <strong>Through the manager</strong> names the release its machines run, so after that Publish no machine updates itself. Before, each one's update timer kept installing releases until the manager named one, with auto-apply off at a second Publish.</p>
+</li>
+<li>
 <p><strong>The documented way to take a Linux client's kill switch rules out when Xray can't start works</strong>: after <code>sudo morzer stop</code>, run <code>sudo /opt/dotdash-client/current/killswitch/killswitch.sh off</code>. morzer runs no task while the client is stopped, so <code>killswitch-off</code> couldn't.</p>
 </li>
 <li>
