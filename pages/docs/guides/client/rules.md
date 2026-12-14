@@ -102,15 +102,17 @@ went, and which rule sent it there, turn diagnostics on:
 Each connection gives two lines, such as:
 
     accepted tcp:example.org:443 [proxy -> direct]
-    Hit route rule: [direct] so taking detour [direct] for [tcp:example.org:443]
+    Hit route rule: [direct-2] so taking detour [direct] for [tcp:example.org:443]
 
 The first names where the connection came in (`proxy` for the proxy port,
 `tun` for the TUN) and the outbound it left by: `direct`, `block`, or a
-dotdash link such as `dotdash-1-reality`. The second names the rule group
-that matched: `block`, `proxy` or `direct` for your rules, `ipv6-block` for
-`ipv6=block`, `probe` and `sub` for the health check and the subscription,
-`dns` for DNS, and `default` when no rule of yours matched and the
-connection went through dotdash.
+dotdash link such as `dotdash-1-reality`. The second names the rule that
+matched. One of your rules is its parameter and its line, counted from 1
+with blank and comment lines: `direct-2` is the second line of
+`direct_rules`, `block-1` the first of `block_rules`. The others are
+`ipv6-block` for `ipv6=block`, `probe` and `sub` for the health check and
+the subscription, `dns` for DNS, and `default` when no rule of yours
+matched and the connection went through dotdash.
 
 The log then records every site this device visits. Turn it off when done:
 

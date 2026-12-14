@@ -150,9 +150,9 @@ subscription is still fetched through the fastest. */}}
       {"tag": "sub", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}, "fallbackTag": "direct"}
     ],
     "rules": [
-      {"type": "field", "ruleTag": "dns", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "dns-internal", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
       {{- if $tun }}
-      {"type": "field", "ruleTag": "dns", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
+      {"type": "field", "ruleTag": "dns-resolver", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
       {"type": "field", "ruleTag": "dns", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
       {{- end }}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
@@ -165,20 +165,23 @@ subscription is still fetched through the fastest. */}}
       {"type": "field", "ruleTag": "probe", "inboundTag": ["probe"], {{ $to }}},
       {{- /* Only the entrypoint, which fetches, gets the sub balancer; any
       other process on this Mac goes to dotdash as through the probe port. */}}
-      {"type": "field", "ruleTag": "sub", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
+      {"type": "field", "ruleTag": "sub-entrypoint", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
       {"type": "field", "ruleTag": "sub", "inboundTag": ["sub"], {{ $to }}},
       {{- /* Each kept line of the rule parameters, blank and "#" lines
-      skipped; backslashes doubled before quote, which escapes only quotes. */}}
-      {{- range lines .Parameters.block_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "block", {{ template "rule" $l }}, "outboundTag": "block"},
+      skipped; backslashes doubled before quote, which escapes only quotes.
+      Xray refuses two rules with one ruleTag: each is its group and its
+      line in the parameter, from 1 ($n grows a dot a line), so
+      diagnostics=on names direct-3 for direct_rules' third line. */}}
+      {{- $n := "" }}{{ range lines .Parameters.block_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", "ruleTag": "block-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "block"},
       {{- end }}{{ end }}
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
-      {{- range lines .Parameters.proxy_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "proxy", {{ template "rule" $l }}, {{ $to }}},
+      {{- $n := "" }}{{ range lines .Parameters.proxy_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
-      {{- range lines .Parameters.direct_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "direct", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
