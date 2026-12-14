@@ -139,16 +139,34 @@ decisions:
     why: "P1 built it; accepted by the owner on 2026-12-14."
     from: p1#5
 - id: 14
-  grade: OPEN
-  text: "How the rig resolves the smoke tests' names to the rig's target."
+  grade: ASSUMED
+  text: |-
+    The client smoke's test names (smoke.test and its subdomains) resolve inside the rig alone: the rig's Caddy container joins the client's Compose network under each name as an alias, which Docker's resolver answers for the client's Xray, and the stand-in server gets --add-host for each name to the docker0 address; Caddy answers on 8088 both inside and published, so either path reaches http://<name>:8088/ok. Supersedes p3#2.
   paths:
   - ".github/client-smoke.d/**"
-  options:
-  - |-
-    A: a hosts entry in the client container (extra_hosts in the rig's compose override): simple, Linux only
-  - |-
-    B: the rig's own resolver answering the test names: works for both, more rig code
-  lean: A
+  history:
+  - at: "2026-12-14T15:54:45Z"
+    field: text
+    was: "How the rig resolves the smoke tests' names to the rig's target."
+    why: |-
+      P3 found the client's Xray outside tun is on its Compose network; accepted by the owner on 2026-12-14.
+    from: p3#4
+  - at: "2026-12-14T15:54:45Z"
+    field: grade
+    was: OPEN
+    why: "Settled by the owner on 2026-12-14 from p3#4: Compose network aliases."
+  - at: "2026-12-14T15:54:45Z"
+    field: options
+    was:
+    - |-
+      A: a hosts entry in the client container (extra_hosts in the rig's compose override): simple, Linux only
+    - |-
+      B: the rig's own resolver answering the test names: works for both, more rig code
+    why: "Settled by the owner on 2026-12-14 from p3#4: Compose network aliases."
+  - at: "2026-12-14T15:54:45Z"
+    field: lean
+    was: A
+    why: "Settled by the owner on 2026-12-14 from p3#4: Compose network aliases."
 - id: 15
   grade: ASSUMED
   text: |-
@@ -172,8 +190,17 @@ decisions:
   text: |-
     The Mac's config is validated by the xray entrypoint's own xray run -test before Xray starts; the Mac smoke runs no separate render-and-test step.
   from: p1#6
+- id: 18
+  grade: ASSUMED
+  text: |-
+    The route table is tested with one name per case, each in a GeoSite list of its own (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT in proxy and direct, EVERYWHERE in all three, and a name in none), all in one rule set; each request's route is read from its Hit route rule line under diagnostics=on, its outcome from its status.
+  from: p3#3
 declined:
 - from: p2#2
   at: "2026-12-14T12:15:56Z"
   why: |-
     Superseded by p2#6: the Mac's dns-internal rule is tagged dns-internal, as Xray refuses two rules tagged dns. Declined by the owner on 2026-12-14.
+- from: p3#2
+  at: "2026-12-14T15:54:45Z"
+  why: |-
+    Superseded by p3#4: the runner's /etc/hosts never reaches the client's Xray outside tun. Declined by the owner on 2026-12-14.
