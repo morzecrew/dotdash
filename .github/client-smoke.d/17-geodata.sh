@@ -4,7 +4,10 @@
 # dotdash server reaches (as 15-refresh.sh does): the fetch at start, direct,
 # fails, the client starts on Xray's own, and the fetch once Xray runs comes
 # through dotdash. A direct rule naming SMOKETEST then passes, and unset, the
-# client is back on Xray's own. Hand-made in geosite.dat's protobuf form:
+# client is back on Xray's own. A request to smoke.test, which the list
+# holds and the rig resolves to its own Caddy (pre-apply/10-server.sh), then
+# answers with the stand-in server stopped: it went direct, as the rule says.
+# Hand-made in geosite.dat's protobuf form:
 # GeoSiteList{GeoSite{"SMOKETEST", Domain{Domain, "smoke.test"}}}.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -38,6 +41,14 @@ printf 'GEOSITE,smoketest\n' | sudo morzer config set --set-file direct_rules=- 
   die "a direct rule naming the fetched list was refused"
 for _ in $(seq 30); do [ "$(fetch)" = 204 ] && break; sleep 2; done
 [ "$(fetch)" = 204 ] || die "on the fetched geosite.dat the proxy port does not get out"
+listed() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 8 --proxy http://127.0.0.1:7890 http://smoke.test:8088/ok || true
+}
+sudo docker stop client-rig-server >/dev/null
+code=
+for _ in $(seq 30); do code=$(listed); [ "${code}" = 200 ] && break; sleep 2; done
+sudo docker start client-rig-server >/dev/null
+[ "${code}" = 200 ] || die "a name the direct rule's list holds needs dotdash: smoke.test answered ${code} with the stand-in stopped"
 
 sudo morzer config unset direct_rules >/dev/null
 sudo morzer config unset geosite >/dev/null
@@ -46,4 +57,4 @@ sudo jq -e '[.routing.rules[] | .domain // [] | .[] | select(startswith("geosite
 for _ in $(seq 30); do [ "$(fetch)" = 204 ] && break; sleep 2; done
 [ "$(fetch)" = 204 ] || die "back on Xray's own geodata the proxy port does not get out"
 sudo rm -f /rig/client/www/geosite.dat
-echo "17-geodata.sh: a pinned geosite.dat comes through dotdash, and a rule naming its list passes"
+echo "17-geodata.sh: a pinned geosite.dat comes through dotdash, and a direct rule naming its list sends its name direct"

@@ -1,0 +1,48 @@
+# telltale: the log of phase 3 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-14T12:43:46Z"
+  plan: |-
+    P3, route-proving tests (§5.3), rows 9, 10, 14, Linux client smoke only (row 10 names the client smoke; the Mac keeps P1/P2's checks).
+    Files:
+    1. .github/client-smoke.d/pre-apply/10-server.sh: test names (smoke.test and direct/proxy/block/both/all/none.smoke.test) resolve inside the rig: the runner's /etc/hosts maps them to the rig's docker0 address, which the client's Xray, on the host's network, copies into its container, and the stand-in server gets --add-host for each; Caddy also serves /www/ok, a 200 (row 14, its lean A, for a host-network container).
+    2. .github/client-smoke.d/17-geodata.sh: after the direct rule naming SMOKETEST passes, a request to http://smoke.test:8088/ok must answer with the stand-in server stopped (row 9).
+    3. .github/client-smoke.d/18-routes.sh (new): a geosite.dat of five lists (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT, EVERYWHERE), each one name, fetched through dotdash as 17-geodata.sh does; rules naming them in block_rules, proxy_rules and direct_rules; with diagnostics=on each name's request must answer or be refused as §5.3 says, and its Hit route rule line name the expected rule (direct-1, proxy-1, block-1, proxy-2 for proxy over direct, block-2 for block over both, default for none); then, the stand-in stopped, the direct name answers and the unmatched one doesn't (row 10).
+    Covered elsewhere: SOCKS by address (11-sniff.sh, P1), no links refused (12-fail-closed.sh), diagnostics unset leaves no line (13-diagnostics.sh, P2).
+    Unsettled: (a) row 14's hosts entries are the runner's /etc/hosts, not extra_hosts, as the client's Xray runs on the host's network; (b) one name per case in its own list rather than one name moved between parameters, so one rule set covers the table; (c) the route is read from the Hit route rule line, the outcome from the status, and the stand-in stopped for the direct-with-dotdash-down case.
+- n: 2
+  decision: 14
+  grade: OPEN
+  class: discovery
+  at: "2026-12-14T12:43:54Z"
+  attempt: 1
+  claim: |-
+    The client's Xray runs on the host's network (network_mode: host), where Compose's extra_hosts would mean a compose override the rig doesn't have; a host-network container copies the host's /etc/hosts, so the rig's names go in the runner's /etc/hosts, and the stand-in server, on a bridge, gets --add-host.
+  evidence: bundles/client/compose/compose.yaml:91
+  action: decided
+  proposal: |-
+    ASSUMED: The client smoke's test names (smoke.test and its subdomains) resolve inside the rig: pre-apply maps them in the runner's /etc/hosts to the rig's docker0 address, which the client's host-network Xray container copies, and starts the stand-in server with --add-host for each; nothing resolves them on the internet.
+  options:
+  - |-
+    B: the rig's own resolver answering the names: more rig code for the same answer
+  lean: "A, through the runner's /etc/hosts"
+- n: 3
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-14T12:43:54Z"
+  attempt: 1
+  claim: |-
+    §5.3's table moves one name between rule groups ('the same, in proxy_rules'), which needs a config apply per case; a name per case in a list of its own covers the table with one rule set and one apply.
+  evidence: |-
+    .telltale/specs/0013-client-routing-sniffing-diagnostics-and-route-proving-tests/design.md:157-170
+  action: departed
+  proposal: |-
+    ASSUMED: The route table is tested with one name per case, each in a GeoSite list of its own (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT in proxy and direct, EVERYWHERE in all three, and a name in none), all in one rule set; each request's route is read from its Hit route rule line under diagnostics=on, its outcome from its status.
+  options:
+  - "one name moved between parameters: an apply per case, minutes more"
+  lean: a name per case

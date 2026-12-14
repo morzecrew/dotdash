@@ -64,8 +64,19 @@ cat >/rig/client/caddy/Caddyfile <<'EOF'
 	file_server
 }
 EOF
+# The client smoke's test names resolve inside the rig, to the docker0
+# address, where Caddy answers http://<name>:8088/ok: in the runner's
+# /etc/hosts, which the client's Xray, on the host's network, copies into its
+# container, and in the stand-in server's own, for what goes through dotdash.
+names=(smoke.test direct.smoke.test proxy.smoke.test block.smoke.test both.smoke.test all.smoke.test none.smoke.test)
+add_hosts=()
+for n in "${names[@]}"; do
+  printf '%s %s\n' "${host}" "${n}" | sudo tee -a /etc/hosts >/dev/null
+  add_hosts+=(--add-host "${n}:${host}")
+done
+printf 'ok\n' >/rig/client/www/ok
 chmod -R a+rX /rig/client
-sudo docker run -d --name client-rig-server -p 9443:9443 -v /rig/client/server:/etc/xray:ro \
+sudo docker run -d --name client-rig-server "${add_hosts[@]}" -p 9443:9443 -v /rig/client/server:/etc/xray:ro \
   -v /rig/client/secrets:/run/secrets:ro "${xray}" >/dev/null
 sudo docker run -d --name client-rig-sub -p 8088:8080 -v /rig/client/caddy:/etc/caddy:ro -v /rig/client/www:/www:ro \
   "${caddy}" >/dev/null
