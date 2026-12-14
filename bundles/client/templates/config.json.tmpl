@@ -117,7 +117,7 @@ subscription is still fetched through the fastest. */}}
      tun: a domain rule matches an app that resolved the name itself, and
      dotdash resolves it on the server, not the app's local answer. Under
      tun, an app's lookup gives a FakeDNS address, swapped back first. */}}
-     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"]}},
+     "sniffing": {"enabled": false}},
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}}
     {{- if $tun }},
     {{- /* The subscription's and pinned geodata's fetches (tun.yaml). */}}
