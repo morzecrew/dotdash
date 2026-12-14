@@ -1433,6 +1433,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#names-in-the-traffic" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Names in the traffic
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ip-rules-match-addresses-not-names" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2158,6 +2169,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#names-in-the-traffic" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Names in the traffic
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ip-rules-match-addresses-not-names" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2383,6 +2405,17 @@ the parameter to go back.</p>
 Under <code>tun</code> the kill switch blocks that fetch. Unset the rules that need
 the file until it is back.</p>
 </div>
+<h2 id="names-in-the-traffic">Names in the traffic<a class="headerlink" href="#names-in-the-traffic" title="Permanent link">&para;</a></h2>
+<p>An app that looks a name up itself hands the proxy port an address, as SOCKS5
+without remote DNS does. The proxy port then reads the name from the traffic
+(an HTTPS or QUIC connection's server name, a plain HTTP request's host) for
+the rules alone: domain rules match the name, and IP rules the address. The
+connection still goes to the address the app found. Traffic that carries no
+name is matched by IP rules alone.</p>
+<p>The app's own lookup still goes to its own resolver, and a wrong answer
+there stays wrong. Set its proxy to SOCKS5 with remote DNS (<code>socks5h://</code>, or
+"Proxy DNS when using SOCKS v5"), or HTTP, so the name goes through dotdash
+with the request and the server looks it up.</p>
 <h2 id="ip-rules-match-addresses-not-names">IP rules match addresses, not names<a class="headerlink" href="#ip-rules-match-addresses-not-names" title="Permanent link">&para;</a></h2>
 <p>An IP rule matches only an address an app gives. Names are never looked up
 to match one. <code>no-resolve</code> changes nothing.</p>
