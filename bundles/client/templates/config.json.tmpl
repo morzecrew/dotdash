@@ -213,11 +213,11 @@ subscription is still fetched through the fastest. */}}
       {{- end }}{{ end }}
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
-      {{- $n := "" }}{{ range lines .Parameters.proxy_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
-      {{- end }}{{ end }}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
       {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {{- end }}{{ end }}
+      {{- $n := "" }}{{ range lines .Parameters.proxy_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
+      {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
