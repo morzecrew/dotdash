@@ -144,7 +144,7 @@ grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
   | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
   || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
 # By default, as again now, Xray logs no destination.
-sudo morzer config set diagnostics=off >/dev/null
+sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
 seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }
 before=$(seen)
 for _ in $(seq 20); do out=$(plain); [ "${out% *}" = 204 ] && break; sleep 2; done

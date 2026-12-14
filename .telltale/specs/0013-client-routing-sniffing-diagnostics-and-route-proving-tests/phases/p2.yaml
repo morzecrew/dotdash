@@ -62,3 +62,27 @@ entries:
   - |-
     index from 0 (range's own): no counter in the template, but direct-0 is the first line
   lean: "N from 1, the parameter's line"
+- n: 7
+  at: "2026-12-14T05:45:21Z"
+  note: |-
+    p2#6 supersedes p2#2: the Mac's dns-internal rule is tagged dns-internal, not dns, as Xray refuses two rules with one tag; p2#2's proposal is to be declined.
+- n: 8
+  at: "2026-12-14T05:45:21Z"
+  note: |-
+    §1 and §5.1's prose still say no routeOnly; row 4, amended on 2026-12-14 from p1#4, says routeOnly true, which the templates build. The prose is left as written; the row is the contract.
+- n: 9
+  decision: 1
+  grade: LOCKED
+  class: spec-gap
+  at: "2026-12-14T05:45:21Z"
+  attempt: 1
+  claim: |-
+    On a Mac the first rule in every profile is the dns-internal rule (Xray's own DNS lookups to direct), not only under tun, so without tun it comes before ipv6=block's ::/0; row 1 names tun's DNS rules alone first. P2 did not change the order; the rule predates the spec.
+  evidence: bundles/client/templates/darwin/config.json.tmpl:153
+  action: halted
+  proposal: |-
+    LOCKED: The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash.
+  options:
+  - |-
+    move the Mac's dns-internal rule after ipv6=block: Xray's own lookups to an IPv6 DNS server would be refused under ipv6=block
+  lean: "amend the row's wording"
