@@ -28,10 +28,17 @@ decisions:
 - id: 4
   grade: ASSUMED
   text: |-
-    The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}; under tun, destOverride starts with "fakedns".
+    The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"]} and no routeOnly, as the tun inbound does: the sniffed name replaces the address, so dotdash resolves it on the server; under tun, destOverride starts with "fakedns".
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
+  history:
+  - at: "2026-12-14T01:14:22Z"
+    field: text
+    was: |-
+      The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}; under tun, destOverride starts with "fakedns".
+    why: |-
+      The owner chose on 2026-12-14 to go on by the sniffed name, as tun does, so a filtered local answer doesn't matter; routeOnly rejected.
 - id: 5
   grade: ASSUMED
   text: |-
@@ -103,7 +110,13 @@ decisions:
 - id: 15
   grade: ASSUMED
   text: |-
-    The rules guide says the proxy port matches names from the traffic too, when a domain rule can't match, and how to read a diagnostics log line; the changelog carries Changed (access log off by default), Added (diagnostics) and Fixed (domain rules on address-only proxy requests).
+    The rules guide says the proxy port matches names from the traffic too, when a domain rule can't match, that an app resolving names itself still asks its own resolver first (socks5h keeps the lookup inside dotdash), and how to read a diagnostics log line; the changelog carries Changed (access log off by default), Added (diagnostics) and Fixed (domain rules on address-only proxy requests).
   paths:
   - pages/docs/guides/client/rules.md
   - CHANGELOG.md
+  history:
+  - at: "2026-12-14T01:14:22Z"
+    field: text
+    was: |-
+      The rules guide says the proxy port matches names from the traffic too, when a domain rule can't match, and how to read a diagnostics log line; the changelog carries Changed (access log off by default), Added (diagnostics) and Fixed (domain rules on address-only proxy requests).
+    why: "Sniffing fixes the route, not the app's own lookup: the guide says so."
