@@ -238,8 +238,11 @@ pids="${pid} $({ pgrep -P "${pid}" || true; } | tr '\n' ' ')"
 began
 loop "${work}/kill.loop"
 sleep 1
+# A child may have ended since pgrep listed it: only the job's own pid must die.
 # shellcheck disable=SC2086 # each pid a word
-sudo kill -KILL ${pids}
+if ! sudo kill -KILL ${pids} 2>/dev/null; then
+  sudo kill -0 "${pid}" 2>/dev/null && die "${XRAY}'s pid ${pid} outlived SIGKILL"
+fi
 through 30 || die "with Xray killed, launchd did not bring it back: ${out}"
 unloop "${work}/kill.loop" "with Xray killed"
 sealed "with Xray killed"
