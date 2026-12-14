@@ -86,3 +86,54 @@ entries:
   - |-
     move the Mac's dns-internal rule after ipv6=block: Xray's own lookups to an IPv6 DNS server would be refused under ipv6=block
   lean: "amend the row's wording"
+- n: 10
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    Each P2 check was shown failing against a break, on Linux and the Mac: access none removed (#655: Linux 13-diagnostics.sh 'by default Xray logged a destination', job 151412431827; Mac 'with diagnostics off, Xray logged a destination', job 151423086771), every ruleTag removed (#656: Linux 10-rules.sh's rule shape, job 151413045543; Mac 'does not name the plain request's rule group', job 151423125384), and diagnostics=on at warning (#657: Linux 13-diagnostics.sh, job 151412963987; Mac, job 151423136910); all closed unmerged.
+  evidence: |-
+    `gh pr checks 654` smoke-install and smoke-install-darwin pass on bf7170c6
+  action: decided
+- n: 11
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    By default neither template logs a destination: 13-diagnostics.sh finds no access or route line in Xray's log, and the Mac's tun stage none with diagnostics unset; both fail when access none is removed (#655).
+  evidence: |-
+    `gh pr checks 654` smoke-install pass: 13-diagnostics.sh: by default Xray logs no destination
+  action: decided
+- n: 12
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    routing.domainStrategy is still AsIs in both templates; P2 touched only the log line and ruleTags.
+  evidence: bundles/client/templates/config.json.tmpl:177
+  action: decided
+- n: 13
+  at: "2026-12-14T11:59:33Z"
+  note: |-
+    Correction to p2#12: routing.domainStrategy AsIs is at bundles/client/templates/config.json.tmpl:176.
+- n: 14
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:33Z"
+  attempt: 1
+  claim: |-
+    The rule order holds as row 1 now reads: P2 added only ruleTags, and 10-rules.sh's order checks (ipv6=block first, proxy over direct) passed on #654.
+  evidence: |-
+    `gh pr checks 654` smoke-install pass: 10-rules.sh: ipv6=block refuses IPv6 first, and names still get out
+  action: decided
+- n: 15
+  at: "2026-12-14T11:59:33Z"
+  review: |-
+    9 findings: 2 fixed (the guide's missing tags, the Mac stage unsets diagnostics), 3 logged (p2#7 p2#2 superseded, p2#8 prose on routeOnly, p2#9 row 1's Mac DNS rule, owner amended row 1), 4 already logged (p2#6 row 7 and numbering, p2#5 managed list, break outcomes p2#10)

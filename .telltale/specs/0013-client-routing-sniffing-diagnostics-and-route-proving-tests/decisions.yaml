@@ -7,10 +7,18 @@ decisions:
 - id: 1
   grade: LOCKED
   text: |-
-    The rule order stays: tun's DNS rules, ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash; with no links, what would go to dotdash is refused, never sent directly.
+    The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
+  history:
+  - at: "2026-12-14T11:58:50Z"
+    field: text
+    was: |-
+      The rule order stays: tun's DNS rules, ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash; with no links, what would go to dotdash is refused, never sent directly.
+    why: |-
+      The Mac's dns-internal rule predates the spec and comes first in every profile; the owner chose to amend the wording on 2026-12-14.
+    from: p2#9
 - id: 2
   grade: LOCKED
   text: |-
