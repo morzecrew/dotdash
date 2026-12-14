@@ -217,7 +217,7 @@ subscription is still fetched through the fastest. */}}
       {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
