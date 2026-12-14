@@ -71,10 +71,18 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Every routing rule the templates write carries a ruleTag, whatever diagnostics says: dns, ipv6-block, probe, sub, block, proxy, direct, default (the last rule).
+    Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
+  history:
+  - at: "2026-12-14T12:15:56Z"
+    field: text
+    was: |-
+      Every routing rule the templates write carries a ruleTag, whatever diagnostics says: dns, ipv6-block, probe, sub, block, proxy, direct, default (the last rule).
+    why: |-
+      P2 found Xray refuses duplicate ruleTags; accepted by the owner on 2026-12-14.
+    from: p2#6
 - id: 8
   grade: ASSUMED
   text: |-
@@ -164,3 +172,8 @@ decisions:
   text: |-
     The Mac's config is validated by the xray entrypoint's own xray run -test before Xray starts; the Mac smoke runs no separate render-and-test step.
   from: p1#6
+declined:
+- from: p2#2
+  at: "2026-12-14T12:15:56Z"
+  why: |-
+    Superseded by p2#6: the Mac's dns-internal rule is tagged dns-internal, as Xray refuses two rules tagged dns. Declined by the owner on 2026-12-14.
