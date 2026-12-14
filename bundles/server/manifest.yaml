@@ -374,7 +374,7 @@ images:
   # hooks/policy reads the rendered config with it, run with no network, so
   # the host needs no jq of its own.
   jq: ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
-  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a8ee4d2045271dff3efaebacda0f27432d301bd260d90cf41e217028279d5868
+  xray: ghcr.io/morzecrew/xray:26.11.9@sha256:b46d7a61a29dce8317978acb2e87d4565c87a7a9dd1589ee42c77ce8d727f3c6
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c

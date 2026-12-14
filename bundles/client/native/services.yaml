@@ -59,6 +59,9 @@ services:
       # starts on them.
       XRAY_SUBSCRIPTION_CACHE: ${DOTDASH_CLIENT_DATA_DIR}
       XRAY_SUBSCRIPTION_PIN: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_PIN:-}
+      # The image fetches the subscription early, once, when a new set of
+      # links has been down 3 min, reading each link's probe here.
+      XRAY_METRICS_URL: http://127.0.0.1:7893
       XRAY_GEOIP: ${DOTDASH_CLIENT_PARAM_GEOIP:-}
       XRAY_GEOSITE: ${DOTDASH_CLIENT_PARAM_GEOSITE:-}
       XRAY_GEODATA_DIR: ${DOTDASH_CLIENT_DATA_DIR}

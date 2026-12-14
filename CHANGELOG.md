@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The client fetches its subscription early, once, when a link has been down 3 minutes** and went down since the last fetch, so links a server changed, such as each device's id at relays in 0.37, come back within minutes rather than at the next `subscription_interval`. A link that stays down costs that one fetch.
+
 ### Fixed
 
 - **manager**: a machine the draft removes, such as a cover app uninstalled before Publish, reads Removed in the draft until Publish, instead of a machine with no row whose buttons fail.
