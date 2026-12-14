@@ -118,7 +118,7 @@ subscription is still fetched through the fastest. */}}
      matches the name and an IP rule, ipv6=block's too, the address, which
      the connection keeps. Under tun, an app's lookup gives a FakeDNS
      address, which Xray swaps back to its name whatever routeOnly says. */}}
-     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"], "routeOnly": true}},
+     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"]}},
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}}
     {{- if $tun }},
     {{- /* The subscription's and pinned geodata's fetches (tun.yaml). */}}
