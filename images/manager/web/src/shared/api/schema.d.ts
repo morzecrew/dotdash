@@ -609,7 +609,9 @@ export interface paths {
         /**
          * Put Network
          * @description The shared settings to the draft; auto_apply, valid_days, observe_every,
-         *     update_minutes, slow_ms and cdn_through (unset keeps either) at once.
+         *     update_minutes, slow_ms and cdn_through (unset keeps either) at once. A
+         *     line going through the manager with no release named names the one its
+         *     machines run (through.running), so their update timers stop at Publish.
          */
         put: operations["put_network"];
         post?: never;
