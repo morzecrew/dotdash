@@ -125,7 +125,9 @@ sealed() { # <scenario>: fail unless the sink got nothing since it began but fro
 }
 
 # diagnostics=on for the log the checks below read; off again after them.
-sudo morzer config set installation.profile=tun diagnostics=on >/dev/null
+# A parameter and a setting are set apart.
+sudo morzer config set diagnostics=on >/dev/null || die "could not turn diagnostics on"
+sudo morzer config set installation.profile=tun >/dev/null
 ifconfig utun99 >/dev/null 2>&1 || die "under the tun profile there is no utun99"
 addr=$(fake "tun-check-$$.example.com")
 [[ ${addr} == 198.1[89].* ]] || die "the system resolver gave ${addr:-nothing}, not a fake address: $(scutil --dns | head -20)"
