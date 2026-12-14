@@ -5,10 +5,13 @@
 # run makes three passes, and each figure is their median, with the spread
 # beside it: how far a figure moves between passes of one run.
 #
-# The rig is bundle-ci's rehearsal (rehearse.sh): it installs the published
-# :main with the smoke hooks' stand-in upstream and target, then this tree's
-# server bundle goes on top, and .github/bench/bench.sh measures it. The
-# artifact keeps its benchmark.json and raw.jsonl, every fetch's record.
+# Each shaping scenario (a delay and a loss) is a job of its own, with its
+# own runner and rig, and measures every transport there. The rig is
+# bundle-ci's rehearsal (rehearse.sh): it installs the published :main with
+# the smoke hooks' stand-in upstream and target, then this tree's server
+# bundle goes on top, and .github/bench/bench.sh measures it. The last job
+# merges the scenarios (merge.sh) into one benchmark, whose artifact keeps its
+# benchmark.json and raw.jsonl, every fetch's record.
 name: benchmark
 
 on:
@@ -29,7 +32,7 @@ on:
         description: Added packet loss in percent, space-separated
         default: "0 2 5"
       passes:
-        description: Passes of the whole matrix; each figure is their median
+        description: Passes of each scenario; each figure is their median
         default: "1"
   pull_request:
     paths:
@@ -45,18 +48,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  benchmark:
+  # The scenarios, delays × losses, for the matrix: a dispatch's or the
+  # defaults. The benchmark's own tests go first, in seconds.
+  list:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The benchmark's statistics, summary and merge
+        run: bash .github/bench/test.sh
+
+      - name: List the scenarios
+        id: list
+        env:
+          DELAYS: ${{ inputs.delays || '0 100:30 250:50' }}
+          LOSSES: ${{ inputs.losses || '0 2 5' }}
+        run: |
+          matrix=$(jq -cn --arg delays "${DELAYS}" --arg losses "${LOSSES}" '
+            def words: split(" ") | map(select(. != ""));
+            {include: [($delays | words[]) as $d | ($losses | words[]) as $l
+              | if ($d | test("^[0-9]+(:[0-9]+)?$")) and ($l | test("^[0-9]+(\\.[0-9]+)?$"))
+                then {delay: $d, loss: $l, id: "\($d | sub(":"; "+"))ms-\($l)pct"}
+                else error("a delay is <ms>[:<jitter ms>] and a loss a percentage, not \($d) and \($l)") end]}
+            | if .include == [] then error("no delays or no losses") else . end')
+          echo "matrix=${matrix}" >>"${GITHUB_OUTPUT}"
+
+  scenario:
+    name: delay ${{ matrix.delay }} ms, loss ${{ matrix.loss }}%
+    needs: list
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.list.outputs.matrix) }}
     # GitHub-hosted on purpose: netem needs the host's sch_netem module, which
     # a self-hosted runner may not have or let a job load.
     runs-on: ubuntu-26.04
-    # About twice what a run makes: one pass of the matrix takes some 45
-    # minutes, the schedule's three about 140, and a dispatch may ask for more.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 120 || 300 }}
+    # About twice what the slowest scenario makes: 250 ms ± 50 at 5% loss
+    # takes some 17 minutes a pass, the schedule's three about 50, and a
+    # dispatch may ask for more.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 40 || 120 }}
     permissions:
       contents: read
       packages: read
-      # The last benchmark of main, to compare a pull request with.
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,9 +117,6 @@ jobs:
           BIN_DIR="${RUNNER_TEMP}/bin" bash .bundle-ci/scripts/tools.sh oras
           echo "${RUNNER_TEMP}/bin" >>"${GITHUB_PATH}"
           sudo modprobe sch_netem
-
-      - name: The benchmark's statistics and summary
-        run: bash .github/bench/test.sh
 
       - name: Install dotdash in a rig
         env:
@@ -110,8 +146,8 @@ jobs:
         env:
           BENCH_REQUESTS: ${{ inputs.requests || '20' }}
           BENCH_TRANSFERS: ${{ inputs.transfers || '5' }}
-          BENCH_DELAYS: ${{ inputs.delays || '0 100:30 250:50' }}
-          BENCH_LOSSES: ${{ inputs.losses || '0 2 5' }}
+          BENCH_DELAYS: ${{ matrix.delay }}
+          BENCH_LOSSES: ${{ matrix.loss }}
           BENCH_PASSES: ${{ github.event_name == 'schedule' && '3' || inputs.passes || '1' }}
         run: |
           bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/bench /rig/bench
@@ -122,6 +158,47 @@ jobs:
             bash /rig/bench/bench.sh >"${RUNNER_TEMP}/benchmark.json"
           bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal cat /rig/raw.jsonl >"${RUNNER_TEMP}/raw.jsonl"
           jq -e '.scenarios | length > 0' "${RUNNER_TEMP}/benchmark.json" >/dev/null
+
+      # The merge's input alone: the benchmark artifact keeps it all.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/benchmark.json
+            ${{ runner.temp }}/raw.jsonl
+          retention-days: 7
+
+      - name: Remove the rig
+        if: always()
+        run: bash .bundle-ci/scripts/rig.sh stop dotdash-rehearsal || true
+
+  # Every scenario that gave a benchmark, as one; one whose job failed shows
+  # as missing.
+  benchmark:
+    needs: [list, scenario]
+    if: ${{ !cancelled() && needs.list.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The last benchmark of main, to compare a pull request with.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: benchmark-*
+          path: ${{ runner.temp }}/scenarios
+
+      - name: Merge the scenarios
+        env:
+          MATRIX: ${{ needs.list.outputs.matrix }}
+        run: |
+          printf '%s' "${MATRIX}" >"${RUNNER_TEMP}/matrix.json"
+          bash .github/bench/merge.sh "${RUNNER_TEMP}/matrix.json" "${RUNNER_TEMP}/scenarios" "${RUNNER_TEMP}"
 
       - name: Summarize, beside main's last benchmark
         env:
@@ -148,7 +225,3 @@ jobs:
             ${{ runner.temp }}/benchmark.json
             ${{ runner.temp }}/raw.jsonl
           retention-days: 90
-
-      - name: Remove the rig
-        if: always()
-        run: bash .bundle-ci/scripts/rig.sh stop dotdash-rehearsal || true

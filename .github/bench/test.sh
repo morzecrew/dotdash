@@ -173,5 +173,53 @@ l=$(summary "both against schema 1" "${work}/both.json" "${work}/schema1.json")
 contains "both against schema 1" "| 0 ms ± 0 | 0% | reality | 100% | 4 ms | 10 ms | 5/5 | 1200.5 |" "${l}"
 contains "both against schema 1" "predates shaping both directions, so no changes are shown." "${l}"
 
+# One job per shaping scenario (merge.sh): two passes of two scenarios, each
+# scenario's rows through bench.sh's passes in its own job on its own CPU,
+# merge into what one job makes of all the rows, with each row's cpu beside;
+# a third scenario's job gave nothing, and shows as missing.
+for p in 1 2; do
+  jq -c --argjson p "$p" '.scenarios[] | {pass: $p} + . | .requests.ttfb_ms.p50 += $p' "${work}/both.json"
+  jq -c --argjson p "$p" '.scenarios[] | {pass: $p} + . | .delay_ms = 100 | .jitter_ms = 30 | .loss_pct = 2
+    | .requests.ttfb_ms.p50 += 10 * $p' "${work}/both.json"
+done >"${work}/matrix-rows.jsonl"
+jq 'del(.scenarios) | .passes = 2' "${work}/both.json" >"${work}/head.json"
+jq -s -L . --slurpfile head "${work}/head.json" 'include "stats"; $head[0] + {scenarios: passes}' \
+  "${work}/matrix-rows.jsonl" >"${work}/one-job.json"
+cat >"${work}/matrix.json" <<'EOF'
+{"include": [{"id": "0ms-0pct", "delay": "0", "loss": "0"}, {"id": "100+30ms-2pct", "delay": "100:30", "loss": "2"},
+  {"id": "250+50ms-5pct", "delay": "250:50", "loss": "5"}]}
+EOF
+mkdir -p "${work}/runs/benchmark-0ms-0pct" "${work}/runs/benchmark-100+30ms-2pct" "${work}/merged"
+jq -s -L . --slurpfile head "${work}/head.json" 'include "stats"; $head[0] + {scenarios: (map(select(.delay_ms == 0)) | passes)}' \
+  "${work}/matrix-rows.jsonl" >"${work}/runs/benchmark-0ms-0pct/benchmark.json"
+jq -s -L . --slurpfile head "${work}/head.json" 'include "stats";
+  $head[0] + {cpu: "Other CPU", scenarios: (map(select(.delay_ms == 100)) | passes)}' \
+  "${work}/matrix-rows.jsonl" >"${work}/runs/benchmark-100+30ms-2pct/benchmark.json"
+echo '{"scenario": "0/0"}' >"${work}/runs/benchmark-0ms-0pct/raw.jsonl"
+echo '{"scenario": "100:30/2"}' >"${work}/runs/benchmark-100+30ms-2pct/raw.jsonl"
+if bash merge.sh "${work}/matrix.json" "${work}/runs" "${work}/merged"; then
+  jq -e --slurpfile one "${work}/one-job.json" 'del(.cpu, .missing, .scenarios[].cpu) == ($one[0] | del(.cpu))' \
+    "${work}/merged/benchmark.json" >/dev/null || { echo "FAIL: merged: not one job's result" >&2; fail=1; }
+  check "merged: each row's cpu" '.cpu == null
+    and (.scenarios | map(.cpu)) == ["Example CPU", "Example CPU", "Other CPU", "Other CPU"]' "${work}/merged/benchmark.json"
+  check "merged: a scenario missing" '.missing == [{delay_ms: 250, jitter_ms: 50, loss_pct: 5}]' "${work}/merged/benchmark.json"
+  check "merged: raw records in order" '[.scenario] == ["0/0"]' <(sed -n 1p "${work}/merged/raw.jsonl")
+  check "merged: raw records in order" '[.scenario] == ["100:30/2"]' <(sed -n 2p "${work}/merged/raw.jsonl")
+else
+  echo "FAIL: merge.sh exited non-zero with a scenario missing" >&2
+  fail=1
+fi
+l=$(summary "merged" "${work}/merged/benchmark.json" "${work}/both-base.json")
+contains "merged" "The scenarios ran on different CPUs: Example CPU for 0 ms ± 0 at 0% loss; Other CPU for 100 ms ± 30 at 2% loss." "${l}"
+contains "merged" "No results from 250 ms ± 50 at 5% loss: its job failed." "${l}"
+contains "merged against one job" "| 0 ms ± 0 | 0% | reality | 10/10 | 900.25 (-100) (spread 0) | 100% | 7 ms (+3 ms) (spread 0 ms) |" "${l}"
+contains "merged" "| 100 ms ± 30 | 2% | xhttp | 85% · 2 timed out, 4 failed | 15 ms (spread 10 ms) |" "${l}"
+l=$(summary "one job, one CPU" "${work}/one-job.json")
+grep -qF "different CPUs" <<<"${l}" && { echo "FAIL: one job, one CPU: a CPU sentence" >&2; fail=1; }
+grep -qF "No results" <<<"${l}" && { echo "FAIL: one job: a missing scenario" >&2; fail=1; }
+mkdir -p "${work}/none"
+bash merge.sh "${work}/matrix.json" "${work}/none" "${work}/none" 2>/dev/null &&
+  { echo "FAIL: merge.sh with no scenario at all exited zero" >&2; fail=1; }
+
 [ "${fail}" = 0 ] && echo "bench: all checks passed"
 exit "${fail}"
