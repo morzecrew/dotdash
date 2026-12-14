@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The client needs morzer 0.26.0**: run `sudo morzer self-update` on each client before updating it; an older morzer refuses the release and keeps the one it runs. On Linux it checks Docker and Compose again, on a Mac neither.
+
+- The manager's image and `bootstrap.sh` carry morzer 0.26.0, which reads the fleet rows machines on 0.25 write, and writes documents 0.25 reads, so the manager and machines update in either order.
+
 - **The client logs no destination by default**: Xray's log no longer records each connection and where it went. `diagnostics=on` brings it back while you need it.
 
 - **An authority may set the signing names**: a server's `subscription_issued` and `subscription_signing_key` and a client's `subscription_pin`, so on a machine under sync, setting them by hand needs `--force`. A value set before stays until a document sets it.

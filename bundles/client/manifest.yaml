@@ -21,6 +21,11 @@ runtimes:
     runs_on: [linux]
     files:
       - compose/compose.yaml
+    # Docker and Compose for the Compose runtime alone: a Mac runs neither.
+    requirements:
+      tools:
+        docker: ">=28.0.0"
+        compose: ">=2.35.0"
     profiles:
       # Every connection on this machine through dotdash, with no proxy
       # settings: TUN, as root with NET_ADMIN on the host's network.
@@ -76,9 +81,9 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The first manager that gives each platform its one runtime (runs_on) and
-  # lets launchd keep no data beside Compose's volume.
-  min_manager_version: "0.25.0"
+  # The first manager that checks a runtime's own tools (Compose's here) and
+  # takes a secret whose service one runtime alone runs (openflux_link).
+  min_manager_version: "0.26.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
@@ -87,8 +92,6 @@ requirements:
   # A Mac natively, under launchd (pages/docs/guides/client/mac.md).
   platforms: [linux, darwin]
   architectures: [amd64, arm64]
-  # No docker or compose here: morzer checks requirements.tools on every
-  # platform, and a Mac runs neither. Compose's own floors still hold them.
   memory: 256MiB
   disk: 512MiB
   ports: ["{{ .Parameters.port }}"]

@@ -101,11 +101,3 @@ services:
       PORT: ${DOTDASH_CLIENT_PARAM_PORT:-7890}
       PROXY_USER: ${DOTDASH_CLIENT_PARAM_PROXY_USER:-dotdash}
       PROXY_PASSWORD_FILE: /var/run/dotdash-client/secrets/proxy_password
-
-  # OpenFlux runs on Linux alone, under the openflux profile. It is named here
-  # only because its secret, openflux_link, names it, and morzer wants a
-  # secret's services in every runtime: a task nothing runs.
-  openflux:
-    program: {release: native/linux-only.sh}
-    user: root
-    oneshot: true

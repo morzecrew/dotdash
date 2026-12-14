@@ -238,8 +238,11 @@ pids="${pid} $({ pgrep -P "${pid}" || true; } | tr '\n' ' ')"
 began
 loop "${work}/kill.loop"
 sleep 1
+# A child may have ended since pgrep listed it: only the job's own pid must die.
 # shellcheck disable=SC2086 # each pid a word
-sudo kill -KILL ${pids}
+if ! sudo kill -KILL ${pids} 2>/dev/null; then
+  sudo kill -0 "${pid}" 2>/dev/null && die "${XRAY}'s pid ${pid} outlived SIGKILL"
+fi
 through 30 || die "with Xray killed, launchd did not bring it back: ${out}"
 unloop "${work}/kill.loop" "with Xray killed"
 sealed "with Xray killed"
@@ -274,9 +277,6 @@ for _ in $(seq 20); do ifconfig utun99 >/dev/null 2>&1 || break; sleep 0.5; done
 [ "$(rules)" -gt 0 ] || die "morzer stop took the kill switch's rules out of ${ANCHOR}"
 probes
 sealed "with Xray stopped"
-# morzer 0.25.0's start reads the labels its stop disabled as an operator's
-# hold and starts nothing, so they are enabled first, as its start should.
-for s in killswitch xray; do sudo launchctl enable "system/dev.morzer.dotdash-client.${s}"; done
 # shellcheck disable=SC2024 # the runner's file, written by the runner
 sudo morzer --verbose start >"${work}/start.out" 2>&1 || {
   sudo launchctl print-disabled system | grep dotdash-client || true
