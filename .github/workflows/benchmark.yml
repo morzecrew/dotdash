@@ -1,7 +1,9 @@
 # REALITY and XHTTP under added latency and packet loss, in a rig on a
 # GitHub-hosted runner: never on a real machine. It informs, it never gates:
 # nothing requires it, and a pull request that changes the pinned images or
-# Xray's config sees its figures beside the last ones from main.
+# Xray's config sees its figures beside the last ones from main. The weekly
+# run makes three passes, and each figure is their median, with the spread
+# beside it: how far a figure moves between passes of one run.
 #
 # The rig is bundle-ci's rehearsal (rehearse.sh): it installs the published
 # :main with the smoke hooks' stand-in upstream and target, then this tree's
@@ -26,6 +28,9 @@ on:
       losses:
         description: Added packet loss in percent, space-separated
         default: "0 2 5"
+      passes:
+        description: Passes of the whole matrix; each figure is their median
+        default: "1"
   pull_request:
     paths:
       - bundles/server/manifest.yaml
@@ -44,8 +49,9 @@ jobs:
     # GitHub-hosted on purpose: netem needs the host's sch_netem module, which
     # a self-hosted runner may not have or let a job load.
     runs-on: ubuntu-26.04
-    # About twice a default run, so only a hung step reaches it.
-    timeout-minutes: 120
+    # About twice what a run makes: one pass of the matrix takes some 45
+    # minutes, the schedule's three about 140, and a dispatch may ask for more.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 120 || 300 }}
     permissions:
       contents: read
       packages: read
@@ -106,11 +112,12 @@ jobs:
           BENCH_TRANSFERS: ${{ inputs.transfers || '5' }}
           BENCH_DELAYS: ${{ inputs.delays || '0 100:30 250:50' }}
           BENCH_LOSSES: ${{ inputs.losses || '0 2 5' }}
+          BENCH_PASSES: ${{ github.event_name == 'schedule' && '3' || inputs.passes || '1' }}
         run: |
           bash .bundle-ci/scripts/rig.sh cp dotdash-rehearsal .github/bench /rig/bench
           bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal env \
             BENCH_REQUESTS="${BENCH_REQUESTS}" BENCH_TRANSFERS="${BENCH_TRANSFERS}" \
-            BENCH_DELAYS="${BENCH_DELAYS}" BENCH_LOSSES="${BENCH_LOSSES}" BENCH_RAW=/rig/raw.jsonl \
+            BENCH_DELAYS="${BENCH_DELAYS}" BENCH_LOSSES="${BENCH_LOSSES}" BENCH_PASSES="${BENCH_PASSES}" BENCH_RAW=/rig/raw.jsonl \
             BENCH_COMMIT="${GITHUB_SHA}" BENCH_BUNDLE_CI="$(git -C .bundle-ci rev-parse HEAD)" \
             bash /rig/bench/bench.sh >"${RUNNER_TEMP}/benchmark.json"
           bash .bundle-ci/scripts/rig.sh exec dotdash-rehearsal cat /rig/raw.jsonl >"${RUNNER_TEMP}/raw.jsonl"

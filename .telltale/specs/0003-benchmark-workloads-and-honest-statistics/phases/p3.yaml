@@ -1,0 +1,132 @@
+# telltale: the log of phase 3 of spec 0003: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 3
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-13T21:15:17Z"
+  plan: |-
+    Files: (1) .github/bench/bench.sh: each client's host-side veth found once, from 'ip -o link show eth0' in its namespace (eth0@ifN, N its peer's index; /sys/class/net would show the rig's, since nsenter -n keeps the rig's sysfs) and the rig's link of index N; impair() puts the same netem on the client's eth0 and on that peer (row 9); BENCH_PASSES (default 1) runs the whole matrix that many times in one rig, raw records and scenario rows carry pass, and the rows are combined per scenario and transport at the end (row 11, lean A); top level gains netem_directions 'both' and passes, the netem sentence says both directions (row 9); the reconnect test stays once, after every pass. (2) .github/bench/stats.jq: combine, pure: counts summed, success_rate from the sums, each percentile and mbps_p50 the median (nearest rank) of the passes that have it, null when none, p50_spread and mbps_p50_spread the largest less the smallest when two or more passes have it; one pass comes back unchanged (row 11). (3) .github/bench/summary.sh: a baseline whose netem_directions differs gives no deltas and a sentence saying main's last benchmark shaped one direction (row 9); with passes > 1 each p50 cell carries its spread and the threshold sentence says per pass (row 11, row 13). (4) .github/bench/test.sh: combine and the summary's two cases. (5) .github/workflows/benchmark.yml: BENCH_PASSES 3 on schedule, 1 otherwise, a dispatch input passes so a dispatch can ask for more (row 11); timeout per event, set from a measured pass (row 1, p2#8). Unsettled by the spec: (a) netem's jitter reorders packets (p2#7): netem gets 'rate 10gbit' so each packet leaves no earlier than the one before, keeping the jitter and the order; §7 defers reordering, so will log as unlisted; (b) row 11's 'spread' is read as max − min of the passes' p50, p95/p99 also take the median of the passes, will log; (c) the scheduled run's timeout, from the measured pass, will log. Not set: netem's queue limit (1000 packets binds only above about 48 Mbit/s at 250 ms; P1's runs peak near 20). Row 10 (Hysteria2) untouched. No changelog entry: CI only.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-13T21:15:24Z"
+  attempt: 1
+  claim: |-
+    netem's jitter reorders packets (it sends each by its own drawn time), which §7 treats as a later addition; with both directions shaped it would reorder every download too, and a cubic sender takes 10-19 s for 1 MiB at 100:30 where in-order jitter takes 1 s (p2#7)
+  evidence: |-
+    `nsenter -t $pid -n tc qdisc replace dev eth0 root netem delay 100ms 30ms [rate 10gbit]; curl --data-binary @1MiB http://<target>/upload` without rate: 16.38 9.59 19.09 s; with rate 10gbit: 0.96 0.95 1.20 s; delay 100ms alone: 0.80 s (cubic, a local Docker-in-Docker rig)
+  action: decided
+  proposal: |-
+    ASSUMED: netem shapes each direction with rate 10gbit beside its delay, jitter and loss, so a packet leaves no earlier than the one before it: jitter varies the delay without reordering, and the rate binds nothing the rig can send.
+  options:
+  - |-
+    netem as before: every jittered row measures recovery from reordering, which §7 leaves out
+  - |-
+    a pfifo child under netem: did not keep order on this kernel (16.7-18.1 s)
+  - "drop the jitter: changes the matrix's scenarios"
+  lean: rate 10gbit, with the baseline reset row 9 already makes
+- n: 3
+  decision: 11
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-13T21:15:30Z"
+  attempt: 1
+  claim: |-
+    row 11's lean names the median of per-pass p50 and 'the spread' but not what the spread is, what p95/p99 and the counts become, nor how a run other than the scheduled one can ask for passes
+  evidence: ".github/workflows/benchmark.yml:12-29"
+  action: decided
+  proposal: |-
+    ASSUMED: The scheduled run makes 3 passes of the whole matrix in one rig (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50.
+  options:
+  - |-
+    B, one pass with variance read across weekly artifacts: no extra minutes, a reading only after weeks
+  - |-
+    pool the passes' records into one set of percentiles: more samples, but no per-pass noise to show
+  - "standard deviation for the spread: three values carry too little for it"
+  lean: "A: 3 passes, median and max − min"
+- n: 4
+  decision: 1
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-13T22:12:18Z"
+  attempt: 1
+  claim: |-
+    one pass of the full matrix with both directions shaped took 46 minutes (PR run 49165173772), so the scheduled run's 3 passes need about 140 and a dispatch asking for passes would overrun p2#8's 120-minute timeout
+  evidence: |-
+    `gh run view 49165173772 -R morzecrew/dotdash --json jobs -q '.jobs[0].steps[] | select(.name=="Benchmark") | "\(.startedAt) \(.completedAt)"'` 2026-12-13T21:23:01Z 2026-12-13T22:08:53Z
+  action: departed
+  proposal: |-
+    ASSUMED: The benchmark job's timeout is 120 minutes for a pull request (one pass) and 300 for the schedule and a dispatch, which may ask for more passes or fetches: about twice the run each makes by default, so only a hung step reaches it.
+  options:
+  - |-
+    one timeout of 300 for every event: a hung pull-request run holds a runner five hours
+  - |-
+    a timeout computed from the passes input: an expression that misreads an empty input on the other events
+  lean: "120 for pull requests, 300 otherwise"
+- n: 5
+  decision: 9
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-13T22:12:30Z"
+  attempt: 1
+  claim: |-
+    both directions shaped: REALITY's request TTFB p50 doubled with the downlink netem (326 to 665 ms at 100:30, 764 to 1603 ms at 250:50, P2's run 49164760146 against P3's 49165173772), the artifact records netem_directions both, and test.sh checks that a one-direction baseline gives no deltas and the 'predates' sentence
+  evidence: |-
+    `gh run download 49165173772 -R morzecrew/dotdash -n benchmark; jq -c '{netem_directions, r: [.scenarios[] | select(.transport=="reality" and .loss_pct==0) | .requests.ttfb_ms.p50]}' benchmark.json` {"netem_directions":"both","r":[3,665,1603]}
+  action: decided
+- n: 6
+  decision: 11
+  grade: OPEN
+  kind: resolved
+  at: "2026-12-13T22:12:30Z"
+  attempt: 1
+  claim: |-
+    a dispatch run with passes 3 on a smaller matrix (delays 0 100:30, losses 0 2) recorded passes 3, raw records of passes 1-3, one row per scenario and transport with summed counts (of 60 for 20 requests) and p50_spread / mbps_p50_spread; test.sh checks combine and passes
+  evidence: |-
+    `gh run download 49165171405 -R morzecrew/dotdash -n benchmark; jq -c '{passes, n: (.scenarios|length), r: (.scenarios[0] | {of: .requests.of, p50: .requests.ttfb_ms.p50, mbps: .transfers.mbps_p50, spread: .transfers.mbps_p50_spread})}' benchmark.json` {"passes":3,"n":16,"r":{"of":60,"p50":4,"mbps":904.53,"spread":46.55}}
+  action: decided
+- n: 7
+  at: "2026-12-13T22:12:37Z"
+  note: |-
+    p3#2 held in CI: with packets kept in order, the 20 uploads of 1 MiB at 100:30 without loss took 60 s in all with both directions shaped (PR run 49165173772, about 3 s each), where P2's one-direction run took 17-28 s each. One pass of the full matrix: 46 min, of which uploads 27. P2's final run 49164760146 (after its review fixes) passed: 114 load downloads covered the 360 under-load GETs, client_tcp_congestion cubic.
+- n: 8
+  decision: 6
+  grade: ASSUMED
+  class: drift
+  at: "2026-12-13T22:17:15Z"
+  attempt: 1
+  claim: |-
+    P1's reconnect loop checks the 60 s cap before each fetch, and a fetch may take 5 s, so a client that gets through just after the cap is recorded as up to about 65 s instead of null
+  evidence: ".github/bench/bench.sh:240-247"
+  action: departed
+  options:
+  - |-
+    leave it: a reconnect of 60-65 s reads as a number, which row 6 rules out
+  lean: record null when the success came after 60 s
+- n: 9
+  decision: 13
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-13T22:17:22Z"
+  attempt: 1
+  claim: |-
+    row 13's threshold sentence is for one pass; with several, counts and success rates are pooled over the passes, figures are medians of the passes that have one, and n= sums the passes, so the one sentence would misstate what the numbers are
+  evidence: ".github/bench/summary.sh:32-35"
+  action: departed
+  proposal: |-
+    ASSUMED: The summary lists the fetches that were not ok by outcome beside each ok figure, prints 'not within 60 s' for a capped reconnect, and states the thresholds in one sentence: for one pass 'A p50 needs 5 ok fetches and a p95 20; n= is how many there were.', for several 'Counts are over all N passes and each figure is the median of those that have one, with its spread (the largest less the smallest); a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes.'
+  options:
+  - |-
+    row 13's sentence for every run: wrong about a 3-pass run's n= and figures
+  lean: a second sentence for several passes
+- n: 10
+  at: "2026-12-13T22:17:22Z"
+  note: |-
+    P3 review findings held without a row: (a) a pull request's single pass is compared with the schedule's 3-pass medians and pooled counts, the baseline's spread not shown beside a change: deltas stay informational (row 1) and the spread is in the baseline's artifact. (b) A dispatch may ask for any number of passes; at about 46 min a pass, more than 6 overrun the 300-minute timeout, which is the asker's to weigh. (c) Schema stays 2: pass, passes, p50_spread and mbps_p50_spread are additive, and p95/p99 of a several-pass run are medians of the passes' (p3#3). (d) total_ms carries a p50_spread the summary does not show. (e) The reconnect test runs once, after every pass (plan p3#1).
+- n: 11
+  at: "2026-12-13T22:17:36Z"
+  review: |-
+    15 findings: 4 fixed (reconnect past the cap now null, p3#8; the several-pass sentence states pooled counts and medians of the passes that have a figure, p3#9; a schema-1 baseline against a both-directions run tested), 1 logged (p3#10 a-d), 10 already logged (p3#1-#4, p2#2, p2#5, p2#6, p2#9)
