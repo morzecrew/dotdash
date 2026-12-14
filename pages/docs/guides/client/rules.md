@@ -77,6 +77,20 @@ the parameter to go back.
     Under `tun` the kill switch blocks that fetch. Unset the rules that need
     the file until it is back.
 
+## Names in the traffic
+
+An app that looks a name up itself hands the proxy port an address, as SOCKS5
+without remote DNS does. The proxy port then reads the name from the traffic
+(an HTTPS or QUIC connection's server name, a plain HTTP request's host) for
+the rules alone: domain rules match the name, and IP rules the address. The
+connection still goes to the address the app found. Traffic that carries no
+name is matched by IP rules alone.
+
+The app's own lookup still goes to its own resolver, and a wrong answer
+there stays wrong. Set its proxy to SOCKS5 with remote DNS (`socks5h://`, or
+"Proxy DNS when using SOCKS v5"), or HTTP, so the name goes through dotdash
+with the request and the server looks it up.
+
 ## IP rules match addresses, not names
 
 An IP rule matches only an address an app gives. Names are never looked up

@@ -1,0 +1,160 @@
+# telltale: the log of phase 1 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-14T01:18:21Z"
+  plan: |-
+    Files: (1) bundles/client/templates/config.json.tmpl and (2) bundles/client/templates/darwin/config.json.tmpl: the proxy inbound gains sniffing {enabled, destOverride [http, tls, quic]}, no routeOnly, with fakedns first under tun (rows 4, 5; rows 1-3 untouched: no rule, domainStrategy or log change). (3) .github/client-smoke.d/11-sniff.sh, new: with a DOMAIN-SUFFIX direct rule and the stand-in stopped, curl --socks5 (local resolution, an address to the proxy port) reaches the name directly; a request by address with no name to sniff (plain HTTP to the address) needs dotdash under that domain rule and goes direct under an IP-CIDR rule for its address (row 11). (4) .github/client-mac-smoke.d/40-tun.sh: one block after the oracle's calibration: a direct rule, the stand-in stopped, curl --socks5 with --resolve to the name's real address (from the stand-in's config) reaches it, then the stand-in restarted and the rule unset (row 12, its sniffing half; diagnostics is P2). (5) pages/docs/guides/client/rules.md: the proxy port matches names in the traffic; an app's own lookup still goes to its resolver, socks5h keeps it in dotdash (row 15, its sniffing half). (6) CHANGELOG.md: Fixed entry (row 15). Break run (row 13): a throwaway PR with sniffing removed, not merged. Not settled by the spec: (a) the Linux SOCKS cases use www.gstatic.com through the runner's DNS, as 10-rules.sh does, not an in-rig name (§5.3's prose); row 14 stays for P3's GeoSite names. (b) The Mac's oracle is the stand-in stopped and restarted, not the access log, which P2 turns off. (c) fakedns on the proxy port is not isolated by a test: HTTP, TLS and QUIC sniffing recover the same names. None is load-bearing.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T01:18:29Z"
+  attempt: 1
+  claim: |-
+    §5.3 says the smoke's names resolve inside the rig, but P1's SOCKS cases need only a name a direct rule lists and the stand-in's presence, which 10-rules.sh already shows with www.gstatic.com through the runner's DNS.
+  evidence: ".github/client-smoke.d/10-rules.sh:11-14"
+  action: decided
+  proposal: |-
+    ASSUMED: P1's SOCKS sniffing cases use www.gstatic.com through the runner's DNS, as 10-rules.sh does; only P3's custom GeoSite names resolve inside the rig (row 14).
+  options:
+  - "an in-rig name now: decides row 14 early, more rig code in P1"
+  lean: www.gstatic.com, as 10-rules.sh
+- n: 3
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T01:18:29Z"
+  attempt: 1
+  claim: |-
+    With the sniffed name replacing the address, a direct rule's freedom outbound resolves the name itself, so the Mac's sink can't stand for a named host; the Mac shows the route by stopping the stand-in, as Linux does, since the access log P2 turns off is no lasting oracle.
+  evidence: ".github/client-mac-smoke.d/pre-apply/10-server.sh:117-118"
+  action: departed
+  proposal: |-
+    ASSUMED: The Mac's SOCKS check sets a DOMAIN-SUFFIX direct rule, stops the stand-in, and fetches the name through the proxy port by its real address (curl --socks5 --resolve, the address from the stand-in's REALITY target): it must reach it, then the stand-in is started again and the rule unset.
+  options:
+  - |-
+    the access log's [proxy -> direct] line: simple, but P2 turns the log off by default
+  - "the sink with a test name: freedom can't resolve the name to the sink"
+  lean: stop the stand-in
+- n: 4
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T02:02:11Z"
+  attempt: 1
+  claim: |-
+    Without routeOnly the sniffed name replaces Target, and Xray reads routing IPs from Target alone, so IP rules (GEOIP, IP-CIDR, ipv6=block's ::/0) stop matching a request by address that carries a name; with routeOnly, domain rules read the sniffed name and IP rules the app's address. The owner chose routeOnly on 2026-12-14 once told.
+  evidence: |-
+    `gh api repos/XTLS/Xray-core/contents/app/router/session/context.go` GetTargetIPs reads ctx.Outbound.Target (line 53); GetTargetDomain reads ctx.Outbound.RouteTarget first (line 94)
+  action: departed
+  proposal: |-
+    ASSUMED: The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}: domain rules match the sniffed name, IP rules and the connection keep the app's address; under tun, destOverride starts with "fakedns", which Xray swaps back to the name whatever routeOnly says.
+  options:
+  - |-
+    the name replaces the address, as tun: the server resolves it, but IP rules and ipv6=block miss named traffic by address, and ECH or fronting connections are re-targeted
+  lean: "routeOnly: true"
+- n: 5
+  decision: 13
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T02:02:57Z"
+  attempt: 1
+  claim: |-
+    Two of 11-sniff.sh's checks are controls no break of sniffing can fail: a domain rule never matches an address with no name, and an IP rule matches it with or without sniffing; the checks a break can fail are the by-address name (sniffing removed) and the IP rule with a name in the traffic (routeOnly removed).
+  evidence: ".github/client-smoke.d/11-sniff.sh:42-51"
+  action: departed
+  proposal: |-
+    ASSUMED: The sniffing checks are shown failing against two breaks, sniffing removed (the by-address name to a direct rule) and routeOnly removed (an IP rule for an address whose traffic carries a name); the no-name checks are controls, not break-tested.
+  options:
+  - "a break per assertion: none exists for the controls"
+  lean: two breaks
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T02:02:57Z"
+  attempt: 1
+  claim: |-
+    §6 asks the Mac smoke to run xray run -test on the template, but the xray entrypoint already runs it on every config before starting Xray, so the Mac service coming up under tun is that check.
+  evidence: "../platform-images@234833a:images/xray/entrypoint/main.go:1373"
+  action: decided
+  proposal: |-
+    ASSUMED: The Mac's config is validated by the xray entrypoint's own xray run -test before Xray starts; the Mac smoke runs no separate render-and-test step.
+  options:
+  - |-
+    a separate render and xray run -test in the Mac smoke: repeats what the entrypoint does
+  lean: "the entrypoint's check"
+- n: 7
+  at: "2026-12-14T02:02:57Z"
+  note: |-
+    Spec §10's Mac launchd log rotation, set for P1 when diagnostics was P1, moves with diagnostics to P2 after the phases were reordered.
+- n: 8
+  at: "2026-12-14T02:02:57Z"
+  note: |-
+    The no-name request is plain HTTP to the bare address: its Host header is the address, which the HTTP sniffer returns and Xray parses back to the same address; a TLS hello without SNI was passed over, as a server may refuse it and a failed handshake reads like an unreached one.
+- n: 9
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    Profiles exercised by a request: Linux on the base profile (no fakedns), the Mac under tun (fakedns first). Linux tun and the Mac's base profile render the same object, which the render check and the entrypoint's run -test cover; plan point (c) holds for fakedns.
+- n: 10
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    The rules guide also names an HTTP proxy beside socks5h: an HTTP CONNECT carries the name as well, so the server looks it up.
+- n: 11
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    Rows 3 and 7 (access none, ruleTags) do not hold yet: P2's work. Until then the default access log also records the sniffed names of requests made by address. The Mac template declares its FakeDNS pool in every profile; P1 still adds fakedns to the proxy port only under tun, as row 4 says, harmless since off tun no app gets a fake address.
+- n: 12
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    Each sniffing check was shown failing once against a break: the Linux by-address name with sniffing removed (#651 first run, job 151326312502), the Linux IP rule with a name in the traffic without routeOnly (#652, job 151342376856), and the Mac by-address name with the Mac's sniffing off (#651 rerun, job 151357496741); the branches were closed unmerged.
+  evidence: |-
+    `gh pr view 652 --json state` CLOSED, smoke-install failed at 11-sniff.sh: an IP rule for the address needs dotdash: the name took its place
+  action: decided
+- n: 13
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    The rule order is unchanged: P1 touched only the proxy inbound's sniffing, and 10-rules.sh, which checks block, proxy over direct, AND and ipv6=block first, passed on #650.
+  evidence: |-
+    `gh pr checks 650` smoke-install pass, 10-rules.sh: ipv6=block refuses IPv6 first, and names still get out
+  action: decided
+- n: 14
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    routing.domainStrategy is still AsIs in both templates; routeOnly keeps IP rules matching the app's address with no lookup.
+  evidence: bundles/client/templates/config.json.tmpl:175
+  action: decided
+- n: 15
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    P1 changed no log setting; row 3's access none arrives with diagnostics in P2.
+  evidence: bundles/client/templates/config.json.tmpl:88
+  action: decided
+- n: 16
+  at: "2026-12-14T02:53:36Z"
+  note: |-
+    Correction to p1#14: routing.domainStrategy AsIs is at bundles/client/templates/config.json.tmpl:174, not 175.
+- n: 17
+  at: "2026-12-14T02:53:36Z"
+  review: |-
+    15 findings: 5 fixed (IP rules and ipv6=block on named traffic by address, by-name requests re-targeted, the direct rule's lookup in the guide, the positive no-name check, all by routeOnly and 11-sniff.sh), 4 logged (p1#4, p1#5, p1#6, p1#7), 6 already logged or noted (p1#2, p1#8-11: in-rig names, plain HTTP, profiles, HTTP proxy in the guide, rows 3 and 7 are P2's, the Mac's FakeDNS pool)
