@@ -26,7 +26,7 @@ set -euo pipefail
 xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghcr.io/morzecrew/xray | sed -n 1p)
 [ -n "${xray}" ] || die "the bundle's pinned xray image is not in the rig"
 # The servers' and relays' Caddy, as their manifests pin it.
-caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
+caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:d5388f61dc309e99f18beac75634ecc037002165e44d0c61ed36cab63e89d570
 id=$(sudo jq -r '.inbounds[0].settings.clients[0].id' /rig/server/config.json)
 path=$(openssl rand -hex 12)
 network=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(service_container canary)")

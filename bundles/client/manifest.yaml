@@ -225,14 +225,14 @@ images:
   # (killswitch/killswitch.sh): iproute2's ip and nft in an Alpine shell,
   # which the OpenVPN image carries; busybox's ip has no
   # suppress_prefixlength and no oif rules.
-  killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
+  killswitch: ghcr.io/morzecrew/openvpn:2.6.23@sha256:e418d58ef19153e51a33c13d4ae40ae418705c15efb44046e3ebdd60052b755b
   # The proxy-config task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a8ee4d2045271dff3efaebacda0f27432d301bd260d90cf41e217028279d5868
   # The openflux profile's client (platform-images, images/openflux).
-  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
+  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:e1cc85f74c3d5ca9c5793654ba492024a8a84d431bb1f41ea815e6ed2786ef86
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # device's subscription, the password of its local proxy, and its OpenFlux
