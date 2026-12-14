@@ -46,3 +46,20 @@ entries:
   options:
   - "one name moved between parameters: an apply per case, minutes more"
   lean: a name per case
+- n: 4
+  decision: 14
+  grade: OPEN
+  class: discovery
+  at: "2026-12-14T13:59:25Z"
+  attempt: 1
+  claim: |-
+    p3#2 was wrong: outside tun the client's Xray runs on Compose's own network, not the host's, so the runner's /etc/hosts never reached it, and smoke.test failed to resolve on the direct path (17-geodata.sh answered 503 with the stand-in stopped).
+  evidence: bundles/client/compose/tun.yaml:24
+  action: decided
+  proposal: |-
+    ASSUMED: The client smoke's test names (smoke.test and its subdomains) resolve inside the rig alone: the rig's Caddy container joins the client's Compose network under each name as an alias, which Docker's resolver answers for the client's Xray, and the stand-in server gets --add-host for each name to the docker0 address; Caddy answers on 8088 both inside and published, so either path reaches http://<name>:8088/ok. Supersedes p3#2.
+  options:
+  - "public wildcard DNS (nip.io): a third party in the test path"
+  - |-
+    the runner's /etc/hosts: reaches only host-network containers, as under tun
+  lean: Compose network aliases

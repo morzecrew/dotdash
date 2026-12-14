@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Each rule group sends a name where it says, and the order decides overlaps.
 # A geosite.dat of five lists, one name each (the rig resolves them to its
-# own Caddy, pre-apply/10-server.sh), fetched through dotdash as
+# own Caddy, pre-apply/10-server.sh and rig_names), fetched through dotdash as
 # 17-geodata.sh does, and rules naming them:
 #   block_rules   BLOCKONLY, EVERYWHERE
 #   proxy_rules   PROXYONLY, PROXYDIRECT, EVERYWHERE
@@ -14,14 +14,24 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The rig's names, for the client's Xray on its Compose network: Caddy's
+# container joins it under each while this stage runs, and leaves it after,
+# as a network with a stranger on it would not come down with the client.
+rig_names() {
+  local n aliases=()
+  for n in smoke.test direct.smoke.test proxy.smoke.test block.smoke.test both.smoke.test all.smoke.test none.smoke.test; do
+    aliases+=(--alias "${n}")
+  done
+  net=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(service_container xray)" | awk '{ print $1 }')
+  [ -n "${net}" ] && [ "${net}" != host ] || die "the client's Xray is on no Compose network"
+  sudo docker network connect "${aliases[@]}" "${net}" client-rig-sub || die "Caddy's container could not join ${net}"
+  trap 'sudo docker network disconnect "${net}" client-rig-sub >/dev/null 2>&1 || true' EXIT
+}
+
 get() { # <name>: the status of http://<name>:8088/ok through the proxy port
   curl -s -o /dev/null -w '%{http_code}' --max-time 8 --proxy http://127.0.0.1:7890 "http://$1:8088/ok" || true
 }
 xray_log() { sudo docker logs --since "$1" "$(service_container xray)" 2>&1; }
-hosts() { sudo cat "$(sudo docker inspect -f '{{.HostsPath}}' "$(service_container xray)")"; }
-
-grep -q ' direct\.smoke\.test$' <(hosts) \
-  || die "the client's Xray does not resolve the rig's test names: its /etc/hosts lacks them"
 
 sub=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' client-rig-sub)
 [ -n "${sub}" ] || die "the stand-in subscription server has no address"
@@ -44,6 +54,7 @@ with open(sys.argv[1], "wb") as f:
                      for code, name in lists.items()))
 EOF
 sudo chmod a+r /rig/client/www/routes.dat
+rig_names
 sum=$(sha256sum /rig/client/www/routes.dat | cut -d' ' -f1)
 since=$(date -u +%FT%TZ)
 sudo morzer config set geosite="http://${sub}:8080/routes.dat ${sum}" >/dev/null || die "could not set geosite"
