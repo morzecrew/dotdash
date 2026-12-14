@@ -186,10 +186,11 @@ def test_a_machine_whose_row_a_newer_morzer_wrote_says_update_the_manager():
 
 def test_a_machine_in_one_copy_alone_is_listed_with_which():
     """One added to the draft is listed, not live; one the draft dropped
-    stays listed, live, until a publish takes it out."""
+    stays listed, live and removed, until a publish takes it out."""
     draft = ROSTER.replace('[[relay]]\nname = "r3"\n', '[[relay]]\nname = "r4"\n')
     by = {m.name: m for m in views.machines(network(draft))}
     assert by["r4"].live is False and by["r3"].live is True and len(by) == 7
+    assert by["r3"].removed and not by["r4"].removed and not by["r1"].removed, "removed: live, not in the draft"
 
 
 def test_a_document_applied_refused_or_waited_for():

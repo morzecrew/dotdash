@@ -217,6 +217,9 @@ class MachineView(BaseModel):
     groups: list[str]
     # In the live copy, whose documents go out; else in the draft alone.
     live: bool
+    # In the live copy alone: the draft removed it (Remove, or its cover app's
+    # Uninstall), and Publish takes it off. Nothing that edits the draft finds it.
+    removed: bool = False
     joined: bool
     # Its folder on the target, backups/<folder>/, where a rename left it
     # under the name it joined with.
@@ -434,7 +437,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             name=m.name, kind=m.kind, settings=settings(m),
             own_credentials=(getattr(roster.find(m.host), "credentials", None) if isinstance(m, App) else m.credentials)
             is not None,
-            groups=groups_of(roster, m), live=m.name in live, joined=m.joined, folder=m.folder,
+            groups=groups_of(roster, m), live=m.name in live, removed=net.draft.roster.find(m.name) is None,
+            joined=m.joined, folder=m.folder,
             link_name=(m.link_name or f.get("name") or m.name) if isinstance(m, Relay) else None,
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
             seen=row.get("age"),

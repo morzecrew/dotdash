@@ -195,6 +195,7 @@ export function MachinePage({name}: {name: string}) {
                         {shownName(m)} <Tag>{m.kind === 'app' ? en.forms.kinds.app : kindLabel(m)}</Tag>
                         {m.burnt && <Tag tone='bad'>{p.burnt}</Tag>}
                         {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
+                        {m.removed && <Tag tone='draft'>{t.removed}</Tag>}
                     </>
                 }
                 status={

@@ -269,13 +269,15 @@ function SyncCard({machine: m, onSettings}: {machine: Machine; onSettings: () =>
         <Card
             title={c.sync}
             actions={
-                <Button
-                    variant='ghost'
-                    size='sm'
-                    onClick={onSettings}
-                >
-                    {c.change}
-                </Button>
+                !m.removed && (
+                    <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={onSettings}
+                    >
+                        {c.change}
+                    </Button>
+                )
             }
         >
             <RowList>

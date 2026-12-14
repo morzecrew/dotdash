@@ -423,6 +423,7 @@ export const en = {
         folder: 'Folder on the target',
         linkName: 'Devices see',
         actions: 'Actions',
+        removedActions: 'Its actions change the draft, which no longer has it: Discard brings it back.',
         ticketNote:
             'A one-liner for your terminal, with ssh to the machine: valid 10 minutes, once. It carries a credential for the bucket, so it shows only once.',
         install: 'Install',
@@ -1757,6 +1758,8 @@ export const en = {
             someDown: 'A service is down, as its own row counts them',
             notJoined: 'Not joined',
             notJoinedDetail: 'In the draft: Install makes its command',
+            removed: 'Publish takes it off',
+            uninstalled: 'Uninstalled: Publish takes it off',
             noRow: 'No row yet',
             noRowDetail: 'It hasn’t written its fleet row since it joined',
             newer: 'Newer morzer',
@@ -1805,6 +1808,7 @@ export const en = {
         polls: (every: string) => `polls every ${every}`,
         pollsDefault: 'polls every 15 min (default)',
         draft: 'Draft',
+        removed: 'Removed in the draft',
         pageTabs: {overview: 'Overview', paths: 'Paths', history: 'History', document: 'Document & sync'},
         sentence: {
             notJoined: 'Not joined yet: Install makes its command',

@@ -56,6 +56,7 @@ import {ConfirmDialog, DialogFrame} from '@/shared/ui/Dialog'
 import {FormError} from '@/shared/ui/FormError'
 import {MenuContent, MenuItem, MenuLabel, MenuSeparator} from '@/shared/ui/Menu'
 import {SecretField} from '@/shared/ui/SecretField'
+import {Hint} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {useNow} from '@/shared/useNow'
 
@@ -596,7 +597,7 @@ export function MachineActions({
     const installs = !machine.joined && !client && machine.kind !== 'app'
     const label = shownName(machine)
     // A cover app has no settings of its own to edit here: its Sync card edits its interval.
-    const edits = machine.kind !== 'app'
+    const edits = machine.kind !== 'app' && !machine.removed
     const queryClient = useQueryClient()
     // ponytail: one round reads every machine's facts, as Apply's does; a per-machine read if a large fleet's round is slow.
     const read = useMutation({
@@ -617,6 +618,18 @@ export function MachineActions({
         document.addEventListener('keydown', key)
         return () => document.removeEventListener('keydown', key)
     }, [edits, open, settings, onSettings])
+    // Every action here edits the draft or makes a ticket from it: none finds a machine the draft removed.
+    if (machine.removed)
+        return (
+            <Hint content={m.removedActions}>
+                <span tabIndex={0}>
+                    <Button disabled>
+                        {m.actions}
+                        <ChevronDown className='k-icon k-icon--sm' />
+                    </Button>
+                </span>
+            </Hint>
+        )
     return (
         <>
             {installs && (
