@@ -2318,7 +2318,8 @@ export const en = {
             safe: 'marked safe to roll back',
             leftForYou: 'left for you: not marked safe to roll back',
             byItself: 'By itself',
-            nightly: (at: string) => `installs nightly at ${at} UTC, what may roll back`,
+            nightly: (at: string, untilPublish = false) =>
+                `${untilPublish ? 'until the next Publish, ' : ''}installs nightly at ${at} UTC, what may roll back`,
             held: (release: string) => `held on ${release}`,
             sync: 'Sync',
             change: 'Edit…',

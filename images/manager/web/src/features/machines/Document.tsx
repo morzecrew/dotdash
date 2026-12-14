@@ -1,6 +1,9 @@
 import {CircleArrowUp, Clock, RefreshCw, Route} from 'lucide-react'
+import {useQuery} from '@tanstack/react-query'
 import {useState} from 'react'
 
+import {networkQuery} from '@/features/network/api'
+import type {UpdateLine} from '@/features/network/updates'
 import {en} from '@/shared/i18n/en'
 import {Button} from '@/shared/ui/Button'
 import {Card, Row, RowList} from '@/shared/ui/Card'
@@ -10,7 +13,7 @@ import {StatusText} from '@/shared/ui/StatusText'
 
 import type {Machine} from './api'
 import {agoText, fetchWell} from './health'
-import {TIMER, type Offer} from './release'
+import {takesRelease, TIMER, type Offer} from './release'
 import {SyncNowDialog, UpdateDialog} from './Tickets'
 
 const t = en.machines
@@ -181,6 +184,11 @@ function ReleaseCard({machine: m, offer, onUpdate}: {machine: Machine; offer: Of
     const op = m.operation
     const timer = TIMER[m.kind]
     const own = m.settings.kind !== 'client' ? m.settings.release : null
+    // Its kind's release named in the draft: the next Publish names it in its document, which stops its timer.
+    const named =
+        !!useQuery(networkQuery).data?.[`${m.kind as UpdateLine}_release`] &&
+        takesRelease(m.morzer) &&
+        m.sync?.enabled !== false
     return (
         <Card
             title={t.fields.release}
@@ -226,7 +234,7 @@ function ReleaseCard({machine: m, offer, onUpdate}: {machine: Machine; offer: Of
                                 !!timer &&
                                 m.joined &&
                                 !own &&
-                                !rel?.version && {label: c.byItself, value: c.nightly(timer)},
+                                !rel?.version && {label: c.byItself, value: c.nightly(timer, named)},
                         !!own && {label: t.fields.managed, value: own},
                         !!op?.kind && {
                             label: t.fields.operation,

@@ -28,7 +28,7 @@ from ..adapters import age, telegram
 from ..adapters.age import RECIPIENT
 from ..adapters.history import DAY, HOUR, HOURS, RAW
 from ..adapters.morzer import Authority
-from ..app import acme, activity, apply, checks, diagnostics, draft, hint, views
+from ..app import acme, activity, apply, checks, diagnostics, draft, hint, through, views
 from ..app.aggregate import CHAT, CLEANIP_KEY, IPAPI_KEY, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
 from ..core import join, keys
 from ..core.roster import device
@@ -316,9 +316,15 @@ def get_network(request: Request) -> views.NetworkView:
 @router.put("/network")
 async def put_network(body: views.NetworkEdit, request: Request) -> views.NetworkView:
     """The shared settings to the draft; auto_apply, valid_days, observe_every,
-    update_minutes, slow_ms and cdn_through (unset keeps either) at once."""
+    update_minutes, slow_ms and cdn_through (unset keeps either) at once. A
+    line going through the manager with no release named names the one its
+    machines run (through.running), so their update timers stop at Publish."""
     def change(net: Aggregate) -> bool:
-        edited = draft.set_shared(net, body.model_dump(include=set(views.Shared.model_fields)))
+        shared = body.model_dump(include=set(views.Shared.model_fields))
+        for kind in set(body.through) - set(net.draft.roster.through):
+            if shared[f"{kind}_release"] is None:
+                shared[f"{kind}_release"] = through.running(net, kind, request.app.state.releases.channels)
+        edited = draft.set_shared(net, shared)
         settings = net.settings.model_copy(update={"auto_apply": body.auto_apply, "valid_days": body.valid_days,
                                                    "observe_every": body.observe_every,
                                                    "update_minutes": body.update_minutes,

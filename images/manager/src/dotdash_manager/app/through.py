@@ -16,6 +16,9 @@ a newest release newer than the one it names:
   installs) it is named in the draft, at once, and waits for Publish; a
   newer one replaces it there.
 
+A line switched to it names the release its machines run (running), so the
+Publish that switches it leaves their update timers nothing to install.
+
 A kind's release only moves forward: an older one named by hand gives way to
 the channel's newest, a machine's own release is never touched, and Hold
 every update holds this too.
@@ -61,6 +64,21 @@ def newest(kind: str, channels: dict[str, Channel],
     got = [c.newest for k in (products if kind == "app" else (kind,)) if (c := channels.get(k)) and c.newest
            and _v(c.newest.version) > NONE]
     return max(got, key=lambda r: (_v(r.version), not r.unattended), default=None)
+
+
+def running(net: Aggregate, kind: str, channels: dict[str, Channel]) -> str | None:
+    """The release a kind's line names as it goes through the manager, so
+    that after Publish each machine's update timer has nothing to install:
+    the lowest its machines following the line run, as their rows say, which
+    moves none (morzer refuses a named release older than its own); with none
+    known, the channel's newest where it installs unattended."""
+    r = net.draft.roster
+    known = [v for m in getattr(r, kind) if getattr(m, "release", None) is None
+             and _v(v := (net.observed.rows.get(m.name) or {}).get("version")) > NONE]
+    if known:
+        return min(known, key=_v)
+    info = newest(kind, channels, [a.product for a in r.app])
+    return info.version if info and info.unattended else None
 
 
 def hour(kind: str, now: int) -> int:
