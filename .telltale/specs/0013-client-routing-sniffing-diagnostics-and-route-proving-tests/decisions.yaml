@@ -1,0 +1,109 @@
+# telltale: the graded decision rows of spec 0013. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 13
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    The rule order stays: tun's DNS rules, ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash; with no links, what would go to dotdash is refused, never sent directly.
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 2
+  grade: LOCKED
+  text: |-
+    routing.domainStrategy stays AsIs in both templates, with no parameter: IP rules match only addresses an app gives, never a name's looked-up addresses (IPIfNonMatch and IPOnDemand were rejected on 2026-12-14).
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 3
+  grade: LOCKED
+  text: |-
+    By default the client logs no destination: both templates set "access": "none" unless diagnostics is on.
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 4
+  grade: ASSUMED
+  text: |-
+    The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}; under tun, destOverride starts with "fakedns".
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 5
+  grade: ASSUMED
+  text: |-
+    Only the proxy inbound gains sniffing: probe, sub and dns-in stay as they are, and tun's sniffing is unchanged.
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 6
+  grade: ASSUMED
+  text: |-
+    A client parameter diagnostics, enum off/on, default off, services [xray]: off renders "log": {"loglevel": "warning", "access": "none"}; on renders "log": {"loglevel": "info"}, the access log to stdout (morzer logs).
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+  - bundles/client/manifest.yaml
+- id: 7
+  grade: ASSUMED
+  text: |-
+    Every routing rule the templates write carries a ruleTag, whatever diagnostics says: dns, ipv6-block, probe, sub, block, proxy, direct, default (the last rule).
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+- id: 8
+  grade: ASSUMED
+  text: |-
+    The diagnostics parameter's description and the client reference say it records what the device visits and to turn it off when done.
+  paths:
+  - bundles/client/manifest.yaml
+  - pages/docs/reference/client.md
+- id: 9
+  grade: ASSUMED
+  text: |-
+    The geodata smoke sends a request to a name its custom GeoSite list holds and fails unless that request goes the way its rule says (direct with dotdash down).
+  paths:
+  - ".github/client-smoke.d/17-geodata.sh"
+- id: 10
+  grade: ASSUMED
+  text: |-
+    The client smoke covers spec 0013 §5.3's table: a custom GeoSite name in each rule group, the overlaps (proxy over direct, block over both), an unmatched name to dotdash, a direct name with dotdash down, and diagnostics unset leaving no access-log line.
+  paths:
+  - ".github/client-smoke.d/**"
+- id: 11
+  grade: ASSUMED
+  text: |-
+    After sniffing lands, the client smoke sends a SOCKS request by address whose TLS names a direct_rules host and checks it goes direct, and one with no name to sniff and checks it follows IP rules, else dotdash.
+  paths:
+  - ".github/client-smoke.d/**"
+- id: 12
+  grade: ASSUMED
+  text: |-
+    On a Mac, the smoke renders and runs xray -test on the template with diagnostics off and on, and checks a SOCKS request by address with a TLS name matches a direct rule.
+  paths:
+  - ".github/client-mac-smoke.d/**"
+- id: 13
+  grade: ASSUMED
+  text: |-
+    Each new smoke assertion is shown failing once against a deliberate break (sniffing removed, a ruleTag missing, a direct rule sent to dotdash) in a run that is not committed.
+- id: 14
+  grade: OPEN
+  text: "How the rig resolves the smoke tests' names to the rig's target."
+  paths:
+  - ".github/client-smoke.d/**"
+  options:
+  - |-
+    A: a hosts entry in the client container (extra_hosts in the rig's compose override): simple, Linux only
+  - |-
+    B: the rig's own resolver answering the test names: works for both, more rig code
+  lean: A
+- id: 15
+  grade: ASSUMED
+  text: |-
+    The rules guide says the proxy port matches names from the traffic too, when a domain rule can't match, and how to read a diagnostics log line; the changelog carries Changed (access log off by default), Added (diagnostics) and Fixed (domain rules on address-only proxy requests).
+  paths:
+  - pages/docs/guides/client/rules.md
+  - CHANGELOG.md
