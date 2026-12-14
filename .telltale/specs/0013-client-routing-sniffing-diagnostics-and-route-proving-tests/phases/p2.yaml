@@ -1,0 +1,46 @@
+# telltale: the log of phase 2 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-14T04:18:30Z"
+  plan: |-
+    P2, diagnostics (§5.2), per rows 3, 6, 7, 8 and 12.
+    Files:
+    1. bundles/client/manifest.yaml: parameter diagnostics, enum off/on, default off, services [xray], description as §5.2 says (rows 6, 8).
+    2. bundles/client/templates/config.json.tmpl and darwin/config.json.tmpl: log is {loglevel warning, access none} unless diagnostics=on, then {loglevel info} (rows 3, 6); a ruleTag on every rule: dns, ipv6-block, probe, sub, block, proxy, direct, default (row 7). Rule order untouched (row 1).
+    3. .github/client-smoke.d/13-diagnostics.sh (new, Linux): by default a request through the proxy port leaves no access line in Xray's log; with diagnostics=on and a direct rule, the log names the direct and default groups in Hit route rule lines; then unset (§12 P2's test).
+    4. .github/client-mac-smoke.d/40-tun.sh: its existing access-line check (the TUN request went to a dotdash link) reads the access log, which is off by default from now: the stage turns diagnostics on with the tun profile, adds a check that the line names the default group, then turns it off and checks a request leaves no new access line (row 12).
+    5. pages/docs/reference/client.md: the diagnostics row and its privacy note (row 8); pages/docs/guides/client/rules.md: a Which way did it go section (§7); CHANGELOG.md: Changed (no destinations logged by default) and Added (diagnostics) (§7).
+    Breaks (§6): one with access none removed (both platforms' off checks), one with every ruleTag removed (Linux direct/default and Mac default checks); closed unmerged.
+    Unsettled: (a) the Mac template's always-present dns-internal rule gets ruleTag dns, though row 7 says dns for tun's DNS rules; (b) §10's Mac log question, now P2's: morzer 0.25 rotates launchd service logs hourly past 10 MiB into 5 generations; Linux keeps docker's 3 x 10 MB; (c) Linux checks both groups in one assertion so one ruleTag break fails it.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T04:18:38Z"
+  attempt: 1
+  claim: |-
+    Row 7 tags tun's DNS rules dns, but the Mac template's rule sending the dns-internal inbound to direct is there in every profile, not only under tun, so row 7 names no group for it.
+  evidence: bundles/client/templates/darwin/config.json.tmpl:153
+  action: decided
+  proposal: |-
+    ASSUMED: Every rule that routes DNS traffic carries ruleTag dns, under tun or not, including the Mac template's dns-internal rule, which is there in every profile.
+  options:
+  - |-
+    a tag of its own (dns-internal): one more group name for a rule nobody writes
+  lean: dns
+- n: 3
+  at: "2026-12-14T04:18:38Z"
+  note: |-
+    §10's Mac log question, which moved to P2 with diagnostics: morzer 0.25 rotates each launchd service's log hourly once past 10 MiB, keeping 5 generations (../morzer@v0.25.0:internal/adapters/runtime/launchd/rotate.go, supervisor/launchd/launchd.go RotateLogs job every hour); Linux keeps Docker's json-file at 3 x 10 MB (bundles/client/compose/compose.yaml). With diagnostics=on, what the device visits stays on disk until rotated out.
+- n: 4
+  at: "2026-12-14T04:18:54Z"
+  note: |-
+    Corrections: p2#2's dns-internal rule is at bundles/client/templates/darwin/config.json.tmpl:151, not 153; p2#3's Linux log driver is Docker's local driver, 3 x 10 MB (bundles/client/compose/compose.yaml:29-31), not json-file.
+- n: 5
+  at: "2026-12-14T04:21:10Z"
+  note: |-
+    diagnostics stays off the manifest's managed list: it is the device's own switch, so an authority's document never turns a device's destination log on.

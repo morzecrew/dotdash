@@ -81,7 +81,9 @@ names. Every link is still probed, so `morzer logs` names them all, and the
 subscription is still fetched through the fastest. */}}
 {{- $to := `"balancerTag": "dotdash"` }}{{ with trim .Parameters.link }}{{ $to = printf `"outboundTag": %q` . }}{{ end -}}
 {
-  "log": {"loglevel": "warning"},
+  {{- /* diagnostics=on logs each connection's destination and route, and
+  at info the rule group (ruleTag) that took it; off logs no destination. */}}
+  "log": {{ if eq .Parameters.diagnostics "on" }}{"loglevel": "info"}{{ else }}{"loglevel": "warning", "access": "none"}{{ end }},
   {{- /* The LAN's own names are asked of dns_server, as is. */}}
   "dns": {
     "tag": "dns-internal",
@@ -148,37 +150,37 @@ subscription is still fetched through the fastest. */}}
       {"tag": "sub", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}, "fallbackTag": "direct"}
     ],
     "rules": [
-      {"type": "field", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "dns", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
       {{- if $tun }}
-      {"type": "field", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
-      {"type": "field", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
+      {"type": "field", "ruleTag": "dns", "inboundTag": ["tun"], "port": "53", "process": ["self/"], "outboundTag": "resolver"},
+      {"type": "field", "ruleTag": "dns", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
       {{- end }}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
       included. */}}
       {{- if eq .Parameters.ipv6 "block" }}
-      {"type": "field", "ip": ["::/0"], "outboundTag": "block"},
+      {"type": "field", "ruleTag": "ipv6-block", "ip": ["::/0"], "outboundTag": "block"},
       {{- end }}
       {{- /* The health check and the subscription's refresh go to dotdash
       whatever the rules say. */}}
-      {"type": "field", "inboundTag": ["probe"], {{ $to }}},
+      {"type": "field", "ruleTag": "probe", "inboundTag": ["probe"], {{ $to }}},
       {{- /* Only the entrypoint, which fetches, gets the sub balancer; any
       other process on this Mac goes to dotdash as through the probe port. */}}
-      {"type": "field", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
-      {"type": "field", "inboundTag": ["sub"], {{ $to }}},
+      {"type": "field", "ruleTag": "sub", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
+      {"type": "field", "ruleTag": "sub", "inboundTag": ["sub"], {{ $to }}},
       {{- /* Each kept line of the rule parameters, blank and "#" lines
       skipped; backslashes doubled before quote, which escapes only quotes. */}}
       {{- range lines .Parameters.block_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "rule" $l }}, "outboundTag": "block"},
+      {"type": "field", "ruleTag": "block", {{ template "rule" $l }}, "outboundTag": "block"},
       {{- end }}{{ end }}
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
       {{- range lines .Parameters.proxy_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "rule" $l }}, {{ $to }}},
+      {"type": "field", "ruleTag": "proxy", {{ template "rule" $l }}, {{ $to }}},
       {{- end }}{{ end }}
       {{- range lines .Parameters.direct_rules }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "direct", {{ template "rule" $l }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
-      {"type": "field", "network": "tcp,udp", {{ $to }}}
+      {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
   }
 }
