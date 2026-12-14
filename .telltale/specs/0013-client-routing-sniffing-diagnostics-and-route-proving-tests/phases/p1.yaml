@@ -108,3 +108,53 @@ entries:
   at: "2026-12-14T02:02:58Z"
   note: |-
     Rows 3 and 7 (access none, ruleTags) do not hold yet: P2's work. Until then the default access log also records the sniffed names of requests made by address. The Mac template declares its FakeDNS pool in every profile; P1 still adds fakedns to the proxy port only under tun, as row 4 says, harmless since off tun no app gets a fake address.
+- n: 12
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    Each sniffing check was shown failing once against a break: the Linux by-address name with sniffing removed (#651 first run, job 151326312502), the Linux IP rule with a name in the traffic without routeOnly (#652, job 151342376856), and the Mac by-address name with the Mac's sniffing off (#651 rerun, job 151357496741); the branches were closed unmerged.
+  evidence: |-
+    `gh pr view 652 --json state` CLOSED, smoke-install failed at 11-sniff.sh: an IP rule for the address needs dotdash: the name took its place
+  action: decided
+- n: 13
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    The rule order is unchanged: P1 touched only the proxy inbound's sniffing, and 10-rules.sh, which checks block, proxy over direct, AND and ipv6=block first, passed on #650.
+  evidence: |-
+    `gh pr checks 650` smoke-install pass, 10-rules.sh: ipv6=block refuses IPv6 first, and names still get out
+  action: decided
+- n: 14
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    routing.domainStrategy is still AsIs in both templates; routeOnly keeps IP rules matching the app's address with no lookup.
+  evidence: bundles/client/templates/config.json.tmpl:175
+  action: decided
+- n: 15
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T02:53:28Z"
+  attempt: 1
+  claim: |-
+    P1 changed no log setting; row 3's access none arrives with diagnostics in P2.
+  evidence: bundles/client/templates/config.json.tmpl:88
+  action: decided
+- n: 16
+  at: "2026-12-14T02:53:36Z"
+  note: |-
+    Correction to p1#14: routing.domainStrategy AsIs is at bundles/client/templates/config.json.tmpl:174, not 175.
+- n: 17
+  at: "2026-12-14T02:53:36Z"
+  review: |-
+    15 findings: 5 fixed (IP rules and ipv6=block on named traffic by address, by-name requests re-targeted, the direct rule's lookup in the guide, the positive no-name check, all by routeOnly and 11-sniff.sh), 4 logged (p1#4, p1#5, p1#6, p1#7), 6 already logged or noted (p1#2, p1#8-11: in-rig names, plain HTTP, profiles, HTTP proxy in the guide, rows 3 and 7 are P2's, the Mac's FakeDNS pool)
