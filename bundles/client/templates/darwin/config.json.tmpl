@@ -101,7 +101,12 @@ subscription is still fetched through the fastest. */}}
   "inbounds": [
     {"tag": "proxy", "listen": "{{ $listen }}", "port": {{ .Parameters.port }}, "protocol": "socks",
      "settings": {"udp": true{{ if $lan }}, "auth": "password",
-       "accounts": [{"user": "{{ required "set proxy_user" .Parameters.proxy_user }}", "pass": {"$file": "{{ secretFile .Secrets "proxy_password" }}"}}]{{ end }}}},
+       "accounts": [{"user": "{{ required "set proxy_user" .Parameters.proxy_user }}", "pass": {"$file": "{{ secretFile .Secrets "proxy_password" }}"}}]{{ end }}},
+     {{- /* The name in the traffic replaces an address an app gives, as on
+     tun: a domain rule matches an app that resolved the name itself, and
+     dotdash resolves it on the server, not the app's local answer. Under
+     tun, an app's lookup gives a FakeDNS address, swapped back first. */}}
+     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"]}},
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}},
     {{- /* The subscription's and pinned geodata's fetches. */}}
     {"tag": "sub", "listen": "127.0.0.1", "port": 7892, "protocol": "socks"}

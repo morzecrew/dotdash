@@ -1,0 +1,42 @@
+# telltale: the log of phase 1 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-14T01:18:21Z"
+  plan: |-
+    Files: (1) bundles/client/templates/config.json.tmpl and (2) bundles/client/templates/darwin/config.json.tmpl: the proxy inbound gains sniffing {enabled, destOverride [http, tls, quic]}, no routeOnly, with fakedns first under tun (rows 4, 5; rows 1-3 untouched: no rule, domainStrategy or log change). (3) .github/client-smoke.d/11-sniff.sh, new: with a DOMAIN-SUFFIX direct rule and the stand-in stopped, curl --socks5 (local resolution, an address to the proxy port) reaches the name directly; a request by address with no name to sniff (plain HTTP to the address) needs dotdash under that domain rule and goes direct under an IP-CIDR rule for its address (row 11). (4) .github/client-mac-smoke.d/40-tun.sh: one block after the oracle's calibration: a direct rule, the stand-in stopped, curl --socks5 with --resolve to the name's real address (from the stand-in's config) reaches it, then the stand-in restarted and the rule unset (row 12, its sniffing half; diagnostics is P2). (5) pages/docs/guides/client/rules.md: the proxy port matches names in the traffic; an app's own lookup still goes to its resolver, socks5h keeps it in dotdash (row 15, its sniffing half). (6) CHANGELOG.md: Fixed entry (row 15). Break run (row 13): a throwaway PR with sniffing removed, not merged. Not settled by the spec: (a) the Linux SOCKS cases use www.gstatic.com through the runner's DNS, as 10-rules.sh does, not an in-rig name (§5.3's prose); row 14 stays for P3's GeoSite names. (b) The Mac's oracle is the stand-in stopped and restarted, not the access log, which P2 turns off. (c) fakedns on the proxy port is not isolated by a test: HTTP, TLS and QUIC sniffing recover the same names. None is load-bearing.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T01:18:29Z"
+  attempt: 1
+  claim: |-
+    §5.3 says the smoke's names resolve inside the rig, but P1's SOCKS cases need only a name a direct rule lists and the stand-in's presence, which 10-rules.sh already shows with www.gstatic.com through the runner's DNS.
+  evidence: ".github/client-smoke.d/10-rules.sh:11-14"
+  action: decided
+  proposal: |-
+    ASSUMED: P1's SOCKS sniffing cases use www.gstatic.com through the runner's DNS, as 10-rules.sh does; only P3's custom GeoSite names resolve inside the rig (row 14).
+  options:
+  - "an in-rig name now: decides row 14 early, more rig code in P1"
+  lean: www.gstatic.com, as 10-rules.sh
+- n: 3
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T01:18:29Z"
+  attempt: 1
+  claim: |-
+    With the sniffed name replacing the address, a direct rule's freedom outbound resolves the name itself, so the Mac's sink can't stand for a named host; the Mac shows the route by stopping the stand-in, as Linux does, since the access log P2 turns off is no lasting oracle.
+  evidence: ".github/client-mac-smoke.d/pre-apply/10-server.sh:117-118"
+  action: departed
+  proposal: |-
+    ASSUMED: The Mac's SOCKS check sets a DOMAIN-SUFFIX direct rule, stops the stand-in, and fetches the name through the proxy port by its real address (curl --socks5 --resolve, the address from the stand-in's REALITY target): it must reach it, then the stand-in is started again and the rule unset.
+  options:
+  - |-
+    the access log's [proxy -> direct] line: simple, but P2 turns the log off by default
+  - "the sink with a test name: freedom can't resolve the name to the sink"
+  lean: stop the stand-in

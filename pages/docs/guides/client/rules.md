@@ -77,6 +77,19 @@ the parameter to go back.
     Under `tun` the kill switch blocks that fetch. Unset the rules that need
     the file until it is back.
 
+## Names in the traffic
+
+An app that looks a name up itself hands the proxy port an address, as SOCKS5
+without remote DNS does. The proxy port then reads the name from the traffic
+(an HTTPS or QUIC connection's server name, a plain HTTP request's host) and
+goes on by it, as `tun` does: domain rules match it, and dotdash looks the
+name up on the server, not the app's answer. Traffic that carries no name
+keeps its address, so only IP rules match it.
+
+The app's own lookup still goes to its own resolver first. Set its proxy to
+SOCKS5 with remote DNS (`socks5h://`, or "Proxy DNS when using SOCKS v5"),
+or HTTP, so the name goes through dotdash with the request.
+
 ## IP rules match addresses, not names
 
 An IP rule matches only an address an app gives. Names are never looked up

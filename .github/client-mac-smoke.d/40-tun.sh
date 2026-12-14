@@ -154,6 +154,40 @@ grep -q "^${server} tcp 80$" < <(logged) \
 sealed "with Xray up"
 echo "ok: with Xray up, the probes reach the sink from the server's address alone"
 
+# The proxy port reads the name in the traffic: a request handed to it by
+# address, as by an app that resolved the name itself, still matches a
+# direct rule by the name its TLS carries. With the stand-in stopped, only a
+# direct request gets out. The address is the name's real one, the stand-in's
+# REALITY target, with its host route by the runner's gateway.
+gaddr=$(jq -r '.inbounds[0].streamSettings.realitySettings.target | sub(":443$"; "")' "${work}/server/config.json")
+by_address() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 8 --socks5 127.0.0.1:7890 \
+    --resolve "www.gstatic.com:443:${gaddr}" https://www.gstatic.com/generate_204 || true
+}
+standin() { # <stop|start>: the stand-in server, its Xray included
+  case $1 in
+  stop)
+    pkill -f "${work}/payload/usr/local/bin/" || true
+    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null || return 0; sleep 0.5; done
+    die "the stand-in server is still on 9443" ;;
+  start)
+    nohup env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin XRAY_SOURCE_DIR="${work}/server" XRAY_RUNTIME_DIR="${work}/run" \
+      "${work}/payload/usr/local/bin/xray-entrypoint" run >>"${work}/server.log" 2>&1 &
+    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null && return 0; sleep 0.5; done
+    die "the stand-in server is not back on 9443" ;;
+  esac
+}
+printf 'DOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null \
+  || die "could not set a direct rule"
+standin stop
+ok=
+for _ in $(seq 30); do [ "$(by_address)" = 204 ] && { ok=1; break; }; sleep 2; done
+standin start
+sudo morzer config unset direct_rules >/dev/null || die "could not unset the direct rule"
+[ -n "${ok}" ] || die "on a Mac, by address, a direct rule's name needs dotdash: the name in its TLS was not read"
+through 30 || die "on a Mac, a plain request does not go through dotdash once the stand-in is back: ${out}"
+echo "ok: on a Mac, by address, the proxy port matches a direct rule by the name in the traffic"
+
 # A fresh install, or a cache whose server is gone: no cached links, and a
 # subscription that fails at start (404 here), so Xray starts with none, and
 # what TUN takes goes to block.
