@@ -40,3 +40,71 @@ entries:
     the access log's [proxy -> direct] line: simple, but P2 turns the log off by default
   - "the sink with a test name: freedom can't resolve the name to the sink"
   lean: stop the stand-in
+- n: 4
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T02:02:11Z"
+  attempt: 1
+  claim: |-
+    Without routeOnly the sniffed name replaces Target, and Xray reads routing IPs from Target alone, so IP rules (GEOIP, IP-CIDR, ipv6=block's ::/0) stop matching a request by address that carries a name; with routeOnly, domain rules read the sniffed name and IP rules the app's address. The owner chose routeOnly on 2026-12-14 once told.
+  evidence: |-
+    `gh api repos/XTLS/Xray-core/contents/app/router/session/context.go` GetTargetIPs reads ctx.Outbound.Target (line 53); GetTargetDomain reads ctx.Outbound.RouteTarget first (line 94)
+  action: departed
+  proposal: |-
+    ASSUMED: The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}: domain rules match the sniffed name, IP rules and the connection keep the app's address; under tun, destOverride starts with "fakedns", which Xray swaps back to the name whatever routeOnly says.
+  options:
+  - |-
+    the name replaces the address, as tun: the server resolves it, but IP rules and ipv6=block miss named traffic by address, and ECH or fronting connections are re-targeted
+  lean: "routeOnly: true"
+- n: 5
+  decision: 13
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T02:02:57Z"
+  attempt: 1
+  claim: |-
+    Two of 11-sniff.sh's checks are controls no break of sniffing can fail: a domain rule never matches an address with no name, and an IP rule matches it with or without sniffing; the checks a break can fail are the by-address name (sniffing removed) and the IP rule with a name in the traffic (routeOnly removed).
+  evidence: ".github/client-smoke.d/11-sniff.sh:42-51"
+  action: departed
+  proposal: |-
+    ASSUMED: The sniffing checks are shown failing against two breaks, sniffing removed (the by-address name to a direct rule) and routeOnly removed (an IP rule for an address whose traffic carries a name); the no-name checks are controls, not break-tested.
+  options:
+  - "a break per assertion: none exists for the controls"
+  lean: two breaks
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T02:02:57Z"
+  attempt: 1
+  claim: |-
+    §6 asks the Mac smoke to run xray run -test on the template, but the xray entrypoint already runs it on every config before starting Xray, so the Mac service coming up under tun is that check.
+  evidence: "../platform-images@234833a:images/xray/entrypoint/main.go:1373"
+  action: decided
+  proposal: |-
+    ASSUMED: The Mac's config is validated by the xray entrypoint's own xray run -test before Xray starts; the Mac smoke runs no separate render-and-test step.
+  options:
+  - |-
+    a separate render and xray run -test in the Mac smoke: repeats what the entrypoint does
+  lean: "the entrypoint's check"
+- n: 7
+  at: "2026-12-14T02:02:57Z"
+  note: |-
+    Spec §10's Mac launchd log rotation, set for P1 when diagnostics was P1, moves with diagnostics to P2 after the phases were reordered.
+- n: 8
+  at: "2026-12-14T02:02:57Z"
+  note: |-
+    The no-name request is plain HTTP to the bare address: its Host header is the address, which the HTTP sniffer returns and Xray parses back to the same address; a TLS hello without SNI was passed over, as a server may refuse it and a failed handshake reads like an unreached one.
+- n: 9
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    Profiles exercised by a request: Linux on the base profile (no fakedns), the Mac under tun (fakedns first). Linux tun and the Mac's base profile render the same object, which the render check and the entrypoint's run -test cover; plan point (c) holds for fakedns.
+- n: 10
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    The rules guide also names an HTTP proxy beside socks5h: an HTTP CONNECT carries the name as well, so the server looks it up.
+- n: 11
+  at: "2026-12-14T02:02:58Z"
+  note: |-
+    Rows 3 and 7 (access none, ruleTags) do not hold yet: P2's work. Until then the default access log also records the sniffed names of requests made by address. The Mac template declares its FakeDNS pool in every profile; P1 still adds fakedns to the proxy port only under tun, as row 4 says, harmless since off tun no app gets a fake address.

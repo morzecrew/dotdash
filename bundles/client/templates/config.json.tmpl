@@ -113,11 +113,12 @@ subscription is still fetched through the fastest. */}}
     {"tag": "proxy", "listen": "{{ if $tun }}{{ default "127.0.0.1" .Parameters.listen }}{{ else }}0.0.0.0{{ end }}", "port": {{ if $tun }}{{ .Parameters.port }}{{ else }}7890{{ end }}, "protocol": "socks",
      "settings": {"udp": true{{ if $lan }}, "auth": "password",
        "accounts": [{"user": "{{ required "set proxy_user" .Parameters.proxy_user }}", "pass": {"$file": "/run/secrets/proxy_password"}}]{{ end }}},
-     {{- /* The name in the traffic replaces an address an app gives, as on
-     tun: a domain rule matches an app that resolved the name itself, and
-     dotdash resolves it on the server, not the app's local answer. Under
-     tun, an app's lookup gives a FakeDNS address, swapped back first. */}}
-     "sniffing": {"enabled": false}},
+     {{- /* An app that resolved a name itself gives an address: the name in
+     its traffic is read for the rules alone (routeOnly), so a domain rule
+     matches the name and an IP rule, ipv6=block's too, the address, which
+     the connection keeps. Under tun, an app's lookup gives a FakeDNS
+     address, which Xray swaps back to its name whatever routeOnly says. */}}
+     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"], "routeOnly": true}},
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}}
     {{- if $tun }},
     {{- /* The subscription's and pinned geodata's fetches (tun.yaml). */}}

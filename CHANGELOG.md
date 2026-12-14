@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **client**: a domain rule now matches what an app hands the proxy port by address, as an app that looks names up itself does with SOCKS5. The proxy port reads the name from the traffic and goes on by it, as `tun` does, so dotdash looks it up on the server.
+- **client**: a domain rule now matches what an app hands the proxy port by address, as an app that looks names up itself does with SOCKS5. The proxy port reads the name from the traffic for the rules; IP rules still match the address, which the connection keeps.
 
 - **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
 
