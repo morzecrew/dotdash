@@ -28,7 +28,7 @@ decisions:
 - id: 4
   grade: ASSUMED
   text: |-
-    The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"]} and no routeOnly, as the tun inbound does: the sniffed name replaces the address, so dotdash resolves it on the server; under tun, destOverride starts with "fakedns".
+    The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}: domain rules match the sniffed name, IP rules and the connection keep the app's address; under tun, destOverride starts with "fakedns", which Xray swaps back to the name whatever routeOnly says.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
@@ -39,6 +39,12 @@ decisions:
       The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}; under tun, destOverride starts with "fakedns".
     why: |-
       The owner chose on 2026-12-14 to go on by the sniffed name, as tun does, so a filtered local answer doesn't matter; routeOnly rejected.
+  - at: "2026-12-14T03:38:46Z"
+    field: text
+    was: |-
+      The proxy inbound, in both templates, sniffs with {"enabled": true, "destOverride": ["http", "tls", "quic"]} and no routeOnly, as the tun inbound does: the sniffed name replaces the address, so dotdash resolves it on the server; under tun, destOverride starts with "fakedns".
+    why: "P1 built it; accepted by the owner on 2026-12-14."
+    from: p1#4
 - id: 5
   grade: ASSUMED
   text: |-
@@ -89,13 +95,33 @@ decisions:
 - id: 12
   grade: ASSUMED
   text: |-
-    On a Mac, the smoke renders and runs xray -test on the template with diagnostics off and on, and checks a SOCKS request by address with a TLS name matches a direct rule.
+    On a Mac, the smoke runs the client with diagnostics off and on (the entrypoint's own xray run -test validates each config, row 17), and checks a SOCKS request by address with a TLS name matches a direct rule: it sets a DOMAIN-SUFFIX direct rule, stops the stand-in, and fetches the name through the proxy port by its real address (curl --socks5 --resolve, the address from the stand-in's REALITY target), which must reach it; then the stand-in is started again and the rule unset.
   paths:
   - ".github/client-mac-smoke.d/**"
+  history:
+  - at: "2026-12-14T03:38:46Z"
+    field: text
+    was: |-
+      On a Mac, the smoke renders and runs xray -test on the template with diagnostics off and on, and checks a SOCKS request by address with a TLS name matches a direct rule.
+    why: "P1 built it; accepted by the owner on 2026-12-14."
+    from: p1#3
+  - at: "2026-12-14T03:38:57Z"
+    field: text
+    was: |-
+      On a Mac, the smoke renders and runs xray -test on the template with diagnostics off and on, and checks a SOCKS request by address with a TLS name matches a direct rule. The Mac's SOCKS check sets a DOMAIN-SUFFIX direct rule, stops the stand-in, and fetches the name through the proxy port by its real address (curl --socks5 --resolve, the address from the stand-in's REALITY target): it must reach it, then the stand-in is started again and the rule unset.
+    why: |-
+      Folds row 17 in: no separate render-and-test step; accepted by the owner on 2026-12-14.
 - id: 13
   grade: ASSUMED
   text: |-
-    Each new smoke assertion is shown failing once against a deliberate break (sniffing removed, a ruleTag missing, a direct rule sent to dotdash) in a run that is not committed.
+    The sniffing checks are shown failing against two breaks, sniffing removed (the by-address name to a direct rule) and routeOnly removed (an IP rule for an address whose traffic carries a name); the no-name checks are controls, not break-tested.
+  history:
+  - at: "2026-12-14T03:38:46Z"
+    field: text
+    was: |-
+      Each new smoke assertion is shown failing once against a deliberate break (sniffing removed, a ruleTag missing, a direct rule sent to dotdash) in a run that is not committed.
+    why: "P1 built it; accepted by the owner on 2026-12-14."
+    from: p1#5
 - id: 14
   grade: OPEN
   text: "How the rig resolves the smoke tests' names to the rig's target."
@@ -120,3 +146,13 @@ decisions:
     was: |-
       The rules guide says the proxy port matches names from the traffic too, when a domain rule can't match, and how to read a diagnostics log line; the changelog carries Changed (access log off by default), Added (diagnostics) and Fixed (domain rules on address-only proxy requests).
     why: "Sniffing fixes the route, not the app's own lookup: the guide says so."
+- id: 16
+  grade: ASSUMED
+  text: |-
+    P1's SOCKS sniffing cases use www.gstatic.com through the runner's DNS, as 10-rules.sh does; only P3's custom GeoSite names resolve inside the rig (row 14).
+  from: p1#2
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The Mac's config is validated by the xray entrypoint's own xray run -test before Xray starts; the Mac smoke runs no separate render-and-test step.
+  from: p1#6
