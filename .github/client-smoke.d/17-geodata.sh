@@ -5,13 +5,27 @@
 # fails, the client starts on Xray's own, and the fetch once Xray runs comes
 # through dotdash. A direct rule naming SMOKETEST then passes, and unset, the
 # client is back on Xray's own. A request to smoke.test, which the list
-# holds and the rig resolves to its own Caddy (pre-apply/10-server.sh), then
+# holds and the rig resolves to its own Caddy (rig_names), then
 # answers with the stand-in server stopped: it went direct, as the rule says.
 # Hand-made in geosite.dat's protobuf form:
 # GeoSiteList{GeoSite{"SMOKETEST", Domain{Domain, "smoke.test"}}}.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
+
+# The rig's names, for the client's Xray on its Compose network: Caddy's
+# container joins it under each while this stage runs, and leaves it after,
+# as a network with a stranger on it would not come down with the client.
+rig_names() {
+  local n aliases=()
+  for n in smoke.test direct.smoke.test proxy.smoke.test block.smoke.test both.smoke.test all.smoke.test none.smoke.test; do
+    aliases+=(--alias "${n}")
+  done
+  net=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(service_container xray)" | awk '{ print $1 }')
+  [ -n "${net}" ] && [ "${net}" != host ] || die "the client's Xray is on no Compose network"
+  sudo docker network connect "${aliases[@]}" "${net}" client-rig-sub || die "Caddy's container could not join ${net}"
+  trap 'sudo docker network disconnect "${net}" client-rig-sub >/dev/null 2>&1 || true' EXIT
+}
 
 fetch() {
   curl -s -o /dev/null -w '%{http_code}' --max-time 8 --proxy http://127.0.0.1:7890 \
@@ -44,6 +58,7 @@ for _ in $(seq 30); do [ "$(fetch)" = 204 ] && break; sleep 2; done
 listed() {
   curl -s -o /dev/null -w '%{http_code}' --max-time 8 --proxy http://127.0.0.1:7890 http://smoke.test:8088/ok || true
 }
+rig_names
 sudo docker stop client-rig-server >/dev/null
 code=
 for _ in $(seq 30); do code=$(listed); [ "${code}" = 200 ] && break; sleep 2; done
