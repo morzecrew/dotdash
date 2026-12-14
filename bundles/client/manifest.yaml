@@ -181,6 +181,12 @@ parameters:
     default: allow
     description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link"
     services: [xray]
+  diagnostics:
+    type: enum
+    values: ["off", "on"]
+    default: "off"
+    description: "on: Xray logs each connection's destination and route, and the rule group that took it (morzer logs). It records what this device visits: turn it off when done"
+    services: [xray]
   probe_url:
     type: string
     default: https://www.gstatic.com/generate_204

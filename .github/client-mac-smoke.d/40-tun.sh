@@ -124,16 +124,35 @@ sealed() { # <scenario>: fail unless the sink got nothing since it began but fro
   [ -z "${got}" ] || die "$1: the sink got packets from this Mac's side: $(sort <<<"${got}" | uniq -c | head -20 | tr -s ' \n' ' ')"
 }
 
+# diagnostics=on for the log the checks below read; off again after them.
+# A parameter and a setting are set apart.
+sudo morzer config set diagnostics=on >/dev/null || die "could not turn diagnostics on"
 sudo morzer config set installation.profile=tun >/dev/null
 ifconfig utun99 >/dev/null 2>&1 || die "under the tun profile there is no utun99"
 addr=$(fake "tun-check-$$.example.com")
 [[ ${addr} == 198.1[89].* ]] || die "the system resolver gave ${addr:-nothing}, not a fake address: $(scutil --dns | head -20)"
-# Xray's access log names a connection by the fake address it went to.
-out=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 15 https://cp.cloudflare.com/generate_204 || true)
+plain() { curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 15 https://cp.cloudflare.com/generate_204 || true; }
+# With diagnostics on, Xray's access log names a connection by the fake
+# address it went to, and its info lines name the rule group that took it.
+out=$(plain)
 [ "${out% *}" = 204 ] || die "a plain request answered ${out}, not 204, through the TUN"
 [[ ${out#* } == 198.1[89].* ]] || die "a plain request went to ${out#* }, not a fake address"
-sudo morzer logs --tail 300 2>&1 | grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" \
-  || die "the plain request did not go from the TUN to a dotdash link: $(sudo morzer logs --tail 40 2>&1)"
+log=$(sudo morzer logs --tail 300 2>&1)
+grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" <<<"${log}" \
+  || die "the plain request did not go from the TUN to a dotdash link: $(tail -40 <<<"${log}")"
+grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
+  | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
+  || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
+# By default, as again now, Xray logs no destination.
+sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
+seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }
+before=$(seen)
+for _ in $(seq 20); do out=$(plain); [ "${out% *}" = 204 ] && break; sleep 2; done
+[ "${out% *}" = 204 ] || die "with diagnostics off, a plain request answered ${out}, not 204, through the TUN"
+after=$(seen)
+[ "${after}" = "${before}" ] \
+  || die "with diagnostics off, Xray logged a destination: $(sudo morzer logs xray --tail 40 2>&1 | grep -E 'accepted |Hit route rule|taking detour' | tail -3)"
+echo "ok: with diagnostics on, Xray names a connection's rule group; off, it logs no destination"
 [ "$(rules)" -gt 0 ] || die "the kill switch's rules are not in ${ANCHOR}"
 # The links task reads Xray's metrics on loopback, as a launchd program.
 for _ in $(seq 40); do

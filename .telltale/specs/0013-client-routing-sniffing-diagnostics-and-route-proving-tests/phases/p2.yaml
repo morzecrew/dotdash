@@ -1,0 +1,139 @@
+# telltale: the log of phase 2 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-14T04:18:30Z"
+  plan: |-
+    P2, diagnostics (§5.2), per rows 3, 6, 7, 8 and 12.
+    Files:
+    1. bundles/client/manifest.yaml: parameter diagnostics, enum off/on, default off, services [xray], description as §5.2 says (rows 6, 8).
+    2. bundles/client/templates/config.json.tmpl and darwin/config.json.tmpl: log is {loglevel warning, access none} unless diagnostics=on, then {loglevel info} (rows 3, 6); a ruleTag on every rule: dns, ipv6-block, probe, sub, block, proxy, direct, default (row 7). Rule order untouched (row 1).
+    3. .github/client-smoke.d/13-diagnostics.sh (new, Linux): by default a request through the proxy port leaves no access line in Xray's log; with diagnostics=on and a direct rule, the log names the direct and default groups in Hit route rule lines; then unset (§12 P2's test).
+    4. .github/client-mac-smoke.d/40-tun.sh: its existing access-line check (the TUN request went to a dotdash link) reads the access log, which is off by default from now: the stage turns diagnostics on with the tun profile, adds a check that the line names the default group, then turns it off and checks a request leaves no new access line (row 12).
+    5. pages/docs/reference/client.md: the diagnostics row and its privacy note (row 8); pages/docs/guides/client/rules.md: a Which way did it go section (§7); CHANGELOG.md: Changed (no destinations logged by default) and Added (diagnostics) (§7).
+    Breaks (§6): one with access none removed (both platforms' off checks), one with every ruleTag removed (Linux direct/default and Mac default checks); closed unmerged.
+    Unsettled: (a) the Mac template's always-present dns-internal rule gets ruleTag dns, though row 7 says dns for tun's DNS rules; (b) §10's Mac log question, now P2's: morzer 0.25 rotates launchd service logs hourly past 10 MiB into 5 generations; Linux keeps docker's 3 x 10 MB; (c) Linux checks both groups in one assertion so one ruleTag break fails it.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-14T04:18:38Z"
+  attempt: 1
+  claim: |-
+    Row 7 tags tun's DNS rules dns, but the Mac template's rule sending the dns-internal inbound to direct is there in every profile, not only under tun, so row 7 names no group for it.
+  evidence: bundles/client/templates/darwin/config.json.tmpl:153
+  action: decided
+  proposal: |-
+    ASSUMED: Every rule that routes DNS traffic carries ruleTag dns, under tun or not, including the Mac template's dns-internal rule, which is there in every profile.
+  options:
+  - |-
+    a tag of its own (dns-internal): one more group name for a rule nobody writes
+  lean: dns
+- n: 3
+  at: "2026-12-14T04:18:38Z"
+  note: |-
+    §10's Mac log question, which moved to P2 with diagnostics: morzer 0.25 rotates each launchd service's log hourly once past 10 MiB, keeping 5 generations (../morzer@v0.25.0:internal/adapters/runtime/launchd/rotate.go, supervisor/launchd/launchd.go RotateLogs job every hour); Linux keeps Docker's json-file at 3 x 10 MB (bundles/client/compose/compose.yaml). With diagnostics=on, what the device visits stays on disk until rotated out.
+- n: 4
+  at: "2026-12-14T04:18:54Z"
+  note: |-
+    Corrections: p2#2's dns-internal rule is at bundles/client/templates/darwin/config.json.tmpl:151, not 153; p2#3's Linux log driver is Docker's local driver, 3 x 10 MB (bundles/client/compose/compose.yaml:29-31), not json-file.
+- n: 5
+  at: "2026-12-14T04:21:10Z"
+  note: |-
+    diagnostics stays off the manifest's managed list: it is the device's own switch, so an authority's document never turns a device's destination log on.
+- n: 6
+  decision: 7
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-14T04:45:12Z"
+  attempt: 1
+  claim: |-
+    Xray refuses a config where two routing rules share a ruleTag (duplicate ruleTag), so group names alone fail as soon as a group has two rules: the two sub rules under tun, the tun DNS rules, two lines of one rule parameter; the client did not start on a Mac.
+  evidence: |-
+    `gh api "repos/XTLS/Xray-core/contents/app/router/router.go?ref=v26.11.9" --jq .content | base64 -d | sed -n 135,137p` if rr.RuleTag != "" && existTags[rr.RuleTag] { return errors.New("duplicate ruleTag ", rr.RuleTag)
+  action: departed
+  proposal: |-
+    ASSUMED: Every routing rule carries a ruleTag of its own, naming its group: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
+  options:
+  - "group names alone: Xray refuses the config"
+  - |-
+    index from 0 (range's own): no counter in the template, but direct-0 is the first line
+  lean: "N from 1, the parameter's line"
+- n: 7
+  at: "2026-12-14T05:45:21Z"
+  note: |-
+    p2#6 supersedes p2#2: the Mac's dns-internal rule is tagged dns-internal, not dns, as Xray refuses two rules with one tag; p2#2's proposal is to be declined.
+- n: 8
+  at: "2026-12-14T05:45:21Z"
+  note: |-
+    §1 and §5.1's prose still say no routeOnly; row 4, amended on 2026-12-14 from p1#4, says routeOnly true, which the templates build. The prose is left as written; the row is the contract.
+- n: 9
+  decision: 1
+  grade: LOCKED
+  class: spec-gap
+  at: "2026-12-14T05:45:21Z"
+  attempt: 1
+  claim: |-
+    On a Mac the first rule in every profile is the dns-internal rule (Xray's own DNS lookups to direct), not only under tun, so without tun it comes before ipv6=block's ::/0; row 1 names tun's DNS rules alone first. P2 did not change the order; the rule predates the spec.
+  evidence: bundles/client/templates/darwin/config.json.tmpl:153
+  action: halted
+  proposal: |-
+    LOCKED: The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash.
+  options:
+  - |-
+    move the Mac's dns-internal rule after ipv6=block: Xray's own lookups to an IPv6 DNS server would be refused under ipv6=block
+  lean: "amend the row's wording"
+- n: 10
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    Each P2 check was shown failing against a break, on Linux and the Mac: access none removed (#655: Linux 13-diagnostics.sh 'by default Xray logged a destination', job 151412431827; Mac 'with diagnostics off, Xray logged a destination', job 151423086771), every ruleTag removed (#656: Linux 10-rules.sh's rule shape, job 151413045543; Mac 'does not name the plain request's rule group', job 151423125384), and diagnostics=on at warning (#657: Linux 13-diagnostics.sh, job 151412963987; Mac, job 151423136910); all closed unmerged.
+  evidence: |-
+    `gh pr checks 654` smoke-install and smoke-install-darwin pass on bf7170c6
+  action: decided
+- n: 11
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    By default neither template logs a destination: 13-diagnostics.sh finds no access or route line in Xray's log, and the Mac's tun stage none with diagnostics unset; both fail when access none is removed (#655).
+  evidence: |-
+    `gh pr checks 654` smoke-install pass: 13-diagnostics.sh: by default Xray logs no destination
+  action: decided
+- n: 12
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:27Z"
+  attempt: 1
+  claim: |-
+    routing.domainStrategy is still AsIs in both templates; P2 touched only the log line and ruleTags.
+  evidence: bundles/client/templates/config.json.tmpl:177
+  action: decided
+- n: 13
+  at: "2026-12-14T11:59:33Z"
+  note: |-
+    Correction to p2#12: routing.domainStrategy AsIs is at bundles/client/templates/config.json.tmpl:176.
+- n: 14
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-14T11:59:33Z"
+  attempt: 1
+  claim: |-
+    The rule order holds as row 1 now reads: P2 added only ruleTags, and 10-rules.sh's order checks (ipv6=block first, proxy over direct) passed on #654.
+  evidence: |-
+    `gh pr checks 654` smoke-install pass: 10-rules.sh: ipv6=block refuses IPv6 first, and names still get out
+  action: decided
+- n: 15
+  at: "2026-12-14T11:59:33Z"
+  review: |-
+    9 findings: 2 fixed (the guide's missing tags, the Mac stage unsets diagnostics), 3 logged (p2#7 p2#2 superseded, p2#8 prose on routeOnly, p2#9 row 1's Mac DNS rule, owner amended row 1), 4 already logged (p2#6 row 7 and numbering, p2#5 managed list, break outcomes p2#10)
