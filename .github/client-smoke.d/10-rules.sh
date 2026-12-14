@@ -65,7 +65,7 @@ echo "10-rules.sh: a proxy rule sends through dotdash what a direct rule also ma
 direct_and() { printf 'AND,((DOMAIN-SUFFIX,gstatic.com),(DST-PORT,%s))\n' "$1" | sudo morzer config set --set-file direct_rules=- >/dev/null; }
 direct_and 443
 rule=$(sudo jq -c '.routing.rules[] | select(.outboundTag == "direct" and .port == "443") | del(.type)' /etc/dotdash-client/config.json)
-[ "${rule}" = '{"domain":["domain:gstatic.com"],"port":"443","outboundTag":"direct"}' ] || die "an AND rule is not one Xray rule: ${rule}"
+[ "${rule}" = '{"ruleTag":"direct-1","domain":["domain:gstatic.com"],"port":"443","outboundTag":"direct"}' ] || die "an AND rule is not one Xray rule: ${rule}"
 sudo docker stop client-rig-server >/dev/null
 until_status 204 "an AND rule's destination needs dotdash"
 sudo docker start client-rig-server >/dev/null
@@ -88,11 +88,11 @@ echo "10-rules.sh: an AND rule matches only when all its conditions do"
 # rule's included; names still go out through dotdash.
 first() { sudo jq -c '.routing.rules[0] | del(.type)' /etc/dotdash-client/config.json; }
 sudo morzer config set ipv6=block >/dev/null || die "could not set ipv6=block"
-[ "$(first)" = '{"ip":["::/0"],"outboundTag":"block"}' ] || { sudo morzer config set ipv6=allow >/dev/null 2>&1 || true
+[ "$(first)" = '{"ruleTag":"ipv6-block","ip":["::/0"],"outboundTag":"block"}' ] || { sudo morzer config set ipv6=allow >/dev/null 2>&1 || true
   die "ipv6=block does not refuse IPv6 first: $(first)"; }
 until_status 204 "with ipv6=block the proxy port no longer gets out by name"
 sudo morzer config set ipv6=allow >/dev/null || die "could not set ipv6=allow"
-[ "$(first)" = '{"inboundTag":["probe"],"balancerTag":"dotdash"}' ] || die "back on ipv6=allow, the IPv6 rule remains: $(first)"
+[ "$(first)" = '{"ruleTag":"probe","inboundTag":["probe"],"balancerTag":"dotdash"}' ] || die "back on ipv6=allow, the IPv6 rule remains: $(first)"
 until_status 204 "back on ipv6=allow the proxy port does not get out"
 echo "10-rules.sh: ipv6=block refuses IPv6 first, and names still get out"
 
