@@ -87,7 +87,7 @@ subscription is still fetched through the fastest. */}}
 {
   {{- /* diagnostics=on logs each connection's destination and route, and
   at info the rule group (ruleTag) that took it; off logs no destination. */}}
-  "log": {{ if eq .Parameters.diagnostics "on" }}{"loglevel": "info"}{{ else }}{"loglevel": "warning", "access": "none"}{{ end }},
+  "log": {{ if eq .Parameters.diagnostics "on" }}{"loglevel": "info"}{{ else }}{"loglevel": "warning"}{{ end }},
   {{- if $tun }}
   {{- /* Names asked on port 53 through TUN, or on dns_listen, get a fake
   address from 198.18.0.0/15; a connection to it goes to dotdash with the
