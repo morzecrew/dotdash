@@ -72,7 +72,8 @@ jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" --arg 
 base64 -d </rig/client/www/sub | sed "s/@${host}:9443/@${eth0}:9444/" | base64 -w0 | sudo tee "${dir}/www/sub" >/dev/null
 jq --arg eth0 "${eth0}" '.outbounds[0].settings.address = $eth0 | .outbounds[0].settings.port = 9444' \
   /rig/client/www/sub.json | sudo tee "${dir}/www/sub.json" >/dev/null
-sed 's/^:8080 {/:8089 {/' /rig/client/caddy/Caddyfile | sudo tee "${dir}/caddy/Caddyfile" >/dev/null
+# Its one site on 8089 alone, whatever ports the rig's own listens on.
+sed 's/^:8080.*{$/:8089 {/' /rig/client/caddy/Caddyfile | sudo tee "${dir}/caddy/Caddyfile" >/dev/null
 sudo chmod -R a+rX "${dir}"
 sudo docker run -d --name client-rig-tun-server --network host --user 0:0 --cap-add NET_ADMIN -v "${dir}/server:/etc/xray:ro" \
   -v /rig/client/secrets:/run/secrets:ro "${xray}" >/dev/null
