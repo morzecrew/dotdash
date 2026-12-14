@@ -2,7 +2,9 @@
 # Markdown for a benchmark's JSON (bench.sh), one row per scenario and
 # transport; with a baseline, each figure carries its change from it. Either
 # may be schema 1, from before failures were counted. A baseline shaped in
-# other directions gives no changes: none of its figures compare.
+# other directions gives no changes: none of its figures compare. A merged
+# benchmark (merge.sh) also names its runners' CPUs when they differ, and the
+# scenarios whose jobs gave no results.
 #
 #   summary.sh <bench.json> [baseline.json]
 set -euo pipefail
@@ -24,6 +26,7 @@ jq -r --slurpfile base "${2:-/dev/null}" '
       | select((.[$k] // 0) > 0) | "\(.[$k]) \($k | sub("_"; " "))"]
       | if . == [] then "" else " · " + join(", ") end;
     def where: "| \(.delay_ms) ms ± \(.jitter_ms) | \(.loss_pct)% | \(.transport) ";
+    def at: "\(.delay_ms) ms ± \(.jitter_ms) at \(.loss_pct)% loss";
     # How far apart the passes were, beside a figure that is their median.
     def spread($v; $unit): if $v == null then "" else " (spread \($v)\($unit))" end;
   "### dotdash benchmark",
@@ -32,7 +35,15 @@ jq -r --slurpfile base "${2:-/dev/null}" '
   + (if (.passes // 1) > 1 then
       " Counts are over all \(.passes) passes and each figure is the median of those that have one, with its spread"
       + " (the largest less the smallest); a p50 needs 5 ok fetches in a pass and a p95 20, and n= counts them over all passes."
-    elif .schema then " A p50 needs 5 ok fetches and a p95 20; n= is how many there were." else "" end),
+    elif .schema then " A p50 needs 5 ok fetches and a p95 20; n= is how many there were." else "" end)
+  # Each scenario has its own runner (merge.sh).
+  + (.scenarios | group_by(.cpu) | if length > 1 then
+      " The scenarios ran on different CPUs: "
+      + (map("\(.[0].cpu) for \(unique_by([.delay_ms, .jitter_ms, .loss_pct]) | map(at) | join(", "))") | join("; ")) + "."
+    else "" end),
+  (if (.missing // []) != [] then
+    "", "No results from \(.missing | map(at) | join(", ")): \(if (.missing | length) > 1 then "their jobs" else "its job" end) failed."
+  else empty end),
   "",
   "| delay | loss | transport | fetches ok | TTFB p50 | TTFB p95 | 1 MiB done | Mbit/s p50 |",
   "| --- | --- | --- | --- | --- | --- | --- | --- |",

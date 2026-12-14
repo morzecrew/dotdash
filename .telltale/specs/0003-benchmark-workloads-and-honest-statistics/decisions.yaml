@@ -40,7 +40,7 @@ decisions:
 - id: 5
   grade: ASSUMED
   text: |-
-    benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model), beside xray, release and kernel.
+    benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model; each scenario row carries its own runner's, and the top-level one is null when they differ), beside xray, release and kernel.
   paths:
   - ".github/bench/bench.sh"
   history:
@@ -50,6 +50,12 @@ decisions:
       benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), cpu (the runner's model), beside xray, release and kernel.
     why: "Built in p2#6; accepted by the owner on 2026-12-14."
     from: p2#6
+  - at: "2026-12-14T21:58:28Z"
+    field: text
+    was: |-
+      benchmark.json records commit (GITHUB_SHA), xray_image (the digest bench.sh resolves), bundle_ci (the workflow's pinned ref), tcp_congestion (read from the gate container), client_tcp_congestion (read from a benchmark client's namespace), cpu (the runner's model), beside xray, release and kernel.
+    why: |-
+      The owner chose on 2026-12-14 one job per shaping scenario so a pull request's run takes about 9 minutes instead of 46; transports within a scenario still share a runner.
 - id: 6
   grade: ASSUMED
   text: |-
@@ -104,7 +110,7 @@ decisions:
 - id: 11
   grade: ASSUMED
   text: |-
-    The scheduled run makes 3 passes of the whole matrix in one rig (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50.
+    Each shaping scenario (a delay and a loss) runs in its own job and rig, every transport there, and the scheduled run makes 3 passes of it (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50. A final job merges the scenarios into one result, in the listed order: each row carries its runner's cpu, the summary names the CPU models when they differ, and a scenario whose job gave no result is listed as missing.
   paths:
   - ".github/workflows/benchmark.yml"
   history:
@@ -129,6 +135,12 @@ decisions:
     field: lean
     was: A
     why: "Settled by the owner on 2026-12-14: lean A, as P3 built it."
+  - at: "2026-12-14T21:58:28Z"
+    field: text
+    was: |-
+      The scheduled run makes 3 passes of the whole matrix in one rig (BENCH_PASSES, a dispatch input passes, 1 otherwise); each scenario's counts are summed over the passes, each percentile and Mbit/s p50 is the median of the passes that have it, and p50_spread / mbps_p50_spread is the largest less the smallest; the summary shows the spread beside each p50.
+    why: |-
+      The owner chose on 2026-12-14 one job per shaping scenario so a pull request's run takes about 9 minutes instead of 46; transports within a scenario still share a runner.
 - id: 12
   grade: ASSUMED
   text: |-
@@ -164,8 +176,15 @@ decisions:
 - id: 17
   grade: ASSUMED
   text: |-
-    The benchmark job's timeout is 120 minutes for a pull request (one pass) and 300 for the schedule and a dispatch, which may ask for more passes or fetches: about twice the run each makes by default, so only a hung step reaches it.
+    Each scenario's job times out after 40 minutes on a pull request (one pass) and 120 on the schedule and a dispatch, which may ask for more passes or fetches: about twice what the slowest scenario (250 ms ± 50 at 5% loss) makes by default, so only a hung step reaches it.
   from: p3#4
+  history:
+  - at: "2026-12-14T21:58:28Z"
+    field: text
+    was: |-
+      The benchmark job's timeout is 120 minutes for a pull request (one pass) and 300 for the schedule and a dispatch, which may ask for more passes or fetches: about twice the run each makes by default, so only a hung step reaches it.
+    why: |-
+      The owner chose on 2026-12-14 one job per shaping scenario so a pull request's run takes about 9 minutes instead of 46; transports within a scenario still share a runner.
 declined:
 - from: p2#3
   at: "2026-12-13T23:43:07Z"
