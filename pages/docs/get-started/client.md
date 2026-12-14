@@ -59,6 +59,10 @@ The port listens on `127.0.0.1` only.
   seconds (an hour), and directly when that gets nothing or an error
   answer. A subscription refused for what it holds isn't fetched again
   directly.
+- It fetches early, once, when a link has been down 3 minutes and went down
+  since the last fetch, so links a server changed come back within minutes.
+  A link that stays down costs that one fetch. To fetch at once, run
+  `sudo morzer restart xray`.
 - Under [`tun`](../guides/client/tun.md), Xray fetches it directly while no
   link answers.
 - It takes the outbounds of `client-config --full` and restarts Xray when

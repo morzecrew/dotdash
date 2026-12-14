@@ -44,6 +44,10 @@ services:
       # while the URL can't be reached starts on them.
       XRAY_SUBSCRIPTION_CACHE: /var/lib/xray
       XRAY_SUBSCRIPTION_PIN: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_PIN:-}
+      # Xray's metrics port in this container, under tun the host's loopback
+      # alike: the image reads each link's probe there and fetches the
+      # subscription early, once, when a new set of links has been down 3 min.
+      XRAY_METRICS_URL: http://127.0.0.1:7893
       # geoip and geosite: "<url> <sha256>" or empty for Xray's own, kept in
       # the home volume once fetched, through the probe port as the
       # subscription is.
