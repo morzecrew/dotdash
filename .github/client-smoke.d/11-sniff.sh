@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The proxy port reads the name in the traffic: an app that resolves a name
-# itself and hands the port an address (SOCKS5 without remote DNS) still
-# matches a domain rule, by the name its TLS carries. Traffic with no name to
-# read keeps its address: an IP rule matches it, and a domain rule does not.
+# The proxy port reads the name in the traffic for the rules alone: an app
+# that resolves a name itself and hands the port an address (SOCKS5 without
+# remote DNS) still matches a domain rule, by the name its TLS carries, and
+# an IP rule still matches its address. Traffic with no name to read is
+# matched by IP rules alone, and goes through dotdash when none does.
 # Which way a request went shows as 10-rules.sh shows it: with the stand-in
 # server stopped, only a direct request gets out.
 # shellcheck source=/dev/null
@@ -34,6 +35,7 @@ server() { sudo docker "$1" client-rig-server >/dev/null; }
 sudo morzer config set probe_url=https://www.google.com/generate_204 >/dev/null \
   || die "could not move probe_url off the host the rules name"
 until_got by_address 204 "by address, the proxy port does not get out through dotdash"
+until_got nameless '!000' "with no name to read, a request by address does not get out through dotdash"
 
 printf 'DOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
 server stop
@@ -46,9 +48,10 @@ echo "11-sniff.sh: by address, the name in the traffic matches a domain rule, an
 printf 'IP-CIDR,%s/32\n' "${addr}" | sudo morzer config set --set-file direct_rules=- >/dev/null
 server stop
 until_got nameless '!000' "with no name to read, an IP rule for the address needs dotdash"
+until_got by_address 204 "by address, with a name in the traffic, an IP rule for the address needs dotdash: the name took its place"
 server start
 sudo morzer config unset direct_rules >/dev/null
 until_got by_address 204 "with the rules unset the proxy port does not get out"
-echo "11-sniff.sh: with no name to read, an IP rule matches the address"
+echo "11-sniff.sh: an IP rule matches the address, with a name in the traffic or without"
 
 sudo morzer config unset probe_url >/dev/null || die "could not put probe_url back"
