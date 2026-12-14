@@ -1,0 +1,77 @@
+# telltale: the log of phase 3 of spec 0013: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 13
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-14T12:43:46Z"
+  plan: |-
+    P3, route-proving tests (§5.3), rows 9, 10, 14, Linux client smoke only (row 10 names the client smoke; the Mac keeps P1/P2's checks).
+    Files:
+    1. .github/client-smoke.d/pre-apply/10-server.sh: test names (smoke.test and direct/proxy/block/both/all/none.smoke.test) resolve inside the rig: the runner's /etc/hosts maps them to the rig's docker0 address, which the client's Xray, on the host's network, copies into its container, and the stand-in server gets --add-host for each; Caddy also serves /www/ok, a 200 (row 14, its lean A, for a host-network container).
+    2. .github/client-smoke.d/17-geodata.sh: after the direct rule naming SMOKETEST passes, a request to http://smoke.test:8088/ok must answer with the stand-in server stopped (row 9).
+    3. .github/client-smoke.d/18-routes.sh (new): a geosite.dat of five lists (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT, EVERYWHERE), each one name, fetched through dotdash as 17-geodata.sh does; rules naming them in block_rules, proxy_rules and direct_rules; with diagnostics=on each name's request must answer or be refused as §5.3 says, and its Hit route rule line name the expected rule (direct-1, proxy-1, block-1, proxy-2 for proxy over direct, block-2 for block over both, default for none); then, the stand-in stopped, the direct name answers and the unmatched one doesn't (row 10).
+    Covered elsewhere: SOCKS by address (11-sniff.sh, P1), no links refused (12-fail-closed.sh), diagnostics unset leaves no line (13-diagnostics.sh, P2).
+    Unsettled: (a) row 14's hosts entries are the runner's /etc/hosts, not extra_hosts, as the client's Xray runs on the host's network; (b) one name per case in its own list rather than one name moved between parameters, so one rule set covers the table; (c) the route is read from the Hit route rule line, the outcome from the status, and the stand-in stopped for the direct-with-dotdash-down case.
+- n: 2
+  decision: 14
+  grade: OPEN
+  class: discovery
+  at: "2026-12-14T12:43:54Z"
+  attempt: 1
+  claim: |-
+    The client's Xray runs on the host's network (network_mode: host), where Compose's extra_hosts would mean a compose override the rig doesn't have; a host-network container copies the host's /etc/hosts, so the rig's names go in the runner's /etc/hosts, and the stand-in server, on a bridge, gets --add-host.
+  evidence: bundles/client/compose/compose.yaml:91
+  action: decided
+  proposal: |-
+    ASSUMED: The client smoke's test names (smoke.test and its subdomains) resolve inside the rig: pre-apply maps them in the runner's /etc/hosts to the rig's docker0 address, which the client's host-network Xray container copies, and starts the stand-in server with --add-host for each; nothing resolves them on the internet.
+  options:
+  - |-
+    B: the rig's own resolver answering the names: more rig code for the same answer
+  lean: "A, through the runner's /etc/hosts"
+- n: 3
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-14T12:43:54Z"
+  attempt: 1
+  claim: |-
+    §5.3's table moves one name between rule groups ('the same, in proxy_rules'), which needs a config apply per case; a name per case in a list of its own covers the table with one rule set and one apply.
+  evidence: |-
+    .telltale/specs/0013-client-routing-sniffing-diagnostics-and-route-proving-tests/design.md:157-170
+  action: departed
+  proposal: |-
+    ASSUMED: The route table is tested with one name per case, each in a GeoSite list of its own (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT in proxy and direct, EVERYWHERE in all three, and a name in none), all in one rule set; each request's route is read from its Hit route rule line under diagnostics=on, its outcome from its status.
+  options:
+  - "one name moved between parameters: an apply per case, minutes more"
+  lean: a name per case
+- n: 4
+  decision: 14
+  grade: OPEN
+  class: discovery
+  at: "2026-12-14T13:59:25Z"
+  attempt: 1
+  claim: |-
+    p3#2 was wrong: outside tun the client's Xray runs on Compose's own network, not the host's, so the runner's /etc/hosts never reached it, and smoke.test failed to resolve on the direct path (17-geodata.sh answered 503 with the stand-in stopped).
+  evidence: bundles/client/compose/tun.yaml:24
+  action: decided
+  proposal: |-
+    ASSUMED: The client smoke's test names (smoke.test and its subdomains) resolve inside the rig alone: the rig's Caddy container joins the client's Compose network under each name as an alias, which Docker's resolver answers for the client's Xray, and the stand-in server gets --add-host for each name to the docker0 address; Caddy answers on 8088 both inside and published, so either path reaches http://<name>:8088/ok. Supersedes p3#2.
+  options:
+  - "public wildcard DNS (nip.io): a third party in the test path"
+  - |-
+    the runner's /etc/hosts: reaches only host-network containers, as under tun
+  lean: Compose network aliases
+- n: 5
+  at: "2026-12-14T15:52:18Z"
+  note: |-
+    §6's break runs for the new assertions, done and not committed: #661 (the direct rules' outbound set to dotdash) failed at 17-geodata.sh, 'a name the direct rule's list holds needs dotdash: smoke.test answered 503 with the stand-in stopped'; #662 (direct_rules rendered before proxy_rules) failed at 18-routes.sh, 'both.smoke.test was not taken by proxy-2 to dotdash-: ... Hit route rule: [direct-2] so taking detour [direct] for [tcp:both.smoke.test:8088]'. Both closed unmerged.
+- n: 6
+  at: "2026-12-14T15:52:18Z"
+  note: |-
+    Rig details under row 14's choice (p3#4): 17-geodata.sh and 18-routes.sh attach the rig's Caddy container to the client's Compose network under the test names and an EXIT trap detaches it, so the network can come down with the client; Caddy's site listens on :8080 and :8088 inside its container; 40-tun.sh's copy of that Caddyfile now matches the site line whatever its ports (sed 's/^:8080.*{$/:8089 {/'), as that copy runs on the host's network and binding 8088 there beside the published port left the tun stage no subscription.
+- n: 7
+  at: "2026-12-14T15:52:18Z"
+  review: |-
+    6 findings: 0 fixed, 2 logged (p3#5-6: break runs, rig details), 4 already logged (p3#3, p3#4, and the stale §5.1/§5.2 prose in P2's p2#6 and p2#8)
