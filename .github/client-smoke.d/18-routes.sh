@@ -35,24 +35,19 @@ xray_log() { sudo docker logs --since "$1" "$(service_container xray)" 2>&1; }
 
 sub=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' client-rig-sub)
 [ -n "${sub}" ] || die "the stand-in subscription server has no address"
-# GeoSiteList{GeoSite{code, Domain{Domain, name}}...}, as 17-geodata.sh's.
-python3 -I - /rig/client/www/routes.dat <<'EOF'
-import sys
-def varint(n):
-    out = b""
-    while True:
-        low, n = n & 0x7F, n >> 7
-        out += bytes([low | 0x80 if n else low])
-        if not n:
-            return out
-def field(number, data):
-    return bytes([number << 3 | 2]) + varint(len(data)) + data
-lists = {"DIRECTONLY": "direct", "PROXYONLY": "proxy", "BLOCKONLY": "block",
-         "PROXYDIRECT": "both", "EVERYWHERE": "all"}
-with open(sys.argv[1], "wb") as f:
-    f.write(b"".join(field(1, field(1, code.encode()) + field(2, b"\x08\x02" + field(2, f"{name}.smoke.test".encode())))
-                     for code, name in lists.items()))
-EOF
+# GeoSiteList{GeoSite{code, Domain{Domain, name}}...}, as 17-geodata.sh's,
+# each length one byte (under 128).
+geosite() { # <code> <name>: one GeoSite entry, as printf %b escapes
+  printf '\\x0a\\x%02x\\x0a\\x%02x%s\\x12\\x%02x\\x08\\x02\\x12\\x%02x%s' \
+    $((2 + ${#1} + 2 + 4 + ${#2})) "${#1}" "$1" $((4 + ${#2})) "${#2}" "$2"
+}
+{
+  printf '%b' "$(geosite DIRECTONLY direct.smoke.test)"
+  printf '%b' "$(geosite PROXYONLY proxy.smoke.test)"
+  printf '%b' "$(geosite BLOCKONLY block.smoke.test)"
+  printf '%b' "$(geosite PROXYDIRECT both.smoke.test)"
+  printf '%b' "$(geosite EVERYWHERE all.smoke.test)"
+} | sudo tee /rig/client/www/routes.dat >/dev/null
 sudo chmod a+r /rig/client/www/routes.dat
 rig_names
 sum=$(sha256sum /rig/client/www/routes.dat | cut -d' ' -f1)
