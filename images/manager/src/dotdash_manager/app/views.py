@@ -228,9 +228,15 @@ class MachineView(BaseModel):
     # how old the row is and whether it went quiet.
     release: str | None = None
     staged: str | None = None
-    # Whether that staged release is marked safe to roll back, from its
-    # manifest as its channel offered it (app.releases); None: not read.
+    # Whether that staged release is marked safe to roll back, and the data
+    # generation it leaves (0: none declared), from its manifest as its
+    # channel offered it (app.releases); None: not read.
     staged_rollback_safe: bool | None = None
+    staged_produces: int | None = None
+    # The newest data generation its release reads, its manifest's
+    # database_schema_max (0: none declared, reads any): a newer release
+    # leaving a later one needs you here (releases.needs). None: not read.
+    schema_max: int | None = None
     # Its update ticket's state, made from Actions (UpdateTicket).
     update: UpdateTicket | None = None
     # The release its last document names that its row doesn't run yet (or
@@ -433,6 +439,8 @@ def machines(net: Aggregate, known: dict[tuple[str, str], ReleaseInfo] | None = 
             release=row.get("version"), staged=row.get("staged"), morzer=row.get("morzer"), newer=newer,
             seen=row.get("age"),
             staged_rollback_safe=(r := known.get((line(m), row.get("staged")))) and r.rollback_safe,
+            staged_produces=r and r.database_schema_produces,
+            schema_max=(runs := known.get((line(m), row.get("version")))) and runs.database_schema_max,
             update=(u := updates.get(m.name)) and UpdateTicket(state=u[0], version=u[1], ref=u[2]), updating=updating,
             stale=bool(row.get("stale")), seen_at=epoch(row.get("published_at")), services=row.get("services"),
             running=row.get("running"), drift=row.get("drift"),

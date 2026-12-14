@@ -41,6 +41,7 @@ describe('updateOffer', () => {
             version: '0.26.0',
             from: 'staged',
             rollbackSafe: false,
+            produces: 0,
         })
         expect(updateOffer({...base, staged: '0.26.0'}, channel('0.27.0'))).toEqual({
             version: '0.27.0',
@@ -82,6 +83,18 @@ describe('ticketWhy', () => {
             ticketWhy({...takes, sync: {...refused, release: {...refused.release, why: 'gate'}}}, offer, false),
         ).toBeNull()
         expect(ticketWhy(takes, offer, true)).toBe('held')
+    })
+    it('leaves to you a release moving its data past the generation the one it runs reads', () => {
+        const kuma = {...takes, schema_max: 1}
+        const out = {...channel('0.27.0'), newest: {...channel('0.27.0').newest, database_schema_produces: 2}}
+        expect(updateOffer(kuma, out)?.produces).toBe(2)
+        const two = {...offer, from: 'channel', unattended: true, produces: 2} as const
+        expect(ticketWhy(kuma, two, false)).toBe('generation')
+        expect(ticketWhy(kuma, {...two, produces: 1}, false)).toBeNull()
+        expect(ticketWhy({...kuma, schema_max: 0}, two, false)).toBeNull()
+        expect(ticketWhy({...kuma, schema_max: null}, two, false)).toBe('generation')
+        expect(ticketWhy({...kuma, schema_max: null}, {...two, produces: 1}, false)).toBeNull()
+        expect(ticketWhy(kuma, {...two, rollbackSafe: false}, false)).toBe('needsYou')
     })
 })
 

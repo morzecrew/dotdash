@@ -2931,6 +2931,10 @@ export interface components {
             staged?: string | null;
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
+            /** Staged Produces */
+            staged_produces?: number | null;
+            /** Schema Max */
+            schema_max?: number | null;
             update?: components["schemas"]["UpdateTicket"] | null;
             /** Updating */
             updating?: string | null;
@@ -3705,6 +3709,16 @@ export interface components {
             rollback_safe: boolean;
             /** Unattended */
             unattended: boolean;
+            /**
+             * Database Schema Produces
+             * @default 0
+             */
+            database_schema_produces?: number;
+            /**
+             * Database Schema Max
+             * @default 0
+             */
+            database_schema_max?: number;
         };
         /**
          * ReleaseSeen
@@ -3758,6 +3772,10 @@ export interface components {
             staged?: string | null;
             /** Staged Rollback Safe */
             staged_rollback_safe?: boolean | null;
+            /** Staged Produces */
+            staged_produces?: number | null;
+            /** Schema Max */
+            schema_max?: number | null;
             update?: components["schemas"]["UpdateTicket"] | null;
             /** Updating */
             updating?: string | null;

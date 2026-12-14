@@ -138,6 +138,16 @@ describe('Next, every case of the model board', () => {
         ])
     })
 
+    it('Nightly with a release moving its data past what a machine’s reads: a ticket there alone, saying why', () => {
+        const kuma = {...newest('0.5.0'), newest: {...newest('0.5.0').newest, database_schema_produces: 2}}
+        const fleet = FLEET.map((m) => (m.product === 'uptime-kuma' ? {...m, schema_max: 1} : m))
+        const n = next({channels: {...NETWORK.channels, 'uptime-kuma': kuma}}, fleet)
+        expect(said(n).slice(-2)).toEqual([
+            '06:30 UTC · Cover apps: vaultwarden on a1 installs 0.5.0',
+            'Needs you · uptime-kuma on r1: 0.5.0 moves its data to a newer generation: run its update yourself.',
+        ])
+    })
+
     it('through the manager: sent at the hour, in the draft without auto-apply, Publish first when it needs you', () => {
         expect(said(next({auto_apply: false}))).toContain('Servers: 0.33.0 is in your draft · Publish sends it')
         expect(said(next({server_release: '0.33.0'}))[0]).toBe('Servers: Installing 0.33.0')

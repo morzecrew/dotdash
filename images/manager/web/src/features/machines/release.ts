@@ -18,9 +18,15 @@ export function compareVersions(a: string, b: string): number {
 
 /**
  * The release Update offers a machine, where it came from, and whether it rolls back by itself (null: not known);
- * from its channel, whether it installs unattended too.
+ * from its channel, whether it installs unattended too; and the data generation it leaves (0 or unset: none declared).
  */
-export type Offer = {version: string; from: 'staged' | 'channel'; rollbackSafe: boolean | null; unattended?: boolean}
+export type Offer = {
+    version: string
+    from: 'staged' | 'channel'
+    rollbackSafe: boolean | null
+    unattended?: boolean
+    produces?: number
+}
 
 /**
  * What Update installs on a joined machine: the newer of the release its channel staged on it and the channel's newest
@@ -32,7 +38,12 @@ export function updateOffer(m: Machine, channel?: Channel | null): Offer | null 
     const run = m.updating && compareVersions(m.updating, m.release) > 0 ? m.updating : m.release
     const staged: Offer | null =
         m.staged && compareVersions(m.staged, run) > 0
-            ? {version: m.staged, from: 'staged', rollbackSafe: m.staged_rollback_safe ?? null}
+            ? {
+                  version: m.staged,
+                  from: 'staged',
+                  rollbackSafe: m.staged_rollback_safe ?? null,
+                  produces: m.staged_produces ?? 0,
+              }
             : null
     const newest = channel?.newest
     const fresh: Offer | null =
@@ -42,6 +53,7 @@ export function updateOffer(m: Machine, channel?: Channel | null): Offer | null 
                   from: 'channel',
                   rollbackSafe: newest.rollback_safe,
                   unattended: newest.unattended,
+                  produces: newest.database_schema_produces,
               }
             : null
     if (staged && fresh) return compareVersions(fresh.version, staged.version) > 0 ? fresh : staged
@@ -54,16 +66,27 @@ export function takesRelease(morzer?: string | null): boolean {
     return major !== '' && (Number(major) > 0 || Number(minor) >= 21)
 }
 
+/**
+ * Whether the offer leaves its app's data at a later generation than the release m runs reads (its schema_max; not read:
+ * the first), which morzer's gate leaves to you (app/releases.py needs).
+ */
+export function raises(m: Machine, offer: Offer): boolean {
+    const reads = m.schema_max ?? 1
+    return reads > 0 && (offer.produces ?? 0) > reads
+}
+
 /** Why an update goes by ticket, not through the document. */
-export type TicketWhy = 'needsYou' | 'morzer' | 'syncOff' | 'notAllowed' | 'held'
+export type TicketWhy = 'needsYou' | 'generation' | 'morzer' | 'syncOff' | 'notAllowed' | 'held'
 
 /**
  * Why a machine's update to the offer takes a ticket, or null when its document can name it (RFC 0068): a release that
- * needs you first fails morzer's gate; an older morzer, a sync switched off or a sync.allow_release it last refused by
- * takes no named release; and while every release is held, its document names the hold.
+ * needs you first, or one leaving its data at a later generation than m's reads, fails morzer's gate; an older morzer,
+ * a sync switched off or a sync.allow_release it last refused by takes no named release; and while every release is
+ * held, its document names the hold.
  */
 export function ticketWhy(m: Machine, offer: Offer, held: boolean): TicketWhy | null {
     if (offer.rollbackSafe === false || offer.unattended === false) return 'needsYou'
+    if (raises(m, offer)) return 'generation'
     if (!takesRelease(m.morzer)) return 'morzer'
     if (m.sync?.enabled === false) return 'syncOff'
     if (m.sync?.release?.state === 'refused' && m.sync.release.why === 'not-allowed') return 'notAllowed'

@@ -132,7 +132,7 @@ export function nextOf(
             continue
         }
         // The document names it (Update now's, a pin, the manager's): every reason a ticket takes counts. Else each
-        // machine's own timer installs it, but one that needs you, which its timer only stages.
+        // machine's own timer installs it, but one that needs you there, which its timer only stages.
         const byDocument = way !== 'nightly' || once
         const whyOf = (m: Machine): TicketWhy | null => {
             const r = network.channels?.[channelOf(m)]?.newest
@@ -143,10 +143,11 @@ export function nextOf(
                           from: 'channel' as const,
                           rollbackSafe: r.rollback_safe,
                           unattended: r.unattended,
+                          produces: r.database_schema_produces,
                       }
                     : {version: target, from: 'channel' as const, rollbackSafe: null}
             const why = ticketWhy(m, offer, false)
-            return byDocument || why === 'needsYou' ? why : null
+            return byDocument || why === 'needsYou' || why === 'generation' ? why : null
         }
         const tickets = late.filter((m) => whyOf(m))
         const movers = late.filter((m) => !whyOf(m))

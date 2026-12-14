@@ -6,12 +6,12 @@ timer deciding (Nightly) or a release staying named (Stay).
 Each observe round, for each such kind of the live roster with machines and
 a newest release newer than the one it names:
 
-- with auto-apply on, a release that installs unattended goes out at the
-  kind's hour (core.join.SCHEDULES): once that hour has come since the
-  release was pushed, it is named in live, and in the draft where the
-  draft's was live's, as Publish would; more than one machine moving starts a
-  rollout in waves (apply.planned), one at a time, so a night's kinds go out
-  in their order;
+- with auto-apply on, a release that installs unattended on each of its
+  machines (needs) goes out at the kind's hour (core.join.SCHEDULES): once
+  that hour has come since the release was pushed, it is named in live, and
+  in the draft where the draft's was live's, as Publish would; more than one
+  machine moving starts a rollout in waves (apply.planned), one at a time, so
+  a night's kinds go out in their order;
 - else (auto-apply off, or a release that needs you: one an update ticket
   installs) it is named in the draft, at once, and waits for Publish; a
   newer one replaces it there.
@@ -33,8 +33,8 @@ Pure, but for the copies it replaces.
 import re
 
 from ..core.join import SCHEDULES
-from ..core.roster import COVER_APPS, Network
-from . import apply, rollout
+from ..core.roster import COVER_APPS, Network, line
+from . import apply, releases, rollout
 from .aggregate import Activity, Aggregate, Copy, Observed
 from .releases import Channel, ReleaseInfo
 
@@ -81,6 +81,24 @@ def running(net: Aggregate, kind: str, channels: dict[str, Channel]) -> str | No
     return info.version if info and info.unattended else None
 
 
+def runs(net: Aggregate) -> set[tuple[str, str]]:
+    """The release each machine runs, by its line, as its row says."""
+    rows = net.observed.rows
+    return {(line(m), v) for m in net.machines() if (v := (rows.get(m.name) or {}).get("version"))}
+
+
+def needs(roster: Network, rows: dict, kind: str, info: ReleaseInfo,
+          known: dict[tuple[str, str], ReleaseInfo]) -> bool:
+    """Whether info, the kind's newest, needs you: it isn't unattended, or it
+    needs one of the kind's machines that follows the line (no release of its
+    own) and runs a release, judged by its own line's info (a cover app's,
+    its product's) and the release it runs, as known (releases.needs)."""
+    return not info.unattended or any(
+        releases.needs(known.get((line(m), info.version), info), known.get((line(m), v)))
+        for m in getattr(roster, kind)
+        if getattr(m, "release", None) is None and (v := (rows.get(m.name) or {}).get("version")))
+
+
 def hour(kind: str, now: int) -> int:
     """The kind's hour last come, at or before now."""
     return (now - HOURS[kind]) // DAY * DAY + HOURS[kind]
@@ -93,9 +111,11 @@ def _named(c: Copy, kind: str, version: str | None) -> Copy:
     return Copy(roster=roster, keys=c.keys, ids=c.ids, passwords=c.passwords, rotation=c.rotation)
 
 
-def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) -> list[Activity]:
+def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int,
+         known: dict[tuple[str, str], ReleaseInfo] | None = None) -> list[Activity]:
     """Each kind through the manager moved to its channel's newest, as above,
-    into net's copies and o's rollout. Returns the activity it makes."""
+    into net's copies and o's rollout; known, the releases read by line and
+    version (Releases.known). Returns the activity it makes."""
     live, out = net.live.roster, []
     if live.hold_updates:
         return out
@@ -103,7 +123,8 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) ->
         if not getattr(live, kind) or (info := newest(kind, channels, [a.product for a in live.app])) is None:
             continue
         v, key = info.version, f"{kind}_release"
-        sends = net.settings.auto_apply and info.unattended
+        need = needs(live, o.rows, kind, info, known or {})
+        sends = net.settings.auto_apply and not need
         named = getattr(live if sends else net.draft.roster, key)
         if _v(named) >= _v(v):
             continue
@@ -126,11 +147,11 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int) ->
                                     said=f"Release {v} for {NAMES[kind]}: sent by the manager at their hour"))
         else:
             net.draft, net.revision = _named(net.draft, kind, v), net.revision + 1
-            out.append(Activity(at=now, kind="rollout", what="drafted", outcome="ok" if info.unattended else "warning",
+            out.append(Activity(at=now, kind="rollout", what="drafted", outcome="warning" if need else "ok",
                                 machines=[m.name for m in getattr(live, kind)],
                                 said=f"Release {v} for {NAMES[kind]}: drafted by the manager, " +
-                                ("for Publish" if info.unattended else
-                                 "for Publish; it needs you: then each machine's Update to on its page")))
+                                ("for Publish; it needs you: then each machine's Update to on its page" if need
+                                 else "for Publish")))
     return out
 
 
