@@ -53,6 +53,7 @@ describe('updateOffer', () => {
         expect(updateOffer(base, channel('0.27.0', true, 'unknown'))).toBeNull()
         expect(updateOffer({...base, joined: false}, channel('0.27.0'))).toBeNull()
         expect(updateOffer({...base, release: null}, channel('0.27.0'))).toBeNull()
+        expect(updateOffer({...base, removed: true}, channel('0.27.0'))).toBeNull()
     })
 })
 

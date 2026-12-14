@@ -86,6 +86,51 @@ test('each site shows what it serves: its apps under it on Machines, its card, o
     }
 })
 
+// Removed from the draft, as its Uninstall ticket's result does: live till Publish, it says so, and nothing acts on it.
+test('a cover app the draft removes says so until Publish, and Discard brings it back', async ({page}) => {
+    const service = new Service(true, 'cover')
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+
+        await page.goto(`${service.url}/machines/r1`)
+        await page
+            .getByRole('region', {name: 'Cover'})
+            .getByRole('link', {name: /vaultwarden/})
+            .click()
+        await expect(page.getByRole('heading', {name: /vaultwarden on r1/})).toBeVisible()
+        const app = page.url()
+        await page.getByRole('button', {name: 'Actions'}).click()
+        await page.getByRole('menuitem', {name: /^Remove/}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Remove from the draft'}).click()
+
+        const row = page.getByRole('row', {name: /^vaultwarden /})
+        await expect(row).toContainText('Removed in the draft')
+        await expect(row).toContainText('Publish takes it off')
+        await expect(row).not.toContainText('0.4.0')
+        await page.goto(app)
+        await expect(page.getByRole('heading', {name: /Removed in the draft/})).toBeVisible()
+        await expect(page.getByRole('button', {name: 'Actions'})).toBeDisabled()
+        await page.getByRole('button', {name: 'Actions'}).locator('..').hover()
+        await expect(page.getByRole('tooltip')).toContainText('Discard brings it back')
+        await page.goto(`${service.url}/machines/r1`)
+        await expect(page.getByRole('region', {name: 'Cover'}).getByRole('button')).toHaveCount(0)
+
+        await page.goto(`${service.url}/apply`)
+        await page.getByRole('button', {name: 'Discard draft'}).click()
+        await page.getByRole('alertdialog').getByRole('button', {name: 'Discard draft'}).click()
+        await expect(page.locator('.mz-toast').getByText('Draft discarded')).toBeVisible()
+        await page.goto(`${service.url}/machines`)
+        await expect(row).toBeVisible()
+        await expect(row).not.toContainText('Removed in the draft')
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})
+
 // The seed's dotdash-utils channels offer 0.5.0; r1's vaultwarden runs 0.4.0 under a morzer that takes a release.
 test('a newer cover-app release shows on Updates and the Overview, and Update now sends it through the document', async ({
     page,

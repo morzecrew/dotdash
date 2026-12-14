@@ -407,7 +407,8 @@ export function ServerOverview({machine: m, all, onPaths}: {machine: Machine; al
  * What a server's or relay's site serves past its own files, as its facts say: a cover app of dotdash-utils', the
  * operator's own, or the bundled page, which every dotdash site without a cover app shares; and the cover apps the
  * manager follows on it, each opening its own page. The card only reads: one button makes the one change there is to
- * make (Change cover's modal, Add, Take over, or Uninstall of a swap's old app).
+ * make (Change cover's modal, Add, Take over, or Uninstall of a swap's old app), from the draft: none on a host it
+ * removed, and an app it removed is listed till Publish, never acted on.
  */
 type Product = NonNullable<TicketRequest['product']>
 
@@ -423,10 +424,11 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
     // The product's alias, which the service named only where it is one of dotdash-utils' (views.site).
     const free = s?.serves === 'app' && !serving ? (s.app as Product) : null
     // Only in place of the bundled page: an app of the operator's own is never replaced from here.
-    const addable = m.joined && s?.serves === 'pages' && apps.length === 0
+    const kept = apps.filter((a) => !a.removed)
+    const addable = m.joined && s?.serves === 'pages' && kept.length === 0
     // A swap's old app, once the site serves the new one.
-    const left = apps.find((a) => a !== serving && a.joined)
-    const changeable = m.joined && serving?.joined && apps.length === 1
+    const left = kept.find((a) => a !== serving && a.joined)
+    const changeable = m.joined && serving?.joined && kept.length === 1 && kept[0] === serving
     const action = free ? (
         <Button
             variant='ghost'
@@ -471,7 +473,7 @@ function CoverCard({machine: m, all}: {machine: Machine; all: Machine[]}) {
         <Card
             title={c.title}
             meta={c.meta}
-            actions={action}
+            actions={!m.removed && action}
         >
             <RowList>
                 {serving ? (
@@ -576,7 +578,7 @@ function AppRow({app, meta}: {app: Machine; meta: ReactNode}) {
             meta={
                 <>
                     {meta}
-                    {app.release && <> · {app.release}</>}
+                    {app.release && !app.removed && <> · {app.release}</>}
                 </>
             }
             end={healthEnd(app)}

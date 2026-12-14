@@ -112,6 +112,7 @@ const NAME: Column = {
                     {m.kind === 'app' ? kindLabel(m) : m.name}
                 </Link>
                 {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
+                {m.removed && <Tag tone='draft'>{t.removed}</Tag>}
                 {coverMark(r)}
             </span>
         )
@@ -284,6 +285,7 @@ const SUB: Record<string, (r: Row, col: Column) => ReactNode> = {
                 {kindLabel(m)}
             </Link>
             {!m.live && <Tag tone='draft'>{t.draft}</Tag>}
+            {m.removed && <Tag tone='draft'>{t.removed}</Tag>}
         </span>
     ),
     kind: () => <span className='k-muted'>{c.coverApp}</span>,
@@ -582,7 +584,10 @@ function MachinesList({rows, apps}: {rows: Row[]; apps: Row[]}) {
     )
 }
 
-/** Its release; the one Update offers as an info tag, Update… on the row's hover; while its ticket runs, updating. */
+/**
+ * Its release; the one Update offers as an info tag, Update… on the row's hover; while its ticket runs, updating. None
+ * once the draft removed it.
+ */
 const release = (onUpdate: (r: Row) => void): Column => ({
     id: 'release',
     label: c.release,
@@ -591,6 +596,7 @@ const release = (onUpdate: (r: Row) => void): Column => ({
     cell: (r) => {
         const {machine: m, offer} = r
         const u = m.update
+        if (m.removed) return muted
         if (u && (u.state === 'pending' || u.state === 'running'))
             return (
                 <span className='k-status k-status--info'>

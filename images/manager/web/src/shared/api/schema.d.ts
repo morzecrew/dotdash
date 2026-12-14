@@ -2919,6 +2919,11 @@ export interface components {
             groups: string[];
             /** Live */
             live: boolean;
+            /**
+             * Removed
+             * @default false
+             */
+            removed?: boolean;
             /** Joined */
             joined: boolean;
             /** Folder */
@@ -3760,6 +3765,11 @@ export interface components {
             groups: string[];
             /** Live */
             live: boolean;
+            /**
+             * Removed
+             * @default false
+             */
+            removed?: boolean;
             /** Joined */
             joined: boolean;
             /** Folder */

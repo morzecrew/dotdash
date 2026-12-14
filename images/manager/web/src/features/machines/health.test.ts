@@ -46,6 +46,16 @@ describe('healthOf', () => {
     })
 })
 
+describe('a machine the draft removed', () => {
+    it('says what Publish does in place of its health, and needs nothing of you', () => {
+        const gone = {...base, removed: true, seen: null}
+        expect(healthOf(gone)).toEqual({tone: 'unknown', word: 'Publish takes it off'})
+        expect(healthOf({...gone, kind: 'app'}).word).toBe('Uninstalled: Publish takes it off')
+        expect(healthOf({...gone, kind: 'app', seen: '1m0s ago'}).word).toBe('Publish takes it off')
+        expect(verdict({...gone, down: true})).toBe('idle')
+    })
+})
+
 describe('a row written mid-update', () => {
     const seen = {...base, seen: '1m0s ago'}
     const busy = {...seen, busy: 'update', health: 'not checked, row 1m', services: null, running: null}

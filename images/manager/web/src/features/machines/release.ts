@@ -30,10 +30,10 @@ export type Offer = {
 
 /**
  * What Update installs on a joined machine: the newer of the release its channel staged on it and the channel's newest
- * the manager read, either above what it runs; none while its release is not known.
+ * the manager read, either above what it runs; none while its release is not known, or once the draft removed it.
  */
 export function updateOffer(m: Machine, channel?: Channel | null): Offer | null {
-    if (!m.joined || m.kind === 'client' || !m.release) return null
+    if (!m.joined || m.removed || m.kind === 'client' || !m.release) return null
     // An update under way counts as done: Update offers only what is newer than where it goes.
     const run = m.updating && compareVersions(m.updating, m.release) > 0 ? m.updating : m.release
     const staged: Offer | null =

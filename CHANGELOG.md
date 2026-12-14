@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **manager**: a machine the draft removes, such as a cover app uninstalled before Publish, reads Removed in the draft until Publish, instead of a machine with no row whose buttons fail.
+
 ## [0.37.0] - 2026-12-14
 
 ### Added

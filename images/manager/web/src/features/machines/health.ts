@@ -14,10 +14,10 @@ export const CERT_WARN = 14
  * One word for a machine, for its dot and the page's counts: bad when burnt, down or its document refused; warn
  * when burnt for some pools alone, stale, waiting for a document, near its certificate's end or its facts unread;
  * busy when its row was written mid-update or the release its document names is on its way (amber, as warn, but
- * nothing for you to do); idle before it joins.
+ * nothing for you to do); idle before it joins, and once the draft removed it.
  */
 export function verdict(m: Machine): Verdict {
-    if (!m.joined) return 'idle'
+    if (!m.joined || m.removed) return 'idle'
     if (m.burnt || m.down || m.document_state === 'bad') return 'bad'
     if (
         m.relay?.burnt_for?.length ||
@@ -99,10 +99,12 @@ export type Health = {tone: 'ok' | 'warn' | 'bad' | 'info' | 'unknown'; word: st
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong
  * otherwise, red for what stops it (no fresh row, or one from a newer morzer than the manager's, burnt, document
  * refused, down), amber for what wants a look, blue for what passes (an update under way, or its row written
- * mid-update), as the Release tile draws an update that runs.
+ * mid-update), as the Release tile draws an update that runs. Removed in the draft, what Publish does instead: a cover
+ * app uninstalled has no row left to read.
  */
 export function healthOf(m: Machine, now?: number): Health {
     const h = t.health
+    if (m.removed) return {tone: 'unknown', word: m.kind === 'app' && !m.seen ? h.uninstalled : h.removed}
     if (!m.joined) return {tone: 'unknown', word: h.notJoined, detail: h.notJoinedDetail}
     if (!m.seen)
         return m.newer
