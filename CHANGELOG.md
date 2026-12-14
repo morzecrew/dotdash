@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **client**: a domain rule now matches what an app hands the proxy port by address, as an app that looks names up itself does with SOCKS5. The proxy port reads the name from the traffic for the rules; IP rules still match the address, which the connection keeps.
 
+- **manager**: a line switched to **Through the manager** names the release its machines run, so after that Publish no machine updates itself. Before, each one's update timer kept installing releases until the manager named one, with auto-apply off at a second Publish.
+
 - **The documented way to take a Linux client's kill switch rules out when Xray can't start works**: after `sudo morzer stop`, run `sudo /opt/dotdash-client/current/killswitch/killswitch.sh off`. morzer runs no task while the client is stopped, so `killswitch-off` couldn't.
 
 - **`scripts/bootstrap.sh` installs morzer 0.25.0**, the version this release's bundles are built with, instead of 0.23.0, which every server, relay and canary bundle already refused.

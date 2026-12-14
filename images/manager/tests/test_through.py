@@ -77,6 +77,49 @@ def test_one_machine_goes_at_once_a_hold_holds_it_and_cover_apps_take_their_newe
     assert through.step(net, net.observed, {"server": channel("0.31.1")}, NOW) == []
 
 
+def test_switching_a_line_through_the_manager_names_the_release_its_machines_run(tmp_path):
+    """So the Publish that switches it names a release in each relay's
+    document, and their update timers have nothing left to install."""
+    from test_api import signed_up, started
+
+    net = fleet([], auto=False)
+    rows = {n: row("0.30.1" if n == "r2" else "0.30.0", morzer="0.23.0") for n in ("a1", "r1", "r2", "c1")}
+    net.observed.rows.update(rows)
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.app.state.vault.network = net
+        c.app.state.observer.morzer = mz = Fake(facts(net))
+        mz.rows_ = rows
+        releases = c.app.state.releases
+        releases.tried = dict.fromkeys(releases.channels, float("inf"))
+        releases.channels["relay"] = channel("0.31.0")
+        n = c.put("/api/network", json={**c.get("/api/network").json(), "through": ["relay"]}).json()
+        assert (n["through"], n["relay_release"]) == (["relay"], "0.30.0"), \
+            "the lowest they run: r2 refuses an older one, so none moves"
+        assert net.live.roster.relay_release is None, "for Publish"
+        n = c.put("/api/network", json={**n, "through": ["relay", "server"], "server_release": "0.29.0"}).json()
+        assert (n["relay_release"], n["server_release"]) == ("0.30.0", "0.29.0"), "one named stays"
+
+    net.observed.rows.clear()
+    assert through.running(net, "relay", {"relay": channel("0.31.0")}) == "0.31.0", "none known: the newest"
+    assert through.running(net, "relay", {"relay": channel("0.31.0", unattended=False)}) is None, \
+        "not one that needs you: the line drafts it once live, for Publish and a ticket each"
+
+
+def test_a_line_through_with_nothing_named_in_live_is_named_by_the_next_publish():
+    """A line switched before it named a release: each round drafts the
+    newest, the one its relays run too, and one that needs you, which Publish
+    sends all the same (morzer's gate leaves it to each one's ticket, its
+    update timer stopped); live never moves while auto-apply is off."""
+    net = fleet(["relay"], auto=False)
+    through.step(net, net.observed, {"relay": channel("0.30.0")}, NOW)
+    assert (net.draft.roster.relay_release, net.live.roster.relay_release) == ("0.30.0", None)
+    through.step(net, net.observed, {"relay": channel("0.31.0", unattended=False)}, NOW + DAY)
+    assert (net.draft.roster.relay_release, net.live.roster.relay_release) == ("0.31.0", None)
+    net.live = net.draft.model_copy(deep=True)
+    assert [apply.release_of(net.live.roster, m, "relay") for m in net.live.roster.relay] == [{"version": "0.31.0"}] * 2
+
+
 def once(auto: bool, edit=lambda r: None, **more):
     """The test network with Update now's 0.31.0 for relays published as a one-off."""
     net = fleet([], auto)

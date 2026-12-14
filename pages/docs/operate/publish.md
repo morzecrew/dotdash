@@ -182,7 +182,9 @@ held, or refused with why. **Waits for …** names a release it will install.
 ### Through the manager
 
 On a kind's line set to **Through the manager**, the manager names each new
-release its channel offers, in place of each machine's update timer:
+release its channel offers, in place of each machine's update timer. The
+switch names the release its machines run, the lowest where they differ, so
+after that Publish none updates itself:
 
 - **With auto-apply on**, a release goes out at the kind's hour: servers at
   02:00 UTC, relays 04:00, acme-dns 05:00, canaries 06:00, cover apps 06:30.
