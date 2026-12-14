@@ -63,3 +63,15 @@ entries:
   - |-
     the runner's /etc/hosts: reaches only host-network containers, as under tun
   lean: Compose network aliases
+- n: 5
+  at: "2026-12-14T15:52:18Z"
+  note: |-
+    §6's break runs for the new assertions, done and not committed: #661 (the direct rules' outbound set to dotdash) failed at 17-geodata.sh, 'a name the direct rule's list holds needs dotdash: smoke.test answered 503 with the stand-in stopped'; #662 (direct_rules rendered before proxy_rules) failed at 18-routes.sh, 'both.smoke.test was not taken by proxy-2 to dotdash-: ... Hit route rule: [direct-2] so taking detour [direct] for [tcp:both.smoke.test:8088]'. Both closed unmerged.
+- n: 6
+  at: "2026-12-14T15:52:18Z"
+  note: |-
+    Rig details under row 14's choice (p3#4): 17-geodata.sh and 18-routes.sh attach the rig's Caddy container to the client's Compose network under the test names and an EXIT trap detaches it, so the network can come down with the client; Caddy's site listens on :8080 and :8088 inside its container; 40-tun.sh's copy of that Caddyfile now matches the site line whatever its ports (sed 's/^:8080.*{$/:8089 {/'), as that copy runs on the host's network and binding 8088 there beside the published port left the tun stage no subscription.
+- n: 7
+  at: "2026-12-14T15:52:18Z"
+  review: |-
+    6 findings: 0 fixed, 2 logged (p3#5-6: break runs, rig details), 4 already logged (p3#3, p3#4, and the stale §5.1/§5.2 prose in P2's p2#6 and p2#8)
