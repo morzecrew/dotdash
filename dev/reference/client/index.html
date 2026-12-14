@@ -2328,6 +2328,11 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <td>what the <code>location</code> task asks, as <code>&lt;url&gt;/&lt;address&gt;/json</code>, for each exit's estimated place and timezone; <code>none</code> skips them</td>
 </tr>
 <tr>
+<td><code>diagnostics</code></td>
+<td><code>off</code></td>
+<td><code>on</code>: Xray logs each connection's destination and route, and the rule group that took it (<a href="../../guides/client/rules/#which-way-did-it-go">which way did it go</a>). It records what this device visits: turn it off when done</td>
+</tr>
+<tr>
 <td><code>ipv6</code></td>
 <td><code>allow</code></td>
 <td><code>block</code>: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4</td>

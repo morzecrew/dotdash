@@ -6222,11 +6222,17 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p><strong>One issued time for a group's signed configs</strong>: the server's <code>subscription_issued</code> parameter, the same on every server of a group, lets a client move between them without refusing one as older. Server facts report the signing key's pin (<code>subscription_pin</code>), so every server can be checked to hold the same key.</p>
 </li>
 <li>
+<p><strong>The client's <code>diagnostics</code> parameter</strong>: <code>diagnostics=on</code> logs each connection's destination and the rule that took it, such as <code>direct-2</code>, <code>direct_rules</code>' second line. It records what the device visits (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/rules/#which-way-did-it-go">more</a>).</p>
+</li>
+<li>
 <p><strong>The <code>tun</code> guide says what the kill switch guarantees</strong>, on Linux, as a gateway and on a Mac, and which of it the client's tests check on every change, IPv6 and from boot included (<a href="https://morzecrew.github.io/dotdash/latest/guides/client/tun/#what-the-kill-switch-guarantees">more</a>).</p>
 </li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p><strong>The client logs no destination by default</strong>: Xray's log no longer records each connection and where it went. <code>diagnostics=on</code> brings it back while you need it.</p>
+</li>
 <li>
 <p><strong>An authority may set the signing names</strong>: a server's <code>subscription_issued</code> and <code>subscription_signing_key</code> and a client's <code>subscription_pin</code>, so on a machine under sync, setting them by hand needs <code>--force</code>. A value set before stays until a document sets it.</p>
 </li>

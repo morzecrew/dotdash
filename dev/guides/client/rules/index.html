@@ -1444,6 +1444,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#which-way-did-it-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which way did it go
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ip-rules-match-addresses-not-names" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2180,6 +2191,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#which-way-did-it-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which way did it go
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ip-rules-match-addresses-not-names" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2416,6 +2438,29 @@ name is matched by IP rules alone.</p>
 there stays wrong. Set its proxy to SOCKS5 with remote DNS (<code>socks5h://</code>, or
 "Proxy DNS when using SOCKS v5"), or HTTP, so the name goes through dotdash
 with the request and the server looks it up.</p>
+<h2 id="which-way-did-it-go">Which way did it go<a class="headerlink" href="#which-way-did-it-go" title="Permanent link">&para;</a></h2>
+<p>By default the client logs no destination. To see where each connection
+went, and which rule sent it there, turn diagnostics on:</p>
+<div class="highlight"><pre><span></span><code>sudo morzer config set diagnostics=on
+sudo morzer logs xray --follow
+</code></pre></div>
+<p>Each connection gives two lines, such as:</p>
+<div class="highlight"><pre><span></span><code>accepted tcp:example.org:443 [proxy -&gt; direct]
+Hit route rule: [direct-2] so taking detour [direct] for [tcp:example.org:443]
+</code></pre></div>
+<p>The first names where the connection came in (<code>proxy</code> for the proxy port,
+<code>tun</code> for the TUN) and the outbound it left by: <code>direct</code>, <code>block</code>, or a
+dotdash link such as <code>dotdash-1-reality</code>. The second names the rule that
+matched. One of your rules is its parameter and its line, counted from 1
+with blank and comment lines: <code>direct-2</code> is the second line of
+<code>direct_rules</code>, <code>block-1</code> the first of <code>block_rules</code>. The others are
+<code>ipv6-block</code> for <code>ipv6=block</code>, <code>probe</code> for the health check, <code>sub</code> and
+<code>sub-entrypoint</code> for the subscription's fetch, <code>dns</code>, <code>dns-internal</code> and
+<code>dns-resolver</code> for DNS, and <code>default</code> when no rule of yours matched and
+the connection went through dotdash.</p>
+<p>The log then records every site this device visits. Turn it off when done:</p>
+<div class="highlight"><pre><span></span><code>sudo morzer config set diagnostics=off
+</code></pre></div>
 <h2 id="ip-rules-match-addresses-not-names">IP rules match addresses, not names<a class="headerlink" href="#ip-rules-match-addresses-not-names" title="Permanent link">&para;</a></h2>
 <p>An IP rule matches only an address an app gives. Names are never looked up
 to match one. <code>no-resolve</code> changes nothing.</p>
