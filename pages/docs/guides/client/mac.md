@@ -9,7 +9,7 @@ switch that stops anything leaving around it.
 
 - **Apple silicon.** Intel Macs are not supported.
 - **FileVault on.** `init` refuses without it.
-- **morzer 0.25.0 or later and `sops` in `/usr/local/bin`.** Not from
+- **morzer 0.26.0 or later and `sops` in `/usr/local/bin`.** Not from
   Homebrew: root runs tools only from a directory only root can change. See
   [Installing morzer on a Mac](https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac):
 

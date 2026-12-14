@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The client needs morzer 0.26.0**: run `sudo morzer self-update` on each client before updating it; an older morzer refuses the release and keeps the one it runs. On Linux it checks Docker and Compose again, on a Mac neither.
+
+- The manager's image and `bootstrap.sh` carry morzer 0.26.0, which reads the fleet rows machines on 0.25 write, and writes documents 0.25 reads, so the manager and machines update in either order.
+
 - **An authority may set the signing names**: a server's `subscription_issued` and `subscription_signing_key` and a client's `subscription_pin`, so on a machine under sync, setting them by hand needs `--force`. A value set before stays until a document sets it.
 
 - **A canary checks a relay by its id at relays**: the manager sends it once the group's servers report it, and `canary-config` prints it for a canary set up by hand. Update the manager before the servers, and replace `<id>` in each hand-made relay line, or checks of the relay fail.
