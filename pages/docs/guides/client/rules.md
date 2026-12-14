@@ -91,6 +91,34 @@ there stays wrong. Set its proxy to SOCKS5 with remote DNS (`socks5h://`, or
 "Proxy DNS when using SOCKS v5"), or HTTP, so the name goes through dotdash
 with the request and the server looks it up.
 
+## Which way did it go
+
+By default the client logs no destination. To see where each connection
+went, and which rule sent it there, turn diagnostics on:
+
+    sudo morzer config set diagnostics=on
+    sudo morzer logs xray --follow
+
+Each connection gives two lines, such as:
+
+    accepted tcp:example.org:443 [proxy -> direct]
+    Hit route rule: [direct-2] so taking detour [direct] for [tcp:example.org:443]
+
+The first names where the connection came in (`proxy` for the proxy port,
+`tun` for the TUN) and the outbound it left by: `direct`, `block`, or a
+dotdash link such as `dotdash-1-reality`. The second names the rule that
+matched. One of your rules is its parameter and its line, counted from 1
+with blank and comment lines: `direct-2` is the second line of
+`direct_rules`, `block-1` the first of `block_rules`. The others are
+`ipv6-block` for `ipv6=block`, `probe` for the health check, `sub` and
+`sub-entrypoint` for the subscription's fetch, `dns`, `dns-internal` and
+`dns-resolver` for DNS, and `default` when no rule of yours matched and
+the connection went through dotdash.
+
+The log then records every site this device visits. Turn it off when done:
+
+    sudo morzer config set diagnostics=off
+
 ## IP rules match addresses, not names
 
 An IP rule matches only an address an app gives. Names are never looked up

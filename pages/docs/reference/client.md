@@ -25,6 +25,7 @@ with `sudo morzer config edit <name>`.
 | `location_url` | `https://api.ipify.org` | what the [`location` task](../operate/leaks.md#where-the-client-exits) asks, through dotdash, for the IPv4 exit's address; `none` skips IPv4 |
 | `location_url6` | `https://api6.ipify.org` | the same for the IPv6 exit; `none` skips IPv6 |
 | `location_info_url` | `https://ipinfo.io` | what the `location` task asks, as `<url>/<address>/json`, for each exit's estimated place and timezone; `none` skips them |
+| `diagnostics` | `off` | `on`: Xray logs each connection's destination and route, and the rule group that took it ([which way did it go](../guides/client/rules.md#which-way-did-it-go)). It records what this device visits: turn it off when done |
 | `ipv6` | `allow` | `block`: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4 |
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)) |
 | `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |

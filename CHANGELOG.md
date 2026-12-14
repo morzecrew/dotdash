@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **One issued time for a group's signed configs**: the server's `subscription_issued` parameter, the same on every server of a group, lets a client move between them without refusing one as older. Server facts report the signing key's pin (`subscription_pin`), so every server can be checked to hold the same key.
 
+- **The client's `diagnostics` parameter**: `diagnostics=on` logs each connection's destination and the rule that took it, such as `direct-2`, `direct_rules`' second line. It records what the device visits ([more](https://morzecrew.github.io/dotdash/latest/guides/client/rules/#which-way-did-it-go)).
+
 - **The `tun` guide says what the kill switch guarantees**, on Linux, as a gateway and on a Mac, and which of it the client's tests check on every change, IPv6 and from boot included ([more](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#what-the-kill-switch-guarantees)).
 
 ### Changed
@@ -30,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The client needs morzer 0.26.0**: run `sudo morzer self-update` on each client before updating it; an older morzer refuses the release and keeps the one it runs. On Linux it checks Docker and Compose again, on a Mac neither.
 
 - The manager's image and `bootstrap.sh` carry morzer 0.26.0, which reads the fleet rows machines on 0.25 write, and writes documents 0.25 reads, so the manager and machines update in either order.
+
+- **The client logs no destination by default**: Xray's log no longer records each connection and where it went. `diagnostics=on` brings it back while you need it.
 
 - **An authority may set the signing names**: a server's `subscription_issued` and `subscription_signing_key` and a client's `subscription_pin`, so on a machine under sync, setting them by hand needs `--force`. A value set before stays until a document sets it.
 
