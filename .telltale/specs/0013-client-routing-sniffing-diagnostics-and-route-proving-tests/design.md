@@ -3,7 +3,7 @@
 - **Status:** 📝 Draft
 - **Scope:** Three changes to the client's Xray configuration and its tests,
   on Linux and on a Mac. The proxy port learns the name behind an address
-  (routing-only sniffing), so domain rules match apps that resolve names
+  (sniffing, as the tun inbound does), so domain rules match apps that resolve names
   themselves. The client stops logging every destination by default, and a
   `diagnostics` parameter turns the access log back on together with the
   rule group that took each connection. The client smoke tests prove where a
@@ -29,8 +29,9 @@
 
 A name listed in a GeoSite category of `direct_rules` can still go through
 dotdash when the app hands the proxy port an address instead of the name.
-The proxy port sniffs HTTP, TLS and QUIC for routing only, so the name
-matches while the app's destination is kept. The access log, on by default
+The proxy port sniffs HTTP, TLS and QUIC and goes on by the sniffed name,
+as the tun inbound does: the name matches its rule, and dotdash resolves it
+on the server, not the app's local answer. The access log, on by default
 today, is off unless `diagnostics=on`, which also names the matched rule
 group in the log. The smoke tests send requests to the names their rules
 list and check which way each one went.
@@ -105,20 +106,26 @@ list and check which way each one went.
 The `proxy` inbound, both templates, gains:
 
 ```json
-"sniffing": {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}
+"sniffing": {"enabled": true, "destOverride": ["http", "tls", "quic"]}
 ```
 
 Under `tun`, `destOverride` also holds `"fakedns"` first: an app on the
 host that resolves through the system resolver gets a FakeDNS address and
-hands it to the proxy port; Xray swaps a FakeDNS address back to its name
-whatever `routeOnly` says (`app/dispatcher/default.go`: route-only applies
-to protocols other than `fakedns`). Without `tun` there is no FakeDNS pool,
-so `fakedns` is left out.
+hands it to the proxy port; Xray swaps a FakeDNS address back to its name.
+Without `tun` there is no FakeDNS pool, so `fakedns` is left out.
 
-`routeOnly` keeps the app's destination: the sniffed name picks the rule,
-and the connection goes to the address the app asked for. A request with
-no name to sniff (plain TCP, or a TLS hello without SNI) is matched by IP
-rules and the last rule as today.
+No `routeOnly`: the sniffed name replaces the address, as on the tun
+inbound. The rule matches the name, and the outbound gets the name: dotdash
+resolves it on the server, and the direct outbound as it resolves a name an
+app gives today. An app that resolved the name locally may have got a
+filtered or wrong answer; it no longer matters. A request with no name to
+sniff (plain TCP, or a TLS hello without SNI) keeps its address and is
+matched by IP rules and the last rule as today.
+
+Rejected: `routeOnly: true`, which picks the rule by the name but connects
+to the app's local address. It keeps a filtered local answer, and it
+differs from the tun inbound for no gain (chosen by the owner on
+2026-12-14).
 
 ### 5.2 Diagnostics
 
@@ -156,7 +163,7 @@ way. Cases:
 | In `proxy_rules` and `direct_rules` | dotdash |
 | In all three | refused |
 | A name in no list | dotdash |
-| SOCKS request by address, its TLS naming a host in `direct_rules` (after §5.1) | direct |
+| SOCKS request by address, its TLS naming a host in `direct_rules` | direct |
 | SOCKS request by address with no name to sniff | IP rules, else dotdash |
 | A direct name with dotdash down | direct still works |
 | Any other name with no links | refused (12-fail-closed.sh) |
@@ -177,7 +184,9 @@ rule pointing to dotdash) in a run that is not committed.
 ## 7. Docs
 
 - Rules guide: the proxy port matches names from the traffic as well; when
-  a domain rule can't match (no name in the traffic); a new "Which way did
+  a domain rule can't match (no name in the traffic); that an app resolving
+  names itself still asks its own resolver first, and SOCKS5 with remote DNS
+  (`socks5h`) keeps the lookup inside dotdash; a new "Which way did
   it go" section with `diagnostics=on` and how to read a log line.
 - Client reference: the `diagnostics` parameter, its privacy note.
 - Changelog: Changed (access log off by default), Added (`diagnostics`),
@@ -198,6 +207,8 @@ rule pointing to dotdash) in a run that is not committed.
 
 ## 9. Risks
 
+- An app that connects one address while naming another host in its TLS
+  (rare) is sent to the named host instead, as under tun today.
 - QUIC sniffing reads only an Initial packet with a readable SNI; some
   QUIC traffic stays unnamed and follows IP rules.
 - Sniffing waits for the first bytes before routing: a protocol where the
@@ -216,10 +227,11 @@ The rows are in `decisions.yaml`.
 
 ## 12. Phasing
 
-- **P1 — Diagnostics.** §5.2, its docs and changelog, and its test (no
+- **P1 — Sniffing.** §5.1 on both templates, the SOCKS cases of §5.3
+  (shown by the stand-in server: a direct name reaches its target with
+  dotdash down), and the Mac check. First, as it fixes what users hit.
+- **P2 — Diagnostics.** §5.2, its docs and changelog, and its test (no
   access line by default; with `on`, a `Hit route rule` line names the
   group).
-- **P2 — Route-proving tests.** §5.3's cases that need no sniffing, using
-  P1's log where the stand-in server can't tell.
-- **P3 — Sniffing.** §5.1 on both templates, the SOCKS cases of §5.3, and
-  the Mac check.
+- **P3 — Route-proving tests.** The rest of §5.3, using P2's log where the
+  stand-in server can't tell.
