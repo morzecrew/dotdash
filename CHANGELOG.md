@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`hooks/policy --json` prints its violations as a JSON array** on stdout, `[]` when every invariant holds, so tooling reads the report without parsing the message. Its exit codes and other output are unchanged.
+
 ## [0.38.0] - 2026-12-15
 
 ### Changed

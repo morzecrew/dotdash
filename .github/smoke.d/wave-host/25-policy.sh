@@ -15,6 +15,11 @@ policy() { # [config] [gate config]: hooks/policy's output; its status
     DOTDASH_GATE_CONFIG="${2:-${gate}}" DOTDASH_PARAM_HTTPS_PORT=443 DOTDASH_COMPOSE_PROJECT=dotdash \
     "${release}/hooks/policy" 2>&1
 }
+policy_json() { # [config] [gate config]: hooks/policy --json's stdout; its status
+  sudo env DOTDASH_RELEASE_DIR="${release}" DOTDASH_CONFIG_FILE="${1:-${config}}" \
+    DOTDASH_GATE_CONFIG="${2:-${gate}}" DOTDASH_PARAM_HTTPS_PORT=443 DOTDASH_COMPOSE_PROJECT=dotdash \
+    "${release}/hooks/policy" --json 2>/dev/null
+}
 
 out=$(policy) || die "policy fails on the running deployment: ${out}"
 echo "25-policy.sh: the running deployment keeps every invariant"
@@ -62,6 +67,16 @@ caught '.routing.balancers[0].fallbackTag = "inside"' "falls back to inside" gat
 caught '.routing.rules = [{network: "tcp,udp", balancerTag: "egress"}] + .routing.rules' "through a balancer" gate
 caught '.metrics.listen = "0.0.0.0:11111"' "not gate-metrics:11111 alone" gate
 echo "25-policy.sh: each injected violation is named"
+
+# The same violations as a JSON array: [] on a clean deployment, and the
+# injected one an element.
+out=$(policy_json) || die "policy --json fails on the running deployment: ${out}"
+[ "$(jq -c . <<<"${out}")" = '[]' ] || die "policy --json on a clean deployment is not []: ${out}"
+sudo jq '.outbounds += [{tag: "direct", protocol: "freedom"}]' "${config}" | tee "${work}/config.json" >/dev/null
+out=$(policy_json "${work}/config.json") && die "policy --json passes a config with a freedom outbound"
+jq -e 'type == "array" and any(.[]; contains("a freedom outbound"))' <<<"${out}" >/dev/null ||
+  die "policy --json does not carry the freedom outbound violation: ${out}"
+echo "25-policy.sh: policy --json prints the violations as a JSON array"
 
 # The rig's upstreams line is an HTTP proxy, which drops UDP: upstream_udp=true
 # with it is a violation.

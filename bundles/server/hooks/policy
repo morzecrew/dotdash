@@ -40,9 +40,10 @@
 #
 # smoke_test runs it after every apply and update, so a release that breaks
 # one is rolled back; `doctor` runs it as a fatal preflight, so drift notifies.
-# It prints each violation and exits 1. The rendered config is read with jq
-# from its own image, pinned in the manifest and run with no network, so the
-# host needs no jq.
+# It prints each violation and exits 1; `--json` prints them as a JSON array on
+# stdout, with the message on stderr as before. The rendered config is read
+# with jq from its own image, pinned in the manifest and run with no network,
+# so the host needs no jq.
 set -euo pipefail
 
 # As a preflight it checks what runs, which an operation is about to replace:
@@ -68,6 +69,11 @@ jq() { # <filter> <file>: the filter's output, or why the file does not parse
   docker run --rm -i --network none --read-only --cap-drop ALL --user 65532:65532 \
     "${jq_image}" -r "def check(\$ok; \$what): if \$ok then empty else \$what end; $1" <"$2" 2>&1 ||
     echo "$2 does not parse"
+}
+
+json() { # stdin: one violation a line, as a JSON array
+  docker run --rm -i --network none --read-only --cap-drop ALL --user 65532:65532 \
+    "${jq_image}" -R -s -c 'split("\n") | map(select(length > 0))'
 }
 
 violations=$(jq '
@@ -289,6 +295,9 @@ for service in vpn warm openflux; do
 done
 
 violations=$(sed '/^$/d' <<<"${violations}")
+if [ "${1:-}" = --json ]; then
+  printf '%s\n' "${violations}" | json
+fi
 [ -z "${violations}" ] && exit 0
 # One line, for doctor's message; each violation also on its own line.
 echo "policy: $(paste -sd ';' <<<"${violations}" | sed 's/;/; /g')" >&2
