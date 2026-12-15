@@ -1,12 +1,12 @@
-# dotdash-relay 0.37.0
+# dotdash-relay 0.38.0
 
-**Devices reach this relay by an id of their own here**, which no server accepts, so a seized relay's device list gets nobody onto a server. The list comes from the relay's servers, so it changes once they run 0.37, and every link through the relay changes with it: devices pick the new one up at their next subscription refresh. `relay-entry` now asks for the canary's id at this relay, which its group's `canary-config` prints.
+Nothing changes in how it runs: its Xray image is rebuilt from the same Xray 26.11.9, carrying the client's early subscription fetch, which stays off here.
 
-Like 0.36, it needs morzer 0.24.0 or later. Nothing needs doing before updating from 0.36, and `morzer rollback` back to it works.
+Like 0.37, it needs morzer 0.24.0 or later. Nothing needs doing before updating from 0.37, and `morzer rollback` back to it works.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.37.0
+sudo morzer update --to 0.38.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
