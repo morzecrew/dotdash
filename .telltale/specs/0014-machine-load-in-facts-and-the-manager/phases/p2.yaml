@@ -1,0 +1,147 @@
+# telltale: the log of phase 2 of spec 0014: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 14
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-17T16:13:57Z"
+  plan: |-
+    Files: images/manager/src/dotdash_manager/app/observe.py (points: a load() helper beside moved(), called for joined Server/Relay/Canary with facts this round; row 5), app/views.py (history_name maps cpu, cpu/si, cpu/steal, mem; HistoryView.series comment; row 6), tests/test_observe.py and tests/test_history.py (rows 5, 6; §6), web/src/features/machines/History.tsx (a Machine section of CPU and Memory MetricCards, the mark and its tooltip; rows 7, 8, 10, 12), web/src/features/machines/MetricDetail.tsx (cpu and mem families' full chart; the CPU strip under every other machine chart, the Plot at a small fixed height; rows 9, 10), machines.css (the strip's height), shared/i18n/en.ts (strings), web tests for the section and the strip, pages/docs/operate/monitoring.md (row 13 P2 part), CHANGELOG.md. No alert, no Check, nothing for machines without load (rows 11, 12). Not settled by the spec: (1) LOAD-BEARING: rows 7, 8 and 10 place the cards on the Overview (Overview.tsx) and copy 'the Legs cards on the Overview'; the cards with latest figure, sparkline, change from the day before, readings and the slow-line mark, and the Paths, Legs, Devices sections, are the History tab's (History.tsx sectionsOf); the Overview tab shows facts with no history. I build the Machine section there, after Devices (after Targets, a canary's paths, on a canary), and leave Overview.tsx alone: one place, as §5.3's History cards are the same cards. (2) which full charts get the strip: every machine family but cpu's own (mem, connected and a canary's targets included), never a CDN page's. (3) the strip: y 0-100 with ticks at 0, 50, 100, 64 px, its own crosshair readout, a 'CPU busy' caption, the main chart's time axis (same history and step). (4) the mark compares the rounded figure the card shows; both reasons give both sentences; the tooltip is the card's hint, as a leg's host is. (5) the change is in percentage points, the span's mean against the span before's, as the share cards. (6) malformed load (a non-number, mem total 0) records nothing that round and never refuses the facts: no Load shape in adapters/morzer. (7) monitoring.md says once that a canary under Docker Desktop reports the engine's VM (§9).
+- n: 2
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-17T16:14:08Z"
+  attempt: 1
+  claim: |-
+    The cards the row describes (latest figure, sparkline, change from the day before, readings) and the sections Paths, Legs to its servers and Devices are the History tab's (History.tsx sectionsOf); the Overview tab (Overview.tsx) shows facts with no history, so a Machine section 'after Devices' exists only on History
+  evidence: images/manager/web/src/features/machines/History.tsx:463-482
+  action: departed
+  proposal: |-
+    ASSUMED: A machine's History tab gains a section Machine (after Devices on servers and relays, after Targets on a canary) with two cards in the existing card style: CPU (latest busy %, sparkline, change from the day before in percentage points, footer `steal N %` and the readings count) and Memory (latest in-use %, the same), each opening its full chart. With no points in range the section does not show, and nothing says why. The Overview tab is unchanged.
+  options:
+  - |-
+    History tab only: the cards sit where every other trend card is, beside the latency they explain; one place
+  - |-
+    Overview tab too: a second history query on Overview and the same two figures on two tabs
+  lean: History tab only
+- n: 3
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-17T16:14:08Z"
+  attempt: 1
+  claim: |-
+    The Legs cards the row says to copy are MetricCards in History.tsx sectionsOf, not on the Overview; the History chart component is MetricDetail.tsx's Plot
+  evidence: images/manager/web/src/features/machines/MetricDetail.tsx:503-504
+  action: departed
+  proposal: |-
+    ASSUMED: P2 builds from the existing components, with no design canvas first: the CPU and Memory cards are MetricCards beside the Legs cards on the History tab, and the strip is MetricDetail's Plot at a small fixed height (64 px, ticks at 0, 50 and 100 %).
+  options:
+  - |-
+    Plot at a small height: one chart component, its readout and axis for free
+  - |-
+    a Sparkline under the chart: smaller, but no time axis or readout to line up with the chart above
+  lean: Plot at a small height
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-17T16:18:35Z"
+  attempt: 1
+  claim: |-
+    Row 9 lists paths, legs, upstreams and traffic as examples of 'any family' and does not say whether the strip goes under the CPU's own chart, memory's, a canary's targets, or a CDN page's charts, nor how it is labelled and scaled
+  evidence: images/manager/web/src/features/machines/MetricDetail.tsx:331-349
+  action: decided
+  proposal: |-
+    ASSUMED: The CPU strip goes under the full chart of every family on a machine's History but the CPU's own (memory, devices connected and a canary's targets included), never under a CDN page's charts. It is captioned 'CPU busy', 64 px high, its axis 0 to 100 % with ticks at 0, 50 and 100, on the steps of the chart above, with its own crosshair readout.
+  options:
+  - |-
+    every machine family but CPU's own: memory's chart gains it too, one rule to remember
+  - |-
+    only paths, legs, upstreams and traffic, as the row lists them: memory, connected and targets without it
+  lean: "every machine family but CPU's own"
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-17T16:18:35Z"
+  attempt: 1
+  claim: |-
+    Row 8 sets the thresholds and both tooltips but not which figure the threshold reads, what shows when both hold, or where the tooltip hangs
+  evidence: images/manager/web/src/features/machines/History.tsx:513-520
+  action: decided
+  proposal: |-
+    ASSUMED: The CPU card's mark reads the rounded figures the card shows (busy as the value, steal as the foot). With both at their line the tooltip says both sentences, busy first. The tooltip is the card's own hover and focus hint, as a leg card's host is; the mark is the card's ⚠ title.
+  options:
+  - |-
+    rounded figures: the mark agrees with the number shown, 89.6 reads 90 and is marked
+  - "raw means: 89.6 shows as 90 but goes unmarked"
+  lean: rounded figures
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-17T16:18:35Z"
+  attempt: 1
+  claim: |-
+    Row 5 says what a well-formed load gives; facts are checked by a strict shape (adapters/morzer.py check) that would refuse the whole facts, and the machine with them, over a bad field
+  evidence: images/manager/src/dotdash_manager/adapters/morzer.py:266-278
+  action: decided
+  proposal: |-
+    ASSUMED: The manager never refuses a machine's facts over load: no Load shape in the facts check. A load with a missing key, a non-number or a memory total of 0 records nothing for that machine at that round.
+  options:
+  - |-
+    read defensively in observe: a bad load costs one reading, never a machine's place in documents
+  - |-
+    a Load shape in the facts check: one place for types, but a bad counter takes the machine out of rendering
+  lean: read defensively in observe
+- n: 7
+  at: "2026-12-17T16:19:13Z"
+  note: |-
+    §9's Docker Desktop caveat is said once, in pages/docs/operate/monitoring.md beside the reading's averaging; P1's facts table should not repeat it. Rows 11 and 12 held: no alert, no Check, and History.machineSection returns no section without cpu or mem points in range (History.test.tsx 'shows nothing, and says nothing'). P1's facts are not on main: the tests use fixture load in row 1's shape.
+- n: 8
+  decision: 9
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-17T16:25:11Z"
+  attempt: 1
+  claim: |-
+    Row 9 says the strip shares the chart's time axis and range; it does not say whether the strip shares the crosshair, carries the rename mark, or shows when the chart above draws its collecting state instead
+  evidence: images/manager/web/src/features/machines/MetricDetail.tsx:331-349
+  action: departed
+  proposal: |-
+    ASSUMED: The strip is a second Plot on the steps of the chart above, with its own crosshair and readout (not linked to the chart's) and no rename mark; it shows only while the chart above is drawn, so a chart still collecting has no strip under it.
+  options:
+  - |-
+    own crosshair: no shared pointer state between two plots; the eye lines them up on one axis
+  - |-
+    one crosshair across both: a pointer on either moves both readouts, a shared state in the dialog
+  lean: own crosshair
+- n: 9
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-17T16:25:11Z"
+  attempt: 1
+  claim: |-
+    Rows 7 and 8 say 'latest busy %' and 'change from the day before'; the history the cards read holds step means (10 min on 24 h, an hour or more on 7 and 30 days), and the other cards' change is the span's mean against the span before
+  evidence: images/manager/src/dotdash_manager/api/network.py:169-171
+  action: departed
+  proposal: |-
+    ASSUMED: The CPU and Memory cards' figure, and the mark's busy and steal, are the newest history step's mean at the Range picked, as every other card's latest is; their change is the range's mean against the range before's, in percentage points (the day before on 24 h).
+  options:
+  - |-
+    newest step's mean, as the other cards: the figure moves a little with Range
+  - |-
+    a newest-reading field from the API: exact, but a new HistoryView field for two cards
+  lean: "newest step's mean, as the other cards"
+- n: 10
+  at: "2026-12-17T16:25:11Z"
+  note: |-
+    Review: observe.load computes floats and bools as numbers (no int check): row 1's counters are ints, and a machine sending otherwise gets a clamped figure, never a crash or refused facts (p2#6). monitoring.md's 'when to resize' covers busy, steal (a move may help where a resize may not) and memory, and says what the strip is: all within row 13. The strip's tests cover a count chart, a latency chart, none without CPU and none under CPU's own; its absence on a CDN page rests on of.machine, untested.
+- n: 11
+  at: "2026-12-17T16:25:13Z"
+  review: |-
+    14 findings: 1 fixed (strip test under a latency chart), 5 logged (p2#8, p2#9, p2#10), 8 already logged (p2#2-p2#6)

@@ -364,6 +364,11 @@ tr:hover .mp-release .k-btn--link,
 .md-chart:focus-visible {
     outline: none;
 }
+/* The CPU under another chart: low, on its time axis */
+.md-chart--strip {
+    grid-template-rows: 64px 28px;
+    margin-top: 8px;
+}
 .md-y {
     position: relative;
 }
