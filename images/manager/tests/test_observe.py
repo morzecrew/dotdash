@@ -469,6 +469,39 @@ def test_a_burnt_relay_renamed_stays_burnt_and_only_its_canarys_line_changes(tmp
     asyncio.run(main())
 
 
+def load(total: int, idle: int, si: int, steal: int, available: int = 400) -> dict:
+    return {"cores": 1, "cpu": {"total": total, "idle": idle, "si": si, "steal": steal},
+            "mem": {"total": 1000, "available": available}}
+
+
+def test_a_machines_cpu_and_memory_are_kept_once_per_facts_window(tmp_path):
+    """Two facts 300 s apart give the window's shares; the same facts read
+    again, a reboot, and a machine without load give nothing."""
+    async def main():
+        v = await unlocked(tmp_path, network())
+        f = facts(v.network)
+        mz = Fake({**f, **{n: {**f[n], "load": load(10_000, 5_000, 500, 100)} for n in ("a1", "r1", "c1")}})
+        await Observer(v, mz, lambda: NOW).observe()
+        later = {**f, **{n: {**f[n], "load": load(11_000, 5_250, 620, 130)} for n in ("a1", "r1", "c1")}}
+        for i, got in enumerate([later, later, {**f, "a1": {**f["a1"], "load": load(500, 200, 10, 1)}}]):
+            mz.facts = got
+            await Observer(v, mz, lambda i=i: NOW + 300 + i * 60).observe()
+        got = await v.history.series(lambda k: k if k.split("/")[0] in ("cpu", "mem") else None, NOW, NOW + 600, 60)
+        assert {k: [b.mean for b in bs] for k, bs in got.items()} == {
+            k: [x] for n in ("a1", "r1", "c1")
+            for k, x in {f"cpu/{n}": 75, f"cpu/{n}/si": 12, f"cpu/{n}/steal": 3, f"mem/{n}": 60}.items()}
+    asyncio.run(main())
+
+
+def test_load_is_clamped_and_needs_both_sides():
+    old = load(1000, 500, 0, 0)
+    assert observe.load("a1", None, old) == observe.load("a1", old, {"cores": 1}) == {}
+    assert observe.load("a1", old, {**load(1100, 700, 300, -50), "mem": {"total": 1000, "available": 2000}}) == \
+        {"cpu/a1": 0, "cpu/a1/si": 100, "cpu/a1/steal": 0, "mem/a1": 0}
+    assert observe.load("a1", old, {**load(1100, 550, 0, 0), "mem": {"total": 0, "available": 0}}) == {}
+    assert observe.load("a1", old, {**old, "cpu": {**old["cpu"], "total": "1100"}}) == {}
+
+
 def test_devices_and_their_traffic_are_kept_in_the_history_round_by_round(tmp_path):
     async def main():
         v = await unlocked(tmp_path, network())

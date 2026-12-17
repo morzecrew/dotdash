@@ -2254,6 +2254,7 @@ export const en = {
                 leg: 'Legs to its servers',
                 target: 'Targets',
                 devices: 'Devices',
+                machine: 'Machine',
             },
             metas: {
                 pathsBy: (canary: string, only: boolean) => `as ${canary} reads them${only ? ', its one canary' : ''}`,
@@ -2261,6 +2262,7 @@ export const en = {
                 leg: 'through its tunnel, to each server',
                 devices: 'connected, and what they moved',
                 target: 'its paths through, per hour',
+                machine: 'its host, each reading the average of a facts window',
             },
             units: {through: '% through'},
             share: {
@@ -2277,6 +2279,12 @@ export const en = {
             connected: 'Connected',
             connectedFoot: 'devices seen lately',
             traffic: 'Traffic',
+            cpu: 'CPU',
+            mem: 'Memory',
+            stealFoot: (n: number) => `steal ${n} %`,
+            busyMark:
+                'CPU busy 90 % or more: the machine is at its limit. A bigger machine, or lighter paths, lowers it.',
+            stealMark: 'Steal 10 % or more: the provider is taking CPU this machine was sold.',
             trend: (id: string, span: string) => `${id} over ${span}`,
             charts: {
                 ms: {path: 'Latency through each path', upstream: 'Upstream lines’ delay', leg: 'Latency of its legs'},
@@ -2284,7 +2292,15 @@ export const en = {
             },
         },
         detail: {
-            titles: {devices: 'Devices on its lists', connected: 'Devices connected', traffic: 'Device traffic'},
+            titles: {
+                devices: 'Devices on its lists',
+                connected: 'Devices connected',
+                traffic: 'Device traffic',
+                cpu: 'CPU',
+                mem: 'Memory',
+            },
+            load: {cpu: 'busy', si: 'softirq', steal: 'steal', mem: 'in use'} as Record<string, string>,
+            strip: 'CPU busy',
             asReadBy: (name: string, canary: string) => `${name}, as ${canary} reads it`,
             openedFrom: (what: string) => `opened from ${what}`,
             show: 'Show',

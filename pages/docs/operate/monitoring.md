@@ -46,8 +46,8 @@ last 30 days at most.
 ## History
 
 Each round adds its readings to `history.db`: canary readings of each path and
-CDN, servers' upstream lines, relays' legs, and whether each machine's row is
-fresh.
+CDN, servers' upstream lines, relays' legs, whether each machine's row is
+fresh, and each server's, relay's and canary's CPU and memory.
 
 A machine's **History** tab charts it over 24 hours, 7 days or 30 days, a card
 per series:
@@ -57,11 +57,36 @@ per series:
 - **a server**: its upstream lines;
 - **a relay**: its legs, by group and server, and its devices and traffic
   where its facts carry them (`device-addresses`, `device-traffic`);
-- **a canary**: a card per target.
+- **a canary**: a card per target;
+- **a server, relay or canary**: **Machine**, its host's **CPU** and
+  **Memory**, where its facts carry them.
 
 A card opens a full chart of its family. Click a series to hide it,
 shift-click to show it alone. Latencies show by median, p90 or max. Renames
 show as marks.
+
+Each full chart of a machine but the CPU's own draws its CPU busy in a strip
+under it, on the same time axis, so a slowdown sits next to the load at that
+moment.
+
+A CPU or memory reading is the average over one facts window: 5 minutes on
+servers and canaries, 15 on relays. A short spike averages out: a relay at
+100 % for 4 of its 15 minutes reads about 27 %. The figures are the host's,
+not dotdash's alone. A canary under Docker Desktop reports Docker's VM, not
+the Mac.
+
+- **Busy** is the share of CPU time neither idle nor waiting on disk, softirq
+  and steal included.
+- **Softirq** is the kernel handling packets. On a relay or server it grows
+  with the traffic it forwards.
+- **Steal** is time the provider gave another machine on the same host. A
+  host that doesn't report it reads 0.
+
+The CPU card is marked ⚠ at busy 90 % or more, or steal 10 % or more. Busy
+near 100 % for hours, with latency rising with it, calls for a bigger
+machine, or fewer devices through it. Steal of 10 % or more that lasts is the
+provider taking CPU it sold: a resize may not cure it, a move to another host
+might. Memory in use near 100 % calls for more memory.
 
 Paths show as one canary read them. Pick which under **As read by**. A machine
 no canary watches has no path charts. A server with `direct=false` can still

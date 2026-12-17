@@ -40,8 +40,9 @@ import {Control, legTitle, renameIn, Toolbar} from './History'
 const t = en.machines.history
 const d = en.machines.detail
 
-/** What a card shows, and its dialog: a family of series; `cdn`, a CDN's own hosts on its page. */
-export type Family = 'path' | 'upstream' | 'leg' | 'target' | 'devices' | 'connected' | 'traffic' | 'cdn'
+/** What a card shows, and its dialog: a family of series; `cdn`, a CDN's own hosts on its page; cpu and mem, its host's. */
+export type Family =
+    'path' | 'upstream' | 'leg' | 'target' | 'devices' | 'connected' | 'traffic' | 'cdn' | 'cpu' | 'mem'
 type Show = 'ms' | 'up'
 
 /** Categorical slots that never read as status: blue, violet, pink, light grey, then lighter of each. */
@@ -54,6 +55,10 @@ const GAP_BAND = 4 * 3600
 const TREND_FROM = 3
 
 const colour = (slot: number) => PALETTE[slot % PALETTE.length]
+/** A family charted as a count, never as a share through or a latency: its host's CPU and memory, in %, among them. */
+const counted = (family: Family): family is 'devices' | 'connected' | 'traffic' | 'cpu' | 'mem' =>
+    family === 'devices' || family === 'connected' || family === 'traffic' || family === 'cpu' || family === 'mem'
+const loadName = (id: string) => d.load[id] ?? id
 
 /** A byte count in its unit: [12.4, 'GB', 1e9]. */
 export function bytes(n: number): [number, string, number] {
@@ -97,7 +102,8 @@ function ticks(start: number, end: number, span: Span): {at: number; label: stri
 /** A series' name in the history, from its family and its line's id. */
 function seriesOf(family: Family, id: string) {
     if (id.startsWith('cdn:')) return `cdn/${id.slice(4)}`
-    if (family === 'connected' || family === 'traffic') return family
+    if (family === 'connected' || family === 'traffic' || family === 'mem' || (family === 'cpu' && id === 'cpu'))
+        return family
     return `${family === 'target' ? 'path' : family}/${id}`
 }
 
@@ -174,7 +180,7 @@ export function MetricDetailDialog({
         else next.add(line)
         setPicked(next)
     }
-    const counts = family === 'devices' || family === 'connected' || family === 'traffic'
+    const counts = counted(family)
     const title =
         family === 'cdn'
             ? en.cdns.page.historyTitle
@@ -196,8 +202,14 @@ export function MetricDetailDialog({
                   all,
                   lines.map((l) => l.id),
               ).title
-            : lineName(x)
+            : family === 'cpu' || family === 'mem'
+              ? loadName(x)
+              : lineName(x)
     const opened = name(id)
+    // Under any other chart of a machine's, its CPU busy on the same steps, where it has readings in range.
+    const load = of.machine && family !== 'cpu' && parts && view ? coarser(parts.current, view.source.step) : null
+    const strip = load && chart(load, ['cpu'], null, (p) => Math.round(p.mean * 10) / 10)
+    const busy = strip?.lines.filter((l) => l.id === 'cpu') ?? []
     return (
         <DialogFrame
             open
@@ -316,6 +328,25 @@ export function MetricDetailDialog({
                         renamedTo={subject}
                         lineName={name}
                     />
+                    {load && strip && busy.length > 0 && (
+                        <>
+                            <p className='k-t-meta mt-6'>{d.strip}</p>
+                            <Plot
+                                chart={{...strip, lines: busy}}
+                                history={load}
+                                family='cpu'
+                                show='up'
+                                span={span}
+                                format={(v) => fig(v, '%')}
+                                title={d.strip}
+                                cdnThrough={cdnThrough}
+                                rename={null}
+                                renamedTo={subject}
+                                lineName={loadName}
+                                strip
+                            />
+                        </>
+                    )}
                     <Stats
                         lines={visible}
                         rows={view.rows}
@@ -352,8 +383,9 @@ function build(
     const before = target ? pick(previous, id) : previous
     const fam = target ? 'path' : family
     const points = (h: History, line: Line, ms = false) => h.series[`${seriesOf(fam, line.id)}${ms ? '/ms' : ''}`] ?? []
-    if (family === 'traffic' || family === 'devices' || family === 'connected') {
+    if (counted(family)) {
         const traffic = family === 'traffic'
+        const unit = family === 'cpu' || family === 'mem' ? '%' : ''
         const source = coarser(base, SHARE_STEP[span])
         const value = traffic ? total : (p: Point) => Math.round(p.mean * 10) / 10
         const c = chart(source, [family], null, value)
@@ -361,7 +393,7 @@ function build(
         const avg = (ps: Point[]) => mean(ps.map((p) => p.mean))
         const format: Format = traffic
             ? (v) => (v == null ? en.common.none : fig(...(bytes(v).slice(0, 2) as [number, string])))
-            : (v) => fig(v)
+            : (v) => fig(v, unit)
         const rows: Row[] = traffic
             ? [
                   {label: d.cols.total, cell: (l) => format(sum(points(base, l)))},
@@ -375,11 +407,11 @@ function build(
                   },
               ]
             : [
-                  {label: d.cols.latest, cell: (l) => fig(points(base, l).at(-1)?.mean ?? null)},
-                  {label: d.cols.max, cell: (l) => fig(Math.max(0, ...points(base, l).map((p) => p.max)))},
+                  {label: d.cols.latest, cell: (l) => format(points(base, l).at(-1)?.mean ?? null)},
+                  {label: d.cols.max, cell: (l) => format(Math.max(0, ...points(base, l).map((p) => p.max)))},
                   {
                       label: d.cols.vs(t.spans[span]),
-                      cell: (l) => delta(change(avg(points(base, l)), avg(points(before, l))), ''),
+                      cell: (l) => delta(change(avg(points(base, l)), avg(points(before, l))), unit),
                   },
               ]
         return {chart: c, source, format, rows}
@@ -514,6 +546,7 @@ export function Plot({
     rename,
     renamedTo,
     lineName,
+    strip,
 }: {
     chart: Chart
     history: History
@@ -530,6 +563,8 @@ export function Plot({
     renamedTo: string
     /** Each line's name in the readout, where its id doesn't say it: a CDN page's hosts. */
     lineName?: (id: string) => string
+    /** A strip under another chart: low, its axis at 0, 50 and 100. */
+    strip?: boolean
 }) {
     const named = useLineName()
     const name = lineName ?? named
@@ -537,10 +572,12 @@ export function Plot({
     const [at, setAt] = useState<number | null>(null)
     const {times, start, step, lines} = c
     const last = Math.max(1, times.length - 1)
-    // A share through runs 0 to 100 in fives; else a nice step, about five of them, up to the highest value.
-    const percent = show === 'up' && family !== 'traffic' && family !== 'devices' && family !== 'connected'
+    // A share through runs 0 to 100 in fives, as CPU and memory do; else a nice step, about five of them, up to the
+    // highest value.
+    const through = show === 'up' && !counted(family)
+    const percent = through || family === 'cpu' || family === 'mem'
     const most = Math.max(0, ...lines.flatMap((l) => l.values.filter((v): v is number => v != null)))
-    const tick = percent ? 20 : niceMax([most / 5])
+    const tick = percent ? (strip ? 50 : 20) : niceMax([most / 5])
     const top = percent ? 100 : Math.max(1, Math.ceil(most / tick)) * tick
     // Traffic is bytes moved per step: a bar in the middle of each step's slot, the first and last whole. A level's
     // points run edge to edge.
@@ -588,7 +625,7 @@ export function Plot({
     const frac = at == null ? 0 : pos(at)
     return (
         <div
-            className='md-chart'
+            className={cn('md-chart', strip && 'md-chart--strip')}
             tabIndex={0}
             role='group'
             aria-label={`${title}. ${d.keysLabel}`}
@@ -761,12 +798,7 @@ export function Plot({
                                         {name(l.id)}
                                         <b
                                             className={
-                                                show === 'up' &&
-                                                v != null &&
-                                                v < (l.id.startsWith('cdn:') ? cdnThrough : 100) &&
-                                                family !== 'traffic' &&
-                                                family !== 'devices' &&
-                                                family !== 'connected'
+                                                through && v != null && v < (l.id.startsWith('cdn:') ? cdnThrough : 100)
                                                     ? 'k-status--bad'
                                                     : undefined
                                             }
@@ -800,12 +832,7 @@ export function Plot({
 
 /** How many readings a line's step at `at` holds. */
 function countAt(h: History, family: Family, id: string, show: Show, at: number) {
-    const ms =
-        show === 'ms' &&
-        !id.startsWith('cdn:') &&
-        family !== 'traffic' &&
-        family !== 'devices' &&
-        family !== 'connected'
+    const ms = show === 'ms' && !id.startsWith('cdn:') && !counted(family)
     const fam = family === 'target' ? 'path' : family
     return h.series[`${seriesOf(fam, id)}${ms ? '/ms' : ''}`]?.find((p) => p.at === at)?.n ?? 0
 }
