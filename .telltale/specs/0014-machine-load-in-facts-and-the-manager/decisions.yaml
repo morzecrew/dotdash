@@ -1,0 +1,131 @@
+# telltale: the graded decision rows of spec 0014. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 14
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    Server, relay and canary facts carry `"load": {"cores": <int>, "cpu": {"total": <int>, "idle": <int>, "si": <int>, "steal": <int>}, "mem": {"total": <int>, "available": <int>}}`: cumulative counters, never percentages; the manager computes every share from two consecutive facts. Older managers ignore the field; its shape is the contract between the bundles and the manager.
+  paths:
+  - bundles/server/tasks/facts.sh
+  - bundles/relay/tasks/facts.sh
+  - bundles/canary/tasks/facts.sh
+- id: 2
+  grade: ASSUMED
+  text: |-
+    load.cpu comes from the first line of /proc/stat (cpu user nice system idle iowait irq softirq steal ...), in USER_HZ ticks: total = the sum of fields 2-9 (user through steal; guest is inside user), idle = idle + iowait, si = softirq, steal = steal; load.cores = the number of cpu<N> lines; load.mem.total and load.mem.available = MemTotal and MemAvailable from /proc/meminfo, in kB. Read inside the facts container: under Docker neither file is namespaced, so they describe the host (the engine VM under Docker Desktop).
+  paths:
+  - "bundles/*/tasks/facts.sh"
+- id: 3
+  grade: ASSUMED
+  text: |-
+    If /proc/stat or /proc/meminfo is missing or a value is not a number, load is left out, the task writes `facts: no load this time` to stderr, and the rest of the facts print unchanged; the task never fails over load.
+  paths:
+  - "bundles/*/tasks/facts.sh"
+- id: 4
+  grade: ASSUMED
+  text: |-
+    All three facts tasks (server in client-config, relay in relay-entry, canary in measure) read load with the same awk text, copied into each; no file is shared, as the bundles ship apart. published.refresh_every stays 5m on servers and canaries and 15m on relays: no new process, service or sampler.
+  paths:
+  - "bundles/*/tasks/facts.sh"
+- id: 5
+  grade: ASSUMED
+  text: |-
+    observe.points records, for a joined server, relay or canary whose new facts and kept facts (before[m]) both carry load and dt = new.cpu.total - old.cpu.total > 0: cpu/<m> = round(100*(dt - delta idle)/dt), cpu/<m>/si = round(100*delta si/dt), cpu/<m>/steal = round(100*delta steal/dt), mem/<m> = round(100*(1 - new.mem.available/new.mem.total)), each clamped to 0-100. dt = 0 (the same facts read again) or dt < 0 (a reboot) records nothing, so one point stands for one facts window.
+  paths:
+  - images/manager/src/dotdash_manager/app/observe.py
+- id: 6
+  grade: ASSUMED
+  text: |-
+    history_name maps cpu/<m>, cpu/<m>/si, cpu/<m>/steal and mem/<m> to the series cpu, cpu/si, cpu/steal and mem on that machine's page, carried across renames like the other series; HistoryView.series documents them.
+  paths:
+  - images/manager/src/dotdash_manager/app/views.py
+- id: 7
+  grade: ASSUMED
+  text: |-
+    A machine's Overview gains a section Machine (after Devices on servers and relays, after Paths on a canary) with two cards in the existing card style: CPU (latest busy %, sparkline, change from the day before, footer `steal N %` and the readings count) and Memory (latest in-use %, the same). With no points in range neither card shows, and nothing says why.
+  paths:
+  - images/manager/web/src/features/machines/Overview.tsx
+- id: 8
+  grade: ASSUMED
+  text: |-
+    The CPU card is marked ⚠ when its latest busy share is 90 % or more, or its latest steal 10 % or more (not at 89 or 9). Tooltip for busy: `CPU busy 90 % or more: the machine is at its limit. A bigger machine, or lighter paths, lowers it.` For steal: `Steal 10 % or more: the provider is taking CPU this machine was sold.`
+  paths:
+  - images/manager/web/src/features/machines/Overview.tsx
+- id: 9
+  grade: ASSUMED
+  text: |-
+    A full chart of any family on a machine's History (paths, legs, upstreams, traffic) draws a CPU strip under it: busy % alone, the same time axis and range, at a small fixed height, shown when the machine has CPU readings in range. The Machine family card (cpu, cpu/si, cpu/steal; mem) opens its own full chart as well. No second y-axis on any chart.
+  paths:
+  - images/manager/web/src/features/machines/History.tsx
+  history:
+  - at: "2026-12-17T15:59:23Z"
+    field: text
+    was: |-
+      How History puts CPU beside the other series: the Machine family card (cpu, cpu/si, cpu/steal; mem) exists either way; this row decides what a full chart of another family (paths, legs, upstreams, traffic) shows of the CPU.
+    why: |-
+      Owner chose A on 2026-12-17: the strip shows the slowdown and the CPU at that moment together.
+  - at: "2026-12-17T15:59:23Z"
+    field: grade
+    was: OPEN
+    why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T15:59:23Z"
+    field: options
+    was:
+    - |-
+      A: a CPU strip under every full chart, same time axis and range, busy % only, when the machine has CPU readings: correlation by eye, one more small chart per page
+    - |-
+      B: nothing extra; the operator opens the Machine card and compares at the same range: no new chart, but the eye has to carry the time across pages
+    - |-
+      C: CPU as a second y-axis on the chart: one chart, but two scales on one chart get read against each other wrongly
+    why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T15:59:23Z"
+    field: lean
+    was: A
+    why: Owner settled it (option A) on 2026-12-17.
+- id: 10
+  grade: ASSUMED
+  text: |-
+    P2 builds from the existing components, with no design canvas first: the CPU and Memory cards copy the Legs cards on the Overview, and the strip is the History chart component at a small fixed height.
+  paths:
+  - images/manager/web/src/features/machines/Overview.tsx
+  - images/manager/web/src/features/machines/History.tsx
+  history:
+  - at: "2026-12-17T15:59:23Z"
+    field: text
+    was: |-
+      Whether P2 starts from a design canvas the owner picks from, as earlier UI work did, or builds from the existing card and chart components.
+    why: Owner chose A on 2026-12-17.
+  - at: "2026-12-17T15:59:23Z"
+    field: grade
+    was: OPEN
+    why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T15:59:23Z"
+    field: options
+    was:
+    - |-
+      A: build from existing components: the cards copy the Legs cards, the strip is the History chart at a small fixed height; no round with the owner before building
+    - |-
+      B: a canvas first for the Machine section and the strip: one round with the owner, the layout settled before code
+    why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T15:59:23Z"
+    field: lean
+    was: A
+    why: Owner settled it (option A) on 2026-12-17.
+- id: 11
+  grade: ASSUMED
+  text: |-
+    No alert and no Check for load: Checks are security and recovery posture (app/checks.py), and a full CPU during one large download is normal operation, so an alert each time would be noise. The card's mark and the chart are where it shows.
+- id: 12
+  grade: ASSUMED
+  text: |-
+    Machines whose facts carry no load (releases before P1, utilities, clients, the manager itself) get no CPU or Memory card and no series; the manager neither warns nor asks for it.
+- id: 13
+  grade: ASSUMED
+  text: |-
+    Docs: P1 adds load to the facts table in pages/docs/operate/server.md for server, relay and canary; P2 adds to pages/docs/operate/monitoring.md the CPU and memory series, that a reading is the average over the facts window (5 minutes on servers and canaries, 15 on relays), what busy, softirq and steal mean, and when to resize.
+  paths:
+  - pages/docs/operate/server.md
+  - pages/docs/operate/monitoring.md
