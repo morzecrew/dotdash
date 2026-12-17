@@ -118,4 +118,22 @@ done <<EOF
 $lines
 EOF
 
-printf '{"checked_at": %s, "internet": %s, "direct_ms": %s, "targets": {%s}}\n' "$now" "$internet" "$direct" "$objs"
+# The host's CPU and memory, as counters, for the authority to chart: from
+# /proc/stat's first line, in ticks since boot, total (user through steal),
+# idle (with iowait), si (softirq) and steal, and cores, its cpuN lines; from
+# /proc/meminfo, MemTotal and MemAvailable, in kB. Neither file is namespaced,
+# so under Docker they are the host's. Left out, with a word on stderr, when a
+# file or a value is missing.
+load=$(awk '
+  $1 == "cpu" { for (i = 2; i <= 9; i++) c[i - 1] = $i }
+  $1 ~ /^cpu[0-9]+$/ { n++ }
+  $1 == "MemTotal:" { mt = $2 }
+  $1 == "MemAvailable:" { ma = $2 }
+  END {
+    for (i = 1; i <= 8; i++) { if (c[i] !~ /^[0-9]+$/) exit; t += c[i] }
+    if (!n || mt !~ /^[0-9]+$/ || ma !~ /^[0-9]+$/) exit
+    printf "{\"cores\": %d, \"cpu\": {\"total\": %.0f, \"idle\": %.0f, \"si\": %.0f, \"steal\": %.0f}, \"mem\": {\"total\": %.0f, \"available\": %.0f}}",
+      n, t, c[4] + c[5], c[7], c[8], mt, ma
+  }' /proc/stat /proc/meminfo 2>/dev/null) || load=
+if [ -n "$load" ]; then load=", \"load\": $load"; else echo "facts: no load this time" >&2; fi
+printf '{"checked_at": %s, "internet": %s, "direct_ms": %s, "targets": {%s}%s}\n' "$now" "$internet" "$direct" "$objs" "$load"

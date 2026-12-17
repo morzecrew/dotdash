@@ -1,6 +1,6 @@
 # Spec 0014 — Machine load in facts and the manager
 
-- **Status:** 📋 Accepted, not started. P1 (bundles) and P2 (manager) can run in parallel.
+- **Status:** ✅ Complete. P1 (facts `load` in server, relay and canary) built 2026-12-17 in #673, P2 (the manager's CPU and Memory on History) in #674; unreleased.
 - **Scope:** Servers, relays and canaries report their host's CPU and memory
   counters in their facts. The manager turns two consecutive reports into
   that window's CPU busy, softirq and steal shares and memory in use. It

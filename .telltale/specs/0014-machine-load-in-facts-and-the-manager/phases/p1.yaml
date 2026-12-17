@@ -1,0 +1,136 @@
+# telltale: the log of phase 1 of spec 0014: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 14
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-17T16:11:08Z"
+  plan: |-
+    Files: bundles/server/tasks/facts.sh, bundles/relay/tasks/facts.sh (one awk over /proc/stat and /proc/meminfo into $load, then ', "load": ...' before the closing printf '}\n'; rows 1-4); bundles/canary/tasks/facts.sh (same awk text, its value spliced into the one final printf; rows 1-4); .github/smoke.d/wave-upstreams/51-facts.sh, .github/relay-smoke.d/wave-groups/12-facts.sh, .github/canary-smoke.d/25-facts.sh (assert row 1's keys and §6's cores >= 1, cpu.total > cpu.idle, mem.total >= mem.available > 0); .github/tests/client-config.sh (the server's facts task run with stub files bind-mounted over /proc/stat and /proc/meminfo: exact load from known counters, and an empty /proc/stat and a non-number in meminfo each giving valid JSON without load and 'facts: no load this time' on stderr; §6, row 3); pages/docs/operate/server.md facts table (row 13); CHANGELOG.md [Unreleased]. Row 1 (LOCKED) fixes the shape; row 2 the fields; row 3 the failure; row 4 the one awk text, byte-identical in all three. Unsettled by the spec: (a) how a test points the task at a stub /proc file: a bind mount over /proc/stat and /proc/meminfo (runc allows both), so the tasks carry no test hook; (b) the stub test runs for the server's task only, in the existing client-config test that already runs facts.sh in its image; relay and canary get the live smoke check, as their awk text is the same; (c) awk prints counters with %.0f (doubles exact to 2^53), as the traffic block already does. None needs the owner before building.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-17T16:11:15Z"
+  attempt: 1
+  claim: |-
+    §6 asks for a task run with an unreadable /proc/stat through a stubbed path, and no row says how a test points the task at that path
+  evidence: |-
+    .telltale/specs/0014-machine-load-in-facts-and-the-manager/design.md:201-207
+  action: decided
+  proposal: |-
+    ASSUMED: the facts tasks read /proc/stat and /proc/meminfo by those fixed paths, with no variable to move them; a test stubs them by bind-mounting files over /proc/stat and /proc/meminfo in the task's docker run, which runc allows for these two paths
+  options:
+  - |-
+    a PROC_DIR-style variable in each task: a test hook shipped in all three bundles that production never sets
+  - |-
+    bind mounts over /proc/stat and /proc/meminfo: no code in the tasks, the test needs docker (it already has it)
+  lean: bind mounts over /proc/stat and /proc/meminfo
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-17T16:11:15Z"
+  attempt: 1
+  claim: |-
+    §6 names one stubbed task run without saying which bundle's; the relay's and canary's tasks have no harness that runs them outside a rig
+  evidence: ".github/tests/client-config.sh:562-575"
+  action: decided
+  proposal: |-
+    ASSUMED: the stubbed /proc run covers the server's facts task alone, in .github/tests/client-config.sh, which already runs it in its image; the relay's and canary's tasks carry the same awk text and are checked by their smokes' live facts
+  options:
+  - |-
+    a stubbed run of each of the three tasks: two new harnesses for tasks needing their services' secrets, volumes and network
+  - "the server's task alone, in the existing harness"
+  lean: "the server's task alone, in the existing harness"
+- n: 4
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-17T16:13:54Z"
+  attempt: 1
+  claim: |-
+    the three facts tasks print load in row 1's shape, cumulative counters only, before the closing brace; the server's is checked to the byte against stubbed counters, all three by key set and §6's bounds in their smokes
+  evidence: |-
+    `bash .github/tests/client-config.sh` == the facts' load: ... client-config: all cases pass (want {"cores":2,"cpu":{"total":603,"idle":450,"si":7,"steal":8},"mem":{"total":1003520,"available":412345}})
+  action: decided
+- n: 5
+  decision: 2
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-17T16:13:54Z"
+  attempt: 1
+  claim: |-
+    total sums /proc/stat fields 2-9, idle is idle plus iowait, si softirq, steal steal, cores the cpuN lines, mem MemTotal and MemAvailable in kB; stub counters 100 2 30 400 50 6 7 8 give total 603, idle 450, si 7, steal 8
+  evidence: ".github/tests/client-config.sh:577-602"
+  action: decided
+- n: 6
+  decision: 3
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-17T16:13:54Z"
+  attempt: 1
+  claim: |-
+    an empty /proc/stat or a MemAvailable that is no number leaves load out, prints 'facts: no load this time' on stderr and the rest of the facts as JSON, exit 0; the canary's task the same
+  evidence: |-
+    `docker run --rm -v tasks:/task -v targets:/run/secrets/targets -v empty:/proc/stat busybox:1.38.0 sh /task/facts.sh` facts: no load this time {"checked_at":1797524023,"internet":null,"direct_ms":null,"targets":{}}
+  action: decided
+- n: 7
+  decision: 4
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-17T16:13:54Z"
+  attempt: 1
+  claim: |-
+    the awk text from load=$(awk to its file arguments is byte-identical in the three tasks; no refresh_every or service changed. No CI check compares them: a later edit to one copy would go unnoticed until review
+  evidence: |-
+    `diff <(sed -n "/^load=\$(awk /,/ \/proc\/stat/p" bundles/server/tasks/facts.sh) <(sed -n ... bundles/relay/tasks/facts.sh)` (and canary) awk-identical
+  action: decided
+- n: 8
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-17T16:13:57Z"
+  attempt: 1
+  claim: |-
+    the facts table in pages/docs/operate/server.md names load for server, relay and canary; monitoring.md is left to P2
+  evidence: pages/docs/operate/server.md:50-55
+  action: decided
+- n: 9
+  at: "2026-12-17T16:13:57Z"
+  note: |-
+    The facts tasks' manifest descriptions are left alone: the relay's is at the 200-character limit and the server's at 196, and the canary's lists no fields.
+- n: 10
+  at: "2026-12-17T16:14:00Z"
+  note: |-
+    Correction to p1#5: the stubbed load cases are at .github/tests/client-config.sh:591-613, not 577-602.
+- n: 11
+  decision: 3
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-17T16:18:51Z"
+  attempt: 1
+  claim: |-
+    row 3 names a missing file or a non-number as the cases that leave load out; a /proc/stat with no cpuN lines, which would give cores 0, is a third the row does not name
+  evidence: bundles/server/tasks/facts.sh:183
+  action: departed
+  proposal: |-
+    ASSUMED: If /proc/stat or /proc/meminfo is missing, a value is not a number, or /proc/stat has no cpu<N> line, load is left out, the task writes `facts: no load this time` to stderr, and the rest of the facts print unchanged; the task never fails over load.
+  options:
+  - |-
+    print cores 0: a machine with no CPU the manager would have to guard against
+  - leave load out when no cpuN line is found
+  lean: leave load out when no cpuN line is found
+- n: 12
+  at: "2026-12-17T16:18:51Z"
+  note: |-
+    Tests beyond §6, kept: the smokes also assert row 1's exact key sets and that every value is an integer (jq orders a string above a number, so the bounds alone pass a quoted count); the stubbed run also checks one success case's exact counters (row 2's sums), and an unreadable /proc/stat is run as nobody against a mode-000 stub, since root reads it anyway.
+- n: 13
+  at: "2026-12-17T16:18:51Z"
+  note: |-
+    §9's Docker Desktop caveat is said once, under the facts table in pages/docs/operate/server.md, as P1 introduces load; P2's monitoring page can link there rather than say it again. The facts lists in pages/docs/reference/relay.md and canary.md gain load too (found in review).
+- n: 14
+  at: "2026-12-17T16:20:06Z"
+  review: |-
+    7 findings: 3 fixed (unreadable /proc/stat now run as nobody against a mode-000 stub; Docker Desktop caveat under the facts table; load in reference/relay.md and reference/canary.md), 3 logged (p1#11 no cpuN line, p1#12 smoke key-set/integer checks and the exact-counters stub case), 1 already logged (p1#3 server-only stub run); the manifest descriptions part of the docs finding already logged (p1#9)

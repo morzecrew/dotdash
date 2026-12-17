@@ -3,9 +3,10 @@
 # facts task's JSON is relay-entry's line, at entry_host, which relay-entry
 # also takes when given no address; without either, both take the relay's
 # domain. They carry the relay's name and nonce, the XHTTP and CDN paths
-# its site serves, and each server group's state as the gateway's agent
-# found it, the server it routes each through among them. A malformed name,
-# which no server would take, is refused by both, and name can't be unset.
+# its site serves, its host's CPU and memory counters, and each server
+# group's state as the gateway's agent found it, the server it routes each
+# through among them. A malformed name, which no server would take, is
+# refused by both, and name can't be unset.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -16,6 +17,12 @@ jq -e '.entry_host == "relay.test" and .site == "relay.test"' <<<"${facts}" >/de
   die "with no entry_host, the facts' entry host and site are not the relay's domain: $(jq -c '{entry_host, site}' <<<"${facts}")"
 jq -e '(.own_site.xhttp_path | test("^[0-9a-f]{32}$")) and (.cdn_path | test("^[0-9a-f]{24}$"))' <<<"${facts}" >/dev/null ||
   die "the facts lack the XHTTP path or the CDN path"
+# The host's CPU and memory counters (load), in the shape the manager reads.
+jq -e '(.load | keys) == ["cores", "cpu", "mem"] and (.load.cpu | keys) == ["idle", "si", "steal", "total"]
+  and (.load.mem | keys) == ["available", "total"] and ([.load.cores, .load.cpu[], .load.mem[]] | all(type == "number" and . == floor))
+  and .load.cores >= 1 and .load.cpu.total > .load.cpu.idle and .load.mem.total >= .load.mem.available and .load.mem.available > 0' \
+  <<<"${facts}" >/dev/null || die "the facts carry no load in its shape: $(jq -c .load <<<"${facts}")"
+echo "${0##*/}: facts carry the host's CPU and memory counters (load)"
 
 sudo morzer config set entry_host=127.0.0.1 >/dev/null || die "could not set entry_host"
 facts=$(sudo morzer task run facts --output) || { restore; die "the facts task failed"; }

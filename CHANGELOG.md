@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Servers, relays and canaries report their host's CPU and memory in their facts** (`load`): CPU time since boot from `/proc/stat` and total and available memory from `/proc/meminfo`, as counters an authority turns into shares. A host whose files can't be read leaves `load` out and sends the rest as before.
+
 - **The manager charts each server's, relay's and canary's CPU and memory** on its History: CPU and Memory cards, the CPU marked ⚠ at busy 90 % or steal 10 %, and its CPU busy in a strip under its other charts, on their time axis. They fill once its facts carry its load.
 
 - **`hooks/policy --json` prints its violations as a JSON array** on stdout, `[]` when every invariant holds, so tooling reads the report without parsing the message. Its exit codes and other output are unchanged.
