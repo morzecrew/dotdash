@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-17
+
 ### Added
 
 - **Servers, relays and canaries report their host's CPU and memory in their facts** (`load`): CPU time since boot from `/proc/stat` and total and available memory from `/proc/meminfo`, as counters an authority turns into shares. A host whose files can't be read leaves `load` out and sends the rest as before.
@@ -1561,7 +1563,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/morzecrew/dotdash/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/morzecrew/dotdash/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/morzecrew/dotdash/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/morzecrew/dotdash/compare/v0.35.0...v0.36.0
