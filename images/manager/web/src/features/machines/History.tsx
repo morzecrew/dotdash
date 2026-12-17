@@ -50,7 +50,7 @@ export type Item = {
     series: (number | null)[]
     foot?: ReactNode
     readings?: number
-    tone?: 'bad'
+    tone?: 'warn' | 'bad'
     latency?: boolean
     /** A path's latency: the canary that read it and its target, whose own slow line it is held to. */
     canary?: string
@@ -364,7 +364,10 @@ function sectionsOf(
                 tone: c.latest != null && c.latest < 100 ? 'bad' : undefined,
             }
         })
-        return [{key: 'target', title: t.groups.target, meta: t.metas.target, items}]
+        return [
+            {key: 'target', title: t.groups.target, meta: t.metas.target, items},
+            ...machineSection(current, previous, trend),
+        ]
     }
     const latency = (family: 'path' | 'upstream' | 'leg') =>
         cards(current, previous, family, stat, trend).map((c): Item => {
@@ -471,6 +474,7 @@ function sectionsOf(
             items: devices,
             empty: m.traffic ? t.none : t.noTraffic,
         },
+        ...machineSection(current, previous, trend),
     ]
     const upstreams: Section = {
         key: 'upstream',
@@ -480,4 +484,41 @@ function sectionsOf(
     }
     const legs: Section = {key: 'leg', title: t.groups.leg, meta: t.metas.leg, items: latency('leg')}
     return m.kind === 'server' ? [upstreams, paths, ...tail] : [paths, legs, ...tail]
+}
+
+/**
+ * Its host's CPU and Memory, in % of each facts window (observe.points): the CPU's steal in its foot, and marked at
+ * its limit or when the provider takes CPU. No section without readings in range, and nothing says why.
+ */
+export function machineSection(current: History, previous: History, trend: History): Section[] {
+    const latest = (name: string) => {
+        const p = current.series[name]?.at(-1)
+        return p ? Math.round(p.mean) : null
+    }
+    const card = (family: 'cpu' | 'mem', title: string): Item | null => {
+        const value = latest(family)
+        if (value == null) return null
+        return {
+            family,
+            id: family,
+            title,
+            value,
+            unit: '%',
+            delta: change(avg(current.series[family] ?? []), avg(previous.series[family] ?? [])),
+            series: along(trend, trend.series[family], (p) => Math.round(p.mean * 10) / 10),
+            readings: readingsIn(current, family),
+        }
+    }
+    const cpu = card('cpu', t.cpu)
+    const steal = latest('cpu/steal')
+    if (cpu) {
+        const marks = [(cpu.value ?? 0) >= 90 && t.busyMark, (steal ?? 0) >= 10 && t.stealMark].filter(Boolean)
+        cpu.foot = steal != null ? t.stealFoot(steal) : undefined
+        if (marks.length) {
+            cpu.tone = 'warn'
+            cpu.hint = marks.join(' ')
+        }
+    }
+    const items = [cpu, card('mem', t.mem)].filter((c): c is Item => !!c)
+    return items.length ? [{key: 'machine', title: t.groups.machine, meta: t.metas.machine, items}] : []
 }

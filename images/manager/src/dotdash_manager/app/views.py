@@ -1016,8 +1016,10 @@ class HistoryView(BaseModel):
     # devices on its list for it; connected, a server's or relay's devices
     # at an address; traffic, the bytes they moved, a step's total its mean
     # times n (observe.points); first/<path>, a canary's first fetch on a
-    # new connection, and hop, its connect to the machine (0.29 and later).
-    # On a canary's page, its own readings by target:
+    # new connection, and hop, its connect to the machine (0.29 and later);
+    # a server's, relay's or canary's cpu, its host's CPU busy in %, cpu/si
+    # and cpu/steal, its softirq and steal, and mem, its memory in use, each
+    # once per facts window. On a canary's page, its own readings by target:
     # path/<target>@<group>/<path>, its /ms, first/<target>@<group>/<path>,
     # hop/<target>@<group> and cdn/<target>@<group>/<name>. Steps with no
     # points are left out.
@@ -1060,7 +1062,8 @@ def history_name(machine: str, group: str | None = None, canary: str | None = No
             return None
         if kind in ("relay", "devices"):
             return f"{'leg' if kind == 'relay' else kind}/{rest}" if group in (None, rest.partition("/")[0]) else None
-        return {"upstream": f"upstream/{rest}", "row": rest, "connected": "connected", "traffic": "traffic"}.get(kind)
+        return {"upstream": f"upstream/{rest}", "row": rest, "connected": "connected", "traffic": "traffic",
+                "cpu": f"cpu/{rest}".removesuffix("/"), "mem": "mem"}.get(kind)
     return name
 
 

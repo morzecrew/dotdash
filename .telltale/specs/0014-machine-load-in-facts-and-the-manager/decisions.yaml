@@ -45,9 +45,17 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    A machine's Overview gains a section Machine (after Devices on servers and relays, after Paths on a canary) with two cards in the existing card style: CPU (latest busy %, sparkline, change from the day before, footer `steal N %` and the readings count) and Memory (latest in-use %, the same). With no points in range neither card shows, and nothing says why.
+    A machine's History tab gains a section Machine (after Devices on servers and relays, after Targets on a canary) with two cards in the existing card style: CPU (latest busy %, sparkline, change from the day before in percentage points, footer `steal N %` and the readings count) and Memory (latest in-use %, the same), each opening its full chart. With no points in range the section does not show, and nothing says why. The Overview tab is unchanged.
   paths:
   - images/manager/web/src/features/machines/Overview.tsx
+  history:
+  - at: "2026-12-17T17:51:30Z"
+    field: text
+    was: |-
+      A machine's Overview gains a section Machine (after Devices on servers and relays, after Paths on a canary) with two cards in the existing card style: CPU (latest busy %, sparkline, change from the day before, footer `steal N %` and the readings count) and Memory (latest in-use %, the same). With no points in range neither card shows, and nothing says why.
+    why: |-
+      Owner chose History only on 2026-12-17: the cards and the Paths, Legs and Devices sections live on History; Overview shows current facts.
+    from: p2#2
 - id: 8
   grade: ASSUMED
   text: |-
@@ -57,7 +65,7 @@ decisions:
 - id: 9
   grade: ASSUMED
   text: |-
-    A full chart of any family on a machine's History (paths, legs, upstreams, traffic) draws a CPU strip under it: busy % alone, the same time axis and range, at a small fixed height, shown when the machine has CPU readings in range. The Machine family card (cpu, cpu/si, cpu/steal; mem) opens its own full chart as well. No second y-axis on any chart.
+    The CPU strip goes under the full chart of every family on a machine's History but the CPU's own (memory, devices connected and a canary's targets included), never under a CDN page's charts. It is captioned 'CPU busy', 64 px high, its axis 0 to 100 % with ticks at 0, 50 and 100, on the steps of the chart above, with its own crosshair readout.
   paths:
   - images/manager/web/src/features/machines/History.tsx
   history:
@@ -85,10 +93,17 @@ decisions:
     field: lean
     was: A
     why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T17:51:30Z"
+    field: text
+    was: |-
+      A full chart of any family on a machine's History (paths, legs, upstreams, traffic) draws a CPU strip under it: busy % alone, the same time axis and range, at a small fixed height, shown when the machine has CPU readings in range. The Machine family card (cpu, cpu/si, cpu/steal; mem) opens its own full chart as well. No second y-axis on any chart.
+    why: |-
+      Owner accepted p2#4 on 2026-12-17: the strip under every machine family but the CPU's own.
+    from: p2#4
 - id: 10
   grade: ASSUMED
   text: |-
-    P2 builds from the existing components, with no design canvas first: the CPU and Memory cards copy the Legs cards on the Overview, and the strip is the History chart component at a small fixed height.
+    P2 builds from the existing components, with no design canvas first: the CPU and Memory cards are MetricCards beside the Legs cards on the History tab, and the strip is MetricDetail's Plot at a small fixed height (64 px, ticks at 0, 50 and 100 %).
   paths:
   - images/manager/web/src/features/machines/Overview.tsx
   - images/manager/web/src/features/machines/History.tsx
@@ -114,6 +129,12 @@ decisions:
     field: lean
     was: A
     why: Owner settled it (option A) on 2026-12-17.
+  - at: "2026-12-17T17:51:30Z"
+    field: text
+    was: |-
+      P2 builds from the existing components, with no design canvas first: the CPU and Memory cards copy the Legs cards on the Overview, and the strip is the History chart component at a small fixed height.
+    why: Owner accepted p2#3 on 2026-12-17.
+    from: p2#3
 - id: 11
   grade: ASSUMED
   text: |-
@@ -129,3 +150,23 @@ decisions:
   paths:
   - pages/docs/operate/server.md
   - pages/docs/operate/monitoring.md
+- id: 14
+  grade: ASSUMED
+  text: |-
+    The CPU card's mark reads the rounded figures the card shows (busy as the value, steal as the foot). With both at their line the tooltip says both sentences, busy first. The tooltip is the card's own hover and focus hint, as a leg card's host is; the mark is the card's ⚠ title.
+  from: p2#5
+- id: 15
+  grade: ASSUMED
+  text: |-
+    The manager never refuses a machine's facts over load: no Load shape in the facts check. A load with a missing key, a non-number or a memory total of 0 records nothing for that machine at that round.
+  from: p2#6
+- id: 16
+  grade: ASSUMED
+  text: |-
+    The strip is a second Plot on the steps of the chart above, with its own crosshair and readout (not linked to the chart's) and no rename mark; it shows only while the chart above is drawn, so a chart still collecting has no strip under it.
+  from: p2#8
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The CPU and Memory cards' figure, and the mark's busy and steal, are the newest history step's mean at the Range picked, as every other card's latest is; their change is the range's mean against the range before's, in percentage points (the day before on 24 h).
+  from: p2#9

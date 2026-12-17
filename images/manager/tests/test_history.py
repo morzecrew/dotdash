@@ -288,6 +288,10 @@ def test_the_fleets_trends_are_every_canarys_path_readings_as_one_with_the_perio
     name = history_name("r1", group="a")
     assert [name(k) for k in ("devices/r1/a", "devices/r1/b", "connected/r1", "traffic/r1", "traffic/r2")] == \
         ["devices/a", None, "connected", "traffic", None]
+    # Its host's CPU and memory, across a rename too.
+    name = history_name("r1", former={"old": "r1"})
+    assert [name(k) for k in ("cpu/r1", "cpu/r1/si", "cpu/old/steal", "mem/old", "mem/r2")] == \
+        ["cpu", "cpu/si", "cpu/steal", "mem", None]
 
 
 def test_the_fleets_traffic_is_what_the_servers_devices_moved_a_relays_own_count_left_out(tmp_path):

@@ -64,7 +64,7 @@ from .. import Refused
 from ..adapters import telegram
 from ..adapters.morzer import Morzer
 from ..core import addresses, alerts, health, keys, traffic
-from ..core.roster import Network, Relay, Server
+from ..core.roster import Canary, Network, Relay, Server
 from . import acme, activity, apply, checks, deployments, draft, hint, rollout, through
 from .aggregate import Aggregate, Kept, Observed, Published, Rollout
 from .apply import Sent, digest
@@ -161,7 +161,10 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
       the device-addresses profile counts them; traffic/<machine>: the bytes
       its devices moved since the facts read before, as the device-traffic
       profile counts them, so a step's total is its mean times its count:
-      while its facts were read this round, and carry them."""
+      while its facts were read this round, and carry them;
+    - cpu/<machine>, a server's, relay's or canary's host CPU busy, in %,
+      .../si its softirq and .../steal its steal, and mem/<machine>, its
+      memory in use: once per facts window (load)."""
     out = {}
     for c, key, r in health.readings(net.live.roster, facts):
         last = before.get(c)
@@ -199,7 +202,29 @@ def points(net: Aggregate, facts: dict, before: dict[str, Kept], problems: dict[
                 out[f"connected/{m.name}"] = c.devices
             if (n := moved((last := before.get(m.name)) and last.facts.get("traffic"), f.get("traffic"))) is not None:
                 out[f"traffic/{m.name}"] = n
+        if f and isinstance(m, (Server, Relay, Canary)):
+            out |= load(m.name, (last := before.get(m.name)) and last.facts.get("load"), f.get("load"))
     return out
+
+
+def load(name: str, old, new) -> dict[str, int]:
+    """A machine's history keys from the load of its facts kept (old) and its
+    new ones: the window's CPU busy, softirq and steal and its memory in use,
+    in % from 0 to 100. None without load in both, or where the CPU total
+    didn't grow: the same facts read again, or a reboot. Malformed load
+    records nothing, and never refuses the facts."""
+    try:
+        cpu, was = new["cpu"], old["cpu"]
+        dt = cpu["total"] - was["total"]
+        if dt <= 0:
+            return {}
+        got = {f"cpu/{name}": 100 * (dt - (cpu["idle"] - was["idle"])) / dt,
+               f"cpu/{name}/si": 100 * (cpu["si"] - was["si"]) / dt,
+               f"cpu/{name}/steal": 100 * (cpu["steal"] - was["steal"]) / dt,
+               f"mem/{name}": 100 * (1 - new["mem"]["available"] / new["mem"]["total"])}
+        return {k: min(100, max(0, round(v))) for k, v in got.items()}
+    except (ArithmeticError, KeyError, TypeError, ValueError):
+        return {}
 
 
 def moved(old, new) -> int | None:
