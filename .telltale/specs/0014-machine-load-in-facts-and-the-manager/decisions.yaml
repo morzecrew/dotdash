@@ -21,9 +21,17 @@ decisions:
 - id: 3
   grade: ASSUMED
   text: |-
-    If /proc/stat or /proc/meminfo is missing or a value is not a number, load is left out, the task writes `facts: no load this time` to stderr, and the rest of the facts print unchanged; the task never fails over load.
+    If /proc/stat or /proc/meminfo is missing, a value is not a number, or /proc/stat has no cpu<N> line, load is left out, the task writes `facts: no load this time` to stderr, and the rest of the facts print unchanged; the task never fails over load.
   paths:
   - "bundles/*/tasks/facts.sh"
+  history:
+  - at: "2026-12-17T17:57:40Z"
+    field: text
+    was: |-
+      If /proc/stat or /proc/meminfo is missing or a value is not a number, load is left out, the task writes `facts: no load this time` to stderr, and the rest of the facts print unchanged; the task never fails over load.
+    why: |-
+      Owner accepted p1#11 on 2026-12-17: a /proc/stat with no cpu<N> line leaves load out rather than report cores 0.
+    from: p1#11
 - id: 4
   grade: ASSUMED
   text: |-
@@ -170,3 +178,13 @@ decisions:
   text: |-
     The CPU and Memory cards' figure, and the mark's busy and steal, are the newest history step's mean at the Range picked, as every other card's latest is; their change is the range's mean against the range before's, in percentage points (the day before on 24 h).
   from: p2#9
+- id: 18
+  grade: ASSUMED
+  text: |-
+    the facts tasks read /proc/stat and /proc/meminfo by those fixed paths, with no variable to move them; a test stubs them by bind-mounting files over /proc/stat and /proc/meminfo in the task's docker run, which runc allows for these two paths
+  from: p1#2
+- id: 19
+  grade: ASSUMED
+  text: |-
+    the stubbed /proc run covers the server's facts task alone, in .github/tests/client-config.sh, which already runs it in its image; the relay's and canary's tasks carry the same awk text and are checked by their smokes' live facts
+  from: p1#3
