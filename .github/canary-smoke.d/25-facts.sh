@@ -10,7 +10,7 @@
 # fetch's milliseconds, and control_url its own, from the first of its sites
 # that answered; each target the milliseconds of a plain TCP connect to it
 # (hop_ms), gone with the server. rig@s1's Hysteria2 pin is the stand-in's,
-# rig@s2's none.
+# rig@s2's none. Beside them, the host's CPU and memory counters (load).
 # The freeze stand-ins are sites only that server reaches (lib/sites.sh): a
 # freeze check that left around dotdash would get no byte and read nothing.
 # shellcheck source=/dev/null
@@ -48,6 +48,12 @@ jq -e --arg pin "${pin}" ". as \$f | (.targets | keys) == [\"rig@s1\", \"rig@s2\
   and .targets[\"rig@s1\"].hysteria2_pin == \$pin
   and .targets[\"rig@s2\"].paths == {reality: true} and .targets[\"rig@s2\"].hysteria2_pin == \"none\"" <<<"${got}" >/dev/null ||
   die "facts with the server up: ${got}"
+# The host's CPU and memory counters (load), in the shape the manager reads.
+jq -e '(.load | keys) == ["cores", "cpu", "mem"] and (.load.cpu | keys) == ["idle", "si", "steal", "total"]
+  and (.load.mem | keys) == ["available", "total"] and ([.load.cores, .load.cpu[], .load.mem[]] | all(type == "number" and . == floor))
+  and .load.cores >= 1 and .load.cpu.total > .load.cpu.idle and .load.mem.total >= .load.mem.available and .load.mem.available > 0' \
+  <<<"${got}" >/dev/null || die "the facts carry no load in its shape: $(jq -c .load <<<"${got}")"
+echo "${0##*/}: facts carry the host's CPU and memory counters (load)"
 
 # With the readings in, facts reads them and checks nothing: a few seconds,
 # where checking took half a minute and more.

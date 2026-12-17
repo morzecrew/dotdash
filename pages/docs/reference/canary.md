@@ -32,4 +32,4 @@ Set one with `sudo morzer config set <name>=<value>`. URLs take `http://` or
 | Task | |
 | --- | --- |
 | `measure --output -- [count] [url] [timeout]` | each transport of each target `count` times (20 by default), as JSON ([Measure on demand](../operate/canary-checks.md#measure-on-demand)) |
-| `facts --output` | the latest reading of each target, and whether `control_url` answers, as JSON ([What canaries check](../operate/canary-checks.md)) |
+| `facts --output` | the latest reading of each target, whether `control_url` answers, and the host's CPU and memory counters (`load`), as JSON ([What canaries check](../operate/canary-checks.md)) |

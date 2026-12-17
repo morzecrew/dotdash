@@ -588,6 +588,34 @@ mark false 600 "${proxy}# name=home | direct\n" "a direct line commented out"
 mark false 600 'socks5://u:direct@192.0.2.1:1080\n' "direct as a password"
 rm -f "$work/secrets/upstreams"
 
+echo "== the facts' load: the host's CPU and memory counters from /proc/stat and /proc/meminfo (stubs mounted over them), and none, with a word on stderr, when one cannot be read or a value is missing"
+printf 'cpu  100 2 30 400 50 6 7 8 9 10\ncpu0 50 1 15 200 25 3 3 4 4 5\ncpu1 50 1 15 200 25 3 4 4 5 5\nintr 1 2\n' >"$work/stat"
+printf 'MemTotal:        1003520 kB\nMemFree:            1000 kB\nMemAvailable:     412345 kB\n' >"$work/meminfo"
+printf 'MemTotal:        1003520 kB\nMemAvailable:          x kB\n' >"$work/meminfo-nan"
+: >"$work/stat-empty"
+cp "$work/stat" "$work/stat-unreadable"
+chmod 644 "$work/stat" "$work/meminfo" "$work/meminfo-nan" "$work/stat-empty"
+chmod 000 "$work/stat-unreadable"
+load() { # <want: the load as jq -c prints it, or none> <what> <docker run's mounts>
+  local want=$1 what=$2 out
+  shift 2
+  out=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" "$@" \
+    -e DOMAIN=s.example.com -e HTTPS_PORT=443 "$caddy" sh /task/facts.sh 2>"$work/err") || { fail "facts: $what: the task failed: $(cat "$work/err")"; return; }
+  [ "$(jq -r 'if has("load") then .load | tojson else "none" end' <<<"$out")" = "$want" ] || fail "facts: $what: the load is not $want: $out"
+  if [ "$want" = none ]; then
+    grep -qxF 'facts: no load this time' "$work/err" || fail "facts: $what: no word on stderr: $(cat "$work/err")"
+  elif grep -qF 'no load' "$work/err"; then
+    fail "facts: $what: a word of no load with the load there"
+  fi
+}
+# total: user through steal (100+2+30+400+50+6+7+8), idle: idle and iowait.
+load '{"cores":2,"cpu":{"total":603,"idle":450,"si":7,"steal":8},"mem":{"total":1003520,"available":412345}}' "two cores" \
+  -v "$work/stat:/proc/stat:ro" -v "$work/meminfo:/proc/meminfo:ro"
+load none "an empty /proc/stat" -v "$work/stat-empty:/proc/stat:ro"
+# Run as nobody, whom mode 000 keeps out, as root it would not.
+load none "a /proc/stat it cannot read" --user 65534:65534 -v "$work/stat-unreadable:/proc/stat:ro"
+load none "a MemAvailable that is no number" -v "$work/meminfo-nan:/proc/meminfo:ro"
+
 echo "== the golden: every transport, profile and relays field, pools, cdn_extra, kinds, direct=false, several servers"
 gold() { # <case> <env assignments...> -- <client-config arguments...>: the case's exit code, stdout and stderr, appended to $work/golden
   local name=$1 rc=0

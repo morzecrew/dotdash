@@ -49,15 +49,17 @@ It may set only what the table lists.
 
 | Bundle | An authority may set | Facts it reports |
 | --- | --- | --- |
-| server | `vless_clients`, the [shared keys](../guides/several-servers.md#set-up), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `cdn_names`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split`, `subscription_issued` | Domain, ports, `name`, REALITY public key, VLESS encryption, `cdn_path`, `cert_days`, `upstreams` state, `upstream_mode`, and with `subscription` the exit, its [score](#the-exits-score) and whether a `direct` line may give it (`exit`) and, with a signing key, `subscription_pin`. |
-| relay | `servers`, `via`, `ipv6`, `server_link`, `via_link`, `via_fingerprint`, `tunnel_group`, `name`, `cdn_hosts`, `http_origin_from` | Its `relay/1` line's fields at [`entry_host`](../reference/relay.md), `name`, `nonce`, each group's state (`groups`), `cert_days`, `cdn_path`, and `door` under `http-origin`. |
-| canary | `targets` | Which paths and CDNs got through per target, and whether the internet answered. |
+| server | `vless_clients`, the [shared keys](../guides/several-servers.md#set-up), `servers`, `name`, `relays`, `relay_flags`, `cdn_hosts`, `cdn_extra`, `cdn_names`, `pools`, `subscription`, `subscription_refresh`, `direct`, `reality_second_key` and its keys, `hello_split`, `subscription_issued` | Domain, ports, `name`, REALITY public key, VLESS encryption, `cdn_path`, `cert_days`, `upstreams` state, `upstream_mode`, its host's CPU and memory counters (`load`), and with `subscription` the exit, its [score](#the-exits-score) and whether a `direct` line may give it (`exit`) and, with a signing key, `subscription_pin`. |
+| relay | `servers`, `via`, `ipv6`, `server_link`, `via_link`, `via_fingerprint`, `tunnel_group`, `name`, `cdn_hosts`, `http_origin_from` | Its `relay/1` line's fields at [`entry_host`](../reference/relay.md), `name`, `nonce`, each group's state (`groups`), `cert_days`, `cdn_path`, its host's CPU and memory counters (`load`), and `door` under `http-origin`. |
+| canary | `targets` | Which paths and CDNs got through per target, whether the internet answered, and its host's CPU and memory counters (`load`). |
 | client | `subscription_url`, `proxy_password`, `openflux_link`, `subscription_pin` | Nothing. |
 
 - Facts name upstreams lines by tag only, such as `upstream-0`, never by
   address or login.
 - Facts carry no credential beyond what devices' links already carry, such
   as paths and a relay's short id and mKCP seed.
+- `load` is the host's, even from inside a container. Under Docker Desktop,
+  such as a canary on a Mac, it is the Docker VM's.
 
 ### The exit's score
 
