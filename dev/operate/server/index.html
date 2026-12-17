@@ -2540,17 +2540,17 @@ It may set only what the table lists.</p>
 <tr>
 <td>server</td>
 <td><code>vless_clients</code>, the <a href="../../guides/several-servers/#set-up">shared keys</a>, <code>servers</code>, <code>name</code>, <code>relays</code>, <code>relay_flags</code>, <code>cdn_hosts</code>, <code>cdn_extra</code>, <code>cdn_names</code>, <code>pools</code>, <code>subscription</code>, <code>subscription_refresh</code>, <code>direct</code>, <code>reality_second_key</code> and its keys, <code>hello_split</code>, <code>subscription_issued</code></td>
-<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, and with <code>subscription</code> the exit, its <a href="#the-exits-score">score</a> and whether a <code>direct</code> line may give it (<code>exit</code>) and, with a signing key, <code>subscription_pin</code>.</td>
+<td>Domain, ports, <code>name</code>, REALITY public key, VLESS encryption, <code>cdn_path</code>, <code>cert_days</code>, <code>upstreams</code> state, <code>upstream_mode</code>, its host's CPU and memory counters (<code>load</code>), and with <code>subscription</code> the exit, its <a href="#the-exits-score">score</a> and whether a <code>direct</code> line may give it (<code>exit</code>) and, with a signing key, <code>subscription_pin</code>.</td>
 </tr>
 <tr>
 <td>relay</td>
 <td><code>servers</code>, <code>via</code>, <code>ipv6</code>, <code>server_link</code>, <code>via_link</code>, <code>via_fingerprint</code>, <code>tunnel_group</code>, <code>name</code>, <code>cdn_hosts</code>, <code>http_origin_from</code></td>
-<td>Its <code>relay/1</code> line's fields at <a href="../../reference/relay/"><code>entry_host</code></a>, <code>name</code>, <code>nonce</code>, each group's state (<code>groups</code>), <code>cert_days</code>, <code>cdn_path</code>, and <code>door</code> under <code>http-origin</code>.</td>
+<td>Its <code>relay/1</code> line's fields at <a href="../../reference/relay/"><code>entry_host</code></a>, <code>name</code>, <code>nonce</code>, each group's state (<code>groups</code>), <code>cert_days</code>, <code>cdn_path</code>, its host's CPU and memory counters (<code>load</code>), and <code>door</code> under <code>http-origin</code>.</td>
 </tr>
 <tr>
 <td>canary</td>
 <td><code>targets</code></td>
-<td>Which paths and CDNs got through per target, and whether the internet answered.</td>
+<td>Which paths and CDNs got through per target, whether the internet answered, and its host's CPU and memory counters (<code>load</code>).</td>
 </tr>
 <tr>
 <td>client</td>
@@ -2564,6 +2564,8 @@ It may set only what the table lists.</p>
   address or login.</li>
 <li>Facts carry no credential beyond what devices' links already carry, such
   as paths and a relay's short id and mKCP seed.</li>
+<li><code>load</code> is the host's, even from inside a container. Under Docker Desktop,
+  such as a canary on a Mac, it is the Docker VM's.</li>
 </ul>
 <h3 id="the-exits-score">The exit's score<a class="headerlink" href="#the-exits-score" title="Permanent link">&para;</a></h3>
 <p>With <code>subscription</code> on, the server asks <code>exit_score_url</code> about its exit,

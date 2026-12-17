@@ -6335,6 +6335,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p><strong>Servers, relays and canaries report their host's CPU and memory in their facts</strong> (<code>load</code>): CPU time since boot from <code>/proc/stat</code> and total and available memory from <code>/proc/meminfo</code>, as counters an authority turns into shares. A host whose files can't be read leaves <code>load</code> out and sends the rest as before.</p>
+</li>
+<li>
 <p><strong>The manager charts each server's, relay's and canary's CPU and memory</strong> on its History: CPU and Memory cards, the CPU marked ⚠ at busy 90 % or steal 10 %, and its CPU busy in a strip under its other charts, on their time axis. They fill once its facts carry its load.</p>
 </li>
 <li>
