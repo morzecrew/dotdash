@@ -36,7 +36,10 @@
 #     namespace under device-traffic; the observatory service, which reads
 #     the gate's metrics for the facts, holds no secret;
 #   - every container runs unprivileged: no added capability, read-only, uid
-#     65532, not on the host's network.
+#     65532, not on the host's network; but vpn (the openvpn profile), root
+#     with NET_ADMIN and DAC_READ_SEARCH alone, and shaper (the shaper
+#     profile), root with NET_ADMIN alone on the host's network, which tc on
+#     the host's devices needs.
 #
 # smoke_test runs it after every apply and update, so a release that breaks
 # one is rolled back; `doctor` runs it as a fatal preflight, so drift notifies.
@@ -227,13 +230,19 @@ while IFS='|' read -r name privileged readonly user network caps ports; do
   [ -n "${name}" ] || continue
   [ "${privileged}" = false ] || violations+=$'\n'"${name} runs privileged"
   [ "${readonly}" = true ] || violations+=$'\n'"${name} has a writable root filesystem"
-  [ "${network}" != host ] || violations+=$'\n'"${name} is on the host's network"
-  if [ "${name}" = vpn ]; then
+  [ "${network}" != host ] || [ "${name}" = shaper ] || violations+=$'\n'"${name} is on the host's network"
+  # Docker reports capabilities with or without the CAP_ prefix, by version,
+  # in any order.
+  added=$(tr -d '[]" ' <<<"${caps//CAP_/}" | tr ',' '\n' | sort | paste -sd,)
+  if [ "${name}" = shaper ]; then
+    # The shaper profile's cap on the host's uplinks: root with NET_ADMIN
+    # alone, which tc on the host's devices needs (compose/shaper.yaml).
+    [ "${added}" = NET_ADMIN ] || violations+=$'\n'"shaper adds capabilities ${caps}, not NET_ADMIN alone"
+  elif [ "${name}" = vpn ]; then
     # The OpenVPN client (the openvpn profile): root with NET_ADMIN and
     # DAC_READ_SEARCH alone, and, its kill switch holding, no default route
-    # but into a tunnel. Docker reports them with or without the CAP_ prefix,
-    # by version, in any order.
-    [ "$(tr -d '[]" ' <<<"${caps//CAP_/}" | tr ',' '\n' | sort | paste -sd,)" = DAC_READ_SEARCH,NET_ADMIN ] ||
+    # but into a tunnel.
+    [ "${added}" = DAC_READ_SEARCH,NET_ADMIN ] ||
       violations+=$'\n'"vpn adds capabilities ${caps}, not NET_ADMIN and DAC_READ_SEARCH alone"
     vpn_default=$(docker compose -p "${project}" exec -T vpn ip -4 route show default 2>/dev/null || true)
     case ${vpn_default} in '' | *" dev tun"*) ;; *) violations+=$'\n'"vpn has a default route around the tunnel: ${vpn_default}" ;; esac

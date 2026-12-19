@@ -1,0 +1,37 @@
+# The shaper profile: everything this machine sends out by each device a
+# default route leaves by, devices' traffic both ways, cover apps and the
+# host's own, capped at shaper_rate Mbit/s and shared flow by flow
+# (shaper/shaper.sh). Root with NET_ADMIN on the host's network, which tc on
+# the host's devices needs, and nothing else; it serves nothing. hooks/policy
+# holds it to that.
+services:
+  shaper:
+    image: ${DOTDASH_IMAGE_OPENVPN:?set by morzer}
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    pids_limit: 32
+    mem_limit: 32m
+    logging:
+      driver: local
+      options: {max-size: 1m, max-file: "2"}
+    entrypoint: ["sh", "/shaper/shaper.sh"]
+    environment:
+      SHAPER_RATE: ${DOTDASH_PARAM_SHAPER_RATE:-0}
+    volumes:
+      - ${DOTDASH_RELEASE_DIR:?set by morzer}/shaper/shaper.sh:/shaper/shaper.sh:ro
+    tmpfs: ["/run:size=64k"]
+    healthcheck:
+      # Every device carries the cap at the rate (/run/healthy). A rate of 0
+      # exits at start, and a root qdisc of the operator's own keeps it
+      # unhealthy, so either fails the apply and morzer rolls it back.
+      test: ["CMD", "test", "-e", "/run/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s

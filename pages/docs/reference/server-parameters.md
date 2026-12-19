@@ -35,6 +35,7 @@ The server's parameters, profiles and tasks. Set a parameter with
 | `dns_resolver` | `https://1.1.1.1/dns-query` | DoH server for `resolve=gateway`, `https://` only. |
 | `tcp_congestion` | `bbr` | Congestion control toward devices, or `cubic` for a kernel without `tcp_bbr`. |
 | `network_mtu` | unset | The uplink's MTU, 1280 to 1500, for an [uplink below 1500](../operate/server.md#an-uplink-below-1500). |
+| `shaper_rate` | `0` | Mbit/s the machine sends out at most under the `shaper` profile, everything it sends included, where `0` fails the apply ([how to pick it](../operate/monitoring.md#cap-what-one-device-can-take)). |
 
 ## Transports
 
@@ -121,6 +122,7 @@ Combine profiles with commas, such as
 | `openflux` | [OpenFlux](../guides/transports/openflux.md) channels, with `openflux_channels`. |
 | `metrics` | Xray's and the gate's [metrics](../operate/server.md#metrics). |
 | `device-traffic` | Each device's bytes in the facts ([Device traffic](../operate/server.md#device-traffic)). |
+| `shaper` | A [cap](../operate/monitoring.md#cap-what-one-device-can-take) at `shaper_rate` on everything the machine sends, shared flow by flow. |
 
 ## Tasks
 

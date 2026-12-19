@@ -46,9 +46,13 @@ runtimes:
       # once, or on two relays at once: a leaked link. Counts only, never an
       # address.
       device-addresses: [compose/device-addresses.yaml]
+      # A cap at shaper_rate Mbit/s on everything this machine sends out by
+      # each device a default route leaves by, shared flow by flow, as the
+      # server's shaper profile.
+      shaper: [compose/shaper.yaml]
     # Any together: installation.profile=mkcp,hysteria2,http-origin runs all
     # three beside REALITY and XHTTP; own-site, deprecated, adds nothing.
-    combinable: [own-site, mkcp, hysteria2, http-origin, metrics, device-traffic, device-addresses]
+    combinable: [own-site, mkcp, hysteria2, http-origin, metrics, device-traffic, device-addresses, shaper]
     options:
       project: dotdash-relay
 
@@ -128,6 +132,11 @@ parameters:
     default: ""
     description: "MTU of the Docker networks that cross this host's uplink, dotdash-relay_default (Xray's) and dotdash-relay_edge (Caddy's), for an uplink below 1500: where the cloud's edge drops ICMP fragmentation-needed, every device's TCP link hangs otherwise. The uplink's own (ip link), 1280 to 1500, such as 1450; empty leaves Docker's default, 1500. A change re-creates both networks and every container on them, seconds down; while a container of another project, such as a cover app, is on one, morzer 0.20 or later refuses the change before anything stops: disconnect it first"
     services: [xray, caddy]
+  shaper_rate:
+    type: int
+    default: 0
+    description: "Mbit/s this machine sends out at most, under the shaper profile, on each device a default route leaves by: everything it sends, devices' traffic both ways, cover apps and the host's own. Set it a little under what the machine carries with its CPU full (the CPU card at 90 % busy or more), or under the plan's port speed if that is lower; 0 with the profile on fails the apply"
+    services: [shaper]
   gateway_interval:
     type: int
     default: 60
@@ -289,6 +298,9 @@ images:
   # The relay's own site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
   caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
+  # The shaper profile's tc, from the OpenVPN image's iproute2, pinned as the
+  # server pins it (platform-images, images/openvpn).
+  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # server groups (servers, a server/1 line per group, each with this relay's
