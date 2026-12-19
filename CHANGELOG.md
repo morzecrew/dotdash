@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-19
+
 ### Added
 
 - Manager: Install asks a server's upstreams as rows, each unfolding into the fields its way out needs, or as lines to paste from another server, and names a line that doesn't read before it makes the ticket.
@@ -1587,7 +1589,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/morzecrew/dotdash/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/morzecrew/dotdash/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/morzecrew/dotdash/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/morzecrew/dotdash/compare/v0.36.0...v0.37.0
