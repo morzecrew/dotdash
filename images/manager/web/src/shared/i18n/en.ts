@@ -891,6 +891,11 @@ export const en = {
             afterPublish: (version: string) => `${version} can’t be rolled back: Publish, then its ticket`,
             afterPublishShort: (version: string) => `${version} installs by ticket, after Publish`,
             makeTicket: 'Make ticket',
+            setAside: (version: string) => `${version} set aside`,
+            setAsideTip:
+                'Not now on Apply took it out of your draft: the manager doesn’t draft or send it until Draft it, or a newer release',
+            draftIt: 'Draft it',
+            draftedAgain: (version: string) => `${version} is in your draft`,
             upToDate: 'Up to date',
             noneRead: 'No channel read yet',
             release: (product: string, version: string) => `${product} ${version}`,
@@ -1363,6 +1368,11 @@ export const en = {
         discardDescription: (changes: number) =>
             `${changes > 1 ? `All ${changes} changes` : 'Every edit'} since the last Publish ${changes > 1 ? 'go' : 'goes'} back to live, and the ids and keys made for them are dropped. A machine’s rename stays: it applied at once.`,
         discarded: 'Draft discarded',
+        draftedTitle: 'Drafted by the manager',
+        notNow: 'Not now',
+        notNowHint:
+            'Takes it out of your draft and keeps your other edits. The manager doesn’t draft or send it again until Draft it in Settings › Updates, or a newer release',
+        setAside: (release: string) => `${release} set aside`,
         refresh: 'Read facts now',
         refreshed: 'Facts read',
         draftRevision: (n: number) => `draft revision ${n}`,

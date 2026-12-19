@@ -2,6 +2,8 @@ import {queryOptions, type QueryClient} from '@tanstack/react-query'
 
 import {api, unwrap, type Schemas} from '@/shared/api/client'
 
+import type {UpdateLine} from './updates'
+
 export type NetworkView = Schemas['NetworkView']
 export type NetworkEdit = Schemas['NetworkEdit']
 
@@ -50,6 +52,12 @@ export const asEdit = ({
     observe_every,
     update_minutes,
 })
+
+/** Not now: the release the manager drafted for a line out of the draft, set aside until Draft it or a newer one. */
+export const notNow = (kind: UpdateLine) => unwrap(api.POST('/api/updates/{kind}/not-now', {params: {path: {kind}}}))
+
+/** Draft it: the release set aside for a line, in the draft at once. */
+export const draftIt = (kind: UpdateLine) => unwrap(api.POST('/api/updates/{kind}/draft', {params: {path: {kind}}}))
 
 /**
  * Every read a draft edit changes: the network's settings, groups, devices, pools and the Apply preview sit under

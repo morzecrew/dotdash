@@ -23,11 +23,16 @@ A kind's release only moves forward: an older one named by hand gives way to
 the channel's newest, a machine's own release is never touched, and Hold
 every update holds this too.
 
+Not now on Apply sets a release the manager drafted aside (set_aside): the
+draft names live's again, and the release is neither drafted nor sent until
+Draft it (draft_it) or a newer one. It is kept as a dismissal of the
+kind's, "release:<kind>", its version as its fingerprint (Aggregate.dismissed).
+
 Update now's newest on a Nightly line is a one-off (Network.once): once every
 machine of the kind runs it, the kind's release goes back to None, each
 machine's update timer, as above: in live with auto-apply on, so the next
 release installs at the kind's hour; else in the draft, for Publish (settle).
-Pure, but for the copies it replaces.
+Pure, but for the copies and set-asides it replaces.
 """
 
 import re
@@ -35,7 +40,7 @@ import re
 from ..core.join import SCHEDULES
 from ..core.roster import COVER_APPS, Network, line
 from . import apply, releases, rollout
-from .aggregate import Activity, Aggregate, Copy, Observed
+from .aggregate import Activity, Aggregate, Copy, Dismissal, Observed
 from .releases import Channel, ReleaseInfo
 
 DAY = 86400
@@ -111,6 +116,47 @@ def _named(c: Copy, kind: str, version: str | None) -> Copy:
     return Copy(roster=roster, keys=c.keys, ids=c.ids, passwords=c.passwords, rotation=c.rotation)
 
 
+def drafted(net: Aggregate) -> dict[str, str]:
+    """By kind through the manager, in live and the draft, the release the
+    draft names ahead of live's: what Not now sets aside."""
+    d, live = net.draft.roster, net.live.roster
+    return {k: v for k in live.through if k in d.through
+            and _v(v := getattr(d, f"{k}_release")) > _v(getattr(live, f"{k}_release"))}
+
+
+def aside(net: Aggregate) -> dict[str, str]:
+    """By kind, the release set aside with Not now."""
+    return {k.removeprefix("release:"): d.fingerprint for k, d in net.dismissed.items() if k.startswith("release:")}
+
+
+def _clear(net: Aggregate, kind: str) -> None:
+    """The kind's set-aside dropped."""
+    net.dismissed = {k: d for k, d in net.dismissed.items() if k != f"release:{kind}"}
+
+
+def set_aside(net: Aggregate, kind: str, now: int, release: str) -> bool:
+    """Not now: the release the manager drafted for kind back to live's in
+    the draft, every other edit kept, and set aside, as above; release, the
+    manager's. False when the draft names none."""
+    if (v := drafted(net).get(kind)) is None:
+        return False
+    net.draft, net.revision = _named(net.draft, kind, getattr(net.live.roster, f"{kind}_release")), net.revision + 1
+    net.dismissed = {**net.dismissed, f"release:{kind}": Dismissal(until="change", at=now, fingerprint=v,
+                                                                   release=release)}
+    return True
+
+
+def draft_it(net: Aggregate, kind: str) -> bool:
+    """Draft it: the release set aside for kind no longer, and named in the
+    draft, unless it names one as new. False when none is set aside."""
+    if (v := aside(net).get(kind)) is None:
+        return False
+    _clear(net, kind)
+    if _v(getattr(net.draft.roster, f"{kind}_release")) < _v(v):
+        net.draft, net.revision = _named(net.draft, kind, v), net.revision + 1
+    return True
+
+
 def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int,
          known: dict[tuple[str, str], ReleaseInfo] | None = None) -> list[Activity]:
     """Each kind through the manager moved to its channel's newest, as above,
@@ -123,6 +169,11 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int,
         if not getattr(live, kind) or (info := newest(kind, channels, [a.product for a in live.app])) is None:
             continue
         v, key = info.version, f"{kind}_release"
+        # Set aside: neither drafted nor sent, until it is live's or no longer the newest.
+        if (was := aside(net).get(kind)) == v and _v(getattr(live, key)) < _v(v):
+            continue
+        if was:
+            _clear(net, kind)
         need = needs(live, o.rows, kind, info, known or {})
         sends = net.settings.auto_apply and not need
         named = getattr(live if sends else net.draft.roster, key)

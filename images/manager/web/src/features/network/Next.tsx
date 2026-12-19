@@ -1,5 +1,5 @@
 import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-query'
-import {Check, CircleArrowUp, Clock, FilePenLine, Lock, TriangleAlert} from 'lucide-react'
+import {Check, CircleArrowUp, CirclePause, Clock, FilePenLine, Lock, TriangleAlert} from 'lucide-react'
 import {useState} from 'react'
 
 import {notifyError} from '@/features/auth/StepUp'
@@ -12,7 +12,7 @@ import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
-import {asEdit, draftChanged, networkQuery, saveNetwork} from './api'
+import {asEdit, draftChanged, draftIt, networkQuery, saveNetwork} from './api'
 import {releasesOut, type Next, type NextRow} from './updates'
 
 const t = en.network.next
@@ -30,14 +30,24 @@ const LEAD = {
             <TriangleAlert className='k-icon' />
         </span>
     ),
+    aside: <CirclePause className='k-icon' />,
 }
 
 /**
  * The rows of Next, in their order: the hour in mono (its tooltip says how far past it a machine starts) and the line,
- * then what happens; a machine that needs a ticket offers it.
+ * then what happens; a machine that needs a ticket offers it, and a release set aside Draft it.
  */
 export function NextRows({rows}: {rows: NextRow[]}) {
     const tickets = useTickets()
+    const queryClient = useQueryClient()
+    const draft = useMutation({
+        mutationFn: (r: NextRow) => draftIt(r.line),
+        onSuccess: async (_, r) => {
+            await draftChanged(queryClient)
+            toast({title: t.draftedAgain(r.aside ?? ''), icon: FilePenLine})
+        },
+        onError: notifyError,
+    })
     return (
         <>
             <RowList>
@@ -59,8 +69,21 @@ export function NextRows({rows}: {rows: NextRow[]}) {
                                 )}
                                 {r.at ? `· ${r.title}` : r.title}
                             </span>
-                            <span className='k-row__meta'>{r.meta}</span>
+                            <span className='k-row__meta'>
+                                {r.aside ? <Tip content={t.setAsideTip}>{r.meta}</Tip> : r.meta}
+                            </span>
                         </span>
+                        {r.aside && (
+                            <span className='k-row__end'>
+                                <Button
+                                    size='sm'
+                                    loading={draft.isPending && draft.variables.key === r.key}
+                                    onClick={() => draft.mutate(r)}
+                                >
+                                    {t.draftIt}
+                                </Button>
+                            </span>
+                        )}
                         {r.ticket && (
                             <span className='k-row__end'>
                                 <Button

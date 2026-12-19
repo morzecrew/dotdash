@@ -197,6 +197,12 @@ after that Publish none updates itself:
   machine's release reads. Next says so: after Publish, **Make ticket** on
   each machine's row, or **Update to** on its page.
 
+To leave one out, **Not now** beside it on Apply, under **Drafted by the
+manager**, takes it out of the draft and keeps your other edits. The manager
+then neither drafts nor sends it, auto-apply on or off, and Next shows it set
+aside with **Draft it**, which puts it back in the draft. A newer release ends
+that and goes as above.
+
 The kind's release only moves forward. A machine's own release and **Hold
 every update** still win. Nightly keeps working while the manager is down;
 this doesn't.

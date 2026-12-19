@@ -64,8 +64,8 @@ export function behindOf(network: NetworkView, machines: Machine[]): string[] {
 export type NextRow = {
     key: string
     line: UpdateLine
-    /** Under way, at the line's hour, waiting in the draft for Publish, or waiting for you: the rows' order. */
-    when: 'now' | 'at' | 'draft' | 'ticket'
+    /** Under way, at the line's hour, waiting in the draft for Publish, waiting for you, or set aside: the rows' order. */
+    when: 'now' | 'at' | 'draft' | 'ticket' | 'aside'
     /** The line's hour, UTC, when it acts at it. */
     at?: string
     /** A release going out in waves: the Overview shows its WavesRow in place of this. */
@@ -74,6 +74,8 @@ export type NextRow = {
     meta: string
     /** The machine whose update takes a ticket, and the release. */
     ticket?: {machine: Machine; version: string}
+    /** The release Not now on Apply set aside, which Draft it puts back in the draft. */
+    aside?: string
 }
 
 /** Lines with nothing to do, as the Next card's foot says them: one that stays, or every line up to date. */
@@ -81,7 +83,7 @@ export type Quiet = {text: string; current: boolean}
 
 export type Next = {held: boolean; rows: NextRow[]; quiet: Quiet[]; behind: string[]}
 
-const ORDER = {now: 0, at: 1, draft: 2, ticket: 3}
+const ORDER = {now: 0, at: 1, draft: 2, ticket: 3, aside: 4}
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 
 /** How many waves the manager's rollout takes for movers (app/rollout.py waves): a server of each group, half the relays. */
@@ -129,6 +131,12 @@ export function nextOf(
                     current: false,
                     text: compact ? t.staysShort(word, one) : t.stays(word, one, target ?? runs),
                 })
+            continue
+        }
+        // Set aside with Not now on Apply: the manager neither drafts nor sends it, so nothing else happens on the line.
+        if (way === 'through' && network.set_aside?.[line] === target) {
+            const meta = t.setAside(target)
+            rows.push({key: `${line}:aside`, line, when: 'aside', title: n.kindRelease[line], meta, aside: target})
             continue
         }
         // The document names it (Update now's, a pin, the manager's): every reason a ticket takes counts. Else each
