@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Manager: Add machine's **Take over instead** keeps the group and credential typed there, so a server set up by hand lands in its new group instead of being refused for naming none.
+
 - Manager: a device's warning, such as unusual traffic, fits its row on Devices with the full sentence on hover, and Overview lists it among what needs you.
 
 ## [0.39.0] - 2026-12-17
