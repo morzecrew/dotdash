@@ -1,0 +1,107 @@
+# telltale: the graded decision rows of spec 0015. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 15
+decisions:
+- id: 1
+  grade: ASSUMED
+  text: |-
+    Servers and relays each gain a shaper profile, listing compose/shaper.yaml, under which a shaper service caps everything the machine sends out by each device a default route leaves by (IPv4 and IPv6, each device once). Without the profile nothing of it exists on the machine.
+  paths:
+  - bundles/server/manifest.yaml
+  - bundles/relay/manifest.yaml
+  - bundles/server/compose/shaper.yaml
+  - bundles/relay/compose/shaper.yaml
+- id: 2
+  grade: ASSUMED
+  text: |-
+    shaper_rate is an int parameter on servers and relays, default 0, in Mbit/s, the same rate on every listed device. Under the shaper profile a rate of 0 or less makes the service exit at start with "shaper_rate is 0: set the Mbit/s this machine may send, or turn the shaper profile off", so the apply fails and morzer rolls back.
+  paths:
+  - bundles/server/manifest.yaml
+  - bundles/relay/manifest.yaml
+  - bundles/server/shaper/shaper.sh
+  - bundles/relay/shaper/shaper.sh
+- id: 3
+  grade: ASSUMED
+  text: |-
+    The cap shares the rate per flow: one htb class with fq_codel under it and fq_codel's own hashing, so every connection gets a turn and a sparse flow goes ahead of a bulk one; a device with many parallel flows gets as many shares. No classifier keyed on addresses, no cake.
+  history:
+  - at: "2026-12-19T21:20:24Z"
+    field: grade
+    was: OPEN
+    why: |-
+      The owner chose per flow on 2026-12-20: fq_codel's own hashing, measured, no lumping of a relay's or a CDN's devices.
+  - at: "2026-12-19T21:20:24Z"
+    field: options
+    was:
+    - |-
+      A: per flow, htb with one class and fq_codel under it: a device with many parallel flows gets as many shares; a relay's devices on a server count flow by flow
+    - |-
+      B: per destination host, the same plus a tc flow classifier keyed on dst: fairer between direct devices, but a relay's devices are one host on the server and a CDN's devices few hosts on the relay, and a device's own click queues behind its own download
+    - |-
+      C: cake dual-dsthost, per host then per flow: both levels, but costs the CPU the cap is there to save
+    why: |-
+      The owner chose per flow on 2026-12-20: fq_codel's own hashing, measured, no lumping of a relay's or a CDN's devices.
+  - at: "2026-12-19T21:20:24Z"
+    field: lean
+    was: A
+    why: |-
+      The owner chose per flow on 2026-12-20: fq_codel's own hashing, measured, no lumping of a relay's or a CDN's devices.
+  - at: "2026-12-19T21:20:24Z"
+    field: text
+    was: How the cap shares the rate among devices.
+    why: "Owner's choice, 2026-12-20."
+- id: 4
+  grade: LOCKED
+  text: |-
+    The shaper service runs with network_mode host, user 0:0, read_only, cap_drop ALL and cap_add NET_ADMIN alone, no-new-privileges, pids_limit 32, mem_limit 32m; never privileged, never SYS_MODULE, NET_RAW or any other capability, and no mount but its script read-only from the release and a tmpfs at /run.
+  paths:
+  - bundles/server/compose/shaper.yaml
+  - bundles/relay/compose/shaper.yaml
+- id: 5
+  grade: ASSUMED
+  text: |-
+    The shaper runs on the OpenVPN image (Alpine iproute2 with tc), pinned in the server manifest as it already is; the relay manifest gains the same pin.
+  paths:
+  - bundles/server/manifest.yaml
+  - bundles/relay/manifest.yaml
+- id: 6
+  grade: ASSUMED
+  text: |-
+    On each listed device the shaper sets: tc qdisc replace dev X root handle 5e7a: htb default 1; tc class replace dev X parent 5e7a: classid 5e7a:1 htb rate Rmbit ceil Rmbit; tc qdisc replace dev X parent 5e7a:1 handle 5e7b: fq_codel.
+  paths:
+  - bundles/server/shaper/shaper.sh
+  - bundles/relay/shaper/shaper.sh
+- id: 7
+  grade: ASSUMED
+  text: |-
+    The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or a kernel default (mq, pfifo_fast, fq_codel, fq). Any other root is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+  paths:
+  - bundles/server/shaper/shaper.sh
+  - bundles/relay/shaper/shaper.sh
+- id: 8
+  grade: ASSUMED
+  text: |-
+    Every 10 seconds the shaper re-reads the default routes and re-applies where its qdisc is missing or at another rate; /run/healthy exists exactly while every listed device carries 5e7a: at the rate, and the compose healthcheck reads it. On SIGTERM it deletes the root qdisc of every device whose root handle is 5e7a:, and of no other, so the kernel default returns.
+  paths:
+  - bundles/server/shaper/shaper.sh
+  - bundles/relay/shaper/shaper.sh
+  - bundles/server/compose/shaper.yaml
+  - bundles/relay/compose/shaper.yaml
+- id: 9
+  grade: ASSUMED
+  text: |-
+    Only what leaves is shaped: no ifb device and no ingress qdisc, since a server or relay sends on what it receives.
+- id: 10
+  grade: ASSUMED
+  text: |-
+    Tests run only on GitHub runners, in the server and relay smokes: under the profile at rate R the default-route device has root htb 5e7a: with class 5e7a:1 at R mbit and fq_codel under it, and the service is healthy; the class counter grows after traffic leaves; with the profile off the runner's previous root returns; rate 0 fails the apply and rolls back; a tbf root set first is left in place and the service stays unhealthy.
+- id: 11
+  grade: ASSUMED
+  text: |-
+    Docs: the shaper profile and shaper_rate in reference/server-parameters.md and reference/relay.md, and in operate/monitoring.md beside the CPU card a section on capping: set shaper_rate to about 90 % of the lower of what the machine sends while its CPU reads 90 % busy or more and the plan's port speed, with the commands to turn it on and off; a changelog entry.
+  paths:
+  - pages/docs/operate/monitoring.md
+  - pages/docs/reference/server-parameters.md
+  - pages/docs/reference/relay.md
