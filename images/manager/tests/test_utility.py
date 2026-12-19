@@ -238,6 +238,17 @@ def test_machines_under_a_parent_get_its_registration_once_its_cname_pointed_at_
     docs, waiting, _ = apply.documents(c, f, Observed(), registrations={
         "s.example.net": r.model_copy(update={"verified_at": 100})})
     assert json.loads(docs["a1"]["secrets"]["acme_dns"]) == REG and not [w for w in waiting if "acme_dns" in w]
+    # Still under Let's Encrypt over HTTP, it gets the registration too, so switching cert_issuer finds it in place;
+    # a release whose facts name no cert_issuer (before 0.31, no acme_dns secret) does not, and none waits.
+    verified = {"s.example.net": r.model_copy(update={"verified_at": 100})}
+    f["a1"] = {**f["a1"], "cert_issuer": "acme"}
+    docs, waiting, _ = apply.documents(c, f, Observed(), registrations=verified)
+    assert json.loads(docs["a1"]["secrets"]["acme_dns"]) == REG
+    assert "acme_dns" not in apply.documents(c, f, Observed())[0]["a1"]["secrets"]
+    assert not [w for w in apply.documents(c, f, Observed())[1] if "acme_dns" in w]
+    f["a1"] = {k: v for k, v in f["a1"].items() if k != "cert_issuer"}
+    assert "acme_dns" not in apply.documents(c, f, Observed(), registrations=verified)[0]["a1"]["secrets"]
+    f["a1"] = {**f["a1"], "cert_issuer": "acme-dns"}
 
     # The check says what is left: a CNAME to add, then one that pointed and no longer does.
     net.observed = Observed(facts={n: Kept(id="i", at=1, facts=v) for n, v in f.items()},

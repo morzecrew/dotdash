@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Manager: a server or relay still under Let's Encrypt over HTTP gets its parent's acme-dns registration too, so `morzer config set cert_issuer=acme-dns` on it works. Before, its Caddy found no registration, failed its health check, and morzer rolled the switch back.
+
 - Manager: Overview shows at most two groups to a row, so a third no longer squeezes each group's chain until its names run over its lines.
 
 - Manager: Add machine's **Take over instead** keeps the group and credential typed there, so a server set up by hand lands in its new group instead of being refused for naming none.
