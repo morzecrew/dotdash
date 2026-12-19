@@ -148,6 +148,67 @@ def test_a_line_through_with_nothing_named_in_live_is_named_by_the_next_publish(
     assert [apply.release_of(net.live.roster, m, "relay") for m in net.live.roster.relay] == [{"version": "0.31.0"}] * 2
 
 
+def test_not_now_sets_a_drafted_release_aside_until_draft_it_or_a_newer_one():
+    """The operator's own draft edit kept, the release out of the draft:
+    each round drafts it no more, and with auto-apply on doesn't send it at
+    the kind's hour either."""
+    net = fleet(["relay"], auto=False)
+    through.step(net, net.observed, {"relay": channel("0.31.0")}, NOW)
+    draft.set_shared(net, {"ipv6": "block"})
+    assert through.drafted(net) == {"relay": "0.31.0"}
+    revision = net.revision
+    assert through.set_aside(net, "relay", NOW, "0.40.0")
+    assert (net.draft.roster.relay_release, net.draft.roster.ipv6, net.revision) == (None, "block", revision + 1)
+    assert through.aside(net) == {"relay": "0.31.0"} and through.drafted(net) == {}
+    assert not through.set_aside(net, "relay", NOW, "0.40.0"), "nothing drafted"
+    assert through.step(net, net.observed, {"relay": channel("0.31.0")}, NOW) == []
+    assert (net.draft.roster.relay_release, net.revision) == (None, revision + 1), "the revision stays for Publish"
+    through.step(net, net.observed, {"relay": channel("0.30.5")}, NOW)
+    assert (net.draft.roster.relay_release, through.aside(net)) == ("0.30.5", {"relay": "0.31.0"}), \
+        "an older newest, 0.31.0 pulled, drafted as usual: 0.31.0 stays set aside should it come back"
+
+    net.settings = net.settings.model_copy(update={"auto_apply": True})
+    assert through.step(net, net.observed, {"relay": channel("0.31.0", through.hour("relay", NOW) - 60)}, NOW) == []
+    assert net.live.roster.relay_release is None, "not sent at the relays' hour"
+
+    draft.set_shared(net, {"through": []})
+    assert not through.draft_it(net, "relay"), "the draft's line is Nightly"
+    draft.set_shared(net, {"through": ["relay"]})
+    assert through.draft_it(net, "relay") and not through.draft_it(net, "relay")
+    assert (net.draft.roster.relay_release, through.aside(net)) == ("0.31.0", {})
+
+    net = fleet(["relay"], auto=False)
+    through.step(net, net.observed, {"relay": channel("0.31.0")}, NOW)
+    through.set_aside(net, "relay", NOW, "0.40.0")
+    [line] = through.step(net, net.observed, {"relay": channel("0.31.1")}, NOW)
+    assert (net.draft.roster.relay_release, through.aside(net)) == ("0.31.1", {}) and line.what == "drafted"
+    through.set_aside(net, "relay", NOW, "0.40.0")
+    net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"through": []})})
+    through.step(net, net.observed, {"relay": channel("0.31.1")}, NOW)
+    assert through.aside(net) == {}, "a line no longer through the manager keeps none"
+
+
+def test_not_now_and_draft_it_through_the_api(tmp_path):
+    from test_api import signed_up, started
+
+    net = fleet(["relay"], auto=False)
+    with started(tmp_path) as c:
+        signed_up(c)
+        c.app.state.vault.network = net
+        assert c.post("/api/updates/relay/not-now").headers["x-error-code"] == "manager.nothing_drafted"
+        assert c.post("/api/updates/relay/draft").headers["x-error-code"] == "manager.nothing_set_aside"
+        assert c.post("/api/updates/client/not-now").status_code == 422
+        through.step(net, net.observed, {"relay": channel("0.31.0")}, NOW)
+        assert c.get("/api/network").json()["drafted"] == {"relay": "0.31.0"}
+        revision = net.revision
+        n = c.post("/api/updates/relay/not-now").json()
+        assert (n["relay_release"], n["drafted"], n["set_aside"]) == (None, {}, {"relay": "0.31.0"})
+        assert c.get("/api/apply").json()["edited"] is False
+        n = c.post("/api/updates/relay/draft").json()
+        assert (n["relay_release"], n["set_aside"]) == ("0.31.0", {})
+        assert n["revision"] == revision + 2, "each a draft edit"
+
+
 def once(auto: bool, edit=lambda r: None, **more):
     """The test network with Update now's 0.31.0 for relays published as a one-off."""
     net = fleet([], auto)

@@ -16,7 +16,7 @@ import io
 import re
 import time
 from collections.abc import Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import segno
 from fastapi import APIRouter, Depends, Query, Request
@@ -545,6 +545,41 @@ def pool_hosts(request: Request) -> list[views.PoolHost]:
 async def discard_draft(request: Request) -> None:
     """The draft back to live."""
     await edit(request, draft.discard)
+
+
+Kind = Literal["server", "relay", "canary", "utility", "app"]
+
+
+@router.post("/updates/{kind}/not-now")
+async def not_now(kind: Kind, request: Request) -> views.NetworkView:
+    """Not now: the release the manager drafted for kind back to live's in
+    the draft, every other edit kept, and set aside, so it is neither drafted
+    nor sent until Draft it or a newer one (app.through.set_aside). Refused
+    (409 manager.nothing_drafted) when the draft names none."""
+    def change(net: Aggregate) -> bool:
+        if not through.set_aside(net, kind, int(time.time()), request.app.version):
+            raise exc.conflict(f"The draft names no release the manager drafted for {through.NAMES[kind]}",
+                               code="manager.nothing_drafted")
+        return True
+
+    await edit(request, change)
+    return network_view(request)
+
+
+@router.post("/updates/{kind}/draft")
+async def draft_set_aside(kind: Kind, request: Request) -> views.NetworkView:
+    """Draft it: the release set aside for kind named in the draft at once,
+    set aside no longer (app.through.draft_it). Refused (409
+    manager.nothing_set_aside) when none is, or the draft's line no longer
+    goes through the manager."""
+    def change(net: Aggregate) -> bool:
+        if not through.draft_it(net, kind):
+            raise exc.conflict(f"No release is set aside for {through.NAMES[kind]} going through the manager",
+                               code="manager.nothing_set_aside")
+        return True
+
+    await edit(request, change)
+    return network_view(request)
 
 
 @router.get("/apply")

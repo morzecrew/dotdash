@@ -93,6 +93,22 @@ describe('Next, every case of the model board', () => {
         expect(first.foot).toBe('And 1 more tonight · canaries stay · Acme up to date')
     })
 
+    it('a release Not now set aside: last, with Draft it, and neither sent nor drafted; a newer one goes as before', () => {
+        const n = next({set_aside: {server: '0.33.0'}})
+        expect(said(n)).toEqual([
+            '04:00 UTC · Relays: r1, r2 install 0.33.0',
+            '06:30 UTC · Cover apps: vaultwarden on a1 installs 0.5.0',
+            'Needs you · uptime-kuma on r1: 0.5.0 can’t be rolled back, so it installs by ticket',
+            'Servers: 0.33.0 set aside',
+        ])
+        expect(n.rows.at(-1)?.aside).toBe('0.33.0')
+        // Named again since (Update now): no longer set aside, as the draft says.
+        expect(next({set_aside: {server: '0.33.0'}, server_release: '0.33.0'}).rows.some((r) => r.aside)).toBe(false)
+        expect(said(next({set_aside: {server: '0.32.9'}}))[0]).toBe(
+            '02:00 UTC · Servers: The manager sends 0.33.0 to a1, a2 in 2 waves',
+        )
+    })
+
     it('orders the hours by when each comes next', () => {
         expect(next({}, FLEET, null).rows[0]?.at).toBe('02:00')
         const late = nextOf(NETWORK, FLEET, null, {now: NOW + 4 * 3600})

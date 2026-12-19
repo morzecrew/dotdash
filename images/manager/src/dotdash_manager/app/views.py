@@ -832,6 +832,10 @@ class NetworkView(NetworkEdit):
     # their rows say, and the channel's newest, newest first: what each
     # kind's release may name.
     offered: dict[str, list[str]] = {}
+    # By kind through the manager, the release it drafted ahead of live's,
+    # which Not now sets aside, and the release set aside (app.through).
+    drafted: dict[str, str] = {}
+    set_aside: dict[str, str] = {}
     # The target documents go to, set up with the authority.
     target: str | None
     # The recovery kit's age recipient: Publish waits for one.
@@ -841,6 +845,7 @@ class NetworkView(NetworkEdit):
 
 
 def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> NetworkView:
+    from .through import aside, drafted
     r, s, channels = net.draft.roster, net.settings, channels or {}
     rows = net.observed.rows
     offered = {k: _offered([(rows.get(m.name) or {}) for m in getattr(r, k)], channels.get(k))
@@ -852,7 +857,8 @@ def network(net: Aggregate, channels: dict[str, Channel] | None = None) -> Netwo
                        subscription_refresh=r.subscription_refresh, cdn_extra=r.cdn_extra, hold_updates=r.hold_updates,
                        server_release=r.server_release, relay_release=r.relay_release,
                        canary_release=r.canary_release, utility_release=r.utility_release, app_release=r.app_release,
-                       through=r.through, once=r.once, offered=offered, auto_apply=s.auto_apply, valid_days=s.valid_days,
+                       through=r.through, once=r.once, offered=offered, drafted=drafted(net), set_aside=aside(net),
+                       auto_apply=s.auto_apply, valid_days=s.valid_days,
                        observe_every=s.observe_every, update_minutes=s.update_minutes, slow_ms=s.slow_ms, cdn_through=s.cdn_through,
                        slow_lines=s.slow_lines, channels=channels,
                        target=net.authority and net.authority.target, recovery=s.recovery, revision=net.revision)

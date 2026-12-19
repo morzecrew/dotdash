@@ -889,6 +889,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/updates/{kind}/not-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Now
+         * @description Not now: the release the manager drafted for kind back to live's in
+         *     the draft, every other edit kept, and set aside, so it is neither drafted
+         *     nor sent until Draft it or a newer one (app.through.set_aside). Refused
+         *     (409 manager.nothing_drafted) when the draft names none.
+         */
+        post: operations["not_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/updates/{kind}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Set Aside
+         * @description Draft it: the release set aside for kind named in the draft at once,
+         *     set aside no longer (app.through.draft_it). Refused (409
+         *     manager.nothing_set_aside) when none is, or the draft's line no longer
+         *     goes through the manager.
+         */
+        post: operations["draft_set_aside"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apply": {
         parameters: {
             query?: never;
@@ -3258,6 +3304,20 @@ export interface components {
              */
             offered?: {
                 [key: string]: string[];
+            };
+            /**
+             * Drafted
+             * @default {}
+             */
+            drafted?: {
+                [key: string]: string;
+            };
+            /**
+             * Set Aside
+             * @default {}
+             */
+            set_aside?: {
+                [key: string]: string;
             };
             /** Target */
             target: string | null;
@@ -5988,6 +6048,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    not_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "server" | "relay" | "canary" | "utility" | "app";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_set_aside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "server" | "relay" | "canary" | "utility" | "app";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

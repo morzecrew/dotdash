@@ -6,6 +6,7 @@ import {
     ChevronDown,
     ChevronRight,
     ChevronUp,
+    CirclePause,
     CircleX,
     Clock,
     KeyRound,
@@ -28,15 +29,16 @@ import {sentence} from '@/features/devices/DevicesPage'
 import '@/features/devices/devices.css'
 import {machinesQuery, shownName} from '@/features/machines/api'
 import {pollsEvery} from '@/features/machines/health'
-import {draftChanged, networkQuery} from '@/features/network/api'
+import {draftChanged, networkQuery, notNow, type NetworkView} from '@/features/network/api'
+import type {UpdateLine} from '@/features/network/updates'
 import {errorText, isCode} from '@/shared/api/client'
 import {namedIn, useCdnIndex} from '@/shared/cdn'
 import {en} from '@/shared/i18n/en'
 import {Button, buttonClass} from '@/shared/ui/Button'
-import {Card, SectionHeader} from '@/shared/ui/Card'
+import {Card, Row, RowList, SectionHeader} from '@/shared/ui/Card'
 import {ConfirmDialog} from '@/shared/ui/Dialog'
 import {StatusText, Tag} from '@/shared/ui/StatusText'
-import {Tip} from '@/shared/ui/Tip'
+import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 import {KIND_ICON} from '@/shared/ui/MachineTag'
 
@@ -246,6 +248,7 @@ export function ApplyPage() {
                             recovery={network.recovery ?? null}
                         />
                     ))}
+                <Drafted network={network} />
                 {something && (
                     <Changes
                         machines={preview.machines}
@@ -262,6 +265,48 @@ export function ApplyPage() {
                 onConfirm={() => doPublish.mutate()}
             />
         </>
+    )
+}
+
+/** The releases the manager drafted, a row each kind, each with Not now: out of the draft, the other edits kept. */
+function Drafted({network}: {network: NetworkView}) {
+    const queryClient = useQueryClient()
+    const drafted = Object.entries(network.drafted ?? {}) as [UpdateLine, string][]
+    const notNowFor = useMutation({
+        mutationFn: ([kind]: [UpdateLine, string]) => notNow(kind),
+        // The version the manager set aside, as it says: a round may have drafted a newer one since the page read.
+        onSuccess: async (view, [kind, version]) => {
+            await draftChanged(queryClient)
+            const release = `${en.network.kindRelease[kind]} ${view.set_aside?.[kind] ?? version}`
+            toast({title: en.network.next.setAside(release), icon: CirclePause})
+        },
+        onError: notifyError,
+    })
+    if (!drafted.length) return null
+    return (
+        <Card title={t.draftedTitle}>
+            <RowList>
+                {drafted.map(([kind, version]) => (
+                    <Row
+                        key={kind}
+                        icon={KIND_ICON[kind] ?? Package}
+                        title={`${en.network.kindRelease[kind]} ${version}`}
+                        end={
+                            <Hint content={t.notNowHint}>
+                                <Button
+                                    variant='ghost'
+                                    size='sm'
+                                    loading={notNowFor.isPending && notNowFor.variables[0] === kind}
+                                    onClick={() => notNowFor.mutate([kind, version])}
+                                >
+                                    {t.notNow}
+                                </Button>
+                            </Hint>
+                        }
+                    />
+                ))}
+            </RowList>
+        </Card>
     )
 }
 
