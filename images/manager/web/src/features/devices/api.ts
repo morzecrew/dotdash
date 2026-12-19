@@ -1,6 +1,7 @@
-import {queryOptions} from '@tanstack/react-query'
+import {queryOptions, useMutation, useQueryClient} from '@tanstack/react-query'
 
-import {api, unwrap, type Schemas} from '@/shared/api/client'
+import {api, errorText, unwrap, type Schemas} from '@/shared/api/client'
+import {toast} from '@/shared/ui/Toast'
 
 export type Device = Schemas['DeviceView']
 export type Group = Schemas['GroupView']
@@ -47,6 +48,16 @@ export const revokeDevices = (devices: string[]) => unwrap(api.POST('/api/device
 
 /** A revoke the draft holds, taken back: the device as live has it, with its id, so its links. */
 export const keepDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/keep', {params: {path: {key}}}))
+
+/** A device's warnings set aside, for every operator, until they say anything else: a new day's traffic or a new address shows again. */
+export function useDismissDevice() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: (key: string) => unwrap(api.POST('/api/devices/{key}/dismiss', {params: {path: {key}}})),
+        onError: (error) => toast({title: errorText(error), tone: 'danger'}),
+        onSettled: () => queryClient.invalidateQueries({queryKey: devicesQuery.queryKey}),
+    })
+}
 
 export const renewDevice = (key: string) => unwrap(api.POST('/api/devices/{key}/renew', {params: {path: {key}}}))
 

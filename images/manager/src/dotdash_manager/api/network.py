@@ -455,6 +455,23 @@ async def renew_device(key: str, request: Request) -> views.DeviceView:
     return found(await edit(request, lambda n: draft.renew_device(n, key)), [key])[0]
 
 
+@router.post("/devices/{key}/dismiss")
+async def dismiss_device(key: str, request: Request) -> views.DeviceView:
+    """A device's warnings set aside, for every operator, until they say
+    anything else: a new day's traffic, a new address. Set-asides of devices
+    with no warning left go with it."""
+    def change(net: Aggregate) -> bool:
+        if not (said := views.said_of(net, key)):
+            raise exc.conflict(f"{key} has no warning to dismiss", code="manager.not_dismissable")
+        net.dismissed = {**{k: d for k, d in net.dismissed.items()
+                            if not k.startswith("device:") or views.said_of(net, k[len("device:"):])},
+                         f"device:{key}": Dismissal(until="change", at=int(time.time()), fingerprint=views.hush(said),
+                                                    release=request.app.version)}
+        return True
+
+    return found(await edit(request, change), [key])[0]
+
+
 class Rename(BaseModel):
     name: str = Field(max_length=32)
 

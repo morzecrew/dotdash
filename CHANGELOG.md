@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Manager: a device's warning, such as a big day of traffic you know the reason for, can be dismissed from Overview or the device's menu on Devices. It stays dismissed while it says the same, and a new day or a new address shows again.
+
 ## [0.40.0] - 2026-12-19
 
 ### Added

@@ -22,7 +22,7 @@ import {useRollout, WavesRow} from '@/features/apply/Waves'
 import {backupsQuery} from '@/features/backups/api'
 import {age} from '@/features/backups/BackupsSettings'
 import {checksQuery} from '@/features/checks/api'
-import {devicesQuery, groupsQuery} from '@/features/devices/api'
+import {devicesQuery, groupsQuery, useDismissDevice} from '@/features/devices/api'
 import {published} from '@/features/firstrun/api'
 import {SetupChecklist} from '@/features/firstrun/GettingStarted'
 import {machinesQuery, shownName, type Machine} from '@/features/machines/api'
@@ -37,7 +37,7 @@ import {ago} from '@/shared/format'
 import {en} from '@/shared/i18n/en'
 import {useSlow} from '@/shared/slow'
 import {ActivityRow} from '@/shared/ui/ActivityRow'
-import {buttonClass} from '@/shared/ui/Button'
+import {Button, buttonClass} from '@/shared/ui/Button'
 import {Card, CardBody, SectionHeader} from '@/shared/ui/Card'
 import {Quiet} from '@/shared/ui/EmptyState'
 import {HealthLine} from '@/shared/ui/HealthLine'
@@ -83,6 +83,7 @@ function Dashboard({machines}: {machines: Machine[]}) {
     const checks = useQuery(checksQuery).data ?? []
     const n = fleet(machines, checks, useIndirect())
     const items = attention(machines, checks, useQuery(devicesQuery).data ?? [])
+    const dismiss = useDismissDevice()
     const activity = useQuery(activityQuery).data ?? []
     const published = lastPublish(useQuery(deploymentsQuery).data ?? [])
     const read = Math.max(0, ...machines.map((m) => m.seen_at ?? 0))
@@ -152,14 +153,24 @@ function Dashboard({machines}: {machines: Machine[]}) {
                                             <ArrowRight className='k-icon k-icon--sm' />
                                         </Link>
                                     ) : item.device ? (
-                                        <Link
-                                            to='/devices'
-                                            search={{group: item.device.split('@')[1]}}
-                                            className={buttonClass({variant: 'ghost', size: 'sm'})}
-                                        >
-                                            {t.openDevices}
-                                            <ArrowRight className='k-icon k-icon--sm' />
-                                        </Link>
+                                        <>
+                                            <Button
+                                                variant='ghost'
+                                                size='sm'
+                                                loading={dismiss.isPending && dismiss.variables === item.device}
+                                                onClick={() => item.device && dismiss.mutate(item.device)}
+                                            >
+                                                {t.dismissWarning}
+                                            </Button>
+                                            <Link
+                                                to='/devices'
+                                                search={{group: item.device.split('@')[1]}}
+                                                className={buttonClass({variant: 'ghost', size: 'sm'})}
+                                            >
+                                                {t.openDevices}
+                                                <ArrowRight className='k-icon k-icon--sm' />
+                                            </Link>
+                                        </>
                                     ) : (
                                         <Link
                                             to='/checks'

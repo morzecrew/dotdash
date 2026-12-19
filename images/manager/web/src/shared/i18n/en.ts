@@ -175,6 +175,7 @@ export const en = {
         open: (name: string) => `Open ${name}`,
         openCheck: 'Open check',
         openDevices: 'Open devices',
+        dismissWarning: 'Dismiss',
         glance: 'The network at a glance',
         spans: {day: '24 h', week: '7 d'},
         before: {day: 'the day before', week: 'the week before'},
@@ -1102,6 +1103,7 @@ export const en = {
             links: 'Show links…',
             edit: 'Edit…',
             renew: 'Renew link…',
+            dismiss: 'Dismiss warning',
             revoke: 'Revoke…',
         },
         bulk: {

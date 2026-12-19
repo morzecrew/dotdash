@@ -5,6 +5,7 @@ loop last read. Names, addresses, counts and words: never a key, an id, a
 password, a credential or a path. The upstreams are no tier yet: a server's
 facts carry only whether each of its lines answers, by its tag."""
 
+import hashlib
 import json
 import re
 import time
@@ -373,6 +374,26 @@ def counted(block: Any, at: str) -> Counted | None:
     devices = _typed(block.get("devices"), int)
     return Counted(devices=sum(1 for d, n in devices.items() if n > 0 and not d.startswith(("relay-", "canary-"))),
                    at=block[at])
+
+
+def said_of(net: Aggregate, key: str) -> list[str]:
+    """What the last round's verdicts say about a device, as "<key>: ..." lines."""
+    return [v[len(key) + 2:] for v in net.observed.verdicts if v.startswith(f"{key}: ")]
+
+
+def hush(words: list[str]) -> str:
+    """A device's warnings' fingerprint, their byte counts left out, so one
+    day's traffic line still matches as that day's count grows."""
+    plain = sorted(re.sub(r"\d+(\.\d+)? GB", "GB", w) for w in words)
+    return hashlib.sha256(json.dumps(plain).encode()).hexdigest()[:16]
+
+
+def device_warnings(net: Aggregate, key: str) -> list[str]:
+    """A device's warnings, none while set aside (api.network dismiss_device)
+    and they say the same: a new day's traffic or a new address shows."""
+    said = said_of(net, key)
+    d = net.dismissed.get(f"device:{key}")
+    return [] if d and d.fingerprint == hush(said) else said
 
 
 def warnings(verdicts: list[str], m: Machine) -> list[str]:
@@ -921,7 +942,7 @@ def devices(net: Aggregate) -> list[DeviceView]:
         return DeviceView(id=key, name=name, group=group, desktop=key in r.desktops,
                           pools=[p for p, ms in r.pools.items() if key in ms], state=state,
                           was=was if was and was != name else None, from_=left if left and left != group else None,
-                          warnings=[v[len(key) + 2:] for v in net.observed.verdicts if v.startswith(f"{key}: ")])
+                          warnings=device_warnings(net, key))
 
     gone = set(held.values())
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
