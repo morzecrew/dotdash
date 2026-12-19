@@ -186,13 +186,20 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING,
             d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
     # Each server's and relay's parent's acme-dns registration, once the
     # parent's CNAME was seen pointing at it (app.acme), where the manager
-    # follows acme-dns: until then a machine keeps the acme_dns it has.
+    # follows acme-dns: until then a machine keeps the acme_dns it has. A
+    # machine still under another cert_issuer gets it too, so that switching
+    # it to acme-dns finds the secret its Caddy needs in place: nothing reads
+    # it until then. Only one whose facts name its cert_issuer (0.31 and
+    # later), a release that declares the secret.
     for m in [*c.roster.server, *c.roster.relay] if c.roster.utility else []:
-        if (d := docs.get(m.name)) is None or not (parent := acme.parent_of(facts.get(m.name) or {}, m.kind)):
+        if (d := docs.get(m.name)) is None or "cert_issuer" not in (f := facts.get(m.name) or {}):
             continue
-        if (r := (registrations or {}).get(parent)) and r.verified_at:
+        under = acme.parent_of(f, m.kind)
+        parent = under or acme.parent(str(f.get("domain" if m.kind == "server" else "site") or ""))
+        r = (registrations or {}).get(parent) if parent else None
+        if r and r.verified_at:
             d.setdefault("secrets", {})["acme_dns"] = acme.secret(r)
-        else:
+        elif under:
             waiting.append(f"{m.name}: gets acme_dns once _acme-challenge.{parent} points at {r.fulldomain}" if r
                            else f"{m.name}: gets acme_dns once the manager holds a registration for {parent}: "
                                 "acme-dns's page")
