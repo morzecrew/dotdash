@@ -7,12 +7,19 @@ decisions:
 - id: 1
   grade: ASSUMED
   text: |-
-    Servers and relays each gain a shaper profile, listing compose/shaper.yaml, under which a shaper service caps everything the machine sends out by each device a default route leaves by (IPv4 and IPv6, each device once). Without the profile nothing of it exists on the machine.
+    Servers and relays each gain a shaper profile, listing compose/shaper.yaml, under which a shaper service caps everything the machine sends out by each device a default route leaves by (IPv4 and IPv6, each device once). Without the profile no shaper service runs and no queue of its own exists; its image is pulled with the release's others.
   paths:
   - bundles/server/manifest.yaml
   - bundles/relay/manifest.yaml
   - bundles/server/compose/shaper.yaml
   - bundles/relay/compose/shaper.yaml
+  history:
+  - at: "2026-12-19T22:09:33Z"
+    field: text
+    was: |-
+      Servers and relays each gain a shaper profile, listing compose/shaper.yaml, under which a shaper service caps everything the machine sends out by each device a default route leaves by (IPv4 and IPv6, each device once). Without the profile nothing of it exists on the machine.
+    why: The owner accepted it on 2026-12-20.
+    from: p1#10
 - id: 2
   grade: ASSUMED
   text: |-
@@ -76,10 +83,23 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or a kernel default (mq, pfifo_fast, fq_codel, fq). Any other root is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+    The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or the kernel's default (handle 0:, of kind mq, pfifo_fast, fq_codel, fq or noqueue). Any other root, an operator's own of a default kind included, is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
   paths:
   - bundles/server/shaper/shaper.sh
   - bundles/relay/shaper/shaper.sh
+  history:
+  - at: "2026-12-19T22:09:33Z"
+    field: text
+    was: |-
+      The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or a kernel default (mq, pfifo_fast, fq_codel, fq). Any other root is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+    why: The owner accepted it on 2026-12-20.
+    from: p1#2
+  - at: "2026-12-19T22:09:33Z"
+    field: text
+    was: |-
+      The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or a kernel default (mq, pfifo_fast, fq_codel, fq, noqueue). Any other root is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+    why: The owner accepted it on 2026-12-20.
+    from: p1#7
 - id: 8
   grade: ASSUMED
   text: |-
@@ -96,7 +116,14 @@ decisions:
 - id: 10
   grade: ASSUMED
   text: |-
-    Tests run only on GitHub runners, in the server and relay smokes: under the profile at rate R the default-route device has root htb 5e7a: with class 5e7a:1 at R mbit and fq_codel under it, and the service is healthy; the class counter grows after traffic leaves; with the profile off the runner's previous root returns; rate 0 fails the apply and rolls back; a tbf root set first is left in place and the service stays unhealthy.
+    Tests run only on GitHub runners, in the server and relay smokes: under the profile at rate R the default-route device has root htb 5e7a: with class 5e7a:1 at R mbit and fq_codel under it, and the service is healthy; the class counter grows after traffic leaves; with the profile off the runner's previous root returns; rate 0 fails the apply and rolls back; a tbf root set first fails the apply too, which rolls back, and the tbf is still in place.
+  history:
+  - at: "2026-12-19T22:09:33Z"
+    field: text
+    was: |-
+      Tests run only on GitHub runners, in the server and relay smokes: under the profile at rate R the default-route device has root htb 5e7a: with class 5e7a:1 at R mbit and fq_codel under it, and the service is healthy; the class counter grows after traffic leaves; with the profile off the runner's previous root returns; rate 0 fails the apply and rolls back; a tbf root set first is left in place and the service stays unhealthy.
+    why: The owner accepted it on 2026-12-20.
+    from: p1#4
 - id: 11
   grade: ASSUMED
   text: |-
@@ -105,3 +132,13 @@ decisions:
   - pages/docs/operate/monitoring.md
   - pages/docs/reference/server-parameters.md
   - pages/docs/reference/relay.md
+- id: 12
+  grade: ASSUMED
+  text: |-
+    The server's policy (hooks/policy) admits one container on the host's network, shaper, as root with NET_ADMIN alone, read-only and unprivileged; any other container there, and the shaper with any other capability, is a violation.
+  from: p1#3
+- id: 13
+  grade: ASSUMED
+  text: |-
+    The shaper's tests are the server and relay smoke hooks, which shape the rig's own default-route device in its own namespace, never the runner's or a workstation's; CI runs them on GitHub's runners, and a rehearsal on a workstation runs them in its rig there, loading sch_htb, sch_fq_codel, sch_tbf and sch_fq on that host.
+  from: p1#9
