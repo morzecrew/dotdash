@@ -925,7 +925,8 @@ export interface paths {
          * Draft Set Aside
          * @description Draft it: the release set aside for kind named in the draft at once,
          *     set aside no longer (app.through.draft_it). Refused (409
-         *     manager.nothing_set_aside) when none is.
+         *     manager.nothing_set_aside) when none is, or the draft's line no longer
+         *     goes through the manager.
          */
         post: operations["draft_set_aside"];
         delete?: never;

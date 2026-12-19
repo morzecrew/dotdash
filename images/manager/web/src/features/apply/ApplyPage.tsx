@@ -274,9 +274,11 @@ function Drafted({network}: {network: NetworkView}) {
     const drafted = Object.entries(network.drafted ?? {}) as [UpdateLine, string][]
     const notNowFor = useMutation({
         mutationFn: ([kind]: [UpdateLine, string]) => notNow(kind),
-        onSuccess: async (_, [kind, version]) => {
+        // The version the manager set aside, as it says: a round may have drafted a newer one since the page read.
+        onSuccess: async (view, [kind, version]) => {
             await draftChanged(queryClient)
-            toast({title: t.setAside(`${en.network.kindRelease[kind]} ${version}`), icon: CirclePause})
+            const release = `${en.network.kindRelease[kind]} ${view.set_aside?.[kind] ?? version}`
+            toast({title: en.network.next.setAside(release), icon: CirclePause})
         },
         onError: notifyError,
     })

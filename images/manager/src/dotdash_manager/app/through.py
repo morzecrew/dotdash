@@ -148,8 +148,9 @@ def set_aside(net: Aggregate, kind: str, now: int, release: str) -> bool:
 
 def draft_it(net: Aggregate, kind: str) -> bool:
     """Draft it: the release set aside for kind no longer, and named in the
-    draft, unless it names one as new. False when none is set aside."""
-    if (v := aside(net).get(kind)) is None:
+    draft, unless it names one as new. False when none is set aside, or the
+    draft's line no longer goes through the manager."""
+    if kind not in net.draft.roster.through or (v := aside(net).get(kind)) is None:
         return False
     _clear(net, kind)
     if _v(getattr(net.draft.roster, f"{kind}_release")) < _v(v):
@@ -163,17 +164,21 @@ def step(net: Aggregate, o: Observed, channels: dict[str, Channel], now: int,
     into net's copies and o's rollout; known, the releases read by line and
     version (Releases.known). Returns the activity it makes."""
     live, out = net.live.roster, []
+    # A line no longer through the manager keeps no set-aside, so one coming back drafts its newest.
+    for kind in aside(net).keys() - set(live.through):
+        _clear(net, kind)
     if live.hold_updates:
         return out
     for kind in live.through:
         if not getattr(live, kind) or (info := newest(kind, channels, [a.product for a in live.app])) is None:
             continue
         v, key = info.version, f"{kind}_release"
-        # Set aside: neither drafted nor sent, until it is live's or no longer the newest.
-        if (was := aside(net).get(kind)) == v and _v(getattr(live, key)) < _v(v):
-            continue
-        if was:
-            _clear(net, kind)
+        # Set aside: neither drafted nor sent, until live names it or a newer one is out.
+        if put := aside(net).get(kind):
+            if _v(getattr(live, key)) >= _v(put) or _v(v) > _v(put):
+                _clear(net, kind)
+            elif v == put:
+                continue
         need = needs(live, o.rows, kind, info, known or {})
         sends = net.settings.auto_apply and not need
         named = getattr(live if sends else net.draft.roster, key)

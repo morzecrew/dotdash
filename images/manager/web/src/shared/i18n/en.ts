@@ -891,7 +891,7 @@ export const en = {
             afterPublish: (version: string) => `${version} can’t be rolled back: Publish, then its ticket`,
             afterPublishShort: (version: string) => `${version} installs by ticket, after Publish`,
             makeTicket: 'Make ticket',
-            setAside: (version: string) => `${version} set aside`,
+            setAside: (release: string) => `${release} set aside`,
             setAsideTip:
                 'Not now on Apply took it out of your draft: the manager doesn’t draft or send it until Draft it, or a newer release',
             draftIt: 'Draft it',
@@ -1372,7 +1372,6 @@ export const en = {
         notNow: 'Not now',
         notNowHint:
             'Takes it out of your draft and keeps your other edits. The manager doesn’t draft or send it again until Draft it in Settings › Updates, or a newer release',
-        setAside: (release: string) => `${release} set aside`,
         refresh: 'Read facts now',
         refreshed: 'Facts read',
         draftRevision: (n: number) => `draft revision ${n}`,

@@ -163,11 +163,17 @@ def test_not_now_sets_a_drafted_release_aside_until_draft_it_or_a_newer_one():
     assert not through.set_aside(net, "relay", NOW, "0.40.0"), "nothing drafted"
     assert through.step(net, net.observed, {"relay": channel("0.31.0")}, NOW) == []
     assert (net.draft.roster.relay_release, net.revision) == (None, revision + 1), "the revision stays for Publish"
+    through.step(net, net.observed, {"relay": channel("0.30.5")}, NOW)
+    assert (net.draft.roster.relay_release, through.aside(net)) == ("0.30.5", {"relay": "0.31.0"}), \
+        "an older newest, 0.31.0 pulled, drafted as usual: 0.31.0 stays set aside should it come back"
 
     net.settings = net.settings.model_copy(update={"auto_apply": True})
     assert through.step(net, net.observed, {"relay": channel("0.31.0", through.hour("relay", NOW) - 60)}, NOW) == []
     assert net.live.roster.relay_release is None, "not sent at the relays' hour"
 
+    draft.set_shared(net, {"through": []})
+    assert not through.draft_it(net, "relay"), "the draft's line is Nightly"
+    draft.set_shared(net, {"through": ["relay"]})
     assert through.draft_it(net, "relay") and not through.draft_it(net, "relay")
     assert (net.draft.roster.relay_release, through.aside(net)) == ("0.31.0", {})
 
@@ -176,6 +182,10 @@ def test_not_now_sets_a_drafted_release_aside_until_draft_it_or_a_newer_one():
     through.set_aside(net, "relay", NOW, "0.40.0")
     [line] = through.step(net, net.observed, {"relay": channel("0.31.1")}, NOW)
     assert (net.draft.roster.relay_release, through.aside(net)) == ("0.31.1", {}) and line.what == "drafted"
+    through.set_aside(net, "relay", NOW, "0.40.0")
+    net.live = net.live.model_copy(update={"roster": net.live.roster.model_copy(update={"through": []})})
+    through.step(net, net.observed, {"relay": channel("0.31.1")}, NOW)
+    assert through.aside(net) == {}, "a line no longer through the manager keeps none"
 
 
 def test_not_now_and_draft_it_through_the_api(tmp_path):

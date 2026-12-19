@@ -570,10 +570,12 @@ async def not_now(kind: Kind, request: Request) -> views.NetworkView:
 async def draft_set_aside(kind: Kind, request: Request) -> views.NetworkView:
     """Draft it: the release set aside for kind named in the draft at once,
     set aside no longer (app.through.draft_it). Refused (409
-    manager.nothing_set_aside) when none is."""
+    manager.nothing_set_aside) when none is, or the draft's line no longer
+    goes through the manager."""
     def change(net: Aggregate) -> bool:
         if not through.draft_it(net, kind):
-            raise exc.conflict(f"No release is set aside for {through.NAMES[kind]}", code="manager.nothing_set_aside")
+            raise exc.conflict(f"No release is set aside for {through.NAMES[kind]} going through the manager",
+                               code="manager.nothing_set_aside")
         return True
 
     await edit(request, change)

@@ -133,8 +133,10 @@ export function nextOf(
                 })
             continue
         }
-        // Set aside with Not now on Apply: the manager neither drafts nor sends it, so nothing else happens on the line.
-        if (way === 'through' && network.set_aside?.[line] === target) {
+        // Set aside with Not now on Apply, and not named again since: the manager neither drafts nor sends it, so
+        // nothing else happens on the line, but a rollout of an older release, whose waves it shows.
+        const rolling = !!rollout && known.some((m) => m.name in rollout.to)
+        if (way === 'through' && named !== target && network.set_aside?.[line] === target && !rolling) {
             const meta = t.setAside(target)
             rows.push({key: `${line}:aside`, line, when: 'aside', title: n.kindRelease[line], meta, aside: target})
             continue
