@@ -215,10 +215,15 @@ function RolloutRow({row, polls}: {row: Row; polls: string}) {
                     <span className='k-row__meta'>{en.forms.kinds[row.kind] ?? row.kind}</span>
                 </span>
             </div>
-            <span className='k-rollout__step'>{text}</span>
-            <span className='k-row__end k-rollout__time'>
-                {row.at != null &&
-                    (row.serial != null ? <Tip content={t.serial(row.serial)}>{ago(row.at)}</Tip> : ago(row.at))}
+            {/* One column at the row's end, as the card's head has its count: the step, then when. */}
+            <span className='k-rollout__step'>
+                {text}
+                {row.at != null && (
+                    <span className='k-rollout__time'>
+                        {' · '}
+                        {row.serial != null ? <Tip content={t.serial(row.serial)}>{ago(row.at)}</Tip> : ago(row.at)}
+                    </span>
+                )}
             </span>
         </div>
     )
