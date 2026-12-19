@@ -47,9 +47,10 @@
 .ov-attention {
     margin-bottom: 24px;
 }
+/* Two groups to a row at most, one under 856px: a third squeezed the chain until its names ran over its lines. */
 .ov-groups {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(max(420px, calc(50% - 8px)), 1fr));
     gap: 16px;
 }
 .ov-split {
