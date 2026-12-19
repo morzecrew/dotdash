@@ -2574,8 +2574,9 @@ uv<span class="w"> </span>run<span class="w"> </span>dotdash-manager<span class=
 </code></pre></div>
 <p><code>npm run dev</code> in <code>web/</code> serves the UI with live reload.</p>
 <h2 id="what-it-leaves-alone">What it leaves alone<a class="headerlink" href="#what-it-leaves-alone" title="Permanent link">&para;</a></h2>
-<p>Upstreams, ports, profiles and domains stay yours, set on each machine. So do
-a relay's own keys, <code>name</code> and <code>nonce</code>. While sync is on, <code>config set</code> refuses
+<p>Upstreams, ports, profiles and domains stay yours, set on each machine.
+<strong>Install</strong> turns on the <code>warm</code> and <code>openvpn</code> profiles its upstreams need;
+the rest stay yours. So do a relay's own keys, <code>name</code> and <code>nonce</code>. While sync is on, <code>config set</code> refuses
 a value the manager sets. <code>--force</code> changes it until the next document.</p>
 <p>Give every server of a group the same profiles and transport ports. The
 manager says when they differ.</p>

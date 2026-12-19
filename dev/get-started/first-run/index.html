@@ -2372,7 +2372,7 @@ one-liner for your terminal:</p>
 <tbody>
 <tr>
 <td><strong>Install</strong></td>
-<td>Installs a new machine. Asks for its domain, and a server's upstreams.</td>
+<td>Installs a new machine. Asks for its domain, a server's upstreams, and a server's or relay's certificate.</td>
 </tr>
 <tr>
 <td><strong>Take over</strong></td>
@@ -2439,9 +2439,14 @@ every machine taken over.</p>
 <li>Add devices. A name needs to be free in its group only.</li>
 <li>On <strong>Machines</strong>, <strong>Add machine</strong> with its kind, settings and own bucket
    credential. Run its <strong>Install</strong> ticket:<ul>
-<li><strong>a server</strong> needs its domain and upstreams, one per line. Upstreams are
-  never kept;</li>
+<li><strong>a server</strong> needs its domain and upstreams. <strong>Rows</strong> lists them in
+  order: <strong>Edit</strong> opens one with the fields its way out needs.
+  <strong>Lines</strong> takes the <code>upstreams</code> secret's text, to paste from another
+  server. Upstreams are never kept;</li>
 <li><strong>a relay</strong> needs its domain;</li>
+<li><strong>Certificate</strong>, for a server or relay, is Let's Encrypt, or Let's
+  Encrypt over DNS where the manager follows
+  <a href="../../guides/certificates/#parents-from-the-manager">acme-dns</a>;</li>
 <li><strong>a canary</strong> needs the servers and relays it watches. Its script carries
   its first document once one of them has facts.</li>
 </ul>

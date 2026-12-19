@@ -2652,6 +2652,9 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w">
   container too.</li>
 <li>WireGuard and OpenVPN lines take no <code>warm=</code>.</li>
 <li>To drop it, remove the tags first, then turn the profile off.</li>
+<li>A server installed from the <a href="../../get-started/manager/">manager</a> gets the
+  <code>warm</code> profile with its first <code>warm=</code> line, and <code>openvpn</code> with its first
+  <code>openvpn://</code> line.</li>
 </ul>
 <h2 id="udp">UDP<a class="headerlink" href="#udp" title="Permanent link">&para;</a></h2>
 <p><code>upstream_udp=true</code> carries devices' UDP, such as calls and QUIC, through the
