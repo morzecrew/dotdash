@@ -324,8 +324,14 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
     waiting += more
 
     def vless(group: str) -> str:
+        # A group with no device and no canary still lets in one id, which no
+        # device holds: morzer refuses an empty secret, which would keep a
+        # new group's first document out, and the last device revoked in.
+        # From the group's reality_key, which servers and the manager alone
+        # hold, so it stays put from one Publish to the next.
         return "\n".join(f"{ids[key]} {n}" + (" desktop" if key in net.desktops else "")
-                         for n, key in net.clients_of(group))
+                         for n, key in net.clients_of(group)) or str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"dotdash-manager:no-device:{group}:{state['keys'][group]['reality_key']}"))
 
     def flags_of(r, group: str) -> str | None:
         # What its canaries find, and the roster's own off= and split beside

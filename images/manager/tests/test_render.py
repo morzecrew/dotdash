@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import uuid
 from pathlib import Path
 
 import pytest
@@ -427,6 +428,17 @@ def test_a_relay_through_xhttp_with_reality_and_a_standby_one(st, facts):
 def test_a_desktop_ends_its_line_with_desktop(net, st, facts):
     lines = render(net, st, facts)[0]["a1"]["secrets"]["vless_clients"].splitlines()
     assert lines[0].split()[1:] == ["phone"] and lines[1].split()[1:] == ["laptop", "desktop"]
+
+
+def test_a_group_with_no_device_lets_in_one_id_no_device_holds(st, facts):
+    # Group b with no device, and no canary watching a machine of it (r1 serves every group).
+    net = loads(ROSTER.replace('devices = ["tablet"]', "devices = []").replace('"tablet", ', "")
+                .replace('[[canary]]\nname = "c1"\nwatches = "r1"\n', "")
+                .replace('[[canary]]\nname = "c2"\nwatches = "b1"\n', ""))
+    held = render(net, st, facts)[0]["b1"]["secrets"]["vless_clients"]
+    assert str(uuid.UUID(held)) == held  # one line, an id with no name
+    assert render(net, st, facts)[0]["b1"]["secrets"]["vless_clients"] == held  # the same every Publish
+    assert held not in render(net, st, facts)[0]["a1"]["secrets"]["vless_clients"]
 
 
 def test_cdn_extra_reaches_every_server_only_when_the_roster_says(net, st, facts):
