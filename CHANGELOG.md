@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Manager: a dialog opened over another, such as the sign-in check over Take over, hides the one under it instead of overlapping it.
 
+- Manager: a group with no device or canary yet gets its servers' document all the same, and revoking a group's last device reaches its servers: the manager no longer sends an empty `vless_clients`, which morzer refused.
+
 ## [0.39.0] - 2026-12-17
 
 ### Added
