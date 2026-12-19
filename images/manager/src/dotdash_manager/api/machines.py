@@ -143,6 +143,9 @@ class TicketRequest(BaseModel):
     nameserver: Annotated[str, Field(pattern=r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$", max_length=253)] | None = None
     # A server's upstreams, one per line: into its script alone, never kept.
     upstreams: Annotated[str, Field(max_length=65536)] | None = None
+    # install, a server's or relay's: acme-dns comes up under cert_issuer=acme-dns with its parent's registration
+    # in its script (app.tickets); acme, or none, leaves the machine's default.
+    cert_issuer: Literal["acme", "acme-dns"] | None = None
     # Its own credential document for the target, kept with it once joined.
     credentials: Credential | None = None
     # update: the release to install, as its fleet row's staged names it.

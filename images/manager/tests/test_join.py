@@ -60,6 +60,31 @@ def test_what_each_kind_needs():
     assert "dotdash-canary secret set dotdash_short_id <<'DOTDASH_END'\nab\nDOTDASH_END" in canary
 
 
+def test_a_servers_init_turns_on_the_profiles_its_upstreams_need():
+    def init(upstreams: str) -> str:
+        return make("server", None, domain="a.example", upstreams=upstreams).split("morzer init")[1].split("\nmorzer")[0]
+
+    warm = "name=isp-a warm=4 | socks5://alice:se:c@ret@203.0.113.7:1080\n"
+    vpn = "# a comment\n\nopenvpn://H4sIAAAA\n"
+    assert init(warm).endswith("--domain a.example \\\n  --profile warm")
+    assert init(vpn).endswith("--profile openvpn")
+    assert init(warm + vpn).endswith("--profile warm,openvpn")
+    # Tags after the URL, the older form, read too; a password holding warm= is no tag.
+    assert init("socks5://u:p@203.0.113.7:1080 warm=2\nname=vpn|openvpn://H4s").endswith("--profile warm,openvpn")
+    for none in ("socks5://u:p@203.0.113.7:1080\n", "socks5://u:a|warm=1@203.0.113.7:1080\n",
+                 "# warm=4 | openvpn://x\nname=home | direct\n"):
+        assert "--profile" not in init(none), none
+
+
+def test_a_certificate_over_acme_dns_comes_with_its_registration_in_the_script():
+    doc = {"parameters": {"cert_issuer": "acme-dns"}, "secrets": {"acme_dns": '{"username": "u"}'}}
+    s = make(doc=doc, domain="r1.s.example.net")
+    assert "--domain r1.s.example.net \\\n  --set cert_issuer=acme-dns\n" in s
+    assert "secret set acme_dns <<'DOTDASH_END'\n{\"username\": \"u\"}\nDOTDASH_END" in s.split("\nelse\n")[0]
+    assert s.index("secret set acme_dns") < s.index("dotdash-relay apply")
+    assert "cert_issuer" not in make(domain="r1.s.example.net")
+
+
 def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = True, proxy: str = "") -> None:
     """A morzer that logs its calls without --product, says its row, lists
     the backup targets in listing, fails a call starting with refuse, and

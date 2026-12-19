@@ -196,8 +196,9 @@ uv run dotdash-manager serve --data ./data      # http://localhost:8470
 
 ## What it leaves alone
 
-Upstreams, ports, profiles and domains stay yours, set on each machine. So do
-a relay's own keys, `name` and `nonce`. While sync is on, `config set` refuses
+Upstreams, ports, profiles and domains stay yours, set on each machine.
+**Install** turns on the `warm` and `openvpn` profiles its upstreams need;
+the rest stay yours. So do a relay's own keys, `name` and `nonce`. While sync is on, `config set` refuses
 a value the manager sets. `--force` changes it until the next document.
 
 Give every server of a group the same profiles and transport ports. The

@@ -215,6 +215,9 @@ name=isp-a warm=4 | socks5://alice:secret@203.0.113.7:1080
   container too.
 - WireGuard and OpenVPN lines take no `warm=`.
 - To drop it, remove the tags first, then turn the profile off.
+- A server installed from the [manager](../get-started/manager.md) gets the
+  `warm` profile with its first `warm=` line, and `openvpn` with its first
+  `openvpn://` line.
 
 ## UDP
 

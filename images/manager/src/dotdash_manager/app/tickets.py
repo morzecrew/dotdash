@@ -220,9 +220,9 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
         return join.update(name, bundle, fields["version"])
     if action == "uninstall":
         return join.uninstall(name, bundle, PRODUCTS[host.kind], cover.URLS[bundle], m.id)
+    doc = _over_dns(net, name, kind, fields.get("domain")) if fields.get("cert_issuer") == "acme-dns" else None
     if kind == "app":
         return _app_install(net, name, host, bundle, a, recovery, creds, mirror, hint, tunnel, resolver)
-    doc = None
     # A canary or client comes up with its first document: it has no settings
     # without one. A server's and a relay's come once their facts are in.
     if kind in ("canary", "client"):
@@ -236,6 +236,24 @@ def script(net: Aggregate, name: str, kind: str, action: str, fields: dict) -> s
                        fields.get("domain"), fields.get("upstreams"), creds,
                        *mirror, hint=hint, tunnel=tunnel, resolver=resolver, address=fields.get("address"),
                        nameserver=fields.get("nameserver"))
+
+
+def _over_dns(net: Aggregate, name: str, kind: str, domain: str | None) -> dict:
+    """A server's or relay's install under cert_issuer=acme-dns, as a first
+    document's parameter and secret: its parent's registration goes in its
+    script, as Caddy's acme-dns issuer fails on an empty acme_dns at the
+    first apply. Refused where it can't hold."""
+    if kind not in ("server", "relay"):
+        raise Refused(f"{name} is a {kind}: only a server's or a relay's certificate comes over acme-dns")
+    if not (net.live.roster.utility or net.draft.roster.utility):
+        raise Refused("The manager follows no acme-dns: take one over or install one first, or choose Let's Encrypt")
+    if not (parent := acme.parent(domain or "")):
+        raise Refused(f"{name}'s certificate comes over acme-dns only for a domain of three labels or more: its "
+                      "wildcard is over the domain's parent")
+    if not ((r := net.settings.registrations.get(parent)) and r.verified_at):
+        raise Refused(f"{parent} has no acme-dns registration whose CNAME points at it yet: register it on "
+                      "acme-dns's page and add its CNAME first")
+    return {"parameters": {"cert_issuer": "acme-dns"}, "secrets": {"acme_dns": acme.secret(r)}}
 
 
 def _app_install(net: Aggregate, name: str, host, product: str, a, recovery: str, creds, mirror, hint, tunnel,

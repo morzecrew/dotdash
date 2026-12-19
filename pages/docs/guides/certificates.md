@@ -124,6 +124,14 @@ get the registration in their next document once its CNAME points at it.
 Until then a machine keeps the `acme_dns` it has. The manager holds no DNS
 host's credential, so the records stay yours to add.
 
+**Install**'s **Certificate** choice, **Let's Encrypt over DNS, through
+acme-dns**, starts a new server or relay under `cert_issuer=acme-dns`. It
+shows only while the manager follows acme-dns. Register the domain's parent
+and add its CNAME first: the script carries the parent's registration as
+`acme_dns`, and the ticket is refused until the CNAME points at it. A
+machine taken over keeps its own `cert_issuer`: switch it with `config set`,
+as above.
+
 A server or relay taken over brings its `acme_dns` in as its parent's
 registration, when the manager has none for that parent. Take it and acme-dns
 over in either order. It needs the machine's facts in, which name its domain,

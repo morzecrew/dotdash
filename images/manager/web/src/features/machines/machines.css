@@ -935,3 +935,101 @@ button.li-insp-row__main {
     margin-left: 4px;
     font-size: 12px;
 }
+
+/* Install's upstreams (mi-ups-*), from the install canvas: a list that reads, one row unfolding into its fields under
+   Rows; the secret's text under Lines. */
+.mi-ups {
+    gap: 8px;
+}
+.mi-ups__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mi-ups__head .k-label {
+    flex: 1;
+}
+.mi-ups__list {
+    border: 1px solid var(--mz-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.mi-ups__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 8px 0 10px;
+    border-top: 1px solid var(--k-divider);
+}
+.mi-ups__row:first-child {
+    border-top: 0;
+}
+.mi-ups__row.is-open,
+.mi-ups__fields {
+    background: var(--k-hover);
+}
+.mi-ups__row.is-dragged {
+    opacity: 0.5;
+}
+.mi-ups__grip {
+    flex: none;
+    color: var(--mz-text-muted);
+    cursor: grab;
+}
+.mi-ups__row.is-open .mi-ups__grip {
+    cursor: default;
+}
+.mi-ups__name {
+    min-width: 72px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--mz-text);
+}
+.mi-ups__meta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--mz-text-dim);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.mi-ups__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 4px 16px 16px 36px;
+}
+.mi-ups__wide {
+    grid-column: span 2;
+}
+.mi-ups__warm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mi-ups__warm .k-input {
+    flex: none;
+    width: 72px;
+}
+.mi-ups__ipv6 {
+    align-self: end;
+    padding-bottom: 6px;
+}
+.mi-ups__foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+}
+.mi-ups__foot .k-hint {
+    margin-left: auto;
+}
+.st-textarea.mi-ups__lines {
+    min-height: 112px;
+    color: var(--mz-text);
+    font-size: 13px;
+    line-height: 20px;
+    resize: none;
+}

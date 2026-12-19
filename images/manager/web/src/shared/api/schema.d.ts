@@ -4201,6 +4201,8 @@ export interface components {
             nameserver?: string | null;
             /** Upstreams */
             upstreams?: string | null;
+            /** Cert Issuer */
+            cert_issuer?: ("acme" | "acme-dns") | null;
             /** Credentials */
             credentials?: string | null;
             /** Version */

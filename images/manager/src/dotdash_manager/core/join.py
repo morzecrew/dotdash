@@ -270,6 +270,24 @@ def _tail(name: str, mz: str) -> list[str]:
     ]
 
 
+def _profiles(upstreams: str) -> list[str]:
+    """The profiles a server's upstreams lines lead nowhere without: warm for
+    a line tagged warm=<n>, openvpn for an openvpn:// one. Read as the xray
+    image reads a line, tags before a "|" and the URL or after the URL; the
+    image refuses what doesn't read."""
+    warm = openvpn = False
+    for text in upstreams.splitlines():
+        if not (words := text.split()) or words[0].startswith("#"):
+            continue
+        k, eq, _ = words[0].partition("=")
+        if words[0].startswith("|") or eq and k in ("name", "group", "warm"):
+            before, _, after = text.partition("|")
+            words = [after.strip(), *before.split()]
+        warm |= any(w.startswith("warm=") for w in words[1:])
+        openvpn |= words[0].startswith("openvpn://")
+    return [p for p, on in (("warm", warm), ("openvpn", openvpn)) if on]
+
+
 def script(m: Machine, target: str, authority: str, recipient: str, recovery: str, doc: dict | None,
            domain: str | None = None, upstreams: str | None = None, credentials: str | None = None,
            mirror: str | None = None, mirror_credentials: str | None = None, hint: str | None = None,
@@ -279,8 +297,11 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
     domain and upstreams, a relay its domain, and comes up idle under its
     roster name, until its facts give the servers its relay/1 line; an
     acme-dns its zone (domain), address and nameserver; a cover app what
-    doc holds (core.cover). One installed already only starts following the
-    manager, whose document brings the rest.
+    doc holds (core.cover). A server's init turns on the profiles its
+    upstreams need (_profiles), and a server's or relay's doc may hold
+    cert_issuer=acme-dns with its acme_dns (app.tickets). One installed
+    already only starts following the manager, whose document brings the
+    rest.
 
     cover, a cover app's host's product and the app's address: once the app
     runs (its apply waits for its health), the host's site serves it. Set
@@ -297,6 +318,8 @@ def script(m: Machine, target: str, authority: str, recipient: str, recovery: st
     if m.kind == "server":
         if domain and upstreams is not None:
             init.append(f"--domain {shlex.quote(domain)}")
+            if profiles := _profiles(upstreams):
+                init.append(f"--profile {','.join(profiles)}")
         else:
             lacking = "a domain and upstreams"
     elif m.kind == "relay":
