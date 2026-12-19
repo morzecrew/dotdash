@@ -207,13 +207,14 @@ function DeviceCell({device: d}: {device: Device}) {
                 </span>
                 {meta && <span className='k-device__meta'>{meta}</span>}
                 {d.warnings.map((w) => (
-                    <span
+                    <Tip
                         key={w}
+                        content={w}
                         className='k-device__warn'
                     >
                         <TriangleAlert className='k-icon' />
-                        {w}
-                    </span>
+                        <span className='k-device__warn-text'>{w}</span>
+                    </Tip>
                 ))}
             </div>
         </div>

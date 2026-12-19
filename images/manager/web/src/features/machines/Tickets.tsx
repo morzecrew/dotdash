@@ -364,8 +364,11 @@ function IssuedTicket({issued, onClose}: {issued: Issued; onClose: () => void}) 
 
 const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
 
-/** A name and kind handed from Add machine's Take over instead; n, so each hand-off mounts the dialog afresh. */
-type Handed = {name: string; kind: Kind; n: number}
+/**
+ * What Add machine's Take over instead hands on: the name, kind, a server's group and the credential typed there; n,
+ * so each hand-off mounts the dialog afresh.
+ */
+type Handed = {name: string; kind: Kind; group: string; credentials: string; n: number}
 
 /**
  * Add machine's Take over instead, for the page holding both dialogs: give `from` to TakeOverDialog, with its n as
@@ -373,7 +376,11 @@ type Handed = {name: string; kind: Kind; n: number}
  */
 export function useTakeOverInstead() {
     const [from, setFrom] = useState<Handed | null>(null)
-    return {from, instead: (name: string, kind: Kind) => setFrom((h) => ({name, kind, n: (h?.n ?? 0) + 1}))}
+    return {
+        from,
+        instead: (name: string, kind: Kind, group: string, credentials: string) =>
+            setFrom((h) => ({name, kind, group, credentials, n: (h?.n ?? 0) + 1})),
+    }
 }
 
 /**
@@ -385,9 +392,9 @@ export function TakeOverDialog({choices, from}: {choices: Choices; from?: Handed
     const [open, setOpen] = useState(!!from)
     const [name, setName] = useState(from?.name ?? '')
     const [kind, setKind] = useState<Kind>(from?.kind ?? 'server')
-    const [group, setGroup] = useState('')
+    const [group, setGroup] = useState(from?.group ?? '')
     const [watches, setWatches] = useState('')
-    const [credentials, setCredentials] = useState('')
+    const [credentials, setCredentials] = useState(from?.credentials ?? '')
     const {make, issued, close} = useTickets()
     return (
         <>

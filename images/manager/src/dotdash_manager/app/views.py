@@ -891,7 +891,8 @@ class DeviceView(BaseModel):
     was: str | None = None
     # A moved one's live group, which it leaves at Publish.
     from_: str | None = Field(None, serialization_alias="from")
-    # The last round's warnings naming it: unusual traffic, several addresses.
+    # The last round's warnings naming it, without its name: unusual
+    # traffic, several addresses.
     warnings: list[str]
 
 
@@ -920,7 +921,7 @@ def devices(net: Aggregate) -> list[DeviceView]:
         return DeviceView(id=key, name=name, group=group, desktop=key in r.desktops,
                           pools=[p for p, ms in r.pools.items() if key in ms], state=state,
                           was=was if was and was != name else None, from_=left if left and left != group else None,
-                          warnings=[v for v in net.observed.verdicts if v.startswith(f"{key}: ")])
+                          warnings=[v[len(key) + 2:] for v in net.observed.verdicts if v.startswith(f"{key}: ")])
 
     gone = set(held.values())
     return ([view(draft.roster, d, draft.ids) for d in draft.roster.devices]
