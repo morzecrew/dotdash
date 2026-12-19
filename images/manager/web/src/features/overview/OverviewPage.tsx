@@ -82,7 +82,7 @@ function useIndirect() {
 function Dashboard({machines}: {machines: Machine[]}) {
     const checks = useQuery(checksQuery).data ?? []
     const n = fleet(machines, checks, useIndirect())
-    const items = attention(machines, checks)
+    const items = attention(machines, checks, useQuery(devicesQuery).data ?? [])
     const activity = useQuery(activityQuery).data ?? []
     const published = lastPublish(useQuery(deploymentsQuery).data ?? [])
     const read = Math.max(0, ...machines.map((m) => m.seen_at ?? 0))
@@ -149,6 +149,15 @@ function Dashboard({machines}: {machines: Machine[]}) {
                                             className={buttonClass({variant: 'ghost', size: 'sm'})}
                                         >
                                             {t.open(item.title)}
+                                            <ArrowRight className='k-icon k-icon--sm' />
+                                        </Link>
+                                    ) : item.device ? (
+                                        <Link
+                                            to='/devices'
+                                            search={{group: item.device.split('@')[1]}}
+                                            className={buttonClass({variant: 'ghost', size: 'sm'})}
+                                        >
+                                            {t.openDevices}
                                             <ArrowRight className='k-icon k-icon--sm' />
                                         </Link>
                                     ) : (

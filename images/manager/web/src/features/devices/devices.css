@@ -138,10 +138,15 @@
         display: flex;
         align-items: center;
         gap: 6px;
+        min-width: 0;
         font-size: 12px;
         line-height: 16px;
         color: var(--mz-warning-text);
         white-space: nowrap;
+    }
+    .k-device__warn-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .k-device__warn .k-icon {
         width: 12px;

@@ -81,7 +81,7 @@ const KINDS: Kind[] = ['server', 'relay', 'canary', 'utility']
  * A new machine for the draft, by kind, then its page, where its install ticket is. like: a server or relay to start
  * from (likeSettings), under the next free name, open from the start, mounted while open; its line says what came from
  * it and what to fill in. onTakeOver: Take over instead, for one set up by hand already, which closes it and hands
- * the name and kind typed to the page's Take over dialog (useTakeOverInstead).
+ * the name, kind, a server's group and the credential typed to the page's Take over dialog (useTakeOverInstead).
  */
 export function AddMachineDialog({
     like,
@@ -90,7 +90,7 @@ export function AddMachineDialog({
 }: {
     like?: Machine
     onClose?: () => void
-    onTakeOver?: (name: string, kind: Kind) => void
+    onTakeOver?: (name: string, kind: Kind, group: string, credentials: string) => void
 }) {
     const id = useId()
     const names = (useQuery(machinesQuery).data ?? []).map((x) => x.name)
@@ -192,7 +192,12 @@ export function AddMachineDialog({
                                 variant='secondary'
                                 onClick={() => {
                                     shut(false)
-                                    onTakeOver(name.trim(), settings.kind as Kind)
+                                    onTakeOver(
+                                        name.trim(),
+                                        settings.kind as Kind,
+                                        (settings.kind === 'server' && settings.group) || '',
+                                        credentials,
+                                    )
                                 }}
                             >
                                 <Download />

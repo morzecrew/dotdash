@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
-import type {Group} from '@/features/devices/api'
+import type {Device, Group} from '@/features/devices/api'
 import type {Machine} from '@/features/machines/api'
 
 import {slowOf} from '@/shared/slow'
@@ -115,6 +115,15 @@ describe('attention', () => {
             ['m:r1', 'bad', `Down: ${server.health}`],
             ['c:x', 'bad', 'x said'],
             ['m:a2', 'warn', 'row 20m old'],
+        ])
+    })
+
+    it('lists a device’s warnings after the machines’, naming it', () => {
+        const phone = {id: 'phone@g', name: 'phone', group: 'g', warnings: ['17.1 GB on 2026-12-18']} as Device
+        const items = attention([], [check('x', 'fail')], [phone, {...phone, id: 'tv@g', warnings: []}])
+        expect(items.map((i) => [i.key, i.tone, i.title, i.detail, i.device])).toEqual([
+            ['c:x', 'bad', 'x', 'x said', undefined],
+            ['d:phone@g:17.1 GB on 2026-12-18', 'warn', 'phone@g', '17.1 GB on 2026-12-18', 'phone@g'],
         ])
     })
 })

@@ -1,6 +1,6 @@
 import type {Deployment} from '@/features/apply/api'
 import type {Check} from '@/features/checks/api'
-import type {Group} from '@/features/devices/api'
+import type {Device, Group} from '@/features/devices/api'
 import {COVER_APPS, shownName, type Machine} from '@/features/machines/api'
 import {healthOf, verdict} from '@/features/machines/health'
 import type {SlowOf} from '@/shared/slow'
@@ -64,12 +64,14 @@ export type Attention = {
     title: string
     detail?: string
     machine?: string
+    /** The device it names, as name@group. */
+    device?: string
     /** The machines it names. */
     machines?: string[]
 }
 
-/** What wants looking at, worst first: machines gone wrong or worth a look, then checks failing. */
-export function attention(machines: Machine[], checks: Check[]): Attention[] {
+/** What wants looking at, worst first: machines gone wrong or worth a look, checks failing, then devices' warnings. */
+export function attention(machines: Machine[], checks: Check[], devices: Device[] = []): Attention[] {
     const fromMachines = machines.flatMap((m): Attention[] => {
         const v = verdict(m)
         if (v !== 'bad' && v !== 'warn') return []
@@ -93,8 +95,11 @@ export function attention(machines: Machine[], checks: Check[]): Attention[] {
     const fromChecks = checks
         .filter((c) => c.state === 'fail')
         .map((c): Attention => ({key: `c:${c.key}`, tone: 'bad', title: c.title, detail: c.said, machines: c.machines}))
+    const fromDevices = devices.flatMap((d) =>
+        d.warnings.map((w): Attention => ({key: `d:${d.id}:${w}`, tone: 'warn', title: d.id, detail: w, device: d.id})),
+    )
     const rank = (a: Attention) => (a.tone === 'bad' ? 0 : 1)
-    return [...fromMachines, ...fromChecks].sort((a, b) => rank(a) - rank(b))
+    return [...fromMachines, ...fromChecks, ...fromDevices].sort((a, b) => rank(a) - rank(b))
 }
 
 /** Machines by the release they run, most first: "0.26.0 · 4". */

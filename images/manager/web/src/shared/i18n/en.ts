@@ -174,6 +174,7 @@ export const en = {
         attention: 'What needs you',
         open: (name: string) => `Open ${name}`,
         openCheck: 'Open check',
+        openDevices: 'Open devices',
         glance: 'The network at a glance',
         spans: {day: '24 h', week: '7 d'},
         before: {day: 'the day before', week: 'the week before'},
