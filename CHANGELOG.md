@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Servers and relays: the `shaper` profile caps everything the machine sends at `shaper_rate` Mbit/s, shared flow by flow, so one device's long download can't fill a small machine's CPU and slow every other device. Off by default; dropping the profile puts the kernel's own queue back.
+
 - Manager: a device's warning, such as a big day of traffic you know the reason for, can be dismissed from Overview or the device's menu on Devices. It stays dismissed while it says the same, and a new day or a new address shows again.
 
 ## [0.40.0] - 2026-12-19

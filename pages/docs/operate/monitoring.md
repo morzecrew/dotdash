@@ -84,7 +84,8 @@ the Mac.
 
 The CPU card is marked ⚠ at busy 90 % or more, or steal 10 % or more. Busy
 near 100 % for hours, with latency rising with it, calls for a bigger
-machine, or fewer devices through it. Steal of 10 % or more that lasts is the
+machine, or fewer devices through it. Busy that peaks while one device
+downloads can be [capped](#cap-what-one-device-can-take) instead. Steal of 10 % or more that lasts is the
 provider taking CPU it sold: a resize may not cure it, a move to another host
 might. Memory in use near 100 % calls for more memory.
 
@@ -100,6 +101,39 @@ History keeps every round for 7 days, then hourly figures for 90 days. Ten
 canaries reading every minute keep a few MB a day. It is sealed under the
 master key. Snapshots and the recovery kit don't carry it, so a restored
 manager starts it anew.
+
+## Cap what one device can take
+
+A server or relay that is fine most of the day, and full while one device
+pulls as fast as it can, can send at a cap below that: its CPU keeps room,
+and every device gets its turn. The `shaper` profile caps everything the
+machine sends out at `shaper_rate` Mbit/s, shared flow by flow, so a page
+load or a click goes ahead of a download. Only what leaves is capped, which
+caps a device's traffic both ways.
+
+Read what the machine sends while its CPU card reads 90 % busy or more, on
+the machine:
+
+```sh
+dev=$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+a=$(cat /sys/class/net/$dev/statistics/tx_bytes); sleep 10
+b=$(cat /sys/class/net/$dev/statistics/tx_bytes); echo "$(( (b - a) / 1250000 )) Mbit/s"
+```
+
+Set `shaper_rate` to about 90 % of that, or of the plan's port speed if that
+is lower, then add `shaper` to the profiles the machine runs:
+
+```sh
+sudo morzer config get installation.profile   # such as xdns
+sudo morzer config set shaper_rate=180
+sudo morzer config set installation.profile=xdns,shaper
+```
+
+To turn it off, set the profiles back without `shaper`, or
+`sudo morzer config unset installation.profile` where it was the only one:
+the kernel's own queue comes back. With `shaper_rate` at `0`, or a queue of
+your own on the uplink, which the shaper leaves alone, the apply fails and
+is rolled back.
 
 ## Checks
 

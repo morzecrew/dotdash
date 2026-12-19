@@ -64,13 +64,14 @@ jobs:
         run: pipx run "zizmor==${ZIZMOR}" --offline .github/workflows
 
       # Bundles share no directory, so what two of them must hold alike is
-      # copied: the server's and the relay's metrics, site and device traffic;
-      # the CDN disguise in the relay's inbound, client-config's outbounds and
-      # its links' extra; the QUIC opener's mask in each of its copies.
+      # copied: the server's and the relay's metrics, site, shaper and device
+      # traffic; the CDN disguise in the relay's inbound, client-config's
+      # outbounds and its links' extra; the QUIC opener's mask in each of its
+      # copies.
       - name: Drift between bundles
         run: |
           set -euo pipefail
-          for f in metrics/metrics.sh metrics/metrics.jq site/index.html; do
+          for f in metrics/metrics.sh metrics/metrics.jq site/index.html shaper/shaper.sh; do
             cmp "bundles/server/${f}" "bundles/relay/${f}"
           done
           traffic() { sed -n '/^if .*DEVICE_TRAFFIC:-false}" = true/,/^fi$/p' "bundles/$1/tasks/facts.sh"; }

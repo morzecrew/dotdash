@@ -28,6 +28,7 @@ Set one with `sudo morzer config set <name>=<value>`. A
 | `gateway_interval` | `60` | seconds between fetches of every group's device list; a device added or deleted on a server reaches the relay within it |
 | `tcp_congestion` | `bbr` | toward devices: `bbr`, or `cubic` for a kernel without `tcp_bbr`, where `bbr` fails the apply and morzer rolls it back |
 | `network_mtu` | unset | for an [uplink below 1500](../operate/relay.md#an-uplink-below-1500), 1280 to 1500, such as `1450`, for `dotdash-relay_default` and `dotdash-relay_edge`; unset is 1500, `0` is refused. Restarts Xray and Caddy |
+| `shaper_rate` | `0` | with `shaper`, the Mbit/s the relay sends out at most, everything it sends included; `0` fails the apply ([how to pick it](../operate/monitoring.md#cap-what-one-device-can-take)) |
 | `log_level` | `error` | `debug`, `info`, `warning`, `error` or `none`; no access log. `info` and `debug` log destinations, so use them only to debug |
 | `reality_max_time_diff` | `120000` | milliseconds a REALITY hello may be off this machine's clock; outside it, the device gets the site. `0` takes any. Keep the clock in sync |
 | `ipv6` | `allow` | `block`: IPv6 destinations stop at the relay; names still go on |
@@ -87,6 +88,7 @@ Set them in `installation.profile`, comma-separated. Any combine.
 | `metrics` | the relay's [metrics](../operate/relay.md#metrics) |
 | `device-traffic` | bytes per device, by [pseudonym](../guides/relay-groups.md#pseudonyms), in the facts, for the [manager](../get-started/devices.md#leaked-links); servers see the relay as one client |
 | `device-addresses` | addresses per device, counts only, in the facts ([Devices at several addresses](../operate/relay.md#devices-at-several-addresses)) |
+| `shaper` | a [cap](../operate/monitoring.md#cap-what-one-device-can-take) at `shaper_rate` on everything the relay sends, shared flow by flow |
 | `own-site` | deprecated, does nothing; keep it while you may [roll back to 0.28](../operate/relay.md#roll-back-to-028) |
 
 After turning on `mkcp` or `hysteria2`, open the UDP port in the provider's

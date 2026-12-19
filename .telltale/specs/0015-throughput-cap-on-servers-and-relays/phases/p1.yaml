@@ -1,0 +1,140 @@
+# telltale: the log of phase 1 of spec 0015: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 15
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-19T21:33:28Z"
+  plan: |-
+    Files: bundles/server/compose/shaper.yaml and bundles/relay/compose/shaper.yaml, the shaper service (rows 1, 4, 8: host network, 0:0, read_only, cap_drop ALL + NET_ADMIN alone, no-new-privileges, pids 32, mem 32m, local log 1m x2, the script file alone mounted read-only, tmpfs /run, healthcheck test -e /run/healthy); bundles/{server,relay}/shaper/shaper.sh, one script copied alike (rows 2, 3, 6, 7, 8, 9: rate 0 or less exits with row 2's message; devices of ip -4/-6 route show default, once each; tc qdisc/class/qdisc replace as row 6; replace only 5e7a: or a kernel default; rate checked from tc -j class show, bytes/s; re-check every 10 s; /run/healthy; SIGTERM deletes root handle 5e7a: only, with the handle on the delete); bundles/server/manifest.yaml (shaper profile, combinable, shaper_rate as design 5.1, openvpn image comment) and bundles/relay/manifest.yaml (same, plus the openvpn pin at the server's digest, row 5); bundles/server/hooks/policy and the openvpn.yaml comment (the policy refuses any host-network or root container today: shaper admitted as root with NET_ADMIN alone); .github/smoke.d/wave-host/14-shaper.sh and .github/relay-smoke.d/wave-profiles/44-shaper.sh (row 10's five checks plus row 4's settings read back from docker inspect); .github/workflows/lint.yml drift check holds the two scripts alike; docs pages/docs/reference/server-parameters.md, reference/relay.md, operate/monitoring.md (row 11); CHANGELOG.md one Added entry. Unsettled by the spec: (a) row 7's kernel defaults omit noqueue, the root of every veth, bridge and VLAN device and of the CI rig's eth0, so row 10 cannot pass as written: add noqueue (departure, row 7); (b) hooks/policy refuses a host-network or root container and runs after every apply, so the profile would always roll back: admit the shaper there (unlisted, proposes a row); (c) row 10's 'stays unhealthy' under morzer means the apply fails and rolls back: the tbf test asserts that (row 10 discovery). Minor, decided in code: healthcheck interval 10 s, retries 3, start_period 10 s, start_interval 2 s; messages logged when they change, not every round; no default route at all is healthy (nothing to shape).
+- n: 2
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-19T21:33:40Z"
+  attempt: 1
+  claim: |-
+    A device with no queue of its own (veth, bridge, VLAN) has the kernel default root noqueue, which row 7's list leaves out: the CI rig's eth0 is a veth, so row 10's checks could never see the shaper applied, and a host whose default route leaves by a bridge could never be shaped
+  evidence: |-
+    `docker run --rm --entrypoint ip ghcr.io/morzecrew/openvpn:2.6.23 -o link show eth0` 2: eth0@if4260: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP
+  action: departed
+  proposal: |-
+    ASSUMED: The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or a kernel default (mq, pfifo_fast, fq_codel, fq, noqueue). Any other root is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+  options:
+  - |-
+    keep row 7's list: the rig's eth0 is never shaped, row 10 cannot pass in CI, bridge-uplinked hosts refuse the profile
+  - |-
+    add noqueue: deleting the root returns noqueue on such a device, so the kernel default still comes back
+  lean: add noqueue
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-19T21:33:48Z"
+  attempt: 1
+  claim: |-
+    The server's hooks/policy, run by smoke_test after every apply, refuses any container on the host's network, any root user and any added capability but vpn's, so the shaper profile would always fail its apply and roll back
+  evidence: bundles/server/hooks/policy:226-243
+  action: decided
+  proposal: |-
+    ASSUMED: The server's policy (hooks/policy) admits one container on the host's network, shaper, as root with NET_ADMIN alone, read-only and unprivileged; any other container there, and the shaper with any other capability, is a violation.
+  options:
+  - "leave the policy alone: the profile can never be applied on a server"
+  - |-
+    drop the host-network and root checks for every service: loses the invariant for the rest
+  - an exception for shaper alone, its capability held to NET_ADMIN
+  lean: an exception for shaper alone, its capability held to NET_ADMIN
+- n: 4
+  decision: 10
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-19T21:33:48Z"
+  attempt: 1
+  claim: |-
+    morzer's apply waits on every service's health (compose up --wait), so a shaper left unhealthy by a tbf root fails the apply, which rolls back and removes it: the check sees a refused apply with the tbf still in place, not a service that stays unhealthy
+  evidence: "../morzer@000cdfd4:internal/adapters/runtime/compose/compose.go:598-606"
+  action: departed
+  proposal: |-
+    ASSUMED: Tests run only on GitHub runners, in the server and relay smokes: under the profile at rate R the default-route device has root htb 5e7a: with class 5e7a:1 at R mbit and fq_codel under it, and the service is healthy; the class counter grows after traffic leaves; with the profile off the runner's previous root returns; rate 0 fails the apply and rolls back; a tbf root set first fails the apply too, which rolls back, and the tbf is still in place.
+  options:
+  - |-
+    keep the shaper running unhealthy for the check, outside morzer: tests a state no operator reaches
+  - assert the refused apply and the tbf still in place
+  lean: assert the refused apply and the tbf still in place
+- n: 5
+  decision: 4
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-19T21:39:09Z"
+  attempt: 1
+  claim: |-
+    Both shaper.yaml files hold row 4 as written: host network, 0:0, read-only, ALL dropped and NET_ADMIN alone added, no-new-privileges, pids 32, 32m, the script file alone bound read-only and a tmpfs at /run, never privileged; the server's policy refuses any other capability for it, and both smokes read these settings back from docker inspect on GitHub's runners (14-shaper.sh, 44-shaper.sh), not run locally
+  evidence: |-
+    `docker compose -f bundles/relay/compose/shaper.yaml config --format json | jq -c .services.shaper` {"network_mode":"host","user":"0:0","read_only":true,"privileged":null,"cap_drop":["ALL"],"cap_add":["NET_ADMIN"],"security_opt":["no-new-privileges:true"],"pids_limit":32,"mem_limit":"33554432","volumes":[{"type":"bind","target":"/shaper/shaper.sh","read_only":true}],"tmpfs":["/run:size=64k"]}
+  action: decided
+- n: 6
+  at: "2026-12-19T21:39:16Z"
+  note: |-
+    Followed as written, worth naming: row 7 tells a kernel default by kind, so an operator's own fq or fq_codel root (handle 8001: and up) is replaced too, and on stop the kernel's default comes back, not theirs; telling defaults by handle 0: would leave those alone. Every relay now pulls the OpenVPN image (row 5), as every server already does; nothing starts without the profile. Minor choices in code: healthcheck interval 10 s, retries 3, start_period 10 s, start_interval 2 s (a refused apply over a foreign root fails in about 40 s); each note logged once until it changes; no default route at all counts as healthy; a rate's leading zeros are dropped before arithmetic; the rate is read back from tc -j (bytes/s), the leaf from its 0x5e7b. lint.yml's drift check now holds the two shaper.sh copies alike. The smokes shape the rig's own eth0 (a dind container's veth, noqueue), never the runner's, and check the IPv4 default route's device only; bundle-ci's rehearse.sh would run them on a workstation as it runs the client smoke's nft tables.
+- n: 7
+  decision: 7
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-19T21:47:00Z"
+  attempt: 1
+  claim: |-
+    Telling a kernel default by kind alone replaces an operator's own root of a default kind, such as an fq set by hand for pacing, which §4's goal 'never touch a queue another tool on the machine set' forbids; the kernel attaches its default roots at handle 0:, where a root set with tc gets 8001: or above
+  evidence: |-
+    `tc qdisc show dev eth0 root` qdisc noqueue 0: root refcnt 2 (a kernel default; tc/tc_qdisc.c prints the handle as %x:, so a kernel-attached root reads 0:)
+  action: departed
+  proposal: |-
+    ASSUMED: The shaper replaces a root qdisc only when it is its own (handle 5e7a:) or the kernel's default (handle 0:, of kind mq, pfifo_fast, fq_codel, fq or noqueue). Any other root, an operator's own of a default kind included, is left in place, the service logs "X has a root qdisc of its own (<kind>): the shaper leaves it", and stays unhealthy.
+  options:
+  - |-
+    by kind alone, as row 7 reads: an operator's own fq or fq_codel is replaced, and on stop the kernel's default comes back, not theirs
+  - |-
+    by kind at handle 0:: an operator's own root of a default kind is left, and the profile refused until they delete it
+  lean: "by kind at handle 0:"
+- n: 8
+  at: "2026-12-19T21:47:07Z"
+  note: |-
+    Correction to p1#7's evidence: no tc command was run on this machine. The line quoted is the form tc prints, read from iproute2's source (tc/tc_qdisc.c prints a qdisc's handle with sprintf "%x:", so the kernel's handle 0 reads 0:), with the container veth's qdisc noqueue from ip link (p1#2). The kernel's automatic handles for a root set with tc start at 8001:; the smokes' tbf at 77: exercises a root of another kind, not an operator's own root of a default kind, which CI does not test.
+- n: 9
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-19T21:47:50Z"
+  attempt: 1
+  claim: |-
+    bundle-ci's smoke runs every hook inside a rig, a privileged dind container, so the default-route device the smokes shape is the rig's own eth0 (a veth), never the runner's; and bundle-ci's rehearse.sh runs the same hooks in a rig on a workstation, which nothing in the hooks refuses
+  evidence: ".github/workflows/_bundle.yml:85-91"
+  action: departed
+  proposal: |-
+    ASSUMED: The shaper's tests are the server and relay smoke hooks, which shape the rig's own default-route device in its own namespace, never the runner's or a workstation's; CI runs them on GitHub's runners, and a rehearsal on a workstation runs them in its rig there, loading sch_htb, sch_fq_codel, sch_tbf and sch_fq on that host.
+  options:
+  - |-
+    refuse to run off GitHub's runners: the rig carries no sign of where it runs, and the client smoke's nft tables already load modules in a rehearsal
+  - "run in the rig as every smoke hook does, the queue the rig's own"
+  lean: "run in the rig as every smoke hook does, the queue the rig's own"
+- n: 10
+  decision: 1
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-19T21:47:50Z"
+  attempt: 1
+  claim: |-
+    morzer pulls every image a manifest pins at install and update, so the relay's new OpenVPN pin (row 5) puts that image on every relay, profile or not; no shaper container, queue or mount exists without the profile
+  evidence: "../morzer@000cdfd4:internal/domain/image.go:327-329"
+  action: departed
+  proposal: |-
+    ASSUMED: Servers and relays each gain a shaper profile, listing compose/shaper.yaml, under which a shaper service caps everything the machine sends out by each device a default route leaves by (IPv4 and IPv6, each device once). Without the profile no shaper service runs and no queue of its own exists; its image is pulled with the release's others.
+  options:
+  - |-
+    pull the image only under the profile: morzer has no per-profile image list
+  - accept the pull, as every server already pulls it
+  lean: accept the pull, as every server already pulls it
+- n: 11
+  at: "2026-12-19T21:47:57Z"
+  review: |-
+    17 findings: 3 fixed (2 and 3: a kernel default is now told by handle 0: as well as kind, so an operator's own fq or fq_codel root is left and the docs' 'a queue of your own' holds, logged p1#7, with an fq-at-88: check in both smokes; 11: ours() checks the ceil too), 2 logged (8: the smokes shape the rig's own eth0, p1#9; 9: every relay pulls the OpenVPN image, p1#10), 9 already logged (1: p1#2; 4, 5: p1#3; 6, 7: p1#4; 10, 12, 14, 17: note p1#6), 3 kept as built (13: INT trapped as the kill switch traps it; 15: morzer's int type lets only a sign through, which gets row 2's message; 16: row 4's settings read back and rate 0 checked first)
