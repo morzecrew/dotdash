@@ -64,6 +64,7 @@ import {
     cancelTicket,
     kindLabel,
     machineQuery,
+    machinesQuery,
     makeTicket,
     shownName,
     ticketCommand,
@@ -76,6 +77,8 @@ import {pollsEvery} from './health'
 import {AddMachineDialog, SettingsDialog, useRemove} from './MachineEdit'
 import type {Choices, Kind} from './MachineForm'
 import {nameRelease, releaseNotes, ticketWhy, TIMER, within, type Offer} from './release'
+import {UpstreamsField} from './UpstreamsField'
+import {parse, type Problem} from './upstreams'
 
 const t = en.ticket
 const m = en.machine
@@ -1042,7 +1045,13 @@ export function UpdateDialog({machine, offer, onClose}: {machine: Machine; offer
     )
 }
 
-/** Install: the one ticket that asks for a domain and upstreams, which go into its script alone. */
+/**
+ * Install: the one ticket that asks for a domain and upstreams, which go into its script alone; a server's or relay's
+ * certificate over acme-dns, where the manager follows one.
+ */
+const ISSUERS = ['acme', 'acme-dns'] as const
+type Issuer = (typeof ISSUERS)[number]
+
 function InstallDialog({
     machine,
     onOpenChange,
@@ -1059,11 +1068,15 @@ function InstallDialog({
     const id = useId()
     const [domain, setDomain] = useState('')
     const [upstreams, setUpstreams] = useState('')
+    const [problems, setProblems] = useState<Problem[]>([])
+    const [issuer, setIssuer] = useState<Issuer>('acme')
     const [address, setAddress] = useState('')
     const [nameserver, setNameserver] = useState('')
     // The name last left, which the manager looks up: a domain's, or acme-dns's nameserver's.
     const [looked, setLooked] = useState<Record<string, string>>({})
     const kind = machine.kind
+    const sited = kind === 'server' || kind === 'relay'
+    const acmeDns = useQuery(machinesQuery).data?.some((x) => x.kind === 'utility') ?? false
     const field = (
         key: string,
         label: string,
@@ -1101,12 +1114,18 @@ function InstallDialog({
             note={m.ticketNoteShort}
             onSubmit={(e) => {
                 e.preventDefault()
+                const read = kind === 'server' ? parse(upstreams) : null
+                if (read && 'problems' in read) {
+                    setProblems(read.problems)
+                    return
+                }
                 onTicket({
                     action: 'install',
                     domain: domain || null,
                     upstreams: upstreams || null,
                     address: address || null,
                     nameserver: nameserver || null,
+                    cert_issuer: sited && acmeDns && issuer === 'acme-dns' ? issuer : null,
                 })
             }}
             footer={
@@ -1133,15 +1152,42 @@ function InstallDialog({
                     <TriangleAlert className='k-icon' />
                     <span>{m.installWarning}</span>
                 </div>
-                {(kind === 'server' || kind === 'relay') &&
-                    field('domain', m.domain, domain, setDomain, m.domainHint, true)}
+                {sited && field('domain', m.domain, domain, setDomain, m.domainHint, true)}
+                {sited && acmeDns && (
+                    <div className='k-field'>
+                        <label
+                            className='k-label'
+                            htmlFor={`${id}-issuer`}
+                        >
+                            {m.certificate}
+                        </label>
+                        <div className='k-select-wrap'>
+                            <select
+                                id={`${id}-issuer`}
+                                className='k-select'
+                                value={issuer}
+                                onChange={(e) => setIssuer(e.target.value as Issuer)}
+                            >
+                                {ISSUERS.map((i) => (
+                                    <option
+                                        key={i}
+                                        value={i}
+                                    >
+                                        {m.issuers[i]}
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown className='k-icon' />
+                        </div>
+                        {issuer === 'acme-dns' && <span className='k-hint'>{m.acmeDnsHint}</span>}
+                    </div>
+                )}
                 {kind === 'server' && (
-                    <SecretField
-                        multiline
-                        label={m.upstreams}
-                        hint={m.upstreamsHint}
+                    <UpstreamsField
                         value={upstreams}
                         onChange={setUpstreams}
+                        problems={problems}
+                        onProblems={setProblems}
                     />
                 )}
                 {kind === 'utility' && (

@@ -130,3 +130,67 @@ test('acme-dns set up by hand is taken over: its ticket reads it and joins it as
         await service.dispose()
     }
 })
+
+// A server installed from the manager: its upstreams row by row, read back as lines, its certificate over acme-dns
+// with its parent's registration (example.net's, verified) and the profiles its lines need, all in its script.
+test('a server is installed with its upstreams as rows, and its certificate over acme-dns', async ({page, request}) => {
+    const service = new Service(true, 'utility')
+    const refused = cspRefusals(page)
+    try {
+        await service.start()
+        await virtualAuthenticator(page)
+        await setUp(page, service)
+        const added = await page.request.post(`${service.url}/api/machines`, {
+            data: {name: 'a2', settings: {kind: 'server', group: 'a'}},
+            headers: {Origin: service.url},
+        })
+        expect(added.ok()).toBe(true)
+
+        await page.goto(`${service.url}/machines/a2`)
+        await page.getByRole('button', {name: 'Install…'}).click()
+        const install = page.getByRole('dialog', {name: 'Install a2'})
+        await install.getByLabel('Domain').fill('a2.example.net')
+        await install.getByLabel('Certificate').selectOption('acme-dns')
+
+        await install.getByRole('button', {name: 'Add upstream'}).click()
+        await install.getByLabel('Name').fill('isp-a')
+        await install.getByLabel('Address').fill('203.0.113.7:1080')
+        await install.getByLabel('User').fill('alice')
+        await install.getByLabel('Password').fill('p:a@ss')
+        await install.getByLabel('Warm').fill('4')
+        await install.getByRole('button', {name: 'Done'}).click()
+        await expect(install.getByText('warm 4')).toBeVisible()
+        await install.getByRole('button', {name: 'Add upstream'}).click()
+        await install.getByLabel('Way out').selectOption('openvpn')
+        await install.getByLabel('Name').fill('vpn')
+        await install.getByLabel('Config').fill('H4sIAAAA')
+        await install.getByLabel('For IPv6 destinations').check()
+        await install.getByRole('button', {name: 'Done'}).click()
+        await expect(install.getByText('IPv6', {exact: true})).toBeVisible()
+
+        await install.getByRole('button', {name: 'Lines'}).click()
+        const lines = install.getByRole('textbox', {name: 'Upstreams'})
+        await expect(lines).toHaveValue(
+            'name=isp-a warm=4 | socks5://alice:p:a@ss@203.0.113.7:1080\nname=vpn group=ipv6 | openvpn://H4sIAAAA',
+        )
+        await lines.fill((await lines.inputValue()) + '\nsocks5:/bob:x@198.51.100.9:1080')
+        await install.getByRole('button', {name: 'Rows'}).click()
+        await expect(install.getByText(/^Line 3 doesn’t read: it is no way out/)).toBeVisible()
+        await lines.fill((await lines.inputValue()).replace('socks5:/bob', 'socks5://bob'))
+        await install.getByRole('button', {name: 'Rows'}).click()
+        await expect(install.getByRole('button', {name: 'Edit Upstream 3'})).toBeVisible()
+        await install.getByRole('button', {name: 'Remove Upstream 3'}).click()
+
+        await install.getByRole('button', {name: 'Make the ticket'}).click()
+        const command = (await page.getByTestId('ticket-command').textContent()) ?? ''
+        const script = await (await request.get(command.split(' ')[2] ?? '')).text()
+        expect(script).toContain(
+            '--domain a2.example.net \\\n  --profile warm,openvpn \\\n  --set cert_issuer=acme-dns',
+        )
+        expect(script).toContain('secret set acme_dns <<')
+        expect(script).toContain('name=isp-a warm=4 | socks5://alice:p:a@ss@203.0.113.7:1080\nname=vpn group=ipv6')
+        expect(refused).toEqual([])
+    } finally {
+        await service.dispose()
+    }
+})

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Manager: Install asks a server's upstreams as rows, each unfolding into the fields its way out needs, or as lines to paste from another server, and names a line that doesn't read before it makes the ticket.
+
+- Manager: Install offers a server or relay its certificate over acme-dns where the manager follows one, with its parent's registration in the script. It is refused until that parent's CNAME points at its registration.
+
+### Changed
+
+- Manager: a server installed from the manager comes up with the `warm` and `openvpn` profiles its upstreams' `warm=` and `openvpn://` lines need, so those lines carry from the first apply.
+
 ### Fixed
 
 - Manager: a server or relay still under Let's Encrypt over HTTP gets its parent's acme-dns registration too, so `morzer config set cert_issuer=acme-dns` on it works. Before, its Caddy found no registration, failed its health check, and morzer rolled the switch back.

@@ -262,6 +262,38 @@ def test_machines_under_a_parent_get_its_registration_once_its_cname_pointed_at_
     assert next(x for x in checks.machines(net) if x.key == "acme-dns-parents").state == "fail"
 
 
+def test_install_under_acme_dns_carries_its_parents_registration_and_refuses_what_cant_hold():
+    from dotdash_manager.adapters.morzer import Authority
+
+    def install(name: str, kind: str, domain: str, issuer: str | None = "acme-dns", roster: str = ROSTER) -> str:
+        net.live = net.draft = Copy(roster=loads(roster + '\n[[relay]]\nname = "r1"\n'))
+        return tickets.script(net, name, kind, "install", {"domain": domain, "cert_issuer": issuer,
+                                                         "upstreams": "socks5://u:p@203.0.113.7:1080"})
+
+    net = Aggregate()
+    key, public = state.signing_key()
+    net.authority = Authority(target="s3://b/net", key=key, identity="AGE-SECRET-KEY-1X", public=public, recipient="age1r")
+    gone = "s.example.net has no acme-dns registration whose CNAME points at it yet: register it on acme-dns's page"
+    with pytest.raises(Refused, match=gone):
+        install("a1", "server", "a1.s.example.net")
+    r = acme.parse(json.dumps(REG))
+    net.settings = net.settings.model_copy(update={"registrations": {"s.example.net": r}})
+    with pytest.raises(Refused, match=gone):
+        install("a1", "server", "a1.s.example.net")
+    net.settings = net.settings.model_copy(update={"registrations": {"s.example.net": r.model_copy(update={"verified_at": 1})}})
+    for name, kind in ("a1", "server"), ("r1", "relay"):
+        s = install(name, kind, f"{name}.s.example.net")
+        assert f"--domain {name}.s.example.net \\\n" in s and "  --set cert_issuer=acme-dns\n" in s
+        assert f"secret set acme_dns <<'DOTDASH_END'\n{acme.secret(r)}\nDOTDASH_END" in s.split("\nelse\n")[0]
+    assert "cert_issuer" not in install("a1", "server", "a1.s.example.net", "acme")
+    with pytest.raises(Refused, match="only for a domain of three labels or more"):
+        install("a1", "server", "example.net")
+    with pytest.raises(Refused, match="c1 is a canary: only a server's or a relay's certificate"):
+        install("c1", "canary", "c1.s.example.net")
+    with pytest.raises(Refused, match="The manager follows no acme-dns"):
+        install("a1", "server", "a1.s.example.net", roster=ROSTER.split("[[utility]]")[0])
+
+
 def test_a_machine_taken_over_again_brings_its_parents_registration_where_the_manager_has_none():
     from dotdash_manager.app import tickets
 

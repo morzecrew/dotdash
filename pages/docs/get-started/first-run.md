@@ -71,7 +71,7 @@ A machine's tickets are under **Actions**, **On the machine**:
 
 | Item | What it does |
 |---|---|
-| **Install** | Installs a new machine. Asks for its domain, and a server's upstreams. |
+| **Install** | Installs a new machine. Asks for its domain, a server's upstreams, and a server's or relay's certificate. |
 | **Take over** | In place of **Install**, for one set up by hand already: reads it and joins it. |
 | **Take over again** | Reads the machine anew and joins it again. |
 | **Sync now** | Fetches and applies its newest document. |
@@ -125,9 +125,14 @@ every machine taken over.
 2. Add devices. A name needs to be free in its group only.
 3. On **Machines**, **Add machine** with its kind, settings and own bucket
    credential. Run its **Install** ticket:
-    - **a server** needs its domain and upstreams, one per line. Upstreams are
-      never kept;
+    - **a server** needs its domain and upstreams. **Rows** lists them in
+      order: **Edit** opens one with the fields its way out needs.
+      **Lines** takes the `upstreams` secret's text, to paste from another
+      server. Upstreams are never kept;
     - **a relay** needs its domain;
+    - **Certificate**, for a server or relay, is Let's Encrypt, or Let's
+      Encrypt over DNS where the manager follows
+      [acme-dns](../guides/certificates.md#parents-from-the-manager);
     - **a canary** needs the servers and relays it watches. Its script carries
       its first document once one of them has facts.
 4. **Apply**, then **Publish**.
