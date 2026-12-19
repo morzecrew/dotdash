@@ -3,6 +3,7 @@ import {useMutation, useQueryClient, useSuspenseQuery} from '@tanstack/react-que
 import {getRouteApi} from '@tanstack/react-router'
 import {
     ArrowRightLeft,
+    BellOff,
     Boxes,
     Check,
     ChevronDown,
@@ -35,7 +36,7 @@ import {Tabs} from '@/shared/ui/Tabs'
 import {Hint, Tip} from '@/shared/ui/Tip'
 import {toast} from '@/shared/ui/Toast'
 
-import {devicesQuery, groupsQuery, keepDevice, poolsQuery, type Device} from './api'
+import {devicesQuery, groupsQuery, keepDevice, poolsQuery, useDismissDevice, type Device} from './api'
 import {AddDevice, AddGroup, DeviceAction, type Action} from './DeviceDialogs'
 import './devices.css'
 import {GroupsTab} from './GroupsTab'
@@ -653,6 +654,7 @@ function PoolFilter({value, onChange}: {value: string | null; onChange: (pool: s
 }
 
 function RowMenu({device: d, onAction}: {device: Device; onAction: (action: Action) => void}) {
+    const dismiss = useDismissDevice()
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -685,6 +687,14 @@ function RowMenu({device: d, onAction}: {device: Device; onAction: (action: Acti
                 >
                     {t.menu.renew}
                 </MenuItem>
+                {d.warnings.length > 0 && (
+                    <MenuItem
+                        icon={BellOff}
+                        onSelect={() => dismiss.mutate(d.id)}
+                    >
+                        {t.menu.dismiss}
+                    </MenuItem>
+                )}
                 <MenuItem
                     icon={Trash2}
                     danger

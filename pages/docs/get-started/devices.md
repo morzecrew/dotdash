@@ -81,3 +81,8 @@ reach the manager, never addresses.
 - **Addresses** (`device-addresses` profile on
   [relays](../operate/relay.md#devices-at-several-addresses)): three or more
   addresses at once on one relay, or two relays within 15 minutes.
+
+A warning you know the reason for, such as your own big download, goes with
+**Dismiss** on Overview or **Dismiss warning** in the device's menu on
+Devices, for every operator. It stays dismissed while it says the same, its
+gigabytes aside: a new day's traffic or a new address shows again.

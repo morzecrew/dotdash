@@ -267,6 +267,16 @@ def test_the_draft_is_edited_through_the_api_and_bumps_its_revision(tmp_path):
         assert c.put("/api/network", json={**body, "valid_days": 0}).status_code == 422
         assert c.put("/api/network", json={**body, "subscription_refresh": 25}).status_code == 422
         assert c.get("/api/apply").json()["revision"] == 6 and c.app.state.vault.network.revision == 6
+        # A device's warning set aside: gone while it says the same, its byte count aside; back on a new day.
+        vault = c.app.state.vault
+        assert c.post("/api/devices/phone@a/dismiss").headers["x-error-code"] == "manager.not_dismissable"
+        line = "phone@a: {} GB on 2026-12-18, against 2.1 GB on its usual day: if its link may have leaked, renew"
+        vault.network.observed.verdicts = [line.format("17.1"), "phone@b: 9.0 GB on 2026-12-18"]
+        assert c.post("/api/devices/phone@a/dismiss").json()["warnings"] == []
+        vault.network.observed.verdicts = [line.format("20.4")]
+        assert c.get("/api/devices").json()[0]["warnings"] == []
+        vault.network.observed.verdicts = [line.format("20.4").replace("12-18", "12-19")]
+        assert c.get("/api/devices").json()[0]["warnings"] == [line.format("20.4").replace("12-18", "12-19")[9:]]
         assert c.post("/api/devices/phone@a/renew").json()["state"] == "added", "not live: added still"
         assert c.delete("/api/devices/phone@a").status_code == 204 and c.get("/api/devices").json() == []
         assert c.delete("/api/devices/phone@a").headers["x-error-code"] == "manager.no_device"
