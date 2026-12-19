@@ -1585,6 +1585,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cap-what-one-device-can-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cap what one device can take
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2216,6 +2227,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cap-what-one-device-can-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cap what one device can take
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2440,7 +2462,8 @@ the Mac.</p>
 </ul>
 <p>The CPU card is marked ⚠ at busy 90 % or more, or steal 10 % or more. Busy
 near 100 % for hours, with latency rising with it, calls for a bigger
-machine, or fewer devices through it. Steal of 10 % or more that lasts is the
+machine, or fewer devices through it. Busy that peaks while one device
+downloads can be <a href="#cap-what-one-device-can-take">capped</a> instead. Steal of 10 % or more that lasts is the
 provider taking CPU it sold: a resize may not cure it, a move to another host
 might. Memory in use near 100 % calls for more memory.</p>
 <p>Paths show as one canary read them. Pick which under <strong>As read by</strong>. A machine
@@ -2453,6 +2476,30 @@ readings, so a dip on every target points at its own network.</p>
 canaries reading every minute keep a few MB a day. It is sealed under the
 master key. Snapshots and the recovery kit don't carry it, so a restored
 manager starts it anew.</p>
+<h2 id="cap-what-one-device-can-take">Cap what one device can take<a class="headerlink" href="#cap-what-one-device-can-take" title="Permanent link">&para;</a></h2>
+<p>A server or relay that is fine most of the day, and full while one device
+pulls as fast as it can, can send at a cap below that: its CPU keeps room,
+and every device gets its turn. The <code>shaper</code> profile caps everything the
+machine sends out at <code>shaper_rate</code> Mbit/s, shared flow by flow, so a page
+load or a click goes ahead of a download. Only what leaves is capped, which
+caps a device's traffic both ways.</p>
+<p>Read what the machine sends while its CPU card reads 90 % busy or more, on
+the machine:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">dev</span><span class="o">=</span><span class="k">$(</span>ip<span class="w"> </span>route<span class="w"> </span>show<span class="w"> </span>default<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/.* dev \([^ ]*\).*/\1/p'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span><span class="k">)</span>
+<span class="nv">a</span><span class="o">=</span><span class="k">$(</span>cat<span class="w"> </span>/sys/class/net/<span class="nv">$dev</span>/statistics/tx_bytes<span class="k">)</span><span class="p">;</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">10</span>
+<span class="nv">b</span><span class="o">=</span><span class="k">$(</span>cat<span class="w"> </span>/sys/class/net/<span class="nv">$dev</span>/statistics/tx_bytes<span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="k">$((</span><span class="w"> </span><span class="o">(</span><span class="nv">b</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">a</span><span class="o">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="m">1250000</span><span class="w"> </span><span class="k">))</span><span class="s2"> Mbit/s"</span>
+</code></pre></div>
+<p>Set <code>shaper_rate</code> to about 90 % of that, or of the plan's port speed if that
+is lower, then add <code>shaper</code> to the profiles the machine runs:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>get<span class="w"> </span>installation.profile<span class="w">   </span><span class="c1"># such as xdns</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">shaper_rate</span><span class="o">=</span><span class="m">180</span>
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>xdns,shaper
+</code></pre></div>
+<p>To turn it off, set the profiles back without <code>shaper</code>, or
+<code>sudo morzer config unset installation.profile</code> where it was the only one:
+the kernel's own queue comes back. With <code>shaper_rate</code> at <code>0</code>, or a queue of
+your own on the uplink, which the shaper leaves alone, the apply fails and
+is rolled back.</p>
 <h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
 <p><strong>Checks</strong>, in the sidebar, judges the fleet's security and recovery rule by
 rule: pass, warning, fail, unknown or n/a. Each names the machines and the

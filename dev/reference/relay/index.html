@@ -2473,6 +2473,11 @@
 <td>for an <a href="../../operate/relay/#an-uplink-below-1500">uplink below 1500</a>, 1280 to 1500, such as <code>1450</code>, for <code>dotdash-relay_default</code> and <code>dotdash-relay_edge</code>; unset is 1500, <code>0</code> is refused. Restarts Xray and Caddy</td>
 </tr>
 <tr>
+<td><code>shaper_rate</code></td>
+<td><code>0</code></td>
+<td>with <code>shaper</code>, the Mbit/s the relay sends out at most, everything it sends included; <code>0</code> fails the apply (<a href="../../operate/monitoring/#cap-what-one-device-can-take">how to pick it</a>)</td>
+</tr>
+<tr>
 <td><code>log_level</code></td>
 <td><code>error</code></td>
 <td><code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code> or <code>none</code>; no access log. <code>info</code> and <code>debug</code> log destinations, so use them only to debug</td>
@@ -2597,6 +2602,10 @@ address.</p>
 <tr>
 <td><code>device-addresses</code></td>
 <td>addresses per device, counts only, in the facts (<a href="../../operate/relay/#devices-at-several-addresses">Devices at several addresses</a>)</td>
+</tr>
+<tr>
+<td><code>shaper</code></td>
+<td>a <a href="../../operate/monitoring/#cap-what-one-device-can-take">cap</a> at <code>shaper_rate</code> on everything the relay sends, shared flow by flow</td>
 </tr>
 <tr>
 <td><code>own-site</code></td>

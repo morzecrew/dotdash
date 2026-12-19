@@ -2493,6 +2493,11 @@
 <td>unset</td>
 <td>The uplink's MTU, 1280 to 1500, for an <a href="../../operate/server/#an-uplink-below-1500">uplink below 1500</a>.</td>
 </tr>
+<tr>
+<td><code>shaper_rate</code></td>
+<td><code>0</code></td>
+<td>Mbit/s the machine sends out at most under the <code>shaper</code> profile, everything it sends included, where <code>0</code> fails the apply (<a href="../../operate/monitoring/#cap-what-one-device-can-take">how to pick it</a>).</td>
+</tr>
 </tbody>
 </table>
 <h2 id="transports">Transports<a class="headerlink" href="#transports" title="Permanent link">&para;</a></h2>
@@ -2794,6 +2799,10 @@
 <tr>
 <td><code>device-traffic</code></td>
 <td>Each device's bytes in the facts (<a href="../../operate/server/#device-traffic">Device traffic</a>).</td>
+</tr>
+<tr>
+<td><code>shaper</code></td>
+<td>A <a href="../../operate/monitoring/#cap-what-one-device-can-take">cap</a> at <code>shaper_rate</code> on everything the machine sends, shared flow by flow.</td>
 </tr>
 </tbody>
 </table>
