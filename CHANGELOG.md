@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Manager: a device's warning, such as unusual traffic, fits its row on Devices with the full sentence on hover, and Overview lists it among what needs you.
 
+- Manager: a dialog opened over another, such as the sign-in check over Take over, hides the one under it instead of overlapping it.
+
 ## [0.39.0] - 2026-12-17
 
 ### Added
