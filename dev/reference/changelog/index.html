@@ -6391,6 +6391,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>Manager: a server or relay still under Let's Encrypt over HTTP gets its parent's acme-dns registration too, so <code>morzer config set cert_issuer=acme-dns</code> on it works. Before, its Caddy found no registration, failed its health check, and morzer rolled the switch back.</p>
+</li>
+<li>
 <p>Manager: Overview shows at most two groups to a row, so a third no longer squeezes each group's chain until its names run over its lines.</p>
 </li>
 <li>

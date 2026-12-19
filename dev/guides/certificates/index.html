@@ -2388,7 +2388,10 @@ one acme-dns.</p>
 <h3 id="parents-from-the-manager">Parents from the manager<a class="headerlink" href="#parents-from-the-manager" title="Permanent link">&para;</a></h3>
 <p>With acme-dns followed, the manager also keeps each parent's registration and
 sends it to every server and relay under the parent as <code>acme_dns</code>. It works for
-servers and relays of dotdash 0.31 or later, under <code>cert_issuer=acme-dns</code>.</p>
+servers and relays of dotdash 0.31 or later. One still under another
+<code>cert_issuer</code> gets it too, once its CNAME points at it, so you can switch it
+with <code>sudo morzer config set cert_issuer=acme-dns</code>: its Caddy needs the
+registration in place before the switch.</p>
 <p>acme-dns's page lists each parent with its machines. For a parent with no
 registration:</p>
 <ol>
