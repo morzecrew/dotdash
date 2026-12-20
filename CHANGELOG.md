@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-20
+
 ### Added
 
 - Servers and relays: the `shaper` profile caps everything the machine sends at `shaper_rate` Mbit/s, shared flow by flow, so one device's long download can't fill a small machine's CPU and slow every other device. Off by default; dropping the profile puts the kernel's own queue back.
@@ -1605,7 +1607,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/morzecrew/dotdash/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/morzecrew/dotdash/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/morzecrew/dotdash/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/morzecrew/dotdash/compare/v0.37.0...v0.38.0
