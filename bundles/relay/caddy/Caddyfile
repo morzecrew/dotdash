@@ -1,10 +1,11 @@
 # The relay's own site. Native expansion only: {$DOMAIN}
 # from the environment when the Caddyfile is adapted.
 #
-# Port 443 here is reached only through Xray's REALITY inbound, which hands it
-# every connection that does not carry the relay's key, so a prober meets this
-# site, under a name whose DNS is this machine's. Port 80 is published
-# directly, for the ACME HTTP-01 challenge and the redirect to HTTPS.
+# The site is reached only through Xray: its REALITY inbound hands every
+# connection that does not carry the relay's key to the site's Unix socket, so
+# a prober meets this site, under a name whose DNS is this machine's, and
+# Hysteria2's masquerade asks for it on 443. Port 80 is published directly,
+# for the ACME HTTP-01 challenge and the redirect to HTTPS.
 # Where the site's certificate comes from (the cert_issuer parameter), chosen
 # by name below: Caddy has no conditional, and a snippet must be defined before
 # the global options that import it.
@@ -55,18 +56,17 @@
 	# Port 80's redirect is the http:// site below, as Caddy's own but
 	# without its Server header.
 	auto_https disable_redirects
-	# 443, which REALITY hands every connection without the relay's key,
-	# each behind a PROXY header naming the visitor (xver), so the site and a
-	# cover app see the visitor's address rather than Xray's. A header counts
-	# only from the private ranges Docker numbers its networks from, where
-	# Xray is; a connection without one, as the Hysteria2 masquerade's or a
-	# cover app's, is taken as before. First: Caddy applies the first
+	# The site's server, on 443 and on its socket (the site below), which
+	# REALITY hands every connection without the relay's key, each behind a
+	# PROXY header naming the visitor (xver), so the site and a cover app see
+	# the visitor's address rather than Xray's. Caddy takes one on a Unix
+	# socket alone, which only uid 65532 can open (the sockets volume,
+	# compose/compose.yaml); on 443, where the Hysteria2 masquerade asks
+	# without one, one is read and ignored. First: Caddy applies the first
 	# servers block that matches.
 	servers :443 {
 		listener_wrappers {
-			proxy_protocol {
-				allow 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
-			}
+			proxy_protocol
 			tls
 		}
 		protocols h1 h2
@@ -92,9 +92,10 @@ http://127.0.0.1:8081 {
 	respond /healthz 200
 }
 
-# On to one of Xray's XHTTP inbounds ({args[0]}): h2c, so stream-up and
-# stream-one survive, and no buffering either way. The address a device or a
-# CDN in front passes on in its own headers stays here.
+# On to one of Xray's XHTTP inbounds ({args[0]}), each on a socket beside the
+# site's: h2c, so stream-up and stream-one survive, and no buffering either
+# way. The address a device or a CDN in front passes on in its own headers
+# stays here.
 (to-xray) {
 	reverse_proxy {args[0]} {
 		header_up -X-Forwarded-For
@@ -164,7 +165,7 @@ http://:8091 {
 	}
 	handle @door {
 		rewrite * /{file./run/secrets/xhttp_path}{re.door.1}?{query}
-		import to-xray xray:8080
+		import to-xray unix//run/sockets/xhttp.sock
 	}
 	respond 404
 }
@@ -246,8 +247,10 @@ http://:8090 {
 }
 
 # The site, its routes and the XHTTP path: served under the relay's domain,
-# and under any name a CDN in front sends as Host (below).
+# and under any name a CDN in front sends as Host (below). On 443 and on the
+# socket REALITY hands to.
 (site) {
+	bind :443 unix//run/sockets/site.sock
 	import headers
 	handle_errors {
 		import headers
@@ -264,7 +267,7 @@ http://:8090 {
 	# routes its own.
 	@xhttp path /{file./run/secrets/xhttp_path}/*
 	handle @xhttp {
-		import to-xray xray:8080
+		import to-xray unix//run/sockets/xhttp.sock
 	}
 
 	# XHTTP through a CDN in front (cdn_hosts): a path of its own, so the
@@ -272,7 +275,7 @@ http://:8090 {
 	# session and sequence in cookies and so asks by this one path alone.
 	@cdn path /{file./run/secrets/cdn_xhttp_path}
 	handle @cdn {
-		import to-xray xray:8082
+		import to-xray unix//run/sockets/cdn.sock
 	}
 
 	# A device's subscription, 32 hex characters as the server names it (and

@@ -7,8 +7,8 @@
 #   stock proxy keeps a stock app's;
 # - doctor passes, and with the app stopped fails, naming it;
 # - another, published on a host port only, is reached as host.docker.internal;
-# - the app sees the visitor's address, which no visitor and nothing but Xray
-#   can set;
+# - the app sees the visitor's address, which no visitor and nothing but Xray,
+#   on the site's socket, can set;
 # - with cover back to pages, the bundled page is back.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
@@ -56,10 +56,10 @@ sudo morzer config set cover=http://host.docker.internal:18180 >/dev/null ||
 [ "$(page /)" = "host app" ] || die "the site is not the host-published app's: $(page / | head -c 200)"
 echo "${0##*/}: an app published on a host port is reached as host.docker.internal"
 
-# The visitor's address, which Xray hands Caddy in a PROXY header, reaches
-# the app as X-Forwarded-For: neither Xray's nor one the visitor sends. The
-# visitor is this host, as the gate sees it. A PROXY header from anywhere
-# but Xray, here Caddy's own namespace, is ignored.
+# The visitor's address, which Xray hands Caddy in a PROXY header on the
+# site's socket, reaches the app as X-Forwarded-For: neither Xray's nor one
+# the visitor sends. The visitor is this host, as the gate sees it. A PROXY
+# header over TCP, here from Caddy's own namespace, is ignored.
 sudo docker run -d --name dotdash-rig-xff-app --network "${network}" --network-alias xff-app \
   "${image}" caddy respond --listen :8080 --body '{http.request.header.X-Forwarded-For}' >/dev/null
 sudo morzer config set cover=http://xff-app:8080 >/dev/null || die "could not point cover at the address stand-in"

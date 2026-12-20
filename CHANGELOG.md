@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Manager: **Not now** on Apply leaves out a release the manager drafted for a line through it and keeps your other edits, so a Publish no longer has to take it. It stays set aside, neither drafted nor sent at the kind's hour, until **Draft it** in Settings, Updates, or a newer release.
 
+### Changed
+
+- Servers and relays: Xray and the site's Caddy pass connections to each other over Unix sockets in memory instead of the Docker network, so the site and CDN links take less CPU per MiB. Nothing to set.
+
 ### Fixed
 
 - Manager: on Apply, each machine's rollout step now ends at the card's right edge, in line with its count, with the time after it, rather than stopping short of it while a machine waits.

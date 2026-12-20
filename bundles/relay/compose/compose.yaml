@@ -58,6 +58,9 @@ services:
       # The gateway's agent writes each group's state here
       # (/run/gateway/status.json), which the tasks and the metrics read.
       - gateway:/run/gateway
+      # Where Xray hands Caddy what REALITY doesn't take, and Caddy hands
+      # Xray the XHTTP paths: Unix sockets (volumes below).
+      - sockets:/run/sockets
     tmpfs:
       # Where the image writes the config with secrets resolved, every
       # group's device ids among them, and stages a restart's beside it:
@@ -139,6 +142,8 @@ services:
       - caddy_data:/data
       # The http-origin door's address-and-status log (caddy/Caddyfile).
       - door_log:/door-log
+      # The site's socket, REALITY's target, and Xray's XHTTP inbounds'.
+      - sockets:/run/sockets
       # jq, for start.sh's TLS policies: the jq image whole, at /jq.
       - type: image
         source: ${DOTDASH_RELAY_IMAGE_JQ:?set by morzer}
@@ -147,10 +152,10 @@ services:
       - /config:uid=65532,gid=65532,mode=0700,size=8m
     ports:
       - "${DOTDASH_RELAY_PARAM_LISTEN-}:${DOTDASH_RELAY_PARAM_HTTP_PORT:-80}:80/tcp"
-    # default, Xray's, for REALITY's hand-off, XHTTP, subscriptions and the
-    # tunnel; edge, a cover app's (cover, tunnel_host), which Xray is never
-    # on, so an app reaches Caddy alone, as on a server. Both from the
-    # include above.
+    # default, Xray's, for subscriptions, the tunnel and the Hysteria2
+    # masquerade (REALITY's hand-off and XHTTP take the sockets); edge, a
+    # cover app's (cover, tunnel_host), which Xray is never on, so an app
+    # reaches Caddy alone, as on a server. Both from the include above.
     networks: [default, edge]
     logging:
       driver: local
@@ -264,3 +269,9 @@ volumes:
   # reads: in memory, never on disk. A backup copies it live (manifest.yaml).
   door_log:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=4m,uid=65532,gid=65532,mode=0700"}
+  # The Unix sockets between Xray and Caddy: Caddy's site.sock, REALITY's
+  # target, and Xray's xhttp.sock and cdn.sock, where Caddy passes the XHTTP
+  # paths. In memory, and uid 65532's alone, which both run as: no other
+  # user can open one, so Caddy takes the PROXY header on its own.
+  sockets:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}

@@ -5,8 +5,8 @@
 # so the probe is told the address) and Caddy's own CA (cert_issuer=internal,
 # offline), both from init-args:
 #
-# - REALITY's target is Caddy, under the relay's domain, and relay-entry names
-#   that domain as the site;
+# - REALITY's target is Caddy's socket, under the relay's domain, and
+#   relay-entry names that domain as the site;
 # - a probe without the key gets the relay's own certificate for that name and
 #   the bundled page, titled with it, and none for a made-up name under the
 #   relay's parent, or no name: the handshake is refused (caddy/start.sh);
@@ -64,9 +64,9 @@ gets_out() { # <port>: whether probe_url answers 204 through that device
 }
 
 sudo jq -e --arg d "${domain}" '.inbounds[0].streamSettings.realitySettings
-  | .target == "caddy:443" and .serverNames == [$d]' /etc/dotdash-relay/xray.json >/dev/null ||
-  die "REALITY's target is not Caddy under ${domain}: $(sudo jq -c '.inbounds[0].streamSettings.realitySettings | {target, serverNames}' /etc/dotdash-relay/xray.json)"
-echo "${0##*/}: REALITY's target is the relay's own site, under its own domain"
+  | .target == "/run/sockets/site.sock" and .serverNames == [$d]' /etc/dotdash-relay/xray.json >/dev/null ||
+  die "REALITY's target is not Caddy's socket under ${domain}: $(sudo jq -c '.inbounds[0].streamSettings.realitySettings | {target, serverNames}' /etc/dotdash-relay/xray.json)"
+echo "${0##*/}: REALITY's target is the relay's own site's socket, under its own domain"
 
 # A probe without the key: REALITY hands it to Caddy.
 san=$(openssl s_client -connect 127.0.0.1:443 -servername "${domain}" </dev/null 2>/dev/null |
@@ -232,7 +232,7 @@ echo "${0##*/}: cdn_hosts ends the line with cdn=, a device shaped for a CDN get
 # An app behind the site (cover): Caddy's own image answering "cover
 # app" and the X-Forwarded-For it got, on Caddy's network as cover-app,
 # serves the site, sees the visitor's address rather than Xray's (REALITY's
-# PROXY header), and doctor passes.
+# PROXY header, which Caddy takes on its socket alone), and doctor passes.
 caddy=$(service_container caddy)
 # Its site's ports take no Multipath TCP (GODEBUG=multipathtcp=0), as the
 # server's: Go 1.24+ listens with it by default.

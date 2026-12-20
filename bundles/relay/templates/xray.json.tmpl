@@ -69,9 +69,10 @@ for internal, and with acme-dns the wildcard over the domain's parent
         "network": "raw",
         "security": "reality",
         "realitySettings": {
-          {{- /* The own site's Caddy takes a PROXY header with each
+          {{- /* The own site's Caddy, on a Unix socket in the volume the
+          two share (compose/compose.yaml), takes a PROXY header with each
           connection handed to it, naming the visitor (caddy/Caddyfile). */}}
-          "target": "caddy:443", "xver": 1,
+          "target": "/run/sockets/site.sock", "xver": 1,
           "serverNames": ["{{ $site }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
@@ -150,11 +151,13 @@ for internal, and with acme-dns the wildcard over the domain's parent
     {{- end }},
     {{- /* XHTTP behind the relay's own site, which routes xhttp_path here
     over h2c, as the server's site does: the same devices, the same VLESS
-    Encryption, on to each device's servers like REALITY. On the project's network, never
-    published. */}}
+    Encryption, on to each device's servers like REALITY. On a Unix socket
+    in the volume it shares with Caddy alone (compose/compose.yaml), on no
+    network. Xray takes no port on a socket: the port is the image's, whose
+    $gatewayClients reads one off each inbound it fills. */}}
     {
       "tag": "devices-xhttp",
-      "listen": "0.0.0.0",
+      "listen": "/run/sockets/xhttp.sock",
       "port": 8080,
       "protocol": "vless",
       "settings": {
@@ -174,10 +177,11 @@ for internal, and with acme-dns the wildcard over the domain's parent
     same settings (the server's client-config); a mismatch is a 400. Request headers up to
     32 KiB: an upload's GET carries 8 KiB, some 11 KB once base64-encoded, past
     Xray's default 8192 bytes, which behind Caddy's h2c hop reset every upload
-    over about 5.5 KiB (dotdash-lab #70). */}}
+    over about 5.5 KiB (dotdash-lab #70). On a socket beside the one
+    above, its port the image's alone too. */}}
     {
       "tag": "devices-cdn",
-      "listen": "0.0.0.0",
+      "listen": "/run/sockets/cdn.sock",
       "port": 8082,
       "protocol": "vless",
       "settings": {
