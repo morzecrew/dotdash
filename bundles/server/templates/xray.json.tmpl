@@ -16,6 +16,9 @@ REALITY alone, raw or under XHTTP, as their server/1 line has them.
 REALITY owns the public TLS port. A client holding the key gets Xray; anything
 else (browsers, scanners, ACME, a CDN) is relayed to Caddy, which serves the
 cover site with its own certificate and passes the XHTTP path back here.
+Both ways are Unix sockets in a volume Xray and Caddy alone share
+(compose/compose.yaml): Caddy's site.sock, which REALITY relays to, and
+Xray's xhttp.sock and cdn.sock, where its XHTTP inbounds listen.
 Every REALITY inbound takes the PROXY header the gate opens each connection
 with, naming the visitor, and opens what it relays with one of its own
 (xver), so Caddy and the app behind it see the visitor, not Xray; the
@@ -193,7 +196,7 @@ early; no field holds one. */ -}}
         "sockopt": {"acceptProxyProtocol": true},
         "realitySettings": {
           "xver": 1,
-          "target": "{{ if $second }}127.0.0.1:4430{{ else }}caddy:443{{ end }}",
+          "target": "{{ if $second }}127.0.0.1:4430{{ else }}/run/sockets/site.sock{{ end }}",
           "serverNames": ["{{ $domain }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
@@ -219,7 +222,7 @@ early; no field holds one. */ -}}
         "sockopt": {"acceptProxyProtocol": true},
         "realitySettings": {
           "xver": 1,
-          "target": "caddy:443",
+          "target": "/run/sockets/site.sock",
           "serverNames": ["{{ $domain }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key_second"},
@@ -231,8 +234,7 @@ early; no field holds one. */ -}}
 {{- end }}
     {
       "tag": "xhttp",
-      "listen": "0.0.0.0",
-      "port": 8080,
+      "listen": "/run/sockets/xhttp.sock",
       "protocol": "vless",
       "settings": {
         "clients": {"$vlessClients": "/run/secrets/vless_clients"},
@@ -256,8 +258,7 @@ early; no field holds one. */ -}}
     over about 5.5 KiB (dotdash-lab #70). */}}
     {
       "tag": "xhttp-cdn",
-      "listen": "0.0.0.0",
-      "port": 8082,
+      "listen": "/run/sockets/cdn.sock",
       "protocol": "vless",
       "settings": {
         "clients": {"$vlessClients": "/run/secrets/vless_clients"},
@@ -290,7 +291,7 @@ early; no field holds one. */ -}}
         "sockopt": {"acceptProxyProtocol": true},
         "realitySettings": {
           "xver": 1,
-          "target": "{{ if $second }}127.0.0.1:4431{{ else }}caddy:443{{ end }}",
+          "target": "{{ if $second }}127.0.0.1:4431{{ else }}/run/sockets/site.sock{{ end }}",
           "serverNames": ["{{ $domain }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key"},
@@ -316,7 +317,7 @@ early; no field holds one. */ -}}
         "sockopt": {"acceptProxyProtocol": true},
         "realitySettings": {
           "xver": 1,
-          "target": "caddy:443",
+          "target": "/run/sockets/site.sock",
           "serverNames": ["{{ $domain }}"],
           "maxTimeDiff": {{ .Parameters.reality_max_time_diff }},
           "privateKey": {"$file": "/run/secrets/reality_key_second"},

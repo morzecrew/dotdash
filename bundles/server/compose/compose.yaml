@@ -46,6 +46,9 @@ services:
         target: /etc/xray/config.json
         read_only: true
         bind: {create_host_path: false}
+      # Where Xray hands Caddy what REALITY doesn't take, and Caddy hands
+      # Xray the XHTTP paths: Unix sockets (volumes below).
+      - sockets:/run/sockets
     tmpfs:
       # Where the image writes the config with secrets resolved; never disk.
       - /run/xray:uid=65532,gid=65532,mode=0700,size=1m
@@ -143,8 +146,8 @@ services:
   caddy:
     <<: *hardened
     image: ${DOTDASH_IMAGE_CADDY:?set by morzer}
-    # Caddy, told first which addresses are Xray's, whose PROXY headers it
-    # takes, and which names it completes TLS for (caddy/start.sh).
+    # Caddy, told first which addresses are Xray's, whom its internal
+    # listener answers, and which names it completes TLS for (caddy/start.sh).
     entrypoint: ["sh", "/etc/caddy/start.sh"]
     environment:
       DOMAIN: ${DOTDASH_DOMAIN:?install with --domain}
@@ -185,6 +188,8 @@ services:
       - subscriptions:/srv/sub:ro
       # The subscriptions' title, the exit-title service's.
       - exit:/srv/exit:ro
+      # The site's socket, REALITY's target, and Xray's XHTTP inbounds'.
+      - sockets:/run/sockets
       # jq, for start.sh's TLS policies: the jq image whole, at /jq.
       - type: image
         source: ${DOTDASH_IMAGE_JQ:?set by morzer}
@@ -417,6 +422,12 @@ volumes:
   exit:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}
   observatory:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}
+  # The Unix sockets between Xray and Caddy: Caddy's site.sock, REALITY's
+  # target, and Xray's xhttp.sock and cdn.sock, where Caddy passes the XHTTP
+  # paths. In memory, and uid 65532's alone, which both run as: no other
+  # user can open one, so Caddy takes the PROXY header on its own.
+  sockets:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=65532,gid=65532,mode=0700"}
   # The openflux profile's state: each device's key, rooms and link.
   openflux: {}

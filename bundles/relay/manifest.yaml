@@ -381,6 +381,9 @@ backup:
     # tunnel.
     caddy_data: {consistency: hot}
     door_log: {consistency: hot}
+    # The sockets between Xray and Caddy: nothing to keep, and left out, so
+    # a backup stops neither.
+    sockets: {consistency: exclude}
 
 retention:
   releases: 3

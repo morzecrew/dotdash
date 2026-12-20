@@ -1,8 +1,9 @@
 # dotdash cover site. Native expansion only: {$DOMAIN} from the environment
 # when the Caddyfile is adapted, {file.*} from the secret files on each request.
 #
-# Port 443 here is reached only through Xray's REALITY inbound, which relays
-# every connection that does not carry its key. Port 80 is published directly,
+# The site is reached only through Xray: its REALITY inbounds relay every
+# connection that does not carry their key to the site's Unix socket, and
+# Hysteria2's masquerade asks for it on 443. Port 80 is published directly,
 # as http_port, for the ACME HTTP-01 challenge and the redirect to HTTPS.
 # Where the site's certificate comes from (the cert_issuer parameter), chosen
 # by name below: Caddy has no conditional, and a snippet must be defined before
@@ -54,18 +55,17 @@
 	fallback_sni {$CERT_NAME}
 	# The redirect to HTTPS is the http:// site's, for every name.
 	auto_https disable_redirects
-	# On 443, a connection from XRAY_NET, the backend network Caddy shares
-	# with Xray alone (caddy/start.sh), may open with a PROXY header naming
-	# the visitor Xray relays, which the cover app then gets as
-	# X-Forwarded-For. Hysteria2's masquerade sends none, and is taken as
-	# Xray's own address. A header from anywhere else is read and ignored.
-	# The first servers block that names a server's address is the one it
-	# takes.
+	# The site's server, on 443 and on its socket (the site below): a
+	# connection on the socket, which only uid 65532 can open (the sockets
+	# volume, compose/compose.yaml), opens with a PROXY header naming the visitor
+	# Xray relays, which the cover app then gets as X-Forwarded-For. Caddy
+	# takes one on a Unix socket alone; on 443 one is read and ignored.
+	# Hysteria2's masquerade, on 443, sends none, and is taken as Xray's own
+	# address. The first servers block that names a server's address is the
+	# one it takes.
 	servers :443 {
 		listener_wrappers {
-			proxy_protocol {
-				allow {$XRAY_NET}
-			}
+			proxy_protocol
 			tls
 		}
 		protocols h1 h2
@@ -174,8 +174,10 @@ http://127.0.0.1:8081 {
 }
 
 # The site, its routes and the XHTTP path: served under this domain, and
-# under any name a CDN in front sends as Host (below).
+# under any name a CDN in front sends as Host (below). On 443 and on the
+# socket REALITY relays to.
 (site) {
+	bind :443 unix//run/sockets/site.sock
 	import headers
 	handle_errors {
 		import headers
@@ -214,7 +216,7 @@ http://127.0.0.1:8081 {
 	# session and sequence in cookies and so asks by this one path alone.
 	@cdn path /{file./run/secrets/cdn_xhttp_path}
 	handle @cdn {
-		reverse_proxy xray:8082 {
+		reverse_proxy unix//run/sockets/cdn.sock {
 			header_up -X-Forwarded-For
 			header_up -X-Forwarded-Host
 			header_up -X-Forwarded-Proto
@@ -230,7 +232,7 @@ http://127.0.0.1:8081 {
 	@xhttp path /{file./run/secrets/xhttp_path}/*
 	handle @xhttp {
 		# h2c so XHTTP stream-up/stream-one survive; no buffering either way.
-		reverse_proxy xray:8080 {
+		reverse_proxy unix//run/sockets/xhttp.sock {
 			# Xray needs no client addresses; keep them out of it.
 			header_up -X-Forwarded-For
 			header_up -X-Real-IP

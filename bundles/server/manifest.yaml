@@ -562,6 +562,9 @@ backup:
     subscriptions: {consistency: hot}
     exit: {consistency: hot}
     observatory: {consistency: hot}
+    # The sockets between Xray and Caddy: nothing to keep, and left out, so
+    # a backup stops neither.
+    sockets: {consistency: exclude}
 
 retention:
   releases: 3
