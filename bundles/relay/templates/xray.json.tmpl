@@ -153,10 +153,12 @@ for internal, and with acme-dns the wildcard over the domain's parent
     over h2c, as the server's site does: the same devices, the same VLESS
     Encryption, on to each device's servers like REALITY. On a Unix socket
     in the volume it shares with Caddy alone (compose/compose.yaml), on no
-    network. */}}
+    network. Xray takes no port on a socket: the port is the image's, whose
+    $gatewayClients reads one off each inbound it fills. */}}
     {
       "tag": "devices-xhttp",
       "listen": "/run/sockets/xhttp.sock",
+      "port": 8080,
       "protocol": "vless",
       "settings": {
         "clients": {"$gatewayClients": "vless"},
@@ -176,10 +178,11 @@ for internal, and with acme-dns the wildcard over the domain's parent
     32 KiB: an upload's GET carries 8 KiB, some 11 KB once base64-encoded, past
     Xray's default 8192 bytes, which behind Caddy's h2c hop reset every upload
     over about 5.5 KiB (dotdash-lab #70). On a socket beside the one
-    above. */}}
+    above, its port the image's alone too. */}}
     {
       "tag": "devices-cdn",
       "listen": "/run/sockets/cdn.sock",
+      "port": 8082,
       "protocol": "vless",
       "settings": {
         "clients": {"$gatewayClients": "vless"},

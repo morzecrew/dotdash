@@ -53,7 +53,7 @@ sudo docker run -d --name dotdash-rig-wildcard --read-only --user 65532:65532 --
   -e CERT_ISSUER=internal -e 'CERT_WILDCARD=*.s.dotdash.test' -e 'CERT_NAME=*.s.dotdash.test' \
   -e DOMAIN=x7k2.s.dotdash.test -e 'SERVER_NAMES=x7k2.s.dotdash.test cdn.example.net' -e COVER=pages \
   --sysctl net.ipv4.ip_unprivileged_port_start=0 --tmpfs /config:uid=65532,gid=65532 --tmpfs /data:uid=65532,gid=65532 \
-  -v /opt/dotdash/current/caddy:/etc/caddy:ro --mount "type=image,source=${jq_image},target=/jq" \
+  --tmpfs /run/sockets:uid=65532,gid=65532,mode=0700 -v /opt/dotdash/current/caddy:/etc/caddy:ro --mount "type=image,source=${jq_image},target=/jq" \
   -p 127.0.0.1:11443:443 --entrypoint sh "${image}" /etc/caddy/start.sh >/dev/null
 names() { # <s_client options...>: the certificate's names, or nothing when the handshake fails
   openssl s_client -connect 127.0.0.1:11443 "$@" </dev/null 2>/dev/null |
