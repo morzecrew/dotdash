@@ -1,14 +1,14 @@
-# dotdash-manager 0.40.0
+# dotdash-manager 0.41.0
 
-**Install asks a server's upstreams row by row**, each unfolding into the fields its way out needs, or as lines to paste, and turns on the `warm` and `openvpn` profiles those lines need. **A server or relay can be installed with its certificate over acme-dns**, its parent's registration in the script. A server or relay still under Let's Encrypt over HTTP now gets its parent's acme-dns registration too, so switching it to `cert_issuer=acme-dns` works (it re-creates its Caddy once when the registration first arrives).
+**Not now on Apply** leaves out a release the manager drafted for a line through it and keeps your other edits, so a Publish no longer has to take it. It stays set aside, neither drafted nor sent at the kind's hour, until **Draft it** in Settings, Updates, or a newer release. **A device's warning can be dismissed** from Overview or the device's menu on Devices; it stays dismissed while it says the same.
 
-Also fixed: a new group's first server gets its document (no empty `vless_clients`), **Take over instead** keeps the group typed, device warnings show on Overview and fit their row, dialogs no longer overlap, and Overview puts at most two groups to a row.
+Also fixed: on Apply, each machine's rollout step ends at the card's right edge, in line with its count.
 
-Its image carries morzer 0.26.0. Nothing needs doing before updating from 0.39. Going back from it is a restore, not `morzer rollback`, as for 0.39.
+Its image carries morzer 0.26.0. Nothing needs doing before updating from 0.40. Going back from it is a restore, not `morzer rollback`, as for 0.40.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.40.0
+sudo morzer update --to 0.41.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
