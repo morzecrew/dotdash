@@ -18,7 +18,11 @@ services:
     # Room for the entrypoint's own 10 s wait on Xray.
     stop_timeout: 15s
     environment:
-      XRAY_SOURCE_DIR: /etc/dotdash-client/xray
+      # Where morzer writes this release's /etc/dotdash-client/xray here:
+      # %ProgramData%\morzer\etc\dotdash-client\xray, beside CONFIG_FILE.
+      # Never /etc/... as such: Windows reads that as C:\etc, a folder any
+      # user can make, and Xray loads every *.json in it.
+      XRAY_SOURCE_DIR: ${DOTDASH_CLIENT_CONFIG_FILE}/../xray
       # Holds the secrets once resolved, so it stays in the log folder,
       # which only this account, SYSTEM and Administrators can read.
       XRAY_RUNTIME_DIR: ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/run

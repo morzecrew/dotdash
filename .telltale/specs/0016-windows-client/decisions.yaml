@@ -171,3 +171,9 @@ decisions:
     P1's pull request (dotdash#697) stays a draft until morzer ships fixes for both morzer#895 (configuration targets) and morzer#898 (the owner check on rendered secrets). min_manager_version then names the first release that has both, and the xray pin moves to the image with the windows/amd64 payload. The secrets keep their owner 65532:65532 meanwhile.
   paths:
   - bundles/client/manifest.yaml
+- id: 22
+  grade: ASSUMED
+  text: |-
+    On Windows XRAY_SOURCE_DIR is ${DOTDASH_CLIENT_CONFIG_FILE}/../xray, which is %ProgramData%\morzer\etc\dotdash-client\xray once morzer#895 is fixed. The services file never names /etc/dotdash-client/xray as such: Windows reads it as C:\etc\dotdash-client\xray, a folder any user can create, and Xray loads every *.json there.
+  paths:
+  - "bundles/client/windows/**"
