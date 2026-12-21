@@ -257,7 +257,9 @@ images:
   # The proxy-config task's shell; Xray's image has none.
   busybox: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
-  # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata.
+  # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata. So is
+  # its windows/amd64 one ("On Windows"), with wintun.dll, from the pin that
+  # carries it (platform-images#267).
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a9a778557db0b09cd4da460328efd22508c8e2cacb9967ef1fc2b5f3a4d71900
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163

@@ -129,12 +129,12 @@ To remove dotdash-client:
 2. Remove the installation. `morzer status` shows its id:
 
     ```powershell
-    morzer installation remove --force --confirm <installation id>
+    morzer installation remove --force --purge --confirm <installation id>
     ```
 
-`installation remove` keeps the data and the logs, and lists them. Xray's
-log folder also holds the config it last ran on, secrets included. Add
-`--purge` to remove them too.
+`--purge` removes the data and the logs too. Keep it: Xray's log folder also
+holds the config it last ran on, secrets included, and without `--purge` it
+stays on the disk.
 
 ## Troubleshooting
 
@@ -146,6 +146,10 @@ log folder also holds the config it last ran on, secrets included. Add
 - **Nothing gets out through the port:** `morzer logs xray` shows what Xray
   and its subscription said. `morzer task run links --output` lists each link
   and its last probe.
+- **An antivirus quarantines `xray.exe`:** it isn't code-signed, which some
+  antivirus software flags. Allow `xray.exe` and `xray-entrypoint.exe` under
+  `%ProgramData%\morzer\opt\<installation>\images`, then `morzer apply`.
+  `wintun.dll` beside them is Wintun's own, signed by WireGuard LLC.
 - **The clock:** `morzer task run location --output` compares this PC's time
   zone with the exit's, and prints the `Set-TimeZone` command that would
   match it.

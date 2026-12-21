@@ -29,15 +29,20 @@ case $LISTEN in
   0.0.0.0) host=${1:-"<this machine's address>"} ;;
   *) host=${1:-$LISTEN} ;;
 esac
+# An IPv6 address in brackets in a URL.
+case $host in
+  *:*) at="[${host}]:${PORT}" ;;
+  *) at="${host}:${PORT}" ;;
+esac
 pass=$(cat "${PROXY_PASSWORD_FILE:-/run/secrets/proxy_password}")
 cat <<EOF
 For devices on the network (as secret as a password):
-socks5h://${PROXY_USER}:${pass}@${host}:${PORT}
-http://${PROXY_USER}:${pass}@${host}:${PORT}
+socks5h://${PROXY_USER}:${pass}@${at}
+http://${PROXY_USER}:${pass}@${at}
 
 Or, for an app that asks for them apart: server ${host}, port ${PORT},
 username ${PROXY_USER}, password ${pass}.
 
-A new password, which every device then needs: sudo morzer secret rotate
-proxy_password, then run this again.
+A new password, which every device then needs:
+sudo morzer secret rotate proxy_password, then run this again.
 EOF

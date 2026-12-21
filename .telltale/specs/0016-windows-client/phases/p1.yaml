@@ -195,3 +195,103 @@ entries:
     P1 adds no WFP filter, so the guide's removal has no killswitch-off step yet and the killswitch-off task has no Windows service; P3 adds the step before installation remove, as the row says
   evidence: pages/docs/guides/client/windows.md:114-137
   action: decided
+- n: 18
+  decision: 2
+  grade: LOCKED
+  kind: blocked
+  at: "2026-12-21T21:41:28Z"
+  attempt: 1
+  claim: |-
+    Row 2 wants min_manager_version to name the morzer release that fixes morzer#895; morzer#895 is open and 0.27.0, which the manifest names, does not fix it, so the row cannot be met until morzer ships the fix
+  evidence: bundles/client/manifest.yaml:101-104
+  action: halted
+  options:
+  - |-
+    keep the draft PR open until morzer ships the #895 fix, then set min_manager_version to that release and bump the xray pin
+  - |-
+    merge P1 now with windows left out of requirements.platforms, and list it with the fix: no release lists windows meanwhile, but client-windows cannot install
+  lean: keep the draft PR open until the fix
+- n: 19
+  decision: 14
+  grade: OPEN
+  class: discovery
+  at: "2026-12-21T21:41:43Z"
+  attempt: 1
+  claim: |-
+    Row 14's A, as built: the job inits from this checkout's bundles/client in dev mode, since bundle-ci has no Windows leg to build a release; it runs no release verify, since morzer 0.27 on Windows wants the launchd programs executable, a bit a Windows checkout does not keep; and in place of xray.exe -test it checks that Xray runs the rendered config as the entrypoint's child under its virtual account with 7890 and 7891 answering, then proxy-config's output and that removal leaves no service
+  evidence: ".github/workflows/client-windows.yml:60-115"
+  action: decided
+  options:
+  - |-
+    build the release on Linux and hand it to the Windows job: a second job and an artifact for what dev mode installs the same
+  - |-
+    run xray.exe -test on the resolved config besides: needs the payload's path in morzer's store, and proves less than Xray running it
+  lean: the checkout in dev mode, Xray running in place of -test
+- n: 20
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-21T21:41:43Z"
+  attempt: 1
+  claim: |-
+    With XRAY_RUNTIME_DIR in its log folder (p1#2), the config Xray runs, secrets included, is on the BitLockered disk rather than under /var/run as on a Mac, and installation remove without --purge leaves it there
+  evidence: pages/docs/guides/client/windows.md:130-140
+  action: decided
+  proposal: |-
+    ASSUMED: On Windows Xray's resolved config, secrets included, lives in the xray service's log folder, protected by BitLocker and the folder's ACL, and the guide removes the client with installation remove --purge, which takes it
+  options:
+  - |-
+    have the entrypoint delete the resolved config when it stops: a stop by kill leaves it anyway
+  lean: "the guide's --purge"
+- n: 21
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-21T21:41:43Z"
+  attempt: 1
+  claim: |-
+    The xray image has no notices file to carry Wintun's licence; the windows payload ships Wintun's LICENSE.txt unmodified as wintun-LICENSE.txt beside wintun.dll, and the image's README lists it
+  evidence: "../platform-images-0016@f84fb7d:images/xray/README.md:1633"
+  action: departed
+  proposal: |-
+    ASSUMED: The windows payload carries Wintun's licence as wintun-LICENSE.txt beside wintun.dll, unmodified from Wintun's release zip
+  options:
+  - |-
+    start a notices file for the whole image: a file to keep for every component, for one licence that asks only to travel with the DLL
+  lean: the licence beside the DLL
+- n: 22
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-21T21:41:43Z"
+  attempt: 1
+  claim: |-
+    location on Windows names the zone through icu.dll, which Windows has from 10 1903, and reads the system default locale (GetSystemDefaultLocaleName) for the region; on 1809 to 1903 the zone is unnamed and no Set-TimeZone is suggested
+  evidence: "../platform-images-0016@f84fb7d:images/xray/entrypoint/windows.go:80-118"
+  action: decided
+  proposal: |-
+    ASSUMED: On Windows the location task maps zones through the system's icu.dll and reads the system default locale; where icu.dll is missing (before Windows 10 1903) it reports the exit's zone with no suggestion
+  options:
+  - |-
+    ship CLDR's windowsZones table in the entrypoint: a table to keep in step for the two oldest Windows 10 releases
+  lean: icu.dll, nothing suggested without it
+- n: 23
+  at: "2026-12-21T21:41:52Z"
+  note: |-
+    Deliberately not applied from §5.3 in P1: the Mac's GODEBUG=netdns=go and XRAY_TUN_SYSTEM_DNS, and a tun profile under runtimes.scm. Both settings serve the TUN's resolver and FakeDNS, which proxy mode on Windows does not run, and morzer 0.27 loads the release without a profile; P2 adds the tun profile with them.
+- n: 24
+  at: "2026-12-21T21:41:52Z"
+  note: |-
+    proxy-config on Windows prints the script's text without 'sudo ' (an administrator's PowerShell has none) and refuses a third argument the script would ignore. From the review of platform-images#267, both implementations now bracket an IPv6 address in the URLs and keep 'morzer secret rotate proxy_password' on one line, so Linux and a Mac print those two changes too.
+- n: 25
+  at: "2026-12-21T21:41:52Z"
+  note: |-
+    darwin/subscription.json.tmpl now serves windows too and quotes its path with backslashes doubled; on a Mac, whose paths hold neither quotes nor backslashes, its rendered output is unchanged (rendered with morzer 0.27's renderer before and after).
+- n: 26
+  at: "2026-12-21T21:41:52Z"
+  note: |-
+    The guide adds, beyond §5.4's system proxy and one app: sharing the port on the LAN (listen=0.0.0.0, a Private-profile firewall rule, proxy-config with the address), which the proxy-config goal exists for and the gateway non-goal does not cover; Add-BitLockerKeyProtector -RecoveryPasswordProtector beside the spec's two BitLocker commands, so the disk has a recovery password kept off the PC; and, per §8, an antivirus line naming xray.exe, xray-entrypoint.exe and wintun.dll's signer.
+- n: 27
+  at: "2026-12-21T21:41:52Z"
+  note: |-
+    Row 5's health check on Windows asks the OS by a process snapshot for a process whose image path is the xray.exe beside the entrypoint, as running() matches by path on a Mac: the healthcheck is a separate process that does not know the child's PID.

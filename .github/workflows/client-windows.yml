@@ -1,10 +1,14 @@
 # bundles/client's scm runtime on Windows, installed as the Windows guide
 # installs it (pages/docs/guides/client/windows.md): morzer from install.ps1,
-# sops beside it, the bundle built here, and its services under SCM. No
+# sops beside it, this checkout's bundle, and its services under SCM. No
 # server: the rig's needs Linux containers, so no traffic goes through
 # dotdash. It checks that Xray runs under its own virtual account, the proxy
 # and probe ports answer, the proxy-config task prints the settings, and
 # removal takes the services. bundle-ci has no Windows leg.
+#
+# No release verify here: it runs on Linux and on a Mac (bundle-ci,
+# client-mac.yml). On Windows morzer 0.27 also wants the launchd programs
+# executable, a bit a Windows checkout does not keep.
 name: client-windows
 
 on:
@@ -59,8 +63,6 @@ jobs:
           if ((Get-FileHash sops.exe).Hash -ne $want) { throw 'sops.exe does not match its checksum' }
           Move-Item sops.exe "$env:ProgramFiles\morzer\sops.exe"
           "$env:ProgramFiles\morzer" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-      - name: release verify
-        run: morzer release verify --render-check bundles/client
       # A hosted runner has BitLocker off, and no recovery key to keep.
       - name: init and apply
         run: |
@@ -108,10 +110,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $id = (morzer status --json | ConvertFrom-Json).data.installation_id
-          morzer installation remove --force --confirm $id
+          morzer installation remove --force --purge --confirm $id
           if ($LASTEXITCODE -ne 0) { throw "installation remove exited $LASTEXITCODE" }
           if (Get-Service 'Morzer.*' -ErrorAction SilentlyContinue) { throw 'a service outlived the removal' }
           'ok: the services are gone'
       - name: The services' logs
         if: failure()
-        run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs" -Recurse -Filter *.log | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+        run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
