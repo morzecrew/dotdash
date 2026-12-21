@@ -26,9 +26,11 @@ fi
 # Published on one address, that is where devices connect; on 0.0.0.0, only
 # the operator knows which of this machine's addresses they reach.
 case $LISTEN in
-  0.0.0.0) host=${1:-"<this machine's address>"} ;;
+  0.0.0.0|::) host=${1:-"<this machine's address>"} ;;
   *) host=${1:-$LISTEN} ;;
 esac
+host=${host#\[}
+host=${host%\]}
 # An IPv6 address in brackets in a URL.
 case $host in
   *:*) at="[${host}]:${PORT}" ;;
@@ -44,5 +46,6 @@ Or, for an app that asks for them apart: server ${host}, port ${PORT},
 username ${PROXY_USER}, password ${pass}.
 
 A new password, which every device then needs:
-sudo morzer secret rotate proxy_password, then run this again.
+sudo morzer secret rotate proxy_password
+Then run this again.
 EOF
