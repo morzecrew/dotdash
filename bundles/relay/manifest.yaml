@@ -292,7 +292,7 @@ images:
   # with it (metrics/metrics.jq), mounted into the Caddy image's shell.
   jq: ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
   # The relay-entry task's shell; Xray's image has none.
-  busybox: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+  busybox: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   # From platform-images #204 on: $gateway, $gatewayClients and the gateway's agent.
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a9a778557db0b09cd4da460328efd22508c8e2cacb9967ef1fc2b5f3a4d71900
   # The relay's own site; dotdash's own. Upstream's Caddy with the
