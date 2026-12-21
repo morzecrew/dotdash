@@ -316,3 +316,7 @@ entries:
   - |-
     drop owner from the secrets and run Linux's xray and proxy-config containers as root to read them: widens every Linux client for Windows' sake
   lean: a morzer fix, gated like morzer#895
+- n: 30
+  at: "2026-12-21T22:57:45Z"
+  note: |-
+    After p1#24, from platform-images#267's review, both proxy-config implementations print the placeholder on listen :: as on 0.0.0.0, take brackets off an address before bracketing it, and print the rotate command alone on its line with 'Then run this again.' after it.
