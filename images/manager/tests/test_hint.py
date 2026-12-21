@@ -70,7 +70,7 @@ def test_an_update_sends_a_new_random_43_character_value_with_the_credential(acm
 def test_a_ticket_has_the_machine_read_the_hint_and_an_old_morzer_goes_on_without(tmp_path):
     s = make(domain="relay.example.net", hint=LINE["fulldomain"])
     assert f"sync.hint={LINE['fulldomain']} sync.hint_interval=60s sync.interval=1h" in s
-    assert s.index("sync.interval=2m") < s.index("sync.interval=1h"), "the hint's hourly listing comes last"
+    assert s.index("sync.interval: 2m") < s.index("sync.interval=1h"), "the hint's hourly listing comes last"
     assert "sync.hint" not in make(domain="relay.example.net")
     stand_in(tmp_path, refuse="config set sync.hint")
     r = subprocess.run(["sh"], input=s, capture_output=True, text=True, env={"PATH": f"{tmp_path}:/usr/bin:/bin"}, check=True)

@@ -238,7 +238,7 @@ class MachineView(BaseModel):
     staged_rollback_safe: bool | None = None
     staged_produces: int | None = None
     # The newest data generation its release reads, its manifest's
-    # database_schema_max (0: none declared, reads any): a newer release
+    # database_schema_max (0: none declared, reads none): a newer release
     # leaving a later one needs you here (releases.needs). None: not read.
     schema_max: int | None = None
     # Its update ticket's state, made from Actions (UpdateTicket).
