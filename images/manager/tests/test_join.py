@@ -98,6 +98,7 @@ def stand_in(tmp_path, listing: str = "", refuse: str = "", installed: bool = Tr
         + ('' if installed else '[ "$1 $2" != "installation describe" ] || exit 1\n')
         + (f'[ "$*" != "config get sync.proxy" ] || echo {proxy}\n' if proxy else '')
         + f'[ "$1 $2" = "installation describe" ] || echo "$*" >>{tmp_path / "calls"}\n'
+        + f'[ "$1 $2" != "config apply" ] || sed "s/^/  /" >>{tmp_path / "calls"}\n'
         + (f'[ "$1 $2 $3" != "backup target list" ] || cat {listing}\n' if listing else "")
         + (f'case "$*" in "{refuse}"*) exit 1;; esac\n' if refuse else "")
         + '[ "$1 $2" != "fleet publish" ] || [ "${3:-}" != --dry-run ] || '
@@ -119,7 +120,10 @@ def test_an_installed_machine_only_starts_following(tmp_path):
     assert "installed here already" in r.stderr and r.stdout == "dotdash-joined r1 inst_7 RW7=\n"
     assert "config set update.check=true update.channel=oci://ghcr.io/morzecrew/dotdash/relay:stable " \
            "update.schedule=*-*-* 04:00:00 UTC" in calls and "config set update.auto_apply=true" in calls
-    assert "config set fleet.schedule=*-*-* *:0/3:00 sync.interval=2m" in calls, "a relay reports every 3 minutes"
+    at = calls.index("config apply")
+    assert calls[at + 1:at + 6] == ["  settings:", "    fleet.interval: 3m", "    sync.interval: 2m", "  unset:",
+                                    "    settings: [fleet.schedule]"], "a relay reports every 3 minutes, on an interval"
+    assert "config set fleet.heartbeat=15m" in calls, "and leaves a row that changed in nothing but its time 15 minutes"
     assert {"config set retention.attestations=500", "config set retention.attestations_remote=500"} <= set(calls)
 
 

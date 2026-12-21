@@ -133,25 +133,33 @@ def _follow(name: str, mz: str, target: str, authority: str, recipient: str, rec
     ]
 
 
-# How often each kind publishes its row and facts (fleet.schedule, an
-# OnCalendar expression, morzer 0.20 and later) and fetches its document
-# (sync.interval). Servers and relays report every 3 minutes: their facts
-# refresh at most every 5 (15 on a relay, published.refresh_every), so a
-# row each minute added only its services' word, at a morzer run each
-# minute, which a small machine feels. Canaries, which measure every 5
-# minutes, and acme-dns and cover apps, whose rows rarely change, report
-# every 5. Servers and relays fetch what a block changes within two minutes,
-# the others within five.
-CADENCE = {"server": ("*-*-* *:0/3:00", "2m"), "relay": ("*-*-* *:0/3:00", "2m"), "canary": ("*-*-* *:0/5:00", "5m"),
-           "utility": ("*-*-* *:0/5:00", "5m"), **{a: ("*-*-* *:0/5:00", "5m") for a in COVER_APPS}}
+# How often each kind publishes its row and facts (fleet.interval) and
+# fetches its document (sync.interval). Servers and relays report every 3
+# minutes: their facts refresh at most every 5 (15 on a relay,
+# published.refresh_every), so a row each minute added only its services'
+# word, at a morzer run each minute, which a small machine feels. Canaries,
+# which measure every 5 minutes, and acme-dns and cover apps, whose rows
+# rarely change, report every 5. Servers and relays fetch what a block
+# changes within two minutes, the others within five. An interval, not
+# fleet.schedule: morzer applies fleet.heartbeat on an interval only.
+CADENCE = {"server": ("3m", "2m"), "relay": ("3m", "2m"), "canary": ("5m", "5m"),
+           "utility": ("5m", "5m"), **{a: ("5m", "5m") for a in COVER_APPS}}
+# The longest a machine leaves a row that changed in nothing but its time
+# (fleet.heartbeat, morzer 0.27): a row whose services, release or facts
+# changed is still written at the next report.
+HEARTBEAT = "15m"
 
 
 def _cadence(kind: str, mz: str) -> list[str]:
-    """The machine's report and fetch intervals (CADENCE); a morzer before
-    0.20, which has no fleet.schedule, refuses them and keeps its own."""
-    schedule, interval = CADENCE[kind]
+    """The machine's report and fetch intervals (CADENCE) in one change, with
+    any fleet.schedule unset, as morzer refuses both; then the heartbeat, on
+    its own, as a morzer before 0.27 refuses it and keeps writing every row."""
+    every, fetch = CADENCE[kind]
+    change = f"settings:\\n  fleet.interval: {every}\\n  sync.interval: {fetch}\\nunset:\\n  settings: [fleet.schedule]\\n"
     off = "join: morzer kept its own intervals, as it said above: it reports hourly until it is updated"
-    return [f"{mz} config set fleet.schedule={shlex.quote(schedule)} sync.interval={interval} || echo {shlex.quote(off)}"]
+    beat = "join: morzer before 0.27 has no fleet.heartbeat: it writes its row at every report until it is updated"
+    return [f"printf {shlex.quote(change)} | {mz} config apply || echo {shlex.quote(off)}",
+            f"{mz} config set fleet.heartbeat={HEARTBEAT} || echo {shlex.quote(beat)}"]
 
 
 # How many attestations a machine keeps, here and on each backup target: each
