@@ -96,7 +96,8 @@ def test_the_newest_release_is_read_from_the_channels_manifest_and_its_archives_
     reg = Registry(archive())
     seen = {}
     got = read(reg, seen)
-    assert got == ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True, unattended=True)
+    assert got == ReleaseInfo(version="0.27.0", released_at=1796292000, rollback_safe=True, unattended=True,
+                              database_none=True)
     assert reg.calls[:3] == ["ghcr.io/v2/morzecrew/dotdash/server/manifests/stable", "ghcr.io/token",
                              "ghcr.io/v2/morzecrew/dotdash/server/manifests/stable"]
     assert reg.calls[-1] == "pkg-containers.example/blob"
@@ -123,7 +124,9 @@ def test_a_release_leaving_a_later_data_generation_than_a_machines_reads_needs_y
     assert (two.unattended, two.database_schema_produces, two.database_schema_max) == (True, 2, 2)
     one, none = two.model_copy(update={"database_schema_produces": 1, "database_schema_max": 1}), read(Registry(archive()))
     assert releases.needs(two, one) and not releases.needs(two, two) and not releases.needs(one, one)
-    assert not releases.needs(two, none), "one that declares no generation reads any"
+    assert not releases.needs(two, none), "one that declares database: none reads any"
+    bare = two.model_copy(update={"database_schema_produces": 0, "database_schema_max": 0})
+    assert releases.needs(two, bare), "one that has data and declares no generation reads none (morzer 0.27)"
     assert releases.needs(two, None) and not releases.needs(one, None), "not read yet: taken to read the first"
     assert not releases.needs(none, one) and releases.needs(none.model_copy(update={"unattended": False}), one), \
         "one that declares none, as the release alone says"

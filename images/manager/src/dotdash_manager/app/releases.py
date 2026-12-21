@@ -80,6 +80,9 @@ class ReleaseInfo(BaseModel):
     # 0 where it declares none.
     database_schema_produces: int = 0
     database_schema_max: int = 0
+    # Its compatibility.database: none, no data at all: morzer lets any
+    # release follow one unattended, whatever generation it leaves.
+    database_none: bool = False
 
 
 class Channel(BaseModel):
@@ -166,17 +169,20 @@ def release(text: bytes, created: str | None) -> ReleaseInfo:
                       for n in (compat.get("database_schema_produces"), compat.get("database_schema_max")))
     restores = not (compat.get("database") == "none" or backup.get("data") == "none" or produces)
     return ReleaseInfo(version=version, released_at=_epoch(created), rollback_safe=safe, unattended=safe and not restores,
-                       database_schema_produces=produces, database_schema_max=most)
+                       database_schema_produces=produces, database_schema_max=most,
+                       database_none=compat.get("database") == "none")
 
 
 def needs(info: ReleaseInfo, installed: ReleaseInfo | None) -> bool:
     """Whether info needs you on a machine that runs installed, as morzer's
     unattended gate judges it (AssessUnattended, AssessRollback): it isn't
     unattended, or it leaves its app's data at a newer generation than
-    installed reads (its database_schema_max; 0, none declared, reads any).
+    installed reads (its database_schema_max; 0, none declared, reads none,
+    as morzer takes it from 0.27, unless installed declares database: none).
     installed None, not read yet, is taken to read the first generation."""
     reads = installed.database_schema_max if installed else 1
-    return not info.unattended or 0 < reads < info.database_schema_produces
+    return not info.unattended or (reads < info.database_schema_produces
+                                   and not (installed and installed.database_none))
 
 
 def fetch(repo: str, seen: dict[str, ReleaseInfo], ref: str = CHANNEL, registry: str = REGISTRY,
