@@ -297,10 +297,10 @@ images:
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:a9a778557db0b09cd4da460328efd22508c8e2cacb9967ef1fc2b5f3a4d71900
   # The relay's own site; dotdash's own. Upstream's Caddy with the
   # acme-dns DNS module, for cert_issuer=acme-dns.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:d3f0f996b15a391ca1f2f9059f39509c3f36587a86f6f0660ffc07b06b9720fe
   # The shaper profile's tc, from the OpenVPN image's iproute2, pinned as the
   # server pins it (platform-images, images/openvpn).
-  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
+  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:f03234bb3f856967c9586e49552d0ff64196f1db841152cb3b8568416279d75d
 
 # What an authority's desired-state document may set here (morzer 0.16): the
 # server groups (servers, a server/1 line per group, each with this relay's
