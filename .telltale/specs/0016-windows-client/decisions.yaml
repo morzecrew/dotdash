@@ -26,7 +26,15 @@ decisions:
 - id: 4
   grade: ASSUMED
   text: |-
-    The xray image's windows/amd64 payload is built FROM scratch and holds xray.exe and xray-entrypoint.exe from the pinned Xray-core, wintun.dll unmodified from Wintun's release beside xray.exe, the geodata .dat files, and from P3 killswitch.exe; the image's notices carry Wintun's licence.
+    The xray image's windows/amd64 payload is built FROM scratch and holds xray.exe and xray-entrypoint.exe from the pinned Xray-core, wintun.dll unmodified from Wintun's release beside xray.exe with Wintun's licence beside it as wintun-LICENSE.txt, unmodified from the same zip, the geodata .dat files, and from P3 killswitch.exe.
+  history:
+  - at: "2026-12-21T23:39:54Z"
+    field: text
+    was: |-
+      The xray image's windows/amd64 payload is built FROM scratch and holds xray.exe and xray-entrypoint.exe from the pinned Xray-core, wintun.dll unmodified from Wintun's release beside xray.exe, the geodata .dat files, and from P3 killswitch.exe; the image's notices carry Wintun's licence.
+    why: |-
+      The xray image has no notices file to carry the licence; the owner accepted p1#21 on 2026-12-22.
+    from: p1#21
 - id: 5
   grade: ASSUMED
   text: |-
@@ -44,15 +52,31 @@ decisions:
   paths:
   - bundles/client/manifest.yaml
 - id: 8
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    How the proxy-config task runs on Windows, where its shell script cannot be a program.
-  options:
-  - |-
-    A: a proxy-config subcommand of the entrypoint, run as a one-shot service, printing what the script prints; a second implementation to keep in step
-  - |-
-    B: no Windows service for the task, so it fails there; the guide gives the settings by hand
-  lean: A
+    On Windows the proxy-config task runs the entrypoint's proxy-config subcommand as a one-shot service, printing what the script prints elsewhere. The task's command is [proxy-config, print] on every platform, and tasks/proxy-config.sh skips a leading proxy-config.
+  history:
+  - at: "2026-12-21T23:39:54Z"
+    field: text
+    was: |-
+      How the proxy-config task runs on Windows, where its shell script cannot be a program.
+    why: P1 built the lean (p1#3).
+  - at: "2026-12-21T23:39:54Z"
+    field: grade
+    was: OPEN
+    why: "P1 took the row's lean, A (p1#3), and it is built."
+  - at: "2026-12-21T23:39:54Z"
+    field: options
+    was:
+    - |-
+      A: a proxy-config subcommand of the entrypoint, run as a one-shot service, printing what the script prints; a second implementation to keep in step
+    - |-
+      B: no Windows service for the task, so it fails there; the guide gives the settings by hand
+    why: "P1 took the row's lean, A (p1#3), and it is built."
+  - at: "2026-12-21T23:39:54Z"
+    field: lean
+    was: A
+    why: "P1 took the row's lean, A (p1#3), and it is built."
 - id: 9
   grade: LOCKED
   text: |-
@@ -84,18 +108,66 @@ decisions:
   paths:
   - pages/docs/guides/client/windows.md
 - id: 14
-  grade: OPEN
+  grade: ASSUMED
   text: |-
-    What dotdash's CI runs on Windows; the server rig needs Linux containers, so no Windows job can send traffic through a server.
-  options:
-  - |-
-    A: a windows-latest job installs morzer with install.ps1, runs morzer init --allow-unencrypted-disk, installs the built client release, and checks its services run, the proxy port answers and xray.exe -test passes on the rendered config; a runner minutes cost and no traffic
-  - |-
-    B: render the Windows template and run xray.exe -test only, with no install; misses everything scm does
-  lean: A
+    client-windows.yml, on windows-latest, installs morzer with install.ps1, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, what proxy-config prints, and that removal leaves no service. It runs no release verify and sends no traffic through a server.
+  history:
+  - at: "2026-12-21T23:39:54Z"
+    field: text
+    was: |-
+      What dotdash's CI runs on Windows; the server rig needs Linux containers, so no Windows job can send traffic through a server.
+    why: |-
+      P1 built the lean (p1#4) with the changes p1#19 names: bundle-ci has no Windows leg, and release verify on Windows wants an executable bit a checkout there does not keep (morzer#900).
+  - at: "2026-12-21T23:39:55Z"
+    field: grade
+    was: OPEN
+    why: "P1 took the row's lean, A (p1#4, p1#19), and it is built."
+  - at: "2026-12-21T23:39:55Z"
+    field: options
+    was:
+    - |-
+      A: a windows-latest job installs morzer with install.ps1, runs morzer init --allow-unencrypted-disk, installs the built client release, and checks its services run, the proxy port answers and xray.exe -test passes on the rendered config; a runner minutes cost and no traffic
+    - |-
+      B: render the Windows template and run xray.exe -test only, with no install; misses everything scm does
+    why: "P1 took the row's lean, A (p1#4, p1#19), and it is built."
+  - at: "2026-12-21T23:39:55Z"
+    field: lean
+    was: A
+    why: "P1 took the row's lean, A (p1#4, p1#19), and it is built."
 - id: 15
   grade: ASSUMED
   text: |-
     dotdash does not set the Windows system proxy; the Windows guide says where to set it (Settings, Network & internet, Proxy) and how to point one app at listen:port.
   paths:
   - pages/docs/guides/client/windows.md
+- id: 16
+  grade: ASSUMED
+  text: |-
+    On Windows the xray service keeps what it writes in its own log folder, the one folder morzer gives a virtual account: XRAY_RUNTIME_DIR is ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/run, and XRAY_SUBSCRIPTION_CACHE and XRAY_GEODATA_DIR are ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/data, until morzer gives a native service a data folder of its own
+  from: p1#2
+- id: 17
+  grade: ASSUMED
+  text: |-
+    The client manifest sets providers.runtime: {name: compose}, which no morzer reads, only so morzer 0.27 loads a release with the compose, launchd and scm runtimes; it goes once morzer requires the name only for a single runtime
+  from: p1#5
+- id: 18
+  grade: ASSUMED
+  text: |-
+    In proxy mode the Windows template has the proxy and probe inbounds alone, no dns, fakedns or sub port, and the subscription is fetched through the probe port (XRAY_SUBSCRIPTION_PROXY socks5h://127.0.0.1:7891), as Linux's proxy mode fetches it; P2 adds what the TUN needs
+  from: p1#6
+- id: 19
+  grade: ASSUMED
+  text: |-
+    On Windows Xray's resolved config, secrets included, lives in the xray service's log folder, protected by BitLocker and the folder's ACL, and the guide removes the client with installation remove --purge, which takes it
+  from: p1#20
+- id: 20
+  grade: ASSUMED
+  text: |-
+    On Windows the location task maps zones through the system's icu.dll and reads the system default locale; where icu.dll is missing (before Windows 10 1903) it reports the exit's zone with no suggestion
+  from: p1#22
+- id: 21
+  grade: ASSUMED
+  text: |-
+    P1's pull request (dotdash#697) stays a draft until morzer ships fixes for both morzer#895 (configuration targets) and morzer#898 (the owner check on rendered secrets). min_manager_version then names the first release that has both, and the xray pin moves to the image with the windows/amd64 payload. The secrets keep their owner 65532:65532 meanwhile.
+  paths:
+  - bundles/client/manifest.yaml
