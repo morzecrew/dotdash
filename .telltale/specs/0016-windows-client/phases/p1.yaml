@@ -1,0 +1,197 @@
+# telltale: the log of phase 1 of spec 0016: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 16
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-21T21:06:23Z"
+  plan: |-
+    P1, proxy mode on Windows, in two repositories.
+
+    platform-images (branch feat/xray-windows-payload, PR for #223):
+    - images/xray/Dockerfile + docker-bake.hcl: a wintun stage (wintun-0.14.1.zip by ADD --checksum, sha256 07c25618...ef51, version and sum as bake args) and a windows stage FROM scratch with xray.exe, xray-entrypoint.exe, wintun.dll and Wintun's LICENSE.txt unmodified, geoip.dat and geosite.dat, all at the payload root, where Xray on Windows finds geodata beside itself (row 4).
+    - entrypoint: windows.go (xray.exe beside itself, own geodata beside it copied into active/, Ctrl+Break to Xray's own process group, location's time zone and locale from Windows, Set-TimeZone suggestion), posix.go (the same seams for Linux and macOS, behaviour unchanged), location.go loses the POSIX-only host code, subscription.go stops Xray through the seam and on Windows kills it 10 s after Ctrl+Break also on a service stop, main.go supervises Xray on Windows always (row 5, 5.2). geodata.go's inside() learns Windows separators.
+    - shared/go/envconf: Exec runs the server as a waited child on Windows (never syscall.Exec), running() asks the OS by a process snapshot and each process's image path (row 5).
+    - row 8 (OPEN, lean A): a proxy-config subcommand of the entrypoint, printing what tasks/proxy-config.sh prints, from XRAY_PROXY_* settings.
+    - tests: *_windows tests (xray.exe beside, stop by Ctrl+Break and by kill after the wait, running(), geodata copied, location) run with go test -run Windows on windows-latest; smoke-windows.ps1 runs the unpacked payload there.
+    - CI: bake.yaml builds the windows payload in xray's amd64 leg and an xray-windows job tests and smokes it, counted in the required check; publish.yaml pushes, smokes on Windows, censuses and promotes it marked native; crypto-census.py reads Go build info from PE files; justfile publish adds windows/amd64; README On Windows.
+
+    dotdash (branch feat/windows-client-p1, draft PR for #457):
+    - bundles/client/manifest.yaml: runtimes.scm with windows/services.yaml and backup.data none, requirements.platforms gains windows, min_manager_version 0.27.0 (rows 1, 2; row 3 holds by a draft PR that says it waits on morzer#895), configuration entries for windows, the three command checks narrowed to [linux, darwin] (row 7), the proxy-config task's command becomes [proxy-config, print] so the entrypoint reads it (row 8).
+    - bundles/client/windows/services.yaml: xray from {image: xray, path: xray-entrypoint.exe} under its virtual account (row 6), tcp health on 7891, one-shots links, location, proxy-config from the entrypoint. No killswitch (P3), no tun profile file unless morzer needs one to load.
+    - bundles/client/templates/windows/config.json.tmpl: the darwin template's proxy mode, no TUN, no darwin process rules; the darwin subscription template escapes its path and serves windows too.
+    - tasks/proxy-config.sh takes an optional leading proxy-config.
+    - pages/docs/guides/client/windows.md + zensical nav (rows 13, 15; row 11 close-out: no kill switch to remove before P3).
+    - .github/workflows/client-windows.yml per row 14's lean A; the client's CI on morzer 0.27.0 (_bundle.yml, client-mac.yml, client-release.yml), as #694 does.
+    - CHANGELOG [Unreleased].
+
+    Decisions the spec does not settle:
+    1. (load-bearing) Where xray writes under its virtual account: morzer 0.27 lets a virtual account write only its log folder, so XRAY_RUNTIME_DIR, the subscription cache and geodata go under DATA_DIR/../logs/xray/. Logged as an unlisted proposal.
+    2. XRAY_SOURCE_DIR stays /etc/dotdash-client/xray, where morzer 0.27 writes the target; the morzer#895 fix must keep it readable by that account and tell the bundle where it lands. A note.
+    3. The P1 template is proxy mode alone: subscription through the probe port as Linux's proxy mode does, no sub port and no DNS block until P2.
+    4. Row 14's job runs against the pinned xray image, so it waits for the pin bump like the rest of the PR.
+    Two load-bearing unsettled at most: the spec is ready.
+- n: 2
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-21T21:06:33Z"
+  attempt: 1
+  claim: |-
+    Under morzer 0.27's scm runtime a service's virtual account may write only its own log folder, so an xray service with no user cannot write XRAY_RUNTIME_DIR, the subscription cache or fetched geodata under DATA_DIR as the Mac's does
+  evidence: "../morzer@8d27a83c:internal/adapters/runtime/scm/manager.go:89-91"
+  action: decided
+  proposal: |-
+    ASSUMED: On Windows the xray service keeps what it writes in its own log folder, the one folder morzer gives a virtual account: XRAY_RUNTIME_DIR is ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/run, and XRAY_SUBSCRIPTION_CACHE and XRAY_GEODATA_DIR are ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/data, until morzer gives a native service a data folder of its own
+  options:
+  - |-
+    run xray as LocalSystem in proxy mode too: DATA_DIR is writable, but a LAN-facing proxy then has the whole machine (departs row 6)
+  - |-
+    ask morzer for a per-service data folder a virtual account may write, and wait for it: right shape, blocks P1 on another release
+  lean: the log folder
+- n: 3
+  decision: 8
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-21T21:06:45Z"
+  attempt: 1
+  claim: |-
+    Row 8 left open how proxy-config runs on Windows; A taken: an entrypoint subcommand run as a one-shot, and since a task's command replaces a native service's args, the task's command becomes [proxy-config, print], which tasks/proxy-config.sh also accepts
+  evidence: "../morzer@8d27a83c:pages/docs/reference/manifest.md:1152"
+  action: decided
+  options:
+  - |-
+    A: a proxy-config subcommand of the entrypoint, a second implementation of the script's text to keep in step
+  - |-
+    B: no Windows service for the task, so it fails there; the guide gives the settings by hand
+  lean: A
+- n: 4
+  decision: 14
+  grade: OPEN
+  class: spec-gap
+  at: "2026-12-21T21:06:45Z"
+  attempt: 1
+  claim: |-
+    Row 14 left open what CI runs on Windows; A taken: client-windows.yml installs morzer with install.ps1 on windows-latest, inits with --allow-unencrypted-disk, installs the built release and checks the services, the proxy port and xray.exe -test; it pulls the pinned xray image, so it fails until that pin carries a windows/amd64 payload
+  evidence: ".github/workflows/client-mac.yml:1-30"
+  action: decided
+  options:
+  - |-
+    A: a full install on windows-latest, runner minutes and no traffic through a server
+  - |-
+    B: render the Windows template and run xray.exe -test only; misses everything scm does
+  lean: A
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-21T21:32:18Z"
+  attempt: 1
+  claim: |-
+    morzer 0.27 refuses a manifest declaring three runtimes unless providers.runtime.name is set: Validate requires it whenever the declared runtimes are not exactly two, though nothing else reads it
+  evidence: bundles/client/manifest.yaml:16-18
+  action: decided
+  proposal: |-
+    ASSUMED: The client manifest sets providers.runtime: {name: compose}, which no morzer reads, only so morzer 0.27 loads a release with the compose, launchd and scm runtimes; it goes once morzer requires the name only for a single runtime
+  options:
+  - |-
+    file a morzer issue and wait for the fix before the bundle declares scm: blocks P1 on another morzer release
+  - "set the field: one line read by nothing, with a comment"
+  lean: set the field
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-21T21:32:18Z"
+  attempt: 1
+  claim: |-
+    §5.3 says the Windows template starts from the darwin one, which serves DNS, FakeDNS and a sub port for its TUN; with no TUN in P1 those have nothing to serve
+  evidence: bundles/client/compose/compose.yaml:42
+  action: decided
+  proposal: |-
+    ASSUMED: In proxy mode the Windows template has the proxy and probe inbounds alone, no dns, fakedns or sub port, and the subscription is fetched through the probe port (XRAY_SUBSCRIPTION_PROXY socks5h://127.0.0.1:7891), as Linux's proxy mode fetches it; P2 adds what the TUN needs
+  options:
+  - "copy the darwin template whole: DNS and a sub port nothing uses until P2"
+  lean: "proxy mode alone, as Linux's base files"
+- n: 7
+  at: "2026-12-21T21:32:27Z"
+  note: |-
+    XRAY_SOURCE_DIR stays /etc/dotdash-client/xray in windows/services.yaml: morzer 0.27 writes the configuration targets there, which lands at C:\etc\dotdash-client\xray (morzer#895). Once morzer#895 moves targets under %ProgramData%\morzer, XRAY_SOURCE_DIR must follow to where they land and stay readable by xray's virtual account; that and min_manager_version naming the fixing release are the follow-ups before a release lists windows (row 3).
+- n: 8
+  at: "2026-12-21T21:32:27Z"
+  note: |-
+    The xray image pin in bundles/client/manifest.yaml stays at 26.11.9@sha256:a9a77855..., which has no windows/amd64 payload. The bundle was verified (release verify --render-check, morzer 0.27.0) against a local registry index holding the pinned index's manifests plus the windows payload built from platform-images#267. The dotdash PR waits for platform-images#267 and a pin bump; until then bundle-ci's verify and client-windows fail on the missing payload.
+- n: 9
+  at: "2026-12-21T21:32:27Z"
+  note: |-
+    Pending, the owner's by-hand run on Windows 11 (no real Windows machine was available to this phase): install from the guide (install.ps1, sops, BitLocker, init, the subscription), proxy through a real dotdash server with Windows' proxy set by hand, a reboot after which the service comes back, and an update to a newer release.
+- n: 10
+  at: "2026-12-21T21:32:27Z"
+  note: |-
+    The client's CI moves to morzer 0.27.0 (_bundle.yml, client-mac.yml, client-release.yml and Renovate's MORZER_VERSION pattern) with the same lines open PR #694 changes, since min_manager_version 0.27.0 needs it; the two merge without conflict.
+- n: 11
+  at: "2026-12-21T21:32:27Z"
+  note: |-
+    Row 4's notices: the payload carries Wintun's LICENSE.txt, unmodified, as wintun-LICENSE.txt beside wintun.dll at its root; the xray image had no notices file to add it to. A Windows service may write only its log folder, so platform-images#267 also makes a missing XRAY_SUBSCRIPTION_CACHE directory on the first write (p1#2's layout needs it).
+- n: 12
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:34Z"
+  attempt: 1
+  claim: |-
+    runtimes.scm declares windows/services.yaml, whose xray runs {image: xray, path: xray-entrypoint.exe} from the windows/amd64 native payload, with no Docker; morzer 0.27 verifies it against an index holding that payload
+  evidence: |-
+    `morzer release verify --render-check <the bundle, xray pinned to a local index with the windows payload>` bundle is valid; templates render against a synthetic context
+  action: decided
+- n: 13
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:34Z"
+  attempt: 1
+  claim: |-
+    requirements.platforms lists windows and min_manager_version is 0.27.0, the earliest the row allows; it must become the release that fixes morzer#895 before a release lists windows (p1#7)
+  evidence: bundles/client/manifest.yaml:101-109
+  action: decided
+- n: 14
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:34Z"
+  attempt: 1
+  claim: |-
+    No release ships from this phase: the dotdash PR is a draft whose body opens with: Do not merge before morzer#895 is fixed and min_manager_version names its release (spec 0016 row 3). No code checks the row; the draft PR and p1#7 hold it
+  evidence: bundles/client/manifest.yaml:101-104
+  action: decided
+- n: 15
+  decision: 9
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:40Z"
+  attempt: 1
+  claim: |-
+    windows/services.yaml, which the row governs, declares no killswitch service and adds no WFP filter: the kill switch is P3, built as the row says, and xray depends on nothing until then
+  evidence: bundles/client/windows/services.yaml:1-7
+  action: decided
+- n: 16
+  decision: 13
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:41Z"
+  attempt: 1
+  claim: |-
+    The guide installs by hand, every command in PowerShell run as administrator, and this phase adds no manager ticket for Windows
+  evidence: pages/docs/guides/client/windows.md:36-56
+  action: decided
+- n: 17
+  decision: 11
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-21T21:32:43Z"
+  attempt: 1
+  claim: |-
+    P1 adds no WFP filter, so the guide's removal has no killswitch-off step yet and the killswitch-off task has no Windows service; P3 adds the step before installation remove, as the row says
+  evidence: pages/docs/guides/client/windows.md:114-137
+  action: decided

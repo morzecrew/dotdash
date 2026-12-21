@@ -6,16 +6,20 @@ metadata:
   name: dotdash-client
   # Stamped by `morzer release build --version X`, together with VERSION.
   version: 0.0.0
-  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and every connection through it by a TUN with a kill switch, on Linux under the tun profile and always on a Mac"
+  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and every connection through it by a TUN with a kill switch, on Linux under the tun profile and always on a Mac; the proxy alone on Windows"
   vendor: morzecrew
   release_notes: RELEASE.md
 
 providers:
   secrets: {name: sops-age}
   health: {name: http}
+  # Read by nothing: each platform's runtime is under runtimes. morzer 0.27
+  # still asks for it from a release that declares three runtimes.
+  runtime: {name: compose}
 
-# Compose on Linux; on a Mac, launchd runs native programs, with no container
-# (morzer 0.25: each platform takes its one runtime, with no --runtime).
+# Compose on Linux; on a Mac, launchd runs native programs, and on Windows the
+# Service Control Manager, with no container (morzer 0.25: each platform
+# takes its one runtime, with no --runtime).
 runtimes:
   compose:
     runs_on: [linux]
@@ -48,6 +52,13 @@ runtimes:
       tun: [native/tun.yaml]
     backup:
       data: none
+  # Xray from the windows/amd64 payload of the xray image, as a proxy port
+  # alone: no TUN and no kill switch yet. Nothing to back up, as on a Mac.
+  scm:
+    files:
+      - windows/services.yaml
+    backup:
+      data: none
 
 configuration:
   - template: templates/config.json.tmpl
@@ -73,7 +84,13 @@ configuration:
   - template: templates/darwin/subscription.json.tmpl
     target: /etc/dotdash-client/xray/20-subscription.json
     mode: "0644"
-    platforms: [darwin]
+    platforms: [darwin, windows]
+  # Xray's config directory on Windows (XRAY_SOURCE_DIR, windows/services.yaml),
+  # with the Mac's subscription.json above.
+  - template: templates/windows/config.json.tmpl
+    target: /etc/dotdash-client/xray/10-client.json
+    mode: "0644"
+    platforms: [windows]
 
 secrets:
   source: /etc/dotdash-client/secrets.sops.yaml
@@ -81,16 +98,18 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The first manager that checks a runtime's own tools (Compose's here) and
-  # takes a secret whose service one runtime alone runs (openflux_link).
-  min_manager_version: "0.26.0"
+  # The first manager with the scm runtime, which Windows runs on. Before a
+  # release lists windows, the one that writes configuration targets inside
+  # %ProgramData%\morzer on Windows (morzer#895).
+  min_manager_version: "0.27.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none
 
 requirements:
-  # A Mac natively, under launchd (pages/docs/guides/client/mac.md).
-  platforms: [linux, darwin]
+  # A Mac natively, under launchd (pages/docs/guides/client/mac.md), and
+  # Windows under scm, amd64 alone (pages/docs/guides/client/windows.md).
+  platforms: [linux, darwin, windows]
   architectures: [amd64, arm64]
   memory: 256MiB
   disk: 512MiB
@@ -255,8 +274,9 @@ tasks:
     description: "Print the SOCKS5 and HTTP proxy settings devices need, with proxy_user and proxy_password once listen is not 127.0.0.1; argument: the address devices reach this machine at (output is a credential)"
     service: proxy-config
     # The script is the service's entrypoint under Compose and its program
-    # under launchd, so either takes this as its first argument.
-    command: ["print"]
+    # under launchd, and xray-entrypoint is the program on Windows: each
+    # takes these as its arguments.
+    command: ["proxy-config", "print"]
     args: true
     timeout: 1m
   links:
@@ -294,15 +314,17 @@ health:
     # Fetches probe_url through dotdash, up to three tries. `doctor` runs it
     # too, and fails, so a notify target hears when this machine cannot get
     # out through dotdash.
-    - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m}
+    # Hooks are shell: not on Windows, where Xray's tcp health check on the
+    # probe port stands in (windows/services.yaml).
+    - {name: through-dotdash, type: command, command: ["hooks/healthy"], timeout: 2m, platforms: [linux, darwin]}
     # With gateway on: TUN is up, the host forwards, and nothing in its
     # firewall drops LAN traffic on the way into TUN.
-    - {name: gateway, type: command, command: ["hooks/gateway"], timeout: 10s}
+    - {name: gateway, type: command, command: ["hooks/gateway"], timeout: 10s, platforms: [linux, darwin]}
     # Under the tun profile with killswitch on, the kill switch's rules are
     # in place. They are within seconds of its start, so a check still
     # failing after a minute is a wrong value (inbound_ports, bypass), which
     # config set then undoes, rather than waiting as long as it may.
-    - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s, start_period: 60s}
+    - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s, start_period: 60s, platforms: [linux, darwin]}
 
 backup:
   volumes:

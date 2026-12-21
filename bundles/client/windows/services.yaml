@@ -1,0 +1,78 @@
+# dotdash-client's services on Windows: native programs that the Service
+# Control Manager runs as Morzer.<installation>.<service>, with no container.
+# Each value under args and environment is interpolated from morzer's
+# variables (DOTDASH_CLIENT_*); every other field is taken as written.
+#
+# Proxy mode alone for now: no TUN and no kill switch.
+services:
+  # Xray, through the image's entrypoint, which resolves the config's file
+  # references, keeps the subscription current and restarts Xray on it. It
+  # runs Xray as its child and stops it with Ctrl+Break. Under its own
+  # virtual account, which may write only its log folder,
+  # %ProgramData%\morzer\var\lib\<installation>\logs\xray, beside DATA_DIR:
+  # what Xray and the entrypoint write goes there.
+  xray:
+    program: {image: xray, path: xray-entrypoint.exe}
+    args: [run]
+    restart: always
+    # Room for the entrypoint's own 10 s wait on Xray.
+    stop_timeout: 15s
+    environment:
+      XRAY_SOURCE_DIR: /etc/dotdash-client/xray
+      # Holds the secrets once resolved, so it stays in the log folder,
+      # which only this account, SYSTEM and Administrators can read.
+      XRAY_RUNTIME_DIR: ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/run
+      XRAY_HEALTHCHECK_PROXY: http://127.0.0.1:7891
+      XRAY_HEALTHCHECK_URL: ${DOTDASH_CLIENT_PARAM_PROBE_URL:-https://www.gstatic.com/generate_204}
+      XRAY_HEALTHCHECK_TIMEOUT: 7s
+      XRAY_SUBSCRIPTION_INTERVAL: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_INTERVAL:-3600}s
+      # Through the probe port, as Linux's proxy mode fetches: through
+      # dotdash where a link answers, and directly otherwise.
+      XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7891
+      # The subscription's outbounds as Xray last accepted them, and the
+      # fetched geodata: kept, so a start while the URL can't be reached
+      # starts on them.
+      XRAY_SUBSCRIPTION_CACHE: ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/data
+      XRAY_SUBSCRIPTION_PIN: ${DOTDASH_CLIENT_PARAM_SUBSCRIPTION_PIN:-}
+      # The image fetches the subscription early, once, when a new set of
+      # links has been down 3 min, reading each link's probe here.
+      XRAY_METRICS_URL: http://127.0.0.1:7893
+      XRAY_GEOIP: ${DOTDASH_CLIENT_PARAM_GEOIP:-}
+      XRAY_GEOSITE: ${DOTDASH_CLIENT_PARAM_GEOSITE:-}
+      XRAY_GEODATA_DIR: ${DOTDASH_CLIENT_DATA_DIR}/../logs/xray/data
+      GOMEMLIMIT: 230MiB
+    health:
+      # The probe port, which Xray opens once its config is in.
+      - {type: tcp, address: "127.0.0.1:7891"}
+
+  # The links task's program, which apply never starts: each link's last
+  # probe, from Xray's metrics port (templates/windows/config.json.tmpl).
+  links:
+    program: {image: xray, path: xray-entrypoint.exe}
+    oneshot: true
+    environment:
+      XRAY_METRICS_URL: http://127.0.0.1:7893
+
+  # The location task's program, which apply never starts: where traffic
+  # through dotdash exits, asked through the probe port, which goes to
+  # dotdash whatever the rules say, and Windows' time zone and locale.
+  location:
+    program: {image: xray, path: xray-entrypoint.exe}
+    oneshot: true
+    environment:
+      XRAY_EXIT_PROXY: socks5h://127.0.0.1:7891
+      XRAY_EXIT_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_URL:-https://api.ipify.org}
+      XRAY_EXIT_URL6: ${DOTDASH_CLIENT_PARAM_LOCATION_URL6:-https://api6.ipify.org}
+      XRAY_EXIT_INFO_URL: ${DOTDASH_CLIENT_PARAM_LOCATION_INFO_URL:-https://ipinfo.io}
+
+  # The proxy-config task's program, which apply never starts: the
+  # entrypoint's proxy-config, which prints what tasks/proxy-config.sh
+  # prints elsewhere, as no shell runs that here.
+  proxy-config:
+    program: {image: xray, path: xray-entrypoint.exe}
+    oneshot: true
+    environment:
+      XRAY_PROXY_LISTEN: ${DOTDASH_CLIENT_PARAM_LISTEN:-127.0.0.1}
+      XRAY_PROXY_PORT: ${DOTDASH_CLIENT_PARAM_PORT:-7890}
+      XRAY_PROXY_USER: ${DOTDASH_CLIENT_PARAM_PROXY_USER:-dotdash}
+      XRAY_PROXY_PASSWORD_FILE: ${DOTDASH_CLIENT_SECRETS_DIR}/proxy_password

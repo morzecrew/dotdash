@@ -4,9 +4,11 @@
 # published beyond 127.0.0.1. Run as `proxy-config.sh print [address]`, the
 # address devices reach this machine at: a container's entrypoint on Linux, a
 # launchd job's program on a Mac. Then the output is a credential: anyone
-# holding it can use the port.
+# holding it can use the port. A leading `proxy-config` is skipped: the task's
+# command names it for the xray entrypoint, which prints the same on Windows.
 set -eu
 : "${LISTEN:?}" "${PORT:?}" "${PROXY_USER:?}"
+if [ "${1:-}" = proxy-config ]; then shift; fi
 [ "${1:-}" = print ] || { echo "usage: proxy-config.sh print [address]" >&2; exit 2; }
 shift
 

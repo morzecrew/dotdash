@@ -42,6 +42,7 @@ nav = [
         ] },
         { "Client" = [
             "guides/client/mac.md",
+            "guides/client/windows.md",
             "guides/client/network.md",
             "guides/client/tun.md",
             "guides/client/rules.md",
