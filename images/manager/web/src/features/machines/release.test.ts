@@ -92,7 +92,8 @@ describe('ticketWhy', () => {
         const two = {...offer, from: 'channel', unattended: true, produces: 2} as const
         expect(ticketWhy(kuma, two, false)).toBe('generation')
         expect(ticketWhy(kuma, {...two, produces: 1}, false)).toBeNull()
-        expect(ticketWhy({...kuma, schema_max: 0}, two, false)).toBeNull()
+        expect(ticketWhy({...kuma, schema_max: 0}, two, false)).toBe('generation')
+        expect(ticketWhy({...kuma, schema_max: 0}, {...two, produces: 0}, false)).toBeNull()
         expect(ticketWhy({...kuma, schema_max: null}, two, false)).toBe('generation')
         expect(ticketWhy({...kuma, schema_max: null}, {...two, produces: 1}, false)).toBeNull()
         expect(ticketWhy(kuma, {...two, rollbackSafe: false}, false)).toBe('needsYou')

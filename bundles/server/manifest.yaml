@@ -455,7 +455,7 @@ published:
   # Run again before a fleet publish once the facts are 5 minutes old, so the
   # upstreams lines' verdicts, the exit and the device-traffic profile's
   # counts reach the authority within minutes, while the rows still go out
-  # on every publish, each minute under a manager's fleet.schedule. Each run
+  # on every publish, every 3 minutes under a manager's fleet.interval. Each run
   # is a task operation in the journal and the attestations
   # (retention.attestations, retention.attestations_remote).
   refresh: publish

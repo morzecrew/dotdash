@@ -25,7 +25,7 @@
       "managerFilePatterns": ["/^scripts/bootstrap\\.sh$/", "/^\\.github/workflows/.+\\.yml$/", "/^images/manager/Dockerfile$/"],
       "matchStrings": [
         "MORZER_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)",
-        "(?:morzer-version|REHEARSE_MORZER_VERSION): \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+        "(?:morzer-version|REHEARSE_MORZER_VERSION|MORZER_VERSION): \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "depNameTemplate": "morzecrew/morzer",
       "datasourceTemplate": "github-releases",

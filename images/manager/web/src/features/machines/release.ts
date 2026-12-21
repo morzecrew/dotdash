@@ -71,8 +71,10 @@ export function takesRelease(morzer?: string | null): boolean {
  * the first), which morzer's gate leaves to you (app/releases.py needs).
  */
 export function raises(m: Machine, offer: Offer): boolean {
+    // 0: its release declares no max, which morzer from 0.27 takes to read none.
+    // ponytail: morzer lets one declaring database: none read any; no release here moves from none to a schema.
     const reads = m.schema_max ?? 1
-    return reads > 0 && (offer.produces ?? 0) > reads
+    return (offer.produces ?? 0) > reads
 }
 
 /** Why an update goes by ticket, not through the document. */

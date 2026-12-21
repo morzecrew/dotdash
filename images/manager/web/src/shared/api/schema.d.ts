@@ -3806,6 +3806,11 @@ export interface components {
              * @default 0
              */
             database_schema_max?: number;
+            /**
+             * Database None
+             * @default false
+             */
+            database_none?: boolean;
         };
         /**
          * ReleaseSeen

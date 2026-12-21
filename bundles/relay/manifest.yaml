@@ -328,7 +328,7 @@ published:
   # Run again before a fleet publish once the facts are 15 minutes old, so
   # the device-traffic profile's counts and the device-addresses profile's
   # addresses are a quarter of an hour old at most, while the rows still go
-  # out on every publish, each minute under a manager's fleet.schedule. Each
+  # out on every publish, every 3 minutes under a manager's fleet.interval. Each
   # run is a task operation in the journal and the attestations
   # (retention.attestations, retention.attestations_remote).
   refresh: publish
