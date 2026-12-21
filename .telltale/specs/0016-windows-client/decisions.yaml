@@ -1,0 +1,101 @@
+# telltale: the graded decision rows of spec 0016. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 16
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    On Windows the client runs natively under morzer's scm runtime, windows/amd64 only, with no Docker: Xray and its entrypoint come from a windows/amd64 native payload of the xray image, declared in bundles/client/windows/services.yaml under runtimes.scm.
+  paths:
+  - bundles/client/manifest.yaml
+  - "bundles/client/windows/**"
+- id: 2
+  grade: LOCKED
+  text: |-
+    The client bundle lists windows in requirements.platforms, and its compatibility.min_manager_version, which applies to every platform, becomes the morzer release that fixes morzer#895, 0.27.0 at the earliest.
+  paths:
+  - bundles/client/manifest.yaml
+- id: 3
+  grade: LOCKED
+  text: |-
+    No client release that lists windows ships while morzer writes a configuration target outside %ProgramData%\morzer on Windows (morzer#895): a target such as /etc/dotdash-client/xray/10-client.json must land inside the protected machine root.
+  paths:
+  - bundles/client/manifest.yaml
+- id: 4
+  grade: ASSUMED
+  text: |-
+    The xray image's windows/amd64 payload is built FROM scratch and holds xray.exe and xray-entrypoint.exe from the pinned Xray-core, wintun.dll unmodified from Wintun's release beside xray.exe, the geodata .dat files, and from P3 killswitch.exe; the image's notices carry Wintun's licence.
+- id: 5
+  grade: ASSUMED
+  text: |-
+    On Windows the entrypoint finds xray.exe beside itself, runs Xray as a supervised child (never syscall.Exec), stops it on Ctrl+Break (os.Interrupt) by sending Ctrl+Break to Xray's process group and killing it after 10 s, the same on a restart for a new subscription, checks Xray runs by asking the OS rather than reading /proc, and copies geodata into place instead of symlinking it.
+- id: 6
+  grade: ASSUMED
+  text: |-
+    In proxy mode the xray service runs under its own virtual account (no user in windows/services.yaml); the tun profile overlays user: LocalSystem, which creating a Wintun adapter, its routes and WFP filters needs.
+  paths:
+  - "bundles/client/windows/**"
+- id: 7
+  grade: ASSUMED
+  text: |-
+    The manifest's three command checks (healthy, gateway, killswitch) name platforms: [linux, darwin]; on Windows the xray service's tcp health check on the probe port stands in until morzer has a Windows hook form.
+  paths:
+  - bundles/client/manifest.yaml
+- id: 8
+  grade: OPEN
+  text: |-
+    How the proxy-config task runs on Windows, where its shell script cannot be a program.
+  options:
+  - |-
+    A: a proxy-config subcommand of the entrypoint, run as a one-shot service, printing what the script prints; a second implementation to keep in step
+  - |-
+    B: no Windows service for the task, so it fails there; the guide gives the settings by hand
+  lean: A
+- id: 9
+  grade: LOCKED
+  text: |-
+    The Windows kill switch is WFP filters in a provider and sublayer of dotdash's own, each added both persistent and boot-time: block at the ALE connect and receive/accept layers for IPv4 and IPv6, and permit the xray.exe beside killswitch.exe by App ID, loopback, the Wintun adapter by LUID, LAN addresses (RFC 1918, link-local, multicast), DHCP, DHCPv6, NDP and the apps bypass names. A killswitch service runs it as LocalSystem with no dependencies and restart: always.
+  paths:
+  - "bundles/client/windows/**"
+- id: 10
+  grade: ASSUMED
+  text: |-
+    killswitch.exe ships in the xray image's windows/amd64 payload and permits the xray.exe beside it, so a new image digest restarts it with the new path while its persistent filters keep blocking through the swap.
+- id: 11
+  grade: LOCKED
+  text: |-
+    The killswitch-off task removes dotdash's WFP provider, sublayer and every filter in it; the Windows guide's removal runs killswitch-off before morzer installation remove, since the filters outlive a reboot.
+  paths:
+  - pages/docs/guides/client/windows.md
+  - "bundles/client/windows/**"
+- id: 12
+  grade: ASSUMED
+  text: |-
+    Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, dns set to Xray's resolver inbound address, and autoSystemWfpBlockLeak ["dns", "misconfigtun"].
+  paths:
+  - "bundles/client/templates/windows/**"
+  - "bundles/client/windows/**"
+- id: 13
+  grade: LOCKED
+  text: |-
+    A Windows client is installed by hand from pages/docs/guides/client/windows.md in an administrator PowerShell; this spec adds no manager ticket for Windows.
+  paths:
+  - pages/docs/guides/client/windows.md
+- id: 14
+  grade: OPEN
+  text: |-
+    What dotdash's CI runs on Windows; the server rig needs Linux containers, so no Windows job can send traffic through a server.
+  options:
+  - |-
+    A: a windows-latest job installs morzer with install.ps1, runs morzer init --allow-unencrypted-disk, installs the built client release, and checks its services run, the proxy port answers and xray.exe -test passes on the rendered config; a runner minutes cost and no traffic
+  - |-
+    B: render the Windows template and run xray.exe -test only, with no install; misses everything scm does
+  lean: A
+- id: 15
+  grade: ASSUMED
+  text: |-
+    dotdash does not set the Windows system proxy; the Windows guide says where to set it (Settings, Network & internet, Proxy) and how to point one app at listen:port.
+  paths:
+  - pages/docs/guides/client/windows.md
