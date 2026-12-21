@@ -295,3 +295,7 @@ entries:
   at: "2026-12-21T21:41:52Z"
   note: |-
     Row 5's health check on Windows asks the OS by a process snapshot for a process whose image path is the xray.exe beside the entrypoint, as running() matches by path on a Mac: the healthcheck is a separate process that does not know the child's PID.
+- n: 28
+  at: "2026-12-21T21:42:40Z"
+  review: |-
+    24 findings: 3 fixed (the guide's antivirus line and removal with --purge, the xray pin's comment), 12 logged (p1#18 halt on row 2 while morzer#895 is open; p1#19 row 14 as built; p1#20 the resolved config on disk; p1#21 row 4's licence file; p1#22 location's icu.dll; p1#23-27 notes), 9 already logged (p1#3, p1#5-p1#9, p1#11, p1#14)
