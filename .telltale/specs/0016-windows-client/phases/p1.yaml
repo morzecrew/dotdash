@@ -299,3 +299,20 @@ entries:
   at: "2026-12-21T21:42:40Z"
   review: |-
     24 findings: 3 fixed (the guide's antivirus line and removal with --purge, the xray pin's comment), 12 logged (p1#18 halt on row 2 while morzer#895 is open; p1#19 row 14 as built; p1#20 the resolved config on disk; p1#21 row 4's licence file; p1#22 location's icu.dll; p1#23-27 notes), 9 already logged (p1#3, p1#5-p1#9, p1#11, p1#14)
+- n: 29
+  decision: 1
+  grade: LOCKED
+  kind: blocked
+  at: "2026-12-21T21:48:48Z"
+  attempt: 1
+  claim: |-
+    morzer 0.27 cannot apply the client on Windows: apply checks each rendered secret's owner against its declared uid:gid, but a Windows file has no uid (Owner gives -1:-1), so every secret the schema gives owner 65532:65532 (which the Linux containers need) fails render-secrets; no morzer issue or fix exists yet
+  evidence: |-
+    `morzer --verbose apply` (client-windows, windows-latest, morzer 0.27.0) error: apply failed at step "render-secrets"; rendered secret subscription_url has the wrong owner: owner is -1:-1, expected 65532:65532
+  action: halted
+  options:
+  - |-
+    ask morzer to skip the owner check where uids name no account, as owner_windows.go says they are neither set nor compared, and set min_manager_version to that release with the #895 one
+  - |-
+    drop owner from the secrets and run Linux's xray and proxy-config containers as root to read them: widens every Linux client for Windows' sake
+  lean: a morzer fix, gated like morzer#895
