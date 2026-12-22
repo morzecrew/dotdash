@@ -68,7 +68,7 @@ jobs:
       packages: read
     uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@59c44f4af146710c819765e067f81a48ad0ad38e # v0.17.0
     with:
-      morzer-version: "0.27.0"
+      morzer-version: "0.28.0"
       ref: ${{ github.sha }}
       version: ${{ inputs.version }}
       channel: ${{ inputs.channel }}

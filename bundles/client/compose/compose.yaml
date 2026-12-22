@@ -165,7 +165,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 64
-    # The task's command, print, is the script's first argument.
+    # The task's command, proxy-config print, is the script's arguments.
     entrypoint: ["sh", "/task/proxy-config.sh"]
     environment:
       LISTEN: ${DOTDASH_CLIENT_PARAM_LISTEN:-127.0.0.1}
