@@ -1,0 +1,92 @@
+# telltale: the graded decision rows of spec 0017. Written only by the telltale command
+# (telltale row add|grade|amend|decline, from the Claude Code plugin github.com/morzecrew/telltale);
+# never edit this file by hand. LOCKED: code that contradicts the row halts the builder, who
+# asks the owner. ASSUMED: depart if building proves it wrong, and log it. OPEN: decide, and log it.
+spec: 17
+decisions:
+- id: 1
+  grade: LOCKED
+  text: |-
+    An app rule is a line of block_rules, proxy_rules or direct_rules of type PROCESS-NAME,<file name> or PROCESS-PATH,<full path, or a folder ending in />, rendered as Xray's process condition. There is no new rule parameter, and spec 0013 row 1's rule order and row 7's tags stay.
+  paths:
+  - "bundles/client/templates/**"
+- id: 2
+  grade: LOCKED
+  text: |-
+    App rules are taken on a Mac in both modes, on Windows under the tun profile alone, and on Linux under tun with the apps profile alone. Anywhere else the template refuses the line when it is set, so nothing changes; it is never accepted and ignored. Until P2 Linux refuses every app rule.
+  paths:
+  - "bundles/client/templates/**"
+- id: 3
+  grade: LOCKED
+  text: |-
+    On Linux, nothing gives a client the sight of the host's processes unless its operator turns the apps profile on; the tun profile's own rights don't change.
+  paths:
+  - "bundles/client/compose/**"
+  - bundles/client/manifest.yaml
+- id: 4
+  grade: OPEN
+  text: |-
+    What the apps profile adds on Linux so that Xray's process lookup works, on hosts with Docker's default AppArmor profile too.
+  paths:
+  - "bundles/client/compose/**"
+  options:
+  - |-
+    A: compose/apps.yaml gives the xray service pid: host, cap_add SYS_PTRACE and security_opt apparmor=unconfined. No new code; an Xray someone takes over is then root on the machine, as it already is on a Mac
+  - |-
+    B: a second container holds those rights and answers Xray over a Unix socket. Xray keeps the rights it has; costs a patch to Xray's lookup carried over releases, a protocol and about 150 lines in the xray image
+  lean: "A: opt-in, no code to carry, and level with the Mac"
+- id: 5
+  grade: ASSUMED
+  text: |-
+    A PROCESS value is the whole rest of the line, trimmed, commas included. The template refuses a PROCESS-NAME value holding / or \, a PROCESS-PATH value on Linux or a Mac that doesn't start with /, and one on Windows that doesn't start with a drive (C:/ or C:\), with §5.1's messages ending in the line. So Xray's special values self/ and xray/ can't be given.
+  paths:
+  - "bundles/client/templates/**"
+- id: 6
+  grade: ASSUMED
+  text: |-
+    An AND line takes at most one app condition, beside at most one name, one address and one port; the refusal's message becomes: an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does.
+  paths:
+  - "bundles/client/templates/**"
+- id: 7
+  grade: ASSUMED
+  text: |-
+    A program Xray can't find is no match: the next rules decide, and with none the connection goes through dotdash. So a missed direct rule stays inside dotdash and a missed block rule gets out through it. The guide says a block rule for a program is a convenience, not a barrier.
+  paths:
+  - pages/docs/guides/client/rules.md
+- id: 8
+  grade: ASSUMED
+  text: |-
+    P2 waits for an xray image on the first Xray release with XTLS/Xray-core #7414 (IPv4 connections made from IPv6 sockets) and #7492 (the netlink lookup); platform-images carries neither as a patch.
+  paths:
+  - "bundles/client/compose/**"
+- id: 9
+  grade: ASSUMED
+  text: |-
+    Each app line is one Xray rule of its own, with its own ruleTag and its own lookup for each new connection that reaches it: no merging of neighbouring lines and no cache. The guide advises few lines, a folder rather than a line a program, and AND with a name or a port, which Xray checks before it looks for the program.
+  paths:
+  - "bundles/client/templates/**"
+- id: 10
+  grade: ASSUMED
+  text: |-
+    The guide's section Rules for a program is in pages/docs/guides/client/rules.md: the forms, where they work, what the apps profile gives Xray, how to find a program's path on each system, that a script's rule names its interpreter, that other devices and containers can't be matched, and row 7's limit. The three rule parameters' descriptions name both types.
+  paths:
+  - pages/docs/guides/client/rules.md
+  - bundles/client/manifest.yaml
+- id: 11
+  grade: ASSUMED
+  text: |-
+    The Mac smoke proves app rules under tun and in proxy mode with diagnostics=on: a path rule blocks /usr/bin/curl while python3 gets through, a name rule sends curl direct with the stand-in server stopped while python3 gets nothing, and a folder rule and an AND with a name match; each by its ruleTag in the log.
+  paths:
+  - ".github/client-mac-smoke.d/**"
+- id: 12
+  grade: ASSUMED
+  text: |-
+    Linux is proved twice in P2: in the rig under tun,apps, for a program of another user, an IPv6 socket to an IPv4 address, and an Xray killed with no process left behind; and on the runner's own Docker, which loads AppArmor as the rig's doesn't, where the lookup works with the profile's rights and fails under Docker's default AppArmor profile.
+  paths:
+  - ".github/client-smoke.d/**"
+- id: 13
+  grade: ASSUMED
+  text: |-
+    P3 adds the types to templates/windows/config.json.tmpl after spec 0016 P2, taken under tun, where Xray runs as LocalSystem, and refused in proxy mode, where its virtual account isn't expected to be allowed to open other accounts' processes. The Windows smoke blocks curl.exe by name and by path, with PowerShell as the control.
+  paths:
+  - "bundles/client/templates/windows/**"
