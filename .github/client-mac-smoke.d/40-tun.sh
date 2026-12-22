@@ -226,7 +226,22 @@ grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" <<<"${log}" \
 grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
   | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
   || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
-apps "under tun"
+mode="the first minute" via=
+for i in 1 2 3 4 5 6 7 8; do
+  rule direct_rules "# ${i}
+PROCESS-NAME,curl
+DOMAIN-SUFFIX,google.com"
+  t0=${SECONDS} app='' name=''
+  while [ $((SECONDS - t0)) -lt 80 ]; do
+    [ -n "${app}" ] || { asks curl cp.cloudflare.com; echo "minute ${i}: +$((SECONDS - t0)) s: curl ${got}: ${route##*Hit route}"; [[ ${route} != *'[direct-2]'* ]] || app=$((SECONDS - t0)); }
+    [ -n "${name}" ] || { asks python www.google.com; echo "minute ${i}: +$((SECONDS - t0)) s: python by name ${got}: ${route##*Hit route}"; [ "${got}" != 204 ] || name=$((SECONDS - t0)); }
+    [ -z "${app}" ] || [ -z "${name}" ] || break
+    sleep 4
+  done
+  echo "minute ${i}: app rule after ${app:-never} s, name rule direct after ${name:-never} s"
+  xlog | tail -n 400 | grep -E 'Hit route rule: \[dns|sub-entrypoint|process name' | tail -n 4 | sed "s/^/minute ${i} log: /"
+done
+echo "over"; exit 1
 # By default, as again now, Xray logs no destination.
 sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
 seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }
