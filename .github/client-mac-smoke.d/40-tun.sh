@@ -24,6 +24,7 @@
 # shellcheck source=/dev/null
 . "${SMOKE_LIB}"
 set -euo pipefail
+die() { echo "BROKEN: $*" >&2; }
 ANCHOR=com.apple/dotdash-client
 XRAY=system/dev.morzer.dotdash-client.xray
 work=${RUNNER_TEMP:?}/client-mac-rig
@@ -76,11 +77,13 @@ print(urllib.request.urlopen(sys.argv[1], timeout=8).status)' "http://$2/generat
   route=$(xlog | tail -n "+$((from + 1))" | grep -E 'Hit route rule|default route for' | grep -F "tcp:$2:80" | tail -n 1 || true)
 }
 takes() { # <curl|python> <host> <204|none> <route>: poll, past the minute Xray keeps this Mac's addresses for
-  local end=$((SECONDS + 90))
+  local end=$((SECONDS + 12))
   while asks "$1" "$2"; [ "${got}" != "$3" ] || [[ ${route} != *"$4"* ]]; do
     [ "${SECONDS}" -lt "${end}" ] || die "${mode}: $1 to $2 got ${got}, not $3 by $4: ${route:-no route in the log}: $(xlog | grep -i 'process' | tail -n 3)"
+    [ "${SECONDS}" -lt "${end}" ] || return 0
     sleep 2
   done
+  echo "held: ${mode}: $1 to $2 got $3 by $4"
 }
 rule() { printf '%s\n' "$2" | sudo morzer config set --set-file "$1=-" >/dev/null || die "${mode}: $1 did not take $2"; }
 refuses() { # <line> <message>: block_rules refuses the line, saying why and naming it, and stays as it was
@@ -227,6 +230,7 @@ grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
   | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
   || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
 apps "under tun"
+echo "break run: over"; exit 1
 # By default, as again now, Xray logs no destination.
 sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
 seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }

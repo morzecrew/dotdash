@@ -53,8 +53,7 @@ dropped. */ -}}
 {{- /* Xray takes a value with no slash for a file name, one ending in a
 slash for a folder, and self/ and xray/ for itself, which neither type can
 give. */}}
-{{- else if eq $t "PROCESS-NAME" }}{{ if or (contains $rest "/") (contains $rest "\\") }}{{ required (print "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
-{{- else if eq $t "PROCESS-PATH" }}{{ if ne (slice $rest 0 1) "/" }}{{ required (print "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
+{{- else if or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH") }}"process": ["/taken/out"]
 {{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT, PROCESS-NAME, PROCESS-PATH: " $c) "" }}
 {{- end -}}
 {{- end -}}
@@ -75,7 +74,7 @@ give. */}}
 {{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
 {{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}
 {{- else if has $t (split " " "PROCESS-NAME PROCESS-PATH") }}{{ $k = "app" }}{{ end -}}
-{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- if and (ne $k "app") (contains $seen (print "," $k ",")) }}{{ required (print "an AND rule holds at most one domain, one IP and one port condition, as one Xray rule does: " $) "" }}{{ end -}}
 {{- $seen = print $seen $k "," -}}
 {{- end -}}
 {{- if eq $seen "," }}{{ required $form "" }}{{ end -}}

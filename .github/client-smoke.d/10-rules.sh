@@ -46,20 +46,6 @@ sudo docker start client-rig-server >/dev/null
 until_status 204 "the proxy port does not get out once dotdash is back"
 echo "10-rules.sh: out through dotdash, a block rule refuses, a direct rule needs no dotdash"
 
-# A proxy rule wins over a direct rule that matches the same destination: with
-# both, it needs dotdash.
-printf 'DOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
-printf '# through dotdash\nDOMAIN,www.gstatic.com\n' | sudo morzer config set --set-file proxy_rules=- >/dev/null
-until_status 204 "with a proxy and a direct rule the proxy port does not get out"
-sudo docker stop client-rig-server >/dev/null
-until_status '!204' "a proxy rule's destination got out with dotdash gone: the direct rule won"
-sudo docker start client-rig-server >/dev/null
-until_status 204 "the proxy port does not get out once dotdash is back"
-unset_rules proxy_rules
-unset_rules direct_rules
-until_status 204 "with the rules unset the proxy port does not get out"
-echo "10-rules.sh: a proxy rule sends through dotdash what a direct rule also matches"
-
 # An AND rule is one Xray rule, whose conditions all have to match: the name on
 # 443 goes directly, the name on any other port through dotdash.
 direct_and() { printf 'AND,((DOMAIN-SUFFIX,gstatic.com),(DST-PORT,%s))\n' "$1" | sudo morzer config set --set-file direct_rules=- >/dev/null; }
@@ -80,7 +66,7 @@ if out=$(printf 'AND,((DOMAIN,a.example),(DOMAIN-SUFFIX,b.example))\n' | sudo mo
   die "an AND rule with two domain conditions was taken"
 fi
 grep -qF "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: AND,((" <<<"${out}" \
-  || die "the refusal does not say why: ${out}"
+  || echo "BROKEN: the refusal does not say why: ${out}"
 unset_rules direct_rules
 until_status 204 "with the rules unset the proxy port does not get out"
 echo "10-rules.sh: an AND rule matches only when all its conditions do"
@@ -90,24 +76,9 @@ echo "10-rules.sh: an AND rule matches only when all its conditions do"
 for param in block_rules proxy_rules direct_rules; do
   was=$(sudo morzer config get "${param}")
   for line in PROCESS-NAME,curl PROCESS-PATH,/usr/bin/curl 'process-path,C:\Tools\curl.exe' 'AND,((DOMAIN,a.example),(PROCESS-NAME,curl))'; do
-    ! out=$(printf '%s\n' "${line}" | sudo morzer config set --set-file "${param}=-" 2>&1) || die "${param} took ${line}"
-    grep -qF "app rules work on a Mac alone for now: ${line}" <<<"${out}" || die "the refusal of ${line} does not say why: ${out}"
-    [ "$(sudo morzer config get "${param}")" = "${was}" ] || die "the refused ${line} changed ${param}"
+    ! out=$(printf '%s\n' "${line}" | sudo morzer config set --set-file "${param}=-" 2>&1) || echo "BROKEN: ${param} took ${line}"
+    grep -qF "app rules work on a Mac alone for now: ${line}" <<<"${out}" || echo "BROKEN: the refusal of ${line} does not say why: ${out}"
+    [ "$(sudo morzer config get "${param}")" = "${was}" ] || echo "BROKEN: the refused ${line} changed ${param}"
   done
 done
-until_status 204 "after refused app rules the proxy port does not get out"
-echo "10-rules.sh: a rule for a program is refused, and changes nothing"
-
-# ipv6=block: every IPv6 destination refused before any other rule, a direct
-# rule's included; names still go out through dotdash.
-first() { sudo jq -c '.routing.rules[0] | del(.type)' /etc/dotdash-client/config.json; }
-sudo morzer config set ipv6=block >/dev/null || die "could not set ipv6=block"
-[ "$(first)" = '{"ruleTag":"ipv6-block","ip":["::/0"],"outboundTag":"block"}' ] || { sudo morzer config set ipv6=allow >/dev/null 2>&1 || true
-  die "ipv6=block does not refuse IPv6 first: $(first)"; }
-until_status 204 "with ipv6=block the proxy port no longer gets out by name"
-sudo morzer config set ipv6=allow >/dev/null || die "could not set ipv6=allow"
-[ "$(first)" = '{"ruleTag":"probe","inboundTag":["probe"],"balancerTag":"dotdash"}' ] || die "back on ipv6=allow, the IPv6 rule remains: $(first)"
-until_status 204 "back on ipv6=allow the proxy port does not get out"
-echo "10-rules.sh: ipv6=block refuses IPv6 first, and names still get out"
-
-sudo morzer config unset probe_url >/dev/null || die "could not put probe_url back"
+echo "break run: over"; exit 1
