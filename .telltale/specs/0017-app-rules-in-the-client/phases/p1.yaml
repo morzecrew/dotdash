@@ -142,3 +142,11 @@ entries:
   at: "2026-12-22T15:42:44Z"
   review: |-
     16 findings: 5 fixed (the guide's misses, no matching by signature, bypass by group, a folder's slash; row 6's message with single backslashes), 2 logged (p1#8 §5.1's messages checked on the Mac, p1#9 a folder without its slash), 5 already logged (p1#2, #3, #4), 2 in the plan (p1#1: the unknown-type message, the Mac guide's pointer), 2 kept: an app line with no value gets the general type-and-value refusal, and the guide says Windows refuses, which spec 0016 P1's template does as an unknown type. The break run's Mac half was still in CI's queue: see the note after this.
+- n: 11
+  at: "2026-12-22T16:07:23Z"
+  note: |-
+    Break run (§6), draft PR 700, not merged: the Linux half failed as it should, all 12 app lines taken and row 6's message gone (smoke-install, run 51095385029). The Mac half has not run: GitHub gave it no macos-15 runner in two attempts and the third is queued. So nothing yet shows the Mac checks of row 11 failing with the rules taken out. The phase is left open for it.
+- n: 12
+  at: "2026-12-22T16:07:23Z"
+  note: |-
+    §8's first minute may have been seen once: in run 51099303174, under tun, the direct rules' checks took 64 s where run 51093944402 took a few, and passed. Which check waited, and why, was not recorded: the smoke prints nothing while it polls. Unmeasured, so the guide says nothing of it.
