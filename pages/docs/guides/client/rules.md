@@ -74,14 +74,16 @@ AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
   programs of their own.
 - **A full path** is one program, and **`PROCESS-NAME`** any program with that
   file name, wherever it is. Both tell upper case from lower.
-- **A script** runs as its interpreter: name that, not the script.
+- **A script** runs as its interpreter: name that, not the script. It may
+  have another name than you call it by: Homebrew's `python3` runs as
+  `Python`, and `/bin/sh` as `/bin/bash`.
 
-To find a program's path, take its PID from its connections, then ask for the
-file it runs:
+To find a program's path, take its PID from its connections, then list the
+files it runs from. The first one is the program:
 
 ```sh
 sudo lsof -nP -iTCP -sTCP:ESTABLISHED
-ps -o comm= -p <pid>
+sudo lsof -a -p <pid> -d txt
 ```
 
 What to know before relying on one:
@@ -92,8 +94,9 @@ What to know before relying on one:
   convenience, not a barrier: a copy under another name isn't matched.
 - **Only this Mac's own programs.** A device that uses the Mac's proxy port,
   or a container on the Mac, can't be matched by its program.
-- **A direct rule goes through the client.** It stops when the client does,
-  behind the kill switch. [`bypass`](mac.md#a-mesh-vpn) is the way around.
+- **A direct rule still needs the client.** It stops when the client does,
+  behind the kill switch. Only [`bypass`](mac.md#a-mesh-vpn) lets a program
+  out without it.
 - **Name lookups are the system's**, not the program's. The rule takes the
   connection that follows.
 - **Each line costs a search** through the Mac's programs for every new

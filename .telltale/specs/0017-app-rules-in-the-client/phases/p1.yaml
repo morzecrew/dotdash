@@ -53,3 +53,55 @@ entries:
   - |-
     end app rules' in the condition, as the unknown type's does: departs from row 5
   lean: "the whole line for app rules' refusals alone"
+- n: 4
+  decision: 10
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-22T15:33:33Z"
+  attempt: 1
+  claim: |-
+    on a Mac ps -o comm= prints the name a program was started by, not the file it runs: curl for /usr/bin/curl and /bin/sh for /bin/bash, where Xray's lookup has the file; and Homebrew's python3 runs as Python, not python3.15
+  evidence: |-
+    `ps -o comm= -p PID; sudo lsof -a -p PID -d txt; proc_pidpath(PID)` on macos-15, run 51093589941: curl from PATH: comm curl, txt /usr/bin/curl, proc_pidpath /usr/bin/curl; a #!/bin/sh script: comm /bin/sh, txt /bin/bash, proc_pidpath /bin/bash; python3: all three .../Python.app/Contents/MacOS/Python
+  action: departed
+  proposal: |-
+    ASSUMED: the guide finds a program's path on a Mac with sudo lsof -nP -iTCP -sTCP:ESTABLISHED for its PID and sudo lsof -a -p <pid> -d txt for the file it runs, the first one listed, not with ps; it says that a script's rule names its interpreter as that command shows it, Homebrew's python3 being Python and /bin/sh being /bin/bash.
+  options:
+  - |-
+    ps -o comm=, as §5.5 has it: shorter, and wrong for a program started by name or through /bin/sh
+  - |-
+    lsof -d txt: what Xray's lookup sees, one more thing to read in a longer line
+  lean: lsof -d txt
+- n: 5
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    both types render as one Xray rule with a process condition, in the parameter's own place and with its own tag; the rule groups' order and every other tag are as they were
+  evidence: |-
+    `bash .github/client-mac-smoke.d/40-tun.sh` in run 51093944402 on macos-15: ok: in proxy mode, rules by path, folder, name and AND take curl, and leave python3 to dotdash; ok: under tun, the same; each read by its tag in Xray's log: block-1, direct-1, direct-2 and default
+  action: decided
+- n: 6
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    a Mac takes app rules in both modes, Xray finding the program in each, which was only read from its source before; Linux refuses both types in all three parameters, alone and in an AND, and nothing changes; the template of Windows is not in this branch
+  evidence: |-
+    `bash .github/client-mac-smoke.d/40-tun.sh` in run 51093944402 on macos-15: ok: in proxy mode, rules by path, folder, name and AND take curl, and leave python3 to dotdash; ok: under tun, the same. `10-rules.sh` of the break run, draft PR 700, with the refusals taken out: BROKEN for each of the 12 lines, taken and changing its parameter
+  action: decided
+- n: 7
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    no profile, capability, mount or namespace changes on Linux: in the manifest only the three rule parameters' descriptions change, and compose/ is not touched; no test exercises the row in P1
+  evidence: |-
+    `git diff --stat origin/main -- bundles/client/compose bundles/client/manifest.yaml` bundles/client/manifest.yaml | 6 +++---
+  action: decided
