@@ -1,6 +1,6 @@
 # Spec 0017 — App rules in the client
 
-- **Status:** 📝 Draft
+- **Status:** ✅ Accepted 2026-12-22. The Mac first, Linux as an opt-in, Windows with its TUN phase, and Xray itself holding the Linux rights (row 4) were the owner's choices. P1 can be built now.
 - **Scope:** Two rule types, `PROCESS-NAME` and `PROCESS-PATH`, in the client's
   `block_rules`, `proxy_rules` and `direct_rules`, matching the program behind
   a connection. A Mac takes them in both modes, Windows under the `tun`
@@ -205,11 +205,12 @@ The profile waits for an xray image on the first Xray release with #7414 and
 #7492. Carrying them as patches was rejected: both are merged upstream, and
 nobody waits on Linux app rules today.
 
-**A lookup helper instead.** A second container, with those three rights and no
-network traffic of its own, would answer Xray over a Unix socket: which program
-holds this socket. Xray would keep the rights it has. It costs a patch to
-Xray's lookup carried from release to release, a protocol, and a program of
-about 150 lines in the xray image.
+**Rejected: a lookup helper.** A second container, with those three rights and
+no network traffic of its own, would answer Xray over a Unix socket: which
+program holds this socket. Xray would keep the rights it has. It costs a patch
+to Xray's lookup carried from release to release, a protocol, and a program of
+about 150 lines in the xray image. Revisit if app rules should ever be on by
+default on Linux.
 
 ### 5.5 Docs
 

@@ -26,7 +26,7 @@ decisions:
 - id: 4
   grade: OPEN
   text: |-
-    What the apps profile adds on Linux so that Xray's process lookup works, on hosts with Docker's default AppArmor profile too.
+    The apps profile, compose/apps.yaml, gives the client's xray service pid: host, cap_add SYS_PTRACE and security_opt apparmor=unconfined, and nothing else; it is used with tun (installation.profile=tun,apps), and the template refuses apps without tun. The guide says that an Xray someone takes over is then root on the machine, as it already is on a Mac.
   paths:
   - "bundles/client/compose/**"
   options:
@@ -35,6 +35,13 @@ decisions:
   - |-
     B: a second container holds those rights and answers Xray over a Unix socket. Xray keeps the rights it has; costs a patch to Xray's lookup carried over releases, a protocol and about 150 lines in the xray image
   lean: "A: opt-in, no code to carry, and level with the Mac"
+  history:
+  - at: "2026-12-22T15:08:58Z"
+    field: text
+    was: |-
+      What the apps profile adds on Linux so that Xray's process lookup works, on hosts with Docker's default AppArmor profile too.
+    why: |-
+      The owner chose option A on 2026-12-22: opt-in, no code to carry, and level with the Mac.
 - id: 5
   grade: ASSUMED
   text: |-
