@@ -1,1 +1,3 @@
-{"outbounds": {"$subscription": "{{ secretFile .Secrets "subscription_url" }}"}}
+{{- /* On a Mac and on Windows, where a path's backslashes are doubled before
+quote, which escapes only quotes. */ -}}
+{"outbounds": {"$subscription": {{ quote (replace (secretFile .Secrets "subscription_url") "\\" "\\\\") }}}}

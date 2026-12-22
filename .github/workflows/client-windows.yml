@@ -1,0 +1,121 @@
+# bundles/client's scm runtime on Windows, installed as the Windows guide
+# installs it (pages/docs/guides/client/windows.md): morzer from install.ps1,
+# sops beside it, this checkout's bundle, and its services under SCM. No
+# server: the rig's needs Linux containers, so no traffic goes through
+# dotdash. It checks that Xray runs under its own virtual account, the proxy
+# and probe ports answer, the proxy-config task prints the settings, and
+# removal takes the services. bundle-ci has no Windows leg.
+name: client-windows
+
+on:
+  pull_request:
+    paths:
+      - bundles/client/**
+      - .github/workflows/client-windows.yml
+  push:
+    branches: [main]
+    paths:
+      - bundles/client/**
+      - .github/workflows/client-windows.yml
+
+permissions: {}
+
+concurrency:
+  group: client-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MORZER_VERSION: "0.28.0"
+  SOPS_VERSION: "3.13.3"
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The guide's install, its checksum checked; a runner has no minisign
+      # for -RequireSignature.
+      - name: Install morzer and sops
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:RUNNER_TEMP
+          gh release download "v$env:MORZER_VERSION" -R morzecrew/morzer -p install.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version $env:MORZER_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited $LASTEXITCODE" }
+          $base = "https://github.com/getsops/sops/releases/download/v$env:SOPS_VERSION"
+          Invoke-RestMethod "$base/sops-v$env:SOPS_VERSION.amd64.exe" -OutFile sops.exe
+          Invoke-RestMethod "$base/sops-v$env:SOPS_VERSION.checksums.txt" -OutFile sops.checksums.txt
+          $want = ((Select-String -Path sops.checksums.txt -Pattern " sops-v$env:SOPS_VERSION.amd64.exe$").Line -split ' ')[0]
+          if ((Get-FileHash sops.exe).Hash -ne $want) { throw 'sops.exe does not match its checksum' }
+          Move-Item sops.exe "$env:ProgramFiles\morzer\sops.exe"
+          "$env:ProgramFiles\morzer" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: release verify
+        run: morzer release verify --render-check bundles/client
+      # A hosted runner has BitLocker off, and no recovery key to keep.
+      - name: init and apply
+        run: |
+          $ErrorActionPreference = 'Stop'
+          morzer init --mode dev --release bundles/client --require-signature=false `
+            --no-recovery-recipient --allow-unencrypted-disk
+          if ($LASTEXITCODE -ne 0) { throw "init exited $LASTEXITCODE" }
+          # Nothing answers there: Xray starts with no links, as a fresh
+          # install whose server is down does.
+          'https://sub.example/dotdash/ci' | morzer secret set subscription_url
+          if ($LASTEXITCODE -ne 0) { throw "secret set exited $LASTEXITCODE" }
+          morzer --verbose apply
+          if ($LASTEXITCODE -ne 0) { throw "apply exited $LASTEXITCODE" }
+      - name: Xray runs under its own account, and its ports answer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $svc = Get-CimInstance Win32_Service | Where-Object Name -like 'Morzer.*.xray'
+          if (-not $svc -or $svc.State -ne 'Running') { throw "the xray service is $($svc.State)" }
+          if ($svc.StartName -ne "NT SERVICE\$($svc.Name)") { throw "xray runs as $($svc.StartName)" }
+          $xray = Get-CimInstance Win32_Process -Filter "Name = 'xray.exe'"
+          $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($xray.ParentProcessId)"
+          if ($parent.Name -ne 'xray-entrypoint.exe') { throw "xray.exe's parent is $($parent.Name)" }
+          foreach ($port in 7890, 7891) {
+            if (-not (Test-NetConnection 127.0.0.1 -Port $port -WarningAction SilentlyContinue).TcpTestSucceeded) {
+              throw "nothing listens on $port"
+            }
+          }
+          # Where only administrators can write, never C:\etc, a folder any
+          # user can make: Xray loads every *.json beside its config.
+          if (-not (Test-Path "$env:ProgramData\morzer\etc\dotdash-client\xray\10-client.json")) { throw "no Xray config under $env:ProgramData\morzer" }
+          if (Test-Path C:\etc\dotdash-client) { throw 'the client wrote to C:\etc' }
+          morzer status
+          if ($LASTEXITCODE -ne 0) { throw "status exited $LASTEXITCODE" }
+          "ok: $($svc.Name) runs as $($svc.StartName), Xray under its entrypoint, 7890 and 7891 answer"
+      - name: proxy-config prints the settings
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = (morzer task run proxy-config --output) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch '(?m)^socks5h://127\.0\.0\.1:7890$') { throw "on 127.0.0.1: $out" }
+          morzer config set listen=0.0.0.0
+          if ($LASTEXITCODE -ne 0) { throw "config set exited $LASTEXITCODE" }
+          # Quoted, so PowerShell passes -- on rather than taking it.
+          $out = (morzer task run proxy-config --output '--' 192.0.2.10) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch '(?m)^socks5h://dotdash:.+@192\.0\.2\.10:7890$') { throw 'on 0.0.0.0, no URL with the password' }
+          'ok: proxy-config prints the plain URL on 127.0.0.1, and one with the password on 0.0.0.0'
+      - name: doctor
+        run: morzer doctor; exit 0
+      - name: Remove
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $id = (morzer status --json | ConvertFrom-Json).data.installation_id
+          morzer installation remove --force --purge --confirm $id
+          if ($LASTEXITCODE -ne 0) { throw "installation remove exited $LASTEXITCODE" }
+          if (Get-Service 'Morzer.*' -ErrorAction SilentlyContinue) { throw 'a service outlived the removal' }
+          'ok: the services are gone'
+      - name: The services' logs
+        if: failure()
+        run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 80 }

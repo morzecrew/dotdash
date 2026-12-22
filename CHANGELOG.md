@@ -9,15 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.
+
 - Client, on a Mac: rules can name a program, as a proxy port and under `tun`. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
 
 ### Changed
 
-- The manager's image carries morzer 0.27.0, and `scripts/bootstrap.sh` installs it.
+- The manager's image carries morzer 0.28.0, and `scripts/bootstrap.sh` installs it.
 
 - The manager now treats an update like morzer 0.27 does when the installed release has data but declares no `database_schema_max`. If the update leaves that data at a newer generation, the manager offers it as a ticket for you instead of drafting it to install unattended, which morzer 0.27 would refuse.
 
 - A machine the manager joins now reports on `fleet.interval` (every 3 minutes for servers and relays, 5 for the rest) with a 15-minute `fleet.heartbeat`. A row that would change in nothing but its time is rewritten at most every 15 minutes, to cut bucket writes. A machine on morzer before 0.27 keeps writing every row.
+
+- Client: needs morzer 0.28.0 or later on every platform. Run `sudo morzer self-update` before updating the client.
 
 ## [0.41.0] - 2026-12-20
 
