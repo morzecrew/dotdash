@@ -1,6 +1,6 @@
 # Spec 0017 — App rules in the client
 
-- **Status:** ✅ Accepted 2026-12-22. The Mac first, Linux as an opt-in, Windows with its TUN phase, and Xray itself holding the Linux rights (row 4) were the owner's choices. P1 can be built now.
+- **Status:** ✅ Accepted 2026-12-22. The Mac first, Linux as an opt-in, Windows with its TUN phase, and Xray itself holding the Linux rights (row 4) were the owner's choices. P1 (the Mac) built 2026-12-22 in #699. P2 (Linux) waits for an Xray release with XTLS/Xray-core #7414 and #7492, and P3 (Windows) for spec 0016 P2.
 - **Scope:** Two rule types, `PROCESS-NAME` and `PROCESS-PATH`, in the client's
   `block_rules`, `proxy_rules` and `direct_rules`, matching the program behind
   a connection. A Mac takes them in both modes, Windows under the `tun`
