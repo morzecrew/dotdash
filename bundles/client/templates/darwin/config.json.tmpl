@@ -75,7 +75,7 @@ give. */}}
 {{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
 {{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}
 {{- else if has $t (split " " "PROCESS-NAME PROCESS-PATH") }}{{ $k = "app" }}{{ end -}}
-{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: " (replace $ "\\\\" "\\")) "" }}{{ end -}}
 {{- $seen = print $seen $k "," -}}
 {{- end -}}
 {{- if eq $seen "," }}{{ required $form "" }}{{ end -}}

@@ -71,9 +71,10 @@ AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
 
 - **A folder**, `PROCESS-PATH` with a `/` at the end, covers every program
   under it. Use it for browsers and other apps that connect from helper
-  programs of their own.
+  programs of their own. Without the `/`, a folder matches nothing.
 - **A full path** is one program, and **`PROCESS-NAME`** any program with that
-  file name, wherever it is. Both tell upper case from lower.
+  file name, wherever it is. Both tell upper case from lower. There is no
+  matching by signature, bundle ID or regular expression.
 - **A script** runs as its interpreter: name that, not the script. It may
   have another name than you call it by: Homebrew's `python3` runs as
   `Python`, and `/bin/sh` as `/bin/bash`.
@@ -88,15 +89,16 @@ sudo lsof -a -p <pid> -d txt
 
 What to know before relying on one:
 
-- **A program the client can't find matches no rule.** The next rules decide,
-  and with none the connection goes through dotdash. So a direct rule that
-  misses stays inside dotdash, and a block rule for a program is a
-  convenience, not a barrier: a copy under another name isn't matched.
+- **A program the client can't find matches no rule**, such as one that has
+  closed its connection already. The next rules decide, and with none the
+  connection goes through dotdash. So a direct rule that misses stays inside
+  dotdash, and a block rule for a program is a convenience, not a barrier: a
+  copy under another name isn't matched.
 - **Only this Mac's own programs.** A device that uses the Mac's proxy port,
   or a container on the Mac, can't be matched by its program.
 - **A direct rule still needs the client.** It stops when the client does,
-  behind the kill switch. Only [`bypass`](mac.md#a-mesh-vpn) lets a program
-  out without it.
+  behind the kill switch. Only [`bypass`](mac.md#a-mesh-vpn), for a whole
+  group, goes around it.
 - **Name lookups are the system's**, not the program's. The rule takes the
   connection that follows.
 - **Each line costs a search** through the Mac's programs for every new
