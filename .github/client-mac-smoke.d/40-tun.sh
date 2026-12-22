@@ -108,7 +108,9 @@ apps() { # <mode> [<proxy>]
   takes python www.google.com none default
   takes python cp.cloudflare.com none default
   standin start
-  takes python cp.cloudflare.com 204 '[default] so taking detour [dotdash-'
+  # By rule default, or by Xray's own default route, the first link, until a
+  # probe answers: each link's comes at a random time in its one-minute round.
+  takes python cp.cloudflare.com 204 default
   sudo morzer config unset direct_rules >/dev/null || die "${mode}: could not unset direct_rules"
   echo "ok: ${mode}, rules by path, folder, name and AND take curl, and leave python3 to dotdash"
 }
