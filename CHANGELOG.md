@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Client, on a Mac: rules can name a program, as a proxy port and under `tun`. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
+
 ### Changed
 
 - The manager's image carries morzer 0.27.0, and `scripts/bootstrap.sh` installs it.

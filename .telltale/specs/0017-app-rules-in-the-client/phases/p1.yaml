@@ -1,0 +1,55 @@
+# telltale: the log of phase 1 of spec 0017: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 17
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-22T15:14:12Z"
+  plan: |-
+    Files:
+    - bundles/client/templates/darwin/config.json.tmpl: match takes PROCESS-NAME and PROCESS-PATH as one process condition (rows 1, 9), with the two value checks and messages of §5.1 (row 5); rule counts an app condition of its own and says row 6's message. match is given the line beside the condition, so a refused condition of an AND still ends in the line as written, its backslashes undoubled.
+    - bundles/client/templates/config.json.tmpl: match refuses both types with §5.2's P1 message (row 2); rule stays the same text as the Mac's (row 6).
+    - bundles/client/manifest.yaml: the three rule parameters' descriptions name both types and the Mac (row 10). Row 3: no profile, mount or capability changes.
+    - pages/docs/guides/client/rules.md: the two types in the table, a section Rules for a program (rows 7, 9, 10), the AND limits; pages/docs/guides/client/mac.md: one pointer.
+    - .github/client-mac-smoke.d/40-tun.sh: one function run in proxy mode before the tun profile is set and again under it, with diagnostics=on: a path rule, a folder rule, a name rule and an AND with a name, with the stand-in stopped for the direct ones, python3 as the control, each by its ruleTag (row 11), then the refusals only a Mac gives.
+    - .github/client-smoke.d/10-rules.sh: Linux refuses both types, alone and in an AND, with the parameter unchanged (row 2), and row 6's message.
+    - CHANGELOG.md.
+    Spec 0013 rows 1, 2, 3 and 7 hold: rule order, AsIs, the log default and the ruleTags are not touched.
+    Not settled by the spec, none load-bearing: (1) the message for an unknown type names the two new types on a Mac alone; (2) the guide leaves out the apps profile and how to find a path on Linux and Windows until P2 and P3 bring them there; (3) the smoke lives in 40-tun.sh, which has the stand-in's stop and start, not in a file of its own; (4) the break run is a throwaway branch and draft PR on CI, its template taking the app lines and rendering no rule, its die collecting rather than ending.
+- n: 2
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-22T15:18:54Z"
+  attempt: 1
+  claim: |-
+    in P1 the bundle has no apps profile and refuses app rules on Linux and Windows, so a guide that says what the profile gives Xray and how to find a path there would describe what a reader can't use
+  evidence: bundles/client/templates/config.json.tmpl:48-50
+  action: departed
+  proposal: |-
+    ASSUMED: the guide's section Rules for a program covers in each phase only the systems that take app rules: P1 the Mac, saying Linux and Windows don't take them yet and with a Mac's commands for finding a path alone; P2 adds the apps profile, what it gives Xray and Linux's commands, P3 Windows'.
+  options:
+  - |-
+    the whole section now: Linux's and Windows' commands and the profile beside a sentence that none of it works yet
+  - |-
+    each system's part with the phase that brings it: P2 and P3 have a docs edit each
+  lean: "each system's part with the phase that brings it"
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-22T15:18:54Z"
+  attempt: 1
+  claim: |-
+    §5.1's messages end in the line, but match is given one condition of an AND, with its backslashes doubled for JSON, so its message could end in neither the line nor what was written
+  evidence: bundles/client/templates/darwin/config.json.tmpl:33-39
+  action: decided
+  proposal: |-
+    ASSUMED: match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did.
+  options:
+  - |-
+    end every refusal of match in the whole line: the older messages change too, which nobody asked for
+  - |-
+    end app rules' in the condition, as the unknown type's does: departs from row 5
+  lean: "the whole line for app rules' refusals alone"

@@ -27,6 +27,8 @@ IP-CIDR,192.168.0.0/16
 | `IP-CIDR,<range>`, `IP-CIDR6,<range>` | addresses in the range |
 | `GEOIP,<list>` | addresses on a list of Xray's geoip data, such as `private` |
 | `DST-PORT,<port>` | that port, or a range such as `8000-9000` |
+| `PROCESS-NAME,<file name>` | on a Mac, connections of [a program](#rules-for-a-program) with that file name |
+| `PROCESS-PATH,<path>` | on a Mac, connections of the program at that full path, or of every program in a folder when it ends in `/` |
 
 Edit the rules in an editor, or set them from a file:
 
@@ -50,8 +52,55 @@ AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
 DST-PORT,22
 ```
 
-- It holds at most one name, one address and one `DST-PORT` condition.
+- It holds at most one name, one address, one `DST-PORT` and, on a Mac, one
+  program condition.
 - For either of two names, write two lines. `OR` and `NOT` aren't taken.
+
+## Rules for a program
+
+On a Mac, as a proxy port and under `tun`, a rule can name the program that
+makes the connection. Linux and Windows don't take these rules yet: there the
+line is refused, and nothing changes.
+
+```text
+# direct_rules: Firefox, SSH, and curl to GitHub alone
+PROCESS-PATH,/Applications/Firefox.app/
+PROCESS-NAME,ssh
+AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
+```
+
+- **A folder**, `PROCESS-PATH` with a `/` at the end, covers every program
+  under it. Use it for browsers and other apps that connect from helper
+  programs of their own.
+- **A full path** is one program, and **`PROCESS-NAME`** any program with that
+  file name, wherever it is. Both tell upper case from lower.
+- **A script** runs as its interpreter: name that, not the script.
+
+To find a program's path, take its PID from its connections, then ask for the
+file it runs:
+
+```sh
+sudo lsof -nP -iTCP -sTCP:ESTABLISHED
+ps -o comm= -p <pid>
+```
+
+What to know before relying on one:
+
+- **A program the client can't find matches no rule.** The next rules decide,
+  and with none the connection goes through dotdash. So a direct rule that
+  misses stays inside dotdash, and a block rule for a program is a
+  convenience, not a barrier: a copy under another name isn't matched.
+- **Only this Mac's own programs.** A device that uses the Mac's proxy port,
+  or a container on the Mac, can't be matched by its program.
+- **A direct rule goes through the client.** It stops when the client does,
+  behind the kill switch. [`bypass`](mac.md#a-mesh-vpn) is the way around.
+- **Name lookups are the system's**, not the program's. The rule takes the
+  connection that follows.
+- **Each line costs a search** through the Mac's programs for every new
+  connection that reaches it. Keep them few, use a folder rather than a line
+  a program, and `AND` with a name or a port, which is checked first.
+
+[Diagnostics](#which-way-did-it-go) shows a rule at work, by its line.
 
 ## Other geodata
 
@@ -133,5 +182,6 @@ to match one. `no-resolve` changes nothing.
 
 ## Troubleshooting
 
-- **A change is refused:** a line has an unknown type, or an `AND` line has
-  two conditions of one kind. `morzer` names the line.
+- **A change is refused:** a line has an unknown type, an `AND` line has two
+  conditions of one kind, or a rule for a program isn't on a Mac or can't
+  match. `morzer` names the line.

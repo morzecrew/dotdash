@@ -2,8 +2,8 @@
 # The client's promise: the proxy port gets out through dotdash (the stand-in,
 # pre-apply/10-server.sh); a block rule refuses its destination; a direct rule
 # reaches its destination with dotdash gone, unless a proxy rule matches it
-# too; an AND rule matches only when all its conditions do; and unset, none
-# does anything. A "#" line is a comment.
+# too; an AND rule matches only when all its conditions do; a rule for a program
+# is refused; and unset, none does anything. A "#" line is a comment.
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
@@ -79,10 +79,24 @@ until_status 204 "the proxy port does not get out once dotdash is back"
 if out=$(printf 'AND,((DOMAIN,a.example),(DOMAIN-SUFFIX,b.example))\n' | sudo morzer config set --set-file direct_rules=- 2>&1); then
   die "an AND rule with two domain conditions was taken"
 fi
-grep -q "at most one domain" <<<"${out}" || die "the refusal does not say why: ${out}"
+grep -qF "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: AND,((" <<<"${out}" \
+  || die "the refusal does not say why: ${out}"
 unset_rules direct_rules
 until_status 204 "with the rules unset the proxy port does not get out"
 echo "10-rules.sh: an AND rule matches only when all its conditions do"
+
+# Rules for a program are a Mac's alone: refused, saying so and naming the
+# line, whatever its value or its place, and the parameter stays as it was.
+for param in block_rules proxy_rules direct_rules; do
+  was=$(sudo morzer config get "${param}")
+  for line in PROCESS-NAME,curl PROCESS-PATH,/usr/bin/curl 'process-path,C:\Tools\curl.exe' 'AND,((DOMAIN,a.example),(PROCESS-NAME,curl))'; do
+    ! out=$(printf '%s\n' "${line}" | sudo morzer config set --set-file "${param}=-" 2>&1) || die "${param} took ${line}"
+    grep -qF "app rules work on a Mac alone for now: ${line}" <<<"${out}" || die "the refusal of ${line} does not say why: ${out}"
+    [ "$(sudo morzer config get "${param}")" = "${was}" ] || die "the refused ${line} changed ${param}"
+  done
+done
+until_status 204 "after refused app rules the proxy port does not get out"
+echo "10-rules.sh: a rule for a program is refused, and changes nothing"
 
 # ipv6=block: every IPv6 destination refused before any other rule, a direct
 # rule's included; names still go out through dotdash.
