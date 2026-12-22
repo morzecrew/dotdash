@@ -58,9 +58,17 @@ decisions:
 - id: 5
   grade: ASSUMED
   text: |-
-    A PROCESS value is the whole rest of the line, trimmed, commas included. The template refuses a PROCESS-NAME value holding / or \, a PROCESS-PATH value on Linux or a Mac that doesn't start with /, and one on Windows that doesn't start with a drive (C:/ or C:\), with §5.1's messages ending in the line. So Xray's special values self/ and xray/ can't be given.
+    A PROCESS value is the whole rest of the line, trimmed, commas included. The template refuses a PROCESS-NAME value holding / or \, a PROCESS-PATH value on Linux or a Mac that doesn't start with /, one on a Mac that ends in .app ("an app is a folder, so its PROCESS-PATH ends in /, such as /Applications/Firefox.app/: "), and one on Windows that doesn't start with a drive (C:/ or C:\), with §5.1's messages ending in the line. So Xray's special values self/ and xray/ can't be given. Any other folder without its final slash is taken as a program's path, and the guide says that it matches nothing.
   paths:
   - "bundles/client/templates/**"
+  history:
+  - at: "2026-12-22T19:12:56Z"
+    field: text
+    was: |-
+      A PROCESS value is the whole rest of the line, trimmed, commas included. The template refuses a PROCESS-NAME value holding / or \, a PROCESS-PATH value on Linux or a Mac that doesn't start with /, and one on Windows that doesn't start with a drive (C:/ or C:\), with §5.1's messages ending in the line. So Xray's special values self/ and xray/ can't be given.
+    why: |-
+      The owner's answers of 2026-12-22 on P1's proposals. The proposal is flipped: an app's folder without its slash is the likeliest slip, and would be taken and never match.
+    from: p1#9
 - id: 6
   grade: ASSUMED
   text: |-
@@ -88,10 +96,23 @@ decisions:
 - id: 10
   grade: ASSUMED
   text: |-
-    The guide's section Rules for a program is in pages/docs/guides/client/rules.md: the forms, where they work, what the apps profile gives Xray, how to find a program's path on each system, that a script's rule names its interpreter, that other devices and containers can't be matched, and row 7's limit. The three rule parameters' descriptions name both types.
+    The guide's section Rules for a program is in pages/docs/guides/client/rules.md: the forms, where they work, how to find a program's path, that a script's rule names its interpreter, that other devices and containers can't be matched, and row 7's limit. In each phase it covers only the systems that take app rules: P1 the Mac, saying that Linux and Windows don't take them yet; P2 adds the apps profile, what it gives Xray and Linux's commands, P3 Windows'. On a Mac it finds the path with sudo lsof, by the connection for the PID and then by -a -p <pid> -d txt for the file it runs, the first one listed, not with ps, and shows that Homebrew's python3 is Python and /bin/sh is /bin/bash. It says that under tun these rules may match nothing for up to a minute after Xray starts. The three rule parameters' descriptions name both types.
   paths:
   - pages/docs/guides/client/rules.md
   - bundles/client/manifest.yaml
+  history:
+  - at: "2026-12-22T19:12:56Z"
+    field: text
+    was: |-
+      The guide's section Rules for a program is in pages/docs/guides/client/rules.md: the forms, where they work, what the apps profile gives Xray, how to find a program's path on each system, that a script's rule names its interpreter, that other devices and containers can't be matched, and row 7's limit. The three rule parameters' descriptions name both types.
+    why: "The owner's answers of 2026-12-22 on P1's proposals."
+    from: p1#2
+  - at: "2026-12-22T19:12:56Z"
+    field: text
+    was: |-
+      The guide's section Rules for a program is in pages/docs/guides/client/rules.md: the forms, where they work, how to find a program's path, that a script's rule names its interpreter, that other devices and containers can't be matched, and row 7's limit. In each phase it covers only the systems that take app rules: P1 the Mac, saying that Linux and Windows don't take them yet; P2 adds the apps profile, what it gives Xray and Linux's commands, P3 Windows'. The three rule parameters' descriptions name both types.
+    why: "The owner's answers of 2026-12-22 on P1's proposals."
+    from: p1#4
 - id: 11
   grade: ASSUMED
   text: |-
@@ -110,3 +131,13 @@ decisions:
     P3 adds the types to templates/windows/config.json.tmpl after spec 0016 P2, taken under tun, where Xray runs as LocalSystem, and refused in proxy mode, where its virtual account isn't expected to be allowed to open other accounts' processes. The Windows smoke blocks curl.exe by name and by path, with PowerShell as the control.
   paths:
   - "bundles/client/templates/windows/**"
+- id: 14
+  grade: ASSUMED
+  text: |-
+    match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did.
+  from: p1#3
+- id: 15
+  grade: ASSUMED
+  text: |-
+    in P1 the Mac smoke (40-tun.sh) checks §5.1's value messages and row 6's for two app conditions, and 10-rules.sh Linux's own refusal and row 6's for two names; P2 adds §5.1's to 10-rules.sh when Linux takes the types.
+  from: p1#8
