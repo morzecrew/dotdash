@@ -6639,7 +6639,12 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased"><a href="https://github.com/morzecrew/dotdash/compare/v0.41.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.</li>
+<li>
+<p>Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.</p>
+</li>
+<li>
+<p>Client, on a Mac: rules can name a program, as a proxy port and under <code>tun</code>. <code>PROCESS-NAME,curl</code> or <code>PROCESS-PATH,/Applications/Firefox.app/</code>, a folder, goes in <code>block_rules</code>, <code>proxy_rules</code> or <code>direct_rules</code>, or in an <code>AND</code> line beside a name or a port. Elsewhere such a line is refused.</p>
+</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>

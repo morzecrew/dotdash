@@ -1449,6 +1449,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rules-for-a-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rules for a program
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-geodata" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2196,6 +2207,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rules-for-a-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rules for a program
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-geodata" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2411,6 +2433,14 @@ IP-CIDR,192.168.0.0/16
 <td><code>DST-PORT,&lt;port&gt;</code></td>
 <td>that port, or a range such as <code>8000-9000</code></td>
 </tr>
+<tr>
+<td><code>PROCESS-NAME,&lt;file name&gt;</code></td>
+<td>on a Mac, connections of <a href="#rules-for-a-program">a program</a> with that file name</td>
+</tr>
+<tr>
+<td><code>PROCESS-PATH,&lt;path&gt;</code></td>
+<td>on a Mac, connections of the program at that full path, or of every program in a folder when it ends in <code>/</code></td>
+</tr>
 </tbody>
 </table>
 <p>Edit the rules in an editor, or set them from a file:</p>
@@ -2427,9 +2457,58 @@ AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
 DST-PORT,22
 </code></pre></div>
 <ul>
-<li>It holds at most one name, one address and one <code>DST-PORT</code> condition.</li>
+<li>It holds at most one name, one address, one <code>DST-PORT</code> and, on a Mac, one
+  program condition.</li>
 <li>For either of two names, write two lines. <code>OR</code> and <code>NOT</code> aren't taken.</li>
 </ul>
+<h2 id="rules-for-a-program">Rules for a program<a class="headerlink" href="#rules-for-a-program" title="Permanent link">&para;</a></h2>
+<p>On a Mac, as a proxy port and under <code>tun</code>, a rule can name the program that
+makes the connection. Linux and Windows don't take these rules yet: there the
+line is refused, and nothing changes.</p>
+<div class="highlight"><pre><span></span><code># direct_rules: Firefox, SSH, and curl to GitHub alone
+PROCESS-PATH,/Applications/Firefox.app/
+PROCESS-NAME,ssh
+AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
+</code></pre></div>
+<ul>
+<li><strong>A folder</strong>, <code>PROCESS-PATH</code> with a <code>/</code> at the end, covers every program
+  under it. Use it for browsers and other apps that connect from helper
+  programs of their own. Without the <code>/</code>, a folder matches nothing, and a path
+  that ends in <code>.app</code> is refused.</li>
+<li><strong>A full path</strong> is one program, and <strong><code>PROCESS-NAME</code></strong> any program with that
+  file name, wherever it is. Both tell upper case from lower. There is no
+  matching by signature, bundle ID or regular expression.</li>
+<li><strong>A script</strong> runs as its interpreter: name that, not the script. It may
+  have another name than you call it by: Homebrew's <code>python3</code> runs as
+  <code>Python</code>, and <code>/bin/sh</code> as <code>/bin/bash</code>.</li>
+</ul>
+<p>To find a program's path, take its PID from its connections, then list the
+files it runs from. The first one is the program:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>lsof<span class="w"> </span>-nP<span class="w"> </span>-iTCP<span class="w"> </span>-sTCP:ESTABLISHED
+sudo<span class="w"> </span>lsof<span class="w"> </span>-a<span class="w"> </span>-p<span class="w"> </span>&lt;pid&gt;<span class="w"> </span>-d<span class="w"> </span>txt
+</code></pre></div>
+<p>What to know before relying on one:</p>
+<ul>
+<li><strong>A program the client can't find matches no rule</strong>, such as one that has
+  closed its connection already. The next rules decide, and with none the
+  connection goes through dotdash. So a direct rule that misses stays inside
+  dotdash, and a block rule for a program is a convenience, not a barrier: a
+  copy under another name isn't matched.</li>
+<li><strong>The first minute.</strong> Under <code>tun</code>, for up to a minute after the client starts
+  or restarts, as it does when you change a setting, it may not find programs
+  yet, and these rules match nothing.</li>
+<li><strong>Only this Mac's own programs.</strong> A device that uses the Mac's proxy port,
+  or a container on the Mac, can't be matched by its program.</li>
+<li><strong>A direct rule still needs the client.</strong> It stops when the client does,
+  behind the kill switch. Only <a href="../mac/#a-mesh-vpn"><code>bypass</code></a>, for a whole
+  group, goes around it.</li>
+<li><strong>Name lookups are the system's</strong>, not the program's. The rule takes the
+  connection that follows.</li>
+<li><strong>Each line costs a search</strong> through the Mac's programs for every new
+  connection that reaches it. Keep them few, use a folder rather than a line
+  a program, and <code>AND</code> with a name or a port, which is checked first.</li>
+</ul>
+<p><a href="#which-way-did-it-go">Diagnostics</a> shows a rule at work, by its line.</p>
 <h2 id="other-geodata">Other geodata<a class="headerlink" href="#other-geodata" title="Permanent link">&para;</a></h2>
 <p>For lists beyond Xray's own <code>geosite.dat</code> and <code>geoip.dat</code>, give the client
 other files:</p>
@@ -2500,8 +2579,9 @@ to match one. <code>no-resolve</code> changes nothing.</p>
 </ul>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>A change is refused:</strong> a line has an unknown type, or an <code>AND</code> line has
-  two conditions of one kind. <code>morzer</code> names the line.</li>
+<li><strong>A change is refused:</strong> a line has an unknown type, an <code>AND</code> line has two
+  conditions of one kind, or a rule for a program isn't on a Mac or can't
+  match. <code>morzer</code> names the line.</li>
 </ul>
 
 
