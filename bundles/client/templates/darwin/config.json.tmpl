@@ -52,9 +52,11 @@ dropped. */ -}}
 {{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
 {{- /* Xray takes a value with no slash for a file name, one ending in a
 slash for a folder, and self/ and xray/ for itself, which neither type can
-give. */}}
+give. A path ending in .app is an app's folder without its slash, which would
+match nothing; the last four characters start at the length of all but the
+first four. */}}
 {{- else if eq $t "PROCESS-NAME" }}{{ if or (contains $rest "/") (contains $rest "\\") }}{{ required (print "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
-{{- else if eq $t "PROCESS-PATH" }}{{ if ne (slice $rest 0 1) "/" }}{{ required (print "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
+{{- else if eq $t "PROCESS-PATH" }}{{ if ne (slice $rest 0 1) "/" }}{{ required (print "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: " $line) "" }}{{ end }}{{ if and (ge (len $rest) 4) (eq (lower (slice $rest (len (slice $rest 4)))) ".app") }}{{ required (print "an app is a folder, so its PROCESS-PATH ends in /, such as /Applications/Firefox.app/: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
 {{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT, PROCESS-NAME, PROCESS-PATH: " $c) "" }}
 {{- end -}}
 {{- end -}}

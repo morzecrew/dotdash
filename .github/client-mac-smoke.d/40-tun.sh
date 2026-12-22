@@ -207,6 +207,7 @@ apps "in proxy mode" http://127.0.0.1:7890
 refuses PROCESS-NAME,/usr/bin/curl "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
 refuses 'PROCESS-NAME,bin\curl' "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
 refuses PROCESS-PATH,self/ "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: "
+refuses PROCESS-PATH,/Applications/Safari.app 'an app is a folder, so its PROCESS-PATH ends in /, such as /Applications/Firefox.app/: '
 refuses 'AND,((PROCESS-PATH,curl),(DOMAIN,a.example))' "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: "
 refuses 'AND,((PROCESS-NAME,curl),(PROCESS-PATH,/usr/bin/))' "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: "
 echo "ok: a rule for a program that could not match is refused, and changes nothing"

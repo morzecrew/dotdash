@@ -71,7 +71,8 @@ AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
 
 - **A folder**, `PROCESS-PATH` with a `/` at the end, covers every program
   under it. Use it for browsers and other apps that connect from helper
-  programs of their own. Without the `/`, a folder matches nothing.
+  programs of their own. Without the `/`, a folder matches nothing, and a path
+  that ends in `.app` is refused.
 - **A full path** is one program, and **`PROCESS-NAME`** any program with that
   file name, wherever it is. Both tell upper case from lower. There is no
   matching by signature, bundle ID or regular expression.
@@ -94,6 +95,9 @@ What to know before relying on one:
   connection goes through dotdash. So a direct rule that misses stays inside
   dotdash, and a block rule for a program is a convenience, not a barrier: a
   copy under another name isn't matched.
+- **The first minute.** Under `tun`, for up to a minute after the client starts
+  or restarts, as it does when you change a setting, it may not find programs
+  yet, and these rules match nothing.
 - **Only this Mac's own programs.** A device that uses the Mac's proxy port,
   or a container on the Mac, can't be matched by its program.
 - **A direct rule still needs the client.** It stops when the client does,
