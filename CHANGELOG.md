@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The manager's image carries morzer 0.27.0, and `scripts/bootstrap.sh` installs it.
+- The manager's image carries morzer 0.28.0, and `scripts/bootstrap.sh` installs it.
 
 - The manager now treats an update like morzer 0.27 does when the installed release has data but declares no `database_schema_max`. If the update leaves that data at a newer generation, the manager offers it as a ticket for you instead of drafting it to install unattended, which morzer 0.27 would refuse.
 
