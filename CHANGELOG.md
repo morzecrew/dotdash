@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.
 
+- Client, on a Mac: rules can name a program, as a proxy port and under `tun`. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
+
 ### Changed
 
 - The manager's image carries morzer 0.28.0, and `scripts/bootstrap.sh` installs it.

@@ -1,0 +1,152 @@
+# telltale: the log of phase 1 of spec 0017: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 17
+phase: 1
+entries:
+- n: 1
+  at: "2026-12-22T15:14:12Z"
+  plan: |-
+    Files:
+    - bundles/client/templates/darwin/config.json.tmpl: match takes PROCESS-NAME and PROCESS-PATH as one process condition (rows 1, 9), with the two value checks and messages of §5.1 (row 5); rule counts an app condition of its own and says row 6's message. match is given the line beside the condition, so a refused condition of an AND still ends in the line as written, its backslashes undoubled.
+    - bundles/client/templates/config.json.tmpl: match refuses both types with §5.2's P1 message (row 2); rule stays the same text as the Mac's (row 6).
+    - bundles/client/manifest.yaml: the three rule parameters' descriptions name both types and the Mac (row 10). Row 3: no profile, mount or capability changes.
+    - pages/docs/guides/client/rules.md: the two types in the table, a section Rules for a program (rows 7, 9, 10), the AND limits; pages/docs/guides/client/mac.md: one pointer.
+    - .github/client-mac-smoke.d/40-tun.sh: one function run in proxy mode before the tun profile is set and again under it, with diagnostics=on: a path rule, a folder rule, a name rule and an AND with a name, with the stand-in stopped for the direct ones, python3 as the control, each by its ruleTag (row 11), then the refusals only a Mac gives.
+    - .github/client-smoke.d/10-rules.sh: Linux refuses both types, alone and in an AND, with the parameter unchanged (row 2), and row 6's message.
+    - CHANGELOG.md.
+    Spec 0013 rows 1, 2, 3 and 7 hold: rule order, AsIs, the log default and the ruleTags are not touched.
+    Not settled by the spec, none load-bearing: (1) the message for an unknown type names the two new types on a Mac alone; (2) the guide leaves out the apps profile and how to find a path on Linux and Windows until P2 and P3 bring them there; (3) the smoke lives in 40-tun.sh, which has the stand-in's stop and start, not in a file of its own; (4) the break run is a throwaway branch and draft PR on CI, its template taking the app lines and rendering no rule, its die collecting rather than ending.
+- n: 2
+  decision: 10
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-22T15:18:54Z"
+  attempt: 1
+  claim: |-
+    in P1 the bundle has no apps profile and refuses app rules on Linux and Windows, so a guide that says what the profile gives Xray and how to find a path there would describe what a reader can't use
+  evidence: bundles/client/templates/config.json.tmpl:48-50
+  action: departed
+  proposal: |-
+    ASSUMED: the guide's section Rules for a program covers in each phase only the systems that take app rules: P1 the Mac, saying Linux and Windows don't take them yet and with a Mac's commands for finding a path alone; P2 adds the apps profile, what it gives Xray and Linux's commands, P3 Windows'.
+  options:
+  - |-
+    the whole section now: Linux's and Windows' commands and the profile beside a sentence that none of it works yet
+  - |-
+    each system's part with the phase that brings it: P2 and P3 have a docs edit each
+  lean: "each system's part with the phase that brings it"
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-22T15:18:54Z"
+  attempt: 1
+  claim: |-
+    §5.1's messages end in the line, but match is given one condition of an AND, with its backslashes doubled for JSON, so its message could end in neither the line nor what was written
+  evidence: bundles/client/templates/darwin/config.json.tmpl:33-39
+  action: decided
+  proposal: |-
+    ASSUMED: match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did.
+  options:
+  - |-
+    end every refusal of match in the whole line: the older messages change too, which nobody asked for
+  - |-
+    end app rules' in the condition, as the unknown type's does: departs from row 5
+  lean: "the whole line for app rules' refusals alone"
+- n: 4
+  decision: 10
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-22T15:33:33Z"
+  attempt: 1
+  claim: |-
+    on a Mac ps -o comm= prints the name a program was started by, not the file it runs: curl for /usr/bin/curl and /bin/sh for /bin/bash, where Xray's lookup has the file; and Homebrew's python3 runs as Python, not python3.15
+  evidence: |-
+    `ps -o comm= -p PID; sudo lsof -a -p PID -d txt; proc_pidpath(PID)` on macos-15, run 51093589941: curl from PATH: comm curl, txt /usr/bin/curl, proc_pidpath /usr/bin/curl; a #!/bin/sh script: comm /bin/sh, txt /bin/bash, proc_pidpath /bin/bash; python3: all three .../Python.app/Contents/MacOS/Python
+  action: departed
+  proposal: |-
+    ASSUMED: the guide finds a program's path on a Mac with sudo lsof -nP -iTCP -sTCP:ESTABLISHED for its PID and sudo lsof -a -p <pid> -d txt for the file it runs, the first one listed, not with ps; it says that a script's rule names its interpreter as that command shows it, Homebrew's python3 being Python and /bin/sh being /bin/bash.
+  options:
+  - |-
+    ps -o comm=, as §5.5 has it: shorter, and wrong for a program started by name or through /bin/sh
+  - |-
+    lsof -d txt: what Xray's lookup sees, one more thing to read in a longer line
+  lean: lsof -d txt
+- n: 5
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    both types render as one Xray rule with a process condition, in the parameter's own place and with its own tag; the rule groups' order and every other tag are as they were
+  evidence: |-
+    `bash .github/client-mac-smoke.d/40-tun.sh` in run 51093944402 on macos-15: ok: in proxy mode, rules by path, folder, name and AND take curl, and leave python3 to dotdash; ok: under tun, the same; each read by its tag in Xray's log: block-1, direct-1, direct-2 and default
+  action: decided
+- n: 6
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    a Mac takes app rules in both modes, Xray finding the program in each, which was only read from its source before; Linux refuses both types in all three parameters, alone and in an AND, and nothing changes; the template of Windows is not in this branch
+  evidence: |-
+    `bash .github/client-mac-smoke.d/40-tun.sh` in run 51093944402 on macos-15: ok: in proxy mode, rules by path, folder, name and AND take curl, and leave python3 to dotdash; ok: under tun, the same. `10-rules.sh` of the break run, draft PR 700, with the refusals taken out: BROKEN for each of the 12 lines, taken and changing its parameter
+  action: decided
+- n: 7
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-22T15:39:03Z"
+  attempt: 1
+  claim: |-
+    no profile, capability, mount or namespace changes on Linux: in the manifest only the three rule parameters' descriptions change, and compose/ is not touched; no test exercises the row in P1
+  evidence: |-
+    `git diff --stat origin/main -- bundles/client/compose bundles/client/manifest.yaml` bundles/client/manifest.yaml | 6 +++---
+  action: decided
+- n: 8
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-22T15:42:34Z"
+  attempt: 1
+  claim: |-
+    §6 puts the check of every message of §5.1 in 10-rules.sh, but until P2 Linux refuses both types before it reads a value, so §5.1's two value messages can only be seen on a Mac
+  evidence: bundles/client/templates/config.json.tmpl:48-50
+  action: decided
+  proposal: |-
+    ASSUMED: in P1 the Mac smoke (40-tun.sh) checks §5.1's value messages and row 6's for two app conditions, and 10-rules.sh Linux's own refusal and row 6's for two names; P2 adds §5.1's to 10-rules.sh when Linux takes the types.
+  options:
+  - "10-rules.sh alone: §5.1's messages go untested until P2"
+  - both smokes, each what its template can say
+  lean: both smokes, each what its template can say
+- n: 9
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-22T15:42:35Z"
+  attempt: 1
+  claim: |-
+    a folder given without its final slash, such as PROCESS-PATH,/Applications/Firefox.app, is a full path by row 5's check and never matches, though §4 wants a line that can't work refused; a template can't see whether a path is a folder
+  evidence: bundles/client/templates/darwin/config.json.tmpl:53-57
+  action: decided
+  proposal: |-
+    ASSUMED: a PROCESS-PATH without a final slash is always taken as one program's path; the guide says a folder without the slash matches nothing. No check for .app or other folder names.
+  options:
+  - |-
+    refuse a PROCESS-PATH ending in .app on a Mac: catches the likeliest slip, one more rule and message to keep
+  - say it in the guide alone
+  lean: say it in the guide alone
+- n: 10
+  at: "2026-12-22T15:42:44Z"
+  review: |-
+    16 findings: 5 fixed (the guide's misses, no matching by signature, bypass by group, a folder's slash; row 6's message with single backslashes), 2 logged (p1#8 §5.1's messages checked on the Mac, p1#9 a folder without its slash), 5 already logged (p1#2, #3, #4), 2 in the plan (p1#1: the unknown-type message, the Mac guide's pointer), 2 kept: an app line with no value gets the general type-and-value refusal, and the guide says Windows refuses, which spec 0016 P1's template does as an unknown type. The break run's Mac half was still in CI's queue: see the note after this.
+- n: 11
+  at: "2026-12-22T16:07:23Z"
+  note: |-
+    Break run (§6), draft PR 700, not merged: the Linux half failed as it should, all 12 app lines taken and row 6's message gone (smoke-install, run 51095385029). The Mac half has not run: GitHub gave it no macos-15 runner in two attempts and the third is queued. So nothing yet shows the Mac checks of row 11 failing with the rules taken out. The phase is left open for it.
+- n: 12
+  at: "2026-12-22T16:07:23Z"
+  note: |-
+    §8's first minute may have been seen once: in run 51099303174, under tun, the direct rules' checks took 64 s where run 51093944402 took a few, and passed. Which check waited, and why, was not recorded: the smoke prints nothing while it polls. Unmeasured, so the guide says nothing of it.

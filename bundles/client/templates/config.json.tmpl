@@ -28,25 +28,31 @@ looked up for a name (routing's domainStrategy AsIs), as no-resolve did.
 ("AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443))"): one Xray rule, whose
 fields Xray already ANDs. So it holds at most one condition of each field,
 domain, ip and port. */ -}}
+{{- /* match's argument is a list of two, the condition and the line it is in,
+both with their backslashes doubled; an app rule's refusal ends in the line
+as written. */ -}}
 {{- define "match" -}}
-{{- $f := split "," . -}}
-{{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " .) "" }}{{ end -}}
+{{- $c := index . 0 -}}{{- $line := replace (index . 1) "\\\\" "\\" -}}
+{{- $f := split "," $c -}}
+{{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " $c) "" }}{{ end -}}
 {{- $t := upper (index $f 0) -}}{{- $v := index $f 1 -}}
 {{- if eq $t "DOMAIN" }}"domain": [{{ quote (print "full:" $v) }}]
 {{- else if eq $t "DOMAIN-SUFFIX" }}"domain": [{{ quote (print "domain:" $v) }}]
 {{- else if eq $t "DOMAIN-KEYWORD" }}"domain": [{{ quote (print "keyword:" $v) }}]
 {{- /* The whole rest of the line, commas included, as in {2,3}; another
 type's later fields, such as no-resolve, are dropped. */}}
-{{- else if eq $t "DOMAIN-REGEX" }}"domain": [{{ quote (print "regexp:" (trim (slice (trim (slice . (len (index $f 0)))) 1))) }}]
+{{- else if eq $t "DOMAIN-REGEX" }}"domain": [{{ quote (print "regexp:" (trim (slice (trim (slice $c (len (index $f 0)))) 1))) }}]
 {{- else if eq $t "GEOSITE" }}"domain": [{{ quote (print "geosite:" (lower $v)) }}]
 {{- else if or (eq $t "IP-CIDR") (eq $t "IP-CIDR6") }}"ip": [{{ quote $v }}]
 {{- else if eq $t "GEOIP" }}"ip": [{{ quote (print "geoip:" (lower $v)) }}]
 {{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
-{{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " .) "" }}
+{{- /* Xray in its container sees no program of the machine's. */}}
+{{- else if or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH") }}{{ required (print "app rules work on a Mac alone for now: " $line) "" }}
+{{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " $c) "" }}
 {{- end -}}
 {{- end -}}
 {{- define "rule" -}}
-{{- if not (and (ge (len .) 4) (eq (upper (slice . 0 4)) "AND,")) }}{{ template "match" . }}
+{{- if not (and (ge (len .) 4) (eq (upper (slice . 0 4)) "AND,")) }}{{ template "match" (split "\n" (print . "\n" .)) }}
 {{- else -}}
 {{- $in := replace (trim (slice . 4)) "), (" "),(" -}}
 {{- $form := print "an AND rule is AND,((TYPE,value),(TYPE,value)): " . -}}
@@ -56,12 +62,13 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- if or (ne (slice $in 0 2) "((") (ne (slice $in $end) "))") }}{{ required $form "" }}{{ end -}}
 {{- $seen := "," -}}
 {{- range $i, $c := split "),(" (slice $in 2 $end) -}}
-{{- if $i }}, {{ end }}{{ template "match" $c -}}
+{{- if $i }}, {{ end }}{{ template "match" (split "\n" (print $c "\n" $)) -}}
 {{- $t := upper (index (split "," $c) 0) -}}
 {{- $k := "port" -}}
 {{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
-{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}{{ end -}}
-{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP and one port condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}
+{{- else if has $t (split " " "PROCESS-NAME PROCESS-PATH") }}{{ $k = "app" }}{{ end -}}
+{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: " (replace $ "\\\\" "\\")) "" }}{{ end -}}
 {{- $seen = print $seen $k "," -}}
 {{- end -}}
 {{- if eq $seen "," }}{{ required $form "" }}{{ end -}}

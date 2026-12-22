@@ -1,9 +1,10 @@
 # On a Mac
 
 On a Mac, dotdash-client runs natively under launchd, with no Docker. As on
-Linux, a proxy port takes the same [rules](rules.md), and under the `tun`
-profile a TUN sends every connection of the Mac through dotdash, with a kill
-switch that stops anything leaving around it.
+Linux, a proxy port takes the same [rules](rules.md), here
+[for a program](rules.md#rules-for-a-program) too, and under the `tun` profile
+a TUN sends every connection of the Mac through dotdash, with a kill switch
+that stops anything leaving around it.
 
 ## What the Mac needs
 

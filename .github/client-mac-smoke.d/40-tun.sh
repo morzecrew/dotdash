@@ -8,8 +8,9 @@
 # only that way reaches shows by what it logs, not by a request failing;
 # killswitch=off takes the kill switch's pf rules out and killswitch=on puts
 # them back; and back on the base files the TUN, its resolver and the rules
-# are gone. The stand-in server and the runner's own way out around the kill
-# switch are pre-apply/10-server.sh's.
+# are gone. Rules for programs are checked in both modes, through the proxy
+# port before the profile is set, and under it. The stand-in server and the
+# runner's own way out around the kill switch are pre-apply/10-server.sh's.
 #
 # The leak oracle's sink is a capture on the runner's own interface, the one
 # its default route leaves by, of every packet for 198.51.100.10, an address
@@ -42,6 +43,76 @@ through() { # <tries>: poll, 2 s apart, for a plain request going through the TU
     sleep 2
   done
   return 1
+}
+
+standin() { # <stop|start>: the stand-in server, its Xray included
+  case $1 in
+  stop)
+    pkill -f "${work}/payload/usr/local/bin/" || true
+    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null || return 0; sleep 0.5; done
+    die "the stand-in server is still on 9443" ;;
+  start)
+    nohup env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin XRAY_SOURCE_DIR="${work}/server" XRAY_RUNTIME_DIR="${work}/run" \
+      "${work}/payload/usr/local/bin/xray-entrypoint" run >>"${work}/server.log" 2>&1 &
+    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null && return 0; sleep 0.5; done
+    die "the stand-in server is not back on 9443" ;;
+  esac
+}
+
+# App rules: curl is the program they name, and the runner's python3, whose
+# binary is in no folder of theirs, the control. Each asks for the same thing
+# by name, over plain HTTP, and Xray's log names the rule that took it.
+xlog() { sudo morzer logs xray --tail 0 2>&1; }
+asks() { # <curl|python> <host>: 204 or none in got, the log's route for it in route
+  local from
+  from=$(xlog | wc -l)
+  case $1 in
+  curl) got=$(http_proxy=${via} /usr/bin/curl -s -o /dev/null -w '%{http_code}' --max-time 8 "http://$2/generate_204" || true) ;;
+  python) got=$(http_proxy=${via} "${py}" -I -c '
+import sys, urllib.request
+print(urllib.request.urlopen(sys.argv[1], timeout=8).status)' "http://$2/generate_204" 2>/dev/null || true) ;;
+  esac
+  [ "${got}" = 204 ] || got=none
+  route=$(xlog | tail -n "+$((from + 1))" | grep -E 'Hit route rule|default route for' | grep -F "tcp:$2:80" | tail -n 1 || true)
+}
+takes() { # <curl|python> <host> <204|none> <route>: poll, past the minute Xray keeps this Mac's addresses for
+  local end=$((SECONDS + 90))
+  while asks "$1" "$2"; [ "${got}" != "$3" ] || [[ ${route} != *"$4"* ]]; do
+    [ "${SECONDS}" -lt "${end}" ] || die "${mode}: $1 to $2 got ${got}, not $3 by $4: ${route:-no route in the log}: $(xlog | grep -i 'process' | tail -n 3)"
+    sleep 2
+  done
+}
+rule() { printf '%s\n' "$2" | sudo morzer config set --set-file "$1=-" >/dev/null || die "${mode}: $1 did not take $2"; }
+refuses() { # <line> <message>: block_rules refuses the line, saying why and naming it, and stays as it was
+  local out was
+  was=$(sudo morzer config get block_rules)
+  ! out=$(printf '%s\n' "$1" | sudo morzer config set --set-file block_rules=- 2>&1) || die "block_rules took $1"
+  grep -qF "$2$1" <<<"${out}" || die "the refusal of $1 does not say \"$2\" and the line: ${out}"
+  [ "$(sudo morzer config get block_rules)" = "${was}" ] || die "the refused $1 changed block_rules"
+}
+apps() { # <mode> [<proxy>]
+  mode=$1 via=${2-}
+  rule block_rules PROCESS-PATH,/usr/bin/curl
+  takes curl cp.cloudflare.com none '[block-1] so taking detour [block]'
+  takes python cp.cloudflare.com 204 '[default] so taking detour [dotdash-'
+  rule block_rules PROCESS-PATH,/usr/bin/
+  takes curl cp.cloudflare.com none '[block-1] so taking detour [block]'
+  takes python cp.cloudflare.com 204 '[default] so taking detour [dotdash-'
+  sudo morzer config unset block_rules >/dev/null || die "${mode}: could not unset block_rules"
+  # With the stand-in stopped, only what goes direct gets out: curl, to one
+  # name by the AND and to another by the rule for it alone.
+  rule direct_rules $'AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,google.com))\nPROCESS-NAME,curl'
+  standin stop
+  takes curl www.google.com 204 '[direct-1] so taking detour [direct]'
+  takes curl cp.cloudflare.com 204 '[direct-2] so taking detour [direct]'
+  takes python www.google.com none default
+  takes python cp.cloudflare.com none default
+  standin start
+  # By rule default, or by Xray's own default route, the first link, until a
+  # probe answers: each link's comes at a random time in its one-minute round.
+  takes python cp.cloudflare.com 204 default
+  sudo morzer config unset direct_rules >/dev/null || die "${mode}: could not unset direct_rules"
+  echo "ok: ${mode}, rules by path, folder, name and AND take curl, and leave python3 to dotdash"
 }
 
 # The sink, its log opened before its capture starts.
@@ -127,6 +198,21 @@ sealed() { # <scenario>: fail unless the sink got nothing since it began but fro
 # diagnostics=on for the log the checks below read; off again after them.
 # A parameter and a setting are set apart.
 sudo morzer config set diagnostics=on >/dev/null || die "could not turn diagnostics on"
+# python3 may be a shim or a framework's stub, which run another binary: its
+# path is the one the kernel, and so Xray, has for it.
+pypath=$("${py}" -I -c 'import ctypes, os
+path = ctypes.create_string_buffer(4096)
+ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidpath(os.getpid(), path, 4096)
+print(path.value.decode())')
+[[ ${pypath} == /* && ${pypath} != /usr/bin/* ]] || die "the control, python3, runs as ${pypath:-nothing}, in /usr/bin/ as curl is"
+apps "in proxy mode" http://127.0.0.1:7890
+refuses PROCESS-NAME,/usr/bin/curl "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
+refuses 'PROCESS-NAME,bin\curl' "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
+refuses PROCESS-PATH,self/ "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: "
+refuses PROCESS-PATH,/Applications/Safari.app 'an app is a folder, so its PROCESS-PATH ends in /, such as /Applications/Firefox.app/: '
+refuses 'AND,((PROCESS-PATH,curl),(DOMAIN,a.example))' "PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: "
+refuses 'AND,((PROCESS-NAME,curl),(PROCESS-PATH,/usr/bin/))' "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: "
+echo "ok: a rule for a program that could not match is refused, and changes nothing"
 sudo morzer config set installation.profile=tun >/dev/null
 ifconfig utun99 >/dev/null 2>&1 || die "under the tun profile there is no utun99"
 addr=$(fake "tun-check-$$.example.com")
@@ -143,6 +229,7 @@ grep -qF "accepted tcp:${out#* }:443 [tun -> dotdash-" <<<"${log}" \
 grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
   | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
   || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
+apps "under tun"
 # By default, as again now, Xray logs no destination.
 sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
 seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }
@@ -182,19 +269,6 @@ gaddr=$(jq -r '.inbounds[0].streamSettings.realitySettings.target | sub(":443$";
 by_address() {
   curl -s -o /dev/null -w '%{http_code}' --max-time 8 --socks5 127.0.0.1:7890 \
     --resolve "www.gstatic.com:443:${gaddr}" https://www.gstatic.com/generate_204 || true
-}
-standin() { # <stop|start>: the stand-in server, its Xray included
-  case $1 in
-  stop)
-    pkill -f "${work}/payload/usr/local/bin/" || true
-    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null || return 0; sleep 0.5; done
-    die "the stand-in server is still on 9443" ;;
-  start)
-    nohup env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin XRAY_SOURCE_DIR="${work}/server" XRAY_RUNTIME_DIR="${work}/run" \
-      "${work}/payload/usr/local/bin/xray-entrypoint" run >>"${work}/server.log" 2>&1 &
-    for _ in $(seq 20); do nc -z 127.0.0.1 9443 2>/dev/null && return 0; sleep 0.5; done
-    die "the stand-in server is not back on 9443" ;;
-  esac
 }
 printf 'DOMAIN-SUFFIX,gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null \
   || die "could not set a direct rule"

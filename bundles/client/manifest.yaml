@@ -171,17 +171,17 @@ parameters:
   block_rules:
     type: text
     default: "# One rule per line, without its target, such as DOMAIN-SUFFIX,ads.example"
-    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up, or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
+    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up; on a Mac also PROCESS-NAME,curl or PROCESS-PATH,/Applications/Firefox.app/, for a program or a folder of them; or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
     services: [xray]
   proxy_rules:
     type: text
     default: "# One rule per line, without its target, such as GEOSITE,github"
-    description: "Destinations sent through dotdash even when a direct rule matches them too, one rule per line without its target, of the types block_rules takes; block rules still come first; \"#\" starts a comment"
+    description: "Destinations sent through dotdash even when a direct rule matches them too, one rule per line without its target, of the types block_rules takes, on a Mac PROCESS-NAME and PROCESS-PATH too; block rules still come first; \"#\" starts a comment"
     services: [xray]
   direct_rules:
     type: text
     default: "# One rule per line, without its target, such as IP-CIDR,192.168.0.0/16"
-    description: "Destinations reached directly, not through dotdash, one rule per line without its target, such as IP-CIDR,192.168.0.0/16, of the types block_rules takes; \"#\" starts a comment"
+    description: "Destinations reached directly, not through dotdash, one rule per line without its target, such as IP-CIDR,192.168.0.0/16, of the types block_rules takes, on a Mac PROCESS-NAME and PROCESS-PATH too; \"#\" starts a comment"
     services: [xray]
   # Empty for Xray's own: the xray image fetches a pinned one only when set.
   geoip:
