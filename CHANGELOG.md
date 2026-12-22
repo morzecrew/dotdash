@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A machine the manager joins now reports on `fleet.interval` (every 3 minutes for servers and relays, 5 for the rest) with a 15-minute `fleet.heartbeat`. A row that would change in nothing but its time is rewritten at most every 15 minutes, to cut bucket writes. A machine on morzer before 0.27 keeps writing every row.
 
-- Client: needs morzer 0.27.0 or later on every platform.
+- Client: needs morzer 0.28.0 or later on every platform. Run `sudo morzer self-update` before updating the client.
 
 ## [0.41.0] - 2026-12-20
 

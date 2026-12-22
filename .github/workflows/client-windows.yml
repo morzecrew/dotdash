@@ -5,10 +5,6 @@
 # dotdash. It checks that Xray runs under its own virtual account, the proxy
 # and probe ports answer, the proxy-config task prints the settings, and
 # removal takes the services. bundle-ci has no Windows leg.
-#
-# No release verify here: it runs on Linux and on a Mac (bundle-ci,
-# client-mac.yml). On Windows morzer 0.27 also wants the launchd programs
-# executable, a bit a Windows checkout does not keep.
 name: client-windows
 
 on:
@@ -29,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MORZER_VERSION: "0.27.0"
+  MORZER_VERSION: "0.28.0"
   SOPS_VERSION: "3.13.3"
 
 jobs:
@@ -63,6 +59,8 @@ jobs:
           if ((Get-FileHash sops.exe).Hash -ne $want) { throw 'sops.exe does not match its checksum' }
           Move-Item sops.exe "$env:ProgramFiles\morzer\sops.exe"
           "$env:ProgramFiles\morzer" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: release verify
+        run: morzer release verify --render-check bundles/client
       # A hosted runner has BitLocker off, and no recovery key to keep.
       - name: init and apply
         run: |
@@ -90,6 +88,10 @@ jobs:
               throw "nothing listens on $port"
             }
           }
+          # Where only administrators can write, never C:\etc, a folder any
+          # user can make: Xray loads every *.json beside its config.
+          if (-not (Test-Path "$env:ProgramData\morzer\etc\dotdash-client\xray\10-client.json")) { throw "no Xray config under $env:ProgramData\morzer" }
+          if (Test-Path C:\etc\dotdash-client) { throw 'the client wrote to C:\etc' }
           morzer status
           if ($LASTEXITCODE -ne 0) { throw "status exited $LASTEXITCODE" }
           "ok: $($svc.Name) runs as $($svc.StartName), Xray under its entrypoint, 7890 and 7891 answer"

@@ -110,7 +110,7 @@ decisions:
 - id: 14
   grade: ASSUMED
   text: |-
-    client-windows.yml, on windows-latest, installs morzer with install.ps1, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, what proxy-config prints, and that removal leaves no service. It runs no release verify and sends no traffic through a server.
+    client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It sends no traffic through a server.
   history:
   - at: "2026-12-21T23:39:54Z"
     field: text
@@ -134,6 +134,12 @@ decisions:
     field: lean
     was: A
     why: "P1 took the row's lean, A (p1#4, p1#19), and it is built."
+  - at: "2026-12-22T15:53:58Z"
+    field: text
+    was: |-
+      client-windows.yml, on windows-latest, installs morzer with install.ps1, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, what proxy-config prints, and that removal leaves no service. It runs no release verify and sends no traffic through a server.
+    why: |-
+      morzer 0.28.0 fixes morzer#900, so release verify runs on Windows too, and morzer#895, so where the config lands can be checked.
 - id: 15
   grade: ASSUMED
   text: |-
@@ -148,8 +154,14 @@ decisions:
 - id: 17
   grade: ASSUMED
   text: |-
-    The client manifest sets providers.runtime: {name: compose}, which no morzer reads, only so morzer 0.27 loads a release with the compose, launchd and scm runtimes; it goes once morzer requires the name only for a single runtime
+    The client manifest names no providers.runtime: from min_manager_version 0.28.0 morzer lets a release with three runtimes leave it out.
   from: p1#5
+  history:
+  - at: "2026-12-22T15:53:58Z"
+    field: text
+    was: |-
+      The client manifest sets providers.runtime: {name: compose}, which no morzer reads, only so morzer 0.27 loads a release with the compose, launchd and scm runtimes; it goes once morzer requires the name only for a single runtime
+    why: morzer 0.28.0 fixes morzer#899.
 - id: 18
   grade: ASSUMED
   text: |-
@@ -168,12 +180,34 @@ decisions:
 - id: 21
   grade: ASSUMED
   text: |-
-    P1's pull request (dotdash#697) stays a draft until morzer ships fixes for both morzer#895 (configuration targets) and morzer#898 (the owner check on rendered secrets). min_manager_version then names the first release that has both, and the xray pin moves to the image with the windows/amd64 payload. The secrets keep their owner 65532:65532 meanwhile.
+    min_manager_version is 0.28.0, the first morzer with the fixes for both morzer#895 (configuration targets) and morzer#898 (the owner check on rendered secrets), and the xray pin is the image with the windows/amd64 payload. The secrets keep their owner 65532:65532.
   paths:
   - bundles/client/manifest.yaml
+  history:
+  - at: "2026-12-22T15:53:58Z"
+    field: text
+    was: |-
+      P1's pull request (dotdash#697) stays a draft until morzer ships fixes for both morzer#895 (configuration targets) and morzer#898 (the owner check on rendered secrets). min_manager_version then names the first release that has both, and the xray pin moves to the image with the windows/amd64 payload. The secrets keep their owner 65532:65532 meanwhile.
+    why: |-
+      morzer 0.28.0 came out on 2026-12-22 with both fixes, so P1's wait is over.
 - id: 22
   grade: ASSUMED
   text: |-
-    On Windows XRAY_SOURCE_DIR is ${DOTDASH_CLIENT_CONFIG_FILE}/../xray, which is %ProgramData%\morzer\etc\dotdash-client\xray once morzer#895 is fixed. The services file never names /etc/dotdash-client/xray as such: Windows reads it as C:\etc\dotdash-client\xray, a folder any user can create, and Xray loads every *.json there.
+    On Windows XRAY_SOURCE_DIR is ${DOTDASH_CLIENT_CONFIG_FILE}/../xray, which is %ProgramData%\morzer\etc\dotdash-client\xray. The services file never names /etc/dotdash-client/xray as such: Windows reads it as C:\etc\dotdash-client\xray, a folder any user can create, and Xray loads every *.json there.
   paths:
   - "bundles/client/windows/**"
+  history:
+  - at: "2026-12-22T15:53:58Z"
+    field: text
+    was: |-
+      On Windows XRAY_SOURCE_DIR is ${DOTDASH_CLIENT_CONFIG_FILE}/../xray, which is %ProgramData%\morzer\etc\dotdash-client\xray once morzer#895 is fixed. The services file never names /etc/dotdash-client/xray as such: Windows reads it as C:\etc\dotdash-client\xray, a folder any user can create, and Xray loads every *.json there.
+    why: morzer#895 is fixed in 0.28.0, which the client now needs.
+declined:
+- from: p1#18
+  at: "2026-12-22T15:53:58Z"
+  why: |-
+    The row stands as written: morzer 0.28.0 fixes what blocked it, and min_manager_version names it (row 21).
+- from: p1#29
+  at: "2026-12-22T15:53:58Z"
+  why: |-
+    The row stands as written: morzer 0.28.0 fixes what blocked it, and min_manager_version names it (row 21).

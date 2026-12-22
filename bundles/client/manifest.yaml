@@ -13,9 +13,6 @@ metadata:
 providers:
   secrets: {name: sops-age}
   health: {name: http}
-  # Read by nothing: each platform's runtime is under runtimes. morzer 0.27
-  # still asks for it from a release that declares three runtimes.
-  runtime: {name: compose}
 
 # Compose on Linux; on a Mac, launchd runs native programs, and on Windows the
 # Service Control Manager, with no container (morzer 0.25: each platform
@@ -98,10 +95,10 @@ secrets:
   schema: secrets.schema.yaml
 
 compatibility:
-  # The first manager with the scm runtime, which Windows runs on. Before a
-  # release lists windows, the one that writes configuration targets inside
-  # %ProgramData%\morzer on Windows (morzer#895).
-  min_manager_version: "0.27.0"
+  # The first manager this release installs on Windows with: it writes
+  # configuration targets inside %ProgramData%\morzer there (morzer#895) and
+  # takes a secret that declares an owner (morzer#898).
+  min_manager_version: "0.28.0"
   rollback_safe: true
   # No database, which an unattended update needs declared.
   database: none

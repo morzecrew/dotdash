@@ -18,13 +18,13 @@ switch yet, so an app that ignores the proxy goes out directly.
     Resume-BitLocker -MountPoint C:
     ```
 
-- **morzer 0.27.0 or later, and `sops.exe` beside `morzer.exe`.** See
+- **morzer 0.28.0 or later, and `sops.exe` beside `morzer.exe`.** See
   [Installing morzer on Windows](https://morzecrew.github.io/morzer/latest/get-started/installation/#on-windows).
   `-RequireSignature` needs `minisign` on `PATH`:
 
     ```powershell
     irm https://morzecrew.github.io/morzer/install.ps1 -OutFile install.ps1
-    powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version 0.27.0 -RequireSignature
+    powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version 0.28.0 -RequireSignature
 
     $sops = '3.13.3'
     $base = "https://github.com/getsops/sops/releases/download/v$sops"
