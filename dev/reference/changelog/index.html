@@ -6643,6 +6643,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.</p>
 </li>
 <li>
+<p>Client, on Windows: under the <code>tun</code> profile, every IPv4 connection and DNS lookup of the PC goes through dotdash, with no proxy settings. While it runs, nothing else sends IPv6 or asks another DNS server. There is no kill switch yet: while Xray is down, traffic leaves directly.</p>
+</li>
+<li>
 <p>Client, on a Mac: rules can name a program, as a proxy port and under <code>tun</code>. <code>PROCESS-NAME,curl</code> or <code>PROCESS-PATH,/Applications/Firefox.app/</code>, a folder, goes in <code>block_rules</code>, <code>proxy_rules</code> or <code>direct_rules</code>, or in an <code>AND</code> line beside a name or a port. Elsewhere such a line is refused.</p>
 </li>
 </ul>

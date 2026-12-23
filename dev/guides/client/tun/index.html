@@ -2527,8 +2527,8 @@
 <h1 id="the-whole-machine">The whole machine<a class="headerlink" href="#the-whole-machine" title="Permanent link">&para;</a></h1>
 <p>The <code>tun</code> profile sends every connection on the machine through dotdash,
 containers and IPv6 included, with no proxy settings. The proxy port and the
-<a href="../rules/">rules</a> stay. A Mac has its own <code>tun</code> profile: see <a href="../mac/">the Mac
-guide</a>.</p>
+<a href="../rules/">rules</a> stay. A Mac and Windows have their own <code>tun</code> profile: see
+<a href="../mac/">the Mac guide</a> and <a href="../windows/#the-whole-pc">the Windows guide</a>.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>tun
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>installation.profile<span class="w">     </span><span class="c1"># back to the proxy port alone</span>
 </code></pre></div>

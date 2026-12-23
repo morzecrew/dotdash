@@ -2367,7 +2367,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>dns_server</code></td>
 <td><code>1.1.1.1</code></td>
-<td>under <code>tun</code>, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names (<a href="../../guides/client/tun/">tun</a>)</td>
+<td>under <code>tun</code>, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names (<a href="../../guides/client/tun/">tun</a>); on Windows, not for dotdash's servers (<a href="../../guides/client/windows/#the-whole-pc">the whole PC</a>)</td>
 </tr>
 <tr>
 <td><code>gateway</code></td>
@@ -2382,7 +2382,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>killswitch</code></td>
 <td><code>on</code></td>
-<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>)</td>
+<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>); Windows has none yet</td>
 </tr>
 <tr>
 <td><code>inbound_ports</code></td>
@@ -2396,8 +2396,10 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 </tr>
 </tbody>
 </table>
-<p>Profiles (<code>installation.profile</code>): <a href="../../guides/client/tun/"><code>tun</code></a>, Linux only, and
-<a href="../../guides/client/openflux/"><code>openflux</code></a>, not with <code>tun</code>.</p>
+<p>Profiles (<code>installation.profile</code>): <code>tun</code>, on <a href="../../guides/client/tun/">Linux</a>,
+<a href="../../guides/client/mac/">a Mac</a> and
+<a href="../../guides/client/windows/#the-whole-pc">Windows</a>, and
+<a href="../../guides/client/openflux/"><code>openflux</code></a>, on Linux alone and not with <code>tun</code>.</p>
 <h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

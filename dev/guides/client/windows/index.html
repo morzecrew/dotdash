@@ -1407,6 +1407,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-whole-pc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The whole PC
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2258,6 +2269,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-whole-pc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The whole PC
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2404,9 +2426,14 @@
 
 <h1 id="on-windows">On Windows<a class="headerlink" href="#on-windows" title="Permanent link">&para;</a></h1>
 <p>On Windows, dotdash-client runs natively as a Windows service, with no Docker.
-For now it is a proxy port alone: apps set to use it go through dotdash,
-with the same <a href="../rules/">rules</a> as on Linux. Windows has no TUN and no kill
-switch yet, so an app that ignores the proxy goes out directly.</p>
+As on Linux, a proxy port takes the same <a href="../rules/">rules</a>, and under the
+<code>tun</code> profile a TUN sends every connection of the PC through dotdash.</p>
+<div class="admonition warning">
+<p class="admonition-title">No kill switch yet</p>
+<p>Under <code>tun</code>, while Xray is down, every app goes out directly: from when
+Windows starts until Xray does, for some seconds while it restarts, and
+after <code>morzer stop</code>.</p>
+</div>
 <h2 id="what-windows-needs">What Windows needs<a class="headerlink" href="#what-windows-needs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Windows 10 1809 or later, or Windows 11, on amd64.</strong> Arm isn't supported.</li>
@@ -2436,6 +2463,10 @@ switch yet, so an app that ignores the proxy goes out directly.</p>
 <span class="nb">Move-Item</span> <span class="n">sops</span><span class="p">.</span><span class="n">exe</span> <span class="s2">"$env:ProgramFiles\morzer\sops.exe"</span>
 </code></pre></div>
 </li>
+<li>
+<p><strong>Under <code>tun</code>, no other VPN or TUN app running.</strong> Two of them fight over
+  the routes and the DNS.</p>
+</li>
 </ul>
 <p>Run every <code>morzer</code> command below in PowerShell opened with <strong>Run as
 administrator</strong>. Open a new one after installing morzer, so it finds
@@ -2454,8 +2485,16 @@ administrator</strong>. Open a new one after installing morzer, so it finds
 </code></pre></div>
 </li>
 <li>
+<p>For every connection of the PC, not just the proxy port's:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">installation</span><span class="p">.</span><span class="n">profile</span><span class="p">=</span><span class="n">tun</span>
+<span class="n">morzer</span> <span class="n">config</span> <span class="n">unset</span> <span class="n">installation</span><span class="p">.</span><span class="n">profile</span>     <span class="c"># back to the proxy port alone</span>
+</code></pre></div>
+</li>
+<li>
 <p>Check the way out:</p>
-<div class="highlight"><pre><span></span><code><span class="n">curl</span><span class="p">.</span><span class="n">exe</span> <span class="n">-x</span> <span class="n">socks5h</span><span class="p">://</span><span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span><span class="p">:</span><span class="n">7890</span> <span class="n">-sI</span> <span class="n">https</span><span class="p">://</span><span class="n">www</span><span class="p">.</span><span class="n">example</span><span class="p">.</span><span class="n">com</span>
+<div class="highlight"><pre><span></span><code><span class="n">curl</span><span class="p">.</span><span class="n">exe</span> <span class="n">-x</span> <span class="n">socks5h</span><span class="p">://</span><span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span><span class="p">:</span><span class="n">7890</span> <span class="n">-sI</span> <span class="n">https</span><span class="p">://</span><span class="n">www</span><span class="p">.</span><span class="n">example</span><span class="p">.</span><span class="n">com</span>   <span class="c"># through the proxy port</span>
+<span class="n">curl</span><span class="p">.</span><span class="n">exe</span> <span class="n">-sI</span> <span class="n">https</span><span class="p">://</span><span class="n">www</span><span class="p">.</span><span class="n">example</span><span class="p">.</span><span class="n">com</span>                               <span class="c"># under tun, with no proxy</span>
+<span class="nb">Resolve-DnsName</span> <span class="n">www</span><span class="p">.</span><span class="n">example</span><span class="p">.</span><span class="n">com</span>                                    <span class="c"># under tun, an address in 198.18.0.0/16</span>
 </code></pre></div>
 </li>
 </ol>
@@ -2473,13 +2512,46 @@ subscription URL included. If that happens, remove the device on the server.
 everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>One Windows service, <code>Morzer.&lt;installation&gt;.xray</code>, which <code>Get-Service
-Morzer.*</code> lists. It runs Xray under its own virtual account, which has no
-password and may write only its own log folder.</p>
-<p>The Linux client's <code>tun</code> profile, <code>killswitch</code>, <code>bypass</code>, <code>gateway</code>,
-<code>dns_listen</code>, <code>inbound_ports</code> and <a href="../openflux/"><code>openflux</code></a> aren't on Windows.</p>
+Morzer.*</code> lists. As a proxy port, it runs Xray under its own virtual account,
+which has no password and may write only its own log folder. Under <code>tun</code> it
+runs as LocalSystem, which has the whole PC: making a network adapter, its
+routes and its filters takes that.</p>
+<p>The Linux client's <code>gateway</code>, <code>dns_listen</code>, <code>inbound_ports</code> and
+<a href="../openflux/"><code>openflux</code></a> aren't on Windows. <code>killswitch</code> and <code>bypass</code> aren't
+yet: setting them changes nothing here.</p>
+<h2 id="the-whole-pc">The whole PC<a class="headerlink" href="#the-whole-pc" title="Permanent link">&para;</a></h2>
+<p>Under <code>tun</code>, Xray makes a network adapter, <code>dotdash</code>, that takes every IPv4
+connection of the PC but those to its own networks, such as the LAN's
+printers and shares. While Xray runs:</p>
+<ul>
+<li><strong>DNS goes through dotdash.</strong> Windows asks the adapter's DNS server,
+  <code>198.19.0.2</code>. Names get fake addresses, and the server resolves them. A
+  program that asks another server gets the same answers, and a question to
+  one on the LAN, such as your router, is blocked.</li>
+<li>
+<p><strong><code>dns_server</code> (<code>1.1.1.1</code>) answers directly</strong> for what
+  <a href="../rules/">direct rules</a> send around dotdash, and for <code>.lan</code>, <code>.local</code> and
+  <code>.home.arpa</code> names. For the LAN's own names, set it to your router:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">dns_server</span><span class="p">=</span><span class="n">192</span><span class="p">.</span><span class="n">168</span><span class="p">.</span><span class="n">1</span><span class="p">.</span><span class="n">1</span>
+</code></pre></div>
+</li>
+<li>
+<p><strong>dotdash's servers are looked up with the PC's own DNS servers</strong>, those of
+  its Ethernet or Wi-Fi connection, not with <code>dns_server</code>. Where those don't
+  resolve them, change them in Windows' settings.</p>
+</li>
+<li><strong>IPv6 doesn't leave the PC.</strong> The adapter takes IPv4 only. Names get no IPv6
+  address, so apps use IPv4, and Windows blocks the rest, IPv6 on the LAN
+  included.</li>
+</ul>
+<p>When Xray stops, the adapter, its routes and the blocks go with it, and
+<a href="#on-windows">traffic leaves directly</a>.</p>
+<p>A program that binds its connections to the Ethernet or Wi-Fi connection
+itself goes around the adapter, as a mesh VPN such as Tailscale does.</p>
 <h2 id="the-proxy-port">The proxy port<a class="headerlink" href="#the-proxy-port" title="Permanent link">&para;</a></h2>
 <p><code>127.0.0.1:7890</code>, SOCKS5 and HTTP. dotdash-client doesn't change Windows'
 proxy settings, so set it yourself.</p>
+<p>Under <code>tun</code> no app needs it.</p>
 <p><strong>For apps that follow Windows' proxy setting</strong>, such as Edge and Chrome:</p>
 <ol>
 <li>Open <strong>Settings</strong>, then <strong>Network &amp; internet</strong>, then <strong>Proxy</strong>.</li>
@@ -2508,7 +2580,7 @@ that PowerShell passes it on to morzer.</p>
 <h2 id="stop-and-remove">Stop and remove<a class="headerlink" href="#stop-and-remove" title="Permanent link">&para;</a></h2>
 <p><code>morzer stop</code> stops the service and <code>morzer start</code> brings it back. While it is
 stopped, apps set to the proxy can't get out until you turn the proxy setting
-off.</p>
+off, and under <code>tun</code> every other app goes out directly.</p>
 <p>To remove dotdash-client:</p>
 <ol>
 <li>
@@ -2525,11 +2597,12 @@ off.</p>
 </ol>
 <p><code>--purge</code> removes the data and the logs too. Keep it: Xray's log folder also
 holds the config it last ran on, secrets included, and without <code>--purge</code> it
-stays on the disk.</p>
+stays on the disk. If you used <code>tun</code>, Wintun's driver stays in Windows' driver
+store, unused.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
-  <code>morzer config set port=7894</code>; Xray keeps 7891 and 7893 for itself.</li>
+  <code>morzer config set port=7894</code>; Xray keeps 7891, 7892 and 7893 for itself.</li>
 <li><strong><code>init</code> or <code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> BitLocker is off,
   or has no key protector. Run the three commands in
   <a href="#what-windows-needs">What Windows needs</a>, or go on
@@ -2537,6 +2610,12 @@ stays on the disk.</p>
 <li><strong>Nothing gets out through the port:</strong> <code>morzer logs xray</code> shows what Xray
   and its subscription said. <code>morzer task run links --output</code> lists each link
   and its last probe.</li>
+<li><strong>Under <code>tun</code>, nothing gets out:</strong> <code>morzer config unset installation.profile</code>
+  takes the adapter away. If Mobile Hotspot or Internet Connection Sharing is
+  on, turn it off: Windows then sends Xray's own connections into the adapter,
+  and <code>morzer logs xray</code> says <code>forwarding is on</code>.</li>
+<li><strong>Under <code>tun</code>, <code>.lan</code> names don't resolve:</strong> set <code>dns_server</code> to your router
+  (<a href="#the-whole-pc">above</a>).</li>
 <li><strong>An antivirus quarantines <code>xray.exe</code>:</strong> it isn't code-signed, which some
   antivirus software flags. Allow <code>xray.exe</code> and <code>xray-entrypoint.exe</code> under
   <code>%ProgramData%\morzer\opt\&lt;installation&gt;\images</code>, then <code>morzer apply</code>.
