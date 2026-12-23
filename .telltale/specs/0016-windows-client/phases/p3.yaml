@@ -275,3 +275,7 @@ entries:
   at: "2026-12-23T22:18:48Z"
   review: |-
     20 findings: 5 fixed (the reference's killswitch row, the ipv6 description, the docs home page, the private IPv6 check with the kill switch on, the guide on Tailscale's names), 5 logged now (p3#21-23: the proxy-mode service, bypass under every profile, broadcast, what tailscale and app: refuse, the tailnet's DNS with killswitch=off), 10 already logged (p3#2-5, p3#7, p3#9, p3#11, p3#18, p3#19)
+- n: 25
+  at: "2026-12-23T22:29:01Z"
+  note: |-
+    Runs: the client job in its final form, twice, 51451676201; its break tests, 51447187404; the image's smoke test unbroken, 51447290244 (three times), and its break tests, 51440276587, 51445924796 and 51447290244, all on branches exp/windows-killswitch and exp/windows-killswitch-client, now deleted.
