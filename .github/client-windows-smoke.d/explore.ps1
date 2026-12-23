@@ -44,20 +44,6 @@ foreach ($p in "$dir\Ping Me.exe", 'c:\exp tools\SUB DIR\ping me.EXE', $short, '
 $q = Start-Process cmd '/c PING -n 6 127.0.0.1' -WindowStyle Hidden -PassThru; Start-Sleep 1
 Get-Process ping -ErrorAction Ignore | ForEach-Object { "  $([Img]::Of($_.Id)) | $($_.Path) | $($_.ProcessName)" }
 
-'=== B: what each account can open'
-$b = @'
-Add-Type (Get-Content C:\img.cs -Raw)
-$out = "as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)`n"
-$all = Get-Process | Where-Object Id -GT 4
-$bad = $all | ForEach-Object { $r = [Img]::Of($_.Id); if ($r -match 'FAILED') { "  $($_.ProcessName) $($_.Id): $r" } }
-$out += "$($all.Count) processes, $(@($bad).Count) not readable`n" + (@($bad) -join "`n")
-$out += "`nDefender: " + ((Get-Process MsMpEng, lsass, csrss -ErrorAction Ignore | ForEach-Object { "$($_.ProcessName) = $([Img]::Of($_.Id))" }) -join '; ')
-$out | Set-Content "C:\img-$env:USERNAME-$PID.txt"
-'@
-New-Item -ItemType Directory -Force C:\ExpOut | Out-Null
-icacls C:\ExpOut /grant 'Everyone:(OI)(CI)F' | Out-Null
-$b = $b -replace 'C:\\img-', 'C:\ExpOut\img-'
-$b | Set-Content C:\b.ps1
 function Invoke-As([string]$Account, [string]$Exe, [string]$Arguments, [string]$Password) {
   $a = New-ScheduledTaskAction -Execute $Exe -Argument $Arguments
   $n = "exp-$([guid]::NewGuid())"
@@ -68,10 +54,11 @@ function Invoke-As([string]$Account, [string]$Exe, [string]$Arguments, [string]$
   do { Start-Sleep 1 } while ((Get-ScheduledTask $n).State -eq 'Running' -and (Get-Date) -lt $end)
   "  task as ${Account}: $((Get-ScheduledTaskInfo $n).LastTaskResult)"
 }
-foreach ($a in 'NT AUTHORITY\SYSTEM', 'NT AUTHORITY\LOCAL SERVICE', 'NT AUTHORITY\NETWORK SERVICE') {
-  Invoke-As $a powershell.exe '-NoProfile -ExecutionPolicy Bypass -File C:\b.ps1' }
-Get-Content C:\ExpOut\img-*.txt
-
+$ping = 'c:\exp tools\SUB DIR\ping me.EXE'
+"fsutil, by another spelling: $(fsutil hardlink list $ping)"
+"fsutil: $(fsutil hardlink list C:\WINDOWS\system32\curl.EXE)"
+"fsutil, short: $(fsutil hardlink list $short)"
+"fsutil, junction: $(fsutil hardlink list 'C:\ExpLink\sub dir\ping me.exe')"
 '=== C: rules'
 Start-Rig
 'http://127.0.0.1:8088/sub' | morzer secret set subscription_url
@@ -98,12 +85,13 @@ function Get-Route([string]$To, [int]$From) {
 morzer config set diagnostics=on
 morzer config set --set-file "block_rules=$work\rules.txt"
 '--- proxy mode, its refusal taken out'
+Wait-For 60 'the proxy port answers' { (Get-Plain -With '-x', 'socks5h://127.0.0.1:7890') -like '204 *' }
 $from = (Get-ClientLog).Length
 foreach ($i in 1, 5, 9) { curl.exe -s -o NUL --max-time 5 -x http://127.0.0.1:7890 "http://h$i.example.com/"; Start-Sleep 1; "h$i $($cases[$i-1]): $(Get-Route "tcp:h$i.example.com:80" $from)" }
 (Get-ClientLog $from) -split "`n" -match 'process' | Select-Object -Last 4
 
 '--- under tun'
-Start-Watchdog 900
+Start-Watchdog 1300
 $from = (Get-ClientLog).Length
 morzer config set installation.profile=tun
 $t0 = Get-Date
@@ -121,7 +109,7 @@ Start-Sleep 1
 "mine started by another spelling: $(Get-Route 'tcp:mine.example.com:81' $f)"
 foreach ($to in 'tcp:198.51.100.10:80', 'udp:198.51.100.10:443') { "pwsh to ${to}: $(Get-Route $to $f)" }
 '--- programs of other accounts'
-$pw = "Xx1!$([guid]::NewGuid())"
+$pw = 'Xx1!Yy2!Zz3!'
 net user expuser $pw /add | Out-Null
 net localgroup administrators expuser /add | Out-Null
 foreach ($a in 'NT AUTHORITY\SYSTEM', 'NT AUTHORITY\LOCAL SERVICE', 'NT AUTHORITY\NETWORK SERVICE') {
@@ -135,10 +123,11 @@ Invoke-As "$env:COMPUTERNAME\expuser" $mycurl '-s -o NUL --max-time 5 http://use
 '--- finding the path, as the guide would'
 Start-Process curl.exe '-s', '-o', 'NUL', '--limit-rate', '1k', '--max-time', '8', 'https://www.example.com/' -WindowStyle Hidden
 Start-Sleep 2
+Get-NetTCPConnection -State Established | Select-Object RemoteAddress, RemotePort, OwningProcess, @{n = 'Name'; e = { (Get-Process -Id $_.OwningProcess).Name } } | Format-Table -AutoSize | Out-String -Width 200
 Get-NetTCPConnection -State Established | Select-Object RemoteAddress, RemotePort, OwningProcess, @{n = 'Path'; e = { (Get-Process -Id $_.OwningProcess).Path } } | Format-Table -AutoSize | Out-String -Width 200
 
 '=== D: how long after a start rules match nothing'
-foreach ($k in 1..7) {
+foreach ($k in 1..12) {
   $f = (Get-ClientLog).Length
   Restart-Service $service
   Wait-For 60 'the TUN is up' { (Get-NetRoute -InterfaceAlias dotdash -DestinationPrefix 0.0.0.0/0 -ErrorAction Ignore) -and (Get-NetIPAddress -InterfaceAlias dotdash -AddressFamily IPv4 -ErrorAction Ignore).IPAddress -eq '198.19.0.1' }
