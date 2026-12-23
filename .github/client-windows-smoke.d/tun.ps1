@@ -134,6 +134,7 @@ Assert-Refused block_rules 'PROCESS-NAME,C:\Windows\System32\curl.exe' "PROCESS-
 Assert-Refused block_rules 'PROCESS-PATH,self/' $takes
 Assert-Refused block_rules 'PROCESS-PATH,C:\Program Files\Rig Tools' $takes
 Assert-Refused block_rules 'PROCESS-PATH,C:/Windows/System32/curl' $takes
+Assert-Refused block_rules 'PROCESS-PATH,C:\\Windows\\System32\\curl.exe' $takes
 Assert-Refused block_rules 'AND,((PROCESS-PATH,Rig Tools\rig curl.exe),(DOMAIN,a.example))' $takes
 Assert-Refused block_rules 'AND,((PROCESS-NAME,curl.exe),(PROCESS-PATH,C:\Windows\))' 'an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: '
 'ok: a rule for a program that could not match is refused, and so is leaving tun while one is set'

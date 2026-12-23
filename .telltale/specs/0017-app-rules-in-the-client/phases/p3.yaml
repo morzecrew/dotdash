@@ -150,3 +150,50 @@ entries:
   at: "2026-12-23T22:18:34Z"
   note: |-
     The .exe check has a cost seen on the runner: a program named provjobd.exe1363745992, whose path is refused, as is any program with another ending; PROCESS-NAME and its folder still take it.
+- n: 14
+  at: "2026-12-23T22:18:45Z"
+  note: |-
+    A correction to the note on the first minute: of the 16 starts with nothing on the proxy port, 12 were in run 51448437149 and 4 in run 51449731194.
+- n: 15
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-23T22:21:12Z"
+  attempt: 1
+  claim: |-
+    a Windows path can start like a drive and still match nothing: with another character than a letter before the colon, or with its backslashes doubled as in JSON, C:\\Tools\\curl.exe, which row 5 takes
+  evidence: |-
+    `go run ./cmd/rendr (morzer v0.28.0 gotemplate.Render of templates/windows/config.json.tmpl)` before the check PROCESS-PATH,C:\\Tools\\curl.exe rendered "process": ["C://Tools//curl.exe"]; after it, refused with the line as written
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows a PROCESS-PATH whose drive is not a letter, or that holds a doubled slash or backslash, is refused with the same message as one without a drive.
+  options:
+  - "leave them: two more slips that are taken and match nothing"
+  - "make one slash of two: mends a slip, and takes a line that isn't a path"
+  lean: refuse them
+- n: 16
+  decision: 14
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:21:12Z"
+  attempt: 1
+  claim: |-
+    a template sees nothing but its argument, so on Windows, where the refusal depends on the profile, match needs the mode too and rule, which calls it, needs it beside the line; the rest of row 14 holds
+  evidence: bundles/client/templates/windows/config.json.tmpl:37-51
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows match takes the condition, its line and the mode, tun or proxy, and rule the line and the mode; on Linux and a Mac match and rule stay as P1 made them.
+  options:
+  - |-
+    a pass over the three parameters before they are rendered, looking for the two types: match stays, and a spelling the pass misses is taken in proxy mode, against row 2
+  - |-
+    the mode in the argument: match and rule are no longer the same text on every platform
+  lean: the mode in the argument
+- n: 17
+  at: "2026-12-23T22:21:12Z"
+  note: |-
+    Kept as they are, from the review: the message for an unknown type names PROCESS-NAME and PROCESS-PATH in proxy mode too, as trying one then says that it needs tun; the guide also says that Windows' services share svchost.exe and that a virtual machine's programs can't be matched, which follows from Xray looking only at the PC's own addresses and sockets and is not tested; and the smoke checks more than row 13 names (a folder, an AND, a path with spaces, a drive in lower case, the refusals, leaving tun), as the phase's brief asked. One finding was wrong: PROCESS-NAME with no value is refused, morzer's split dropping the empty field.
+- n: 18
+  at: "2026-12-23T22:21:12Z"
+  review: |-
+    12 findings: 3 fixed (the guide on the kill switch, a drive that is no letter and doubled backslashes, p3#15), 2 logged (p3#16 match's argument, p3#17 the unknown-type message, the guide's and the smoke's extras), 6 already logged or planned (p3#2, #3, #4, #5, #9, and p3#1), 1 half wrong: an empty PROCESS-NAME is refused already
