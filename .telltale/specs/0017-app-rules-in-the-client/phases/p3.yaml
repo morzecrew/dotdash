@@ -90,3 +90,63 @@ entries:
   - |-
     name every place that takes them: a sentence that changes with each phase
   lean: say what is true of Linux alone
+- n: 6
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:11:33Z"
+  attempt: 1
+  claim: |-
+    no profile, capability, mount or namespace changes on Linux: in the manifest only the three rule parameters' descriptions change, compose/ is not touched, and Linux still refuses every app rule; no test exercises the row itself in P3
+  evidence: |-
+    `git diff --stat origin/main -- bundles/client/compose bundles/client/manifest.yaml` bundles/client/manifest.yaml | 6 +++---
+  action: decided
+- n: 7
+  at: "2026-12-23T22:11:33Z"
+  note: |-
+    Measured on windows-2025 with Xray 26.11.9, runs 51446950819, 51447723232 and 51448437149 of the throwaway draft PR 710. Names: Xray drops a final .exe, in lower case only, so curl.exe and curl both match and CURL.EXE and Curl don't; a file the disk names PING.EXE needs that very name. Paths: / and \ compare alike, case counts, a folder needs its final slash, and a link, a junction, a subst drive or another spelling at start gives Xray the file's own path; a program started by its short 8.3 name keeps that, and one from a share its UNC path, which PROCESS-PATH refuses: both by PROCESS-NAME or not at all. LocalSystem opened all of 153 processes but Registry and Secure System, which hold no sockets, the protected ones (Defender's MsMpEng, lsass, csrss) included; under tun a rule took programs run as SYSTEM, LOCAL SERVICE, NETWORK SERVICE and another user, over TCP, and PowerShell's UDP. With the refusal of proxy mode taken out, no app rule matched there: Unables to find local process name: Access is denied.
+- n: 8
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    on Windows too both types render as one Xray rule with a process condition, in the parameter's own place and with its own tag, with no new parameter; the rule groups' order and every other tag are as they were, the sub port's rule for the entrypoint among them
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: under tun, rules by name, path, folder and AND take curl, and leave PowerShell to dotdash; ok: with no links, nothing goes out, and the subscription comes through the sub port; each read by its tag in Xray's log: block-1, block-2, direct-1 and default
+  action: decided
+- n: 9
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    Windows takes app rules under tun alone: in proxy mode each parameter refuses both types, alone and in an AND, and stays as it was, and leaving tun while an app rule is set is refused and keeps the profile, which the guide says; Linux still refuses them all
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: in proxy mode, a rule for a program is refused, and changes nothing; ok: a rule for a program that could not match is refused, and so is leaving tun while one is set
+  action: decided
+- n: 10
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    built as written: under tun, with Xray as LocalSystem, curl.exe is blocked by name and by path with PowerShell as the control; the smoke also checks an AND and a folder rule at a path with spaces, a direct rule, and the refusals of values; proxy mode's virtual account is indeed denied
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: under tun, rules by name, path, folder and AND take curl, and leave PowerShell to dotdash
+  action: decided
+- n: 11
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    Break test, dotdash#710 (throwaway), client-windows run 51449731194: each change to the Windows template fails the job at the check for it. App rules that match nothing: curl.exe to cp.cloudflare.com gets 204 default, not none block-1. App rules that match everything: the program no rule names is blocked. The refusal of proxy mode out: block_rules took PROCESS-NAME,curl.exe. The checks of a path out: block_rules took PROCESS-PATH,self/. The drive letter kept as written: the folder rule never matches. PROCESS-NAME's own check was not broken by itself.
+- n: 12
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    §8's first minute, whose cause P1 left unmeasured, on Windows: when a connection reaches a process rule before the TUN has its address, Xray keeps the PC's addresses without it for a minute, and app rules under tun match nothing until then. In the same throwaway run, with an app on the proxy port while Xray restarted, two starts of four matched after 58 s and 59 s; with none, 16 starts of 16 matched at once, though Xray starts its inbounds in no fixed order and the TUN may take 2 s more than the ports. The guide's sentence holds for Windows as it is. Reading the addresses again when one isn't found would mend it in Xray.
+- n: 13
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    The .exe check has a cost seen on the runner: a program named provjobd.exe1363745992, whose path is refused, as is any program with another ending; PROCESS-NAME and its folder still take it.

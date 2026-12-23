@@ -30,9 +30,10 @@ without its target ("DOMAIN-SUFFIX,example.com"), or the apps' AND of
 several ("AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443))"), one Xray rule,
 whose fields Xray already ANDs. An IP rule matches an address the app gave,
 never one looked up for a name (routing's domainStrategy AsIs). Under the tun
-profile they also name programs ("PROCESS-NAME,curl.exe", "PROCESS-PATH,C:/Tools/"):
-Xray, as LocalSystem, finds the one that holds the connection's socket, once
-for each rule a new connection reaches; one it can't find is no match. */ -}}
+profile they also name programs ("PROCESS-NAME,curl.exe",
+"PROCESS-PATH,C:/Tools/"): Xray, as LocalSystem, finds the one that holds the
+connection's socket, once for each rule a new connection reaches; one it can't
+find is no match. */ -}}
 {{- /* match's argument is a list of three: the condition and the line it is in,
 both with their backslashes doubled, and the mode, tun or proxy; an app rule's
 refusal ends in the line as written. */ -}}
