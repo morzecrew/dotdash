@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Client: needs morzer 0.28.0 or later on every platform. Run `sudo morzer self-update` before updating the client.
 
+### Fixed
+
+- Subscriptions: UDP over a REALITY link stays on a few connections in apps that run Xray 26.12.22 or later, which ignores the setting sent until now. Without this, those apps open a connection for each UDP flow. Older Xray works as before.
+
 ## [0.41.0] - 2026-12-20
 
 ### Added
