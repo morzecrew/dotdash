@@ -11,7 +11,7 @@ Start-Rig
 morzer apply
 Wait-For 60 'in proxy mode, the probe port goes through the stand-in' {
   (Get-Plain -With '-x', 'socks5h://127.0.0.1:7891') -like '204 *' -and (Get-ServerLog) -match 'tcp:cp\.cloudflare\.com:443' }
-if (-not (Test-Path "$logs\data\subscription_url.json")) { throw "no cached links in $logs\data" }
+if (-not (Test-Path $cache)) { throw "no cached links in $cache" }
 # Global IPv6, which a hosted runner has not.
 New-NetIPAddress -InterfaceAlias $uplink -IPAddress 2001:db8::10 -PrefixLength 64 | Out-Null
 Start-Sleep 3 # its duplicate address detection
@@ -91,10 +91,26 @@ Wait-For 60 'with Xray killed, SCM brings the TUN back' { (Get-NetAdapter dotdas
 Wait-For 60 'a plain request goes through the TUN again' { (Get-Plain) -like '204 198.18.*' }
 'ok: with Xray killed, its TUN goes with it, and comes back'
 
+# No links, as on a fresh install whose subscription doesn't answer: nothing
+# goes out. Once it answers, the entrypoint gets it through the sub port,
+# directly from Xray's own socket.
+Stop-Subscription
+Remove-Item $cache
+$from = (Get-ClientLog).Length
+Restart-Service $service
+Wait-For 30 'with no links, the TUN is up' { (Get-NetAdapter dotdash -ErrorAction Ignore).Status -eq 'Up' -and (Get-NetRoute -InterfaceAlias dotdash -DestinationPrefix 0.0.0.0/0 -ErrorAction Ignore) }
+$seen = Get-Traffic { Send-Probes; $script:plain = Get-Plain -With '--max-time', '5' }
+if ($plain -notlike '000 *') { throw "with no links, a plain request got $plain" }
+$left = $seen | Where-Object { $_ -notlike '198.19.0.*' -and $_ -like "* > $sink.*" }
+if ($left) { throw "with no links, left by ${uplink}: $($left -join '; ')" }
+Start-Subscription
+Wait-For 60 'with no links, a plain request goes through once the subscription is back' { (Get-Plain) -like '204 198.18.*' }
+if ((Get-ClientLog $from) -notmatch 'accepted tcp:127\.0\.0\.1:8088 \[sub -> direct\]') { throw 'the subscription was not fetched through the sub port, directly' }
+'ok: with no links, nothing goes out, and the subscription comes through the sub port'
+
 # Off the profile: the virtual account starts on the links LocalSystem
 # cached, and may write over them.
 Stop-Subscription
-$cache = "$logs\data\subscription_url.json"
 $from = (Get-ClientLog).Length
 morzer config unset installation.profile
 $svc = Get-CimInstance Win32_Service -Filter "Name = '$service'"

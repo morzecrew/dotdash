@@ -21,6 +21,7 @@ $uplink = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Where-Object InterfaceAli
 $uplinkDns = (Get-DnsClientServerAddress -InterfaceAlias $uplink -AddressFamily IPv4).ServerAddresses[0]
 $service = (Get-Service 'Morzer.*.xray').Name
 $logs = "$env:ProgramData\morzer\var\lib\$($service.Split('.')[1])\logs\xray"
+$cache = "$logs\data\subscription_url.json"
 
 function Wait-For([int]$Seconds, [string]$What, [scriptblock]$Test) {
   $end = (Get-Date).AddSeconds($Seconds)
@@ -85,7 +86,7 @@ function Start-Watchdog([int]$Seconds) {
 # A request by a program that knows of no proxy: "<status> <address it went to>".
 function Get-Plain([string]$Url = 'https://cp.cloudflare.com/generate_204', [string[]]$With = @()) {
   $PSNativeCommandUseErrorActionPreference = $false
-  curl.exe @With --ssl-no-revoke -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 15 $Url
+  curl.exe --ssl-no-revoke -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 15 @With $Url
 }
 
 # To the sink, from plain sockets: TCP to 80 and 443, UDP to 443, and a DNS
