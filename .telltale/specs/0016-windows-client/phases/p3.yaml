@@ -131,3 +131,116 @@ entries:
   at: "2026-12-23T21:24:59Z"
   note: |-
     Row 9's 'each added both persistent and boot-time': Windows refuses a filter with both flags, so each rule is two filters. Every permit can be one at boot, the program's path and the adapter's LUID too.
+- n: 9
+  decision: 27
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    Row 27 lets private IPv6 to the LAN while Xray runs, as on Linux and a Mac, but row 9, LOCKED, names the LAN as RFC 1918, link-local and multicast, as the Mac's kill switch does, so with the kill switch on, the default, a private IPv6 address (fc00::/7) is dropped with Xray up and down; Xray's leak block lets it pass, as killswitch=off shows
+  evidence: ".github/client-windows-smoke.d/killswitch.ps1:175-185"
+  action: departed
+  proposal: |-
+    ASSUMED: While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, except link-local and multicast, as on a Mac, with DNS there still blocked, and with killswitch=off private addresses too. autoSystemWfpBlockLeak is ["dns", "[::/0]:allexceptlan"]
+  options:
+  - |-
+    add fc00::/7, less Tailscale's fd7a:115c:a1e0::/48, to row 9's LAN: one line in killswitch.exe before its image is published, and more than a Mac lets through
+  - |-
+    leave row 9 as it is: a LAN device known only by a private IPv6 address is not reached under tun
+  lean: leave row 9 as it is
+- n: 10
+  decision: 14
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    Row 14's job also has to hold the kill switch: client-windows runs killswitch.ps1 after tun.ps1, and removes the client from under tun by killswitch-off first; what the filters hold in every state is platform-images' own test
+  evidence: ".github/workflows/client-windows.yml:113-135"
+  action: departed
+  proposal: |-
+    ASSUMED: As row 14 reads, and under tun the job also proves, by what a capture on the uplink shows, that with Xray stopped nothing leaves but to the LAN, IPv6 and DNS included; that config set refuses a wrong bypass, and app: and tailscale (by stand-ins) let out what row 23 names and nothing else, with Xray up and down; that killswitch-off, killswitch=off and leaving the profile leave nothing in WFP; that morzer stop leaves the filters; that the guide's PowerShell takes them out; and that a removal after killswitch-off leaves nothing
+  options:
+  - |-
+    test the bundle's kill switch in platform-images alone: misses the services, the parameters and the guide
+  lean: both
+- n: 11
+  decision: 9
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    The filters are in dotdash's own provider and sublayer, each rule as a persistent and a boot-time filter, at the four ALE layers, with the permits the row names and DNS as it says; the Wintun adapter's permit is by LUID, and by the adapter's own addresses too, as Windows may give a LUID away; the service runs as LocalSystem with no dependencies and restart: always. Nothing left in cold boots of a Windows 11 guest with Xray healthy, unable to start and stopped by morzer, nor around a power cut, under a flood that starts before the filter engine
+  evidence: |-
+    `smoke-killswitch.ps1 (platform-images#272) on windows-latest; six cold boots recorded outside the guest` 21 checks ok; to the sink 0 frames, to port 53 0 frames, to the LAN 6760 to 19675 a boot
+  action: decided
+- n: 12
+  decision: 11
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    killswitch-off deletes every filter, the sublayer and the provider; the guide's removal runs it before installation remove, and nothing is left in WFP or its registry policy after it; removed the other way round, the guide's PowerShell takes the rest out
+  evidence: |-
+    `client-windows on a throwaway branch with killswitch.exe in the image, Remove` ok: the services are gone, and the kill switch with them
+  action: decided
+- n: 13
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    killswitch.exe comes from the xray image's windows/amd64 native payload like xray-entrypoint.exe, declared in windows/services.yaml under runtimes.scm, with no Docker
+  evidence: bundles/client/windows/services.yaml:10-34
+  action: decided
+- n: 14
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:19Z"
+  attempt: 1
+  claim: |-
+    requirements.platforms still lists windows and min_manager_version is still 0.28.0: the kill switch needs nothing newer, as morzer 0.28.0 installed, updated, stopped and removed it
+  evidence: |-
+    `morzer 0.28.0 in a Windows 11 guest` updated dotdash-client from 0.0.0 to 0.0.2; status: ok 200
+  action: decided
+- n: 15
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:20Z"
+  attempt: 1
+  claim: |-
+    The kill switch writes no file and names no path outside morzer's tree; the job's check that nothing is under C:\etc\dotdash-client stays
+  evidence: ".github/workflows/client-windows.yml:85-105"
+  action: decided
+- n: 16
+  decision: 13
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:05:20Z"
+  attempt: 1
+  claim: |-
+    The guide still installs, turns on and removes everything by hand in an administrator PowerShell, and no manager ticket was added
+  evidence: pages/docs/guides/client/windows.md:55-90
+  action: decided
+- n: 17
+  at: "2026-12-23T22:05:20Z"
+  note: |-
+    Row 10, tried: an update to an image with another digest, under a flood from a plain socket, let nothing out; the new killswitch.exe permits the xray.exe beside it, and the old xray.exe, still running until morzer restarts it, is cut off from that moment.
+- n: 18
+  at: "2026-12-23T22:05:20Z"
+  note: |-
+    Pending, the owner's by-hand run on a real Windows 11 PC before v0.42.0 (row 24): a reboot with the kill switch on, an Xray kill, an update, Tailscale itself with bypass=tailscale (the tests stand in for its daemon and its network), Wi-Fi and sleep, and a Mobile Hotspot, whose hold by its address no test covers. Nor does any cover the IP forwarding filters.
+- n: 19
+  at: "2026-12-23T22:05:20Z"
+  note: |-
+    dotdash#709 stays a draft until platform-images#272 is merged and published and the xray pin in bundles/client/manifest.yaml moves to it; platform-images#271 is in the same image. client-windows was run meanwhile on a throwaway branch, against a copy of the pinned image with killswitch.exe added to its windows/amd64 payload.
+- n: 20
+  at: "2026-12-23T22:08:35Z"
+  note: |-
+    Break tests, each caught by the check for it. The filters (platform-images#272's smoke test on windows-latest, throwaway branch exp/windows-killswitch here): no block, a permit too wide, no DNS block, no IPv6 connect layer, no boot-time copies, the same keys again, two transactions, no hold on guests, permits that beat Windows Firewall, off undone by the next change, a wrong bypass entry kept. The bundle (killswitch.ps1): the profile without KILLSWITCH, the leak block without its gap for the tailnet, misconfigtun in place of [::/0]:allexceptlan. An IP forwarding filter taken out goes unnoticed, as p3#18 says. p3#11's boots are seven cold ones and a power cut.
