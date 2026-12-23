@@ -79,3 +79,22 @@ entries:
   - |-
     a real resolver inbound on a loopback address, as on Linux: port 53 there may be taken, and Windows' DNS client then needs no TUN, which hides a TUN that is down
   lean: "198.19.0.0/30 beside a /16 pool"
+- n: 5
+  decision: 5
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T19:09:41Z"
+  attempt: 1
+  claim: |-
+    On Windows the entrypoint does not see that its proxy, an inbound of the Xray it is about to start, is not up yet: it compares with Go's ECONNREFUSED, which is no Windows error number, so every start fetches the subscription directly and before Xray runs, where the image's README says a start fetches nothing
+  evidence: |-
+    ../platform-images-0016-p2@f3bafa9:images/xray/entrypoint/subscription.go:216-223
+  action: departed
+  proposal: |-
+    ASSUMED: On Windows, too, a start fetches no subscription while its proxy's port refuses a connection (WSAECONNREFUSED, 10061): Xray starts at once on the cache, and the first fetch goes through it
+  options:
+  - |-
+    leave it: each start sends one request to the subscription's host from the PC itself, and waits up to 30 s a URL for a dead one before Xray, and so the TUN, starts
+  - |-
+    a one-line fix in the image, in a pull request of its own, which this phase does not wait for
+  lean: the fix in the image, picked up by the next pin bump
