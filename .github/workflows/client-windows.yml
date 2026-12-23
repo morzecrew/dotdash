@@ -33,8 +33,12 @@ env:
 
 jobs:
   install:
+    strategy:
+      fail-fast: false
+      matrix:
+        break: [first-minute, no-match, match-all, no-proxy-refusal, no-value-checks, lower-drive]
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -62,6 +66,20 @@ jobs:
           if ((Get-FileHash sops.exe).Hash -ne $want) { throw 'sops.exe does not match its checksum' }
           Move-Item sops.exe "$env:ProgramFiles\morzer\sops.exe"
           "$env:ProgramFiles\morzer" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Break the template
+        run: |
+          $f = 'bundles/client/templates/windows/config.json.tmpl'
+          $t = Get-Content $f -Raw
+          $was = $t
+          switch ('${{ matrix.break }}') {
+            'no-match' { $t = $t.Replace('"process": [{{ quote $rest }}]', '"process": ["nothing"]').Replace('"process": [{{ quote (print (upper (slice $p 0 1)) (slice $p 1)) }}]', '"process": ["nothing"]') }
+            'match-all' { $t = $t.Replace('"process": [{{ quote $rest }}]', '"network": "tcp"').Replace('"process": [{{ quote (print (upper (slice $p 0 1)) (slice $p 1)) }}]', '"network": "tcp"') }
+            'no-proxy-refusal' { $t = $t.Replace('(eq (index . 2) "proxy")', '(eq (index . 2) "never")') }
+            'no-value-checks' { $t = $t.Replace('{{ if or (lt (len $p) 3)', '{{ if and false (lt (len $p) 3)') }
+            'lower-drive' { $t = $t.Replace('(print (upper (slice $p 0 1)) (slice $p 1))', '$p') }
+          }
+          if ('${{ matrix.break }}' -ne 'first-minute' -and $t -eq $was) { throw 'nothing broken' }
+          Set-Content $f $t -NoNewline
       - name: release verify
         run: morzer release verify --render-check bundles/client
       # A hosted runner has BitLocker off, and no recovery key to keep.
@@ -112,8 +130,8 @@ jobs:
       # While the TUN is up the runner's own connections go through it, so
       # whatever happens it is down before the next step.
       - name: The tun profile
-        timeout-minutes: 25
-        run: .github/client-windows-smoke.d/explore.ps1
+        timeout-minutes: 15
+        run: .github/client-windows-smoke.d/${{ matrix.break == 'first-minute' && 'minute' || 'tun' }}.ps1
       - name: No TUN from here on
         if: always()
         run: |
