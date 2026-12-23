@@ -1,11 +1,26 @@
 {{- /* dotdash-client's Xray config on Windows, beside the subscription's
-outbounds (templates/darwin/subscription.json.tmpl): a SOCKS5 and HTTP proxy
-port, and the probe port for the health check and the subscription's
-refresh. Traffic goes to whichever dotdash- outbound answers fastest, except
-what the rule parameters refuse or send directly. Listening beyond this
-machine, the proxy asks for proxy_user and proxy_password. The darwin
-template's proxy mode, as the Linux client's base files have it: no TUN, so
-no DNS of its own and no sub port; Xray's own lookups are the system's.
+outbounds (templates/darwin/subscription.json.tmpl): under the tun profile, a
+TUN that takes every IPv4 connection of the PC; a SOCKS5 and HTTP proxy port,
+and the probe port for the health check. Traffic goes to whichever dotdash-
+outbound answers fastest, except what the rule parameters refuse or send
+directly. Listening beyond this machine, the proxy asks for proxy_user and
+proxy_password. Without the profile, no DNS of its own and no sub port: Xray's
+own lookups are the system's, and the subscription is fetched through the
+probe port.
+
+DNS, under the tun profile: Windows asks the TUN's DNS server, 198.19.0.2, and
+gets a fake address from 198.18.0.0/16; a connection to it goes to dotdash with
+the name, which the server resolves. Windows also asks the servers of its
+other interfaces, by those interfaces whatever the routes say:
+autoSystemWfpBlockLeak's dns drops that, and any program's own question to a
+resolver outside the TUN, while Xray runs. With it, Xray resolves what it dials
+by name itself, on sockets bound to the PC's interface, from that interface's
+DNS servers: so are dotdash's servers looked up. What direct rules send around
+dotdash asks dns_server instead (the direct outbound's domainStrategy).
+
+IPv4 only: AAAA questions get no answer, so apps use IPv4, and misconfigtun
+drops every other program's IPv6 outside the TUN, the LAN's included, while
+Xray runs. Both filters go with Xray, as its TUN and routes do.
 
 A secret's path is a Windows one, its backslashes doubled before quote,
 which escapes only quotes.
@@ -57,6 +72,8 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- $listen := default "127.0.0.1" .Parameters.listen -}}
 {{- $lan := ne $listen "127.0.0.1" -}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}
+{{- $tun := has "tun" .Profiles -}}
+{{- $resolver := "" }}{{ if $tun }}{{ $resolver = required "set dns_server" .Parameters.dns_server }}{{ end -}}
 {{- /* cdn=skip: the balancer and its probes take every link but those
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
 (dotdash-relay-*). Xray picks outbounds by tag prefix alone. */ -}}
@@ -69,6 +86,21 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
   {{- /* diagnostics=on logs each connection's destination and route, and
   at info the rule group (ruleTag) that took it; off logs no destination. */}}
   "log": {{ if eq .Parameters.diagnostics "on" }}{"loglevel": "info"}{{ else }}{"loglevel": "warning", "access": "none"}{{ end }},
+  {{- if $tun }}
+  {{- /* The LAN's own names are asked of dns_server, as is. After fakedns,
+  which answers every app, dns_server answers only Xray's own lookups, which
+  take no fake address. */}}
+  "dns": {
+    "tag": "dns-internal",
+    "queryStrategy": "UseIPv4",
+    "servers": [
+      {"address": "{{ $resolver }}", "domains": ["domain:lan", "domain:local", "domain:home.arpa"], "skipFallback": true},
+      "fakedns",
+      {"address": "{{ $resolver }}"}
+    ]
+  },
+  "fakedns": [{"ipPool": "198.18.0.0/16", "poolSize": 65535}],
+  {{- end }}
   "inbounds": [
     {"tag": "proxy", "listen": "{{ $listen }}", "port": {{ .Parameters.port }}, "protocol": "socks",
      "settings": {"udp": true{{ if $lan }}, "auth": "password",
@@ -76,11 +108,24 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
      {{- /* An app that resolved a name itself gives an address: the name in
      its traffic is read for the rules alone (routeOnly), so a domain rule
      matches the name and an IP rule, ipv6=block's too, the address, which
-     the connection keeps. */}}
-     "sniffing": {"enabled": true, "destOverride": ["http", "tls", "quic"], "routeOnly": true}},
-    {{- /* The health check's, the location task's, and the subscription's
-    and pinned geodata's fetches (windows/services.yaml). */}}
+     the connection keeps. Under tun, an app's lookup gives a FakeDNS
+     address, which Xray swaps back to its name whatever routeOnly says. */}}
+     "sniffing": {"enabled": true, "destOverride": [{{ if $tun }}"fakedns", {{ end }}"http", "tls", "quic"], "routeOnly": true}},
+    {{- /* The health check's, the location task's, and without tun the
+    subscription's and pinned geodata's fetches (windows/services.yaml). */}}
     {"tag": "probe", "listen": "127.0.0.1", "port": 7891, "protocol": "socks", "settings": {"udp": true}}
+    {{- if $tun }},
+    {{- /* The subscription's and pinned geodata's fetches (windows/tun.yaml). */}}
+    {"tag": "sub", "listen": "127.0.0.1", "port": 7892, "protocol": "socks"},
+    {{- /* Xray's own sockets are bound to the PC's interface, outside the
+    TUN. The DNS server is another address than the TUN's own, which Windows
+    would keep to itself, and nothing listens there: the dns rule below takes
+    port 53. */}}
+    {"tag": "tun", "protocol": "tun",
+     "settings": {"name": "dotdash", "MTU": 1500, "gateway": ["198.19.0.1/30"], "dns": ["198.19.0.2"],
+       "autoSystemRoutingTable": ["0.0.0.0/0"], "autoOutboundsInterface": "auto", "autoSystemWfpBlockLeak": ["dns", "misconfigtun"]},
+     "sniffing": {"enabled": true, "destOverride": ["fakedns", "http", "tls", "quic"]}}
+    {{- end }}
   ],
   {{- /* The subscription's outbounds go before these, so what the balancer
   can't place, as when every link failed its last probe, takes the first
@@ -88,7 +133,10 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
   nothing leaves around dotdash. */}}
   "outbounds": [
     {"tag": "block", "protocol": "blackhole"},
-    {"tag": "direct", "protocol": "freedom"}
+    {"tag": "direct", "protocol": "freedom"{{ if $tun }}, "streamSettings": {"sockopt": {"domainStrategy": "UseIPv4"}}{{ end }}}
+    {{- if $tun }},
+    {"tag": "dns", "protocol": "dns"}
+    {{- end }}
   ],
   {{- /* Each link is probed once a minute at a moment of its own:
   burstObservatory, which leastPing reads. The links task reads the probes'
@@ -98,10 +146,22 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
   "burstObservatory": {"subjectSelector": [{{ $links }}], "pingConfig": {"destination": "{{ $probe }}", "interval": "1m", "sampling": 1}},
   "routing": {
     "domainStrategy": "AsIs",
+    {{- /* sub, under tun: a fresh install, or a cache whose server is gone,
+    has no link that answers, and the entrypoint's own direct fetch, its
+    fallback, enters the TUN and goes where the dotdash balancer sends it.
+    Through the sub port, the fetch leaves directly from Xray's own socket
+    outside the TUN, then and only then. */}}
     "balancers": [
       {"tag": "dotdash", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}}
+      {{- if $tun }},
+      {"tag": "sub", "selector": [{{ $links }}], "strategy": {"type": "leastPing"}, "fallbackTag": "direct"}
+      {{- end }}
     ],
     "rules": [
+      {{- if $tun }}
+      {"type": "field", "ruleTag": "dns-internal", "inboundTag": ["dns-internal"], "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "dns", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns"},
+      {{- end }}
       {{- /* ipv6=block: every IPv6 address refused first, a direct rule's
       included. */}}
       {{- if eq .Parameters.ipv6 "block" }}
@@ -110,6 +170,13 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
       {{- /* The health check and the subscription's refresh go to dotdash
       whatever the rules say. */}}
       {"type": "field", "ruleTag": "probe", "inboundTag": ["probe"], {{ $to }}},
+      {{- if $tun }}
+      {{- /* Only the entrypoint, which fetches, gets the sub balancer; any
+      other program on this PC goes to dotdash as through the probe port.
+      Xray compares names without their .exe. */}}
+      {"type": "field", "ruleTag": "sub-entrypoint", "inboundTag": ["sub"], "process": ["xray-entrypoint"], "balancerTag": "sub"},
+      {"type": "field", "ruleTag": "sub", "inboundTag": ["sub"], {{ $to }}},
+      {{- end }}
       {{- /* Each kept line of the rule parameters, blank and "#" lines
       skipped; backslashes doubled before quote, which escapes only quotes.
       Xray refuses two rules with one ruleTag: each is its group and its

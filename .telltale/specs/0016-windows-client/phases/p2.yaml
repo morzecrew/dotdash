@@ -1,0 +1,238 @@
+# telltale: the log of phase 2 of spec 0016: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 16
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-23T18:59:22Z"
+  plan: |-
+    P2, the tun profile on Windows. In dotdash (branch feat/client-windows-tun); no image change is needed for it.
+
+    Files:
+    - bundles/client/windows/tun.yaml (new; rows 1, 6, 16): the overlay: xray runs as LocalSystem and fetches the subscription through the sub port. The folders stay the ones under logs/xray (row 16), so both accounts share one cache.
+    - bundles/client/manifest.yaml: runtimes.scm.profiles.tun; the descriptions of the parameters that act under tun say what Windows does with each.
+    - bundles/client/templates/windows/config.json.tmpl (row 12, row 18's "P2 adds what the TUN needs"): under tun the dotdash inbound, fake DNS, the dns outbound and rule, the sub port and its balancer, as the darwin template has them.
+    - .github/workflows/client-windows.yml and .github/client-windows-smoke.d/ (row 14): the checks, after the proxy-mode ones and before removal.
+    - pages/docs/guides/client/windows.md (rows 11, 13, 15), tun.md, reference/client.md; CHANGELOG [Unreleased].
+
+    Rows 9 and 11 (the kill switch and killswitch-off) are P3's: nothing here adds a filter that outlives Xray, and the guide says what leaves directly while Xray is down.
+
+    Decisions the spec does not settle:
+    1. (load-bearing) How dns_server is honoured. With autoSystemWfpBlockLeak dns, Xray resolves its own lookups from the PC's own DNS servers, never the TUN's (tun_windows.go resolveOnOwn), so the darwin template's process self/ rule and resolver outbound have nothing to match. What direct rules send around dotdash can ask dns_server through the outbound's domainStrategy; the subscription's links cannot without an image change.
+    2. The TUN's addresses, and the fake pool beside them, which must not meet a LAN's or each other.
+    3. Row 14 says no traffic goes through a server; xray.exe can be a stand-in server on the runner, so a departure.
+    4. Whether misconfigtun's block of all IPv6 outside the TUN, the LAN's included, is what the guide promises.
+    One load-bearing: the spec is ready.
+- n: 2
+  decision: 14
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T18:59:22Z"
+  attempt: 1
+  claim: |-
+    Row 14 sends no traffic through a server because the server rig needs Linux containers, but the payload's own xray.exe runs on the Windows runner and can be the server, as spec 0001's Mac rig does
+  evidence: ".github/client-mac-smoke.d/pre-apply/10-server.sh:1-40"
+  action: departed
+  proposal: |-
+    ASSUMED: client-windows.yml also runs the payload's xray.exe as a stand-in server on the runner's loopback, its way out bound to the uplink, and proves under tun that a program's plain connection and DNS lookup go through it and that no packet for a sink address leaves by the uplink; the proxy-mode checks of row 14 stay
+  options:
+  - |-
+    check only that the adapter, its routes and DNS exist: passes while traffic goes nowhere or around
+  - |-
+    a stand-in server on the runner: a few more minutes, and the runner's own connections go through it while the TUN is up
+  lean: the stand-in server
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T18:59:32Z"
+  attempt: 1
+  claim: |-
+    On Windows, with autoSystemWfpBlockLeak's dns, Xray resolves what it dials by name from the DNS servers of the PC's other interfaces, never from the TUN's or from dns_server, so dns_server reaches Xray's own lookups only where an outbound sets a domainStrategy, which the subscription's outbounds don't
+  evidence: |-
+    `sed -n 268,276p proxy/tun/tun_windows.go` (Xray-core v26.11.9) block.systemDNS() && updater != nil: t.resolver = resolveOnOwn()
+  action: decided
+  proposal: |-
+    ASSUMED: Under tun on Windows dns_server answers what direct rules send around dotdash (the direct outbound's domainStrategy UseIPv4, through Xray's dns, falling back to the PC's own DNS servers) and .lan, .local and .home.arpa names; the names of dotdash's servers are asked of the PC's own DNS servers, as in proxy mode. dns_server's description and the guide say so
+  options:
+  - |-
+    an XRAY_SUBSCRIPTION_ setting in the image that gives the subscription's outbounds a domainStrategy, as XRAY_SUBSCRIPTION_MARK gives them a mark: dns_server then answers for the links too, for an image change and a pin bump
+  - "leave direct at AsIs too: dns_server would answer the LAN's names alone"
+  lean: |-
+    direct through dns_server, the links through the PC's own, said in the guide
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T18:59:32Z"
+  attempt: 1
+  claim: |-
+    Row 12 names no addresses for the TUN: the Mac's 169.254.10.1 is an automatic-configuration address on Windows, a private range can meet a LAN's or WSL's, and Windows sends what goes to the TUN's own address to itself, so the resolver needs another address in its subnet and the fake pool must not hand out either
+  evidence: bundles/client/templates/darwin/config.json.tmpl:110-125
+  action: decided
+  proposal: |-
+    ASSUMED: On Windows the TUN's address is 198.19.0.1/30 and its DNS server 198.19.0.2, which Xray answers by its port-53 rule with no listener, and the fake pool is 198.18.0.0/16, half of the pool elsewhere, so the two never meet
+  options:
+  - |-
+    172.19.0.1/30, as other clients take: meets some Docker, WSL and Hyper-V networks
+  - |-
+    a real resolver inbound on a loopback address, as on Linux: port 53 there may be taken, and Windows' DNS client then needs no TUN, which hides a TUN that is down
+  lean: "198.19.0.0/30 beside a /16 pool"
+- n: 5
+  decision: 5
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T19:09:41Z"
+  attempt: 1
+  claim: |-
+    On Windows the entrypoint does not see that its proxy, an inbound of the Xray it is about to start, is not up yet: it compares with Go's ECONNREFUSED, which is no Windows error number, so every start fetches the subscription directly and before Xray runs, where the image's README says a start fetches nothing
+  evidence: |-
+    ../platform-images-0016-p2@f3bafa9:images/xray/entrypoint/subscription.go:216-223
+  action: departed
+  proposal: |-
+    ASSUMED: On Windows, too, a start fetches no subscription while its proxy's port refuses a connection (WSAECONNREFUSED, 10061): Xray starts at once on the cache, and the first fetch goes through it
+  options:
+  - |-
+    leave it: each start sends one request to the subscription's host from the PC itself, and waits up to 30 s a URL for a dead one before Xray, and so the TUN, starts
+  - |-
+    a one-line fix in the image, in a pull request of its own, which this phase does not wait for
+  lean: the fix in the image, picked up by the next pin bump
+- n: 6
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T19:11:17Z"
+  attempt: 1
+  claim: |-
+    Row 12 sets the TUN's dns to Xray's resolver inbound address, but a question to an address in the TUN's subnet enters the TUN, where the port-53 rule answers it, so no resolver inbound is needed; the rest of the row is built as written
+  evidence: bundles/client/templates/windows/config.json.tmpl:140-152
+  action: departed
+  proposal: |-
+    ASSUMED: Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, gateway 198.19.0.1/30, dns 198.19.0.2, an address nothing listens on and the TUN's port-53 rule answers, and autoSystemWfpBlockLeak ["dns", "misconfigtun"]
+  options:
+  - |-
+    a dokodemo-door inbound on 127.0.0.1:53, as Linux's resolver: port 53 may be taken, and it would answer nothing the rule does not
+  lean: "the TUN's own subnet, no inbound"
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-23T19:11:17Z"
+  attempt: 1
+  claim: |-
+    misconfigtun blocks every other program's IPv6 outside the TUN while Xray runs, so IPv6 does not go around it, and that includes IPv6 on the LAN, which the Mac's kill switch lets pass on its own link
+  evidence: |-
+    `client-windows run 51414463336, tun.ps1` ok: under tun, the probes reach the stand-in, and nothing leaves by Ethernet 3 around it, by IPv4, DNS or IPv6
+  action: decided
+  proposal: |-
+    ASSUMED: While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, the LAN's included; the guide says so, and the LAN is reached by IPv4
+  options:
+  - |-
+    [::/0]:allexceptlan in place of misconfigtun: private, link-local and multicast IPv6 stay on the LAN, as on a Mac, with DNS there still blocked by dns
+  lean: |-
+    misconfigtun, as row 12 has it; allexceptlan if something on a LAN turns out to need IPv6
+- n: 8
+  at: "2026-12-23T19:11:17Z"
+  note: |-
+    For P3: while Xray runs, autoSystemWfpBlockLeak's filters sit in Xray's own sublayer of weight 0xffff and block, for every program but xray.exe, port 53 and 853 and the DNS Client service outside the TUN and all IPv6 outside it. A plain permit in dotdash's sublayer does not lift them, as a block in any sublayer wins: bypass's tailscale (100.100.100.100:53, fd7a:115c:a1e0::/48) needs either a hard permit from a sublayer above Xray's or other autoSystemWfpBlockLeak values in the template while bypass names tailscale.
+- n: 9
+  at: "2026-12-23T19:11:17Z"
+  note: |-
+    Folders and variables under LocalSystem: none changes. windows/tun.yaml overlays user and XRAY_SUBSCRIPTION_PROXY alone; the source, runtime, cache and geodata folders stay row 16's. morzer gives the log folder to the service's virtual account whichever account runs (scm manager.go register, GiveFolder), and files LocalSystem makes there inherit that, so the virtual account starts on them and writes over them: checked both ways in client-windows, with the subscription down at each switch.
+- n: 10
+  at: "2026-12-23T19:21:24Z"
+  note: |-
+    Break test, dotdash#708 (closed), client-windows run 51415583627: with the tun inbound out, the default route out (the fake addresses' alone kept), the filters out, or misconfigtun out, the job fails each time at the check for it; unbroken, it passes. It also showed that a program bound to the uplink's own address goes around the TUN, which the guide says and P3 closes, and that Wintun's driver stays in the driver store after installation remove.
+- n: 11
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-23T19:21:24Z"
+  attempt: 1
+  claim: |-
+    In proxy mode xray still names no user and runs as its virtual account; under tun it runs as LocalSystem; each starts on the links the other cached
+  evidence: |-
+    `client-windows run 51414463336, tun.ps1` ok: under tun, xray runs as LocalSystem, on the links its virtual account cached; ok: off the profile, the virtual account runs Xray on what LocalSystem left
+  action: decided
+- n: 12
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    requirements.platforms still lists windows and min_manager_version is still 0.28.0; this phase needs nothing newer: morzer 0.28.0 takes the profile and switches the account both ways
+  evidence: |-
+    `client-windows run 51414463336, morzer 0.28.0` set installation.profile and applied dotdash-client 0.0.0 under the profile tun
+  action: decided
+- n: 13
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    Nothing is written outside %ProgramData%\morzer under tun either: the overlay names no path, and the job's check that nothing is under C:\etc\dotdash-client stays
+  evidence: ".github/workflows/client-windows.yml:85-105"
+  action: decided
+- n: 14
+  decision: 11
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    With no filter that outlives Xray, the guide's removal still has no killswitch-off step, and after removal no service and no adapter is left; P3 adds the step
+  evidence: "`client-windows run 51414463336, Remove` ok: the services are gone"
+  action: decided
+- n: 15
+  decision: 13
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    The profile is set by hand from the guide in an administrator PowerShell, and no manager ticket was added
+  evidence: pages/docs/guides/client/windows.md:64-71
+  action: decided
+- n: 16
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:51Z"
+  attempt: 1
+  claim: |-
+    The tun profile adds no program and no Docker: windows/tun.yaml overlays the same xray service, whose programs, wintun.dll included, come from the xray image's windows/amd64 payload
+  evidence: bundles/client/windows/tun.yaml:1-18
+  action: decided
+- n: 17
+  decision: 9
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:51Z"
+  attempt: 1
+  claim: |-
+    This phase adds no filter of dotdash's own and declares no killswitch service: autoSystemWfpBlockLeak's filters are Xray's, in a dynamic session that ends with it, and the guide says traffic then leaves directly; no test here covers row 9, which P3 builds
+  evidence: bundles/client/windows/tun.yaml:1-18
+  action: decided
+- n: 18
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    Pending, the owner's by-hand run of TUN on a real Windows 11 PC with BitLocker on (section 6, row 24), before v0.42.0: set the profile, a browser and a program with no proxy setting through dotdash, Resolve-DnsName giving 198.18.x.x, a direct rule, a sleep and wake, Wi-Fi to Ethernet and back, a reboot, an update, and unsetting the profile. No real Windows machine was available to this phase.
+- n: 19
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    Until P3, killswitch (default on) and bypass are accepted on Windows and change nothing: no refusal at apply, since killswitch's default is on for every platform and a refusal would stop every Windows apply. Their descriptions, the reference page and the guide's opening warning say it.
+- n: 20
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    What the Windows template takes from the darwin one under tun, beyond the TUN block of section 5.3: the sub port, its balancer and its rule for the entrypoint, a process rule on xray-entrypoint, which Xray matches on Windows without the .exe, so not one of the darwin-only ones 5.3 leaves out. Left out: the resolver outbound and the self/ rule, which nothing would match (p2#3), and bypass's tailscale DNS entries, which are P3's with row 23. MTU 1500 is the Mac's and Xray's default.
+- n: 21
+  at: "2026-12-23T19:24:47Z"
+  note: |-
+    The guide names two limits the spec does not: no other VPN or TUN app under tun, as on a Mac, and no Mobile Hotspot or Internet Connection Sharing on the uplink, since Windows then ignores the binding of Xray's sockets and sends them into the TUN (Xray-core v26.11.9 tun_windows_outbound.go, outboundGuard, which logs a warning). The second is read from the source, not tested.
+- n: 22
+  at: "2026-12-23T19:24:47Z"
+  review: |-
+    15 findings: 0 fixed, 5 logged (p2#18-21: the pending by-hand run, killswitch and bypass until P3, what the template takes from darwin, twice, and the guide's two limits), 10 already logged (p2#1-8, p2#10)

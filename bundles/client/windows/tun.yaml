@@ -1,0 +1,18 @@
+# The tun profile on Windows: Xray takes every IPv4 connection of the PC
+# through its TUN, the Wintun adapter dotdash
+# (templates/windows/config.json.tmpl), so apps need no proxy settings. No
+# kill switch yet: while Xray is down, traffic leaves directly. Layered over
+# windows/services.yaml: environment by key.
+services:
+  xray:
+    # Making a Wintun adapter, its routes and its filters takes an
+    # administrator's token, which a virtual account has not. What Xray writes
+    # stays in the same log folder, which morzer lets the virtual account
+    # change whichever account runs, so leaving the profile starts on the same
+    # cached links.
+    user: LocalSystem
+    environment:
+      # The sub port (config.json.tmpl): through dotdash where a link
+      # answers, and directly from Xray's own socket outside the TUN while
+      # none does, the one way out a fresh install has.
+      XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7892
