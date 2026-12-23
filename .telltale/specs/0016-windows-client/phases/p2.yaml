@@ -216,3 +216,23 @@ entries:
     This phase adds no filter of dotdash's own and declares no killswitch service: autoSystemWfpBlockLeak's filters are Xray's, in a dynamic session that ends with it, and the guide says traffic then leaves directly; no test here covers row 9, which P3 builds
   evidence: bundles/client/windows/tun.yaml:1-18
   action: decided
+- n: 18
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    Pending, the owner's by-hand run of TUN on a real Windows 11 PC with BitLocker on (section 6, row 24), before v0.42.0: set the profile, a browser and a program with no proxy setting through dotdash, Resolve-DnsName giving 198.18.x.x, a direct rule, a sleep and wake, Wi-Fi to Ethernet and back, a reboot, an update, and unsetting the profile. No real Windows machine was available to this phase.
+- n: 19
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    Until P3, killswitch (default on) and bypass are accepted on Windows and change nothing: no refusal at apply, since killswitch's default is on for every platform and a refusal would stop every Windows apply. Their descriptions, the reference page and the guide's opening warning say it.
+- n: 20
+  at: "2026-12-23T19:24:46Z"
+  note: |-
+    What the Windows template takes from the darwin one under tun, beyond the TUN block of section 5.3: the sub port, its balancer and its rule for the entrypoint, a process rule on xray-entrypoint, which Xray matches on Windows without the .exe, so not one of the darwin-only ones 5.3 leaves out. Left out: the resolver outbound and the self/ rule, which nothing would match (p2#3), and bypass's tailscale DNS entries, which are P3's with row 23. MTU 1500 is the Mac's and Xray's default.
+- n: 21
+  at: "2026-12-23T19:24:47Z"
+  note: |-
+    The guide names two limits the spec does not: no other VPN or TUN app under tun, as on a Mac, and no Mobile Hotspot or Internet Connection Sharing on the uplink, since Windows then ignores the binding of Xray's sockets and sends them into the TUN (Xray-core v26.11.9 tun_windows_outbound.go, outboundGuard, which logs a warning). The second is read from the source, not tested.
+- n: 22
+  at: "2026-12-23T19:24:47Z"
+  review: |-
+    15 findings: 0 fixed, 5 logged (p2#18-21: the pending by-hand run, killswitch and bypass until P3, what the template takes from darwin, twice, and the guide's two limits), 10 already logged (p2#1-8, p2#10)
