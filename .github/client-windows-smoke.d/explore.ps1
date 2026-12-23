@@ -85,6 +85,7 @@ function Get-Route([string]$To, [int]$From) {
 morzer config set diagnostics=on
 morzer config set --set-file "block_rules=$work\rules.txt"
 '--- proxy mode, its refusal taken out'
+morzer config unset listen
 Wait-For 60 'the proxy port answers' { (Get-Plain -With '-x', 'socks5h://127.0.0.1:7890') -like '204 *' }
 $from = (Get-ClientLog).Length
 foreach ($i in 1, 5, 9) { curl.exe -s -o NUL --max-time 5 -x http://127.0.0.1:7890 "http://h$i.example.com/"; Start-Sleep 1; "h$i $($cases[$i-1]): $(Get-Route "tcp:h$i.example.com:80" $from)" }
