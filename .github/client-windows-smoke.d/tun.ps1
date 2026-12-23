@@ -71,6 +71,16 @@ foreach ($to in 'tcp', 'udp') {
 "ok: under tun, the probes reach the stand-in, and nothing leaves by $uplink around it, by IPv4, DNS or IPv6"
 Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, IPv4Connectivity, IPv6Connectivity
 
+# Evidence only: a program that binds its socket to the uplink's address.
+$ip = (Get-NetIPAddress -InterfaceAlias $uplink -AddressFamily IPv4).IPAddress
+$bound = Get-Traffic {
+  $tcp = [Net.Sockets.TcpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Parse($ip), 0))
+  try { $null = $tcp.ConnectAsync($sink, 80).Wait(1500) } catch { "$_" }
+  $tcp.Dispose()
+}
+"bound to ${ip}: $(($bound -like "*$sink*") -join '; ')"
+Get-NetRoute -AddressFamily IPv4 | Where-Object DestinationPrefix -In '0.0.0.0/0', '224.0.0.0/4', '198.19.0.0/30' | Format-Table DestinationPrefix, InterfaceAlias, RouteMetric, InterfaceMetric
+
 # A direct rule matches the name behind the fake address, whose real one
 # dns_server gives.
 Clear-Content "$work\server-access.log"
