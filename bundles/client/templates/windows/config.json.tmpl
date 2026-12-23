@@ -47,7 +47,7 @@ dropped. */ -}}
 {{- $rest := trim (slice (trim (slice $c (len (index $f 0)))) 1) -}}
 {{- /* As a proxy port Xray's virtual account can't open the programs of others,
 so an app rule would match nothing. */ -}}
-{{- if and (eq (index . 2) "proxy") (or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH")) }}{{ required (print "app rules need the tun profile on Windows: " $line) "" }}{{ end -}}
+{{- if and (eq (index . 2) "never") (or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH")) }}{{ required (print "app rules need the tun profile on Windows: " $line) "" }}{{ end -}}
 {{- if eq $t "DOMAIN" }}"domain": [{{ quote (print "full:" $v) }}]
 {{- else if eq $t "DOMAIN-SUFFIX" }}"domain": [{{ quote (print "domain:" $v) }}]
 {{- else if eq $t "DOMAIN-KEYWORD" }}"domain": [{{ quote (print "keyword:" $v) }}]

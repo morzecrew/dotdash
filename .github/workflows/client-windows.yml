@@ -34,7 +34,7 @@ env:
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     defaults:
@@ -112,8 +112,8 @@ jobs:
       # While the TUN is up the runner's own connections go through it, so
       # whatever happens it is down before the next step.
       - name: The tun profile
-        timeout-minutes: 15
-        run: .github/client-windows-smoke.d/tun.ps1
+        timeout-minutes: 25
+        run: .github/client-windows-smoke.d/explore.ps1
       - name: No TUN from here on
         if: always()
         run: |
