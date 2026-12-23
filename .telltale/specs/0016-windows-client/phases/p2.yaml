@@ -140,3 +140,79 @@ entries:
   at: "2026-12-23T19:11:17Z"
   note: |-
     Folders and variables under LocalSystem: none changes. windows/tun.yaml overlays user and XRAY_SUBSCRIPTION_PROXY alone; the source, runtime, cache and geodata folders stay row 16's. morzer gives the log folder to the service's virtual account whichever account runs (scm manager.go register, GiveFolder), and files LocalSystem makes there inherit that, so the virtual account starts on them and writes over them: checked both ways in client-windows, with the subscription down at each switch.
+- n: 10
+  at: "2026-12-23T19:21:24Z"
+  note: |-
+    Break test, dotdash#708 (closed), client-windows run 51415583627: with the tun inbound out, the default route out (the fake addresses' alone kept), the filters out, or misconfigtun out, the job fails each time at the check for it; unbroken, it passes. It also showed that a program bound to the uplink's own address goes around the TUN, which the guide says and P3 closes, and that Wintun's driver stays in the driver store after installation remove.
+- n: 11
+  decision: 6
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-23T19:21:24Z"
+  attempt: 1
+  claim: |-
+    In proxy mode xray still names no user and runs as its virtual account; under tun it runs as LocalSystem; each starts on the links the other cached
+  evidence: |-
+    `client-windows run 51414463336, tun.ps1` ok: under tun, xray runs as LocalSystem, on the links its virtual account cached; ok: off the profile, the virtual account runs Xray on what LocalSystem left
+  action: decided
+- n: 12
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    requirements.platforms still lists windows and min_manager_version is still 0.28.0; this phase needs nothing newer: morzer 0.28.0 takes the profile and switches the account both ways
+  evidence: |-
+    `client-windows run 51414463336, morzer 0.28.0` set installation.profile and applied dotdash-client 0.0.0 under the profile tun
+  action: decided
+- n: 13
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    Nothing is written outside %ProgramData%\morzer under tun either: the overlay names no path, and the job's check that nothing is under C:\etc\dotdash-client stays
+  evidence: ".github/workflows/client-windows.yml:85-105"
+  action: decided
+- n: 14
+  decision: 11
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    With no filter that outlives Xray, the guide's removal still has no killswitch-off step, and after removal no service and no adapter is left; P3 adds the step
+  evidence: "`client-windows run 51414463336, Remove` ok: the services are gone"
+  action: decided
+- n: 15
+  decision: 13
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:37Z"
+  attempt: 1
+  claim: |-
+    The profile is set by hand from the guide in an administrator PowerShell, and no manager ticket was added
+  evidence: pages/docs/guides/client/windows.md:64-71
+  action: decided
+- n: 16
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:51Z"
+  attempt: 1
+  claim: |-
+    The tun profile adds no program and no Docker: windows/tun.yaml overlays the same xray service, whose programs, wintun.dll included, come from the xray image's windows/amd64 payload
+  evidence: bundles/client/windows/tun.yaml:1-18
+  action: decided
+- n: 17
+  decision: 9
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T19:21:51Z"
+  attempt: 1
+  claim: |-
+    This phase adds no filter of dotdash's own and declares no killswitch service: autoSystemWfpBlockLeak's filters are Xray's, in a dynamic session that ends with it, and the guide says traffic then leaves directly; no test here covers row 9, which P3 builds
+  evidence: bundles/client/windows/tun.yaml:1-18
+  action: decided
