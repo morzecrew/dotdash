@@ -98,3 +98,45 @@ entries:
   - |-
     a one-line fix in the image, in a pull request of its own, which this phase does not wait for
   lean: the fix in the image, picked up by the next pin bump
+- n: 6
+  decision: 12
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T19:11:17Z"
+  attempt: 1
+  claim: |-
+    Row 12 sets the TUN's dns to Xray's resolver inbound address, but a question to an address in the TUN's subnet enters the TUN, where the port-53 rule answers it, so no resolver inbound is needed; the rest of the row is built as written
+  evidence: bundles/client/templates/windows/config.json.tmpl:140-152
+  action: departed
+  proposal: |-
+    ASSUMED: Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, gateway 198.19.0.1/30, dns 198.19.0.2, an address nothing listens on and the TUN's port-53 rule answers, and autoSystemWfpBlockLeak ["dns", "misconfigtun"]
+  options:
+  - |-
+    a dokodemo-door inbound on 127.0.0.1:53, as Linux's resolver: port 53 may be taken, and it would answer nothing the rule does not
+  lean: "the TUN's own subnet, no inbound"
+- n: 7
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-23T19:11:17Z"
+  attempt: 1
+  claim: |-
+    misconfigtun blocks every other program's IPv6 outside the TUN while Xray runs, so IPv6 does not go around it, and that includes IPv6 on the LAN, which the Mac's kill switch lets pass on its own link
+  evidence: |-
+    `client-windows run 51414463336, tun.ps1` ok: under tun, the probes reach the stand-in, and nothing leaves by Ethernet 3 around it, by IPv4, DNS or IPv6
+  action: decided
+  proposal: |-
+    ASSUMED: While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, the LAN's included; the guide says so, and the LAN is reached by IPv4
+  options:
+  - |-
+    [::/0]:allexceptlan in place of misconfigtun: private, link-local and multicast IPv6 stay on the LAN, as on a Mac, with DNS there still blocked by dns
+  lean: |-
+    misconfigtun, as row 12 has it; allexceptlan if something on a LAN turns out to need IPv6
+- n: 8
+  at: "2026-12-23T19:11:17Z"
+  note: |-
+    For P3: while Xray runs, autoSystemWfpBlockLeak's filters sit in Xray's own sublayer of weight 0xffff and block, for every program but xray.exe, port 53 and 853 and the DNS Client service outside the TUN and all IPv6 outside it. A plain permit in dotdash's sublayer does not lift them, as a block in any sublayer wins: bypass's tailscale (100.100.100.100:53, fd7a:115c:a1e0::/48) needs either a hard permit from a sublayer above Xray's or other autoSystemWfpBlockLeak values in the template while bypass names tailscale.
+- n: 9
+  at: "2026-12-23T19:11:17Z"
+  note: |-
+    Folders and variables under LocalSystem: none changes. windows/tun.yaml overlays user and XRAY_SUBSCRIPTION_PROXY alone; the source, runtime, cache and geodata folders stay row 16's. morzer gives the log folder to the service's virtual account whichever account runs (scm manager.go register, GiveFolder), and files LocalSystem makes there inherit that, so the virtual account starts on them and writes over them: checked both ways in client-windows, with the subscription down at each switch.
