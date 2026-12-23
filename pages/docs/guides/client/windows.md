@@ -8,7 +8,8 @@ switch yet, so an app that ignores the proxy goes out directly.
 ## What Windows needs
 
 - **Windows 10 1809 or later, or Windows 11, on amd64.** Arm isn't supported.
-- **BitLocker on** for `C:`. `init` refuses without it. Windows Home and Pro
+- **BitLocker on** for `C:`. `init` refuses without it, unless you
+  [allow an unencrypted disk](#without-bitlocker). Windows Home and Pro
   encrypt `C:` during setup but leave it with no key protector, which counts
   as off. In PowerShell as administrator:
 
@@ -61,7 +62,21 @@ administrator**. Open a new one after installing morzer, so it finds
 
 `doctor` warns about `secrets.ephemeral-storage` and `secrets.owner` on every
 Windows PC. Both are expected: Windows keeps the rendered secrets on disk,
-which is why BitLocker has to be on.
+which is why morzer asks for BitLocker.
+
+### Without BitLocker
+
+To run on a disk that isn't encrypted, add `--allow-unencrypted-disk` to
+`morzer init`. On a PC that already has dotdash-client:
+
+```powershell
+morzer config set secrets.allow_unencrypted_disk=true
+```
+
+Anyone who gets hold of the disk can then read every secret on it, the
+subscription URL included. If that happens, remove the device on the server.
+`doctor` keeps failing `secrets.disk-encryption` while BitLocker is off;
+everything else works as usual.
 
 ## What runs
 
@@ -142,7 +157,8 @@ stays on the disk.
   `morzer config set port=7894`; Xray keeps 7891 and 7893 for itself.
 - **`init` or `doctor` fails `secrets.disk-encryption`:** BitLocker is off,
   or has no key protector. Run the three commands in
-  [What Windows needs](#what-windows-needs).
+  [What Windows needs](#what-windows-needs), or go on
+  [without BitLocker](#without-bitlocker).
 - **Nothing gets out through the port:** `morzer logs xray` shows what Xray
   and its subscription said. `morzer task run links --output` lists each link
   and its last probe.
