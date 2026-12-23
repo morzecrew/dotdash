@@ -244,3 +244,34 @@ entries:
   at: "2026-12-23T22:08:35Z"
   note: |-
     Break tests, each caught by the check for it. The filters (platform-images#272's smoke test on windows-latest, throwaway branch exp/windows-killswitch here): no block, a permit too wide, no DNS block, no IPv6 connect layer, no boot-time copies, the same keys again, two transactions, no hold on guests, permits that beat Windows Firewall, off undone by the next change, a wrong bypass entry kept. The bundle (killswitch.ps1): the profile without KILLSWITCH, the leak block without its gap for the tailnet, misconfigtun in place of [::/0]:allexceptlan. An IP forwarding filter taken out goes unnoticed, as p3#18 says. p3#11's boots are seven cold ones and a power cut.
+- n: 21
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-23T22:18:48Z"
+  attempt: 1
+  claim: |-
+    p3#3 is out of date in two places: guests' adapters are told by Hyper-V's MAC address range in one standing filter, not one by one, so an adapter made while no kill switch runs is held too; and that range covers the adapter mirrored mode makes, so WSL2 with networkingMode=mirrored is held as its NAT mode is
+  evidence: |-
+    `WSL2 in a Windows 11 guest, networkingMode=mirrored, Xray stopped` filters in: tcp 1; after killswitch-off: tcp 0 and frames recorded outside the guest; back in: tcp 1
+  action: decided
+  proposal: |-
+    ASSUMED: While the kill switch is on, what the PC shares its connection with goes nowhere, with Xray up too: filters in the same sublayer, persistent and boot-time, block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, so WSL2's NAT and mirrored modes, the Default Switch, NAT and internal switches, and on the one with 192.168.137.1, a hotspot's; and block all at the IP forwarding layers, for what Windows routes with no NAT. No test covers the hotspot or the forwarding layers. Such guests reach nothing on the PC over IP either. WSL2 with networkingMode=virtioproxy goes through a Windows program, so it works and is held. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own. This stands in place of p3#2's and p3#3's proposals
+  options:
+  - |-
+    let guests into the TUN while it is up, by a filter that lives with the service: WSL2's NAT works, and up to 0.2 s of its traffic leaves each time Xray stops
+  - |-
+    hold only the adapters there are when the filters go in: one made while the service is stopped leaks
+  lean: every guest held, always, by the MAC address range
+- n: 22
+  at: "2026-12-23T22:18:48Z"
+  note: |-
+    What the build settles where the rows are silent, from the review. In proxy mode the killswitch service runs too, as LocalSystem with KILLSWITCH=off, and xray depends on it, as on a Mac: it is what takes the filters out when the tun profile is left. BYPASS is read under every profile, so a wrong entry fails config set in proxy mode as well. The LAN includes broadcast, 255.255.255.255, as on a Mac. tailscale is wrong where %ProgramFiles%\Tailscale\tailscaled.exe is not there; app: takes no UNC path, and follows links to the program itself. With bypass's tailscale, dns_server answers tailscale.com and tailscale.io, as the Linux and Mac templates do.
+- n: 23
+  at: "2026-12-23T22:18:48Z"
+  note: |-
+    With tailscale in bypass and killswitch=off, nothing stops a program's DNS to 100.64.0.0/10 while Xray runs (p3#6): the leak block leaves that range out whatever killswitch says, as the template cannot follow killswitch without restarting Xray on every platform when it changes. Only a PC whose own DNS server is in that range, as behind some providers' NAT, would send lookups there.
+- n: 24
+  at: "2026-12-23T22:18:48Z"
+  review: |-
+    20 findings: 5 fixed (the reference's killswitch row, the ipv6 description, the docs home page, the private IPv6 check with the kill switch on, the guide on Tailscale's names), 5 logged now (p3#21-23: the proxy-mode service, bypass under every profile, broadcast, what tailscale and app: refuse, the tailnet's DNS with killswitch=off), 10 already logged (p3#2-5, p3#7, p3#9, p3#11, p3#18, p3#19)

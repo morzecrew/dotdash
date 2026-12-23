@@ -156,7 +156,7 @@ parameters:
     type: enum
     values: ["on", "off"]
     default: "on"
-    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. On Windows, on also stops what the PC forwards: virtual machines, containers, a hotspot and WSL2's default network"
+    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. On Windows, on also stops what the PC forwards: virtual machines, containers, a hotspot and WSL2, but for its virtioproxy network mode"
     services: [killswitch]
   inbound_ports:
     type: string
@@ -202,7 +202,7 @@ parameters:
     type: enum
     values: [allow, block]
     default: allow
-    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link; on Windows it carries IPv4 alone too, and no other program's IPv6 leaves the PC, nor, while Xray runs, goes to the LAN"
+    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link; on Windows it carries IPv4 alone too, and the kill switch and Xray drop other programs' IPv6 but for its link"
     services: [xray]
   diagnostics:
     type: enum

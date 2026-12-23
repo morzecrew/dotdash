@@ -30,7 +30,7 @@ with `sudo morzer config edit <name>`.
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)); on Windows, not for dotdash's servers ([the whole PC](../guides/client/windows.md#the-whole-pc)) |
 | `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
 | `dns_listen` | `none` | under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
-| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)); Windows has none yet |
+| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)) |
 | `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
 | `bypass` | none | under `tun`, traffic that goes around dotdash, with Xray up or down, one entry per line: `tailscale`, and on Linux `mark:`, `uid:` or `net:` ([around dotdash](../guides/client/tun.md#around-dotdash)), on a Mac `group:` ([a mesh VPN](../guides/client/mac.md#a-mesh-vpn)), on Windows `app:` ([a mesh VPN](../guides/client/windows.md#a-mesh-vpn)) |
 

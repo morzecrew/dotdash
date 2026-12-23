@@ -8,7 +8,8 @@
 . "$PSScriptRoot\rig.ps1"
 
 # LAN addresses that nobody has, each given a MAC so that a packet to it
-# leaves: link-local, and a private one.
+# leaves: link-local, which the kill switch lets through, and a private one,
+# which it does not, as on a Mac.
 $near6 = 'fe80::20'
 $ula = 'fd00:db8::20'
 
@@ -103,12 +104,12 @@ Wait-Status 'ok* 200'
 Wait-For 60 'under tun, a plain request goes through' { (Get-Plain) -like '204 198.18.*' }
 Assert-In 'under tun, for this boot and the next'
 $lan = Get-LanIPv6
-if ($lan[0] -ne 'TimedOut' -or (Get-IPv6Result) -ne 'AccessDenied') { throw "with Xray up, IPv6 to a link-local address ends in $($lan[0]), and to a global one in $(Get-IPv6Result)" }
+if ("$lan" -ne 'TimedOut AccessDenied' -or (Get-IPv6Result) -ne 'AccessDenied') { throw "with Xray up, IPv6 to a link-local and a private address ends in $lan, and to a global one in $(Get-IPv6Result)" }
 Stop-Xray
 Assert-Held 'with Xray stopped'
 if ((Get-Plain -With '--max-time', '5') -notlike '000 *') { throw 'with Xray stopped, a plain request is answered' }
 $lan = Get-LanIPv6
-if ($lan[0] -ne 'TimedOut') { throw "with Xray stopped, IPv6 to a link-local address ends in $($lan[0])" }
+if ("$lan" -ne 'TimedOut AccessDenied') { throw "with Xray stopped, IPv6 to a link-local and a private address ends in $lan" }
 'ok: with Xray stopped, nothing leaves by the uplink but to the LAN, IPv6 included'
 
 # A wrong bypass is refused and undone; morzer waits as long as the check may

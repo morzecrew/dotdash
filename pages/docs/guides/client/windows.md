@@ -132,9 +132,9 @@ printers and shares. While Xray runs:
 - **dotdash's servers are looked up with the PC's own DNS servers**, those of
   its Ethernet or Wi-Fi connection, not with `dns_server`. Where those don't
   resolve them, change them in Windows' settings.
-- **No other program's IPv6 leaves the PC**, but to the LAN. The adapter takes
-  IPv4 only. Names get no IPv6 address, so apps use IPv4, and Windows blocks
-  the rest. Xray's own links may use IPv6.
+- **No other program's IPv6 leaves the PC**, but to link-local addresses on the
+  LAN. The adapter takes IPv4 only. Names get no IPv6 address, so apps use
+  IPv4, and Windows blocks the rest. Xray's own links may use IPv6.
 
 When Xray stops, the adapter and its routes go with it, and the
 [kill switch](#the-kill-switch) holds everything back until it returns.
@@ -180,12 +180,12 @@ morzer restart killswitch                  # puts them back
 
 Windows forwards their traffic past the layers that know a program, so with
 the kill switch on it goes nowhere, with Xray up too: a virtual machine on
-the Default Switch, a NAT or an internal switch, a Windows container, WSL2's
-default network, and the devices on this PC's Mobile Hotspot. They reach
-nothing on this PC by its address either.
+the Default Switch, a NAT or an internal switch, a Windows container, WSL2 in
+its default or its `mirrored` network mode, and the devices on this PC's Mobile
+Hotspot. They reach nothing on this PC by its address either.
 
-**WSL2 works** with a network mode that goes through a Windows program, and
-so through dotdash. In `%UserProfile%\.wslconfig`, then `wsl --shutdown`:
+**WSL2 works** with the one network mode that goes through a Windows program,
+and so through dotdash. In `%UserProfile%\.wslconfig`, then `wsl --shutdown`:
 
 ```ini
 [wsl2]
@@ -193,8 +193,6 @@ networkingMode=virtioproxy
 ```
 
 !!! warning "What the kill switch can't hold"
-    - **WSL2 with `networkingMode=mirrored`.** It goes out directly whenever
-      Xray is down.
     - **A virtual machine on an external virtual switch.** It has a place of
       its own on your network, and never goes through dotdash.
     - **A program with a network driver of its own**, such as a packet
@@ -213,7 +211,8 @@ morzer doctor
 
 - **Tailscale's own traffic leaves directly**, with Xray up or down: that of
   `tailscaled.exe`, where Tailscale's installer puts it. Its control server,
-  relays and peers see the PC's own address.
+  relays and peers see the PC's own address. Its own names, under
+  `tailscale.com` and `tailscale.io`, get real addresses from `dns_server`.
 - **The tailnet is reachable** from any app, `100.64.0.0/10` and
   `fd7a:115c:a1e0::/48`, and Tailscale answers names under `ts.net`.
 - **Everything else goes through dotdash**, and stops while Xray is down.
