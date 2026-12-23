@@ -1,9 +1,13 @@
 # On Windows
 
 On Windows, dotdash-client runs natively as a Windows service, with no Docker.
-For now it is a proxy port alone: apps set to use it go through dotdash,
-with the same [rules](rules.md) as on Linux. Windows has no TUN and no kill
-switch yet, so an app that ignores the proxy goes out directly.
+As on Linux, a proxy port takes the same [rules](rules.md), and under the
+`tun` profile a TUN sends every connection of the PC through dotdash.
+
+!!! warning "No kill switch yet"
+    Under `tun`, while Xray is down, every app goes out directly: from when
+    Windows starts until Xray does, for some seconds while it restarts, and
+    after `morzer stop`.
 
 ## What Windows needs
 
@@ -36,6 +40,9 @@ switch yet, so an app that ignores the proxy goes out directly.
     Move-Item sops.exe "$env:ProgramFiles\morzer\sops.exe"
     ```
 
+- **Under `tun`, no other VPN or TUN app running.** Two of them fight over
+  the routes and the DNS.
+
 Run every `morzer` command below in PowerShell opened with **Run as
 administrator**. Open a new one after installing morzer, so it finds
 `morzer.exe` on `PATH`.
@@ -54,10 +61,19 @@ administrator**. Open a new one after installing morzer, so it finds
     morzer doctor
     ```
 
-3. Check the way out:
+3. For every connection of the PC, not just the proxy port's:
 
     ```powershell
-    curl.exe -x socks5h://127.0.0.1:7890 -sI https://www.example.com
+    morzer config set installation.profile=tun
+    morzer config unset installation.profile     # back to the proxy port alone
+    ```
+
+4. Check the way out:
+
+    ```powershell
+    curl.exe -x socks5h://127.0.0.1:7890 -sI https://www.example.com   # through the proxy port
+    curl.exe -sI https://www.example.com                               # under tun, with no proxy
+    Resolve-DnsName www.example.com                                    # under tun, an address in 198.18.0.0/16
     ```
 
 `doctor` warns about `secrets.ephemeral-storage` and `secrets.owner` on every
@@ -81,16 +97,52 @@ everything else works as usual.
 ## What runs
 
 One Windows service, `Morzer.<installation>.xray`, which `Get-Service
-Morzer.*` lists. It runs Xray under its own virtual account, which has no
-password and may write only its own log folder.
+Morzer.*` lists. As a proxy port, it runs Xray under its own virtual account,
+which has no password and may write only its own log folder. Under `tun` it
+runs as LocalSystem, which has the whole PC: making a network adapter, its
+routes and its filters takes that.
 
-The Linux client's `tun` profile, `killswitch`, `bypass`, `gateway`,
-`dns_listen`, `inbound_ports` and [`openflux`](openflux.md) aren't on Windows.
+The Linux client's `gateway`, `dns_listen`, `inbound_ports` and
+[`openflux`](openflux.md) aren't on Windows. `killswitch` and `bypass` aren't
+yet: setting them changes nothing here.
+
+## The whole PC
+
+Under `tun`, Xray makes a network adapter, `dotdash`, that takes every IPv4
+connection of the PC but those to its own networks, such as the LAN's
+printers and shares. While Xray runs:
+
+- **DNS goes through dotdash.** Windows asks the adapter's DNS server,
+  `198.19.0.2`. Names get fake addresses, and the server resolves them. A
+  program that asks another server gets the same answers, and a question to
+  one on the LAN, such as your router, is blocked.
+- **`dns_server` (`1.1.1.1`) answers directly** for what
+  [direct rules](rules.md) send around dotdash, and for `.lan`, `.local` and
+  `.home.arpa` names. For the LAN's own names, set it to your router:
+
+    ```powershell
+    morzer config set dns_server=192.168.1.1
+    ```
+
+- **dotdash's servers are looked up with the PC's own DNS servers**, those of
+  its Ethernet or Wi-Fi connection, not with `dns_server`. Where those don't
+  resolve them, change them in Windows' settings.
+- **IPv6 doesn't leave the PC.** The adapter takes IPv4 only. Names get no IPv6
+  address, so apps use IPv4, and Windows blocks the rest, IPv6 on the LAN
+  included.
+
+When Xray stops, the adapter, its routes and the blocks go with it, and
+[traffic leaves directly](#on-windows).
+
+A program that binds its connections to the Ethernet or Wi-Fi connection
+itself goes around the adapter, as a mesh VPN such as Tailscale does.
 
 ## The proxy port
 
 `127.0.0.1:7890`, SOCKS5 and HTTP. dotdash-client doesn't change Windows'
 proxy settings, so set it yourself.
+
+Under `tun` no app needs it.
 
 **For apps that follow Windows' proxy setting**, such as Edge and Chrome:
 
@@ -130,7 +182,7 @@ that PowerShell passes it on to morzer.
 
 `morzer stop` stops the service and `morzer start` brings it back. While it is
 stopped, apps set to the proxy can't get out until you turn the proxy setting
-off.
+off, and under `tun` every other app goes out directly.
 
 To remove dotdash-client:
 
@@ -149,12 +201,13 @@ To remove dotdash-client:
 
 `--purge` removes the data and the logs too. Keep it: Xray's log folder also
 holds the config it last ran on, secrets included, and without `--purge` it
-stays on the disk.
+stays on the disk. If you used `tun`, Wintun's driver stays in Windows' driver
+store, unused.
 
 ## Troubleshooting
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
-  `morzer config set port=7894`; Xray keeps 7891 and 7893 for itself.
+  `morzer config set port=7894`; Xray keeps 7891, 7892 and 7893 for itself.
 - **`init` or `doctor` fails `secrets.disk-encryption`:** BitLocker is off,
   or has no key protector. Run the three commands in
   [What Windows needs](#what-windows-needs), or go on
@@ -162,6 +215,12 @@ stays on the disk.
 - **Nothing gets out through the port:** `morzer logs xray` shows what Xray
   and its subscription said. `morzer task run links --output` lists each link
   and its last probe.
+- **Under `tun`, nothing gets out:** `morzer config unset installation.profile`
+  takes the adapter away. If Mobile Hotspot or Internet Connection Sharing is
+  on, turn it off: Windows then sends Xray's own connections into the adapter,
+  and `morzer logs xray` says `forwarding is on`.
+- **Under `tun`, `.lan` names don't resolve:** set `dns_server` to your router
+  ([above](#the-whole-pc)).
 - **An antivirus quarantines `xray.exe`:** it isn't code-signed, which some
   antivirus software flags. Allow `xray.exe` and `xray-entrypoint.exe` under
   `%ProgramData%\morzer\opt\<installation>\images`, then `morzer apply`.

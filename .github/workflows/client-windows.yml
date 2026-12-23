@@ -1,21 +1,24 @@
 # bundles/client's scm runtime on Windows, installed as the Windows guide
 # installs it (pages/docs/guides/client/windows.md): morzer from install.ps1,
-# sops beside it, this checkout's bundle, and its services under SCM. No
-# server: the rig's needs Linux containers, so no traffic goes through
-# dotdash. It checks that Xray runs under its own virtual account, the proxy
-# and probe ports answer, the proxy-config task prints the settings, and
-# removal takes the services. bundle-ci has no Windows leg.
+# sops beside it, this checkout's bundle, and its services under SCM. It
+# checks that Xray runs under its own virtual account, the proxy and probe
+# ports answer, the proxy-config task prints the settings, the tun profile
+# takes a program's connections and DNS through a stand-in server on the
+# runner (.github/client-windows-smoke.d), and removal takes the services.
+# bundle-ci has no Windows leg.
 name: client-windows
 
 on:
   pull_request:
     paths:
       - bundles/client/**
+      - .github/client-windows-smoke.d/**
       - .github/workflows/client-windows.yml
   push:
     branches: [main]
     paths:
       - bundles/client/**
+      - .github/client-windows-smoke.d/**
       - .github/workflows/client-windows.yml
 
 permissions: {}
@@ -31,7 +34,7 @@ env:
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -106,6 +109,20 @@ jobs:
           $out = (morzer task run proxy-config --output '--' 192.0.2.10) -join "`n"
           if ($LASTEXITCODE -ne 0 -or $out -notmatch '(?m)^socks5h://dotdash:.+@192\.0\.2\.10:7890$') { throw 'on 0.0.0.0, no URL with the password' }
           'ok: proxy-config prints the plain URL on 127.0.0.1, and one with the password on 0.0.0.0'
+      # While the TUN is up the runner's own connections go through it, so
+      # whatever happens it is down before the next step.
+      - name: The tun profile
+        timeout-minutes: 15
+        run: .github/client-windows-smoke.d/tun.ps1
+      - name: No TUN from here on
+        if: always()
+        run: |
+          if (Get-NetAdapter dotdash -ErrorAction Ignore) {
+            Get-Service 'Morzer.*.xray' | Stop-Service -Force
+            Get-Process xray-entrypoint, xray -ErrorAction Ignore | Stop-Process -Force
+          }
+          pktmon stop | Out-Null
+          exit 0
       - name: doctor
         run: morzer doctor; exit 0
       - name: Remove
@@ -115,7 +132,8 @@ jobs:
           morzer installation remove --force --purge --confirm $id
           if ($LASTEXITCODE -ne 0) { throw "installation remove exited $LASTEXITCODE" }
           if (Get-Service 'Morzer.*' -ErrorAction SilentlyContinue) { throw 'a service outlived the removal' }
+          if (Get-NetAdapter dotdash -ErrorAction SilentlyContinue) { throw 'the adapter outlived the removal' }
           'ok: the services are gone'
       - name: The services' logs
         if: failure()
-        run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+        run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs", "$env:RUNNER_TEMP\client-windows-rig" -Recurse -Include *.log, *.err, traffic.txt -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 120 }

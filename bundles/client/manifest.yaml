@@ -6,7 +6,7 @@ metadata:
   name: dotdash-client
   # Stamped by `morzer release build --version X`, together with VERSION.
   version: 0.0.0
-  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and every connection through it by a TUN with a kill switch, on Linux under the tun profile and always on a Mac; the proxy alone on Windows"
+  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and under the tun profile every connection through it by a TUN, with a kill switch on Linux and on a Mac, and none yet on Windows"
   vendor: morzecrew
   release_notes: RELEASE.md
 
@@ -49,11 +49,15 @@ runtimes:
       tun: [native/tun.yaml]
     backup:
       data: none
-  # Xray from the windows/amd64 payload of the xray image, as a proxy port
-  # alone: no TUN and no kill switch yet. Nothing to back up, as on a Mac.
+  # Xray from the windows/amd64 payload of the xray image. Nothing to back
+  # up, as on a Mac.
   scm:
     files:
       - windows/services.yaml
+    profiles:
+      # As on a Mac: every IPv4 connection of the PC through dotdash, by
+      # Xray's TUN and Windows' DNS on it, but with no kill switch yet.
+      tun: [windows/tun.yaml]
     backup:
       data: none
 
@@ -136,35 +140,35 @@ parameters:
   gateway:
     type: bool
     default: false
-    description: "Under the tun profile, this machine is its LAN's gateway: doctor then checks that the host forwards LAN traffic into TUN, which Docker's FORWARD policy DROP blocks until two DOCKER-USER rules accept it"
+    description: "Under the tun profile, this machine is its LAN's gateway: doctor then checks that the host forwards LAN traffic into TUN, which Docker's FORWARD policy DROP blocks until two DOCKER-USER rules accept it. On Linux alone"
     services: [xray]
   dns_listen:
     type: string
     default: none
-    description: "Under the tun profile, the address and port Xray answers DNS on for the LAN, such as 192.168.1.10:53, with the same fake addresses; none for none. 0.0.0.0:53 clashes with systemd-resolved's stub"
+    description: "Under the tun profile, the address and port Xray answers DNS on for the LAN, such as 192.168.1.10:53, with the same fake addresses; none for none. 0.0.0.0:53 clashes with systemd-resolved's stub. On Linux alone"
     services: [xray]
   dns_server:
     type: string
     default: 1.1.1.1
-    description: "Under the tun profile, and on a Mac, the DNS server asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't"
+    description: "Under the tun profile, and on a Mac, the DNS server asked directly, around dotdash, for the addresses of dotdash's servers, of what direct rules send around it, and of .lan, .local and .home.arpa names; your router's address answers the LAN's own names, and works where public resolvers don't. On Windows, dotdash's servers' names are asked of the PC's own DNS servers instead"
     services: [xray]
   killswitch:
     type: enum
     values: ["on", "off"]
     default: "on"
-    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN"
+    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. Windows has none yet, whatever this says: traffic then leaves directly"
     services: [killswitch]
   inbound_ports:
     type: string
     default: ""
-    description: "Under the tun profile, local TCP ports, such as \"22 443\", whose connections from off this machine's networks, as its router forwards them to it, are answered by the way they came, around TUN: replies only, IPv4, on the interface of the default route; opens no port. Empty for none"
+    description: "Under the tun profile, local TCP ports, such as \"22 443\", whose connections from off this machine's networks, as its router forwards them to it, are answered by the way they came, around TUN: replies only, IPv4, on the interface of the default route; opens no port. Empty for none. On Linux alone"
     services: [killswitch]
   # morzer wants a default for every parameter it doesn't ask for at init:
   # a comment, which the kill switch skips, showing an entry's form.
   bypass:
     type: text
     default: "# One entry per line, such as tailscale, mark:0x80000/0xff0000, uid:1001 or net:203.0.113.0/24 port 443"
-    description: "Under the tun profile, traffic that goes around dotdash, out of this machine's own network, with Xray up or down, one entry per line: tailscale (Tailscale's own traffic, which otherwise goes through dotdash and stops while Xray is down; on a Mac, tailscaled run in group _tailscale), on Linux mark:<value>[/<mask>] (a socket mark), uid:<n>[-<m>] (a user's processes; not root's) or net:<address>[/<bits>] [port <p>,<p>] (a destination), on a Mac group:<name> (a daemon's group, for one that binds to the network interface itself). Other names they look up, and their connections to those names, still go through dotdash; on Linux the uplink needs src_valid_mark=1 where rp_filter is on; \"#\" starts a comment"
+    description: "Under the tun profile, traffic that goes around dotdash, out of this machine's own network, with Xray up or down, one entry per line: tailscale (Tailscale's own traffic, which otherwise goes through dotdash and stops while Xray is down; on a Mac, tailscaled run in group _tailscale), on Linux mark:<value>[/<mask>] (a socket mark), uid:<n>[-<m>] (a user's processes; not root's) or net:<address>[/<bits>] [port <p>,<p>] (a destination), on a Mac group:<name> (a daemon's group, for one that binds to the network interface itself). Other names they look up, and their connections to those names, still go through dotdash; on Linux the uplink needs src_valid_mark=1 where rp_filter is on; not on Windows yet; \"#\" starts a comment"
     services: [killswitch, xray]
   # morzer wants a default for every parameter it doesn't ask for at init:
   # a comment, which the templates skip, showing a rule's form.
@@ -198,7 +202,7 @@ parameters:
     type: enum
     values: [allow, block]
     default: allow
-    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link"
+    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link; on Windows it carries IPv4 alone too, and while Xray runs no other program's IPv6 leaves the PC"
     services: [xray]
   diagnostics:
     type: enum

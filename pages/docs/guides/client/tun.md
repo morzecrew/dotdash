@@ -2,8 +2,8 @@
 
 The `tun` profile sends every connection on the machine through dotdash,
 containers and IPv6 included, with no proxy settings. The proxy port and the
-[rules](rules.md) stay. A Mac has its own `tun` profile: see [the Mac
-guide](mac.md).
+[rules](rules.md) stay. A Mac and Windows have their own `tun` profile: see
+[the Mac guide](mac.md) and [the Windows guide](windows.md#the-whole-pc).
 
 ```sh
 sudo morzer config set installation.profile=tun
