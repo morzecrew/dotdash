@@ -746,12 +746,16 @@ cdn_outbounds() { # <id>
 # first answer in one round trip rather than three (dotdash-lab #51). TCP stays
 # off Mux, as Vision needs (concurrency -1); QUIC to UDP 443 is turned away,
 # so a browser goes over TCP inside the tunnel, as Vision would have it.
+# Said twice: Xray before 26.12.22 reads the outbound's mux, and from then on
+# only the settings' multiplex; each ignores the other's.
+multiplex='"multiplex": {"xudpMaxInnerConns": 8, "xudpProxyUDP443": "reject"}'
 mux='"mux": {"enabled": true, "concurrency": -1, "xudpConcurrency": 8, "xudpProxyUDP443": "reject"}'
 
 ob_reality() { # <tag> <id> <address> <port> <encryption> <name> <public key> <short id> <hello split|>
   cat <<EOF
     {"tag": "$1", "protocol": "vless",
-     "settings": {"address": "$3", "port": $4, "id": "$2", "encryption": "$5", "flow": "xtls-rprx-vision"},
+     "settings": {"address": "$3", "port": $4, "id": "$2", "encryption": "$5", "flow": "xtls-rprx-vision",
+       ${multiplex}},
      "streamSettings": {"network": "raw", "security": "reality",
        "realitySettings": {"serverName": "$6", "fingerprint": "chrome", "password": "$7", "shortId": "$8"}$9${uto}},
      ${mux}},
