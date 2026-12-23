@@ -3,7 +3,7 @@
 # Each value under args and environment is interpolated from morzer's
 # variables (DOTDASH_CLIENT_*); every other field is taken as written.
 #
-# Proxy mode alone for now: no TUN and no kill switch.
+# The proxy port alone; the tun profile adds the TUN (windows/tun.yaml).
 services:
   # Xray, through the image's entrypoint, which resolves the config's file
   # references, keeps the subscription current and restarts Xray on it. It

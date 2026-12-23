@@ -1,0 +1,128 @@
+# What a real PC has and a hosted Windows runner does not: a dotdash server
+# and a subscription to its link, natively on the runner's loopback, as the
+# Mac's rig has them (.github/client-mac-smoke.d/pre-apply/10-server.sh); and
+# a way to see what leaves by the runner's own interface, the uplink.
+# Dot-sourced by the checks beside it.
+#
+# The stand-in is the xray.exe of the payload morzer unpacked for the client.
+# Its link is plain VLESS on loopback: the links' own transports are the Linux
+# client's tests' to check. Its way out is bound to the uplink, outside the
+# client's TUN, which would loop it back, and it asks 8.8.8.8 itself, as the
+# TUN's answers are fake. What it is asked to reach is in server-access.log.
+# It drops the sink, 198.51.100.10, an address with no route but the default:
+# so a packet to it on the uplink left around dotdash.
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$work = "$env:RUNNER_TEMP\client-windows-rig"
+$sink = '198.51.100.10'
+$sink6 = '2001:db8::20'
+$uplink = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Where-Object InterfaceAlias -NE dotdash |
+  Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1).InterfaceAlias
+$uplinkDns = (Get-DnsClientServerAddress -InterfaceAlias $uplink -AddressFamily IPv4).ServerAddresses[0]
+$service = (Get-Service 'Morzer.*.xray').Name
+$logs = "$env:ProgramData\morzer\var\lib\$($service.Split('.')[1])\logs\xray"
+
+function Wait-For([int]$Seconds, [string]$What, [scriptblock]$Test) {
+  $end = (Get-Date).AddSeconds($Seconds)
+  while (-not (& $Test)) {
+    if ((Get-Date) -gt $end) { throw "after $Seconds s, still not: $What" }
+    Start-Sleep -Milliseconds 500
+  }
+}
+
+function Get-ClientLog { Get-Content "$logs\xray.log" -Raw }
+function Get-ServerLog { if (Test-Path "$work\server-access.log") { Get-Content "$work\server-access.log" -Raw } else { '' } }
+
+# The client's own Xray and its entrypoint, not the stand-in, which is the
+# same xray.exe.
+function Get-ClientProcess {
+  $entrypoint = Get-CimInstance Win32_Process -Filter "Name = 'xray-entrypoint.exe'"
+  $entrypoint
+  if ($entrypoint) { Get-CimInstance Win32_Process -Filter "Name = 'xray.exe' AND ParentProcessId = $($entrypoint.ProcessId)" }
+}
+
+function Start-Rig {
+  New-Item -ItemType Directory -Force "$work\www" | Out-Null
+  $xray = (Get-Item "$env:ProgramData\morzer\opt\*\images\xray\*\xray.exe").FullName
+  $id = [guid]::NewGuid().ToString()
+  @{
+    log = @{ loglevel = 'warning'; access = "$work\server-access.log" }
+    dns = @{ servers = @('8.8.8.8') }
+    inbounds = @(@{ listen = '127.0.0.1'; port = 9443; protocol = 'vless'
+        settings = @{ clients = @(@{ id = $id }); decryption = 'none' } })
+    outbounds = @(
+      @{ tag = 'out'; protocol = 'freedom'; streamSettings = @{ sockopt = @{ interface = $uplink; domainStrategy = 'ForceIPv4' } } }
+      @{ tag = 'local'; protocol = 'freedom'; settings = @{ finalRules = @(@{ action = 'allow'; ip = @('127.0.0.0/8') }) } }
+      @{ tag = 'sink'; protocol = 'blackhole' })
+    routing = @{ rules = @(@{ ip = @('127.0.0.0/8'); outboundTag = 'local' }, @{ ip = @($sink); outboundTag = 'sink' }) }
+  } | ConvertTo-Json -Depth 9 | Set-Content "$work\server.json"
+  @{ outbounds = @(@{ tag = 'dotdash-1-standin'; protocol = 'vless'
+        settings = @{ address = '127.0.0.1'; port = 9443; id = $id; encryption = 'none' }
+        streamSettings = @{ network = 'raw' } }) } | ConvertTo-Json -Depth 9 | Set-Content "$work\www\sub"
+  Start-Process $xray 'run', '-c', "$work\server.json" -WindowStyle Hidden `
+    -RedirectStandardOutput "$work\server.log" -RedirectStandardError "$work\server.err"
+  Start-Subscription
+  Wait-For 20 'the stand-in server listens' { Get-NetTCPConnection -State Listen -LocalPort 9443 -ErrorAction Ignore }
+}
+
+function Start-Subscription {
+  Start-Process python '-I', '-m', 'http.server', '8088', '--bind', '127.0.0.1', '--directory', "$work\www" -WindowStyle Hidden `
+    -RedirectStandardOutput "$work\sub.log" -RedirectStandardError "$work\sub.err"
+  Wait-For 20 'the subscription is served' { Get-NetTCPConnection -State Listen -LocalPort 8088 -ErrorAction Ignore }
+}
+function Stop-Subscription {
+  Get-NetTCPConnection -State Listen -LocalPort 8088 | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+}
+
+# While the TUN is up, the runner's own new connections go through it and the
+# stand-in: were one of them to break, no log would reach GitHub. So the
+# client's service is stopped after a while, whatever else happens.
+function Start-Watchdog([int]$Seconds) {
+  Start-Process pwsh '-NoProfile', '-Command', "Start-Sleep $Seconds; Stop-Service '$service' -Force; Get-Process xray-entrypoint, xray -ErrorAction Ignore | Stop-Process -Force" -WindowStyle Hidden
+}
+
+# A request by a program that knows of no proxy: "<status> <address it went to>".
+function Get-Plain([string]$Url = 'https://cp.cloudflare.com/generate_204', [string[]]$With = @()) {
+  $PSNativeCommandUseErrorActionPreference = $false
+  curl.exe @With --ssl-no-revoke -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 15 $Url
+}
+
+# One packet of each kind to the sink: TCP to 80 and 443, UDP to 443, and a
+# DNS question to 53, from plain sockets.
+function Send-Probes {
+  foreach ($port in 80, 443) {
+    $tcp = [Net.Sockets.TcpClient]::new()
+    try { $null = $tcp.ConnectAsync($sink, $port).Wait(1500) } catch { Write-Verbose "$_" }
+    $tcp.Dispose()
+  }
+  $udp = [Net.Sockets.UdpClient]::new()
+  $question = [byte[]](0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 4, 115, 105, 110, 107, 4, 116, 101, 115, 116, 0, 0, 1, 0, 1)
+  foreach ($port in 443, 53) { try { $null = $udp.Send($question, $question.Length, $sink, $port) } catch { Write-Verbose "$_" } }
+  $udp.Dispose()
+}
+
+# How a TCP connection to an IPv6 address on the uplink's link ends:
+# AccessDenied when a filter drops it, TimedOut when it left and nothing
+# answered, as nothing is there.
+function Get-IPv6Result {
+  $socket = [Net.Sockets.Socket]::new('InterNetworkV6', 'Stream', 'Tcp')
+  try {
+    if ($socket.ConnectAsync($sink6, 80).Wait(3000)) { 'Connected' } else { 'TimedOut' }
+  } catch { "$($_.Exception.InnerException.InnerException.SocketErrorCode)" } finally { $socket.Dispose() }
+}
+
+# What the runner's interfaces carried while the block ran, one
+# "<source> > <destination>" a packet, each with its port: only packets to or
+# from the sink, or to or from port 53. A packet that entered the TUN is seen
+# there too, from the TUN's own address.
+function Get-Traffic([scriptblock]$While) {
+  pktmon filter remove | Out-Null
+  pktmon filter add sink -i $sink | Out-Null
+  pktmon filter add dns -p 53 | Out-Null
+  Remove-Item "$work\traffic.*" -ErrorAction Ignore
+  pktmon start --capture --comp nics --pkt-size 0 --file-name "$work\traffic.etl" | Out-Null
+  try { & $While; Start-Sleep 1 } finally { pktmon stop | Out-Null }
+  pktmon etl2txt "$work\traffic.etl" --out "$work\traffic.txt" | Out-Null
+  Select-String -Path "$work\traffic.txt" -Pattern '(\d+\.\d+\.\d+\.\d+\.\d+) > (\d+\.\d+\.\d+\.\d+\.\d+):' |
+    ForEach-Object { "$($_.Matches[0].Groups[1]) > $($_.Matches[0].Groups[2])" } | Sort-Object -Unique
+}
