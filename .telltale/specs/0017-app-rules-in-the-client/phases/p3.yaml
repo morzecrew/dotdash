@@ -16,3 +16,77 @@ entries:
     Rows 4, 8, 12 (Linux) are P2's; spec 0013's rule order and tags are not touched.
     Measured on the runner first, in a throwaway draft PR: how case and slashes compare, which path Windows gives Xray for a program started by another spelling, what LocalSystem can open (services, other users, protected processes), whether proxy mode's virtual account really can't, and how long after a start rules begin to match.
     Not settled by the spec, none load-bearing: (1) what a mistyped folder is on Windows, where row 5 names only a Mac's .app; (2) a drive letter in lower case, if Windows always gives Xray an upper-case one; (3) the wording of Linux's refusal until P2; (4) leaving the tun profile while app rules are set is refused by row 2, which the guide has to say.
+- n: 2
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    row 5 refuses a folder's missing slash on a Mac by its .app alone, and on Windows takes any other path; Xray compares a Windows path whole, .exe included, so one that ends in neither a slash nor .exe, C:\Program Files\Mozilla Firefox or C:\Tools\curl, matches nothing, though §4 wants a line that can't work refused
+  evidence: |-
+    `sed -n 95,103p common/net/find_process_windows.go; sed -n 384,394p app/router/condition.go` (Xray-core v26.11.9): procName = strings.TrimSuffix(procName, ".exe"); return int(pid), procName, NameWithPath; slices.Contains(m.AbsPaths, absPath)
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows a PROCESS-PATH that ends in neither a slash nor .exe, in any case, is refused with §5.1's own message for Windows, PROCESS-PATH takes a full path, such as C:/Tools/curl.exe, or a folder ending in /: ; P1's check for .app stays a Mac's.
+  options:
+  - |-
+    take it, as row 5 has it, and say in the guide that a folder without its slash matches nothing: the likeliest slip on Windows, where no folder has a telling name, goes unseen
+  - |-
+    refuse it: a program whose file has another ending, such as .com or .scr, needs PROCESS-NAME or its folder
+  lean: refuse it
+- n: 3
+  decision: 5
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    Windows gives Xray a path as the disk spells it, its drive in upper case, whatever spelling the program was started by, so a rule for c:/..., which row 5 takes as written, never matches
+  evidence: |-
+    `client-windows run 51448437149, dotdash#710, explore.ps1` h5 PROCESS-PATH,C:\Windows\System32\curl.exe: block-5 -> block; h7 PROCESS-PATH,c:/Windows/System32/curl.exe: default; h8 PROCESS-PATH,C:\WINDOWS\system32\curl.exe: default
+  action: departed
+  proposal: |-
+    ASSUMED: the Windows template renders a PROCESS-PATH with forward slashes and its drive letter in upper case; the rest keeps its case, and the guide says to spell it as the disk does.
+  options:
+  - |-
+    refuse a lower-case drive: one more message for what the template can mend
+  - |-
+    render it as written and say so in the guide: a rule that reads right matches nothing
+  lean: upper-case the drive letter
+- n: 4
+  decision: 10
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    (Get-Process -Id <pid>).Path, which §5.5 finds a path with on Windows, gives the spelling the program was started by, C:\Windows\system32\PING.EXE where Xray has C:\Windows\System32\PING.EXE, or a link to it, and Xray tells upper case from lower; fsutil hardlink list on that path prints the disk's own spelling
+  evidence: |-
+    `client-windows run 51447723232, dotdash#710, explore.ps1` started as c:\exp tools\SUB DIR\ping me.EXE: Xray has C:\Exp Tools\Sub Dir\Ping Me.exe, Get-Process c:\exp tools\SUB DIR\ping me.EXE; fsutil hardlink list of it: \Exp Tools\Sub Dir\Ping Me.exe; of C:\WINDOWS\system32\curl.EXE: \Windows\WinSxS\...\curl.exe \Windows\System32\curl.exe
+  action: departed
+  proposal: |-
+    ASSUMED: the guide finds a program's path on Windows with Get-NetTCPConnection for its PID and name, and fsutil hardlink list (Get-Process -Id <pid>).Path for the path as the disk spells it, to which the reader adds the drive, passing over a line under \Windows\WinSxS; it says that Store apps, whose folder has their version, take PROCESS-NAME.
+  options:
+  - |-
+    (Get-Process).Path alone, as §5.5 has it: one command, and wrong wherever the program was started by another spelling, as Windows' own often are
+  - |-
+    a few lines of PowerShell that ask QueryFullProcessImageName, as Xray does: exact, for short 8.3 names too, and nothing anyone would type
+  lean: fsutil hardlink list
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    §5.2 has Linux refuse with 'app rules work on a Mac alone for now: ' until P2, which is untrue once P3 ships before P2
+  evidence: bundles/client/templates/config.json.tmpl:49-50
+  action: decided
+  proposal: |-
+    ASSUMED: until P2 Linux refuses an app rule with: app rules don't work on Linux yet: , ending in the line.
+  options:
+  - "keep it: a Linux user reads that Windows doesn't take them either"
+  - |-
+    name every place that takes them: a sentence that changes with each phase
+  lean: say what is true of Linux alone

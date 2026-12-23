@@ -85,13 +85,13 @@ unset_rules direct_rules
 until_status 204 "with the rules unset the proxy port does not get out"
 echo "10-rules.sh: an AND rule matches only when all its conditions do"
 
-# Rules for a program are a Mac's alone: refused, saying so and naming the
+# Rules for a program don't work on Linux yet: refused, saying so and naming the
 # line, whatever its value or its place, and the parameter stays as it was.
 for param in block_rules proxy_rules direct_rules; do
   was=$(sudo morzer config get "${param}")
   for line in PROCESS-NAME,curl PROCESS-PATH,/usr/bin/curl 'process-path,C:\Tools\curl.exe' 'AND,((DOMAIN,a.example),(PROCESS-NAME,curl))'; do
     ! out=$(printf '%s\n' "${line}" | sudo morzer config set --set-file "${param}=-" 2>&1) || die "${param} took ${line}"
-    grep -qF "app rules work on a Mac alone for now: ${line}" <<<"${out}" || die "the refusal of ${line} does not say why: ${out}"
+    grep -qF "app rules don't work on Linux yet: ${line}" <<<"${out}" || die "the refusal of ${line} does not say why: ${out}"
     [ "$(sudo morzer config get "${param}")" = "${was}" ] || die "the refused ${line} changed ${param}"
   done
 done
