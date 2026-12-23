@@ -88,11 +88,13 @@ config_check() { # <name> <socks port> <servers>: client-config's config with th
   sudo morzer config unset servers >/dev/null
   config=$(full_config "${out}")
   [ -n "${config}" ] || die "$1: client-config printed no Xray config for servers=$3"
-  # XUDP Mux on every Vision link, and on nothing else.
+  # XUDP Mux on every Vision link, and on nothing else: in mux for Xray
+  # before 26.12.22, in the settings' multiplex from then on.
   jq -e '[.outbounds[] | select(.settings.flow == "xtls-rprx-vision")] as $v | ($v | length) > 0
-    and all($v[]; .mux == {enabled: true, concurrency: -1, xudpConcurrency: 8, xudpProxyUDP443: "reject"})
-    and all(.outbounds[] | select(.settings.flow != "xtls-rprx-vision"); .mux == null)' <<<"${config}" >/dev/null ||
-    die "$1: the Vision links do not carry XUDP Mux alone: $(jq -c '[.outbounds[] | {tag, mux}]' <<<"${config}")"
+    and all($v[]; .mux == {enabled: true, concurrency: -1, xudpConcurrency: 8, xudpProxyUDP443: "reject"}
+      and .settings.multiplex == {xudpMaxInnerConns: 8, xudpProxyUDP443: "reject"})
+    and all(.outbounds[] | select(.settings.flow != "xtls-rprx-vision"); .mux == null and .settings.multiplex == null)' <<<"${config}" >/dev/null ||
+    die "$1: the Vision links do not carry XUDP Mux alone: $(jq -c '[.outbounds[] | {tag, mux, multiplex: .settings.multiplex}]' <<<"${config}")"
   # A frozen TCP link given up after 15 s unacknowledged; UDP links have no such thing.
   jq -e 'all(.outbounds[] | select(.streamSettings.network | IN("raw", "xhttp")); .streamSettings.sockopt.tcpUserTimeout == 15000)
     and all(.outbounds[] | select(.streamSettings.network | IN("kcp", "hysteria")); .streamSettings.sockopt == null)' <<<"${config}" >/dev/null ||
