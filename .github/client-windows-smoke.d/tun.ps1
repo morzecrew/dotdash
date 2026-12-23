@@ -1,7 +1,7 @@
 # The tun profile on Windows: with no proxy settings, a program's connection
 # and its DNS lookup go through dotdash, and nothing leaves by the uplink
 # around it while Xray runs, IPv6 included; direct rules match names and ask
-# dns_server; Xray killed comes back with its TUN, and meanwhile, with no kill
+# dns_server; rules name programs, which proxy mode refuses; Xray killed comes back with its TUN, and meanwhile, with no kill
 # switch yet, the PC goes out directly; and the profile can be set and unset,
 # each account starting on what the other wrote. The rig is rig.ps1's.
 . "$PSScriptRoot\rig.ps1"
@@ -12,6 +12,16 @@ morzer apply
 Wait-For 60 'in proxy mode, the probe port goes through the stand-in' {
   (Get-Plain -With '-x', 'socks5h://127.0.0.1:7891') -like '204 *' -and (Get-ServerLog) -match 'tcp:cp\.cloudflare\.com:443' }
 if (-not (Test-Path $cache)) { throw "no cached links in $cache" }
+
+# A rule for a program would match nothing here, as Xray's virtual account
+# can't open other accounts' programs: refused, whatever its place.
+foreach ($param in 'block_rules', 'proxy_rules', 'direct_rules') {
+  foreach ($line in 'PROCESS-NAME,curl.exe', 'process-path,C:\Windows\System32\curl.exe', 'AND,((DOMAIN,a.example),(PROCESS-NAME,curl.exe))') {
+    Assert-Refused $param $line 'app rules need the tun profile on Windows: '
+  }
+}
+'ok: in proxy mode, a rule for a program is refused, and changes nothing'
+
 # Global IPv6, which a hosted runner has not.
 New-NetIPAddress -InterfaceAlias $uplink -IPAddress 2001:db8::10 -PrefixLength 64 | Out-Null
 Start-Sleep 3 # its duplicate address detection
@@ -82,6 +92,51 @@ if (-not ($seen -like '* > 9.9.9.9.53')) { throw "a direct rule's name was not a
 if ($seen | Where-Object { $_ -notlike '198.19.0.*' -and $_ -like "* > $uplinkDns.53" }) { throw "a direct rule's name was asked of ${uplinkDns}: $($seen -join '; ')" }
 morzer config unset direct_rules dns_server
 'ok: a direct rule matches a name under fake DNS, and dns_server resolves it'
+
+# Rules for programs: curl.exe is the one they name, and this PowerShell, whose
+# folder is none of theirs, the control. "rig curl.exe" is a program at a path
+# with spaces.
+$rigCurl = 'C:\Program Files\Rig Tools\rig curl.exe'
+New-Item -ItemType Directory (Split-Path $rigCurl) | Out-Null
+Copy-Item C:\Windows\System32\curl.exe $rigCurl
+morzer config set 'block_rules=PROCESS-NAME,curl.exe'
+Assert-Answer curl.exe cp.cloudflare.com 'none block-1'
+Assert-Answer $rigCurl cp.cloudflare.com '204 default'
+Assert-Answer pwsh cp.cloudflare.com '204 default'
+morzer config set "block_rules=PROCESS-PATH,C:\Windows\System32\curl.exe`nAND,((PROCESS-PATH,$rigCurl),(DOMAIN-SUFFIX,gstatic.com))"
+Assert-Answer curl.exe cp.cloudflare.com 'none block-1'
+Assert-Answer $rigCurl www.gstatic.com 'none block-2'
+Assert-Answer $rigCurl cp.cloudflare.com '204 default'
+Assert-Answer pwsh www.gstatic.com '204 default'
+morzer config unset block_rules
+# A folder, with forward slashes and its drive in lower case, sent directly:
+# asked again once it matches, the stand-in sees nothing of it.
+$folder = 'PROCESS-PATH,c:/Program Files/Rig Tools/'
+morzer config set "direct_rules=$folder"
+Assert-Answer $rigCurl www.gstatic.com '204 direct-1'
+Clear-Content "$work\server-access.log"
+Assert-Answer $rigCurl www.gstatic.com '204 direct-1'
+if ((Get-ServerLog) -match 'tcp:www\.gstatic\.com:80') { throw 'a program a direct rule names went through the stand-in' }
+Assert-Answer curl.exe www.gstatic.com '204 default'
+Assert-Answer pwsh www.gstatic.com '204 default'
+if ((Get-ServerLog) -notmatch 'tcp:www\.gstatic\.com:80') { throw 'programs no rule names did not go through the stand-in' }
+'ok: under tun, rules by name, path, folder and AND take curl, and leave PowerShell to dotdash'
+# While one is set, the profile stays.
+$PSNativeCommandUseErrorActionPreference = $false
+$said = (morzer config unset installation.profile 2>&1) -join "`n"
+$PSNativeCommandUseErrorActionPreference = $true
+if (-not $said.Contains("app rules need the tun profile on Windows: $folder")) { throw "leaving tun with a rule for a program says: $said" }
+if ((morzer config get installation.profile) -ne 'tun') { throw 'the refused change of profile was kept' }
+Assert-Answer $rigCurl www.gstatic.com '204 direct-1'
+morzer config unset direct_rules
+$takes = 'PROCESS-PATH takes a full path, such as C:/Tools/curl.exe, or a folder ending in /: '
+Assert-Refused block_rules 'PROCESS-NAME,C:\Windows\System32\curl.exe' "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
+Assert-Refused block_rules 'PROCESS-PATH,self/' $takes
+Assert-Refused block_rules 'PROCESS-PATH,C:\Program Files\Rig Tools' $takes
+Assert-Refused block_rules 'PROCESS-PATH,C:/Windows/System32/curl' $takes
+Assert-Refused block_rules 'AND,((PROCESS-PATH,Rig Tools\rig curl.exe),(DOMAIN,a.example))' $takes
+Assert-Refused block_rules 'AND,((PROCESS-NAME,curl.exe),(PROCESS-PATH,C:\Windows\))' 'an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: '
+'ok: a rule for a program that could not match is refused, and so is leaving tun while one is set'
 
 # Killed, as in a crash: its TUN goes with it, the PC goes out directly, and
 # SCM starts it again after 5 s.
