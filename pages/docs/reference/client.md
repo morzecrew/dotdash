@@ -30,9 +30,9 @@ with `sudo morzer config edit <name>`.
 | `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)); on Windows, not for dotdash's servers ([the whole PC](../guides/client/windows.md#the-whole-pc)) |
 | `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
 | `dns_listen` | `none` | under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
-| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)); Windows has none yet |
+| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)) |
 | `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
-| `bypass` | none | under `tun`, traffic that goes around dotdash, with Xray up or down, one entry per line: `tailscale`, and on Linux `mark:`, `uid:` or `net:` ([around dotdash](../guides/client/tun.md#around-dotdash)), on a Mac `group:` ([a mesh VPN](../guides/client/mac.md#a-mesh-vpn)) |
+| `bypass` | none | under `tun`, traffic that goes around dotdash, with Xray up or down, one entry per line: `tailscale`, and on Linux `mark:`, `uid:` or `net:` ([around dotdash](../guides/client/tun.md#around-dotdash)), on a Mac `group:` ([a mesh VPN](../guides/client/mac.md#a-mesh-vpn)), on Windows `app:` ([a mesh VPN](../guides/client/windows.md#a-mesh-vpn)) |
 
 Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
 [a Mac](../guides/client/mac.md) and
@@ -54,7 +54,7 @@ Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
 | `proxy-config --output [-- <address>]` | the proxy URLs and credentials devices need; the address only with `listen=0.0.0.0` |
 | `links --output` | each link's state and last probe's time, fastest first ([which link](../get-started/client.md#which-link)) |
 | `location --output [-- --json]` | where traffic through dotdash exits, for IPv4 and IPv6, this machine's timezone and locale, and whether the timezones keep the same clock; changes nothing ([where the client exits](../operate/leaks.md#where-the-client-exits)) |
-| `killswitch-off` | takes the [kill switch](../guides/client/tun.md#the-kill-switch)'s rules out until the client starts again: on a Mac when Xray can't start, and before removing the client. On Linux the running kill switch puts them back, and morzer runs no task while stopped: use `killswitch.sh off` after `morzer stop`, as the [guide](../guides/client/tun.md#the-kill-switch) says. `killswitch=off` keeps it off |
+| `killswitch-off` | takes the [kill switch](../guides/client/tun.md#the-kill-switch)'s rules out until the client starts again: on a Mac and [Windows](../guides/client/windows.md#the-kill-switch) when Xray can't start, and before removing the client. On Linux the running kill switch puts them back, and morzer runs no task while stopped: use `killswitch.sh off` after `morzer stop`, as the [guide](../guides/client/tun.md#the-kill-switch) says. `killswitch=off` keeps it off |
 
 ## Health
 
@@ -65,5 +65,7 @@ Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
   apps' lookups reach dotdash;
 - `killswitch`, under `tun` with `killswitch=on`: the [kill switch](../guides/client/tun.md#the-kill-switch)'s
   rules, and with `inbound_ports` the [rp_filter](../guides/client/tun.md#rp_filter);
-  on a Mac, [pf's](../guides/client/mac.md#the-kill-switch);
+  on a Mac, [pf's](../guides/client/mac.md#the-kill-switch). On Windows,
+  `killswitch-windows`: the [kill switch](../guides/client/windows.md#the-kill-switch)
+  answers that its filters are in, and that `bypass` is right;
 - `gateway`, with `gateway=true`: the host forwards LAN traffic into TUN.

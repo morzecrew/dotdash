@@ -2,12 +2,13 @@
 
 On Windows, dotdash-client runs natively as a Windows service, with no Docker.
 As on Linux, a proxy port takes the same [rules](rules.md), and under the
-`tun` profile a TUN sends every connection of the PC through dotdash.
+`tun` profile a TUN sends every connection of the PC through dotdash, behind
+a [kill switch](#the-kill-switch).
 
-!!! warning "No kill switch yet"
-    Under `tun`, while Xray is down, every app goes out directly: from when
-    Windows starts until Xray does, for some seconds while it restarts, and
-    after `morzer stop`.
+!!! warning "Before removing it"
+    Under `tun`, turn the kill switch off [before removing
+    dotdash-client](#stop-and-remove). Its block outlives a reboot and the
+    client itself.
 
 ## What Windows needs
 
@@ -96,15 +97,19 @@ everything else works as usual.
 
 ## What runs
 
-One Windows service, `Morzer.<installation>.xray`, which `Get-Service
-Morzer.*` lists. As a proxy port, it runs Xray under its own virtual account,
-which has no password and may write only its own log folder. Under `tun` it
-runs as LocalSystem, which has the whole PC: making a network adapter, its
-routes and its filters takes that.
+Two Windows services, which `Get-Service Morzer.*` lists:
+
+- **`Morzer.<installation>.killswitch`** starts with Windows, as LocalSystem.
+  It holds the [kill switch](#the-kill-switch) under `tun`, and takes it out
+  otherwise.
+- **`Morzer.<installation>.xray`** starts once the kill switch answers. As a
+  proxy port, it runs Xray under its own virtual account, which has no
+  password and may write only its own log folder. Under `tun` it runs as
+  LocalSystem, which has the whole PC: making a network adapter, its routes
+  and its filters takes that.
 
 The Linux client's `gateway`, `dns_listen`, `inbound_ports` and
-[`openflux`](openflux.md) aren't on Windows. `killswitch` and `bypass` aren't
-yet: setting them changes nothing here.
+[`openflux`](openflux.md) aren't on Windows.
 
 ## The whole PC
 
@@ -127,15 +132,107 @@ printers and shares. While Xray runs:
 - **dotdash's servers are looked up with the PC's own DNS servers**, those of
   its Ethernet or Wi-Fi connection, not with `dns_server`. Where those don't
   resolve them, change them in Windows' settings.
-- **IPv6 doesn't leave the PC.** The adapter takes IPv4 only. Names get no IPv6
-  address, so apps use IPv4, and Windows blocks the rest, IPv6 on the LAN
-  included.
+- **No other program's IPv6 leaves the PC**, but to the LAN. The adapter takes
+  IPv4 only. Names get no IPv6 address, so apps use IPv4, and Windows blocks
+  the rest. Xray's own links may use IPv6.
 
-When Xray stops, the adapter, its routes and the blocks go with it, and
-[traffic leaves directly](#on-windows).
+When Xray stops, the adapter and its routes go with it, and the
+[kill switch](#the-kill-switch) holds everything back until it returns.
 
-A program that binds its connections to the Ethernet or Wi-Fi connection
-itself goes around the adapter, as a mesh VPN such as Tailscale does.
+## The kill switch
+
+Under `tun`: filters in the Windows Filtering Platform, the layer Windows
+Firewall is built on. They let through:
+
+- the adapter `dotdash` and the loopback;
+- the `xray.exe` dotdash runs;
+- what [`bypass`](#a-mesh-vpn) names;
+- DNS to `100.100.100.100`, a [mesh VPN](#a-mesh-vpn)'s resolver;
+- DHCP and the LAN: the private ranges, link-local and multicast. Windows
+  Firewall still decides what the LAN may reach on this PC.
+
+Everything else is dropped, in both directions, DNS to any other server
+included, your router's too. So nothing leaves around dotdash:
+
+- while Xray restarts, on a new subscription or after a crash;
+- during an update of dotdash-client;
+- after `morzer stop`;
+- when Windows starts, from before any program runs until Xray is up;
+- over a connection that was open before you set the profile.
+
+`doctor` checks it as `killswitch-windows`, and `morzer logs killswitch` says
+what it did. To turn it off and on:
+
+```powershell
+morzer config set killswitch=off    # traffic leaves directly while Xray is down
+morzer config set killswitch=on
+```
+
+When Xray can't start, so no `apply` finishes, take the filters out until
+Windows, or the service, next starts:
+
+```powershell
+morzer task run killswitch-off --output
+morzer restart killswitch                  # puts them back
+```
+
+### Virtual machines, WSL and a hotspot
+
+Windows forwards their traffic past the layers that know a program, so with
+the kill switch on it goes nowhere, with Xray up too: a virtual machine on
+the Default Switch, a NAT or an internal switch, a Windows container, WSL2's
+default network, and the devices on this PC's Mobile Hotspot. They reach
+nothing on this PC by its address either.
+
+**WSL2 works** with a network mode that goes through a Windows program, and
+so through dotdash. In `%UserProfile%\.wslconfig`, then `wsl --shutdown`:
+
+```ini
+[wsl2]
+networkingMode=virtioproxy
+```
+
+!!! warning "What the kill switch can't hold"
+    - **WSL2 with `networkingMode=mirrored`.** It goes out directly whenever
+      Xray is down.
+    - **A virtual machine on an external virtual switch.** It has a place of
+      its own on your network, and never goes through dotdash.
+    - **A program with a network driver of its own**, such as a packet
+      injector.
+
+## A mesh VPN
+
+Tailscale works beside dotdash-client under `tun` once `bypass` lets it out.
+Without that, the kill switch drops it, as it goes out by the Ethernet or
+Wi-Fi connection itself.
+
+```powershell
+morzer config set bypass=tailscale
+morzer doctor
+```
+
+- **Tailscale's own traffic leaves directly**, with Xray up or down: that of
+  `tailscaled.exe`, where Tailscale's installer puts it. Its control server,
+  relays and peers see the PC's own address.
+- **The tailnet is reachable** from any app, `100.64.0.0/10` and
+  `fd7a:115c:a1e0::/48`, and Tailscale answers names under `ts.net`.
+- **Everything else goes through dotdash**, and stops while Xray is down.
+
+Another program that goes out by the network connection itself is let out by
+its full path, one entry a line:
+
+```powershell
+morzer config set 'bypass=app:C:\Program Files\Example\example.exe'
+```
+
+- While Xray runs, only a program that picks the network connection itself
+  goes around dotdash, and by IPv4 alone. The rest of what it sends goes
+  through dotdash as any app's does.
+- Its DNS doesn't: names it looks up get fake addresses, which lead through
+  dotdash.
+- **A wrong entry is refused**, a program that isn't there among them.
+  Uninstall a program that `bypass` names, and nothing at all goes around
+  dotdash until you take its line out: `doctor` says so.
 
 ## The proxy port
 
@@ -180,9 +277,10 @@ that PowerShell passes it on to morzer.
 
 ## Stop and remove
 
-`morzer stop` stops the service and `morzer start` brings it back. While it is
-stopped, apps set to the proxy can't get out until you turn the proxy setting
-off, and under `tun` every other app goes out directly.
+`morzer stop` stops the services and `morzer start` brings them back. While
+they are stopped, apps set to the proxy can't get out until you turn the proxy
+setting off. Under `tun` nothing gets out but to the LAN, after a reboot too:
+to use the PC without dotdash, set `installation.profile` back first.
 
 To remove dotdash-client:
 
@@ -193,7 +291,13 @@ To remove dotdash-client:
     Remove-NetFirewallRule -DisplayName 'dotdash-client proxy'
     ```
 
-2. Remove the installation. `morzer status` shows its id:
+2. Take the kill switch out:
+
+    ```powershell
+    morzer task run killswitch-off --output
+    ```
+
+3. Remove the installation. `morzer status` shows its id:
 
     ```powershell
     morzer installation remove --force --purge --confirm <installation id>
@@ -204,10 +308,35 @@ holds the config it last ran on, secrets included, and without `--purge` it
 stays on the disk. If you used `tun`, Wintun's driver stays in Windows' driver
 store, unused.
 
+### Removed first, and cut off
+
+If you removed dotdash-client with the kill switch still in, the PC reaches
+nothing but its LAN, and the program that takes it out is gone. In PowerShell
+as administrator, with no network needed:
+
+```powershell
+Add-Type -Namespace Wfp -Name Api -MemberDefinition @'
+[DllImport("fwpuclnt.dll")] public static extern uint FwpmEngineOpen0(IntPtr s, uint a, IntPtr i, IntPtr n, out IntPtr e);
+[DllImport("fwpuclnt.dll")] public static extern uint FwpmFilterDeleteByKey0(IntPtr e, ref Guid k);
+[DllImport("fwpuclnt.dll")] public static extern uint FwpmSubLayerDeleteByKey0(IntPtr e, ref Guid k);
+[DllImport("fwpuclnt.dll")] public static extern uint FwpmProviderDeleteByKey0(IntPtr e, ref Guid k);
+'@
+$e = [IntPtr]::Zero
+$null = [Wfp.Api]::FwpmEngineOpen0(0, 10, 0, 0, [ref]$e)
+function Get-Key($n) { [guid]('b4f12f2c-{0:x4}-4e77-a00b-bde370e4a4cb' -f $n) }
+256..511 | ForEach-Object { $k = Get-Key $_; $null = [Wfp.Api]::FwpmFilterDeleteByKey0($e, [ref]$k) }
+$k = Get-Key 1; $null = [Wfp.Api]::FwpmSubLayerDeleteByKey0($e, [ref]$k)
+$k = Get-Key 0; '{0:x}' -f [Wfp.Api]::FwpmProviderDeleteByKey0($e, [ref]$k)   # 0, or 80320005 when none was there
+```
+
+Everything works again at once. To get the text to the PC, use a USB stick,
+or read this page on a phone.
+
 ## Troubleshooting
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
-  `morzer config set port=7894`; Xray keeps 7891, 7892 and 7893 for itself.
+  `morzer config set port=7894`; dotdash-client keeps 7891, 7892, 7893
+  and 7895 for itself.
 - **`init` or `doctor` fails `secrets.disk-encryption`:** BitLocker is off,
   or has no key protector. Run the three commands in
   [What Windows needs](#what-windows-needs), or go on
@@ -215,14 +344,16 @@ store, unused.
 - **Nothing gets out through the port:** `morzer logs xray` shows what Xray
   and its subscription said. `morzer task run links --output` lists each link
   and its last probe.
-- **Under `tun`, nothing gets out:** `morzer config unset installation.profile`
-  takes the adapter away. If Mobile Hotspot or Internet Connection Sharing is
+- **Under `tun`, nothing gets out:** `morzer logs xray` says what Xray can't
+  reach. `morzer config unset installation.profile` takes the adapter and the
+  kill switch away. If Mobile Hotspot or Internet Connection Sharing is
   on, turn it off: Windows then sends Xray's own connections into the adapter,
   and `morzer logs xray` says `forwarding is on`.
 - **Under `tun`, `.lan` names don't resolve:** set `dns_server` to your router
   ([above](#the-whole-pc)).
 - **An antivirus quarantines `xray.exe`:** it isn't code-signed, which some
-  antivirus software flags. Allow `xray.exe` and `xray-entrypoint.exe` under
+  antivirus software flags. Allow `xray.exe`, `xray-entrypoint.exe` and
+  `killswitch.exe` under
   `%ProgramData%\morzer\opt\<installation>\images`, then `morzer apply`.
   `wintun.dll` beside them is Wintun's own, signed by WireGuard LLC.
 - **The clock:** `morzer task run location --output` compares this PC's time

@@ -50,3 +50,84 @@ entries:
   - |-
     Windows' Hyper-V firewall rules for WSL2: outside dotdash's provider, WSL2 alone, Windows 11 22H2 on
   lean: forwarded traffic goes nowhere
+- n: 3
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-23T21:14:56Z"
+  attempt: 1
+  claim: |-
+    p3#2 is wrong about WinNAT: a container's traffic was held by the ALE layers, as Windows sees its programs, and what it sent to the LAN left past an unconditional block at the IP forwarding layers. Neither of Windows' NATs meets them; a frame filter on the guest's adapter holds both
+  evidence: |-
+    `killswitch.exe with a block at one layer at a time, a container behind WinNAT sending to the gateway (windows-latest)` forward, forward-all, in-ip, in-transport, vswitch: left; inbound MAC frame on vEthernet (nat): held
+  action: decided
+  proposal: |-
+    ASSUMED: While the kill switch is on, what the PC shares its connection with goes nowhere, with Xray up too: filters in the same sublayer, persistent and boot-time, block IPv4 and IPv6 frames coming in on every adapter with a Hyper-V MAC address (00-15-5D) that is not the PC's own card as a virtual machine, so WSL2's NAT, the Default Switch, NAT and internal switches, and on the one with 192.168.137.1, a hotspot's; and block all at the IP forwarding layers, for what Windows routes with no NAT, which no test covers. Such guests reach nothing on the PC over IP either. WSL2 with networkingMode=virtioproxy goes through a Windows program, so it works and is held; networkingMode=mirrored and an external virtual switch are not held, and the guide says so. This stands in place of p3#2's proposal
+  options:
+  - |-
+    hold only ICS's adapters: a virtual machine behind a WinNAT switch then leaks while Xray is down
+  - |-
+    let guests into the TUN while it is up, by a filter that lives with the service: WSL2's NAT works, and up to 0.2 s of its traffic leaves each time Xray stops
+  lean: every guest held, always
+- n: 4
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T21:24:58Z"
+  attempt: 1
+  claim: |-
+    Nothing said how morzer learns that the filters are in: scm has no command checks, and calls a service running once its program has started, whatever the program then does
+  evidence: |-
+    ../morzer@41a73446:internal/adapters/runtime/scm/runner/runner_windows.go:80-84
+  action: decided
+  proposal: |-
+    ASSUMED: killswitch.exe run listens on 127.0.0.1:7895 (KILLSWITCH_LISTEN) only once its filters are in, or out with KILLSWITCH=off. The killswitch service's tcp health check reads that port and xray depends_on killswitch, so Xray never starts beside a kill switch that failed to install; run then exits 1 and SCM starts it again after 5 s, the filters there were left as they are. A manifest http check for windows alone, killswitch-windows, asks the same port: 503 while bypass has a wrong entry, which config set then undoes, or once killswitch-off took the filters out
+  options:
+  - |-
+    no health check, only depends_on: Xray starts as soon as killswitch.exe has started, whether or not its filters went in
+  - "wait for a Windows hook form in morzer: no check at all until then"
+  lean: a loopback port
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-23T21:24:58Z"
+  attempt: 1
+  claim: |-
+    Filters deleted and added under the same keys in one WFP transaction are in the engine, but Windows drops their boot-time copies, so after any change of the kill switch (a restart, the TUN coming up) the next cold boot let everything out from the network's start to the filter engine's, two seconds
+  evidence: |-
+    `netsh wfp show boottimepolicy after killswitch.exe run, then run again (Windows 11 guest)` first on: at boot 34; put in again: at boot 0; with fresh keys: at boot 34
+  action: decided
+  proposal: |-
+    ASSUMED: The kill switch's filters have fixed keys, b4f12f2c-0100-4e77-a00b-bde370e4a4cb to b4f12f2c-01ff-..., the provider ...-0000-... and the sublayer ...-0001-..., and each new set takes the half of the range the old one does not hold. The guide deletes the whole range by PowerShell alone, for a PC whose client was removed first
+  options:
+  - |-
+    random keys, found by listing the provider's filters: the way out by PowerShell then needs the listing calls too
+  - "two transactions, one to delete and one to add: a gap between them"
+  lean: fixed keys, by halves
+- n: 6
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T21:24:59Z"
+  attempt: 1
+  claim: |-
+    While Xray runs, its own leak block (rows 12 and 27) stops DNS and global IPv6 for every program but xray.exe, bypass's too, as a block in any sublayer beats a permit in dotdash's: bypass's tailscale loses 100.100.100.100, and its programs their IPv6
+  evidence: bundles/client/templates/windows/config.json.tmpl:132-150
+  action: decided
+  proposal: |-
+    ASSUMED: While Xray runs, what bypass names goes around dotdash by IPv4 alone; while it is down, by IPv6 too. With tailscale in bypass, autoSystemWfpBlockLeak's dns covers every IPv4 address but 100.64.0.0/10, where the kill switch still drops DNS to all but 100.100.100.100, and tailscale.com and tailscale.io get real addresses from dns_server. A program app: names has no DNS of its own, with Xray up or down: Windows looks its names up through dotdash, which gives fake addresses, and those go through dotdash
+  options:
+  - |-
+    leave [::/0]:allexceptlan out while bypass names something: IPv6 for those programs, and Xray restarted on every platform whenever killswitch changes, as the template would depend on it
+  - |-
+    a hard permit in a sublayer above Xray's: it would also beat Windows Firewall's blocks
+  lean: IPv4 alone while Xray runs
+- n: 7
+  at: "2026-12-23T21:24:59Z"
+  note: |-
+    killswitch-off while the service still runs: on Windows the service watches the network, so it would put the filters back at the next change of the TUN. It changes them only while the provider is there, so off holds until the service next starts, at boot, morzer restart or a change of its settings, as on a Mac.
+- n: 8
+  at: "2026-12-23T21:24:59Z"
+  note: |-
+    Row 9's 'each added both persistent and boot-time': Windows refuses a filter with both flags, so each rule is two filters. Every permit can be one at boot, the program's path and the adapter's LUID too.

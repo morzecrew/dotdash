@@ -77,10 +77,12 @@ function Stop-Subscription {
 }
 
 # While the TUN is up, the runner's own new connections go through it and the
-# stand-in: were one of them to break, no log would reach GitHub. So the
-# client's service is stopped after a while, whatever else happens.
+# stand-in, and with it down the kill switch drops them: were one to break, no
+# log would reach GitHub. So after a while, whatever else happens, the client's
+# services are stopped and the kill switch's filters taken out.
 function Start-Watchdog([int]$Seconds) {
-  Start-Process pwsh '-NoProfile', '-Command', "Start-Sleep $Seconds; Stop-Service '$service' -Force; Get-Process xray-entrypoint, xray -ErrorAction Ignore | Stop-Process -Force" -WindowStyle Hidden
+  $killswitch = (Get-Item "$env:ProgramData\morzer\opt\*\images\xray\*\killswitch.exe").FullName
+  Start-Process pwsh '-NoProfile', '-Command', "Start-Sleep $Seconds; Stop-Service '$service', '$($service -replace '\.xray$', '.killswitch')' -Force; Get-Process xray-entrypoint, xray -ErrorAction Ignore | Stop-Process -Force; & '$killswitch' off" -WindowStyle Hidden
 }
 
 # A request by a program that knows of no proxy: "<status> <address it went to>".

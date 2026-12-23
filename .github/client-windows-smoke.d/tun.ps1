@@ -1,9 +1,9 @@
 # The tun profile on Windows: with no proxy settings, a program's connection
 # and its DNS lookup go through dotdash, and nothing leaves by the uplink
 # around it while Xray runs, IPv6 included; direct rules match names and ask
-# dns_server; Xray killed comes back with its TUN, and meanwhile, with no kill
-# switch yet, the PC goes out directly; and the profile can be set and unset,
-# each account starting on what the other wrote. The rig is rig.ps1's.
+# dns_server; Xray killed comes back with its TUN; and the profile can be set
+# and unset, each account starting on what the other wrote. The kill switch is
+# on beside it, and killswitch.ps1's to check. The rig is rig.ps1's.
 . "$PSScriptRoot\rig.ps1"
 
 Start-Rig
@@ -83,8 +83,8 @@ if ($seen | Where-Object { $_ -notlike '198.19.0.*' -and $_ -like "* > $uplinkDn
 morzer config unset direct_rules dns_server
 'ok: a direct rule matches a name under fake DNS, and dns_server resolves it'
 
-# Killed, as in a crash: its TUN goes with it, the PC goes out directly, and
-# SCM starts it again after 5 s.
+# Killed, as in a crash: its TUN goes with it, and SCM starts it again after
+# 5 s.
 Get-ClientProcess | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Wait-For 4 'with Xray killed, the adapter is gone' { -not (Get-NetAdapter dotdash -ErrorAction Ignore) }
 Wait-For 60 'with Xray killed, SCM brings the TUN back' { (Get-NetAdapter dotdash -ErrorAction Ignore).Status -eq 'Up' }
