@@ -1376,6 +1376,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#without-bitlocker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without BitLocker
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2210,6 +2227,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#without-bitlocker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without BitLocker
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2377,7 +2411,8 @@ switch yet, so an app that ignores the proxy goes out directly.</p>
 <ul>
 <li><strong>Windows 10 1809 or later, or Windows 11, on amd64.</strong> Arm isn't supported.</li>
 <li>
-<p><strong>BitLocker on</strong> for <code>C:</code>. <code>init</code> refuses without it. Windows Home and Pro
+<p><strong>BitLocker on</strong> for <code>C:</code>. <code>init</code> refuses without it, unless you
+  <a href="#without-bitlocker">allow an unencrypted disk</a>. Windows Home and Pro
   encrypt <code>C:</code> during setup but leave it with no key protector, which counts
   as off. In PowerShell as administrator:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">Enable-BitLocker</span> <span class="n">-MountPoint</span> <span class="n">C</span><span class="p">:</span> <span class="n">-TpmProtector</span>
@@ -2426,7 +2461,16 @@ administrator</strong>. Open a new one after installing morzer, so it finds
 </ol>
 <p><code>doctor</code> warns about <code>secrets.ephemeral-storage</code> and <code>secrets.owner</code> on every
 Windows PC. Both are expected: Windows keeps the rendered secrets on disk,
-which is why BitLocker has to be on.</p>
+which is why morzer asks for BitLocker.</p>
+<h3 id="without-bitlocker">Without BitLocker<a class="headerlink" href="#without-bitlocker" title="Permanent link">&para;</a></h3>
+<p>To run on a disk that isn't encrypted, add <code>--allow-unencrypted-disk</code> to
+<code>morzer init</code>. On a PC that already has dotdash-client:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">secrets</span><span class="p">.</span><span class="n">allow_unencrypted_disk</span><span class="p">=</span><span class="n">true</span>
+</code></pre></div>
+<p>Anyone who gets hold of the disk can then read every secret on it, the
+subscription URL included. If that happens, remove the device on the server.
+<code>doctor</code> keeps failing <code>secrets.disk-encryption</code> while BitLocker is off;
+everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>One Windows service, <code>Morzer.&lt;installation&gt;.xray</code>, which <code>Get-Service
 Morzer.*</code> lists. It runs Xray under its own virtual account, which has no
@@ -2488,7 +2532,8 @@ stays on the disk.</p>
   <code>morzer config set port=7894</code>; Xray keeps 7891 and 7893 for itself.</li>
 <li><strong><code>init</code> or <code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> BitLocker is off,
   or has no key protector. Run the three commands in
-  <a href="#what-windows-needs">What Windows needs</a>.</li>
+  <a href="#what-windows-needs">What Windows needs</a>, or go on
+  <a href="#without-bitlocker">without BitLocker</a>.</li>
 <li><strong>Nothing gets out through the port:</strong> <code>morzer logs xray</code> shows what Xray
   and its subscription said. <code>morzer task run links --output</code> lists each link
   and its last probe.</li>

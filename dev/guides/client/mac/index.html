@@ -1360,6 +1360,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#without-filevault" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without FileVault
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2265,6 +2282,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#without-filevault" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without FileVault
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2465,9 +2499,10 @@ that stops anything leaving around it.</p>
 <h2 id="what-the-mac-needs">What the Mac needs<a class="headerlink" href="#what-the-mac-needs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Apple silicon.</strong> Intel Macs are not supported.</li>
-<li><strong>FileVault on.</strong> <code>init</code> refuses without it.</li>
+<li><strong>FileVault on.</strong> <code>init</code> refuses without it, unless you
+  <a href="#without-filevault">allow an unencrypted disk</a>.</li>
 <li>
-<p><strong>morzer 0.26.0 or later and <code>sops</code> in <code>/usr/local/bin</code>.</strong> Not from
+<p><strong>morzer 0.28.0 or later and <code>sops</code> in <code>/usr/local/bin</code>.</strong> Not from
   Homebrew: root runs tools only from a directory only root can change. See
   <a href="https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac">Installing morzer on a Mac</a>:</p>
 <div class="highlight"><pre><span></span><code>brew<span class="w"> </span>install<span class="w"> </span>zstd<span class="w">     </span><span class="c1"># install.sh unpacks with it</span>
@@ -2514,6 +2549,15 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
 </ol>
 <p><code>doctor</code> warns about <code>secrets.ephemeral-storage</code> on every Mac. It is
 expected.</p>
+<h3 id="without-filevault">Without FileVault<a class="headerlink" href="#without-filevault" title="Permanent link">&para;</a></h3>
+<p>To run on a disk that isn't encrypted, add <code>--allow-unencrypted-disk</code> to
+<code>morzer init</code>. On a Mac that already has dotdash-client:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>secrets.allow_unencrypted_disk<span class="o">=</span><span class="nb">true</span>
+</code></pre></div>
+<p>Anyone who gets hold of the disk can then read every secret on it, the
+subscription URL included. If that happens, remove the device on the server.
+<code>doctor</code> keeps failing <code>secrets.disk-encryption</code> while FileVault is off;
+everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>Two launchd services, as root:</p>
 <ul>
@@ -2646,7 +2690,8 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span clas
 <ul>
 <li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
   <code>sudo morzer config set port=7893</code>; Xray keeps 7891 and 7892 for itself.</li>
-<li><strong><code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> turn FileVault on.</li>
+<li><strong><code>init</code> or <code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> turn FileVault on,
+  or go on <a href="#without-filevault">without it</a>.</li>
 <li><strong><code>doctor</code> fails <code>killswitch</code>:</strong> run <code>sudo morzer start</code>, or check
   <code>sudo pfctl -a com.apple/dotdash-client -s rules</code>.</li>
 <li><strong><code>doctor</code> fails <code>through-dotdash</code> with "apps' lookups don't reach
