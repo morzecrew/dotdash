@@ -38,7 +38,15 @@ decisions:
 - id: 5
   grade: ASSUMED
   text: |-
-    On Windows the entrypoint finds xray.exe beside itself, runs Xray as a supervised child (never syscall.Exec), stops it on Ctrl+Break (os.Interrupt) by sending Ctrl+Break to Xray's process group and killing it after 10 s, the same on a restart for a new subscription, checks Xray runs by asking the OS rather than reading /proc, and copies geodata into place instead of symlinking it.
+    On Windows the entrypoint finds xray.exe beside itself, runs Xray as a supervised child (never syscall.Exec), stops it on Ctrl+Break (os.Interrupt) by sending Ctrl+Break to Xray's process group and killing it after 10 s, the same on a restart for a new subscription, checks Xray runs by asking the OS rather than reading /proc, and copies geodata into place instead of symlinking it. A start fetches no subscription while its proxy's port refuses a connection (WSAECONNREFUSED, 10061): Xray starts at once on the cache, and the first fetch goes through it.
+  history:
+  - at: "2026-12-23T20:54:37Z"
+    field: text
+    was: |-
+      On Windows the entrypoint finds xray.exe beside itself, runs Xray as a supervised child (never syscall.Exec), stops it on Ctrl+Break (os.Interrupt) by sending Ctrl+Break to Xray's process group and killing it after 10 s, the same on a restart for a new subscription, checks Xray runs by asking the OS rather than reading /proc, and copies geodata into place instead of symlinking it.
+    why: |-
+      The owner accepted it on 2026-12-23. Go's ECONNREFUSED is not Windows' error number, so every start fetched directly first.
+    from: p2#5
 - id: 6
   grade: ASSUMED
   text: |-
@@ -104,10 +112,18 @@ decisions:
 - id: 12
   grade: ASSUMED
   text: |-
-    Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, dns set to Xray's resolver inbound address, and autoSystemWfpBlockLeak ["dns", "misconfigtun"].
+    Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, gateway 198.19.0.1/30, dns 198.19.0.2, an address nothing listens on and the TUN's port-53 rule answers, and autoSystemWfpBlockLeak ["dns", "misconfigtun"], in which P3 puts [::/0]:allexceptlan for misconfigtun (row 27).
   paths:
   - "bundles/client/templates/windows/**"
   - "bundles/client/windows/**"
+  history:
+  - at: "2026-12-23T20:54:37Z"
+    field: text
+    was: |-
+      Under the tun profile Xray's tun inbound is named dotdash, IPv4 only, with autoSystemRoutingTable ["0.0.0.0/0"], autoOutboundsInterface auto, dns set to Xray's resolver inbound address, and autoSystemWfpBlockLeak ["dns", "misconfigtun"].
+    why: |-
+      The owner accepted it on 2026-12-23. No resolver inbound is needed, and port 53 may be taken on the PC.
+    from: p2#6
 - id: 13
   grade: LOCKED
   text: |-
@@ -117,7 +133,7 @@ decisions:
 - id: 14
   grade: ASSUMED
   text: |-
-    client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It sends no traffic through a server.
+    client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It also runs the payload's xray.exe as a stand-in server on the runner's loopback, its way out bound to the uplink, and proves under tun that a program's plain connection and DNS lookup go through it and that no packet for a sink address leaves by the uplink.
   history:
   - at: "2026-12-21T23:39:54Z"
     field: text
@@ -147,6 +163,13 @@ decisions:
       client-windows.yml, on windows-latest, installs morzer with install.ps1, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, what proxy-config prints, and that removal leaves no service. It runs no release verify and sends no traffic through a server.
     why: |-
       morzer 0.28.0 fixes morzer#900, so release verify runs on Windows too, and morzer#895, so where the config lands can be checked.
+  - at: "2026-12-23T20:54:37Z"
+    field: text
+    was: |-
+      client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It sends no traffic through a server.
+    why: |-
+      The owner accepted it on 2026-12-23. The server rig needs Linux containers, but xray.exe can be the server.
+    from: p2#2
 - id: 15
   grade: ASSUMED
   text: |-
@@ -222,6 +245,23 @@ decisions:
     The first dotdash release that lists windows, v0.42.0, ships with all three phases built, not with proxy mode alone; the owner's run of TUN and the kill switch on a real Windows 11 machine comes before it. This supersedes section 4's goal that each phase ships on its own.
   paths:
   - bundles/client/manifest.yaml
+- id: 25
+  grade: ASSUMED
+  text: |-
+    Under tun on Windows dns_server answers what direct rules send around dotdash (the direct outbound's domainStrategy UseIPv4, through Xray's dns, falling back to the PC's own DNS servers) and .lan, .local and .home.arpa names; the names of dotdash's servers are asked of the PC's own DNS servers, as in proxy mode. dns_server's description and the guide say so
+  from: p2#3
+- id: 26
+  grade: ASSUMED
+  text: |-
+    On Windows the TUN's address is 198.19.0.1/30 and its DNS server 198.19.0.2, which Xray answers by its port-53 rule with no listener, and the fake pool is 198.18.0.0/16, half of the pool elsewhere, so the two never meet
+  from: p2#4
+- id: 27
+  grade: ASSUMED
+  text: |-
+    While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, except to the LAN: private, link-local and multicast addresses, as on Linux and a Mac, with DNS there still blocked. autoSystemWfpBlockLeak is ["dns", "[::/0]:allexceptlan"], which P3 sets and tests.
+  paths:
+  - "bundles/client/templates/windows/**"
+  from: p2#7
 declined:
 - from: p1#18
   at: "2026-12-22T15:53:58Z"
