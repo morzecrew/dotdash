@@ -1,0 +1,18 @@
+# telltale: the log of phase 3 of spec 0017: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 17
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-23T21:51:21Z"
+  plan: |-
+    Files:
+    - bundles/client/templates/windows/config.json.tmpl: match takes PROCESS-NAME and PROCESS-PATH as one process condition, and rule row 6's app condition and message, as the darwin template has them since P1 (rows 1, 6, 9, 14). rule and match are also given the mode, tun or proxy, as a template sees nothing but its argument: in proxy mode match refuses both types with §5.2's message (row 2). PROCESS-PATH must start with a drive (row 5); it is rendered with forward slashes, which Xray compares with anyway. What of P1 does not carry over: the .app check; its Windows equivalent is a decision below. The fake DNS, the sub-entrypoint rule and the tun inbound are not touched.
+    - bundles/client/templates/config.json.tmpl and .github/client-smoke.d/10-rules.sh: Linux's refusal says 'on a Mac alone', which this phase makes untrue (row 2 stays: Linux refuses every app rule).
+    - bundles/client/manifest.yaml: the three rule parameters' descriptions say Windows under tun too (row 10); row 3: no profile, mount or capability changes.
+    - pages/docs/guides/client/rules.md: Windows' part of Rules for a program: where, paths, how to find one, the first minute if measured (rows 7, 9, 10); pages/docs/guides/client/windows.md: a pointer; CHANGELOG.md: the Unreleased entry about a Mac is widened.
+    - .github/client-windows-smoke.d/tun.ps1, with rig.ps1's helpers: the refusals in proxy mode; under tun with diagnostics=on curl.exe blocked by name and by path, by a folder, and by an AND, PowerShell the control, a direct rule, each by its ruleTag in Xray's log, and the value refusals (row 13).
+    Rows 4, 8, 12 (Linux) are P2's; spec 0013's rule order and tags are not touched.
+    Measured on the runner first, in a throwaway draft PR: how case and slashes compare, which path Windows gives Xray for a program started by another spelling, what LocalSystem can open (services, other users, protected processes), whether proxy mode's virtual account really can't, and how long after a start rules begin to match.
+    Not settled by the spec, none load-bearing: (1) what a mistyped folder is on Windows, where row 5 names only a Mac's .app; (2) a drive letter in lower case, if Windows always gives Xray an upper-case one; (3) the wording of Linux's refusal until P2; (4) leaving the tun profile while app rules are set is refused by row 2, which the guide has to say.
