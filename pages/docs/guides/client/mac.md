@@ -9,8 +9,9 @@ that stops anything leaving around it.
 ## What the Mac needs
 
 - **Apple silicon.** Intel Macs are not supported.
-- **FileVault on.** `init` refuses without it.
-- **morzer 0.26.0 or later and `sops` in `/usr/local/bin`.** Not from
+- **FileVault on.** `init` refuses without it, unless you
+  [allow an unencrypted disk](#without-filevault).
+- **morzer 0.28.0 or later and `sops` in `/usr/local/bin`.** Not from
   Homebrew: root runs tools only from a directory only root can change. See
   [Installing morzer on a Mac](https://morzecrew.github.io/morzer/latest/get-started/installation/#on-a-mac):
 
@@ -61,6 +62,20 @@ sudo morzer installation remove --force --confirm <installation id>   # sudo mor
 
 `doctor` warns about `secrets.ephemeral-storage` on every Mac. It is
 expected.
+
+### Without FileVault
+
+To run on a disk that isn't encrypted, add `--allow-unencrypted-disk` to
+`morzer init`. On a Mac that already has dotdash-client:
+
+```sh
+sudo morzer config set secrets.allow_unencrypted_disk=true
+```
+
+Anyone who gets hold of the disk can then read every secret on it, the
+subscription URL included. If that happens, remove the device on the server.
+`doctor` keeps failing `secrets.disk-encryption` while FileVault is off;
+everything else works as usual.
 
 ## What runs
 
@@ -230,7 +245,8 @@ sudo pfctl -a com.apple/dotdash-client -F all
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
   `sudo morzer config set port=7893`; Xray keeps 7891 and 7892 for itself.
-- **`doctor` fails `secrets.disk-encryption`:** turn FileVault on.
+- **`init` or `doctor` fails `secrets.disk-encryption`:** turn FileVault on,
+  or go on [without it](#without-filevault).
 - **`doctor` fails `killswitch`:** run `sudo morzer start`, or check
   `sudo pfctl -a com.apple/dotdash-client -s rules`.
 - **`doctor` fails `through-dotdash` with "apps' lookups don't reach
