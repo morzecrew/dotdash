@@ -30,7 +30,8 @@ function Wait-For([int]$Seconds, [string]$What, [scriptblock]$Test) {
   }
 }
 
-function Get-ClientLog { Get-Content "$logs\xray.log" -Raw }
+# The client's log, from a position in it that (Get-ClientLog).Length gave.
+function Get-ClientLog([int]$From = 0) { (Get-Content "$logs\xray.log" -Raw).Substring($From) }
 function Get-ServerLog { if (Test-Path "$work\server-access.log") { Get-Content "$work\server-access.log" -Raw } else { '' } }
 
 # The client's own Xray and its entrypoint, not the stand-in, which is the
@@ -87,16 +88,17 @@ function Get-Plain([string]$Url = 'https://cp.cloudflare.com/generate_204', [str
   curl.exe @With --ssl-no-revoke -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 15 $Url
 }
 
-# One packet of each kind to the sink: TCP to 80 and 443, UDP to 443, and a
-# DNS question to 53, from plain sockets.
+# To the sink, from plain sockets: TCP to 80 and 443, UDP to 443, and a DNS
+# question to 53. A TCP connection that opens sends a few bytes, as Xray asks
+# the server for nothing before it has some.
 function Send-Probes {
+  $question = [byte[]](0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 4, 115, 105, 110, 107, 4, 116, 101, 115, 116, 0, 0, 1, 0, 1)
   foreach ($port in 80, 443) {
     $tcp = [Net.Sockets.TcpClient]::new()
-    try { $null = $tcp.ConnectAsync($sink, $port).Wait(1500) } catch { Write-Verbose "$_" }
+    try { if ($tcp.ConnectAsync($sink, $port).Wait(1500)) { $tcp.GetStream().Write($question); Start-Sleep 1 } } catch { Write-Verbose "$_" }
     $tcp.Dispose()
   }
   $udp = [Net.Sockets.UdpClient]::new()
-  $question = [byte[]](0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 4, 115, 105, 110, 107, 4, 116, 101, 115, 116, 0, 0, 1, 0, 1)
   foreach ($port in 443, 53) { try { $null = $udp.Send($question, $question.Length, $sink, $port) } catch { Write-Verbose "$_" } }
   $udp.Dispose()
 }

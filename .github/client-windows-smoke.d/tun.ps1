@@ -28,10 +28,11 @@ if ($v6 -eq 'AccessDenied') { throw 'without the TUN, IPv6 is dropped' }
 Start-Watchdog 600
 Stop-Subscription
 morzer config set diagnostics=on
+$from = (Get-ClientLog).Length
 morzer config set installation.profile=tun
 $svc = Get-CimInstance Win32_Service -Filter "Name = '$service'"
 if ($svc.StartName -ne 'LocalSystem') { throw "under tun, xray runs as $($svc.StartName)" }
-if ((Get-ClientLog) -notmatch 'starting on the copy in XRAY_SUBSCRIPTION_CACHE') { throw 'LocalSystem did not start on the links its virtual account cached' }
+if ((Get-ClientLog $from) -notmatch 'starting on the copy in XRAY_SUBSCRIPTION_CACHE') { throw 'LocalSystem did not start on the links its virtual account cached' }
 Start-Subscription
 'ok: under tun, xray runs as LocalSystem, on the links its virtual account cached'
 
@@ -55,9 +56,11 @@ Wait-For 5 'the plain request is in the stand-in''s log' { (Get-ServerLog) -matc
 $seen = Get-Traffic {
   Send-Probes
   $script:v6 = Get-IPv6Result
-  Resolve-DnsName "a$name" -Type A | Out-Null
+  # The capture works under the TUN: the stand-in's own question shows.
+  Get-Plain https://www.example.com/ | Out-Null
   $script:around = Resolve-DnsName example.com -Type A -Server $uplinkDns -DnsOnly -QuickTimeout -ErrorAction Ignore
 }
+if (-not ($seen -like '* > 8.8.8.8.53')) { throw "the capture misses the stand-in's own DNS: $($seen -join '; ')" }
 $left = $seen | Where-Object { $_ -notlike '198.19.0.*' -and ($_ -like "* > $sink.*" -or $_ -like "* > $uplinkDns.53") }
 if ($left) { throw "left by $uplink around dotdash: $($left -join '; ')" }
 if ($around.IPAddress) { throw "$uplink's own resolver, $uplinkDns, answered a program: $($around.IPAddress)" }
@@ -92,12 +95,12 @@ Wait-For 60 'a plain request goes through the TUN again' { (Get-Plain) -like '20
 # cached, and may write over them.
 Stop-Subscription
 $cache = "$logs\data\subscription_url.json"
+$from = (Get-ClientLog).Length
 morzer config unset installation.profile
 $svc = Get-CimInstance Win32_Service -Filter "Name = '$service'"
 if ($svc.StartName -ne "NT SERVICE\$service" -or $svc.State -ne 'Running') { throw "off the profile, xray is $($svc.State) as $($svc.StartName)" }
 if (Get-NetAdapter dotdash -ErrorAction Ignore) { throw 'the adapter outlived the profile' }
-$log = (Get-ClientLog) -split "`n" | Select-Object -Last 40 | Out-String
-if ($log -notmatch 'starting on the copy in XRAY_SUBSCRIPTION_CACHE') { throw 'the virtual account did not start on the links LocalSystem cached' }
+if ((Get-ClientLog $from) -notmatch 'starting on the copy in XRAY_SUBSCRIPTION_CACHE') { throw 'the virtual account did not start on the links LocalSystem cached' }
 (Get-Content "$work\www\sub" -Raw) -replace 'dotdash-1-standin', 'dotdash-1-renamed' | Set-Content "$work\www\sub"
 Start-Subscription
 Wait-For 90 'the virtual account wrote the new links to the cache' { (Get-Content $cache -Raw) -match 'dotdash-1-renamed' }
@@ -107,3 +110,6 @@ Wait-For 60 'off the profile, the probe port goes through dotdash' { (Get-Plain 
 morzer config unset diagnostics
 'ok: off the profile, the virtual account runs Xray on what LocalSystem left, and the TUN, its routes and its DNS are gone'
 Remove-NetIPAddress -InterfaceAlias $uplink -IPAddress 2001:db8::10 -Confirm:$false
+
+'What the entrypoint said of the subscription:'
+(Get-ClientLog) -split "`n" -match 'subscription: '
