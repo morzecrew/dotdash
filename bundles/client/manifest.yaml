@@ -6,7 +6,7 @@ metadata:
   name: dotdash-client
   # Stamped by `morzer release build --version X`, together with VERSION.
   version: 0.0.0
-  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and under the tun profile every connection through it by a TUN, with a kill switch on Linux and on a Mac, and none yet on Windows"
+  description: "A dotdash client for a machine or a network, from one subscription URL: a SOCKS and HTTP proxy that goes through dotdash, and under the tun profile every connection through it by a TUN with a kill switch, on Linux, a Mac and Windows"
   vendor: morzecrew
   release_notes: RELEASE.md
 
@@ -49,14 +49,14 @@ runtimes:
       tun: [native/tun.yaml]
     backup:
       data: none
-  # Xray from the windows/amd64 payload of the xray image. Nothing to back
-  # up, as on a Mac.
+  # The kill switch and Xray, from the windows/amd64 payload of the xray
+  # image. Nothing to back up, as on a Mac.
   scm:
     files:
       - windows/services.yaml
     profiles:
       # As on a Mac: every IPv4 connection of the PC through dotdash, by
-      # Xray's TUN and Windows' DNS on it, but with no kill switch yet.
+      # Xray's TUN and Windows' DNS on it, behind the kill switch's filters.
       tun: [windows/tun.yaml]
     backup:
       data: none
@@ -156,7 +156,7 @@ parameters:
     type: enum
     values: ["on", "off"]
     default: "on"
-    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. Windows has none yet, whatever this says: traffic then leaves directly"
+    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. On Windows, on also stops what the PC forwards: virtual machines, containers, a hotspot and WSL2's default network"
     services: [killswitch]
   inbound_ports:
     type: string
@@ -168,7 +168,7 @@ parameters:
   bypass:
     type: text
     default: "# One entry per line, such as tailscale, mark:0x80000/0xff0000, uid:1001 or net:203.0.113.0/24 port 443"
-    description: "Under the tun profile, traffic that goes around dotdash, out of this machine's own network, with Xray up or down, one entry per line: tailscale (Tailscale's own traffic, which otherwise goes through dotdash and stops while Xray is down; on a Mac, tailscaled run in group _tailscale), on Linux mark:<value>[/<mask>] (a socket mark), uid:<n>[-<m>] (a user's processes; not root's) or net:<address>[/<bits>] [port <p>,<p>] (a destination), on a Mac group:<name> (a daemon's group, for one that binds to the network interface itself). Other names they look up, and their connections to those names, still go through dotdash; on Linux the uplink needs src_valid_mark=1 where rp_filter is on; not on Windows yet; \"#\" starts a comment"
+    description: "Under the tun profile, traffic that goes around dotdash, out of this machine's own network, with Xray up or down, one entry per line: tailscale (Tailscale's own traffic, which otherwise goes through dotdash and stops while Xray is down; on a Mac, tailscaled run in group _tailscale), on Linux mark:<value>[/<mask>] (a socket mark), uid:<n>[-<m>] (a user's processes; not root's) or net:<address>[/<bits>] [port <p>,<p>] (a destination), on a Mac group:<name> (a daemon's group, for one that binds to the network interface itself), on Windows app:<full path of an .exe> (that program, but for its DNS; with Xray up, one that doesn't bind to the network interface itself still goes through dotdash). Other names they look up, and their connections to those names, still go through dotdash; on Linux the uplink needs src_valid_mark=1 where rp_filter is on; \"#\" starts a comment"
     services: [killswitch, xray]
   # morzer wants a default for every parameter it doesn't ask for at init:
   # a comment, which the templates skip, showing a rule's form.
@@ -202,7 +202,7 @@ parameters:
     type: enum
     values: [allow, block]
     default: allow
-    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link; on Windows it carries IPv4 alone too, and while Xray runs no other program's IPv6 leaves the PC"
+    description: "IPv6 destinations. allow: through dotdash like the rest. block: refused before any other rule, a direct rule's included, so apps fall back to IPv4; under tun it is still taken in, so nothing leaves around dotdash. On a Mac the TUN carries IPv4 alone, and the kill switch drops IPv6 leaving it but for its link; on Windows it carries IPv4 alone too, and no other program's IPv6 leaves the PC, nor, while Xray runs, goes to the LAN"
     services: [xray]
   diagnostics:
     type: enum
@@ -259,8 +259,7 @@ images:
   busybox: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata. So is
-  # its windows/amd64 one ("On Windows"), with wintun.dll, from the pin that
-  # carries it (platform-images#267).
+  # its windows/amd64 one ("On Windows"), with wintun.dll and killswitch.exe.
   xray: ghcr.io/morzecrew/xray:26.11.9@sha256:45dea5e476d155a26023a2f39ffda505741e032b3f8e0fbc0573a7b8be48a1a5
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
@@ -294,7 +293,7 @@ tasks:
     args: true
     timeout: 1m
   killswitch-off:
-    description: "Take the kill switch's rules out until its service runs again: on a Mac, when Xray can't start and before installation remove. On Linux, see the tun guide: morzer stop, then killswitch.sh off"
+    description: "Take the kill switch's rules out until its service runs again: on a Mac and Windows, when Xray can't start and before installation remove. On Linux: morzer stop, then killswitch.sh off"
     service: killswitch
     command: ["off"]
     timeout: 1m
@@ -328,6 +327,10 @@ health:
     # failing after a minute is a wrong value (inbound_ports, bypass), which
     # config set then undoes, rather than waiting as long as it may.
     - {name: killswitch, type: command, command: ["hooks/killswitch"], timeout: 10s, start_period: 60s, platforms: [linux, darwin]}
+    # On Windows, which runs no hook, the kill switch answers for itself: 503
+    # while bypass has a wrong entry, or once killswitch-off took its filters
+    # out. `morzer logs killswitch` says which.
+    - {name: killswitch-windows, type: http, url: "http://127.0.0.1:7895/", timeout: 10s, start_period: 15s, platforms: [windows]}
 
 backup:
   volumes:

@@ -18,9 +18,10 @@ by name itself, on sockets bound to the PC's interface, from that interface's
 DNS servers: so are dotdash's servers looked up. What direct rules send around
 dotdash asks dns_server instead (the direct outbound's domainStrategy).
 
-IPv4 only: AAAA questions get no answer, so apps use IPv4, and misconfigtun
-drops every other program's IPv6 outside the TUN, the LAN's included, while
-Xray runs. Both filters go with Xray, as its TUN and routes do.
+IPv4 only: AAAA questions get no answer, so apps use IPv4, and
+[::/0]:allexceptlan drops every other program's IPv6 but the LAN's while Xray
+runs. Both filters go with Xray, as its TUN and routes do: what holds then is
+the kill switch (windows/services.yaml).
 
 A secret's path is a Windows one, its backslashes doubled before quote,
 which escapes only quotes.
@@ -74,6 +75,10 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}
 {{- $tun := has "tun" .Profiles -}}
 {{- $resolver := "" }}{{ if $tun }}{{ $resolver = required "set dns_server" .Parameters.dns_server }}{{ end -}}
+{{- /* Whether bypass, whose entries the kill switch reads
+(windows/services.yaml), names tailscale. */ -}}
+{{- $tailscale := false }}
+{{- range lines .Parameters.bypass }}{{ if eq (trim (index (split "#" (print . "#")) 0)) "tailscale" }}{{ $tailscale = true }}{{ end }}{{ end -}}
 {{- /* cdn=skip: the balancer and its probes take every link but those
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
 (dotdash-relay-*). Xray picks outbounds by tag prefix alone. */ -}}
@@ -95,6 +100,12 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
     "queryStrategy": "UseIPv4",
     "servers": [
       {"address": "{{ $resolver }}", "domains": ["domain:lan", "domain:local", "domain:home.arpa"], "skipFallback": true},
+      {{- /* bypass's tailscale: Tailscale's own names get real addresses, as
+      tailscaled reaches them around dotdash from its own sockets, bound to
+      the PC's interface, where a fake one leads nowhere. */}}
+      {{- if $tailscale }}
+      {"address": "{{ $resolver }}", "domains": ["domain:tailscale.com", "domain:tailscale.io"], "skipFallback": true},
+      {{- end }}
       "fakedns",
       {"address": "{{ $resolver }}"}
     ]
@@ -120,10 +131,17 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
     {{- /* Xray's own sockets are bound to the PC's interface, outside the
     TUN. The DNS server is another address than the TUN's own, which Windows
     would keep to itself, and nothing listens there: the dns rule below takes
-    port 53. */}}
+    port 53.
+    The leak block holds every program but Xray, what bypass names too, as a
+    block beats the kill switch's permit: so while Xray runs, that goes
+    around by IPv4 alone. With bypass's tailscale it leaves out DNS to the
+    tailnet, 100.64.0.0/10, where 100.100.100.100 answers names under ts.net;
+    the kill switch drops DNS to any other there. */}}
     {"tag": "tun", "protocol": "tun",
      "settings": {"name": "dotdash", "MTU": 1500, "gateway": ["198.19.0.1/30"], "dns": ["198.19.0.2"],
-       "autoSystemRoutingTable": ["0.0.0.0/0"], "autoOutboundsInterface": "auto", "autoSystemWfpBlockLeak": ["dns", "misconfigtun"]},
+       "autoSystemRoutingTable": ["0.0.0.0/0"], "autoOutboundsInterface": "auto", "autoSystemWfpBlockLeak": [
+         {{- if $tailscale }}"0.0.0.0/2:dns", "64.0.0.0/3:dns", "96.0.0.0/6:dns", "100.0.0.0/10:dns", "100.128.0.0/9:dns", "101.0.0.0/8:dns", "102.0.0.0/7:dns", "104.0.0.0/5:dns", "112.0.0.0/4:dns", "128.0.0.0/1:dns", "[::/0]:dns"
+         {{- else }}"dns"{{ end }}, "[::/0]:allexceptlan"]},
      "sniffing": {"enabled": true, "destOverride": ["fakedns", "http", "tls", "quic"]}}
     {{- end }}
   ],
