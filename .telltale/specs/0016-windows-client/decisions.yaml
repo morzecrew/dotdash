@@ -80,9 +80,16 @@ decisions:
 - id: 9
   grade: LOCKED
   text: |-
-    The Windows kill switch is WFP filters in a provider and sublayer of dotdash's own, each added both persistent and boot-time: block at the ALE connect and receive/accept layers for IPv4 and IPv6, and permit the xray.exe beside killswitch.exe by App ID, loopback, the Wintun adapter by LUID, LAN addresses (RFC 1918, link-local, multicast), DHCP, DHCPv6, NDP and the apps bypass names. A killswitch service runs it as LocalSystem with no dependencies and restart: always.
+    The Windows kill switch is WFP filters in a provider and sublayer of dotdash's own, each added both persistent and boot-time: block at the ALE connect and receive/accept layers for IPv4 and IPv6, and permit the xray.exe beside killswitch.exe by App ID, loopback, the Wintun adapter by LUID, LAN addresses (RFC 1918, link-local, multicast), DHCP, DHCPv6, NDP and what bypass names. DNS, TCP and UDP port 53, is blocked everywhere but through the Wintun adapter, on loopback and from that xray.exe, the LAN's resolvers included, except to 100.100.100.100, as on Linux and a Mac. A killswitch service runs it as LocalSystem with no dependencies and restart: always.
   paths:
   - "bundles/client/windows/**"
+  history:
+  - at: "2026-12-23T19:00:13Z"
+    field: text
+    was: |-
+      The Windows kill switch is WFP filters in a provider and sublayer of dotdash's own, each added both persistent and boot-time: block at the ALE connect and receive/accept layers for IPv4 and IPv6, and permit the xray.exe beside killswitch.exe by App ID, loopback, the Wintun adapter by LUID, LAN addresses (RFC 1918, link-local, multicast), DHCP, DHCPv6, NDP and the apps bypass names. A killswitch service runs it as LocalSystem with no dependencies and restart: always.
+    why: |-
+      As written, the LAN permit let DNS to the router out while Xray is down, which Linux and the Mac block. The owner chose on 2026-12-23 to block it on Windows too.
 - id: 10
   grade: ASSUMED
   text: |-
@@ -202,6 +209,19 @@ decisions:
     was: |-
       On Windows XRAY_SOURCE_DIR is ${DOTDASH_CLIENT_CONFIG_FILE}/../xray, which is %ProgramData%\morzer\etc\dotdash-client\xray once morzer#895 is fixed. The services file never names /etc/dotdash-client/xray as such: Windows reads it as C:\etc\dotdash-client\xray, a folder any user can create, and Xray loads every *.json there.
     why: morzer#895 is fixed in 0.28.0, which the client now needs.
+- id: 23
+  grade: ASSUMED
+  text: |-
+    On Windows bypass takes two kinds of entry, one a line, with # starting a comment: tailscale, which lets out Tailscale's own service, tailscaled.exe, by App ID and whatever goes to the tailnet, 100.64.0.0/10 and fd7a:115c:a1e0::/48; and app:<full path of an .exe>, which lets out that program by App ID. Any other entry, mark:, uid:, net: and group: included, and a path that doesn't exist, is wrong: the kill switch then lets nothing around dotdash and says which entry.
+  paths:
+  - "bundles/client/windows/**"
+  - bundles/client/manifest.yaml
+- id: 24
+  grade: ASSUMED
+  text: |-
+    The first dotdash release that lists windows, v0.42.0, ships with all three phases built, not with proxy mode alone; the owner's run of TUN and the kill switch on a real Windows 11 machine comes before it. This supersedes section 4's goal that each phase ships on its own.
+  paths:
+  - bundles/client/manifest.yaml
 declined:
 - from: p1#18
   at: "2026-12-22T15:53:58Z"
