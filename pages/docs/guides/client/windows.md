@@ -3,7 +3,8 @@
 On Windows, dotdash-client runs natively as a Windows service, with no Docker.
 As on Linux, a proxy port takes the same [rules](rules.md), and under the
 `tun` profile a TUN sends every connection of the PC through dotdash, behind
-a [kill switch](#the-kill-switch).
+a [kill switch](#the-kill-switch), and rules can [name a
+program](rules.md#rules-for-a-program) too.
 
 !!! warning "Before removing it"
     Under `tun`, turn the kill switch off [before removing
@@ -360,9 +361,10 @@ to the PC, use a USB stick, or read this page on a phone.
   and its last probe.
 - **Under `tun`, nothing gets out:** `morzer logs xray` says what Xray can't
   reach. `morzer config unset installation.profile` takes the adapter and the
-  kill switch away. If Mobile Hotspot or Internet Connection Sharing is
-  on, turn it off: Windows then sends Xray's own connections into the adapter,
-  and `morzer logs xray` says `forwarding is on`.
+  kill switch away, once no rule names a program. If Mobile Hotspot or Internet
+  Connection Sharing is on, turn it off: Windows then sends Xray's own
+  connections into the adapter, and `morzer logs xray` says
+  `forwarding is on`.
 - **Under `tun`, `.lan` names don't resolve:** set `dns_server` to your router
   ([above](#the-whole-pc)).
 - **An antivirus quarantines `xray.exe`:** it isn't code-signed, which some
