@@ -156,7 +156,7 @@ parameters:
     type: enum
     values: ["on", "off"]
     default: "on"
-    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. On Windows, on also stops what the PC forwards: virtual machines, containers, a hotspot and WSL2, but for its virtioproxy network mode"
+    description: "Under the tun profile: on, nothing leaves this machine around dotdash while Xray restarts or is down, DNS included, but its own connections and the LAN; off, traffic then leaves directly, as without TUN. On Windows, WSL2 and virtual machines that share the PC's connection go through dotdash while Xray runs, and nowhere while it is down"
     services: [killswitch]
   inbound_ports:
     type: string

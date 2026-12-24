@@ -21,3 +21,6 @@ services:
       # answers, and directly from Xray's own socket outside the TUN while
       # none does, the one way out a fresh install has.
       XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7892
+      # The kill switch lets the PC's guests, such as WSL2, in only while the
+      # TUN is up: the entrypoint has it hold them before it stops Xray.
+      XRAY_KILLSWITCH: 127.0.0.1:7895

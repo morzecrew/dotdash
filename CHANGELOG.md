@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Client, on Windows: under `tun`, a kill switch lets nothing leave around dotdash while Xray is down, updating or not yet started after a boot, but to the LAN. `bypass` lets out Tailscale or a program by its path. Run `killswitch-off` before removing the client: the block outlives it.
 
+- Client, on Windows: under `tun`, WSL2 and virtual machines behind Windows' NAT go through dotdash while Xray runs, over IPv4, and nowhere while it is down ([more](https://morzecrew.github.io/dotdash/latest/guides/client/windows/#virtual-machines-wsl-and-a-hotspot)).
+
 - Client, on a Mac: rules can name a program, as a proxy port and under `tun`. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
 
 ### Changed

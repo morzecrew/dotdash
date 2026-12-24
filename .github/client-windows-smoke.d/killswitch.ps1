@@ -87,7 +87,15 @@ $killswitch = $service -replace '\.xray$', '.killswitch'
 $uplinkAddress = (Get-NetIPAddress -InterfaceAlias $uplink -AddressFamily IPv4).IPAddress
 $around = "$work\around.exe"
 Copy-Item (Get-Command curl.exe).Source $around -Force
-Start-Watchdog 780
+Start-Watchdog 900
+# WSL2, which gets out by a NAT of Windows', past what tells programs apart.
+curl.exe -fsSLo "$work\alpine.tgz" https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.0-x86_64.tar.gz
+wsl.exe --import killswitch-smoke "$work\wsl" "$work\alpine.tgz" --version 2 | Out-Null
+function Test-Guest {
+  $PSNativeCommandUseErrorActionPreference = $false
+  wsl.exe -d killswitch-smoke wget -q -T 4 -O /dev/null http://example.com/ 2>&1 | Out-Null
+  $LASTEXITCODE -eq 0
+}
 
 New-NetIPAddress -InterfaceAlias $uplink -IPAddress 2001:db8::10 -PrefixLength 64 | Out-Null
 New-NetIPAddress -InterfaceAlias $uplink -IPAddress fd00:db8::10 -PrefixLength 64 | Out-Null
@@ -111,6 +119,27 @@ if ((Get-Plain -With '--max-time', '5') -notlike '000 *') { throw 'with Xray sto
 $lan = Get-LanIPv6
 if ("$lan" -ne 'TimedOut AccessDenied') { throw "with Xray stopped, IPv6 to a link-local and a private address ends in $lan" }
 'ok: with Xray stopped, nothing leaves by the uplink but to the LAN, IPv6 included'
+
+# WSL2 goes through dotdash by name, its lookups too, and nowhere without it,
+# with nothing around it as Xray is stopped and started.
+if (Test-Guest) { throw 'with Xray stopped, WSL2 gets out' }
+Start-Client
+Wait-For 20 'WSL2 gets out through dotdash' { Test-Guest }
+$sender = Start-Process -PassThru -WindowStyle Hidden wsl.exe '-d', 'killswitch-smoke', '-e', 'sh', '-c', "`"while :; do echo x; usleep 200; done | timeout 120 nc -u $sink 447`""
+$seen = Get-Traffic { foreach ($i in 1..3) { Start-Sleep 2; Stop-Xray; Start-Client }; Start-Sleep 2; $null = Test-Guest }
+$sender | Stop-Process -Force
+if (-not ($seen -like "198.19.0.1.* > $sink.447")) { throw 'WSL2 sent nothing into the TUN' }
+$left = $seen -like "$uplinkAddress.* > $sink.447"
+if ($left) { throw "WSL2 sent by $uplink as Xray was stopped and started: $($left -join '; ')" }
+if (-not (Select-String -Quiet -Path "$logs\..\killswitch\killswitch*" -Pattern 'Xray is to stop: guests are held')) { throw 'Xray was stopped with no word to the kill switch' }
+Stop-Service $killswitch -Force
+if (Test-Guest) { throw 'with the kill switch stopped and Xray up, WSL2 gets out' }
+Start-Service $killswitch
+Wait-Status 'ok* 200'
+Wait-For 20 'WSL2 gets out through dotdash again' { Test-Guest }
+Stop-Xray
+wsl.exe --shutdown
+'ok: WSL2 goes through dotdash while Xray and the kill switch run, and nowhere else'
 
 # A wrong bypass is refused and undone; morzer waits as long as the check may
 # fail before it says so.

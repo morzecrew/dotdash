@@ -279,3 +279,71 @@ entries:
   at: "2026-12-23T22:29:01Z"
   note: |-
     Runs: the client job in its final form, twice, 51451676201; its break tests, 51447187404; the image's smoke test unbroken, 51447290244 (three times), and its break tests, 51440276587, 51445924796 and 51447290244, all on branches exp/windows-killswitch and exp/windows-killswitch-client, now deleted.
+- n: 26
+  at: "2026-12-23T22:48:47Z"
+  plan: |-
+    P3, attempt 2: row 28, guests through the TUN while Xray runs, by IPv4 alone.
+
+    platform-images (feat/xray-windows-killswitch, #272):
+    - images/xray/killswitch/: the persistent and boot-time filters on guests' frames stay as they are. New: one permit for IPv4 frames at the same layer, in a dynamic WFP session of killswitch.exe's own, so that it goes when the process does. It is open only while the TUN's adapter is there, the PC's default route leads to it, and the xray.exe that made it is alive.
+    - It is taken out by whichever comes first: that process's handle, which Windows signals before it takes the adapter down; a route change; and POST /hold on KILLSWITCH_LISTEN, which the entrypoint sends before it stops Xray, so that an ordered stop or a restart on a new subscription needs no window. Each in a goroutine of its own, not behind the slower change of the standing filters.
+    - images/xray/entrypoint/windows.go: that request, with XRAY_KILLSWITCH set.
+    - smoke-killswitch.ps1: WSL2 through the TUN, IPv6 held, the permit gone with killswitch.exe and with Xray, the window over many kills measured from the capture, and a ceiling it fails above. README.
+
+    dotdash (feat/client-windows-killswitch, #709):
+    - windows/tun.yaml: XRAY_KILLSWITCH for the entrypoint. manifest.yaml: killswitch's description. killswitch.ps1: WSL2 through the stand-in, its DNS, held when Xray is down. Guide, guarantees table, changelog.
+
+    Decisions the row does not settle:
+    1. How Xray's end is seen soonest, and whether an ordered stop needs a window: measured in the Windows 11 guest before the choice is logged.
+    2. What a guest's own DNS to a resolver on the LAN does with the TUN up: a frame filter cannot tell it apart, so find out and say it.
+    3. Windows containers in process isolation: Windows sees their programs at the ALE layers, where row 9 (LOCKED) has no permit for them, so they stay held.
+    None load-bearing beyond row 28.
+- n: 27
+  decision: 28
+  grade: ASSUMED
+  class: discovery
+  kind: contradicted
+  at: "2026-12-24T01:09:59Z"
+  attempt: 2
+  claim: |-
+    Two of the guests row 28 lets in can't go through dotdash safely, so they stay held with Xray up too. WSL2's mirrored mode: for 0.2 to 0.5 s after each start of the TUN, with the permit in, Windows sends what the guest sent into the TUN by the uplink, with the TUN's address as its source, so the leak comes at a start, not at a kill. A hotspot: with the PC's connection shared, Windows sends Xray's own connections into the TUN and nothing gets out, the PC's own traffic included
+  evidence: |-
+    `WSL2 mirrored in a Windows 11 guest, recorded outside it, permit on every 00-15-5D adapter, 4 kills and starts` frames to the sink from 198.19.0.1 by the uplink after each of the 4 starts, 171 to 458 ms in all; `the same, permit on the NATs' gateways alone, 15 kills and starts` none. `HNetShare.EnableSharing on the uplink, then a plain request` 204 without the TUN, 000 with it, and Xray's log: forwarding is on for IPv4 on Ethernet, Xray's own connections go into the TUN and stall
+  action: departed
+  proposal: |-
+    ASSUMED: Guests of the PC's virtual switches behind Windows' NATs (WSL2's NAT mode, the Default Switch, NAT and internal switches) go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames lives only while killswitch.exe runs and the TUN has the default route, never persistent nor boot-time, names the 00-15-5D adapters that have an IPv4 address, as a guests' gateway has, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. Held with Xray up too: WSL2's mirrored mode, a hotspot and IP forwarding. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own
+  options:
+  - |-
+    let mirrored mode in as the row says: it works, and up to 0.5 s of its traffic leaves around dotdash at every start of Xray, one for a new subscription included
+  - |-
+    let a hotspot in when it shares the adapter dotdash in place of the PC's own, as Xray's log suggests: it may work, and needs a PC with Wi-Fi to test, for the way out and for the window at a kill
+  lean: |-
+    both held; WSL2 users have the default mode and virtioproxy, and the guide says to leave a hotspot off
+- n: 28
+  decision: unlisted
+  grade: UNLISTED
+  class: discovery
+  at: "2026-12-24T01:09:59Z"
+  attempt: 2
+  claim: |-
+    Row 28 leaves open how Xray's end is seen. killswitch.exe waits on all of Xray's threads: Windows ends them first, and the last of them closes the TUN before it, or the process, is signalled. As threads of Windows' own end about once a minute with Xray running on, each sign is checked against Windows' own mark that the process is ending. While the filter engine takes the permit out, two IPv4 routes to the loopback, 0.0.0.0/1 and 128.0.0.0/1, send what has no nearer route nowhere. Before the entrypoint stops Xray it asks by POST /hold on KILLSWITCH_LISTEN, named to it by a new variable, XRAY_KILLSWITCH, and waits up to 2 s for the answer
+  evidence: |-
+    `15 kills in a Windows 11 guest, ms after each` first thread's end 0.3 to 2.4, default route gone 4.0 to 11.9, process handle 13.9 to 55, route and adapter callbacks mostly none within 300; `100 kills, permit taken out at the threads' sign` 14 let WSL2 send, 69 ms at most, as the filter engine was clearing Xray's own filters; `100 kills, with the two routes` 0; `50 kills, Xray without its own filters` 0; `6 min of Xray up, any thread as the sign` a false one every 67 s, holding guests 1 s each; `30 kills on a hosted runner, the first thread as the sign` 1 let WSL2 send, 37 ms
+  action: decided
+  proposal: |-
+    ASSUMED: killswitch.exe takes guests' permit out when a thread of Xray's has ended and Windows marks the process as ending, when the TUN loses the default route, and at POST /hold on KILLSWITCH_LISTEN, which the entrypoint sends before it stops Xray (XRAY_KILLSWITCH). Two routes to the loopback, for each half of IPv4, stand while it does; a start and killswitch-off delete any left
+  options:
+  - |-
+    the TUN adapter's notification, as measured in attempt 1: 0.1 to 0.2 s of guests' traffic at each kill
+  - |-
+    the threads and no routes: nothing at 86 of 100 kills, up to 69 ms at the rest
+  - |-
+    the threads, and Xray's own leak filters turned off under the kill switch: nothing left in 50 kills, but killswitch=off and killswitch-off would then let DNS leave around the TUN while Xray is up
+  lean: the threads, the check and the routes
+- n: 29
+  at: "2026-12-24T01:14:15Z"
+  note: |-
+    What attempt 2 measured and settles where row 28 is silent. The window at a kill of Xray: 0 ms. In a Windows 11 guest recorded from outside, with WSL2 sending a datagram every 0.2 ms, 100 kills idle, 100 with every processor busy and 30 crashes (ExitProcess inside Xray) let no frame out, nor did 15 kills in mirrored mode; the same recording showed 14 of 100 before the two routes were added. On hosted runners, 10 kills a run, none out; the image's smoke test fails above 10 ms. The exception: Xray and killswitch.exe killed in the same instant, 1 of 25 let WSL2 send, for 80 ms, as only Windows is left to take the permit out. An ordered stop has no window to measure: the client's tests stop and start Xray through morzer three times with WSL2 sending, and nothing leaves.
+    While the permit is in, no filter knows a guest's destination: Windows' routes do. So a guest's DNS to a resolver on the LAN leaves by the uplink (recorded), where a program's is blocked; by default WSL2 asks the PC, whose lookups go through the TUN. The same goes for any route nearer than the TUN's, another VPN's for one. The guide says both.
+    Held, each tested: after a power cut with the permit in, before anything of ours runs; with killswitch.exe up and no Xray; with Xray up and killswitch.exe killed; after morzer stop. off, killswitch-off and the guide's PowerShell leave nothing with the permit in.
+    A Windows container in process isolation stays held with Xray up, but to the LAN: Windows shows its programs to the ALE layers, where row 9 (LOCKED) permits no such thing.

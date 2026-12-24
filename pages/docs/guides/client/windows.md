@@ -178,19 +178,31 @@ morzer restart killswitch                  # puts them back
 
 ### Virtual machines, WSL and a hotspot
 
-Windows forwards their traffic past the layers that know a program, so with
-the kill switch on it goes nowhere, with Xray up too: a virtual machine on
-the Default Switch, a NAT or an internal switch, a Windows container, WSL2 in
-its default or its `mirrored` network mode, and the devices on this PC's Mobile
-Hotspot. They reach nothing on this PC by its address either.
+WSL2, and a virtual machine on the Default Switch, a NAT or an internal switch,
+go through dotdash while Xray runs, and nowhere while it doesn't. There's
+nothing to set. Only their IPv4 gets through, as only that enters the TUN.
 
-**WSL2 works** with the one network mode that goes through a Windows program,
-and so through dotdash. In `%UserProfile%\.wslconfig`, then `wsl --shutdown`:
+They stop as fast as this PC's own programs: in 230 kills and crashes of Xray on
+a Windows 11 virtual machine, with WSL2 sending all along, not one packet left
+around dotdash (0 ms). The one exception is something killing Xray and the kill
+switch in the same instant: 1 of 25 such kills let WSL2 send for 80 ms.
 
-```ini
-[wsl2]
-networkingMode=virtioproxy
-```
+These are different:
+
+- **WSL2's `mirrored` network mode** gets nowhere, with Xray up too: as Xray
+  starts, Windows would send its traffic around dotdash for up to half a second.
+  Use WSL2's default mode, or `networkingMode=virtioproxy` under `[wsl2]` in
+  `%UserProfile%\.wslconfig`, then run `wsl --shutdown`.
+- **A hotspot, or Internet Connection Sharing:** leave it off. While Windows
+  shares this PC's connection, nothing gets out through dotdash, from this PC
+  either.
+- **A Windows container** reaches your network and no further, unless it runs
+  with Hyper-V isolation.
+- **DNS to your router** from WSL2 or a virtual machine leaves around dotdash
+  while Xray runs, where this PC's own is blocked. By default they ask this PC,
+  which asks dotdash: don't give them a resolver of your own network.
+- **A network this PC has a route of its own to**, such as another VPN's: what
+  WSL2 or a virtual machine sends there goes there, around dotdash.
 
 !!! warning "What the kill switch can't hold"
     - **A virtual machine on an external virtual switch.** It has a place of
