@@ -1,15 +1,16 @@
-# dotdash-client 0.42.0
+# dotdash-client 0.43.0
 
-**The client runs on Windows** 10 1809 or later and 11 (amd64), as a Windows service with no Docker: as a proxy port with the same rules as on Linux, or under the `tun` profile, where every IPv4 connection and DNS lookup of the PC, WSL2 and NAT virtual machines goes through dotdash. Under `tun` a kill switch lets nothing leave around it, but to the LAN, while Xray is down, updating or not yet started. Installing it is in the [Windows guide](https://morzecrew.github.io/dotdash/latest/guides/client/windows/). Before removing it, run `killswitch-off`: the block outlives the client.
+**The clock no longer drifts under `tun`.** Many upstream providers block time requests, and a server refuses REALITY links from a clock more than two minutes off. Under `tun`, on Linux, a Mac and Windows, requests to [well-known time servers](https://morzecrew.github.io/dotdash/latest/guides/client/tun/#the-clock) now go directly, and nothing else can leave that way. If you added a direct rule for port 123 yourself, take it out after updating: your rules come first, and it lets more out.
 
-**Rules can name a program**, on a Mac, and on Windows under `tun`: `PROCESS-NAME,curl`, or `PROCESS-PATH` with a program or a folder, in `block_rules`, `proxy_rules` or `direct_rules`. See [Rules for a program](https://morzecrew.github.io/dotdash/latest/guides/client/rules/#rules-for-a-program). Linux refuses such a line for now.
+**On Linux, rules can name a program**, as on a Mac and Windows, under `tun` with the new `apps` profile: `sudo morzer config set installation.profile=tun,apps`. With it, Xray can read and control every process on the machine, so it is off until you turn it on. See [Rules for a program](https://morzecrew.github.io/dotdash/latest/guides/client/rules/#on-linux-the-apps-profile).
 
-It needs morzer 0.28.0 or later on every platform, so update morzer first. `morzer rollback` back to 0.41 works; with a rule that names a program, take the rule out first, since 0.41 refuses it.
+Xray moves to 26.12.22 and restarts once.
+
+Like 0.42, it needs morzer 0.28.0 or later. Nothing needs doing before updating from 0.42, and `morzer rollback` back to it works; from `tun,apps`, take the rules that name a program out and set `installation.profile=tun` first, since 0.42 has no `apps`.
 
 ```sh
-sudo morzer self-update
 sudo morzer update --stage
-sudo morzer update --to 0.42.0
+sudo morzer update --to 0.43.0
 ```
 
 On Windows, run the same without `sudo`, in PowerShell opened as administrator.
