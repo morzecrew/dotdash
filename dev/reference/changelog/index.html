@@ -2075,6 +2075,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2776,7 +2787,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed" class="md-nav__link">
+  <a href="#removed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -3215,7 +3226,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_1" class="md-nav__link">
+  <a href="#removed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -3961,7 +3972,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_2" class="md-nav__link">
+  <a href="#removed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -4011,7 +4022,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_3" class="md-nav__link">
+  <a href="#removed_4" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -4374,6 +4385,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5075,7 +5097,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed" class="md-nav__link">
+  <a href="#removed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -5514,7 +5536,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_1" class="md-nav__link">
+  <a href="#removed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -6260,7 +6282,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_2" class="md-nav__link">
+  <a href="#removed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -6310,7 +6332,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#removed_3" class="md-nav__link">
+  <a href="#removed_4" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Removed
@@ -6692,9 +6714,18 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Client: needs morzer 0.28.0 or later on every platform. Run <code>sudo morzer self-update</code> before updating the client.</p>
 </li>
 </ul>
+<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The manager no longer reads a <code>manager.key</code>, or a snapshot, from before 0.25, and says so. Each unlock since 0.25 has written the key in today's layout, so nothing changes for a manager in use. To restore an older snapshot, restore it on 0.41 first, then update.</li>
+</ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Subscriptions: UDP over a REALITY link stays on a few connections in apps that run Xray 26.12.22 or later, which ignores the setting sent until now. Without this, those apps open a connection for each UDP flow. Older Xray works as before.</li>
+<li>
+<p>The manager's own snapshots reach the bucket and its mirror through a <code>socks5://</code> or <code>socks5h://</code> proxy (<code>--proxy</code>, or the <code>proxy</code> secret). Until now they went through an <code>http://</code> one alone, and failed with "not reachable" behind SOCKS.</p>
+</li>
+<li>
+<p>Subscriptions: UDP over a REALITY link stays on a few connections in apps that run Xray 26.12.22 or later, which ignores the setting sent until now. Without this, those apps open a connection for each UDP flow. Older Xray works as before.</p>
+</li>
 </ul>
 <h2 id="0410-2026-12-20"><a href="https://github.com/morzecrew/dotdash/compare/v0.40.0...v0.41.0">0.41.0</a> - 2026-12-20<a class="headerlink" href="#0410-2026-12-20" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
@@ -7284,7 +7315,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Settings › Deployments lists the newest 10, the older ones in Activity. A door CDN's checklist adds that a CDN taking an address only gets the relay's public IP and the door's port as its origin.</p>
 </li>
 </ul>
-<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<h3 id="removed_1">Removed<a class="headerlink" href="#removed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Breaking:</strong> a relay's borrowed site, the <code>site</code> parameter. A relay with no domain refuses to update and stays as it is: point a domain at it, <code>sudo morzer config set installation.domains=&lt;it&gt;</code>, then update it, and its servers take its new line, by hand or from the manager.</li>
 </ul>
@@ -7829,7 +7860,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <ul>
 <li>A server's relays go in a new <code>relays</code> secret, as each line names a relay's address and keys. This release alone reads the parameter instead while it holds a line: <code>sudo morzer config get relays | sudo morzer secret set relays &amp;&amp; sudo morzer config unset relays</code> moves it. The manager sends both alike.</li>
 </ul>
-<h3 id="removed_1">Removed<a class="headerlink" href="#removed_1" title="Permanent link">&para;</a></h3>
+<h3 id="removed_2">Removed<a class="headerlink" href="#removed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Bundles are published only as <code>ghcr.io/morzecrew/dotdash/&lt;bundle&gt;</code>, no longer as <code>dotdash-&lt;bundle&gt;</code>. A machine on an old name sees no release after 0.20 until <code>update.channel</code> moves: <code>sudo morzer config set update.channel=oci://ghcr.io/morzecrew/dotdash/server:stable</code> (<code>relay</code>, <code>client</code>, <code>canary</code> alike).</p>
@@ -8625,7 +8656,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>The server, the relay and the canary run Xray 26.11.9, and the client mihomo 1.19.34.</p>
 </li>
 </ul>
-<h3 id="removed_2">Removed<a class="headerlink" href="#removed_2" title="Permanent link">&para;</a></h3>
+<h3 id="removed_3">Removed<a class="headerlink" href="#removed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><strong>Breaking:</strong> the <code>upstream</code>, <code>upstream6</code>, <code>upstream_backup</code>, <code>upstream_wireguard</code> and <code>upstream_openvpn</code> secrets and the <code>upstream_protocol</code>, <code>upstream6_protocol</code> and <code>upstream_backup_protocol</code> parameters with their <code>*_tls</code> ones. Their ways out become lines of <code>upstreams</code>.</p>
@@ -8704,7 +8735,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>The <code>upstream</code> secret is no longer required: an installation whose upstream is a tunnel needs none. With a proxy, the egress health check still fails, naming it, while it is unset.</p>
 </li>
 </ul>
-<h3 id="removed_3">Removed<a class="headerlink" href="#removed_3" title="Permanent link">&para;</a></h3>
+<h3 id="removed_4">Removed<a class="headerlink" href="#removed_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li>The <code>xdns-xhttp-reality</code> profile, deprecated since 0.5.0: a server still set to it must switch before updating. <code>xdns,xhttp-reality</code> deploys the same: <code>sudo morzer config set installation.profile=xdns,xhttp-reality</code>.</li>
 </ul>
