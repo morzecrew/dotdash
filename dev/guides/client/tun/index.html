@@ -1338,6 +1338,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-clock" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The clock
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2277,6 +2294,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-clock" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The clock
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2554,6 +2588,53 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w">
   on the host's network, with <code>/dev/net/tun</code> and a read-only root. The
   <a href="../rules/#on-linux-the-apps-profile"><code>apps</code> profile</a>, for rules that name a
   program, gives it more.</li>
+</ul>
+<h3 id="the-clock">The clock<a class="headerlink" href="#the-clock" title="Permanent link">&para;</a></h3>
+<p>Time requests (NTP, UDP port 123) to well-known time servers go directly, not
+through dotdash, on Linux, a Mac and Windows alike. Many upstream providers
+block that port, and without it the clock drifts. A server refuses REALITY
+links from a device more than two minutes off.</p>
+<ul>
+<li>
+<p><strong>Which servers:</strong> those that systems ask by default:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Time servers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>pool.ntp.org</code> and every name under it; <code>ntp.ubuntu.com</code>, <code>1</code> to <code>4.ntp.ubuntu.com</code> and <code>ntp-bootstrap.ubuntu.com</code>; <code>time.cloudflare.com</code>; <code>time.google.com</code> and <code>time1</code> to <code>time4.google.com</code></td>
+</tr>
+<tr>
+<td>Mac, iPhone, iPad</td>
+<td><code>time.apple.com</code>, <code>time.euro.apple.com</code>, <code>time.asia.apple.com</code>, <code>time-macos.apple.com</code>, <code>time-ios.apple.com</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>time.windows.com</code>, <code>time.nist.gov</code></td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>time.android.com</code></td>
+</tr>
+</tbody>
+</table>
+<p>The phones' are for devices that use this machine as <a href="#a-gateway-for-the-lan">their
+gateway</a>.</p>
+</li>
+<li>
+<p><strong>What it reveals:</strong> your network sees an ordinary time request, and the time
+  server sees this machine's own address. Nothing else gets out this way: what
+  a program sends after a time request, wherever to, reaches that time server
+  alone.</p>
+</li>
+<li><strong>Your rules come first.</strong> For time through dotdash, if your upstream carries
+  it, add <code>DST-PORT,123</code> to <code>proxy_rules</code>.</li>
+<li><strong>While Xray is down</strong>, time requests stop too, behind the kill switch.</li>
 </ul>
 <h2 id="the-kill-switch">The kill switch<a class="headerlink" href="#the-kill-switch" title="Permanent link">&para;</a></h2>
 <p>The kill switch keeps routing rules, and an nftables table that sends DNS
@@ -2919,6 +3000,19 @@ to a unit after <code>docker.service</code>.</p>
 </ol>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
+<li>
+<p><strong>The clock drifts:</strong> <code>timedatectl timesync-status</code> shows <code>Packet count: 0</code>.
+  The client asks <a href="#the-clock">well-known time servers</a> directly. On release
+  0.42 or earlier, or for another time server, add it to <code>direct_rules</code>
+  yourself, with <code>sudo morzer config edit direct_rules</code>:</p>
+<div class="highlight"><pre><span></span><code>AND,((DOMAIN-SUFFIX,pool.ntp.org),(DST-PORT,123))
+AND,((DOMAIN-SUFFIX,ntp.ubuntu.com),(DST-PORT,123))
+</code></pre></div>
+<p>Then run <code>sudo systemctl restart systemd-timesyncd</code>. <code>timesync-status</code> also
+names the server this machine asks. If the count stays at 0, your own network
+blocks port 123. Take the lines out once you update: they come before the
+client's own rules, which <a href="#the-clock">let less out</a>.</p>
+</li>
 <li>
 <p><strong>No internet, or no names, with dotdash-client gone or Docker down:</strong> the
   kill switch's rules remain. Remove them (<code>nft</code> is in the nftables package):</p>

@@ -2688,8 +2688,24 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span clas
 </code></pre></div>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
-  <code>sudo morzer config set port=7893</code>; Xray keeps 7891 and 7892 for itself.</li>
+<li>
+<p><strong>The clock drifts:</strong> under <code>tun</code>, <code>sntp time.apple.com</code> times out rather
+  than printing how far off the clock is. The client asks
+  <a href="../tun/#the-clock">well-known time servers</a> directly. On release 0.42 or
+  earlier, or for another time server, add it to <code>direct_rules</code> yourself, with
+  <code>sudo morzer config edit direct_rules</code>:</p>
+<div class="highlight"><pre><span></span><code>AND,((DOMAIN-SUFFIX,time.apple.com),(DST-PORT,123))
+AND,((DOMAIN-SUFFIX,time.euro.apple.com),(DST-PORT,123))
+</code></pre></div>
+<p><code>sudo systemsetup -getnetworktimeserver</code> says which server this Mac asks. If
+<code>sntp</code> still times out, your own network blocks port 123. Take the lines out
+once you update: they come before the client's own rules, which
+<a href="../tun/#the-clock">let less out</a>.</p>
+</li>
+<li>
+<p><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
+  <code>sudo morzer config set port=7893</code>; Xray keeps 7891 and 7892 for itself.</p>
+</li>
 <li><strong><code>init</code> or <code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> turn FileVault on,
   or go on <a href="#without-filevault">without it</a>.</li>
 <li><strong><code>doctor</code> fails <code>killswitch</code>:</strong> run <code>sudo morzer start</code>, or check

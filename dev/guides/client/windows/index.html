@@ -2863,9 +2863,28 @@ to the PC, use a USB stick, or read this page on a phone.</p>
   <code>killswitch.exe</code> under
   <code>%ProgramData%\morzer\opt\&lt;installation&gt;\images</code>, then <code>morzer apply</code>.
   <code>wintun.dll</code> beside them is Wintun's own, signed by WireGuard LLC.</li>
-<li><strong>The clock:</strong> <code>morzer task run location --output</code> compares this PC's time
+<li>
+<p><strong>The clock drifts:</strong> under <code>tun</code>, this prints errors rather than how far off
+  the clock is:</p>
+<div class="highlight"><pre><span></span><code><span class="n">w32tm</span> <span class="p">/</span><span class="n">stripchart</span> <span class="p">/</span><span class="n">computer</span><span class="p">:</span><span class="n">time</span><span class="p">.</span><span class="n">windows</span><span class="p">.</span><span class="n">com</span> <span class="p">/</span><span class="n">samples</span><span class="p">:</span><span class="n">3</span> <span class="p">/</span><span class="n">dataonly</span>
+</code></pre></div>
+<p>The client asks <a href="../tun/#the-clock">well-known time servers</a> directly. On
+release 0.42 or earlier, or for another time server, add it to
+<code>direct_rules</code> yourself, with <code>morzer config edit direct_rules</code>. These two
+are the ones Windows offers, the first by default:</p>
+<div class="highlight"><pre><span></span><code>AND,((DOMAIN-SUFFIX,time.windows.com),(DST-PORT,123))
+AND,((DOMAIN-SUFFIX,time.nist.gov),(DST-PORT,123))
+</code></pre></div>
+<p>Then run <code>w32tm /resync</code>. <code>w32tm /query /peers</code> says which server this PC
+asks. If the first command still prints errors, your own network blocks port
+123. Take the lines out once you update: they come before the client's own
+rules, which <a href="../tun/#the-clock">let less out</a>.</p>
+</li>
+<li>
+<p><strong>The time zone:</strong> <code>morzer task run location --output</code> compares this PC's time
   zone with the exit's, and prints the <code>Set-TimeZone</code> command that would
-  match it.</li>
+  match it.</p>
+</li>
 </ul>
 
 

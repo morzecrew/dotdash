@@ -1543,6 +1543,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-direct-rule-and-webrtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A direct rule and WebRTC
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-dotdash-is-out-of-reach" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2340,6 +2351,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-direct-rule-and-webrtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A direct rule and WebRTC
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-dotdash-is-out-of-reach" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2691,7 +2713,8 @@ with blank and comment lines: <code>direct-2</code> is the second line of
 <code>direct_rules</code>, <code>block-1</code> the first of <code>block_rules</code>. The others are
 <code>ipv6-block</code> for <code>ipv6=block</code>, <code>probe</code> for the health check, <code>sub</code> and
 <code>sub-entrypoint</code> for the subscription's fetch, <code>dns</code>, <code>dns-internal</code> and
-<code>dns-resolver</code> for DNS, and <code>default</code> when no rule of yours matched and
+<code>dns-resolver</code> for DNS, <code>time-</code> and a server's name for
+<a href="../tun/#the-clock">the clock</a>, and <code>default</code> when no rule of yours matched and
 the connection went through dotdash.</p>
 <p>The log then records every site this device visits. Turn it off when done:</p>
 <div class="highlight"><pre><span></span><code>sudo morzer config set diagnostics=off
@@ -2699,6 +2722,13 @@ the connection went through dotdash.</p>
 <h2 id="ip-rules-match-addresses-not-names">IP rules match addresses, not names<a class="headerlink" href="#ip-rules-match-addresses-not-names" title="Permanent link">&para;</a></h2>
 <p>An IP rule matches only an address an app gives. Names are never looked up
 to match one. <code>no-resolve</code> changes nothing.</p>
+<h2 id="a-direct-rule-and-webrtc">A direct rule and WebRTC<a class="headerlink" href="#a-direct-rule-and-webrtc" title="Permanent link">&para;</a></h2>
+<p>Under <code>tun</code>, all of a program's packets from one UDP socket go the way of the
+first one. So a site can have your browser send one packet to a name a direct
+rule covers, then others to an address of its own, which go directly too and
+show it yours. Browsers do this through WebRTC. To rule it out, turn WebRTC's UDP
+off as in <a href="../../../operate/leaks/#webrtc">Leaks</a>. TCP is not affected: each
+connection is decided on its own.</p>
 <h2 id="when-dotdash-is-out-of-reach">When dotdash is out of reach<a class="headerlink" href="#when-dotdash-is-out-of-reach" title="Permanent link">&para;</a></h2>
 <ul>
 <li>With no links, everything but the direct rules is refused.</li>
