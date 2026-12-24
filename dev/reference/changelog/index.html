@@ -6668,7 +6668,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <p>Client, on Windows: under the <code>tun</code> profile, every IPv4 connection and DNS lookup of the PC goes through dotdash, with no proxy settings. While it runs, nothing else sends IPv6 or asks another DNS server. There is no kill switch yet: while Xray is down, traffic leaves directly.</p>
 </li>
 <li>
-<p>Client, on a Mac: rules can name a program, as a proxy port and under <code>tun</code>. <code>PROCESS-NAME,curl</code> or <code>PROCESS-PATH,/Applications/Firefox.app/</code>, a folder, goes in <code>block_rules</code>, <code>proxy_rules</code> or <code>direct_rules</code>, or in an <code>AND</code> line beside a name or a port. Elsewhere such a line is refused.</p>
+<p>Client, on a Mac, and on Windows under <code>tun</code>: rules can name a program. <code>PROCESS-NAME,curl</code> or <code>PROCESS-PATH,/Applications/Firefox.app/</code>, a folder, goes in <code>block_rules</code>, <code>proxy_rules</code> or <code>direct_rules</code>, or in an <code>AND</code> line beside a name or a port. Elsewhere such a line is refused.</p>
 </li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>

@@ -2427,7 +2427,8 @@
 <h1 id="on-windows">On Windows<a class="headerlink" href="#on-windows" title="Permanent link">&para;</a></h1>
 <p>On Windows, dotdash-client runs natively as a Windows service, with no Docker.
 As on Linux, a proxy port takes the same <a href="../rules/">rules</a>, and under the
-<code>tun</code> profile a TUN sends every connection of the PC through dotdash.</p>
+<code>tun</code> profile a TUN sends every connection of the PC through dotdash, and
+rules can <a href="../rules/#rules-for-a-program">name a program</a> too.</p>
 <div class="admonition warning">
 <p class="admonition-title">No kill switch yet</p>
 <p>Under <code>tun</code>, while Xray is down, every app goes out directly: from when
@@ -2611,7 +2612,7 @@ store, unused.</p>
   and its subscription said. <code>morzer task run links --output</code> lists each link
   and its last probe.</li>
 <li><strong>Under <code>tun</code>, nothing gets out:</strong> <code>morzer config unset installation.profile</code>
-  takes the adapter away. If Mobile Hotspot or Internet Connection Sharing is
+  takes the adapter away, once no rule names a program. If Mobile Hotspot or Internet Connection Sharing is
   on, turn it off: Windows then sends Xray's own connections into the adapter,
   and <code>morzer logs xray</code> says <code>forwarding is on</code>.</li>
 <li><strong>Under <code>tun</code>, <code>.lan</code> names don't resolve:</strong> set <code>dns_server</code> to your router
