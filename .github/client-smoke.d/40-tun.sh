@@ -850,6 +850,9 @@ sudo docker stop client-rig-tun-server >/dev/null
 takes curl http://cp.cloudflare.com/generate_204 204 '[direct-2] so taking detour [direct]'
 takes wget http://cp.cloudflare.com/generate_204 none '[default] so taking detour [dotdash-'
 sudo docker start client-rig-tun-server >/dev/null
+# Both rules name curl, which through asks with.
+sudo morzer config unset block_rules >/dev/null || die "could not unset block_rules"
+printf 'DOMAIN,www.gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null || die "could not put direct_rules back"
 through 15 || { routes; die "under tun,apps with dotdash back, a plain request did not go through TUN and dotdash"; }
 
 # A time request to a known time server goes directly, one to any other name
@@ -886,9 +889,7 @@ for pid in ${pids}; do
   ! sudo kill -0 "${pid}" 2>/dev/null || die "under apps, Xray killed left process ${pid} behind: $(sudo cat "/proc/${pid}/cmdline" | tr '\0' ' ')"
 done
 through 30 || { routes; die "under apps, with Xray back after a kill, a plain request did not go through TUN and dotdash"; }
-sudo morzer config unset block_rules >/dev/null
 sudo morzer config unset diagnostics >/dev/null
-printf 'DOMAIN,www.gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
 echo "40-tun.sh: under tun,apps a rule names another user's program, and a killed Xray leaves no process"
 
 sudo morzer config unset installation.profile >/dev/null
