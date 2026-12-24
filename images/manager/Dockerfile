@@ -8,7 +8,7 @@
 # how (network_mode: host, the service bound to 127.0.0.1 alone).
 
 # The morzer it publishes and reads facts with, as the workflows rehearse with.
-ARG MORZER_VERSION=0.28.0
+ARG MORZER_VERSION=0.29.0
 # The age it makes and opens hybrid (age1pq1) keys with: 1.3 and later.
 ARG AGE_VERSION=1.4.0
 

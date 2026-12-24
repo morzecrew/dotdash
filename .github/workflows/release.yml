@@ -33,7 +33,7 @@ jobs:
       packages: read
     uses: morzecrew/bundle-ci/.github/workflows/bundle.yml@59c44f4af146710c819765e067f81a48ad0ad38e # v0.17.0
     with:
-      morzer-version: "0.28.0"
+      morzer-version: "0.29.0"
       bundle-dir: bundles/server
       version-paths: bundles/server
       package: dotdash/server
