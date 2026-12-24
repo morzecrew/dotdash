@@ -27,8 +27,8 @@ IP-CIDR,192.168.0.0/16
 | `IP-CIDR,<range>`, `IP-CIDR6,<range>` | addresses in the range |
 | `GEOIP,<list>` | addresses on a list of Xray's geoip data, such as `private` |
 | `DST-PORT,<port>` | that port, or a range such as `8000-9000` |
-| `PROCESS-NAME,<file name>` | on a Mac, connections of [a program](#rules-for-a-program) with that file name |
-| `PROCESS-PATH,<path>` | on a Mac, connections of the program at that full path, or of every program in a folder when it ends in `/` |
+| `PROCESS-NAME,<file name>` | connections of [a program](#rules-for-a-program) with that file name, on a Mac, and on Windows under `tun` |
+| `PROCESS-PATH,<path>` | connections of the program at that full path, or of every program in a folder when it ends in `/`, in the same places |
 
 Edit the rules in an editor, or set them from a file:
 
@@ -52,15 +52,16 @@ AND,((DOMAIN-SUFFIX,github.com),(DST-PORT,443))
 DST-PORT,22
 ```
 
-- It holds at most one name, one address, one `DST-PORT` and, on a Mac, one
-  program condition.
+- It holds at most one name, one address, one `DST-PORT` and, where rules can
+  name a program, one program condition.
 - For either of two names, write two lines. `OR` and `NOT` aren't taken.
 
 ## Rules for a program
 
-On a Mac, as a proxy port and under `tun`, a rule can name the program that
-makes the connection. Linux and Windows don't take these rules yet: there the
-line is refused, and nothing changes.
+A rule can name the program that makes the connection: on a Mac, as a proxy
+port and under `tun`, and on Windows under `tun`. Linux doesn't take these
+rules yet, nor does Windows as a proxy port alone: there the line is refused,
+and nothing changes.
 
 ```text
 # direct_rules: Firefox, SSH, and curl to GitHub alone
@@ -69,10 +70,18 @@ PROCESS-NAME,ssh
 AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
 ```
 
+```text
+# the same on Windows
+PROCESS-PATH,C:/Program Files/Mozilla Firefox/
+PROCESS-NAME,ssh.exe
+AND,((PROCESS-NAME,curl.exe),(DOMAIN-SUFFIX,github.com))
+```
+
 - **A folder**, `PROCESS-PATH` with a `/` at the end, covers every program
   under it. Use it for browsers and other apps that connect from helper
-  programs of their own. Without the `/`, a folder matches nothing, and a path
-  that ends in `.app` is refused.
+  programs of their own. Without the `/`, a folder matches nothing: on a Mac a
+  path that ends in `.app` is refused, and on Windows one that ends in anything
+  but `.exe`.
 - **A full path** is one program, and **`PROCESS-NAME`** any program with that
   file name, wherever it is. Both tell upper case from lower. There is no
   matching by signature, bundle ID or regular expression.
@@ -80,15 +89,35 @@ AND,((PROCESS-NAME,curl),(DOMAIN-SUFFIX,github.com))
   have another name than you call it by: Homebrew's `python3` runs as
   `Python`, and `/bin/sh` as `/bin/bash`.
 
-To find a program's path, take its PID from its connections, then list the
-files it runs from. The first one is the program:
+### Find a program's path
+
+Take the program's PID from its connections, then ask for its file.
+
+On a Mac, the first file listed is the program:
 
 ```sh
 sudo lsof -nP -iTCP -sTCP:ESTABLISHED
 sudo lsof -a -p <pid> -d txt
 ```
 
-What to know before relying on one:
+On Windows, in PowerShell as administrator:
+
+```powershell
+Get-NetTCPConnection -State Established |
+  Format-Table RemoteAddress, RemotePort, OwningProcess, @{n='Name'; e={(Get-Process -Id $_.OwningProcess).Name}}
+fsutil hardlink list (Get-Process -Id <pid>).Path
+```
+
+- `fsutil` prints the path as the disk spells it, without the drive: put `C:`
+  before it. `Get-Process` alone gives the spelling the program was started
+  by, which may differ in upper and lower case and then matches nothing.
+- For a program of Windows itself, pass over the line under `\Windows\WinSxS`.
+- `/` and `\` both work. Write a program with its `.exe`.
+- An app from the Microsoft Store is in a folder named after its version, so
+  use `PROCESS-NAME`.
+- Windows' own services share `svchost.exe`: a rule can't tell one from another.
+
+### What to know before relying on one
 
 - **A program the client can't find matches no rule**, such as one that has
   closed its connection already. The next rules decide, and with none the
@@ -98,14 +127,16 @@ What to know before relying on one:
 - **The first minute.** Under `tun`, for up to a minute after the client starts
   or restarts, as it does when you change a setting, it may not find programs
   yet, and these rules match nothing.
-- **Only this Mac's own programs.** A device that uses the Mac's proxy port,
-  or a container on the Mac, can't be matched by its program.
-- **A direct rule still needs the client.** It stops when the client does,
-  behind the kill switch. Only [`bypass`](mac.md#a-mesh-vpn), for a whole
-  group, goes around it.
+- **Only this computer's own programs.** A device that uses its proxy port, or
+  a container or virtual machine on it, can't be matched by its program.
+- **A direct rule still needs the client.** It stops when the client does, and
+  a kill switch then blocks the program too. On a Mac, only
+  [`bypass`](mac.md#a-mesh-vpn), for a whole group, goes around it.
+- **On Windows, `tun` stays while one is set.** Take the rule out before you
+  leave the profile, or the change is refused.
 - **Name lookups are the system's**, not the program's. The rule takes the
   connection that follows.
-- **Each line costs a search** through the Mac's programs for every new
+- **Each line costs a search** through the computer's programs for every new
   connection that reaches it. Keep them few, use a folder rather than a line
   a program, and `AND` with a name or a port, which is checked first.
 
@@ -192,5 +223,5 @@ to match one. `no-resolve` changes nothing.
 ## Troubleshooting
 
 - **A change is refused:** a line has an unknown type, an `AND` line has two
-  conditions of one kind, or a rule for a program isn't on a Mac or can't
+  conditions of one kind, or a rule for a program isn't taken there or can't
   match. `morzer` names the line.

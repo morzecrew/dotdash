@@ -47,7 +47,7 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- else if eq $t "GEOIP" }}"ip": [{{ quote (print "geoip:" (lower $v)) }}]
 {{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
 {{- /* Xray in its container sees no program of the machine's. */}}
-{{- else if or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH") }}{{ required (print "app rules work on a Mac alone for now: " $line) "" }}
+{{- else if or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH") }}{{ required (print "app rules don't work on Linux yet: " $line) "" }}
 {{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " $c) "" }}
 {{- end -}}
 {{- end -}}

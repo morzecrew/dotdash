@@ -29,41 +29,65 @@ The rule parameters are the Linux client's: a line is a classical rule
 without its target ("DOMAIN-SUFFIX,example.com"), or the apps' AND of
 several ("AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443))"), one Xray rule,
 whose fields Xray already ANDs. An IP rule matches an address the app gave,
-never one looked up for a name (routing's domainStrategy AsIs). */ -}}
+never one looked up for a name (routing's domainStrategy AsIs). Under the tun
+profile they also name programs ("PROCESS-NAME,curl.exe",
+"PROCESS-PATH,C:/Tools/"): Xray, as LocalSystem, finds the one that holds the
+connection's socket, once for each rule a new connection reaches; one it can't
+find is no match. */ -}}
+{{- /* match's argument is a list of three: the condition and the line it is in,
+both with their backslashes doubled, and the mode, tun or proxy; an app rule's
+refusal ends in the line as written. */ -}}
 {{- define "match" -}}
-{{- $f := split "," . -}}
-{{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " .) "" }}{{ end -}}
+{{- $c := index . 0 -}}{{- $line := replace (index . 1) "\\\\" "\\" -}}
+{{- $f := split "," $c -}}
+{{- if lt (len $f) 2 }}{{ required (print "a rule needs a type and a value, such as DOMAIN-SUFFIX,example.com: " $c) "" }}{{ end -}}
 {{- $t := upper (index $f 0) -}}{{- $v := index $f 1 -}}
+{{- /* The whole rest of the line, commas included, as in a regular
+expression's {2,3}; another type's later fields, such as no-resolve, are
+dropped. */ -}}
+{{- $rest := trim (slice (trim (slice $c (len (index $f 0)))) 1) -}}
+{{- /* As a proxy port Xray's virtual account can't open the programs of others,
+so an app rule would match nothing. */ -}}
+{{- if and (eq (index . 2) "proxy") (or (eq $t "PROCESS-NAME") (eq $t "PROCESS-PATH")) }}{{ required (print "app rules need the tun profile on Windows: " $line) "" }}{{ end -}}
 {{- if eq $t "DOMAIN" }}"domain": [{{ quote (print "full:" $v) }}]
 {{- else if eq $t "DOMAIN-SUFFIX" }}"domain": [{{ quote (print "domain:" $v) }}]
 {{- else if eq $t "DOMAIN-KEYWORD" }}"domain": [{{ quote (print "keyword:" $v) }}]
-{{- /* The whole rest of the line, commas included, as in {2,3}; another
-type's later fields, such as no-resolve, are dropped. */}}
-{{- else if eq $t "DOMAIN-REGEX" }}"domain": [{{ quote (print "regexp:" (trim (slice (trim (slice . (len (index $f 0)))) 1))) }}]
+{{- else if eq $t "DOMAIN-REGEX" }}"domain": [{{ quote (print "regexp:" $rest) }}]
 {{- else if eq $t "GEOSITE" }}"domain": [{{ quote (print "geosite:" (lower $v)) }}]
 {{- else if or (eq $t "IP-CIDR") (eq $t "IP-CIDR6") }}"ip": [{{ quote $v }}]
 {{- else if eq $t "GEOIP" }}"ip": [{{ quote (print "geoip:" (lower $v)) }}]
 {{- else if eq $t "DST-PORT" }}"port": {{ quote $v }}
-{{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT: " .) "" }}
+{{- /* Xray takes a value with no slash for a file name, less its .exe, one
+ending in a slash for a folder, and self/ and xray/ for itself, which neither
+type can give. It compares whole paths, .exe included, as the disk spells
+them, with forward slashes and the drive in upper case: so a path that ends in
+neither a slash nor .exe is a folder without its slash, or a program without
+its .exe, and would match nothing, as one with a doubled slash would. */}}
+{{- else if eq $t "PROCESS-NAME" }}{{ if or (contains $rest "/") (contains $rest "\\") }}{{ required (print "PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: " $line) "" }}{{ end }}"process": [{{ quote $rest }}]
+{{- else if eq $t "PROCESS-PATH" }}{{ $p := replace $rest "\\\\" "/" }}{{ if or (lt (len $p) 3) (ne (slice $p 1 3) ":/") (not (contains "ABCDEFGHIJKLMNOPQRSTUVWXYZ" (upper (slice $p 0 1)))) (contains $p "//") (and (ne (slice $p (len (slice $p 1))) "/") (ne (lower (slice $p (len (slice $p 4)))) ".exe")) }}{{ required (print "PROCESS-PATH takes a full path, such as C:/Tools/curl.exe, or a folder ending in /: " $line) "" }}{{ end }}"process": [{{ quote (print (upper (slice $p 0 1)) (slice $p 1)) }}]
+{{- else }}{{ required (print "a rule's type is none of DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP, DST-PORT, PROCESS-NAME, PROCESS-PATH: " $c) "" }}
 {{- end -}}
 {{- end -}}
+{{- /* rule's argument is a list of two, the line and the mode. */ -}}
 {{- define "rule" -}}
-{{- if not (and (ge (len .) 4) (eq (upper (slice . 0 4)) "AND,")) }}{{ template "match" . }}
+{{- $l := index . 0 -}}{{- $mode := index . 1 -}}
+{{- if not (and (ge (len $l) 4) (eq (upper (slice $l 0 4)) "AND,")) }}{{ template "match" (split "\n" (print $l "\n" $l "\n" $mode)) }}
 {{- else -}}
-{{- $in := replace (trim (slice . 4)) "), (" "),(" -}}
-{{- $form := print "an AND rule is AND,((TYPE,value),(TYPE,value)): " . -}}
+{{- $in := replace (trim (slice $l 4)) "), (" "),(" -}}
+{{- $form := print "an AND rule is AND,((TYPE,value),(TYPE,value)): " $l -}}
 {{- if lt (len $in) 4 }}{{ required $form "" }}{{ end -}}
 {{- /* len of all but the first two: where the last two start. */ -}}
 {{- $end := len (slice $in 2) -}}
 {{- if or (ne (slice $in 0 2) "((") (ne (slice $in $end) "))") }}{{ required $form "" }}{{ end -}}
 {{- $seen := "," -}}
 {{- range $i, $c := split "),(" (slice $in 2 $end) -}}
-{{- if $i }}, {{ end }}{{ template "match" $c -}}
+{{- if $i }}, {{ end }}{{ template "match" (split "\n" (print $c "\n" $l "\n" $mode)) -}}
 {{- $t := upper (index (split "," $c) 0) -}}
 {{- $k := "port" -}}
 {{- if has $t (split " " "DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-REGEX GEOSITE") }}{{ $k = "domain" }}
-{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}{{ end -}}
-{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP and one port condition, as one Xray rule does: " $) "" }}{{ end -}}
+{{- else if has $t (split " " "IP-CIDR IP-CIDR6 GEOIP") }}{{ $k = "ip" }}
+{{- else if has $t (split " " "PROCESS-NAME PROCESS-PATH") }}{{ $k = "app" }}{{ end -}}
+{{- if contains $seen (print "," $k ",") }}{{ required (print "an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: " (replace $l "\\\\" "\\")) "" }}{{ end -}}
 {{- $seen = print $seen $k "," -}}
 {{- end -}}
 {{- if eq $seen "," }}{{ required $form "" }}{{ end -}}
@@ -73,6 +97,7 @@ type's later fields, such as no-resolve, are dropped. */}}
 {{- $lan := ne $listen "127.0.0.1" -}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}
 {{- $tun := has "tun" .Profiles -}}
+{{- $mode := "proxy" }}{{ if $tun }}{{ $mode = "tun" }}{{ end -}}
 {{- $resolver := "" }}{{ if $tun }}{{ $resolver = required "set dns_server" .Parameters.dns_server }}{{ end -}}
 {{- /* cdn=skip: the balancer and its probes take every link but those
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
@@ -183,15 +208,15 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
       line in the parameter, from 1 ($n grows a dot a line), so
       diagnostics=on names direct-3 for direct_rules' third line. */}}
       {{- $n := "" }}{{ range lines .Parameters.block_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "block-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "block"},
+      {"type": "field", "ruleTag": "block-{{ len $n }}", {{ template "rule" (split "\n" (print $l "\n" $mode)) }}, "outboundTag": "block"},
       {{- end }}{{ end }}
       {{- /* Proxy rules after block rules and before direct rules: what both a
       proxy and a direct rule match goes through dotdash. */}}
       {{- $n := "" }}{{ range lines .Parameters.proxy_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" $l }}, {{ $to }}},
+      {"type": "field", "ruleTag": "proxy-{{ len $n }}", {{ template "rule" (split "\n" (print $l "\n" $mode)) }}, {{ $to }}},
       {{- end }}{{ end }}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
-      {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" (split "\n" (print $l "\n" $mode)) }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]

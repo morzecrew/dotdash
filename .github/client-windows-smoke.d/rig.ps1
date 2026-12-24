@@ -129,3 +129,34 @@ function Get-Traffic([scriptblock]$While) {
   Select-String -Path "$work\traffic.txt" -Pattern '(\d+\.\d+\.\d+\.\d+\.\d+) > (\d+\.\d+\.\d+\.\d+\.\d+):' |
     ForEach-Object { "$($_.Matches[0].Groups[1]) > $($_.Matches[0].Groups[2])" } | Sort-Object -Unique
 }
+
+# One plain HTTP request by a program, and the rule Xray's log has for it, with
+# diagnostics=on: "<204 or none> <ruleTag>". pwsh is this process, and any
+# other program a curl.
+function Get-Answer([string]$Program, [string]$Name) {
+  $PSNativeCommandUseErrorActionPreference = $false
+  $from = (Get-ClientLog).Length
+  $url = "http://$Name/generate_204"
+  $got = if ($Program -eq 'pwsh') { try { (Invoke-WebRequest $url -DisableKeepAlive -TimeoutSec 15).StatusCode } catch { 'none' } }
+  else { & $Program -s -o NUL -w '%{http_code}' --max-time 15 $url }
+  $hit = [regex]::Matches((Get-ClientLog $from), "Hit route rule: \[([^\]]+)\] so taking detour \[[^\]]+\] for \[tcp:$([regex]::Escape($Name)):80\]")
+  "$($got -eq 204 ? 204 : 'none') $($hit.Count ? $hit[-1].Groups[1].Value : 'by no rule')"
+}
+
+# Past the minute Xray keeps the PC's addresses for, in which it may find no
+# program yet.
+function Assert-Answer([string]$Program, [string]$Name, [string]$Want) {
+  try { Wait-For 90 "$Program to $Name gets $Want" { ($script:answer = Get-Answer $Program $Name) -eq $Want } }
+  catch { throw "$_ but $answer" }
+}
+
+# A rule that is refused, by a message that ends in its line, and changes
+# nothing.
+function Assert-Refused([string]$Parameter, [string]$Line, [string]$Message) {
+  $PSNativeCommandUseErrorActionPreference = $false
+  $was = (morzer config get $Parameter) -join "`n"
+  $said = (morzer config set "$Parameter=$Line" 2>&1) -join "`n"
+  if ($LASTEXITCODE -eq 0) { throw "$Parameter took $Line" }
+  if (-not $said.Contains("$Message$Line")) { throw "the refusal of $Line does not say ""$Message"" and the line: $said" }
+  if (((morzer config get $Parameter) -join "`n") -ne $was) { throw "the refused $Line changed $Parameter" }
+}

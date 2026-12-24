@@ -1,0 +1,199 @@
+# telltale: the log of phase 3 of spec 0017: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 17
+phase: 3
+entries:
+- n: 1
+  at: "2026-12-23T21:51:21Z"
+  plan: |-
+    Files:
+    - bundles/client/templates/windows/config.json.tmpl: match takes PROCESS-NAME and PROCESS-PATH as one process condition, and rule row 6's app condition and message, as the darwin template has them since P1 (rows 1, 6, 9, 14). rule and match are also given the mode, tun or proxy, as a template sees nothing but its argument: in proxy mode match refuses both types with §5.2's message (row 2). PROCESS-PATH must start with a drive (row 5); it is rendered with forward slashes, which Xray compares with anyway. What of P1 does not carry over: the .app check; its Windows equivalent is a decision below. The fake DNS, the sub-entrypoint rule and the tun inbound are not touched.
+    - bundles/client/templates/config.json.tmpl and .github/client-smoke.d/10-rules.sh: Linux's refusal says 'on a Mac alone', which this phase makes untrue (row 2 stays: Linux refuses every app rule).
+    - bundles/client/manifest.yaml: the three rule parameters' descriptions say Windows under tun too (row 10); row 3: no profile, mount or capability changes.
+    - pages/docs/guides/client/rules.md: Windows' part of Rules for a program: where, paths, how to find one, the first minute if measured (rows 7, 9, 10); pages/docs/guides/client/windows.md: a pointer; CHANGELOG.md: the Unreleased entry about a Mac is widened.
+    - .github/client-windows-smoke.d/tun.ps1, with rig.ps1's helpers: the refusals in proxy mode; under tun with diagnostics=on curl.exe blocked by name and by path, by a folder, and by an AND, PowerShell the control, a direct rule, each by its ruleTag in Xray's log, and the value refusals (row 13).
+    Rows 4, 8, 12 (Linux) are P2's; spec 0013's rule order and tags are not touched.
+    Measured on the runner first, in a throwaway draft PR: how case and slashes compare, which path Windows gives Xray for a program started by another spelling, what LocalSystem can open (services, other users, protected processes), whether proxy mode's virtual account really can't, and how long after a start rules begin to match.
+    Not settled by the spec, none load-bearing: (1) what a mistyped folder is on Windows, where row 5 names only a Mac's .app; (2) a drive letter in lower case, if Windows always gives Xray an upper-case one; (3) the wording of Linux's refusal until P2; (4) leaving the tun profile while app rules are set is refused by row 2, which the guide has to say.
+- n: 2
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    row 5 refuses a folder's missing slash on a Mac by its .app alone, and on Windows takes any other path; Xray compares a Windows path whole, .exe included, so one that ends in neither a slash nor .exe, C:\Program Files\Mozilla Firefox or C:\Tools\curl, matches nothing, though §4 wants a line that can't work refused
+  evidence: |-
+    `sed -n 95,103p common/net/find_process_windows.go; sed -n 384,394p app/router/condition.go` (Xray-core v26.11.9): procName = strings.TrimSuffix(procName, ".exe"); return int(pid), procName, NameWithPath; slices.Contains(m.AbsPaths, absPath)
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows a PROCESS-PATH that ends in neither a slash nor .exe, in any case, is refused with §5.1's own message for Windows, PROCESS-PATH takes a full path, such as C:/Tools/curl.exe, or a folder ending in /: ; P1's check for .app stays a Mac's.
+  options:
+  - |-
+    take it, as row 5 has it, and say in the guide that a folder without its slash matches nothing: the likeliest slip on Windows, where no folder has a telling name, goes unseen
+  - |-
+    refuse it: a program whose file has another ending, such as .com or .scr, needs PROCESS-NAME or its folder
+  lean: refuse it
+- n: 3
+  decision: 5
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    Windows gives Xray a path as the disk spells it, its drive in upper case, whatever spelling the program was started by, so a rule for c:/..., which row 5 takes as written, never matches
+  evidence: |-
+    `client-windows run 51448437149, dotdash#710, explore.ps1` h5 PROCESS-PATH,C:\Windows\System32\curl.exe: block-5 -> block; h7 PROCESS-PATH,c:/Windows/System32/curl.exe: default; h8 PROCESS-PATH,C:\WINDOWS\system32\curl.exe: default
+  action: departed
+  proposal: |-
+    ASSUMED: the Windows template renders a PROCESS-PATH with forward slashes and its drive letter in upper case; the rest keeps its case, and the guide says to spell it as the disk does.
+  options:
+  - |-
+    refuse a lower-case drive: one more message for what the template can mend
+  - |-
+    render it as written and say so in the guide: a rule that reads right matches nothing
+  lean: upper-case the drive letter
+- n: 4
+  decision: 10
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    (Get-Process -Id <pid>).Path, which §5.5 finds a path with on Windows, gives the spelling the program was started by, C:\Windows\system32\PING.EXE where Xray has C:\Windows\System32\PING.EXE, or a link to it, and Xray tells upper case from lower; fsutil hardlink list on that path prints the disk's own spelling
+  evidence: |-
+    `client-windows run 51447723232, dotdash#710, explore.ps1` started as c:\exp tools\SUB DIR\ping me.EXE: Xray has C:\Exp Tools\Sub Dir\Ping Me.exe, Get-Process c:\exp tools\SUB DIR\ping me.EXE; fsutil hardlink list of it: \Exp Tools\Sub Dir\Ping Me.exe; of C:\WINDOWS\system32\curl.EXE: \Windows\WinSxS\...\curl.exe \Windows\System32\curl.exe
+  action: departed
+  proposal: |-
+    ASSUMED: the guide finds a program's path on Windows with Get-NetTCPConnection for its PID and name, and fsutil hardlink list (Get-Process -Id <pid>).Path for the path as the disk spells it, to which the reader adds the drive, passing over a line under \Windows\WinSxS; it says that Store apps, whose folder has their version, take PROCESS-NAME.
+  options:
+  - |-
+    (Get-Process).Path alone, as §5.5 has it: one command, and wrong wherever the program was started by another spelling, as Windows' own often are
+  - |-
+    a few lines of PowerShell that ask QueryFullProcessImageName, as Xray does: exact, for short 8.3 names too, and nothing anyone would type
+  lean: fsutil hardlink list
+- n: 5
+  decision: unlisted
+  grade: UNLISTED
+  class: spec-gap
+  at: "2026-12-23T22:07:10Z"
+  attempt: 1
+  claim: |-
+    §5.2 has Linux refuse with 'app rules work on a Mac alone for now: ' until P2, which is untrue once P3 ships before P2
+  evidence: bundles/client/templates/config.json.tmpl:49-50
+  action: decided
+  proposal: |-
+    ASSUMED: until P2 Linux refuses an app rule with: app rules don't work on Linux yet: , ending in the line.
+  options:
+  - "keep it: a Linux user reads that Windows doesn't take them either"
+  - |-
+    name every place that takes them: a sentence that changes with each phase
+  lean: say what is true of Linux alone
+- n: 6
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:11:33Z"
+  attempt: 1
+  claim: |-
+    no profile, capability, mount or namespace changes on Linux: in the manifest only the three rule parameters' descriptions change, compose/ is not touched, and Linux still refuses every app rule; no test exercises the row itself in P3
+  evidence: |-
+    `git diff --stat origin/main -- bundles/client/compose bundles/client/manifest.yaml` bundles/client/manifest.yaml | 6 +++---
+  action: decided
+- n: 7
+  at: "2026-12-23T22:11:33Z"
+  note: |-
+    Measured on windows-2025 with Xray 26.11.9, runs 51446950819, 51447723232 and 51448437149 of the throwaway draft PR 710. Names: Xray drops a final .exe, in lower case only, so curl.exe and curl both match and CURL.EXE and Curl don't; a file the disk names PING.EXE needs that very name. Paths: / and \ compare alike, case counts, a folder needs its final slash, and a link, a junction, a subst drive or another spelling at start gives Xray the file's own path; a program started by its short 8.3 name keeps that, and one from a share its UNC path, which PROCESS-PATH refuses: both by PROCESS-NAME or not at all. LocalSystem opened all of 153 processes but Registry and Secure System, which hold no sockets, the protected ones (Defender's MsMpEng, lsass, csrss) included; under tun a rule took programs run as SYSTEM, LOCAL SERVICE, NETWORK SERVICE and another user, over TCP, and PowerShell's UDP. With the refusal of proxy mode taken out, no app rule matched there: Unables to find local process name: Access is denied.
+- n: 8
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    on Windows too both types render as one Xray rule with a process condition, in the parameter's own place and with its own tag, with no new parameter; the rule groups' order and every other tag are as they were, the sub port's rule for the entrypoint among them
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: under tun, rules by name, path, folder and AND take curl, and leave PowerShell to dotdash; ok: with no links, nothing goes out, and the subscription comes through the sub port; each read by its tag in Xray's log: block-1, block-2, direct-1 and default
+  action: decided
+- n: 9
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    Windows takes app rules under tun alone: in proxy mode each parameter refuses both types, alone and in an AND, and stays as it was, and leaving tun while an app rule is set is refused and keeps the profile, which the guide says; Linux still refuses them all
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: in proxy mode, a rule for a program is refused, and changes nothing; ok: a rule for a program that could not match is refused, and so is leaving tun while one is set
+  action: decided
+- n: 10
+  decision: 13
+  grade: ASSUMED
+  kind: resolved
+  at: "2026-12-23T22:18:34Z"
+  attempt: 1
+  claim: |-
+    built as written: under tun, with Xray as LocalSystem, curl.exe is blocked by name and by path with PowerShell as the control; the smoke also checks an AND and a folder rule at a path with spaces, a direct rule, and the refusals of values; proxy mode's virtual account is indeed denied
+  evidence: |-
+    `client-windows run 51449712519, tun.ps1` ok: under tun, rules by name, path, folder and AND take curl, and leave PowerShell to dotdash
+  action: decided
+- n: 11
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    Break test, dotdash#710 (throwaway), client-windows run 51449731194: each change to the Windows template fails the job at the check for it. App rules that match nothing: curl.exe to cp.cloudflare.com gets 204 default, not none block-1. App rules that match everything: the program no rule names is blocked. The refusal of proxy mode out: block_rules took PROCESS-NAME,curl.exe. The checks of a path out: block_rules took PROCESS-PATH,self/. The drive letter kept as written: the folder rule never matches. PROCESS-NAME's own check was not broken by itself.
+- n: 12
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    §8's first minute, whose cause P1 left unmeasured, on Windows: when a connection reaches a process rule before the TUN has its address, Xray keeps the PC's addresses without it for a minute, and app rules under tun match nothing until then. In the same throwaway run, with an app on the proxy port while Xray restarted, two starts of four matched after 58 s and 59 s; with none, 16 starts of 16 matched at once, though Xray starts its inbounds in no fixed order and the TUN may take 2 s more than the ports. The guide's sentence holds for Windows as it is. Reading the addresses again when one isn't found would mend it in Xray.
+- n: 13
+  at: "2026-12-23T22:18:34Z"
+  note: |-
+    The .exe check has a cost seen on the runner: a program named provjobd.exe1363745992, whose path is refused, as is any program with another ending; PROCESS-NAME and its folder still take it.
+- n: 14
+  at: "2026-12-23T22:18:45Z"
+  note: |-
+    A correction to the note on the first minute: of the 16 starts with nothing on the proxy port, 12 were in run 51448437149 and 4 in run 51449731194.
+- n: 15
+  decision: 5
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-23T22:21:12Z"
+  attempt: 1
+  claim: |-
+    a Windows path can start like a drive and still match nothing: with another character than a letter before the colon, or with its backslashes doubled as in JSON, C:\\Tools\\curl.exe, which row 5 takes
+  evidence: |-
+    `go run ./cmd/rendr (morzer v0.28.0 gotemplate.Render of templates/windows/config.json.tmpl)` before the check PROCESS-PATH,C:\\Tools\\curl.exe rendered "process": ["C://Tools//curl.exe"]; after it, refused with the line as written
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows a PROCESS-PATH whose drive is not a letter, or that holds a doubled slash or backslash, is refused with the same message as one without a drive.
+  options:
+  - "leave them: two more slips that are taken and match nothing"
+  - "make one slash of two: mends a slip, and takes a line that isn't a path"
+  lean: refuse them
+- n: 16
+  decision: 14
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-23T22:21:12Z"
+  attempt: 1
+  claim: |-
+    a template sees nothing but its argument, so on Windows, where the refusal depends on the profile, match needs the mode too and rule, which calls it, needs it beside the line; the rest of row 14 holds
+  evidence: bundles/client/templates/windows/config.json.tmpl:37-51
+  action: departed
+  proposal: |-
+    ASSUMED: on Windows match takes the condition, its line and the mode, tun or proxy, and rule the line and the mode; on Linux and a Mac match and rule stay as P1 made them.
+  options:
+  - |-
+    a pass over the three parameters before they are rendered, looking for the two types: match stays, and a spelling the pass misses is taken in proxy mode, against row 2
+  - |-
+    the mode in the argument: match and rule are no longer the same text on every platform
+  lean: the mode in the argument
+- n: 17
+  at: "2026-12-23T22:21:12Z"
+  note: |-
+    Kept as they are, from the review: the message for an unknown type names PROCESS-NAME and PROCESS-PATH in proxy mode too, as trying one then says that it needs tun; the guide also says that Windows' services share svchost.exe and that a virtual machine's programs can't be matched, which follows from Xray looking only at the PC's own addresses and sockets and is not tested; and the smoke checks more than row 13 names (a folder, an AND, a path with spaces, a drive in lower case, the refusals, leaving tun), as the phase's brief asked. One finding was wrong: PROCESS-NAME with no value is refused, morzer's split dropping the empty field.
+- n: 18
+  at: "2026-12-23T22:21:12Z"
+  review: |-
+    12 findings: 3 fixed (the guide on the kill switch, a drive that is no letter and doubled backslashes, p3#15), 2 logged (p3#16 match's argument, p3#17 the unknown-type message, the guide's and the smoke's extras), 6 already logged or planned (p3#2, #3, #4, #5, #9, and p3#1), 1 half wrong: an empty PROCESS-NAME is refused already

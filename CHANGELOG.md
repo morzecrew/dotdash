@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Client, on Windows: under the `tun` profile, every IPv4 connection and DNS lookup of the PC goes through dotdash, with no proxy settings. While it runs, nothing else sends IPv6 or asks another DNS server. There is no kill switch yet: while Xray is down, traffic leaves directly.
 
-- Client, on a Mac: rules can name a program, as a proxy port and under `tun`. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
+- Client, on a Mac, and on Windows under `tun`: rules can name a program. `PROCESS-NAME,curl` or `PROCESS-PATH,/Applications/Firefox.app/`, a folder, goes in `block_rules`, `proxy_rules` or `direct_rules`, or in an `AND` line beside a name or a port. Elsewhere such a line is refused.
 
 ### Changed
 
