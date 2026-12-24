@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Client:** on Linux under `tun`, a rule can name a program, by `PROCESS-NAME` or `PROCESS-PATH`, with the new `apps` profile (`installation.profile=tun,apps`). It lets Xray see every process on the machine, so it is off by default.
 
+### Fixed
+
+- **Client:** under `tun`, the clock no longer drifts where port 123 is blocked past the server. Time requests to well-known time servers go directly, on Linux, a Mac and Windows. Your own rules come first.
+
 ### Changed
 
 - **All but the manager:** Xray 26.12.22, whose fixes include a crash of its XHTTP server and one in mKCP.

@@ -32,6 +32,33 @@ sudo morzer config unset installation.profile     # back to the proxy port alone
   [`apps` profile](rules.md#on-linux-the-apps-profile), for rules that name a
   program, gives it more.
 
+### The clock
+
+Time requests (NTP, UDP port 123) to well-known time servers go directly, not
+through dotdash, on Linux, a Mac and Windows alike. Many upstream providers
+block that port, and without it the clock drifts. A server refuses REALITY
+links from a device more than two minutes off.
+
+- **Which servers:** those that systems ask by default:
+
+    | System | Time servers |
+    | --- | --- |
+    | Linux | `pool.ntp.org` and every name under it; `ntp.ubuntu.com`, `1` to `4.ntp.ubuntu.com` and `ntp-bootstrap.ubuntu.com`; `time.cloudflare.com`; `time.google.com` and `time1` to `time4.google.com` |
+    | Mac, iPhone, iPad | `time.apple.com`, `time.euro.apple.com`, `time.asia.apple.com`, `time-macos.apple.com`, `time-ios.apple.com` |
+    | Windows | `time.windows.com`, `time.nist.gov` |
+    | Android | `time.android.com` |
+
+    The phones' are for devices that use this machine as [their
+    gateway](#a-gateway-for-the-lan).
+
+- **What it reveals:** your network sees an ordinary time request, and the time
+  server sees this machine's own address. Nothing else gets out this way: what
+  a program sends after a time request, wherever to, reaches that time server
+  alone.
+- **Your rules come first.** For time through dotdash, if your upstream carries
+  it, add `DST-PORT,123` to `proxy_rules`.
+- **While Xray is down**, time requests stop too, behind the kill switch.
+
 ## The kill switch
 
 The kill switch keeps routing rules, and an nftables table that sends DNS
@@ -332,6 +359,21 @@ instead.
    test (`curl -6 https://api6.ipify.org`) fails.
 
 ## Troubleshooting
+
+- **The clock drifts:** `timedatectl timesync-status` shows `Packet count: 0`.
+  The client asks [well-known time servers](#the-clock) directly. On release
+  0.42 or earlier, or for another time server, add it to `direct_rules`
+  yourself, with `sudo morzer config edit direct_rules`:
+
+    ```text
+    AND,((DOMAIN-SUFFIX,pool.ntp.org),(DST-PORT,123))
+    AND,((DOMAIN-SUFFIX,ntp.ubuntu.com),(DST-PORT,123))
+    ```
+
+    Then run `sudo systemctl restart systemd-timesyncd`. `timesync-status` also
+    names the server this machine asks. If the count stays at 0, your own network
+    blocks port 123. Take the lines out once you update: they come before the
+    client's own rules, which [let less out](#the-clock).
 
 - **No internet, or no names, with dotdash-client gone or Docker down:** the
   kill switch's rules remain. Remove them (`nft` is in the nftables package):

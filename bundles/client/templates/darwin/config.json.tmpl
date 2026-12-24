@@ -87,6 +87,13 @@ first four. */}}
 {{- $lan := ne $listen "127.0.0.1" -}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}
 {{- $resolver := required "set dns_server" .Parameters.dns_server -}}
+{{- /* The clock: many upstreams' providers block port 123, and past two minutes
+off a server turns REALITY links away. So under tun a time request to a server
+systems ask by default goes there directly, after the user's own rules. Xray
+sends all of a socket's packets by the first one's rule, so a page could follow
+a time request with packets to an address of its own, and learn this machine's:
+each server has an outbound that sends whatever it is given to that server. */ -}}
+{{- $time := split " " "pool.ntp.org ntp.ubuntu.com 1.ntp.ubuntu.com 2.ntp.ubuntu.com 3.ntp.ubuntu.com 4.ntp.ubuntu.com ntp-bootstrap.ubuntu.com time.cloudflare.com time.google.com time1.google.com time2.google.com time3.google.com time4.google.com time.apple.com time.euro.apple.com time.asia.apple.com time-macos.apple.com time-ios.apple.com time.windows.com time.nist.gov time.android.com" -}}
 {{- $tun := has "tun" .Profiles -}}
 {{- /* cdn=skip: the balancer and its probes take every link but those
 through a CDN (dotdash-cdn-*): the servers' (dotdash-<n>-*) and the relays'
@@ -147,6 +154,9 @@ subscription is still fetched through the fastest. */}}
     {"tag": "direct", "protocol": "freedom"},
     {"tag": "dns", "protocol": "dns"},
     {"tag": "resolver", "protocol": "freedom", "settings": {"redirect": "{{ $resolver }}:53"}}
+    {{- if $tun }}{{ range $time }},
+    {"tag": "time-{{ . }}", "protocol": "freedom", "settings": {"redirect": "{{ . }}:123"}}
+    {{- end }}{{ end }}
   ],
   {{- /* Each link is probed once a minute at a moment of its own:
   burstObservatory, which leastPing reads. The health hook reads this line's
@@ -199,6 +209,9 @@ subscription is still fetched through the fastest. */}}
       {{- end }}{{ end }}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
       {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
+      {{- end }}{{ end }}
+      {{- if $tun }}{{ range $time }}
+      {"type": "field", "ruleTag": "time-{{ . }}", "network": "udp", "port": "123", "domain": ["{{ if eq . "pool.ntp.org" }}domain{{ else }}full{{ end }}:{{ . }}"], "outboundTag": "time-{{ . }}"},
       {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]

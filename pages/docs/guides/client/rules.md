@@ -235,7 +235,8 @@ with blank and comment lines: `direct-2` is the second line of
 `direct_rules`, `block-1` the first of `block_rules`. The others are
 `ipv6-block` for `ipv6=block`, `probe` for the health check, `sub` and
 `sub-entrypoint` for the subscription's fetch, `dns`, `dns-internal` and
-`dns-resolver` for DNS, and `default` when no rule of yours matched and
+`dns-resolver` for DNS, `time-` and a server's name for
+[the clock](tun.md#the-clock), and `default` when no rule of yours matched and
 the connection went through dotdash.
 
 The log then records every site this device visits. Turn it off when done:
@@ -246,6 +247,15 @@ The log then records every site this device visits. Turn it off when done:
 
 An IP rule matches only an address an app gives. Names are never looked up
 to match one. `no-resolve` changes nothing.
+
+## A direct rule and WebRTC
+
+Under `tun`, all of a program's packets from one UDP socket go the way of the
+first one. So a site can have your browser send one packet to a name a direct
+rule covers, then others to an address of its own, which go directly too and
+show it yours. Browsers do this through WebRTC. To rule it out, turn WebRTC's UDP
+off as in [Leaks](../../operate/leaks.md#webrtc). TCP is not affected: each
+connection is decided on its own.
 
 ## When dotdash is out of reach
 
