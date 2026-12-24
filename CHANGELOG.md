@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Client:** on Linux under `tun`, a rule can name a program, by `PROCESS-NAME` or `PROCESS-PATH`, with the new `apps` profile (`installation.profile=tun,apps`). It lets Xray see every process on the machine, so it is off by default.
+
 ### Changed
 
 - **All but the manager:** Xray 26.12.22, whose fixes include a crash of its XHTTP server and one in mKCP.

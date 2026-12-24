@@ -35,6 +35,11 @@ runtimes:
       # traffic to this device's OpenFlux exit on a dotdash server, over a
       # service the network still lets through (openflux_link). Not with tun.
       openflux: [compose/openflux.yaml]
+      # With tun: Xray sees the machine's programs, so a rule can name one
+      # (PROCESS-NAME, PROCESS-PATH). Whoever takes over Xray is then root on
+      # the machine.
+      apps: [compose/apps.yaml]
+    combinable: [apps]
     options:
       project: dotdash-client
   # The kill switch and Xray, from the darwin/arm64 payload of the xray image.
@@ -175,17 +180,17 @@ parameters:
   block_rules:
     type: text
     default: "# One rule per line, without its target, such as DOMAIN-SUFFIX,ads.example"
-    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up; on a Mac, and on Windows under tun, also PROCESS-NAME,curl or PROCESS-PATH,/Applications/Firefox.app/ (on Windows C:/Program Files/Mozilla Firefox/), for a program or a folder of them; or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
+    description: "Destinations refused, one rule per line without its target, such as DOMAIN-SUFFIX,example.com: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX, GEOSITE, IP-CIDR, IP-CIDR6, GEOIP or DST-PORT, an IP rule matching addresses apps give, never looked up; on a Mac, on Windows under tun, and on Linux under tun with apps, also PROCESS-NAME,curl or PROCESS-PATH,/Applications/Firefox.app/ (on Windows C:/Program Files/Mozilla Firefox/), for a program or a folder of them; or AND,((DOMAIN-SUFFIX,example.com),(DST-PORT,443)) for all of them at once; \"#\" starts a comment"
     services: [xray]
   proxy_rules:
     type: text
     default: "# One rule per line, without its target, such as GEOSITE,github"
-    description: "Destinations sent through dotdash even when a direct rule matches them too, one rule per line without its target, of the types block_rules takes, on a Mac, and on Windows under tun, PROCESS-NAME and PROCESS-PATH too; block rules still come first; \"#\" starts a comment"
+    description: "Destinations sent through dotdash even when a direct rule matches them too, one rule per line without its target, of the types block_rules takes, on a Mac, on Windows under tun, and on Linux under tun with apps, PROCESS-NAME and PROCESS-PATH too; block rules still come first; \"#\" starts a comment"
     services: [xray]
   direct_rules:
     type: text
     default: "# One rule per line, without its target, such as IP-CIDR,192.168.0.0/16"
-    description: "Destinations reached directly, not through dotdash, one rule per line without its target, such as IP-CIDR,192.168.0.0/16, of the types block_rules takes, on a Mac, and on Windows under tun, PROCESS-NAME and PROCESS-PATH too; \"#\" starts a comment"
+    description: "Destinations reached directly, not through dotdash, one rule per line without its target, such as IP-CIDR,192.168.0.0/16, of the types block_rules takes, on a Mac, on Windows under tun, and on Linux under tun with apps, PROCESS-NAME and PROCESS-PATH too; \"#\" starts a comment"
     services: [xray]
   # Empty for Xray's own: the xray image fetches a pinned one only when set.
   geoip:

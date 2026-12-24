@@ -16,7 +16,8 @@
 # and nothing else gets out that way; bypass sends a socket mark, a user and
 # a network's port around dotdash, Xray down too, and nothing else;
 # killswitch=off takes its rules out and
-# killswitch back on puts them back; and back on the base files, the
+# killswitch back on puts them back; with the apps profile, a rule names a
+# program, another user's too; and back on the base files, the
 # machine's own routes and DNS are as before, and nothing of inbound_ports is
 # left.
 #
@@ -772,6 +773,93 @@ ip rule | grep -qE '^9002:' || { routes; die "with killswitch back on, its rules
 running=/proc/$(sudo docker inspect -f '{{.State.Pid}}' "$(service_container xray)")/root/run/xray/20-subscription.json
 got=$(sudo jq -c '[.outbounds[] | .streamSettings.sockopt.mark] | unique' "${running}" 2>&1) || true
 [ "${got}" = '[11821]' ] || die "under tun, the subscription's outbounds do not all carry Xray's mark, 11821: ${got}"
+
+# Rules that name a program. tun alone refuses one, and apps alone is refused
+# whole, as it would take this machine out of TUN. Under both, Xray finds the
+# programs of user nobody, whose sockets root reads only with SYS_PTRACE: curl
+# by its path, its folder and its name, and Python on an IPv6 socket to an IPv4
+# address, as Java's are. busybox's wget, which no rule names, takes the default
+# way. A rule may match nothing for a minute after Xray starts.
+refuses() { # <line for block_rules> <message, which the line ends>
+  local out
+  ! out=$(printf '%s\n' "$1" | sudo morzer config set --set-file block_rules=- 2>&1) || die "block_rules took $1"
+  grep -qF -- "$2$1" <<<"${out}" || die "the refusal of $1 does not say why: ${out}"
+}
+refuses PROCESS-NAME,curl 'app rules need the tun and apps profiles on Linux: '
+! out=$(sudo morzer config set installation.profile=apps 2>&1) || die "the apps profile was taken without tun"
+grep -qF 'the apps profile needs tun: installation.profile=tun,apps' <<<"${out}" || die "the refusal of apps alone does not say why: ${out}"
+ip -o link show Meta >/dev/null 2>&1 || die "refusing apps alone took the TUN interface away"
+sudo morzer config set installation.profile=tun,apps diagnostics=on >/dev/null || die "installation.profile=tun,apps was refused"
+through 15 || { routes; die "under tun,apps, a plain request did not go through TUN and dotdash"; }
+name="PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
+path='PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: '
+refuses PROCESS-NAME,/usr/bin/curl "${name}"
+refuses 'PROCESS-NAME,bin\curl' "${name}"
+refuses PROCESS-PATH,self/ "${path}"
+refuses 'AND,((PROCESS-PATH,curl),(DOMAIN,a.example))' "${path}"
+refuses 'AND,((PROCESS-NAME,curl),(PROCESS-PATH,/usr/bin/))' \
+  'an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: '
+
+ask() { # <program> <URL>: the status nobody's program gets, or none
+  case $1 in
+    curl) sudo -u nobody curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 8 "$2" 2>/dev/null | sed 's/^000$/none/' || true ;;
+    wget) if sudo -u nobody busybox wget -q -T 8 -O /dev/null "$2" 2>/dev/null; then echo 200; else echo none; fi ;;
+    python) sudo -u nobody python3 -c 'import socket, sys, urllib.parse
+u = urllib.parse.urlsplit(sys.argv[1])
+s = socket.socket(socket.AF_INET6)
+s.settimeout(8)
+s.connect(("::ffff:" + socket.gethostbyname(u.hostname), u.port or 80))
+s.sendall(f"GET {u.path} HTTP/1.0\r\nHost: {u.netloc}\r\n\r\n".encode())
+print(int(s.recv(64).split()[1]))' "$2" 2>/dev/null || echo none ;;
+  esac
+}
+takes() { # <program> <URL> <status, or none> <the log's words for its rule>: polled for 90 s
+  local got route log since end=$((SECONDS + 90)) host=${2#*://}
+  host=${host%%[:/]*}
+  while :; do
+    since=$(date -u +%FT%TZ)
+    got=$(ask "$1" "$2")
+    sleep 1 # the log written
+    log=$(sudo docker logs --since "${since}" "$(service_container xray)" 2>&1)
+    route=$(grep 'Hit route rule' <<<"${log}" | grep -F ":${host}:" | tail -n 1 || true)
+    [ "${got}" = "$3" ] && [[ "${route}" == *"$4"* ]] && return 0
+    [ "${SECONDS}" -lt "${end}" ] || die "$1 to $2 got ${got}, not $3 by $4: ${route:-no route in the log}: $(grep -i process <<<"${log}" | tail -n 3)"
+    sleep 2
+  done
+}
+python=$(readlink -f "$(command -v python3)")
+printf 'PROCESS-PATH,/usr/bin/curl\nPROCESS-NAME,%s\n' "${python##*/}" | sudo morzer config set --set-file block_rules=- >/dev/null \
+  || die "under tun,apps, block rules naming programs were refused"
+takes curl http://tun-target.test:8080/sub none '[block-1] so taking detour [block]'
+takes python http://tun-target.test:8080/sub none '[block-2] so taking detour [block]'
+takes wget http://tun-target.test:8080/sub 200 '[default] so taking detour [dotdash-'
+printf 'AND,((PROCESS-PATH,/usr/bin/),(DOMAIN,tun-target.test))\n' | sudo morzer config set --set-file block_rules=- >/dev/null \
+  || die "under tun,apps, an AND rule naming a folder was refused"
+printf 'DOMAIN,www.gstatic.com\nPROCESS-NAME,curl\n' | sudo morzer config set --set-file direct_rules=- >/dev/null \
+  || die "under tun,apps, a direct rule naming a program was refused"
+takes curl http://tun-target.test:8080/sub none '[block-1] so taking detour [block]'
+sudo docker stop client-rig-tun-server >/dev/null
+takes curl http://cp.cloudflare.com/generate_204 204 '[direct-2] so taking detour [direct]'
+takes wget http://cp.cloudflare.com/generate_204 none '[default] so taking detour [dotdash-'
+sudo docker start client-rig-tun-server >/dev/null
+through 15 || { routes; die "under tun,apps with dotdash back, a plain request did not go through TUN and dotdash"; }
+
+# pid: host leaves Xray's container no PID namespace whose end would take its
+# processes down: killed, it leaves none behind, and Docker starts it again.
+client=$(service_container xray)
+init=$(sudo docker inspect -f '{{.State.Pid}}' "${client}")
+pids=$(sudo docker top "${client}" -o pid | tail -n +2 | tr -d ' ')
+[ "$(grep -c . <<<"${pids}")" -ge 2 ] || die "under apps, Xray's container shows fewer than two processes: ${pids}"
+sudo kill -9 "${init}"
+for _ in $(seq 10); do [ "$(sudo docker inspect -f '{{.State.Pid}}' "${client}")" != "${init}" ] && break; sleep 1; done
+for pid in ${pids}; do
+  ! sudo kill -0 "${pid}" 2>/dev/null || die "under apps, Xray killed left process ${pid} behind: $(sudo cat "/proc/${pid}/cmdline" | tr '\0' ' ')"
+done
+through 30 || { routes; die "under apps, with Xray back after a kill, a plain request did not go through TUN and dotdash"; }
+sudo morzer config unset block_rules >/dev/null
+sudo morzer config unset diagnostics >/dev/null
+printf 'DOMAIN,www.gstatic.com\n' | sudo morzer config set --set-file direct_rules=- >/dev/null
+echo "40-tun.sh: under tun,apps a rule names another user's program, and a killed Xray leaves no process"
 
 sudo morzer config unset installation.profile >/dev/null
 ip -o link show Meta >/dev/null 2>&1 && die "back on the base files, the TUN interface is still there"

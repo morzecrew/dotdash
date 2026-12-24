@@ -48,6 +48,7 @@ jobs:
           names=$(git diff --name-only HEAD^1 HEAD | while read -r f; do
             case ${f} in
             bundles/*/*) f=${f#bundles/} && echo "${f%%/*}" ;;
+            .github/tests/client-apps.sh) echo client ;;
             .github/smoke.d/* | .github/tests/* | .github/workflows/release.yml) echo server ;;
             .github/client-smoke.d/pre-apply/server.txt) echo server client ;;
             .github/client-mac-smoke.d/*) echo client ;;
@@ -98,3 +99,25 @@ jobs:
         run: printf '%s' "${TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
       - name: client-config's cases
         run: bash .github/tests/client-config.sh
+
+  # The client's apps profile on the runner's own Docker, which loads
+  # AppArmor, as the smoke's rig doesn't.
+  client-apps:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.bundles), 'client')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Registry login
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "${TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+      - name: A rule finds a program under AppArmor
+        run: bash .github/tests/client-apps.sh

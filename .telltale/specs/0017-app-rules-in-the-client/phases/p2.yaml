@@ -1,0 +1,61 @@
+# telltale: the log of phase 2 of spec 0017: each departure, choice and close-out, in order.
+# Written only by the telltale command (telltale log plan|add|note, from the Claude Code plugin
+# github.com/morzecrew/telltale); never edit this file by hand.
+spec: 17
+phase: 2
+entries:
+- n: 1
+  at: "2026-12-24T19:44:30Z"
+  plan: |-
+    Files. bundles/client/templates/config.json.tmpl (rows 1, 2, 5, 6, 9, 14, 16): match takes the mode as Windows' does, app conditions render under tun with apps, and are refused elsewhere with §5.2's message; apps without tun is refused. bundles/client/compose/apps.yaml and the compose runtime's profiles in bundles/client/manifest.yaml (rows 3, 4), with the three rule parameters' descriptions (row 10). .github/client-smoke.d/10-rules.sh: the refusal in proxy mode (row 15). .github/client-smoke.d/40-tun.sh: apps without tun, tun without apps, then tun,apps with another user's program, an IPv6 socket to an IPv4 address, a killed Xray, and §5.1's messages (rows 12, 15). .github/tests/client-apps.sh and a job in .github/workflows/pr.yml: the lookup on the runner's own Docker under AppArmor, with and without apparmor=unconfined, from the shipped apps.yaml (row 12). pages/docs: rules.md, tun.md, get-started/client.md, reference/client.md (rows 4, 7, 10). CHANGELOG.md. Unsettled: whether the mode or the value is checked first (as on Windows: the mode), so where §5.1's messages are tested; how the AppArmor check gets the profile's rights without copying them (Compose, with a small base file and the shipped apps.yaml).
+- n: 2
+  decision: 4
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-24T19:46:11Z"
+  attempt: 1
+  claim: |-
+    The template can't refuse the apps profile everywhere tun is missing: tun,apps needs apps in the runtime's combinable list, and morzer's release verify --render-check, which client-mac.yml and client-windows.yml run, then renders openflux with apps, which such a refusal fails.
+  evidence: ".github/workflows/client-mac.yml:52"
+  action: departed
+  proposal: |-
+    ASSUMED: apps is the compose runtime's one combinable profile. The template refuses apps alone with: the apps profile needs tun: installation.profile=tun,apps, so a client under tun can't lose its tunnel to installation.profile=apps. Beside openflux it is taken and does nothing: Xray isn't root there, so SYS_PTRACE has no effect, and app rules are refused.
+  options:
+  - |-
+    Refuse it in hooks/healthy: any selection without tun, but only after the change is live, so the machine is out of its tunnel for the minute until morzer undoes it
+  - |-
+    One profile tun-apps listing both files: no combination to refuse, but every has "tun" and the boot step need the second name, and row 2 names two profiles
+  lean: Refuse apps alone in the template
+- n: 3
+  decision: 15
+  grade: ASSUMED
+  class: discovery
+  at: "2026-12-24T19:49:32Z"
+  attempt: 1
+  claim: |-
+    10-rules.sh runs the client as a proxy port, where Linux refuses an app rule for its profiles before it looks at the value, as Windows does in proxy mode, so §5.1's messages can't be reached there.
+  evidence: ".github/client-smoke.d/10-rules.sh:97-111"
+  action: departed
+  proposal: |-
+    ASSUMED: on Linux the profiles are checked before the value; 10-rules.sh checks the refusal without them, and 40-tun.sh, under tun,apps, §5.1's messages and row 6's for two app conditions.
+  options:
+  - |-
+    Check the value first on Linux: 10-rules.sh could test the messages, and Linux and Windows would answer the same line differently
+  lean: The profiles first
+- n: 4
+  decision: 12
+  grade: ASSUMED
+  class: spec-gap
+  at: "2026-12-24T19:49:32Z"
+  attempt: 1
+  claim: |-
+    The rig's Docker loads no AppArmor, and nothing in the bundle's jobs runs on the runner's own Docker, so the AppArmor check needs a job of its own.
+  evidence: ".github/workflows/pr.yml:73-93"
+  action: departed
+  proposal: |-
+    ASSUMED: the AppArmor check is .github/tests/client-apps.sh, run by pr.yml's client-apps job on pull requests that touch the client: the pinned Xray under Compose with tun's rights, less TUN, and the shipped apps.yaml, then the same with Docker's own AppArmor profile back.
+  options:
+  - |-
+    A step in the client's bundle job: that job is bundle-ci's, shared by every bundle
+  - "Load AppArmor in the rig: a Docker-in-Docker container can't"
+  lean: A job of its own

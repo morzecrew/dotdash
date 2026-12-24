@@ -39,8 +39,10 @@ with `sudo morzer config edit <name>`.
 
 Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
 [a Mac](../guides/client/mac.md) and
-[Windows](../guides/client/windows.md#the-whole-pc), and
-[`openflux`](../guides/client/openflux.md), on Linux alone and not with `tun`.
+[Windows](../guides/client/windows.md#the-whole-pc);
+[`openflux`](../guides/client/openflux.md), on Linux alone and not with `tun`;
+and [`apps`](../guides/client/rules.md#on-linux-the-apps-profile), on Linux
+alone and beside `tun` (`tun,apps`), for rules that name a program.
 
 ## Secrets
 
