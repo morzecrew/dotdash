@@ -1,6 +1,6 @@
 # Spec 0015 — Throughput cap on servers and relays
 
-- **Status:** ✅ Complete. P1 (the shaper profile in the server and relay bundles) built 2026-12-20 in #684; unreleased.
+- **Status:** ✅ Complete. P1 (the shaper profile in the server and relay bundles) built 2026-12-20 in #684; released in v0.41.0.
 - **Scope:** An opt-in cap on everything a server or relay sends out through
   its uplink, set by the operator in Mbit/s, so one device's long download
   can't fill a small machine's CPU and slow every other device. A new

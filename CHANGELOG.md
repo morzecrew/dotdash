@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-24
+
 ### Added
 
 - Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.
@@ -1639,7 +1641,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/morzecrew/dotdash/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/morzecrew/dotdash/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/morzecrew/dotdash/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/morzecrew/dotdash/compare/v0.38.0...v0.39.0
