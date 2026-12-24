@@ -2724,7 +2724,7 @@ new links. To cut no one off, run a second key for a while.</p>
 <ol>
 <li>
 <p>Make the next key pair and short id, and set them as the second key:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>ghcr.io/morzecrew/xray:26.11.9<span class="w"> </span>x25519<span class="w">    </span><span class="c1"># PrivateKey, and Password, its public half</span>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>ghcr.io/morzecrew/xray:26.12.22<span class="w"> </span>x25519<span class="w">    </span><span class="c1"># PrivateKey, and Password, its public half</span>
 openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>reality_short_id_second
 sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>reality_key_second<span class="w">                      </span><span class="c1"># paste the PrivateKey</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">reality_second_key</span><span class="o">=</span><span class="nb">true</span>

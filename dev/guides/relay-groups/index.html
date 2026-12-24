@@ -2366,7 +2366,8 @@ and exit: <code>a</code> and <code>b</code> below.</p>
 <li><strong>By its subscription,</strong> <code>https://&lt;relay&gt;/&lt;token&gt;</code>. The relay routes it by
   the token's first 12 hex characters. It never holds a whole token.</li>
 <li><strong>With no restart.</strong> Devices added or deleted on a server reach the relay
-  within a minute, or the relay's <code>gateway_interval</code>.</li>
+  within a minute, or the relay's <code>gateway_interval</code>. A deleted device's open
+  connections are cut; the others' stay.</li>
 </ul>
 <h2 id="isolation">Isolation<a class="headerlink" href="#isolation" title="Permanent link">&para;</a></h2>
 <p>Three routing rules fail closed:</p>
@@ -2485,9 +2486,6 @@ it. No server accepts it, so a relay's list gets nobody onto a server.</p>
 <p>A new <code>relay_seed</code> on a group cuts off every relay of that group.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Every device's connections drop at once:</strong> a device was deleted while
-  connected. That restarts the relay's Xray. Each device's next try fails
-  once.</li>
 <li><strong>A device can't use the relay:</strong> two groups list its subscription prefix.
   It fetches from its server or another relay instead.</li>
 </ul>
