@@ -32,6 +32,22 @@ sudo morzer config unset installation.profile     # back to the proxy port alone
   [`apps` profile](rules.md#on-linux-the-apps-profile), for rules that name a
   program, gives it more.
 
+### The clock
+
+Time requests (NTP, UDP port 123) to well-known time servers go directly, not
+through dotdash, on Linux, a Mac and Windows alike. Many upstream providers
+block that port, and without it the clock drifts. A server refuses REALITY
+links from a device more than two minutes off.
+
+- **Which servers:** those systems ask by default, under `ntp.org`,
+  `ntp.ubuntu.com`, `apple.com`, `google.com`, `time.windows.com`,
+  `time.cloudflare.com`, `time.android.com` and `time.nist.gov`.
+- **What it reveals:** your network sees an ordinary time request, and the time
+  server sees this machine's own address.
+- **Your rules come first.** For time through dotdash, if your upstream carries
+  it, add `DST-PORT,123` to `proxy_rules`.
+- **While Xray is down**, time requests stop too, behind the kill switch.
+
 ## The kill switch
 
 The kill switch keeps routing rules, and an nftables table that sends DNS
@@ -332,6 +348,17 @@ instead.
    test (`curl -6 https://api6.ipify.org`) fails.
 
 ## Troubleshooting
+
+- **The clock drifts:** `timedatectl timesync-status` shows `Packet count: 0`.
+  The [time server](#the-clock) it names isn't one the client sends directly.
+  Send it directly yourself: run `sudo morzer config edit direct_rules`, add the
+  line below with your server's name, then
+  `sudo systemctl restart systemd-timesyncd`. If the count stays at 0, your own
+  network blocks port 123.
+
+    ```text
+    AND,((DOMAIN-SUFFIX,ntp.example.com),(DST-PORT,123))
+    ```
 
 - **No internet, or no names, with dotdash-client gone or Docker down:** the
   kill switch's rules remain. Remove them (`nft` is in the nftables package):

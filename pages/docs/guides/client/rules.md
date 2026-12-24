@@ -235,8 +235,9 @@ with blank and comment lines: `direct-2` is the second line of
 `direct_rules`, `block-1` the first of `block_rules`. The others are
 `ipv6-block` for `ipv6=block`, `probe` for the health check, `sub` and
 `sub-entrypoint` for the subscription's fetch, `dns`, `dns-internal` and
-`dns-resolver` for DNS, and `default` when no rule of yours matched and
-the connection went through dotdash.
+`dns-resolver` for DNS, `time` for [the clock](tun.md#the-clock), and
+`default` when no rule of yours matched and the connection went through
+dotdash.
 
 The log then records every site this device visits. Turn it off when done:
 

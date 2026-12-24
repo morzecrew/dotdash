@@ -7,7 +7,7 @@ decisions:
 - id: 1
   grade: LOCKED
   text: |-
-    The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash.
+    The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then under tun the time rule (UDP port 123 to known time servers' names, direct), then everything else to dotdash.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
@@ -19,6 +19,12 @@ decisions:
     why: |-
       The Mac's dns-internal rule predates the spec and comes first in every profile; the owner chose to amend the wording on 2026-12-14.
     from: p2#9
+  - at: "2026-12-24T20:58:03Z"
+    field: text
+    was: |-
+      The rule order stays: the DNS rules (tun's, and on a Mac the dns-internal rule for Xray's own lookups in every profile), ipv6=block's ::/0 to block, probe and sub to dotdash, block_rules, proxy_rules, direct_rules, then everything else to dotdash.
+    why: |-
+      Port 123 is often blocked past the server, so under tun a machine's clock drifts, and a server turns away REALITY from a clock two minutes off. The owner chose on 2026-12-24 to send time requests to known time servers directly on all three systems, after the user's own rules, which win.
 - id: 2
   grade: LOCKED
   text: |-
@@ -71,7 +77,7 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
+    Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub, time (under tun) and default.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
@@ -83,6 +89,11 @@ decisions:
     why: |-
       P2 found Xray refuses duplicate ruleTags; accepted by the owner on 2026-12-14.
     from: p2#6
+  - at: "2026-12-24T20:58:03Z"
+    field: text
+    was: |-
+      Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
+    why: "Row 1's time rule needs a tag."
 - id: 8
   grade: ASSUMED
   text: |-

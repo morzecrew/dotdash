@@ -852,6 +852,28 @@ takes wget http://cp.cloudflare.com/generate_204 none '[default] so taking detou
 sudo docker start client-rig-tun-server >/dev/null
 through 15 || { routes; die "under tun,apps with dotdash back, a plain request did not go through TUN and dotdash"; }
 
+# A time request to a known time server goes directly, one to any other name
+# through dotdash, and a rule of the user's own comes first. By the log: no
+# answer is waited for, as the runner's network may drop port 123.
+asks_time() { # <name>: the log's route for user nobody's time request to it
+  local since
+  since=$(date -u +%FT%TZ)
+  sudo -u nobody python3 -c 'import socket, sys
+socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"\x23" + bytes(47), (sys.argv[1], 123))' "$1"
+  sleep 1 # the log written
+  sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep 'Hit route rule' | grep -F "for [udp:$1:123]" | tail -n 1 || true
+}
+got=$(asks_time pool.ntp.org)
+[[ "${got}" == *'[time] so taking detour [direct]'* ]] || die "a time request to pool.ntp.org did not go directly: ${got:-no route in the log}"
+got=$(asks_time tun-target.test)
+[[ "${got}" == *'[default] so taking detour [dotdash-'* ]] || die "a packet to port 123 of no time server did not go through dotdash: ${got:-no route in the log}"
+printf 'DST-PORT,123\n' | sudo morzer config set --set-file proxy_rules=- >/dev/null || die "could not set proxy_rules"
+through 15 || { routes; die "with a proxy rule for port 123, a plain request did not go through TUN and dotdash"; }
+got=$(asks_time pool.ntp.org)
+[[ "${got}" == *'[proxy-1] so taking detour [dotdash-'* ]] || die "a proxy rule for port 123 did not come before the time rule: ${got:-no route in the log}"
+sudo morzer config unset proxy_rules >/dev/null
+echo "40-tun.sh: time requests to known time servers go directly, unless a rule says otherwise"
+
 # pid: host leaves Xray's container no PID namespace whose end would take its
 # processes down: killed, it leaves none behind, and Docker starts it again.
 client=$(service_container xray)

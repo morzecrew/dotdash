@@ -200,6 +200,12 @@ subscription is still fetched through the fastest. */}}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
       {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" $l }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
+      {{- if $tun }}
+      {{- /* The clock: many upstreams' providers block port 123, and past two
+      minutes off a server turns REALITY links away. So time requests to the
+      servers systems ask by default go directly, after the user's own rules. */}}
+      {"type": "field", "ruleTag": "time", "network": "udp", "port": "123", "domain": ["domain:ntp.org", "domain:ntp.ubuntu.com", "domain:apple.com", "domain:time.windows.com", "domain:time.cloudflare.com", "domain:google.com", "domain:time.android.com", "domain:time.nist.gov"], "outboundTag": "direct"},
+      {{- end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
   }

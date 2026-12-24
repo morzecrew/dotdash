@@ -243,6 +243,16 @@ sudo pfctl -a com.apple/dotdash-client -F all
 
 ## Troubleshooting
 
+- **The clock drifts:** `sntp time.apple.com` prints how far off the clock is,
+  or times out. Under `tun`, [well-known time servers](tun.md#the-clock) are
+  asked directly. For another one, run `sudo morzer config edit direct_rules`
+  and add this line with its name. If it still times out, your own network
+  blocks port 123.
+
+    ```text
+    AND,((DOMAIN-SUFFIX,ntp.example.com),(DST-PORT,123))
+    ```
+
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
   `sudo morzer config set port=7893`; Xray keeps 7891 and 7892 for itself.
 - **`init` or `doctor` fails `secrets.disk-encryption`:** turn FileVault on,

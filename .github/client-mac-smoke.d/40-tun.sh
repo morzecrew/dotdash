@@ -230,6 +230,21 @@ grep -F 'Hit route rule: [default] so taking detour [dotdash-' <<<"${log}" \
   | grep -qF -e '[tcp:cp.cloudflare.com:443]' -e "[tcp:${out#* }:443]" \
   || die "with diagnostics on, the log does not name the plain request's rule group: $(grep -E 'Hit route rule|taking detour' <<<"${log}" | tail -5)"
 apps "under tun"
+# A time request to a known time server goes directly, one to any other name
+# through dotdash. By the log: the runner's network may drop port 123.
+asks_time() { # <name>: the log's route for a time request to it
+  local from
+  from=$(xlog | wc -l)
+  "${py}" -I -c 'import socket, sys
+socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"\x23" + bytes(47), (sys.argv[1], 123))' "$1"
+  sleep 1 # the log written
+  xlog | tail -n "+$((from + 1))" | grep -E 'Hit route rule|default route for' | grep -F "udp:$1:123" | tail -n 1 || true
+}
+got=$(asks_time time.apple.com)
+[[ ${got} == *'[time] so taking detour [direct]'* ]] || die "a time request to time.apple.com did not go directly: ${got:-no route in the log}"
+got=$(asks_time www.example.com)
+[[ ${got} == *default* ]] || die "a packet to port 123 of no time server did not go by the default route: ${got:-no route in the log}"
+echo "ok: under tun, time requests to known time servers go directly"
 # By default, as again now, Xray logs no destination.
 sudo morzer config unset diagnostics >/dev/null || die "could not unset diagnostics"
 seen() { sudo morzer logs xray --tail 0 2>&1 | grep -cE 'accepted |Hit route rule|taking detour' || true; }
