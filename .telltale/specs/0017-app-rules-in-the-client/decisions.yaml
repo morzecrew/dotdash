@@ -26,7 +26,7 @@ decisions:
 - id: 4
   grade: ASSUMED
   text: |-
-    The apps profile, compose/apps.yaml, gives the client's xray service pid: host, cap_add SYS_PTRACE and security_opt apparmor=unconfined, and nothing else; it is used with tun (installation.profile=tun,apps), and the template refuses apps without tun. The guide says that an Xray someone takes over is then root on the machine, as it already is on a Mac.
+    The apps profile, compose/apps.yaml, gives the client's xray service pid: host, cap_add SYS_PTRACE and security_opt apparmor=unconfined, and nothing else; it is used with tun (installation.profile=tun,apps) and is the compose runtime's one combinable profile. The template refuses apps alone, with: the apps profile needs tun: installation.profile=tun,apps, so that a client under tun can't lose its tunnel to it. Beside openflux it isn't refused, as morzer's render check combines the two; app rules stay refused there, where Xray, not root, reads no other user's program but sees the host's process list. The guide says that an Xray someone takes over is then root on the machine, as it already is on a Mac.
   paths:
   - "bundles/client/compose/**"
   history:
@@ -55,6 +55,13 @@ decisions:
     was: "A: opt-in, no code to carry, and level with the Mac"
     why: |-
       The owner's choice on 2026-12-22, over a separate lookup helper and over no Linux app rules.
+  - at: "2026-12-24T22:29:39Z"
+    field: text
+    was: |-
+      The apps profile, compose/apps.yaml, gives the client's xray service pid: host, cap_add SYS_PTRACE and security_opt apparmor=unconfined, and nothing else; it is used with tun (installation.profile=tun,apps), and the template refuses apps without tun. The guide says that an Xray someone takes over is then root on the machine, as it already is on a Mac.
+    why: |-
+      morzer's release verify --render-check renders openflux with every combinable profile. The owner accepted it on 2026-12-25.
+    from: p2#2
 - id: 5
   grade: ASSUMED
   text: |-
@@ -135,9 +142,17 @@ decisions:
 - id: 12
   grade: ASSUMED
   text: |-
-    Linux is proved twice in P2: in the rig under tun,apps, for a program of another user, an IPv6 socket to an IPv4 address, and an Xray killed with no process left behind; and on the runner's own Docker, which loads AppArmor as the rig's doesn't, where the lookup works with the profile's rights and fails under Docker's default AppArmor profile.
+    Linux is proved twice in P2: in the rig under tun,apps, for a program of another user, an IPv6 socket to an IPv4 address, and an Xray killed with no process left behind; and on the runner's own Docker, which loads AppArmor as the rig's doesn't, by .github/tests/client-apps.sh in pr.yml's client-apps job, on pull requests that touch the client: the pinned Xray under Compose with tun's rights, less TUN, and the shipped apps.yaml finds a program, and the same under Docker's default AppArmor profile doesn't.
   paths:
   - ".github/client-smoke.d/**"
+  history:
+  - at: "2026-12-24T22:29:40Z"
+    field: text
+    was: |-
+      Linux is proved twice in P2: in the rig under tun,apps, for a program of another user, an IPv6 socket to an IPv4 address, and an Xray killed with no process left behind; and on the runner's own Docker, which loads AppArmor as the rig's doesn't, where the lookup works with the profile's rights and fails under Docker's default AppArmor profile.
+    why: |-
+      Nothing in the bundle's own jobs runs on the runner's Docker. The owner accepted it on 2026-12-25.
+    from: p2#4
 - id: 13
   grade: ASSUMED
   text: |-
@@ -147,7 +162,7 @@ decisions:
 - id: 14
   grade: ASSUMED
   text: |-
-    match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did. On Windows match also takes the mode, tun or proxy, and rule the line and the mode, so that app rules are refused in proxy mode.
+    match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did. On Windows and Linux match also takes the mode, and rule the line and the mode, so that app rules are refused where Xray can't see programs: tun or proxy on Windows, apps or none on Linux.
   from: p1#3
   history:
   - at: "2026-12-24T02:50:46Z"
@@ -156,16 +171,37 @@ decisions:
       match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did.
     why: The owner accepted it on 2026-12-24.
     from: p3#16
+  - at: "2026-12-24T22:29:40Z"
+    field: text
+    was: |-
+      match takes the condition and its line; an app rule's refusals end in the whole line as written, inside an AND too, with its backslashes single; the messages from before app rules keep naming the condition as they did. On Windows match also takes the mode, tun or proxy, and rule the line and the mode, so that app rules are refused in proxy mode.
+    why: |-
+      Linux takes app rules only under tun,apps. The owner accepted it on 2026-12-25.
+    from: p2#5
 - id: 15
   grade: ASSUMED
   text: |-
-    in P1 the Mac smoke (40-tun.sh) checks §5.1's value messages and row 6's for two app conditions, and 10-rules.sh Linux's own refusal and row 6's for two names; P2 adds §5.1's to 10-rules.sh when Linux takes the types.
+    The Mac smoke (40-tun.sh) checks §5.1's value messages and row 6's for two app conditions. On Linux, as on Windows, the profiles are checked before the value: 10-rules.sh checks the refusal without tun,apps and row 6's for two names, and the client's 40-tun.sh, under tun,apps, §5.1's messages and row 6's for two app conditions.
   from: p1#8
+  history:
+  - at: "2026-12-24T22:29:39Z"
+    field: text
+    was: |-
+      in P1 the Mac smoke (40-tun.sh) checks §5.1's value messages and row 6's for two app conditions, and 10-rules.sh Linux's own refusal and row 6's for two names; P2 adds §5.1's to 10-rules.sh when Linux takes the types.
+    why: |-
+      10-rules.sh runs the client as a proxy port, where §5.1's messages can't be reached. The owner accepted it on 2026-12-25.
+    from: p2#3
 - id: 16
   grade: ASSUMED
   text: |-
-    until P2 Linux refuses an app rule with: app rules don't work on Linux yet: , ending in the line.
+    Until P2, built 2026-12-25, Linux refused an app rule with: app rules don't work on Linux yet: , ending in the line. Since then §5.2's message for Linux stands.
   from: p3#5
+  history:
+  - at: "2026-12-24T22:29:40Z"
+    field: text
+    was: |-
+      until P2 Linux refuses an app rule with: app rules don't work on Linux yet: , ending in the line.
+    why: P2 is built.
 - id: 17
   grade: ASSUMED
   text: |-

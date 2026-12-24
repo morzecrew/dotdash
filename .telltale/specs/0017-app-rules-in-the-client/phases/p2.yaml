@@ -79,3 +79,43 @@ entries:
   at: "2026-12-24T19:52:45Z"
   note: |-
     p2#2, more exactly: beside openflux, apps.yaml's three rights still go to the xray service. As user 65532 its SYS_PTRACE is never effective, so it can read no other user's program, but it sees the host's process list and loses Docker's AppArmor profile. The guide says apps brings no app rules there. The AppArmor check speaks HTTP rather than SOCKS to Xray's port, which the lookup doesn't see.
+- n: 7
+  decision: 1
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-24T22:05:41Z"
+  attempt: 1
+  claim: |-
+    Linux takes the two types in the three rule parameters, rendered as Xray's process condition, with the order and tags as they were.
+  evidence: |-
+    `40-tun.sh in the client smoke of PR 720, run 159722602044` 40-tun.sh: under tun,apps a rule names another user's program, and a killed Xray leaves no process
+  action: decided
+- n: 8
+  decision: 2
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-24T22:05:41Z"
+  attempt: 1
+  claim: |-
+    Linux takes app rules under tun with apps alone; under tun alone and as a proxy port the line is refused and nothing changes.
+  evidence: |-
+    `10-rules.sh in the client smoke of PR 720, run 159722602044` 10-rules.sh: a rule for a program is refused, and changes nothing
+  action: decided
+- n: 9
+  decision: 3
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-24T22:05:41Z"
+  attempt: 1
+  claim: |-
+    Only apps.yaml gives the sight of the host's processes, and tun.yaml's rights are unchanged; the lookup without apps.yaml's rights finds nothing.
+  evidence: bundles/client/compose/apps.yaml:11-15
+  action: decided
+- n: 10
+  at: "2026-12-24T22:29:39Z"
+  note: |-
+    Break run, not committed (PR 722, closed): apps.yaml without SYS_PTRACE. client-apps.sh failed with 'under the apps profile, the rule did not find curl: ... no process found for inode', and 40-tun.sh with 'curl to http://tun-target.test:8080/sub got 200, not none by [block-1]'. With it, both pass on PR 720.
+- n: 11
+  at: "2026-12-24T22:29:39Z"
+  review: |-
+    16 findings: 7 fixed (the image pin came with PR 719; refusals are checked to change nothing; a folder rule of its own with a control; the guide names the three rights, Linux's interpreters and host-network containers; the openflux comment), 1 logged (p2#5), 3 in a note (p2#6: openflux with apps, HTTP for SOCKS; the break run's note), 3 already logged (p2#2, #3, #4), 2 kept as they are (the longer message and the unknown-type message's list)
