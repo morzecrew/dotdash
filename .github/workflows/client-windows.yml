@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MORZER_VERSION: "0.28.0"
+  MORZER_VERSION: "0.29.0"
   SOPS_VERSION: "3.13.3"
 
 jobs:
