@@ -791,7 +791,8 @@ refuses PROCESS-NAME,curl 'app rules need the tun and apps profiles on Linux: '
 ! out=$(sudo morzer config set installation.profile=apps 2>&1) || die "the apps profile was taken without tun"
 grep -qF 'the apps profile needs tun: installation.profile=tun,apps' <<<"${out}" || die "the refusal of apps alone does not say why: ${out}"
 ip -o link show Meta >/dev/null 2>&1 || die "refusing apps alone took the TUN interface away"
-sudo morzer config set installation.profile=tun,apps diagnostics=on >/dev/null || die "installation.profile=tun,apps was refused"
+sudo morzer config set installation.profile=tun,apps >/dev/null || die "installation.profile=tun,apps was refused"
+sudo morzer config set diagnostics=on >/dev/null || die "could not set diagnostics=on"
 through 15 || { routes; die "under tun,apps, a plain request did not go through TUN and dotdash"; }
 name="PROCESS-NAME takes a program's file name, such as firefox; PROCESS-PATH takes its path: "
 path='PROCESS-PATH takes a full path, such as /usr/bin/curl, or a folder ending in /: '
