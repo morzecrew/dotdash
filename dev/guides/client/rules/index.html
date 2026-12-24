@@ -2579,8 +2579,9 @@ sudo<span class="w"> </span>lsof<span class="w"> </span>-a<span class="w"> </spa
 <li><strong>Only this computer's own programs.</strong> A device that uses its proxy port, or
   a container or virtual machine on it, can't be matched by its program.</li>
 <li><strong>A direct rule still needs the client.</strong> It stops when the client does, and
-  a kill switch then blocks the program too. On a Mac, only
-  <a href="../mac/#a-mesh-vpn"><code>bypass</code></a>, for a whole group, goes around it.</li>
+  a kill switch then blocks the program too. Only <code>bypass</code> goes around that:
+  <a href="../mac/#a-mesh-vpn">on a Mac</a> for a whole group, and
+  <a href="../windows/#a-mesh-vpn">on Windows</a> for one program, by <code>app:</code> and its path.</li>
 <li><strong>On Windows, <code>tun</code> stays while one is set.</strong> Take the rule out before you
   leave the profile, or the change is refused.</li>
 <li><strong>Name lookups are the system's</strong>, not the program's. The rule takes the

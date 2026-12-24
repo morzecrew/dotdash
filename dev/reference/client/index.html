@@ -2382,7 +2382,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>killswitch</code></td>
 <td><code>on</code></td>
-<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>); Windows has none yet</td>
+<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>)</td>
 </tr>
 <tr>
 <td><code>inbound_ports</code></td>
@@ -2392,7 +2392,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>bypass</code></td>
 <td>none</td>
-<td>under <code>tun</code>, traffic that goes around dotdash, with Xray up or down, one entry per line: <code>tailscale</code>, and on Linux <code>mark:</code>, <code>uid:</code> or <code>net:</code> (<a href="../../guides/client/tun/#around-dotdash">around dotdash</a>), on a Mac <code>group:</code> (<a href="../../guides/client/mac/#a-mesh-vpn">a mesh VPN</a>)</td>
+<td>under <code>tun</code>, traffic that goes around dotdash, with Xray up or down, one entry per line: <code>tailscale</code>, and on Linux <code>mark:</code>, <code>uid:</code> or <code>net:</code> (<a href="../../guides/client/tun/#around-dotdash">around dotdash</a>), on a Mac <code>group:</code> (<a href="../../guides/client/mac/#a-mesh-vpn">a mesh VPN</a>), on Windows <code>app:</code> (<a href="../../guides/client/windows/#a-mesh-vpn">a mesh VPN</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -2450,7 +2450,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 </tr>
 <tr>
 <td><code>killswitch-off</code></td>
-<td>takes the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s rules out until the client starts again: on a Mac when Xray can't start, and before removing the client. On Linux the running kill switch puts them back, and morzer runs no task while stopped: use <code>killswitch.sh off</code> after <code>morzer stop</code>, as the <a href="../../guides/client/tun/#the-kill-switch">guide</a> says. <code>killswitch=off</code> keeps it off</td>
+<td>takes the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s rules out until the client starts again: on a Mac and <a href="../../guides/client/windows/#the-kill-switch">Windows</a> when Xray can't start, and before removing the client. On Linux the running kill switch puts them back, and morzer runs no task while stopped: use <code>killswitch.sh off</code> after <code>morzer stop</code>, as the <a href="../../guides/client/tun/#the-kill-switch">guide</a> says. <code>killswitch=off</code> keeps it off</td>
 </tr>
 </tbody>
 </table>
@@ -2462,7 +2462,9 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
   apps' lookups reach dotdash;</li>
 <li><code>killswitch</code>, under <code>tun</code> with <code>killswitch=on</code>: the <a href="../../guides/client/tun/#the-kill-switch">kill switch</a>'s
   rules, and with <code>inbound_ports</code> the <a href="../../guides/client/tun/#rp_filter">rp_filter</a>;
-  on a Mac, <a href="../../guides/client/mac/#the-kill-switch">pf's</a>;</li>
+  on a Mac, <a href="../../guides/client/mac/#the-kill-switch">pf's</a>. On Windows,
+  <code>killswitch-windows</code>: the <a href="../../guides/client/windows/#the-kill-switch">kill switch</a>
+  answers that its filters are in, and that <code>bypass</code> is right;</li>
 <li><code>gateway</code>, with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
 </ul>
 

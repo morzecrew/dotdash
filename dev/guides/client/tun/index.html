@@ -2593,11 +2593,13 @@ for it, but no test checks it.</p>
 <th>Linux</th>
 <th>Linux, as a gateway</th>
 <th>Mac</th>
+<th>Windows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Xray up: every connection and DNS query goes through Xray</td>
+<td>tested</td>
 <td>tested</td>
 <td>tested</td>
 <td>tested</td>
@@ -2607,11 +2609,13 @@ for it, but no test checks it.</p>
 <td>tested</td>
 <td>tested</td>
 <td>tested</td>
+<td>tested</td>
 </tr>
 <tr>
 <td>Xray killed</td>
 <td>tested</td>
 <td>—</td>
+<td>tested</td>
 <td>tested</td>
 </tr>
 <tr>
@@ -2619,11 +2623,13 @@ for it, but no test checks it.</p>
 <td>tested</td>
 <td>—</td>
 <td>tested</td>
+<td>tested</td>
 </tr>
 <tr>
 <td>The kill switch and Xray both restarting, as in an update</td>
 <td>tested</td>
 <td>—</td>
+<td>tested</td>
 <td>tested</td>
 </tr>
 <tr>
@@ -2631,9 +2637,11 @@ for it, but no test checks it.</p>
 <td>tested</td>
 <td>—</td>
 <td>designed</td>
+<td>designed</td>
 </tr>
 <tr>
 <td>DNS to any resolver while Xray is down</td>
+<td>tested</td>
 <td>tested</td>
 <td>tested</td>
 <td>tested</td>
@@ -2643,11 +2651,13 @@ for it, but no test checks it.</p>
 <td>tested</td>
 <td>tested</td>
 <td>designed</td>
+<td>tested</td>
 </tr>
 <tr>
 <td>A mesh VPN's own traffic while Xray is down</td>
 <td>tested</td>
 <td>—</td>
+<td>tested</td>
 <td>tested</td>
 </tr>
 <tr>
@@ -2655,16 +2665,26 @@ for it, but no test checks it.</p>
 <td>tested</td>
 <td>—</td>
 <td>tested</td>
+<td>tested</td>
 </tr>
 <tr>
 <td><code>killswitch=off</code>, then on again</td>
 <td>tested</td>
 <td>—</td>
 <td>tested</td>
+<td>tested</td>
 </tr>
 <tr>
 <td>A program that binds its sockets to the network interface</td>
 <td>tested</td>
+<td>—</td>
+<td>tested</td>
+<td>tested</td>
+</tr>
+<tr>
+<td>WSL2</td>
+<td>—</td>
+<td>—</td>
 <td>—</td>
 <td>tested</td>
 </tr>
@@ -2682,6 +2702,17 @@ for it, but no test checks it.</p>
   before anything else, but the tests don't reboot the Mac.</li>
 <li>On a Mac, IPv6 is designed: the TUN takes IPv4 only and the kill switch
   drops IPv6 going out, but the tests' Mac has no IPv6 route to check it on.</li>
+<li>On Windows, from boot is designed: the tests check that the filters are in
+  place for the next boot, but don't reboot. Cold boots of a Windows 11
+  virtual machine, recorded from outside it, let nothing out but the LAN's own
+  traffic.</li>
+<li>On Windows, <code>bypass</code>'s <code>tailscale</code> is tested with stand-ins for Tailscale's
+  daemon and network.</li>
+<li>On Windows, WSL2 is tested: through dotdash while Xray is up, IPv4 alone, and
+  nowhere while it's stopped or killed. A virtual machine on the Default Switch
+  gets out the same way: tried by hand, not by the tests. The
+  <a href="../windows/#virtual-machines-wsl-and-a-hotspot">Windows guide</a> says how fast
+  they stop, and what the kill switch can't hold.</li>
 </ul>
 <h3 id="from-boot">From boot<a class="headerlink" href="#from-boot" title="Permanent link">&para;</a></h3>
 <p>Under <code>tun</code>, morzer runs the kill switch's rules at every boot, before the

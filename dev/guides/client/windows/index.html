@@ -1418,6 +1418,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-kill-switch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The kill switch
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The kill switch">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#virtual-machines-wsl-and-a-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Virtual machines, WSL and a hotspot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-mesh-vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A mesh VPN
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1453,6 +1492,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Stop and remove">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#removed-first-and-cut-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed first, and cut off
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2280,6 +2336,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-kill-switch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The kill switch
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The kill switch">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#virtual-machines-wsl-and-a-hotspot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Virtual machines, WSL and a hotspot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-mesh-vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A mesh VPN
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-proxy-port" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2315,6 +2410,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Stop and remove">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#removed-first-and-cut-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removed first, and cut off
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2427,13 +2539,14 @@
 <h1 id="on-windows">On Windows<a class="headerlink" href="#on-windows" title="Permanent link">&para;</a></h1>
 <p>On Windows, dotdash-client runs natively as a Windows service, with no Docker.
 As on Linux, a proxy port takes the same <a href="../rules/">rules</a>, and under the
-<code>tun</code> profile a TUN sends every connection of the PC through dotdash, and
-rules can <a href="../rules/#rules-for-a-program">name a program</a> too.</p>
+<code>tun</code> profile a TUN sends every connection of the PC through dotdash, behind
+a <a href="#the-kill-switch">kill switch</a>, and rules can <a href="../rules/#rules-for-a-program">name a
+program</a> too.</p>
 <div class="admonition warning">
-<p class="admonition-title">No kill switch yet</p>
-<p>Under <code>tun</code>, while Xray is down, every app goes out directly: from when
-Windows starts until Xray does, for some seconds while it restarts, and
-after <code>morzer stop</code>.</p>
+<p class="admonition-title">Before removing it</p>
+<p>Under <code>tun</code>, turn the kill switch off <a href="#stop-and-remove">before removing
+dotdash-client</a>. Its block outlives a reboot and the
+client itself.</p>
 </div>
 <h2 id="what-windows-needs">What Windows needs<a class="headerlink" href="#what-windows-needs" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2512,14 +2625,19 @@ subscription URL included. If that happens, remove the device on the server.
 <code>doctor</code> keeps failing <code>secrets.disk-encryption</code> while BitLocker is off;
 everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
-<p>One Windows service, <code>Morzer.&lt;installation&gt;.xray</code>, which <code>Get-Service
-Morzer.*</code> lists. As a proxy port, it runs Xray under its own virtual account,
-which has no password and may write only its own log folder. Under <code>tun</code> it
-runs as LocalSystem, which has the whole PC: making a network adapter, its
-routes and its filters takes that.</p>
+<p>Two Windows services, which <code>Get-Service Morzer.*</code> lists:</p>
+<ul>
+<li><strong><code>Morzer.&lt;installation&gt;.killswitch</code></strong> starts with Windows, as LocalSystem.
+  It holds the <a href="#the-kill-switch">kill switch</a> under <code>tun</code>, and takes it out
+  otherwise.</li>
+<li><strong><code>Morzer.&lt;installation&gt;.xray</code></strong> starts once the kill switch answers. As a
+  proxy port, it runs Xray under its own virtual account, which has no
+  password and may write only its own log folder. Under <code>tun</code> it runs as
+  LocalSystem, which has the whole PC: making a network adapter, its routes
+  and its filters takes that.</li>
+</ul>
 <p>The Linux client's <code>gateway</code>, <code>dns_listen</code>, <code>inbound_ports</code> and
-<a href="../openflux/"><code>openflux</code></a> aren't on Windows. <code>killswitch</code> and <code>bypass</code> aren't
-yet: setting them changes nothing here.</p>
+<a href="../openflux/"><code>openflux</code></a> aren't on Windows.</p>
 <h2 id="the-whole-pc">The whole PC<a class="headerlink" href="#the-whole-pc" title="Permanent link">&para;</a></h2>
 <p>Under <code>tun</code>, Xray makes a network adapter, <code>dotdash</code>, that takes every IPv4
 connection of the PC but those to its own networks, such as the LAN's
@@ -2541,14 +2659,109 @@ printers and shares. While Xray runs:</p>
   its Ethernet or Wi-Fi connection, not with <code>dns_server</code>. Where those don't
   resolve them, change them in Windows' settings.</p>
 </li>
-<li><strong>IPv6 doesn't leave the PC.</strong> The adapter takes IPv4 only. Names get no IPv6
-  address, so apps use IPv4, and Windows blocks the rest, IPv6 on the LAN
-  included.</li>
+<li><strong>No other program's IPv6 leaves the PC</strong>, but to link-local addresses on the
+  LAN. The adapter takes IPv4 only. Names get no IPv6 address, so apps use
+  IPv4, and Windows blocks the rest. Xray's own links may use IPv6.</li>
 </ul>
-<p>When Xray stops, the adapter, its routes and the blocks go with it, and
-<a href="#on-windows">traffic leaves directly</a>.</p>
-<p>A program that binds its connections to the Ethernet or Wi-Fi connection
-itself goes around the adapter, as a mesh VPN such as Tailscale does.</p>
+<p>When Xray stops, the adapter and its routes go with it, and the
+<a href="#the-kill-switch">kill switch</a> holds everything back until it returns.</p>
+<h2 id="the-kill-switch">The kill switch<a class="headerlink" href="#the-kill-switch" title="Permanent link">&para;</a></h2>
+<p>Under <code>tun</code>: filters in the Windows Filtering Platform, the layer Windows
+Firewall is built on. They let through:</p>
+<ul>
+<li>the adapter <code>dotdash</code> and the loopback;</li>
+<li>the <code>xray.exe</code> dotdash runs;</li>
+<li>what <a href="#a-mesh-vpn"><code>bypass</code></a> names;</li>
+<li>DNS to <code>100.100.100.100</code>, a <a href="#a-mesh-vpn">mesh VPN</a>'s resolver;</li>
+<li>DHCP and the LAN: the private ranges, link-local and multicast. Windows
+  Firewall still decides what the LAN may reach on this PC.</li>
+</ul>
+<p>Everything else is dropped, in both directions, DNS to any other server
+included, your router's too. So nothing leaves around dotdash:</p>
+<ul>
+<li>while Xray restarts, on a new subscription or after a crash;</li>
+<li>during an update of dotdash-client;</li>
+<li>after <code>morzer stop</code>;</li>
+<li>when Windows starts, from before any program runs until Xray is up;</li>
+<li>over a connection that was open before you set the profile.</li>
+</ul>
+<p><code>doctor</code> checks it as <code>killswitch-windows</code>, and <code>morzer logs killswitch</code> says
+what it did. To turn it off and on:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">killswitch</span><span class="p">=</span><span class="n">off</span>    <span class="c"># traffic leaves directly while Xray is down</span>
+<span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">killswitch</span><span class="p">=</span><span class="n">on</span>
+</code></pre></div>
+<p>When Xray can't start, so no <code>apply</code> finishes, take the filters out until
+Windows, or the service, next starts:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">task</span> <span class="n">run</span> <span class="n">killswitch-off</span> <span class="p">-</span><span class="n">-output</span>
+<span class="n">morzer</span> <span class="n">restart</span> <span class="n">killswitch</span>                  <span class="c"># puts them back</span>
+</code></pre></div>
+<h3 id="virtual-machines-wsl-and-a-hotspot">Virtual machines, WSL and a hotspot<a class="headerlink" href="#virtual-machines-wsl-and-a-hotspot" title="Permanent link">&para;</a></h3>
+<p>WSL2, and a virtual machine on the Default Switch, a NAT or an internal switch,
+go through dotdash while Xray runs, and nowhere while it doesn't. There's
+nothing to set. Only their IPv4 gets through, as only that enters the TUN.</p>
+<p>They stop as fast as this PC's own programs: in 260 kills and crashes of Xray on
+a Windows 11 virtual machine, with WSL2 or a machine on the Default Switch
+sending all along, not one packet left around dotdash (0 ms). The tests fail
+above 10 ms. The one exception is something killing Xray and the kill switch in
+the same instant: 1 of 25 such kills let WSL2 send for 80 ms.</p>
+<p>These are different:</p>
+<ul>
+<li><strong>WSL2's <code>mirrored</code> network mode</strong> gets nowhere, with Xray up too: as Xray
+  starts, Windows would send its traffic around dotdash for up to half a second.
+  Use WSL2's default mode, or <code>networkingMode=virtioproxy</code> under <code>[wsl2]</code> in
+  <code>%UserProfile%\.wslconfig</code>, then run <code>wsl --shutdown</code>.</li>
+<li><strong>A hotspot, or Internet Connection Sharing:</strong> leave it off. While Windows
+  shares this PC's connection, nothing gets out through dotdash, from this PC
+  either.</li>
+<li><strong>A Windows container</strong> reaches your network and no further, unless it runs
+  with Hyper-V isolation.</li>
+<li><strong>DNS to your router</strong> from WSL2 or a virtual machine leaves around dotdash
+  while Xray runs, where this PC's own is blocked. By default they ask this PC,
+  which asks dotdash: don't give them a resolver of your own network.</li>
+<li><strong>A network this PC has a route of its own to</strong>, such as another VPN's: what
+  WSL2 or a virtual machine sends there goes there, around dotdash.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">What the kill switch can't hold</p>
+<ul>
+<li><strong>A virtual machine on an external virtual switch.</strong> It has a place of
+  its own on your network, and never goes through dotdash.</li>
+<li><strong>A program with a network driver of its own</strong>, such as a packet
+  injector.</li>
+<li><strong>A virtual switch whose adapter you gave a MAC address by hand</strong>, and a
+  hotspot turned on while the kill switch's service is stopped.</li>
+</ul>
+</div>
+<h2 id="a-mesh-vpn">A mesh VPN<a class="headerlink" href="#a-mesh-vpn" title="Permanent link">&para;</a></h2>
+<p>Tailscale works beside dotdash-client under <code>tun</code> once <code>bypass</code> lets it out.
+Without that, the kill switch drops it, as it goes out by the Ethernet or
+Wi-Fi connection itself.</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="n">bypass</span><span class="p">=</span><span class="n">tailscale</span>
+<span class="n">morzer</span> <span class="n">doctor</span>
+</code></pre></div>
+<ul>
+<li><strong>Tailscale's own traffic leaves directly</strong>, with Xray up or down: that of
+  <code>tailscaled.exe</code>, where Tailscale's installer puts it. Its control server,
+  relays and peers see the PC's own address. Its own names, under
+  <code>tailscale.com</code> and <code>tailscale.io</code>, get real addresses from <code>dns_server</code>.</li>
+<li><strong>The tailnet is reachable</strong> from any app, <code>100.64.0.0/10</code> and
+  <code>fd7a:115c:a1e0::/48</code>, and Tailscale answers names under <code>ts.net</code>.</li>
+<li><strong>Everything else goes through dotdash</strong>, and stops while Xray is down.</li>
+</ul>
+<p>Another program that goes out by the network connection itself is let out by
+its full path, one entry a line:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">config</span> <span class="nb">set </span><span class="s1">'bypass=app:C:\Program Files\Example\example.exe'</span>
+</code></pre></div>
+<ul>
+<li>While Xray runs, only a program that picks the network connection itself
+  goes around dotdash, and by IPv4 alone. The rest of what it sends goes
+  through dotdash as any app's does.</li>
+<li>Its DNS doesn't: names it looks up get fake addresses, which lead through
+  dotdash.</li>
+<li><strong>A wrong entry is refused</strong>, a program that isn't there among them.
+  Uninstall a program that <code>bypass</code> names, and nothing at all goes around
+  dotdash until you take its line out: <code>doctor</code> says so.</li>
+</ul>
 <h2 id="the-proxy-port">The proxy port<a class="headerlink" href="#the-proxy-port" title="Permanent link">&para;</a></h2>
 <p><code>127.0.0.1:7890</code>, SOCKS5 and HTTP. dotdash-client doesn't change Windows'
 proxy settings, so set it yourself.</p>
@@ -2579,15 +2792,21 @@ user <code>dotdash</code> and the <code>proxy_password</code> secret:</p>
 <p>The firewall rule lets devices on a private network in. Quote <code>'--'</code>, so
 that PowerShell passes it on to morzer.</p>
 <h2 id="stop-and-remove">Stop and remove<a class="headerlink" href="#stop-and-remove" title="Permanent link">&para;</a></h2>
-<p><code>morzer stop</code> stops the service and <code>morzer start</code> brings it back. While it is
-stopped, apps set to the proxy can't get out until you turn the proxy setting
-off, and under <code>tun</code> every other app goes out directly.</p>
+<p><code>morzer stop</code> stops the services and <code>morzer start</code> brings them back. While
+they are stopped, apps set to the proxy can't get out until you turn the proxy
+setting off. Under <code>tun</code> nothing gets out but to the LAN, after a reboot too:
+to use the PC without dotdash, set <code>installation.profile</code> back first.</p>
 <p>To remove dotdash-client:</p>
 <ol>
 <li>
 <p>Turn Windows' proxy setting off, and remove the firewall rule if you
    added one:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">Remove-NetFirewallRule</span> <span class="n">-DisplayName</span> <span class="s1">'dotdash-client proxy'</span>
+</code></pre></div>
+</li>
+<li>
+<p>Take the kill switch out:</p>
+<div class="highlight"><pre><span></span><code><span class="n">morzer</span> <span class="n">task</span> <span class="n">run</span> <span class="n">killswitch-off</span> <span class="p">-</span><span class="n">-output</span>
 </code></pre></div>
 </li>
 <li>
@@ -2600,10 +2819,30 @@ off, and under <code>tun</code> every other app goes out directly.</p>
 holds the config it last ran on, secrets included, and without <code>--purge</code> it
 stays on the disk. If you used <code>tun</code>, Wintun's driver stays in Windows' driver
 store, unused.</p>
+<h3 id="removed-first-and-cut-off">Removed first, and cut off<a class="headerlink" href="#removed-first-and-cut-off" title="Permanent link">&para;</a></h3>
+<p>If you removed dotdash-client with the kill switch still in, the PC reaches
+nothing but its LAN, and the program that takes it out is gone. In PowerShell
+as administrator, with no network needed:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">Add-Type</span> <span class="n">-Namespace</span> <span class="n">Wfp</span> <span class="n">-Name</span> <span class="n">Api</span> <span class="n">-MemberDefinition</span> <span class="sh">@'</span>
+<span class="sh">[DllImport("fwpuclnt.dll")] public static extern uint FwpmEngineOpen0(IntPtr s, uint a, IntPtr i, IntPtr n, out IntPtr e);</span>
+<span class="sh">[DllImport("fwpuclnt.dll")] public static extern uint FwpmFilterDeleteByKey0(IntPtr e, ref Guid k);</span>
+<span class="sh">[DllImport("fwpuclnt.dll")] public static extern uint FwpmSubLayerDeleteByKey0(IntPtr e, ref Guid k);</span>
+<span class="sh">[DllImport("fwpuclnt.dll")] public static extern uint FwpmProviderDeleteByKey0(IntPtr e, ref Guid k);</span>
+<span class="sh">'@</span>
+<span class="nv">$e</span> <span class="p">=</span> <span class="no">[IntPtr]</span><span class="p">::</span><span class="n">Zero</span>
+<span class="nv">$null</span> <span class="p">=</span> <span class="no">[Wfp.Api]</span><span class="p">::</span><span class="n">FwpmEngineOpen0</span><span class="p">(</span><span class="n">0</span><span class="p">,</span> <span class="n">10</span><span class="p">,</span> <span class="n">0</span><span class="p">,</span> <span class="n">0</span><span class="p">,</span> <span class="no">[ref]</span><span class="nv">$e</span><span class="p">)</span>
+<span class="k">function</span> <span class="nb">Get-Key</span><span class="p">(</span><span class="nv">$n</span><span class="p">)</span> <span class="p">{</span> <span class="no">[guid]</span><span class="p">(</span><span class="s1">'b4f12f2c-{0:x4}-4e77-a00b-bde370e4a4cb'</span> <span class="o">-f</span> <span class="nv">$n</span><span class="p">)</span> <span class="p">}</span>
+<span class="n">256</span><span class="p">..</span><span class="n">511</span> <span class="p">|</span> <span class="k">ForEach</span><span class="n">-Object</span> <span class="p">{</span> <span class="nv">$k</span> <span class="p">=</span> <span class="nb">Get-Key</span> <span class="nv">$_</span><span class="p">;</span> <span class="nv">$null</span> <span class="p">=</span> <span class="no">[Wfp.Api]</span><span class="p">::</span><span class="n">FwpmFilterDeleteByKey0</span><span class="p">(</span><span class="nv">$e</span><span class="p">,</span> <span class="no">[ref]</span><span class="nv">$k</span><span class="p">)</span> <span class="p">}</span>
+<span class="nv">$k</span> <span class="p">=</span> <span class="nb">Get-Key</span> <span class="n">1</span><span class="p">;</span> <span class="nv">$null</span> <span class="p">=</span> <span class="no">[Wfp.Api]</span><span class="p">::</span><span class="n">FwpmSubLayerDeleteByKey0</span><span class="p">(</span><span class="nv">$e</span><span class="p">,</span> <span class="no">[ref]</span><span class="nv">$k</span><span class="p">)</span>
+<span class="nv">$k</span> <span class="p">=</span> <span class="nb">Get-Key</span> <span class="n">0</span><span class="p">;</span> <span class="s1">'{0:x}'</span> <span class="o">-f</span> <span class="no">[Wfp.Api]</span><span class="p">::</span><span class="n">FwpmProviderDeleteByKey0</span><span class="p">(</span><span class="nv">$e</span><span class="p">,</span> <span class="no">[ref]</span><span class="nv">$k</span><span class="p">)</span>   <span class="c"># 0, or 80320005 when none was there</span>
+</code></pre></div>
+<p>Everything works again at once; if it doesn't, restart the PC. To get the text
+to the PC, use a USB stick, or read this page on a phone.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong><code>apply</code> refuses a busy port:</strong> another proxy app holds 7890. Set
-  <code>morzer config set port=7894</code>; Xray keeps 7891, 7892 and 7893 for itself.</li>
+  <code>morzer config set port=7894</code>; dotdash-client keeps 7891, 7892, 7893
+  and 7895 for itself.</li>
 <li><strong><code>init</code> or <code>doctor</code> fails <code>secrets.disk-encryption</code>:</strong> BitLocker is off,
   or has no key protector. Run the three commands in
   <a href="#what-windows-needs">What Windows needs</a>, or go on
@@ -2611,14 +2850,17 @@ store, unused.</p>
 <li><strong>Nothing gets out through the port:</strong> <code>morzer logs xray</code> shows what Xray
   and its subscription said. <code>morzer task run links --output</code> lists each link
   and its last probe.</li>
-<li><strong>Under <code>tun</code>, nothing gets out:</strong> <code>morzer config unset installation.profile</code>
-  takes the adapter away, once no rule names a program. If Mobile Hotspot or Internet Connection Sharing is
-  on, turn it off: Windows then sends Xray's own connections into the adapter,
-  and <code>morzer logs xray</code> says <code>forwarding is on</code>.</li>
+<li><strong>Under <code>tun</code>, nothing gets out:</strong> <code>morzer logs xray</code> says what Xray can't
+  reach. <code>morzer config unset installation.profile</code> takes the adapter and the
+  kill switch away, once no rule names a program. If Mobile Hotspot or Internet
+  Connection Sharing is on, turn it off: Windows then sends Xray's own
+  connections into the adapter, and <code>morzer logs xray</code> says
+  <code>forwarding is on</code>.</li>
 <li><strong>Under <code>tun</code>, <code>.lan</code> names don't resolve:</strong> set <code>dns_server</code> to your router
   (<a href="#the-whole-pc">above</a>).</li>
 <li><strong>An antivirus quarantines <code>xray.exe</code>:</strong> it isn't code-signed, which some
-  antivirus software flags. Allow <code>xray.exe</code> and <code>xray-entrypoint.exe</code> under
+  antivirus software flags. Allow <code>xray.exe</code>, <code>xray-entrypoint.exe</code> and
+  <code>killswitch.exe</code> under
   <code>%ProgramData%\morzer\opt\&lt;installation&gt;\images</code>, then <code>morzer apply</code>.
   <code>wintun.dll</code> beside them is Wintun's own, signed by WireGuard LLC.</li>
 <li><strong>The clock:</strong> <code>morzer task run location --output</code> compares this PC's time
