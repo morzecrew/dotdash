@@ -1,6 +1,6 @@
 # Spec 0016 — Windows client
 
-- **Status:** 🚧 Built, not released. P1 (proxy mode) in #697 with platform-images #267, on morzer 0.28.0, which fixes morzer#895 and morzer#898; the owner ran it on Windows 11 on 2026-12-23. P2 (TUN) in #707 with platform-images #271. P3 (kill switch) in #709 with platform-images #272. The run of row 24 comes before v0.42.0.
+- **Status:** ✅ Complete, released in v0.42.0. P1 (proxy mode) in #697 with platform-images #267, on morzer 0.28.0, which fixes morzer#895 and morzer#898; the owner ran it on Windows 11 on 2026-12-23. P2 (TUN) in #707 with platform-images #271. P3 (kill switch) in #709 with platform-images #272. The run of row 24 was done on 2026-12-24, with #714 fixing what it found.
 - **Scope:** The dotdash client on Windows 10 1809+ and 11, amd64 only,
   installed by hand and run by morzer 0.27's `scm` runtime with no Docker.
   It ships in three phases: proxy mode (P1), TUN through Wintun (P2), and a

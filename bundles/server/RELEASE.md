@@ -1,18 +1,14 @@
-# dotdash 0.41.0
+# dotdash 0.42.0
 
-**Xray and the site's Caddy pass connections to each other over Unix sockets in memory** instead of the Docker network, so the site and CDN links take less CPU per MiB. Nothing to set. The xray image now restarts on its socket after it is killed, as it would on a port.
+**Subscriptions keep UDP over a REALITY link on a few connections** in apps that run Xray 26.12.22 or later, which ignores the setting sent until now and would open a connection for each UDP flow. Older Xray works as before. Each device takes it at its next refresh; nothing to set.
 
-**The `shaper` profile caps everything the server sends** at `shaper_rate` Mbit/s, shared flow by flow, so one device's long download can't fill a small server's CPU and slow every other device. It is off until you add the profile; set the rate to about 90% of what the server sends at full CPU or its plan's port speed, whichever is lower:
+This release also brings the client to Windows, and rules that name a program.
 
-```sh
-sudo morzer config set installation.profile=<its profiles>,shaper shaper_rate=<Mbit/s> --wait
-```
-
-Like 0.40, it needs morzer 0.24.0 or later. Nothing needs doing before updating from 0.40, and `morzer rollback` back to it works; with the `shaper` profile on, take it out first, since 0.40 doesn't know it.
+Like 0.41, it needs morzer 0.24.0 or later. Its xray image is new, so Xray restarts once. Nothing needs doing before updating from 0.41, and `morzer rollback` back to it works.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.41.0
+sudo morzer update --to 0.42.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).

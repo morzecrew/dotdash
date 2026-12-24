@@ -53,7 +53,7 @@ compatibility:
   # a field 0.32 refuses (a line's one-off update from Update now, `once`),
   # so going back to 0.32 is a restore as well. 0.33.1, 0.34.0, 0.35.0 and
   # 0.36.0 add no field; 0.37.0 keeps cover apps 0.36 refuses (cyberchef,
-  # memos, dufs) once one is added; 0.38.0 to 0.41.0 add no field.
+  # memos, dufs) once one is added; 0.38.0 to 0.42.0 add no field.
   rollback_safe: false
   upgrade_from: ">=0.28.0-0"
   # Its data is its sealed files and their backups, in the data volume.

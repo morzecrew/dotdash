@@ -1,6 +1,6 @@
 # Spec 0013 — Client routing: sniffing, diagnostics and route-proving tests
 
-- **Status:** ✅ Complete. P1 (sniffing) shipped 2026-12-14 in #650, P2 (diagnostics) in #654, P3 (route-proving tests) in #660; unreleased.
+- **Status:** ✅ Complete. P1 (sniffing) shipped 2026-12-14 in #650, P2 (diagnostics) in #654, P3 (route-proving tests) in #660; released in v0.37.0.
 - **Scope:** Three changes to the client's Xray configuration and its tests,
   on Linux and on a Mac. The proxy port learns the name behind an address
   (sniffing, as the tun inbound does), so domain rules match apps that resolve names

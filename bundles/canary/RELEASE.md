@@ -1,12 +1,12 @@
-# dotdash-canary 0.41.0
+# dotdash-canary 0.42.0
 
-Nothing changes in the canary but its xray image, which now restarts on a Unix socket after it is killed; the canary listens on none. This release carries Unix sockets and the `shaper` profile for servers and relays, and manager fixes.
+Nothing changes in the canary but its xray and busybox images. This release brings the client to Windows, and rules that name a program.
 
-Like 0.40, it needs morzer 0.24.0 or later. Nothing needs doing before updating from 0.40, and `morzer rollback` back to it works.
+Like 0.41, it needs morzer 0.24.0 or later. Nothing needs doing before updating from 0.41, and `morzer rollback` back to it works.
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.41.0
+sudo morzer update --to 0.42.0
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
