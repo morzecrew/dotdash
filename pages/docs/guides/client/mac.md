@@ -243,15 +243,19 @@ sudo pfctl -a com.apple/dotdash-client -F all
 
 ## Troubleshooting
 
-- **The clock drifts:** `sntp time.apple.com` prints how far off the clock is,
-  or times out. Under `tun`, [well-known time servers](tun.md#the-clock) are
-  asked directly. For another one, run `sudo morzer config edit direct_rules`
-  and add this line with its name. If it still times out, your own network
-  blocks port 123.
+- **The clock drifts:** under `tun`, `sntp time.apple.com` times out rather
+  than printing how far off the clock is. The client asks
+  [well-known time servers](tun.md#the-clock) directly. On release 0.42 or
+  earlier, or for another time server, add it to `direct_rules` yourself, with
+  `sudo morzer config edit direct_rules`:
 
     ```text
-    AND,((DOMAIN-SUFFIX,ntp.example.com),(DST-PORT,123))
+    AND,((DOMAIN-SUFFIX,time.apple.com),(DST-PORT,123))
+    AND,((DOMAIN-SUFFIX,time.euro.apple.com),(DST-PORT,123))
     ```
+
+    `sudo systemsetup -getnetworktimeserver` says which server this Mac asks. If
+    `sntp` still times out, your own network blocks port 123.
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
   `sudo morzer config set port=7893`; Xray keeps 7891 and 7892 for itself.

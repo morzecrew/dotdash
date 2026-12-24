@@ -204,7 +204,7 @@ subscription is still fetched through the fastest. */}}
       {{- /* The clock: many upstreams' providers block port 123, and past two
       minutes off a server turns REALITY links away. So time requests to the
       servers systems ask by default go directly, after the user's own rules. */}}
-      {"type": "field", "ruleTag": "time", "network": "udp", "port": "123", "domain": ["domain:ntp.org", "domain:ntp.ubuntu.com", "domain:apple.com", "domain:time.windows.com", "domain:time.cloudflare.com", "domain:google.com", "domain:time.android.com", "domain:time.nist.gov"], "outboundTag": "direct"},
+      {"type": "field", "ruleTag": "time", "network": "udp", "port": "123", "domain": ["domain:pool.ntp.org", "domain:ntp.ubuntu.com", "domain:time.apple.com", "domain:time.euro.apple.com", "domain:time.asia.apple.com", "domain:time-macos.apple.com", "domain:time-ios.apple.com", "domain:time.windows.com", "domain:time.nist.gov", "domain:time.cloudflare.com", "domain:time.google.com", "domain:time1.google.com", "domain:time2.google.com", "domain:time3.google.com", "domain:time4.google.com", "domain:time.android.com"], "outboundTag": "direct"},
       {{- end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
