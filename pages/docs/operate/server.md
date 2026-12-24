@@ -2,7 +2,9 @@
 
 Updates, backups, alerts, metrics and key rotation for a server.
 [Relay](relay.md), [client](../get-started/client.md) and
-[canary](../get-started/canary.md) machines work the same way.
+[canary](../get-started/canary.md) machines work the same way, a client on a
+Mac included. On Windows, leave `sudo` out and run `morzer` in PowerShell
+opened with **Run as administrator**.
 
 | Task | Command |
 | --- | --- |

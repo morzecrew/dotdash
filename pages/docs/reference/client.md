@@ -1,6 +1,9 @@
 # Client reference
 
-The client's parameters, secrets, tasks and health checks.
+The client's parameters, secrets, tasks and health checks, on Linux, a Mac and
+Windows. Where one is for some of them alone, it says so. On Windows, leave
+`sudo` out and run `morzer` in PowerShell opened with **Run as
+administrator**.
 
 ## Parameters
 
@@ -27,11 +30,11 @@ with `sudo morzer config edit <name>`.
 | `location_info_url` | `https://ipinfo.io` | what the `location` task asks, as `<url>/<address>/json`, for each exit's estimated place and timezone; `none` skips them |
 | `diagnostics` | `off` | `on`: Xray logs each connection's destination and route, and the rule group that took it ([which way did it go](../guides/client/rules.md#which-way-did-it-go)). It records what this device visits: turn it off when done |
 | `ipv6` | `allow` | `block`: IPv6 destinations refused before any rule, direct rules included, so apps fall back to IPv4 |
-| `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([tun](../guides/client/tun.md)); on Windows, not for dotdash's servers ([the whole PC](../guides/client/windows.md#the-whole-pc)) |
-| `gateway` | `false` | under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
-| `dns_listen` | `none` | under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
-| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down ([kill switch](../guides/client/tun.md#the-kill-switch)) |
-| `inbound_ports` | empty | under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
+| `dns_server` | `1.1.1.1` | under `tun`, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names ([how it works](../guides/client/tun.md#how-it-works)); on Windows, not for dotdash's servers ([the whole PC](../guides/client/windows.md#the-whole-pc)) |
+| `gateway` | `false` | on Linux under `tun`, this machine is the LAN's gateway ([gateway](../guides/client/tun.md#a-gateway-for-the-lan)) |
+| `dns_listen` | `none` | on Linux under `tun`, the address and port answering the LAN's DNS, such as `192.168.1.10:53` |
+| `killswitch` | `on` | under `tun`, `off` lets traffic leave directly while Xray restarts or is down (the kill switch on [Linux](../guides/client/tun.md#the-kill-switch), [a Mac](../guides/client/mac.md#the-kill-switch), [Windows](../guides/client/windows.md#the-kill-switch)) |
+| `inbound_ports` | empty | on Linux under `tun`, local TCP ports, such as `22 443`, whose forwarded connections are answered around TUN; IPv4 ([a service the router forwards](../guides/client/tun.md#a-service-the-router-forwards)) |
 | `bypass` | none | under `tun`, traffic that goes around dotdash, with Xray up or down, one entry per line: `tailscale`, and on Linux `mark:`, `uid:` or `net:` ([around dotdash](../guides/client/tun.md#around-dotdash)), on a Mac `group:` ([a mesh VPN](../guides/client/mac.md#a-mesh-vpn)), on Windows `app:` ([a mesh VPN](../guides/client/windows.md#a-mesh-vpn)) |
 
 Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
@@ -68,4 +71,4 @@ Profiles (`installation.profile`): `tun`, on [Linux](../guides/client/tun.md),
   on a Mac, [pf's](../guides/client/mac.md#the-kill-switch). On Windows,
   `killswitch-windows`: the [kill switch](../guides/client/windows.md#the-kill-switch)
   answers that its filters are in, and that `bypass` is right;
-- `gateway`, with `gateway=true`: the host forwards LAN traffic into TUN.
+- `gateway`, on Linux with `gateway=true`: the host forwards LAN traffic into TUN.

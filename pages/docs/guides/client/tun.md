@@ -1,9 +1,11 @@
-# The whole machine
+# The whole Linux machine
 
-The `tun` profile sends every connection on the machine through dotdash,
-containers and IPv6 included, with no proxy settings. The proxy port and the
-[rules](rules.md) stay. A Mac and Windows have their own `tun` profile: see
-[the Mac guide](mac.md) and [the Windows guide](windows.md#the-whole-pc).
+On Linux, the `tun` profile sends every connection on the machine through
+dotdash, containers and IPv6 included, with no proxy settings. The proxy port
+and the [rules](rules.md) stay. A Mac and Windows have a `tun` profile too, set
+up another way: see [On a Mac](mac.md) and
+[On Windows](windows.md#the-whole-pc). What the kill switch guarantees on each
+system is [compared below](#what-the-kill-switch-guarantees).
 
 ```sh
 sudo morzer config set installation.profile=tun
@@ -41,7 +43,7 @@ into TUN. It runs as root with `NET_ADMIN` alone, on the host's network.
   the network comes up ([From boot](#from-boot)).
 - `doctor` checks they are in place.
 
-To turn it off and on, as on a Mac:
+To turn it off and on:
 
 ```sh
 sudo morzer config set killswitch=off    # traffic leaves directly while Xray is down

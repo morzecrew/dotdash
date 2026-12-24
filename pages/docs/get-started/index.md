@@ -5,9 +5,11 @@ start.
 
 ## What every machine needs
 
+A Linux machine, whichever bundle it runs, needs:
+
 - Docker ≥ 28 with Compose ≥ 2.35
 - `sops` and `age`
-- morzer ≥ 0.18.0 in `/usr/local/bin` (`install.sh --dir /usr/local/bin`).
+- morzer ≥ 0.28.0 in `/usr/local/bin` (`install.sh --dir /usr/local/bin`).
   `sudo` and morzer's timers don't look in `~/.local/bin`.
 
 On a fresh Debian or Ubuntu machine, `bootstrap.sh` installs all three. It
@@ -17,6 +19,11 @@ also syncs the clock, turns on security updates and sets SSH to keys only.
 curl -fsSLO https://morzecrew.github.io/dotdash/bootstrap.sh
 less bootstrap.sh && sudo bash bootstrap.sh
 ```
+
+The [client](client.md) also runs on a Mac and on Windows, with no Docker:
+morzer runs Xray there as a system service. What it needs instead is in
+[On a Mac](../guides/client/mac.md#what-the-mac-needs) and
+[On Windows](../guides/client/windows.md#what-windows-needs).
 
 To leave fewer traces on a machine, see
 [Leave less on the machine](../operate/server.md#leave-less-on-the-machine).

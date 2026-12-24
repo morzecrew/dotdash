@@ -1,5 +1,7 @@
 # OpenFlux fallback
 
+For a client on Linux: a Mac and Windows don't have this profile.
+
 When every dotdash link fails its probe, the `openflux` profile hands traffic
 to an [OpenFlux](https://github.com/p1neappleXpress/OpenFlux) client. It
 reaches this device's exit on a dotdash server over a call service the

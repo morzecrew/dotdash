@@ -17,7 +17,7 @@ your own server outside it. It ships as five
 | --- | --- | --- |
 | **[dotdash](get-started/server.md)** | outside the restricted network | Xray REALITY on 443 behind a cover site |
 | **[dotdash-relay](get-started/relay.md)** | inside it | carries devices to their servers when only some addresses get through |
-| **[dotdash-client](get-started/client.md)** | on Linux, a Mac or Windows | sends a proxy port, the machine or a LAN through dotdash |
+| **[dotdash-client](get-started/client.md)** | on your computers: Linux, a Mac or Windows | sends a proxy port or the whole machine through dotdash, and on Linux a LAN |
 | **[dotdash-canary](get-started/canary.md)** | inside it | connects like a device and alerts when blocked |
 | **[dotdash-manager](get-started/manager.md)** | on your machine, a server or a VM | runs the network from a web UI |
 
@@ -31,6 +31,8 @@ Cover apps and an acme-dns server come from
   relay, client and canary setup.
 - **Several machines:** [run the manager](get-started/manager.md). Its
   tickets install or take over each machine.
+- **Your own computer:** [install a client](get-started/client.md), on Linux,
+  a Mac or Windows.
 - **Before restrictions start:**
   [keep more than one way in](get-started/index.md#keep-more-than-one-way-in).
 

@@ -95,9 +95,9 @@ Changed          nothing
   included. `same now`: only today. A different timezone is a finding, not
   a leak: travel and shared gateways give one too.
 - It changes nothing. `To match` is the command that would set the
-  machine's timezone to the exit's, `systemsetup` on a Mac. The locale is
-  shown, not judged: the system's default on Linux, the logged-in user's on
-  a Mac.
+  machine's timezone to the exit's: `systemsetup` on a Mac, `Set-TimeZone` on
+  Windows. The locale is shown, not judged: the system's default on Linux and
+  Windows, the logged-in user's on a Mac.
 - `-- --json` prints the same as JSON. `location_url`, `location_url6` and
   `location_info_url` pick the lookups; `none` skips one.
 
